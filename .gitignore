@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Local datasets, PCAPs, model weights, and experiment outputs
+data/
+datasets/
+artifacts/
+checkpoints/
+models/
+*.pcap
+*.pcapng
+*.parquet
+*.pt
+*.pth
+*.safetensors
+eval/results/
+
+# Local runtime and IDE files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
