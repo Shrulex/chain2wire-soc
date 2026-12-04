@@ -1,0 +1,55 @@
+name: chain2wire-soc
+
+# Heavy infrastructure is opt-in. The default profile starts no containers.
+# Never mount the Docker daemon socket into an application or sandbox service.
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.4
+    profiles: ["full-lab"]
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--brokers", "localhost:9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5.24-community
+    profiles: ["full-lab"]
+    environment:
+      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/chain2wire_local_only}
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$$${NEO4J_PASSWORD:-chain2wire_local_only}\" 'RETURN 1'"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  neo4j_data:
