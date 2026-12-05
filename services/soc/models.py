@@ -121,11 +121,12 @@ def get_alert_id(record: CodeSliceAlert | EncryptedFlowAlert) -> str:
 
 def summarize_record(record: SocRecord) -> dict[str, Any]:
     """Return a typed, UI-safe evidence summary without dumping arbitrary payloads."""
+    record_timestamp = getattr(record, "timestamp", None)
     result: dict[str, Any] = {
         "record_id": get_record_id(record),
         "record_type": get_record_type(record),
         "scenario_id": record.scenario_id,
-        "timestamp": record.timestamp.isoformat(),
+        "timestamp": record_timestamp.isoformat() if record_timestamp is not None else None,
         "evidence_refs": list(record.evidence_refs),
         "provenance": {
             "pr_id": record.pr_id,
