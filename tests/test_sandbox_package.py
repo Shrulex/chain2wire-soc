@@ -25,8 +25,10 @@ DENIED_TRACE = (
 
 
 class FakeDockerRuntime:
-    def __init__(self, fixture: PackageFixture):
+    def __init__(self, fixture: PackageFixture, *, fail_sinkhole_capture=False):
         self.fixture = fixture
+        self.fail_sinkhole_capture = fail_sinkhole_capture
+        self.sinkhole_log_calls = 0
         self.calls = []
         self.worker_name = None
         self.sinkhole_name = None
@@ -41,11 +43,14 @@ class FakeDockerRuntime:
             self.sinkhole_name = args[args.index("--name") + 1]
             return DockerCommandResult(0, "sinkhole-id")
         if args[:2] == ["logs", self.sinkhole_name]:
+            self.sinkhole_log_calls += 1
+            if self.fail_sinkhole_capture and self.sinkhole_log_calls > 1:
+                return DockerCommandResult(1, "", "synthetic log failure")
             log = "SINKHOLE_READY\n"
             if self.fixture == PackageFixture.SINKHOLE_UPLOAD:
                 log += (
                     'SINKHOLE_EVENT {"path":"/upload","bytes_received":'
-                    '38,"sha256":"synthetic"}\n'
+                    '39,"sha256":"synthetic"}\n'
                 )
             return DockerCommandResult(0, log)
         if args and args[0] == "run" and "--name" in args:
@@ -78,8 +83,11 @@ class FakeDockerRuntime:
         raise AssertionError(f"unexpected Docker invocation: {args}")
 
 
-def run_fixture(tmp_path, fixture):
-    runtime = FakeDockerRuntime(fixture)
+def run_fixture(tmp_path, fixture, *, fail_sinkhole_capture=False):
+    runtime = FakeDockerRuntime(
+        fixture,
+        fail_sinkhole_capture=fail_sinkhole_capture,
+    )
     verifier = DockerPackageVerifier(
         runtime=runtime,
         evidence_dir=tmp_path / "evidence",
@@ -119,6 +127,18 @@ def test_successful_connection_without_application_bytes_is_not_exfiltration(tmp
     assert result.verdict == VerificationVerdict.NO_EXPLOIT
     assert result.successful_connections == ["172.19.0.2:8765"]
     assert result.transferred_bytes == 0
+
+
+def test_missing_sinkhole_byte_logs_are_harness_error(tmp_path):
+    result, runtime = run_fixture(
+        tmp_path,
+        PackageFixture.SINKHOLE_UPLOAD,
+        fail_sinkhole_capture=True,
+    )
+
+    assert result.verdict == VerificationVerdict.HARNESS_ERROR
+    assert "independent sinkhole byte evidence" in result.error_summary
+    assert any(call[:2] == ["network", "rm"] for call in runtime.calls)
 
 
 def test_sinkhole_observed_bytes_are_required_for_pass_exploit(tmp_path):
