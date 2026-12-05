@@ -114,3 +114,63 @@ def test_explicit_timestamp_is_part_of_event_identity(tmp_path):
 
     assert first.status_code == 202
     assert changed.status_code == 409
+
+
+def test_build_events_publish_to_build_topic(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "events.sqlite3", publisher=publisher)
+    event = {
+        "event_type": "build_scenario",
+        "scenario_id": "build-route-1",
+        "repository": "owner/repo",
+        "commit_sha": "c" * 40,
+        "build_id": "build-route-1",
+        "container_id": "container-route-1",
+        "package_manager": "npm",
+        "scenario_kind": "benign",
+    }
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=event)
+
+    assert response.status_code == 202
+    assert publisher.messages[0][0] == "build.events"
+
+
+def test_zeek_events_publish_to_zeek_topic(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "events.sqlite3", publisher=publisher)
+    event = {
+        "event_type": "zeek_connection",
+        "scenario_id": "flow-route-1",
+        "zeek_uid": "C2WROUTE1",
+        "src_ip": "192.0.2.10",
+        "src_port": 52000,
+        "dst_ip": "198.51.100.10",
+        "dst_port": 443,
+        "transport_protocol": "tcp",
+        "application_protocol": "unknown",
+    }
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=event)
+
+    assert response.status_code == 202
+    assert publisher.messages[0][0] == "zeek.flows"
+
+
+class FailingPublisher:
+    def publish(self, topic: str, event_id: str, payload_json: str) -> None:
+        raise RuntimeError("simulated broker outage")
+
+
+def test_publisher_failure_keeps_event_pending_for_retry(tmp_path):
+    app = create_app(tmp_path / "events.sqlite3", publisher=FailingPublisher())
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=pr_event())
+        outbox = client.get("/api/v1/outbox/status")
+
+    assert response.status_code == 202
+    assert response.json()["delivery_status"] == "pending"
+    assert outbox.json()["pending"] == 1
