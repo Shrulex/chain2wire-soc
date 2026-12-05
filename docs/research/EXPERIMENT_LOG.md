@@ -43,3 +43,10 @@ No experiments have been executed yet. Add one section per run; never insert est
 - Output schema: hypothesis, severity, confidence, evidence ranges, optional Foundry PoC template, limitations.
 - Training code: `services/graph_ml/train_qlora.py`; inference: `services/graph_ml/audit.py`.
 - Current status: **planned**. No base model has been downloaded, no adapter trained, and no token-reduction result measured.
+
+
+### GNN scoring alignment check (implementation test, not a trained model result)
+- Training labels are syntax-node labels. Serving maps a heuristic call-site candidate to its containing syntax node through the contains_call edge, then reads the trained syntax-head probability.
+- Regression test: tests/test_graph_scoring.py.
+- CI run: 47475127948, 65 passed / 1 skipped. The optional PyG model test remains skipped because Torch is not installed in CPU CI.
+- This verifies deterministic ID alignment logic only; it does not demonstrate the model's numerical forward pass or any predictive performance.
