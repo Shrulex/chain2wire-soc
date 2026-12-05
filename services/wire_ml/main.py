@@ -64,11 +64,19 @@ class FlowWindowRequest(BaseModel):
             raise ValueError("packet_count exceeds sequence length")
         if any(value not in (-1.0, 0.0, 1.0) for value in self.direction):
             raise ValueError("direction values must be -1, 0, or 1")
-        if any(
-            (direction == 0.0) != (mask == 0.0)
-            for direction, mask in zip(self.direction, self.mask)
+        if any(value < 0.0 for value in self.inter_arrival_log_ms):
+            raise ValueError("inter-arrival values must be non-negative")
+        for size, interval, direction, mask in zip(
+            self.packet_size_signed_log,
+            self.inter_arrival_log_ms,
+            self.direction,
+            self.mask,
         ):
-            raise ValueError("direction padding must agree with the sequence mask")
+            if mask == 0.0:
+                if size != 0.0 or interval != 0.0 or direction != 0.0:
+                    raise ValueError("padded sequence values must all be zero")
+            elif direction == 0.0 or size * direction <= 0.0:
+                raise ValueError("packet-size sign must agree with packet direction")
         if self.timestamp_end < self.timestamp_start:
             raise ValueError("timestamp_end must be >= timestamp_start")
         if (
@@ -117,13 +125,15 @@ class FlowWindowBatchRequest(BaseModel):
     def validate_session_batch(self):
         scenario_ids = {window.scenario_id for window in self.windows}
         group_ids = {window.group_id for window in self.windows}
-        sequence_lengths = {
-            len(window.mask) for window in self.windows
-        }
+        sequence_lengths = {len(window.mask) for window in self.windows}
         window_ids = [window.window_id for window in self.windows]
         if len(scenario_ids) != 1:
             raise ValueError("all windows in a batch must share one scenario_id")
-        if len(group_ids) != 1 or None in group_ids:
+        if (
+            len(group_ids) != 1
+            or None in group_ids
+            or any(not group_id or not group_id.strip() for group_id in group_ids)
+        ):
             raise ValueError("all windows in a batch require the same non-empty group_id")
         if len(sequence_lengths) != 1:
             raise ValueError("all windows in a batch must have equal sequence length")
