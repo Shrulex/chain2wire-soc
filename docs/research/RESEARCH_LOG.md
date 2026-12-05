@@ -52,3 +52,18 @@
 - **Latest validation:** GitHub Actions run `47473808625` on commit `1a48ef19c29fa61f8b88e664445cdbda883de135` completed successfully. All 39 tests passed in 0.68 seconds. Both `docker compose --profile full-lab config --quiet` and `docker compose --profile zeek-offline config --quiet` passed.
 - **What this proves:** schema, API/mock, SQLite outbox, retry/idempotency, signed webhook, benchmark metadata, Zeek parsing, and Compose configuration tests pass on the hosted runner.
 - **What it does not prove:** no Docker image pull or container startup occurred. Redpanda/Neo4j/Anvil health, Zeek execution against a PCAP, live network capture, and broker-to-ingestion end-to-end delivery remain untested.
+
+
+## 2026-12-05 — M2 code-graph and QLoRA implementation work
+
+- **Branch:** `feat/m2-graph-ml`, created from merged M1 main commit `c5708620d8538f1dbb2dc187d798420fb5fb06e3`.
+- **Tree-sitter extraction:** added a parser-based graph extractor for JavaScript/JSX, TypeScript/TSX, Python, and Solidity. The framework-neutral graph IR stores syntax, symbol, call, and hook node types with stable file/source-scoped identifiers.
+- **Graph semantics:** Tree-sitter AST parent/child edges are parser-derived. `cfg_next` currently represents sequential sibling statements inside blocks only; it does not reconstruct branch joins, loops, exception edges, or interprocedural control flow. `data_dep` is a last-definition-per-name within-file approximation and does not resolve lexical scopes, aliases, or interprocedural flow. These limitations are exposed in graph warnings and documentation.
+- **Install-hook metadata:** added non-executing npm lifecycle script extraction and Python `setup.py` lexical indicators. No package or setup script is imported or executed.
+- **Slither bridge:** added an optional Python-API adapter that transforms normalized Slither IR read/write operands into explicit SSA graph relations. The bridge has unit coverage for the normalized record format; no actual Slither/solc run has been performed.
+- **Heterogeneous GNN:** added a PyG HeteroData adapter with distinct syntax/symbol/call/hook stores and typed relations; the model applies R-GCN relation IDs followed by separate GATv2 attention modules per edge type. PyG is an optional dependency and the forward-pass test is skipped unless the optional stack exists.
+- **Slices and API:** added k-hop source-slice extraction, conservative static sink candidate rules, `POST /analyze/code`, and a fail-closed `POST /score/code` that requires a trained checkpoint. Rule candidates are not promoted into numeric GNN scores.
+- **Training scaffolding:** added group-disjoint graph-label JSONL validation, class-weighted BCE GNN training with validation average precision and a held-out test evaluation, structured QLoRA audit-output validation, and an optional 4-bit QLoRA training/inference path for Qwen2.5-Coder-7B-Instruct.
+- **Dataset status:** no SmartBugs/npm/PyPI/Solidity corpus has been acquired, hashed, licensed, labeled, or approved for M2 training. No model weights were downloaded. No GNN or QLoRA training run has been performed; all charter accuracy/token/VRAM numbers remain targets, not results.
+- **Resource policy:** CPU graph extraction and parser tests use the free path. PyTorch/PyG and 7B QLoRA dependencies remain optional and must not be installed on the constrained laptop. Any future training must use an available free notebook session and record runtime quotas, interruptions, commit SHA, dataset hash, split identity, seeds, and artifact hashes.
+- **Validation:** the M2 branch CI run is pending at the time of this entry. No M2 acceptance claim is made until tests pass. No paid compute, Docker image pulls, or live services were used.
