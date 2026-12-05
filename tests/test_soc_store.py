@@ -2,7 +2,7 @@ import pytest
 
 from services.soc.models import CorrelatedIncident
 from services.soc.store import RecordConflictError, SQLiteSocStore
-from shared.schemas import CodeSliceAlert, DialecticalDecision
+from shared.schemas import CodeSliceAlert, DialecticalDecision, SandboxVerdict, VerificationVerdict
 
 
 def make_code(**overrides):
@@ -66,8 +66,19 @@ def test_record_type_is_part_of_idempotency_digest():
     store = SQLiteSocStore()
     record = make_code()
     store.add_record("code_alert", record)
+
+    second_record_type = SandboxVerdict(
+        verdict_id=record.event_id,
+        event_id="source-event",
+        scenario_id="scenario-001",
+        alert_id="alert-001",
+        sandbox_type="fixture",
+        verdict=VerificationVerdict.NO_EXPLOIT,
+        harness_version="test",
+        execution_ms=1,
+    )
     with pytest.raises(RecordConflictError):
-        store.add_record("flow_alert", record)
+        store.add_record("sandbox_verdict", second_record_type)
 
 
 def test_record_type_must_match_validated_model():
