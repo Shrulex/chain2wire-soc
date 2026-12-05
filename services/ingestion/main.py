@@ -24,12 +24,10 @@ def _dispatch_pending(store: EventStore, publisher: EventPublisher | None) -> in
     published = 0
     for item in store.pending_events():
         try:
-            publisher.publish(
-                item["topic"], item["event_id"], item["payload_json"]
-            )
+            publisher.publish(item["topic"], item["event_id"], item["payload_json"])
             store.mark_published(item["event_id"])
             published += 1
-        except Exception as exc:  # keep the durable outbox item for a later retry
+        except Exception as exc:  # preserve the durable outbox item for a later retry
             store.record_publish_failure(item["event_id"], type(exc).__name__)
     return published
 
@@ -68,6 +66,10 @@ def create_app(
             "publisher_configured": configured_publisher is not None,
             "pending_outbox": store.pending_count(),
         }
+
+    @app.get("/api/v1/outbox/status")
+    def outbox_status() -> dict[str, int]:
+        return {"pending": store.pending_count()}
 
     @app.post("/api/v1/events", response_model=dict, status_code=status.HTTP_202_ACCEPTED)
     def ingest_event(
