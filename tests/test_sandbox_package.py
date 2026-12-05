@@ -172,6 +172,15 @@ def test_sinkhole_network_is_internal_only_and_has_no_published_ports(tmp_path):
     assert "none" not in worker_call[worker_call.index("--network") + 1]
     assert "-p" not in worker_call
     assert "--publish" not in worker_call
+    sinkhole_call = next(
+        call for call in runtime.calls
+        if call[:2] == ["run", "--detach"]
+    )
+    assert "--cap-drop" in sinkhole_call
+    assert sinkhole_call[sinkhole_call.index("--cap-drop") + 1] == "ALL"
+    assert "--cap-add" not in sinkhole_call
+    assert "-p" not in sinkhole_call
+    assert "--publish" not in sinkhole_call
 
 
 def test_scenario_id_cannot_be_used_for_path_traversal(tmp_path):
