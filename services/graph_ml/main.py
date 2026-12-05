@@ -8,6 +8,10 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from services.graph_ml.attention_slices import (
+    attention_edges_from_pyg,
+    extract_attention_guided_slice,
+)
 from services.graph_ml.extractor import extract_code_graph
 from services.graph_ml.package_hooks import extract_npm_manifest_graph, attach_setup_py_hooks
 from services.graph_ml.sink_candidates import find_sink_candidates
@@ -136,7 +140,7 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
             bundle = to_pyg_heterodata(graph)
             scorer.eval()
             with torch.no_grad():
-                logits, _attention = scorer(bundle.data)
+                logits, attention_weights = scorer(bundle.data)
 
             call_scores = torch.sigmoid(logits["call"])
             call_positions = {
@@ -151,13 +155,26 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
             if not scored:
                 raise HTTPException(status_code=422, detail="GNN did not produce a score for candidate nodes")
             score, winner = max(scored, key=lambda pair: pair[0])
-            sliced_code = extract_source_slice(
+            attention_edges = attention_edges_from_pyg(bundle, attention_weights)
+            sliced_code = extract_attention_guided_slice(
                 graph,
                 request.source_code,
                 [winner.node_id],
+                attention_edges,
                 hops=2,
+                top_k_per_hop=12,
                 context_lines=1,
             )
+            if not sliced_code:
+                # A checkpoint with no non-empty attention relations still
+                # returns local evidence around the selected sink.
+                sliced_code = extract_source_slice(
+                    graph,
+                    request.source_code,
+                    [winner.node_id],
+                    hops=1,
+                    context_lines=1,
+                )
             return CodeSliceAlert(
                 scenario_id=request.scenario_id,
                 pr_id=request.pr_id,
