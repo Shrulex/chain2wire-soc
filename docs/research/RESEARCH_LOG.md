@@ -155,3 +155,14 @@
 - **Foundry marker hardening:** the verifier accepts only the expected `unauthorized_owner_balance` invariant ID and rejects a zero baseline or unexpected balance increases as INCONCLUSIVE. A regression test covers an unexpected invariant marker.
 - **Latest M4 PR CI:** run `47479144674` (#53) on commit `b07f0f4406af868f3744e240ac3aa1b217b4b665` completed successfully: **116 passed, 7 skipped**, with both full-lab and Zeek-offline Compose configuration checks passing. Skips are optional Torch/PyG/River runtime tests and the manual-only real Docker/Foundry integration tests.
 - **Interpretation and limitations:** the green run validates the CPU fake-runtime/fake-Forge contracts and Compose syntax only. The actual Docker worker and Foundry local-EVM workflows have not been dispatched; the manual-only workflows and their evidence artifacts remain pending. No real malware, untrusted package archive, production target, paid VM, or paid service was used. The container worker remains a synthetic shared-kernel test harness, not a VM isolation boundary.
+
+
+## 2026-12-05 — M5 provenance and dialectical SOC foundation
+
+- **Implementation scope:** added typed SOC record validation, SQLite CPU/mock persistence, explicit-identifier provenance correlator, deterministic Investigator/Challenger/Judge functions, optional LangGraph StateGraph orchestration, FastAPI endpoints, and SARIF 2.1.0 export.
+- **Provenance rule:** scenario membership alone and timestamp proximity never create a causal edge. Supported keys are PR, commit, build, container, exact shared evidence reference, and explicit SandboxVerdict event/alert links.
+- **Producer updates:** M2 code analysis and M3 flow scoring requests carry optional PR/commit/build/container/alert identifiers into their shared alert envelope so the correlator can join independently produced evidence.
+- **Triage policy:** escalation requires explicit code-to-flow provenance plus positive deterministic verification and no challenger concerns. Dismissal requires all verifier outcomes to be NO_EXPLOIT and all present detector scores to be below the provisional policy thresholds. Missing or ambiguous evidence, high scores, failed/timed-out verification, and contradictory verdicts require human review.
+- **Agent implementation:** the three roles are deterministic structured-evidence functions. Optional LangGraph orchestrates the same functions; no hosted LLM API or token is required. Confidence constants are explicitly uncalibrated policy values.
+- **Persistence:** SQLite stores canonical JSON and a content digest by record ID; identical replay is idempotent and same ID with changed content is a conflict. SQLite is the default free CPU/mock backend; Neo4j remains optional.
+- **Research status:** M5 tests and CI are pending. No false-positive reduction, triage accuracy, edge precision/recall, or latency result has been measured. No external LLM or Shuffle integration has been configured.
