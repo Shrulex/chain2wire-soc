@@ -163,8 +163,8 @@ These are targets only. No training corpus has been acquired or approved, no GNN
 - [x] Attention-guided k-hop source slice utility.
 - [x] FastAPI /analyze/code route and fail-closed /score/code contract.
 - [x] Group-disjoint data validators and optional GNN/QLoRA training scripts.
-- [ ] Hosted CPU/Tree-sitter tests pass for this branch.
-- [ ] Optional PyG model forward test executes in a compatible environment.
+- [x] Hosted GitHub Actions run #19: 63 passed, 1 skipped (optional PyG forward test); both Compose profile configuration checks passed.
+- [ ] Optional PyG model forward test executes in a compatible environment (skipped in CI because Torch is not installed).
 - [ ] Real Slither SSA extraction is run against a verified Solidity fixture.
 - [ ] Labeled dataset manifest approved and graph labels audited.
 - [ ] GNN trained; checkpoint and held-out metrics registered.
