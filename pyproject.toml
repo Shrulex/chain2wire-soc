@@ -53,4 +53,4 @@ python_files = ["test_*.py"]
 addopts = "-ra"
 
 [tool.setuptools]
-packages = ["shared", "services", "services.ingestion", "services.graph_ml", "lab", "lab.chain2wire_bench", "services.wire_ml"]
+packages = ["shared", "services", "services.ingestion", "services.graph_ml", "lab", "lab.chain2wire_bench", "services.wire_ml", "services.sandbox"]
