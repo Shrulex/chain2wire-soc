@@ -142,9 +142,16 @@ def create_app(
                 detail="GitHub webhook integration is disabled until INGEST_WEBHOOK_SECRET is configured",
             )
 
-        body = await request.body()
-        if len(body) > 1_048_576:
-            raise HTTPException(status_code=413, detail="GitHub webhook body exceeds 1 MiB")
+        body_chunks: list[bytes] = []
+        body_size = 0
+        async for chunk in request.stream():
+            body_size += len(chunk)
+            if body_size > 1_048_576:
+                raise HTTPException(
+                    status_code=413, detail="GitHub webhook body exceeds 1 MiB"
+                )
+            body_chunks.append(chunk)
+        body = b"".join(body_chunks)
         if not _github_signature_is_valid(secret, body, x_hub_signature_256):
             raise HTTPException(status_code=401, detail="invalid GitHub webhook signature")
 
