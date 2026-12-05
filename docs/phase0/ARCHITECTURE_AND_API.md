@@ -140,4 +140,4 @@ Each flow window carries sequence channels (signed packet-size log, inter-arriva
 
 The optional model fuses a causal TCN packet-sequence encoder with GraphSAGE host-interaction embeddings. River KSWIN monitors selected summary features. The optional TENT adapter updates only BatchNorm affine parameters and requires drift, low anomaly score, and analyst-confirmed benign feedback; non-finite updates roll back.
 
-M3 exposes /analyze/window for metadata inspection and /score/window only when a trained TCN+GraphSAGE checkpoint is configured. No flow score or adaptation result is manufactured when a checkpoint/feedback signal is absent.
+M3 exposes /analyze/window, single-window /score/window, and session-batch /score/windows. The batch endpoint requires all windows to share one non-empty group_id and scenario_id, then builds a shared host graph across the included unique flows. A single-window request is only a two-endpoint context. Both scoring routes require a trained checkpoint and fail closed when it is absent. No flow score or adaptation result is manufactured when a checkpoint/feedback signal is absent.
