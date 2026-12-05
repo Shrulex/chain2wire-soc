@@ -30,6 +30,7 @@ class FlowAnnotation:
     dataset_id: str | None = None
     group_id: str | None = None
     split: str | None = None
+    target_label: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +59,7 @@ class FlowWindow:
     dataset_id: str | None = None
     group_id: str | None = None
     split: str | None = None
+    target_label: int | None = None
 
     def to_dict(self) -> dict:
         result = asdict(self)
@@ -194,6 +196,10 @@ def extract_flow_windows(
         app_protocol = annotation.application_protocol
         if annotation.split not in {None, "train", "validation", "test"}:
             raise ValueError("annotation split must be train, validation, test, or None")
+        if annotation.target_label not in {None, 0, 1}:
+            raise ValueError("target_label must be 0, 1, or None")
+        if annotation.target_label is not None and annotation.split is None:
+            raise ValueError("target_label requires a preassigned train/validation/test split")
 
         lengths: list[int] = []
         directions: list[int] = []
@@ -223,6 +229,8 @@ def extract_flow_windows(
             local_lengths = lengths[start:end]
             local_directions = directions[start:end]
             local_iats = iats_ms[start:end]
+            if local_iats:
+                local_iats[0] = 0.0
             values_size = [
                 math.copysign(math.log1p(size), direction)
                 for size, direction in zip(local_lengths, local_directions)
@@ -274,6 +282,7 @@ def extract_flow_windows(
                     dataset_id=annotation.dataset_id,
                     group_id=annotation.group_id,
                     split=annotation.split,
+                    target_label=annotation.target_label,
                 )
             )
             if end == len(observations):
