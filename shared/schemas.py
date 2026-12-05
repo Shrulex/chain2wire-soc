@@ -1,16 +1,17 @@
 """Versioned shared contracts for Chain2Wire-SOC.
 
-Keep these models independent of service implementations. All timestamps are
-timezone-aware UTC. Unknown or failed verification states must remain explicit.
+All timestamps are timezone-aware. Unknown or failed verification states remain
+explicit. Event types are stable JSON contracts shared by every service.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any, Literal, Union
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.networks import IPvAnyAddress
 
 
 SCHEMA_VERSION = "0.1.0"
@@ -76,6 +77,64 @@ class EventEnvelope(StrictModel):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("timestamp must be timezone-aware")
         return value
+
+    @field_validator("schema_version")
+    @classmethod
+    def supported_schema_version_only(cls, value: str) -> str:
+        if value != SCHEMA_VERSION:
+            raise ValueError(f"unsupported schema_version: {value}; expected {SCHEMA_VERSION}")
+        return value
+
+
+class PullRequestEvent(EventEnvelope):
+    event_type: Literal["pull_request"] = "pull_request"
+    source: LayerSource = LayerSource.INGESTION
+    pr_id: str = Field(min_length=1)
+    repository: str = Field(min_length=3)
+    pr_number: int = Field(ge=1)
+    action: Literal["opened", "synchronize", "reopened", "closed"]
+    head_sha: str = Field(pattern=r"^[0-9a-fA-F]{7,64}$")
+    base_sha: str = Field(pattern=r"^[0-9a-fA-F]{7,64}$")
+
+
+class BuildScenarioEvent(EventEnvelope):
+    event_type: Literal["build_scenario"] = "build_scenario"
+    source: LayerSource = LayerSource.INGESTION
+    repository: str = Field(min_length=3)
+    commit_sha: str = Field(pattern=r"^[0-9a-fA-F]{7,64}$")
+    build_id: str = Field(min_length=1)
+    container_id: str = Field(min_length=1)
+    package_manager: Literal["npm", "pypi", "foundry"]
+    scenario_kind: Literal["benign", "suspicious_hook", "solidity_poc"]
+    package_name: str | None = None
+    package_version: str | None = None
+
+
+class ZeekConnectionEvent(EventEnvelope):
+    """Connection metadata derived from Zeek conn.log, not packet sequences."""
+
+    event_type: Literal["zeek_connection"] = "zeek_connection"
+    source: LayerSource = LayerSource.WIRE_FLOW
+    zeek_uid: str = Field(min_length=1)
+    src_ip: IPvAnyAddress
+    src_port: int = Field(ge=1, le=65535)
+    dst_ip: IPvAnyAddress
+    dst_port: int = Field(ge=1, le=65535)
+    transport_protocol: TransportProtocol
+    application_protocol: ApplicationProtocol
+    zeek_service: str | None = None
+    duration_seconds: float | None = Field(default=None, ge=0.0)
+    orig_bytes: int | None = Field(default=None, ge=0)
+    resp_bytes: int | None = Field(default=None, ge=0)
+    orig_pkts: int | None = Field(default=None, ge=0)
+    resp_pkts: int | None = Field(default=None, ge=0)
+    conn_state: str | None = None
+
+
+IngestionEvent = Annotated[
+    Union[PullRequestEvent, BuildScenarioEvent, ZeekConnectionEvent],
+    Field(discriminator="event_type"),
+]
 
 
 class CodeSliceAlert(EventEnvelope):
