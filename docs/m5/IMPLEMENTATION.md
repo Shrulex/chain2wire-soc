@@ -51,7 +51,7 @@ This supports CI and local development without Docker, Neo4j, Redpanda, or paid 
 ## 5. Investigator, Challenger, Judge
 
 ### Investigator
-Builds an evidence inventory and states whether code and flow alerts share explicit provenance. Summarizes verification outcomes without changing their typed verdict.
+Builds an evidence inventory and states whether code and flow alerts share explicit provenance. A sandbox result counts toward disposition only if its event_id or alert_id explicitly links it to a code/flow alert that participates in the cross-layer edge. Orphan or unrelated sandbox results are retained in the incident but cannot justify automatic escalation or dismissal.
 
 ### Challenger
 Flags missing cross-layer links, absent verifier results, TIMEOUT/HARNESS_ERROR/INCONCLUSIVE, contradictory PASS_EXPLOIT and NO_EXPLOIT results, and high detector scores contradicted by NO_EXPLOIT.
@@ -60,13 +60,13 @@ Flags missing cross-layer links, absent verifier results, TIMEOUT/HARNESS_ERROR/
 
 | Conditions | Disposition |
 |---|---|
-| Explicit code-to-flow edge, at least one PASS_EXPLOIT, all verification results determinate, no NO_EXPLOIT contradiction, no challenger finding | `ESCALATE_BLOCK` |
-| At least one detector alert, all verifier results are NO_EXPLOIT, and every present detector score is below 0.5 | `DISMISS_FP` |
+| Explicit code-to-flow edge, at least one PASS_EXPLOIT explicitly linked to an alert in that edge, all linked verification results determinate, no orphan verifier record, no NO_EXPLOIT contradiction, no challenger finding | `ESCALATE_BLOCK` |
+| At least one explicitly linked verifier result, every linked result is NO_EXPLOIT, no orphan verifier record, and every present detector score is below 0.5 | `DISMISS_FP` |
 | Missing verifier, missing edge, timeout, harness error, inconclusive, contradiction, high detector score, or other ambiguity | `NEEDS_HUMAN` |
 
 The confidence field is a deterministic policy constant (0.95, 0.90, or 0.50), **not a calibrated probability**. It must not be interpreted as a measured model confidence. The thresholds are provisional policy settings and will be evaluated through ablations; they are not reported as research findings.
 
-A single positive sandbox verdict without a cross-layer code/flow provenance edge is insufficient for automatic escalation. A single NO_EXPLOIT verdict is not enough to dismiss high detector scores. Unknown and failed verification states never collapse to a benign verdict.
+A positive sandbox verdict that is not explicitly linked to an alert participating in the code/flow provenance edge is insufficient for automatic escalation. Unlinked verifier records remain visible in evidence and force human review. A single NO_EXPLOIT verdict is not enough to dismiss high detector scores. Unknown and failed verification states never collapse to a benign verdict.
 
 ## 6. API
 
