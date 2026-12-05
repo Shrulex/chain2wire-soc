@@ -28,12 +28,12 @@ contract VulnerableVault is IVault {
 contract PatchedVault is IVault {
     mapping(address => uint256) public balances;
 
-    function deposit() external payable {
+    function deposit() external payable override {
         require(msg.value > 0, "zero deposit");
         balances[msg.sender] += msg.value;
     }
 
-    function withdraw() external {
+    function withdraw() external override {
         uint256 amount = balances[msg.sender];
         require(amount > 0, "no balance");
 
