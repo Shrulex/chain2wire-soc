@@ -161,10 +161,10 @@ These are targets only. No training corpus has been acquired or approved, no GNN
 - [x] Normalized Slither SSA read/write enrichment bridge.
 - [x] PyG HeteroData adapter and relation-specific R-GCN/GATv2 model implementation.
 - [x] Attention-guided k-hop source slice utility.
-- [x] FastAPI /analyze/code route and fail-closed /score/code contract.
+- [x] FastAPI /analyze/code route and fail-closed /score/code contract; sink candidate scores are mapped to syntax-node logits used by the training labels.
 - [x] Group-disjoint data validators and optional GNN/QLoRA training scripts.
-- [x] Hosted GitHub Actions run #19: 63 passed, 1 skipped (optional PyG forward test); both Compose profile configuration checks passed.
-- [ ] Optional PyG model forward test executes in a compatible environment (skipped in CI because Torch is not installed).
+- [x] Hosted GitHub Actions run #23 at the latest PR head: 65 passed, 1 skipped (optional PyG forward test); both Compose profile configuration checks passed.
+- [ ] Optional PyG model forward/backprop executes in a compatible environment (skipped in CI because Torch is not installed).
 - [ ] Real Slither SSA extraction is run against a verified Solidity fixture.
 - [ ] Labeled dataset manifest approved and graph labels audited.
 - [ ] GNN trained; checkpoint and held-out metrics registered.
