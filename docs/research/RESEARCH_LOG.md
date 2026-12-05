@@ -33,3 +33,14 @@
 - **Optional lab scaffolding added:** pinned optional images for Redpanda, Neo4j, Anvil, and Zeek offline PCAP analysis; ingestion API Dockerfile runs as non-root. Compose profiles are opt-in and host ports bind to loopback. Zeek profile performs offline PCAP analysis only.
 - **Safety:** no Docker socket is mounted. `make down` preserves volumes; `make clean-volumes` is the separate destructive target.
 - **Validation status at log time:** M1 branch tests and Compose profiles have not yet run in GitHub Actions. These commits are implementation work, not a passing integration result. No containers have been started and no full M1 acceptance claim is made.
+
+
+## 2026-12-05 — M1 CI validation and idempotency correction
+
+- **First M1 PR CI attempt:** run `47473499903` at commit `d326152f002311e609ecab2dfeeb569811c95412` failed with 32 passed and 2 failed. Both failures exposed the same defect: API requests that omitted `timestamp` received a new server-generated timestamp on retry, causing identical event IDs to be treated as conflicting payloads.
+- **Correction:** canonical identity hashing now excludes `timestamp` only when it was not supplied by the caller. The first accepted timestamp remains stored. An explicitly supplied timestamp remains part of identity; a different timestamp under the same event ID still conflicts. Regression coverage includes both default and explicit timestamp cases.
+- **Intermediate validation:** run `47473581335` at commit `30e559bedc0584d244fb0a5171931b1cb0b01420` passed 35 tests and both Compose profile configuration checks.
+- **Latest M1 validation:** run `47473677791` at commit `b6726616a7b8a5511cf17dd5de419d695f1ba434` completed successfully. All 38 tests passed in 0.49 seconds. The `full-lab` and `zeek-offline` Compose profiles both passed `docker compose config --quiet`.
+- **Additional coverage:** PR/build/Zeek topic routing, publisher-outage outbox retention, GitHub webhook signature validation, webhook delivery retry, and explicit timestamp conflict semantics.
+- **Warnings:** the successful test job reported two upstream dependency deprecation warnings (OpenTelemetry logging API and Starlette's httpx TestClient integration). They did not fail tests; dependency pinning/replacement will be reviewed before these dependencies become a long-term API test stack.
+- **Validation boundary:** Compose configuration was parsed only. No images were pulled and no containers were started. Live Redpanda/Neo4j/Anvil health, Zeek PCAP processing, and broker delivery remain unverified. No datasets, models, or paid resources were acquired.
