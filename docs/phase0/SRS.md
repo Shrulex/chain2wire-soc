@@ -65,10 +65,10 @@ The project is functionally complete only when all M1–M6 acceptance gates have
 
 ## 8. Constraints and assumptions
 
-- Current laptop: Windows 11, 16 GB RAM, Intel i5-1135G7, Intel Iris Xe integrated graphics, no Docker Desktop.
-- Latest PowerShell reading: C: has 12,699,545,600 bytes free (approximately 11.83 GiB).
+- Current laptop: Windows 11, 16 GB RAM, Intel i5-1135G7, likely Intel Iris Xe integrated graphics, no Docker Desktop.
+- **Latest researcher confirmation (2026-12-05):** 1.96 GB free storage. An earlier PowerShell reading documented approximately 11.83 GiB free on C:. These observations conflict; use 1.96 GB as the conservative working limit until the exact drive and current free-space reading are rechecked.
 - The 14.97 GB hidden `Image` volume is a Windows Recovery partition, not usable project storage. `DELLSUPPORT` and `WINRETOOLS` are also excluded.
-- Local CUDA training and a full Docker stack are not assumed.
+- Dedicated GPU VRAM is unconfirmed. Local CUDA training and a full Docker stack are not assumed.
 - No paid compute or managed services may be required.
 - Use short GitHub Actions CPU checks and free notebook sessions when available; neither is assumed to provide a permanent SOC host.
 - Full-lab containers remain opt-in; do not run them on the current laptop.
