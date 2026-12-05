@@ -55,7 +55,7 @@ def build_sarif(
             results.append({
                 "ruleId": "C2W.SANDBOX.VERIFICATION",
                 "level": "error" if exploit else "note",
-                "message": {"text": f"Sandbox verification returned {record.verdict.value} for alert {record.alert_id}."},
+                "message": {"text": f"Sandbox verification returned {str(record.verdict)} for alert {record.alert_id}."},
                 "properties": {
                     "scenarioId": record.scenario_id, "incidentId": incident.incident_id,
                     "alertId": record.alert_id, "verdictId": record.verdict_id,
