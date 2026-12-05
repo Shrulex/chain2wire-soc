@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, model_validator
 
 from services.wire_ml.features import FlowWindow
 from services.wire_ml.topology import build_host_interaction_graph
@@ -18,15 +18,15 @@ from shared.schemas import (
 
 
 class FlowWindowRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     flow_id: str = Field(min_length=1)
     window_id: str = Field(min_length=1)
     capture_id: str = Field(min_length=1)
     scenario_id: str = Field(min_length=1)
-    src_ip: str = Field(min_length=1)
+    src_ip: IPvAnyAddress
     src_port: int = Field(ge=1, le=65535)
-    dst_ip: str = Field(min_length=1)
+    dst_ip: IPvAnyAddress
     dst_port: int = Field(ge=1, le=65535)
     transport_protocol: TransportProtocol
     application_protocol: ApplicationProtocol = ApplicationProtocol.UNKNOWN
@@ -56,14 +56,26 @@ class FlowWindowRequest(BaseModel):
         }
         if len(sizes) != 1:
             raise ValueError("sequence channels and mask must have equal lengths")
-        if sum(value > 0 for value in self.mask) < self.packet_count:
-            raise ValueError("mask valid count cannot be smaller than packet_count")
         if any(value not in (0.0, 1.0) for value in self.mask):
             raise ValueError("mask values must be 0 or 1")
+        if sum(self.mask) != self.packet_count:
+            raise ValueError("mask valid count must equal packet_count")
         if self.packet_count > len(self.mask):
             raise ValueError("packet_count exceeds sequence length")
+        if any(value not in (-1.0, 0.0, 1.0) for value in self.direction):
+            raise ValueError("direction values must be -1, 0, or 1")
+        if any(
+            (direction == 0.0) != (mask == 0.0)
+            for direction, mask in zip(self.direction, self.mask)
+        ):
+            raise ValueError("direction padding must agree with the sequence mask")
         if self.timestamp_end < self.timestamp_start:
             raise ValueError("timestamp_end must be >= timestamp_start")
+        if (
+            "packet_count" in self.summary_features
+            and self.summary_features["packet_count"] != float(self.packet_count)
+        ):
+            raise ValueError("summary packet_count must match packet_count")
         return self
 
     def to_domain(self) -> FlowWindow:
@@ -72,9 +84,9 @@ class FlowWindowRequest(BaseModel):
             window_id=self.window_id,
             capture_id=self.capture_id,
             scenario_id=self.scenario_id,
-            src_ip=self.src_ip,
+            src_ip=str(self.src_ip),
             src_port=self.src_port,
-            dst_ip=self.dst_ip,
+            dst_ip=str(self.dst_ip),
             dst_port=self.dst_port,
             transport_protocol=self.transport_protocol.value,
             application_protocol=self.application_protocol.value,
@@ -96,12 +108,110 @@ class FlowWindowRequest(BaseModel):
         )
 
 
+class FlowWindowBatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    windows: list[FlowWindowRequest] = Field(min_length=2, max_length=512)
+
+    @model_validator(mode="after")
+    def validate_session_batch(self):
+        scenario_ids = {window.scenario_id for window in self.windows}
+        group_ids = {window.group_id for window in self.windows}
+        sequence_lengths = {
+            len(window.mask) for window in self.windows
+        }
+        window_ids = [window.window_id for window in self.windows]
+        if len(scenario_ids) != 1:
+            raise ValueError("all windows in a batch must share one scenario_id")
+        if len(group_ids) != 1 or None in group_ids:
+            raise ValueError("all windows in a batch require the same non-empty group_id")
+        if len(sequence_lengths) != 1:
+            raise ValueError("all windows in a batch must have equal sequence length")
+        if len(set(window_ids)) != len(window_ids):
+            raise ValueError("window_id values must be unique within a batch")
+        return self
+
+
+def _score_windows(
+    windows: list[FlowWindow],
+    model: Any,
+    torch: Any,
+) -> list[float]:
+    if not windows:
+        raise ValueError("at least one flow window is required")
+    sequence_lengths = {
+        len(window.packet_size_signed_log) for window in windows
+    }
+    if len(sequence_lengths) != 1:
+        raise ValueError("all windows must have equal sequence length")
+
+    topology = build_host_interaction_graph(windows)
+    sequence = torch.tensor(
+        [
+            [
+                list(window.packet_size_signed_log),
+                list(window.inter_arrival_log_ms),
+                list(window.direction),
+            ]
+            for window in windows
+        ],
+        dtype=torch.float32,
+    )
+    mask = torch.tensor(
+        [list(window.mask) for window in windows], dtype=torch.float32
+    )
+    host_features = torch.tensor(
+        topology.node_features, dtype=torch.float32
+    )
+    edge_index = torch.tensor(topology.edge_index, dtype=torch.long)
+    src_index = torch.tensor(topology.flow_src_index, dtype=torch.long)
+    dst_index = torch.tensor(topology.flow_dst_index, dtype=torch.long)
+
+    model.eval()
+    with torch.no_grad():
+        logits = model(
+            sequence,
+            mask,
+            host_features,
+            edge_index,
+            src_index,
+            dst_index,
+        )
+        return torch.sigmoid(logits).detach().cpu().tolist()
+
+
+def _to_alert(
+    window: FlowWindow,
+    score: float,
+    model_version: str,
+) -> EncryptedFlowAlert:
+    return EncryptedFlowAlert(
+        scenario_id=window.scenario_id,
+        source="wire_flow",
+        src_ip=window.src_ip,
+        dst_ip=window.dst_ip,
+        dst_port=window.dst_port,
+        transport_protocol=window.transport_protocol,
+        application_protocol=window.application_protocol,
+        anomaly_score=score,
+        ks_drift_pvalue=None,
+        tta_adapted=False,
+        model_version=model_version,
+        flow_feature_ref=f"feature://{window.capture_id}/{window.window_id}",
+        evidence_refs=[
+            f"capture:{window.capture_id}",
+            f"flow:{window.flow_id}",
+            f"window:{window.window_id}",
+        ],
+    )
+
+
 def create_app(checkpoint_path: str | None = None) -> FastAPI:
     app = FastAPI(
         title="Chain2Wire-SOC Encrypted Flow API",
-        version="0.1.0",
+        version="0.2.0",
         description=(
-            "Payload-free packet sequence and host topology scoring. "
+            "Payload-free packet sequence and session-context host topology scoring. "
             "Application protocol labels must come from explicit annotations."
         ),
     )
@@ -121,7 +231,7 @@ def create_app(checkpoint_path: str | None = None) -> FastAPI:
             app.state.model = build_detector_from_checkpoint(checkpoint)
             app.state.model_version = str(
                 checkpoint.get("metadata", {}).get(
-                    "model_version", "tcn-graphsage-unversioned"
+                    "model_version", "tcn-session-graphsage-unversioned"
                 )
             )
         except Exception as exc:
@@ -156,8 +266,7 @@ def create_app(checkpoint_path: str | None = None) -> FastAPI:
 
     @app.post("/score/window", response_model=EncryptedFlowAlert)
     def score_window(request: FlowWindowRequest) -> EncryptedFlowAlert:
-        model = app.state.model
-        if model is None:
+        if app.state.model is None:
             raise HTTPException(
                 status_code=503,
                 detail=(
@@ -165,65 +274,43 @@ def create_app(checkpoint_path: str | None = None) -> FastAPI:
                     "Run the documented flow training workflow before requesting model scores."
                 ),
             )
-
         try:
             import torch
 
             window = request.to_domain()
-            topology = build_host_interaction_graph([window])
-            sequence = torch.tensor(
-                [[
-                    list(window.packet_size_signed_log),
-                    list(window.inter_arrival_log_ms),
-                    list(window.direction),
-                ]],
-                dtype=torch.float32,
+            score = _score_windows([window], app.state.model, torch)[0]
+            return _to_alert(
+                window,
+                score,
+                app.state.model_version or "unversioned",
             )
-            mask = torch.tensor(
-                [list(window.mask)], dtype=torch.float32
-            )
-            host_features = torch.tensor(
-                topology.node_features, dtype=torch.float32
-            )
-            edge_index = torch.tensor(topology.edge_index, dtype=torch.long)
-            src_index = torch.tensor(
-                topology.flow_src_index, dtype=torch.long
-            )
-            dst_index = torch.tensor(
-                topology.flow_dst_index, dtype=torch.long
-            )
+        except HTTPException:
+            raise
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-            model.eval()
-            with torch.no_grad():
-                logit = model(
-                    sequence,
-                    mask,
-                    host_features,
-                    edge_index,
-                    src_index,
-                    dst_index,
-                )
-                score = float(torch.sigmoid(logit)[0].item())
-
-            return EncryptedFlowAlert(
-                scenario_id=window.scenario_id,
-                source="wire_flow",
-                src_ip=window.src_ip,
-                dst_ip=window.dst_ip,
-                dst_port=window.dst_port,
-                transport_protocol=window.transport_protocol,
-                application_protocol=window.application_protocol,
-                anomaly_score=score,
-                ks_drift_pvalue=None,
-                tta_adapted=False,
-                model_version=app.state.model_version or "unversioned",
-                flow_feature_ref=f"feature://{window.capture_id}/{window.window_id}",
-                evidence_refs=[
-                    f"capture:{window.capture_id}",
-                    f"flow:{window.flow_id}",
-                    f"window:{window.window_id}",
-                ],
+    @app.post("/score/windows", response_model=list[EncryptedFlowAlert])
+    def score_session_windows(
+        request: FlowWindowBatchRequest,
+    ) -> list[EncryptedFlowAlert]:
+        if app.state.model is None:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "No trained TCN+GraphSAGE checkpoint is configured. "
+                    "Run the documented flow training workflow before requesting model scores."
+                ),
             )
+        try:
+            import torch
+
+            windows = [item.to_domain() for item in request.windows]
+            scores = _score_windows(windows, app.state.model, torch)
+            version = app.state.model_version or "unversioned"
+            return [
+                _to_alert(window, score, version)
+                for window, score in zip(windows, scores)
+            ]
         except HTTPException:
             raise
         except (ValueError, RuntimeError) as exc:
