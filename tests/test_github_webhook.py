@@ -120,3 +120,21 @@ def test_github_webhook_ignores_unsupported_pull_request_action(tmp_path):
     assert response.status_code == 202
     assert response.json()["ignored"] is True
     assert app.state.event_store.pending_count() == 0
+
+
+def test_github_webhook_rejects_oversized_body_before_parsing(tmp_path):
+    app = create_app(
+        tmp_path / "events.sqlite3",
+        webhook_secret="test-webhook-secret",
+    )
+    body = b"x" * (1_048_576 + 1)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/webhooks/github",
+            content=body,
+            headers={"X-GitHub-Event": "pull_request"},
+        )
+
+    assert response.status_code == 413
+    assert app.state.event_store.pending_count() == 0
