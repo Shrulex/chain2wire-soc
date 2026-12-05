@@ -1,6 +1,7 @@
 """Group-disjoint, label-audited encrypted-flow window dataset loader."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import math
 from dataclasses import dataclass
@@ -60,13 +61,31 @@ def _parse_window(raw: dict[str, Any]) -> FlowWindow:
         raise ValueError("flow timestamp_end must be >= timestamp_start")
     if any(value not in (-1.0, 0.0, 1.0) for value in window.direction):
         raise ValueError("flow direction values must be -1, 0, or 1")
-    if any(
-        (direction == 0.0) != (mask == 0.0)
-        for direction, mask in zip(window.direction, window.mask)
+    if any(value < 0.0 for value in window.inter_arrival_log_ms):
+        raise ValueError("flow inter-arrival values must be non-negative")
+    for size, interval, direction, mask in zip(
+        window.packet_size_signed_log,
+        window.inter_arrival_log_ms,
+        window.direction,
+        window.mask,
     ):
-        raise ValueError("flow direction padding must agree with the sequence mask")
+        if mask == 0.0:
+            if size != 0.0 or interval != 0.0 or direction != 0.0:
+                raise ValueError("padded sequence values must all be zero")
+        elif direction == 0.0 or size * direction <= 0.0:
+            raise ValueError("packet-size sign must agree with packet direction")
     if window.packet_count < 1 or window.packet_count > len(window.mask):
         raise ValueError("flow packet_count is outside the sequence length")
+    if (
+        "packet_count" in window.summary_features
+        and window.summary_features["packet_count"] != float(window.packet_count)
+    ):
+        raise ValueError("summary packet_count must match packet_count")
+    try:
+        ipaddress.ip_address(window.src_ip)
+        ipaddress.ip_address(window.dst_ip)
+    except ValueError as exc:
+        raise ValueError("flow source and destination must be valid IP addresses") from exc
     if window.split not in {None, "train", "validation", "test"}:
         raise ValueError("window split must be train, validation, test, or None")
     return window
