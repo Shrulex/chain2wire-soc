@@ -21,9 +21,9 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install project and test dependencies
-        run: python -m pip install -e ".[dev]"
-      - name: Run all CPU and mock integration tests
+      - name: Install project and lightweight parser test dependencies
+        run: python -m pip install -e ".[dev,graph]"
+      - name: Run all CPU, mock, and Tree-sitter tests
         run: python -m pytest -q
       - name: Validate full-lab Compose configuration without starting services
         run: docker compose --profile full-lab config --quiet
