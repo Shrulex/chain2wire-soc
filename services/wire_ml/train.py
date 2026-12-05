@@ -1,7 +1,9 @@
-"""Optional supervised TCN + GraphSAGE training runner.
+"""Optional supervised TCN + session-context GraphSAGE training runner.
 
 Requires PyTorch/PyG and an approved, group-disjoint flow-window dataset.
 No capture files, weights, or remote models are downloaded by this script.
+Each optimizer step builds one interaction graph from all windows in a session
+group so GraphSAGE can learn from multiple communicating hosts and flows.
 """
 from __future__ import annotations
 
@@ -13,42 +15,60 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from services.wire_ml.dataset import FlowTrainingSample, load_flow_jsonl
+from services.wire_ml.dataset import (
+    FlowTrainingSample,
+    group_samples_by_session,
+    load_flow_jsonl,
+)
 from services.wire_ml.topology import build_host_interaction_graph
 
 
 def _tensor_batch(
-    sample: FlowTrainingSample,
+    samples: list[FlowTrainingSample],
     torch: Any,
     device: Any,
 ) -> tuple[tuple[Any, ...], Any]:
-    window = sample.window
-    sequence = torch.tensor(
-        [[
+    if not samples:
+        raise ValueError("cannot build a model batch from an empty session group")
+    group_ids = {sample.group_id for sample in samples}
+    splits = {sample.split for sample in samples}
+    if len(group_ids) != 1 or len(splits) != 1:
+        raise ValueError("a topology batch must contain exactly one session group and split")
+
+    windows = [sample.window for sample in samples]
+    sequence_lengths = {
+        len(window.packet_size_signed_log) for window in windows
+    }
+    if len(sequence_lengths) != 1:
+        raise ValueError("all windows in a topology batch must have equal sequence length")
+
+    sequences = [
+        [
             list(window.packet_size_signed_log),
             list(window.inter_arrival_log_ms),
             list(window.direction),
-        ]],
-        dtype=torch.float32,
-        device=device,
-    )
-    mask = torch.tensor(
-        [list(window.mask)], dtype=torch.float32, device=device
-    )
-    topology = build_host_interaction_graph([window])
+        ]
+        for window in windows
+    ]
+    masks = [list(window.mask) for window in windows]
+    topology = build_host_interaction_graph(windows)
+    sequence = torch.tensor(sequences, dtype=torch.float32, device=device)
+    mask = torch.tensor(masks, dtype=torch.float32, device=device)
     host_features = torch.tensor(
         topology.node_features, dtype=torch.float32, device=device
     )
-    edge_index = torch.tensor(
-        topology.edge_index, dtype=torch.long, device=device
-    )
+    edge_index = torch.tensor(topology.edge_index, dtype=torch.long, device=device)
     src_index = torch.tensor(
         topology.flow_src_index, dtype=torch.long, device=device
     )
     dst_index = torch.tensor(
         topology.flow_dst_index, dtype=torch.long, device=device
     )
-    label = torch.tensor([sample.target_label], dtype=torch.float32, device=device)
+    labels = torch.tensor(
+        [sample.target_label for sample in samples],
+        dtype=torch.float32,
+        device=device,
+    )
     return (
         sequence,
         mask,
@@ -56,7 +76,7 @@ def _tensor_batch(
         edge_index,
         src_index,
         dst_index,
-    ), label
+    ), labels
 
 
 def _average_precision(scores: list[float], labels: list[int]) -> float:
@@ -69,16 +89,24 @@ def _average_precision(scores: list[float], labels: list[int]) -> float:
     return float(average_precision_score(labels, scores))
 
 
-def _evaluate(samples, model, torch, device):
+def _require_two_classes(samples: list[FlowTrainingSample], split: str) -> None:
+    labels = {sample.target_label for sample in samples}
+    if labels != {0, 1}:
+        raise ValueError(
+            f"{split} split must contain both binary classes for average precision"
+        )
+
+
+def _evaluate(groups, model, torch, device):
     model.eval()
     scores: list[float] = []
     labels: list[int] = []
     with torch.no_grad():
-        for sample in samples:
-            inputs, target = _tensor_batch(sample, torch, device)
+        for group in groups:
+            inputs, targets = _tensor_batch(group, torch, device)
             logits = model(*inputs)
-            scores.append(float(torch.sigmoid(logits)[0].cpu().item()))
-            labels.append(sample.target_label)
+            scores.extend(torch.sigmoid(logits).detach().cpu().tolist())
+            labels.extend(int(value) for value in targets.detach().cpu().tolist())
     return _average_precision(scores, labels), scores, labels
 
 
@@ -96,12 +124,16 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     train_samples = [sample for sample in samples if sample.split == "train"]
     validation_samples = [sample for sample in samples if sample.split == "validation"]
     test_samples = [sample for sample in samples if sample.split == "test"]
+    _require_two_classes(train_samples, "training")
+    _require_two_classes(validation_samples, "validation")
+    _require_two_classes(test_samples, "test")
 
+    train_groups = group_samples_by_session(train_samples)
+    validation_groups = group_samples_by_session(validation_samples)
+    test_groups = group_samples_by_session(test_samples)
     train_labels = [sample.target_label for sample in train_samples]
     positives = sum(train_labels)
     negatives = len(train_labels) - positives
-    if positives == 0 or negatives == 0:
-        raise ValueError("training split must contain both binary classes")
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -131,15 +163,15 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     history: list[dict[str, float | int]] = []
     for epoch in range(1, args.epochs + 1):
         model.train()
-        order = list(train_samples)
+        order = list(train_groups)
         random.shuffle(order)
         losses: list[float] = []
-        for sample in order:
-            inputs, target = _tensor_batch(sample, torch, device)
+        for group in order:
+            inputs, targets = _tensor_batch(group, torch, device)
             optimizer.zero_grad(set_to_none=True)
             logits = model(*inputs)
             loss = F.binary_cross_entropy_with_logits(
-                logits, target, pos_weight=positive_weight
+                logits, targets, pos_weight=positive_weight
             )
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -147,12 +179,13 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
             losses.append(float(loss.detach().cpu().item()))
 
         validation_ap, _, _ = _evaluate(
-            validation_samples, model, torch, device
+            validation_groups, model, torch, device
         )
         record = {
             "epoch": epoch,
             "mean_train_loss": sum(losses) / len(losses),
             "validation_average_precision": validation_ap,
+            "train_session_groups": len(train_groups),
         }
         history.append(record)
         print(json.dumps(record, sort_keys=True))
@@ -162,7 +195,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
             checkpoint = {
                 "model_state_dict": model.state_dict(),
                 "metadata": {
-                    "model_version": "tcn-graphsage-0.1.0",
+                    "model_version": "tcn-session-graphsage-0.2.0",
                     "feature_version": "0.1.0",
                     "sequence_channels": 3,
                     "host_feature_dim": 8,
@@ -170,6 +203,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
                     "tcn_levels": args.tcn_levels,
                     "dropout": args.dropout,
                     "seed": args.seed,
+                    "graph_context": "all unique flows within one group_id session",
                     "dataset_sha256": hashlib.sha256(
                         dataset_path.read_bytes()
                     ).hexdigest(),
@@ -181,10 +215,10 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     checkpoint = torch.load(output_path, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint["model_state_dict"])
     test_ap, test_scores, test_labels = _evaluate(
-        test_samples, model, torch, device
+        test_groups, model, torch, device
     )
     result = {
-        "model_version": "tcn-graphsage-0.1.0",
+        "model_version": "tcn-session-graphsage-0.2.0",
         "checkpoint": str(output_path),
         "dataset_sha256": checkpoint["metadata"]["dataset_sha256"],
         "seed": args.seed,
@@ -192,6 +226,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         "best_validation_average_precision": best_validation_ap,
         "held_out_test_average_precision": test_ap,
         "test_examples": len(test_labels),
+        "test_session_groups": len(test_groups),
         "test_scores": test_scores,
         "test_labels": test_labels,
         "history": history,
