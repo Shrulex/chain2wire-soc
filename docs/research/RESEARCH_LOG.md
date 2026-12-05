@@ -202,3 +202,13 @@
 - **Compose validation:** `docker compose --profile full-lab config --quiet` passed, and `docker compose --profile zeek-offline config --quiet` passed. No services were started.
 - **Interpretation:** this validates the CPU/mock SOC API, SQLite storage, provenance correlation, triage rules, SARIF output, existing M1–M4 contracts, and Compose configuration. It does not validate external LLM behavior, optional neural model execution, real Docker/Foundry runtime, or research-performance claims.
 - **M5 status:** implementation foundation is ready to merge. Research ablations remain planned and unexecuted; no false-positive reduction, decision accuracy, edge precision/recall, or triage latency result is claimed.
+
+## 2026-12-05 — M6 dashboard and synthetic ablation implementation started
+
+- Added a Next.js dashboard package with an incident overview, detail/evidence timeline, explicit provenance edge view, decision panel, re-triage action and SARIF export. The dashboard consumes same-origin proxy routes to the existing SOC API; it does not read SQLite directly.
+- Extended SOC incident detail/list projections with bounded type-specific record summaries and saved decisions. Added API tests for code, encrypted-flow, sandbox and decision projection.
+- Added a fixed synthetic M6 scenario fixture and CPU-only ablation runner for E1 provenance link comparisons, E2 triage policy comparisons, and E3 gated feature-TTA mechanism comparison. The fixture contains explicit oracle labels, orphan verifier records, missing-verifier cases and contradictory verifier cases.
+- The E3 drift flag is controlled/injected by the experiment to isolate the adaptation mechanism; it does not evaluate River KSWIN drift detection delay. Attack samples are explicitly marked untrusted and are not permitted to update the baseline.
+- CI has been extended to run the M6 ablation runner, upload its JSON/Markdown artifacts, and perform a strict Node 22 Next.js production build. Validation has not yet completed; no numerical experiment result is claimed at this point.
+- Dashboard is documented as loopback-only and unauthenticated. It must not be exposed publicly without an explicit security/authentication layer.
+
