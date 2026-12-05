@@ -67,15 +67,15 @@ export default function DashboardPage() {
         <div className="nav-item muted"><span className="nav-glyph">◈</span> Verification lab <em>M4</em></div>
         <div className="nav-item muted"><span className="nav-glyph">≋</span> Model telemetry <em>M3</em></div>
         <div className="sidebar-footer">
-          <span className="connection-dot" />
-          <span><strong>LOCAL SOC API</strong><small>SQLite · CPU / mock mode</small></span>
+          <span className={state === "ready" ? "connection-dot" : state === "error" ? "connection-dot disconnected" : "connection-dot checking"} />
+          <span><strong>LOCAL SOC API</strong><small>{state === "ready" ? "Connected · SQLite" : state === "error" ? "Disconnected · retry required" : "Checking connection…"}</small></span>
         </div>
       </aside>
 
       <section className="main-panel">
         <header className="topbar">
           <div className="breadcrumb">WORKSPACE <span>/</span> INCIDENT OVERVIEW</div>
-          <div className="topbar-right"><span className="live-indicator" /> LIVE API STATUS <button className="icon-button" onClick={() => void loadIncidents()} aria-label="Refresh incidents">↻</button></div>
+          <div className="topbar-right"><span className={state === "ready" ? "live-indicator" : state === "error" ? "error-indicator" : "waiting-indicator"} /> {state === "ready" ? "API CONNECTED" : state === "error" ? "API UNAVAILABLE" : "CHECKING API"} <button className="icon-button" onClick={() => void loadIncidents()} aria-label="Refresh incidents">↻</button></div>
         </header>
 
         <div className="page-content">
