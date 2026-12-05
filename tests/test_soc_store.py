@@ -62,6 +62,14 @@ def test_incident_and_decision_round_trip():
     assert store.get_decision("incident-001") == decision
 
 
+def test_record_type_is_part_of_idempotency_digest():
+    store = SQLiteSocStore()
+    record = make_code()
+    store.add_record("code_alert", record)
+    with pytest.raises(RecordConflictError):
+        store.add_record("flow_alert", record)
+
+
 def test_record_type_must_match_validated_model():
     store = SQLiteSocStore()
     with pytest.raises(ValueError, match="does not match"):
