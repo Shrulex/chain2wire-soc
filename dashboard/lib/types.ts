@@ -1,0 +1,66 @@
+export type Provenance = {
+  pr_id?: string | null;
+  commit_sha?: string | null;
+  build_id?: string | null;
+  container_id?: string | null;
+};
+
+export type EvidenceRecord = {
+  record_id: string;
+  record_type: string;
+  scenario_id: string;
+  timestamp: string;
+  evidence_refs: string[];
+  provenance: Provenance;
+  alert_id?: string | null;
+  details: Record<string, unknown>;
+};
+
+export type CorrelationEdge = {
+  edge_id: string;
+  scenario_id: string;
+  source_record_id: string;
+  target_record_id: string;
+  source_record_type: string;
+  target_record_type: string;
+  relation: string;
+  matched_keys: string[];
+  evidence_refs: string[];
+};
+
+export type Incident = {
+  incident_id: string;
+  scenario_id: string;
+  record_ids: string[];
+  linked_alert_ids: string[];
+  code_alert_ids: string[];
+  flow_alert_ids: string[];
+  sandbox_verdict_ids: string[];
+  edges: CorrelationEdge[];
+  evidence_refs: string[];
+  decision?: Decision | null;
+};
+
+export type Decision = {
+  incident_id: string;
+  scenario_id: string;
+  linked_alert_ids: string[];
+  investigator_hypothesis: string;
+  challenger_rebuttal: string;
+  sandbox_verdicts: unknown[];
+  final_verdict: "ESCALATE_BLOCK" | "DISMISS_FP" | "NEEDS_HUMAN";
+  confidence: number;
+  evidence_refs: string[];
+  sarif_artifact_ref?: string | null;
+  created_at: string;
+};
+
+export type IncidentDetail = {
+  incident: Incident;
+  decision: Decision | null;
+  records: EvidenceRecord[];
+};
+
+export type ApiError = {
+  detail?: string;
+};
