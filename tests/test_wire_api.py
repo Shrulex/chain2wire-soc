@@ -136,3 +136,31 @@ def test_api_rejects_mask_packet_count_mismatch():
         response = client.post("/analyze/window", json=payload)
 
     assert response.status_code == 422
+
+
+def test_api_rejects_packet_size_direction_mismatch():
+    app = create_app()
+    payload = window_payload()
+    payload["packet_size_signed_log"][1] = 5.0
+    with TestClient(app) as client:
+        response = client.post("/analyze/window", json=payload)
+
+    assert response.status_code == 422
+    assert "sign must agree" in response.text
+
+
+def test_api_rejects_nonzero_padding_and_negative_inter_arrival():
+    app = create_app()
+    payload = window_payload()
+    payload["packet_size_signed_log"][3] = 0.25
+    with TestClient(app) as client:
+        response = client.post("/analyze/window", json=payload)
+
+    assert response.status_code == 422
+
+    payload = window_payload()
+    payload["inter_arrival_log_ms"][1] = -1.0
+    with TestClient(app) as client:
+        response = client.post("/analyze/window", json=payload)
+
+    assert response.status_code == 422
