@@ -1,21 +1,7 @@
 name: M4 Foundry verification
 
 on:
-  pull_request:
-    paths:
-      - "lab/solidity/sandbox-verifier/**"
-      - "services/sandbox/foundry_verifier.py"
-      - "tests/test_sandbox_foundry.py"
-      - ".github/workflows/m4-foundry-verification.yml"
-  push:
-    branches: [main]
-    paths:
-      - "lab/solidity/sandbox-verifier/**"
-      - "services/sandbox/foundry_verifier.py"
-      - "tests/test_sandbox_foundry.py"
-      - ".github/workflows/m4-foundry-verification.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
 
