@@ -73,7 +73,13 @@ class SQLiteSocStore:
     def _canonical_json(value: dict[str, Any]) -> str:
         return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
-    def add_record(self, record_type: str, record: SocRecord) -> bool:
+    def add_record(
+        self,
+        record_type: str,
+        record: SocRecord,
+        *,
+        idempotency_payload: dict[str, Any] | None = None,
+    ) -> bool:
         actual_type = get_record_type(record)
         if record_type != actual_type:
             raise ValueError(
@@ -82,7 +88,12 @@ class SQLiteSocStore:
         record_id = get_record_id(record)
         scenario_id = get_scenario_id(record)
         payload_json = self._canonical_json(record.model_dump(mode="json"))
-        digest = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+        # Hash the original validated request payload when available. This avoids
+        # changing the idempotency key when Pydantic supplies a fresh default
+        # timestamp for an otherwise identical replay.
+        digest_payload = idempotency_payload if idempotency_payload is not None else record.model_dump(mode="json")
+        digest_json = self._canonical_json(digest_payload)
+        digest = hashlib.sha256(digest_json.encode("utf-8")).hexdigest()
 
         with self._lock:
             existing = self._connection.execute(
