@@ -202,3 +202,25 @@
 - **Compose validation:** `docker compose --profile full-lab config --quiet` passed, and `docker compose --profile zeek-offline config --quiet` passed. No services were started.
 - **Interpretation:** this validates the CPU/mock SOC API, SQLite storage, provenance correlation, triage rules, SARIF output, existing M1–M4 contracts, and Compose configuration. It does not validate external LLM behavior, optional neural model execution, real Docker/Foundry runtime, or research-performance claims.
 - **M5 status:** implementation foundation is ready to merge. Research ablations remain planned and unexecuted; no false-positive reduction, decision accuracy, edge precision/recall, or triage latency result is claimed.
+
+## 2026-12-05 — M6 dashboard and synthetic ablation implementation started
+
+- Added a Next.js dashboard package with an incident overview, detail/evidence timeline, explicit provenance edge view, decision panel, re-triage action and SARIF export. The dashboard consumes same-origin proxy routes to the existing SOC API; it does not read SQLite directly.
+- Extended SOC incident detail/list projections with bounded type-specific record summaries and saved decisions. Added API tests for code, encrypted-flow, sandbox and decision projection.
+- Added a fixed synthetic M6 scenario fixture and CPU-only ablation runner for E1 provenance link comparisons, E2 triage policy comparisons, and E3 gated feature-TTA mechanism comparison. The fixture contains explicit oracle labels, orphan verifier records, missing-verifier cases and contradictory verifier cases.
+- The E3 drift flag is controlled/injected by the experiment to isolate the adaptation mechanism; it does not evaluate River KSWIN drift detection delay. Attack samples are explicitly marked untrusted and are not permitted to update the baseline.
+- CI has been extended to run the M6 ablation runner, upload its JSON/Markdown artifacts, and perform a strict Node 22 Next.js production build. Validation has not yet completed; no numerical experiment result is claimed at this point.
+- Dashboard is documented as loopback-only and unauthenticated. It must not be exposed publicly without an explicit security/authentication layer.
+
+
+
+## 2026-12-05 — M6 dashboard and synthetic ablation CI acceptance
+
+- **CI run:** GitHub Actions run #69 / ID `47489680610`, tested source commit `bb77d1cd464841fe29c287897fe17d6628a6c0c3`.
+- **Outcome:** `149 passed, 8 skipped, 0 failed`; 2 warnings. Both full-lab and Zeek-offline Compose config checks passed. The deterministic M6 ablation runner completed and uploaded its JSON/Markdown artifact. The Next.js dashboard production build passed compilation, TypeScript checking and static-page generation.
+- **Dashboard API correction:** initial M6 runs failed because the shared `SandboxVerdict` contract has no timestamp and no PR/commit/build/container fields. The M6 typed projection now uses nullable timestamp and optional provenance identifiers; no synthetic values are inserted. The final CI run passes the existing M5 SARIF API test and the new dashboard detail tests.
+- **E1 provenance:** on 16 synthetic scenarios, explicit identifier matching achieved precision/recall/F1 1.000/1.000/1.000 (14 TP, 0 FP, 0 FN, 2 TN). Scenario-only grouping achieved 0.875/1.000/0.933 (14 TP, 2 FP, 0 FN, 0 TN).
+- **E2 triage:** score-only accuracy 0.500, cross-layer without verifier 0.625, full deterministic M5 triad 1.000; full triad had zero false escalations/dismissals and routed the eight intentionally ambiguous cases to human review (50% review rate).
+- **E3 TTA:** controlled synthetic shift: frozen benign FPR 1.000; gated TTA benign FPR 0.000; attack recall 1.000 both; 40 analyst-confirmed benign updates accepted; all 10 untrusted attack updates rejected. This uses an injected drift signal, not River KSWIN.
+- **Evidence:** fixture version `m6-soc-synthetic-v1`, SHA-256 `bb156146a07d443cb68ceaf2c299750c9a14582d5d1cf746242031c4b078c8de`, runner `m6-synthetic-ablation-runner-0.1.0`, Python 3.11.18, seed 42. Full summary at `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`; raw artifact ID `15920370335` (ZIP digest `55e8f8ab09a72b9a171f0adb941ec55f70f1ccf70e269582530cf43d246b7db3`).
+- **Critical limitation:** these are small, deterministic synthetic oracle fixtures. They do not demonstrate operational false-positive reduction, generalization, malware detection accuracy, KSWIN drift delay, or analyst productivity. Public/controlled data evaluation remains necessary.

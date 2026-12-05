@@ -32,3 +32,13 @@ Thumbs.db
 # Foundry build outputs
 lab/solidity/sandbox-verifier/out/
 lab/solidity/sandbox-verifier/cache/
+
+# Synthetic ablation outputs (reproducible results are copied to docs/research/results)
+artifacts/ablations/
+
+# Next.js dashboard build outputs
+dashboard/node_modules/
+dashboard/.next/
+dashboard/out/
+dashboard/.env.local
+dashboard/.env.*.local

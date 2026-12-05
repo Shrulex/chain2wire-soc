@@ -116,3 +116,106 @@ def get_scenario_id(record: SocRecord) -> str:
 
 def get_alert_id(record: CodeSliceAlert | EncryptedFlowAlert) -> str:
     return record.alert_id or record.event_id
+
+
+
+def summarize_record(record: SocRecord) -> dict[str, Any]:
+    """Return a typed, UI-safe evidence summary without dumping arbitrary payloads."""
+    record_timestamp = getattr(record, "timestamp", None)
+    result: dict[str, Any] = {
+        "record_id": get_record_id(record),
+        "record_type": get_record_type(record),
+        "scenario_id": record.scenario_id,
+        "timestamp": record_timestamp.isoformat() if record_timestamp is not None else None,
+        "evidence_refs": list(record.evidence_refs),
+        "provenance": {
+            "pr_id": getattr(record, "pr_id", None),
+            "commit_sha": getattr(record, "commit_sha", None),
+            "build_id": getattr(record, "build_id", None),
+            "container_id": getattr(record, "container_id", None),
+        },
+        "details": {},
+    }
+
+    if isinstance(record, CodeSliceAlert):
+        result["alert_id"] = get_alert_id(record)
+        result["details"] = {
+            "repository": record.repository,
+            "file_path": record.file_path,
+            "language": record.language,
+            "sink_symbol": record.sink_symbol,
+            "gnn_score": record.gnn_score,
+            "sliced_code": record.sliced_code[:4000],
+            "unresolved_dynamic_calls": list(record.unresolved_dynamic_calls),
+            "graph_artifact_ref": record.graph_artifact_ref,
+        }
+    elif isinstance(record, EncryptedFlowAlert):
+        result["alert_id"] = get_alert_id(record)
+        result["details"] = {
+            "source_ip": record.src_ip,
+            "destination_ip": record.dst_ip,
+            "destination_port": record.dst_port,
+            "transport_protocol": str(record.transport_protocol),
+            "application_protocol": str(record.application_protocol),
+            "anomaly_score": record.anomaly_score,
+            "ks_drift_pvalue": record.ks_drift_pvalue,
+            "tta_adapted": record.tta_adapted,
+            "model_version": record.model_version,
+            "flow_feature_ref": record.flow_feature_ref,
+        }
+    elif isinstance(record, SandboxVerdict):
+        result["alert_id"] = record.alert_id
+        result["details"] = {
+            "verdict_id": record.verdict_id,
+            "verdict": str(record.verdict),
+            "sandbox_type": record.sandbox_type,
+            "harness_version": record.harness_version,
+            "exit_code": record.exit_code,
+            "timed_out": record.timed_out,
+            "execution_ms": record.execution_ms,
+            "attempted_connections": list(record.attempted_connections),
+            "successful_connections": list(record.successful_connections),
+            "transferred_bytes": record.transferred_bytes,
+            "syscalls_observed": list(record.syscalls_observed),
+            "invariant_results": [
+                item.model_dump(mode="json") for item in record.invariant_results
+            ],
+            "error_summary": record.error_summary,
+        }
+    elif isinstance(record, PullRequestEvent):
+        result["details"] = {
+            "repository": record.repository,
+            "pr_number": record.pr_number,
+            "action": record.action,
+            "head_sha": record.head_sha,
+            "base_sha": record.base_sha,
+        }
+    elif isinstance(record, BuildScenarioEvent):
+        result["details"] = {
+            "repository": record.repository,
+            "commit_sha": record.commit_sha,
+            "build_id": record.build_id,
+            "container_id": record.container_id,
+            "package_manager": record.package_manager,
+            "scenario_kind": record.scenario_kind,
+            "package_name": record.package_name,
+            "package_version": record.package_version,
+        }
+    elif isinstance(record, ZeekConnectionEvent):
+        result["details"] = {
+            "zeek_uid": record.zeek_uid,
+            "source_ip": str(record.src_ip),
+            "source_port": record.src_port,
+            "destination_ip": str(record.dst_ip),
+            "destination_port": record.dst_port,
+            "transport_protocol": str(record.transport_protocol),
+            "application_protocol": str(record.application_protocol),
+            "zeek_service": record.zeek_service,
+            "duration_seconds": record.duration_seconds,
+            "origin_bytes": record.orig_bytes,
+            "response_bytes": record.resp_bytes,
+            "origin_packets": record.orig_pkts,
+            "response_packets": record.resp_pkts,
+            "connection_state": record.conn_state,
+        }
+    return result

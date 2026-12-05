@@ -82,3 +82,25 @@ No experiments have been executed yet. Add one section per run; never insert est
 | M5-E4 orchestration parity | direct deterministic node calls vs LangGraph using identical functions | output parity, orchestration latency | Planned; no results |
 
 These entries register future experiments only. No metrics, performance improvements, or benchmark conclusions have been observed.
+
+## M6 ablation registrations — pending CI execution
+
+| Experiment | Comparison | Primary measures | Status |
+|---|---|---|---|
+| M6-E1 provenance | explicit identifier matching vs scenario-only grouping; isolated score-OR comparator on labeled rows | edge precision/recall/F1, false links, binary precision/recall | Implemented; awaiting CI run |
+| M6-E2 triage | score-only vs cross-layer without verifier vs full Investigator/Challenger/Judge | accuracy, false escalation/dismissal, human-review rate, confusion matrix | Implemented; awaiting CI run |
+| M6-E3 gated TTA | frozen normalization vs analyst-confirmed benign feature adaptation | benign FPR, attack recall, accepted/rejected updates | Implemented; awaiting CI run |
+
+Fixture: `eval/fixtures/m6_soc_scenarios.json`; runner: `eval/run_ablations.py`. These are synthetic mechanism tests only. No result is recorded until the CI runner has executed on a known commit and the result artifact has been inspected.
+
+
+
+## M6 synthetic fixture execution — 2026-12-05
+
+Run #69 / ID `47489680610`, source SHA `bb77d1cd464841fe29c287897fe17d6628a6c0c3`, seed 42, fixture SHA-256 `bb156146a07d443cb68ceaf2c299750c9a14582d5d1cf746242031c4b078c8de`.
+
+- **E1 provenance:** explicit matching on 16 scenarios: precision 1.000, recall 1.000, F1 1.000 (14 TP, 0 FP, 0 FN, 2 TN). Scenario-only grouping: precision 0.875, recall 1.000, F1 0.933 (14 TP, 2 FP, 0 FN, 0 TN).
+- **E2 triage:** score-only accuracy 0.500 (4 false escalations, 4 false dismissals); cross-layer without verifier accuracy 0.625 (3 false escalations, 3 false dismissals); full M5 triad accuracy 1.000 (zero false escalations/dismissals, 50% human review across eight intentionally ambiguous cases).
+- **E3 gated TTA:** controlled synthetic drift test, frozen benign FPR 1.000 versus adapted FPR 0.000; attack recall 1.000 before and after; 40 trusted benign updates accepted and 10 untrusted attack updates rejected. Drift signal is injected; this is not a KSWIN detection test.
+- Full metrics and limitations: `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`. Raw JSON and summary were uploaded as GitHub artifact `m6-synthetic-ablation-results` (ID `15920370335`, 14-day retention).
+- **Interpretation:** synthetic mechanism/policy validation only. No public-data or production SOC performance result is claimed.

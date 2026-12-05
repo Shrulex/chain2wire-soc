@@ -127,3 +127,20 @@ M5 adds an SQLite-backed CPU/mock incident store, explicit provenance correlatio
 The three triage roles are structured deterministic policy agents, not separate trained LLMs. Optional LangGraph executes the same node sequence without an external LLM API; the default CPU path runs without LangGraph or credentials. The policy escalates only when explicit code-to-flow provenance and a positive verifier result explicitly linked to that alert chain agree. Unlinked sandbox results remain audit evidence and force human review. Dismissal requires explicitly linked NO_EXPLOIT results and low detector scores; otherwise it requests human review. The confidence constants are uncalibrated policy values, not probabilities.
 
 See [M5 implementation notes](docs/m5/IMPLEMENTATION.md). Neo4j, LLM providers, Shuffle, and public hosting remain optional and are not required for the CPU/mock path. No triage-accuracy or false-positive reduction result is claimed.
+
+## M6 dashboard and synthetic ablations
+
+M6 adds a local Next.js incident dashboard backed by the existing SQLite SOC API, plus a deterministic CPU-only synthetic ablation runner. The UI shows incident dispositions, cross-layer provenance, typed code/flow/sandbox evidence, the Investigator/Challenger/Judge reasoning, and SARIF export. The three M6 fixture experiments compare provenance matching, triage policies, and gated feature TTA. See [M6 implementation notes](docs/m6/IMPLEMENTATION.md).
+
+The dashboard is a loopback-only research interface; it is not authenticated for public deployment. The synthetic ablation outputs are implementation-validation data, not real-world SOC benchmark results. No false-positive reduction or generalization claim is made.
+
+
+
+### M6 synthetic validation snapshot
+
+The initial CPU-only synthetic M6 run (16 versioned scenarios, seed 42) produced:
+- E1 explicit provenance precision/recall/F1 1.000/1.000/1.000 versus scenario-only grouping 0.875/1.000/0.933.
+- E2 disposition accuracy 0.500 for score-only, 0.625 for cross-layer without verifier, and 1.000 for the full deterministic triad on the fixture oracle labels.
+- E3 controlled synthetic drift benign FPR 1.000 frozen versus 0.000 with gated TTA; attack recall remained 1.000 in both cases.
+
+These are synthetic implementation/branch-coverage measurements only, not public-dataset or operational SOC performance. Exact fixture hash, confusion matrices, runner version and CI reference are in [the M6 result record](docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md).

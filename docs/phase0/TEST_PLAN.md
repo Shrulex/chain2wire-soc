@@ -95,3 +95,21 @@ A milestone is complete only when acceptance tests pass, output artefacts are co
 - Optional LangGraph output must match the deterministic fallback policy; the default CPU workflow does not install LangGraph or call a hosted LLM.
 
 - A sandbox verdict elsewhere in the same scenario must not affect automatic escalation/dismissal unless its event_id or alert_id explicitly links to a code/flow alert on the cross-layer edge.
+
+## 11. M6 dashboard and synthetic ablation tests
+
+- Dashboard incident-list and incident-detail projections expose the saved decision, record type, safe bounded details, timestamps, evidence refs and provenance identifiers.
+- The dashboard build must pass strict TypeScript checking and a Next.js production build on Node 22.
+- Same-origin route handlers proxy list, detail, triage and SARIF requests; no client-side direct connection to SQLite is permitted.
+- The API health indicator must reflect the actual dashboard-to-SOC API connection state.
+- The ablation runner must be deterministic for a fixed fixture and seed, record the fixture SHA-256, and write JSON/Markdown artifacts.
+- The synthetic provenance experiment must distinguish correct explicit identifier links from scenario-only false links.
+- The triage experiment must measure false escalation, false dismissal, exact disposition accuracy, human-review rate and confusion matrix against fixture oracle labels.
+- The gated-TTA mechanism test must require analyst-confirmed-benign feedback and reject untrusted attack samples.
+- All M6 results must be labelled synthetic; no public-dataset, production detection or analyst-study claim is permitted from these fixtures.
+
+
+
+## 12. M6 validation result
+
+The M6 PR CI run #69 passed with 149 tests passed, 8 optional integration/model tests skipped, and zero failures. Both Compose configuration validation steps passed. The synthetic ablation runner completed and uploaded its result artifact. The Next.js production build passed compilation, TypeScript checking and static page generation. The synthetic metrics and interpretation limits are recorded in `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`.

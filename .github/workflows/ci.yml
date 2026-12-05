@@ -29,3 +29,26 @@ jobs:
         run: docker compose --profile full-lab config --quiet
       - name: Validate Zeek offline Compose configuration without starting services
         run: docker compose --profile zeek-offline config --quiet
+
+      - name: Run deterministic synthetic M6 ablations
+        run: python -m eval.run_ablations --output-dir artifacts/ablations/m6 --seed 42
+      - name: Upload synthetic M6 ablation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m6-synthetic-ablation-results
+          path: artifacts/ablations/m6/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Set up Node.js for dashboard production build
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package.json
+      - name: Install dashboard dependencies
+        working-directory: dashboard
+        run: npm install --no-audit --no-fund
+      - name: Build dashboard
+        working-directory: dashboard
+        run: npm run build
