@@ -55,7 +55,11 @@ def extract(args: argparse.Namespace) -> None:
         for window in windows:
             handle.write(window.to_json() + "\n")
 
-    pcap_sha = hashlib.sha256(capture_path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with capture_path.open("rb") as capture_handle:
+        for chunk in iter(lambda: capture_handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    pcap_sha = digest.hexdigest()
     manifest = {
         "feature_version": "0.1.0",
         "capture_id": args.capture_id,
@@ -67,6 +71,9 @@ def extract(args: argparse.Namespace) -> None:
             "total_records": stats.total_records,
             "parsed_packets": stats.parsed_packets,
             "skipped_non_ip": stats.skipped_non_ip,
+            "skipped_unsupported_transport": stats.skipped_unsupported_transport,
+            "skipped_fragments": stats.skipped_fragments,
+            "skipped_malformed": stats.skipped_malformed,
         },
         "window_count": len(windows),
         "payload_policy": "packet payload bytes are not stored or decoded",
