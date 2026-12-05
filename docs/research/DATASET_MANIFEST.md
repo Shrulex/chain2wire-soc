@@ -26,3 +26,25 @@ For each acquired artifact record: dataset name, exact source URL, access date/t
 - Use chronological holdouts for drift experiments.
 - Keep scenario IDs disjoint across final train/validation/test partitions where testing generalization.
 - Do not tune thresholds on the final test set.
+
+
+## M2 code dataset admission (no acquisitions yet)
+
+The following roles must be documented separately before any training data is admitted:
+
+| Dataset / source family | Intended use | Required additional record | Current status |
+|---|---|---|---|
+| SmartBugs Curated | Solidity syntax/sink labels | Exact release/archive hash, license, compiler version, detector label mapping, duplicate contract groups, source-line alignment | Candidate only; not acquired |
+| SmartBugs Wild | Additional Solidity code only where source labels are independently verified | Per-contract provenance and label audit; unlabeled files cannot be treated as malicious positives | Candidate only; not acquired |
+| npm/PyPI advisory-linked packages | Package source, install-hook, and sink labels | Advisory identifier, affected version range, source commit, first-seen date, package identity group, benign sampling frame, license | Candidate only; not acquired |
+| Synthetic code fixtures | Parser and integration tests | Generator version, scenario ID, exact expected nodes/edges, and fixture hash | Small unit fixtures are generated in tests only; not a model dataset |
+
+## M2 graph-label record requirements
+
+- Save the full serialized `CodeGraph` and SHA-256 of the exact source file.
+- Labels apply only to syntax node IDs and must cite a verified vulnerable sink or reviewed negative evidence.
+- A static rule match is not a positive label by itself.
+- Record the human/automated label source, evidence reference, labeler, date, adjudication, and uncertainty.
+- Group related package versions, repository forks, contracts, and duplicate source files before splitting.
+- Require disjoint group IDs across train, validation, and test. Keep the final test split locked.
+- Retain source licenses and redistribution restrictions; do not put restricted source code in the public repository.
