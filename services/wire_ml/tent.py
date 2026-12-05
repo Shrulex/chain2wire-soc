@@ -1,8 +1,9 @@
 """Guarded entropy-minimization TTA on BatchNorm affine parameters only.
 
-This is an optional PyTorch strategy. Adaptation is gated by the CPU controller:
-a drift signal, anomaly score below threshold, and explicit trusted-benign
-feedback are all mandatory. Suspicious/unreviewed windows never update weights.
+Adaptation requires drift, a low independent anomaly score, and explicit
+trusted-benign feedback. BatchNorm uses batch statistics during the update,
+but running-stat buffers are frozen. Any failed update restores model,
+optimizer, gate, and module tracking state.
 """
 from __future__ import annotations
 
@@ -57,6 +58,10 @@ class BatchNormTentAdapter:
         if not self.bn_modules:
             raise ValueError("TENT requires at least one affine BatchNorm module")
 
+        self._original_track_running_stats = {
+            id(module): bool(module.track_running_stats)
+            for module in self.bn_modules
+        }
         for parameter in model.parameters():
             parameter.requires_grad_(False)
         self.trainable_parameters = []
@@ -71,12 +76,17 @@ class BatchNormTentAdapter:
         self.model.eval()
 
     def _set_batchnorm_train_only(self) -> None:
-        from torch.nn.modules.batchnorm import _BatchNorm
-
         self.model.eval()
         for module in self.bn_modules:
-            if isinstance(module, _BatchNorm):
-                module.train()
+            # Batch statistics are used for entropy adaptation, but the
+            # persistent running_mean/var and num_batches_tracked buffers
+            # must not be updated as part of an affine-only TENT strategy.
+            module.track_running_stats = False
+            module.train()
+
+    def _restore_batchnorm_tracking(self) -> None:
+        for module in self.bn_modules:
+            module.track_running_stats = self._original_track_running_stats[id(module)]
 
     def _logits(self, inputs: tuple[Any, ...]) -> Any:
         result = self.model(*inputs)
@@ -109,6 +119,9 @@ class BatchNormTentAdapter:
         anomaly_score: float,
         analyst_confirmed_benign: bool,
     ) -> TentUpdateResult:
+        # Snapshot before the gate update. If model adaptation fails, the
+        # trusted-feature baseline must roll back with the model and optimizer.
+        gate_snapshot = copy.deepcopy(self.gate.__dict__)
         decision = self.gate.observe(
             gate_features,
             drift_detected=drift_detected,
@@ -128,7 +141,6 @@ class BatchNormTentAdapter:
             for key, value in self.model.state_dict().items()
         }
         optimizer_snapshot = copy.deepcopy(self.optimizer.state_dict())
-        gate_snapshot = copy.deepcopy(self.gate.__dict__)
         entropy_before: float | None = None
         entropy_after: float | None = None
 
@@ -155,11 +167,14 @@ class BatchNormTentAdapter:
             ):
                 raise FloatingPointError("non-finite BatchNorm parameters")
 
+            self._restore_batchnorm_tracking()
             self.model.eval()
             with torch.no_grad():
-                entropy_after = float(
-                    self._entropy(self._logits(inputs)).detach().cpu().item()
-                )
+                entropy_tensor = self._entropy(self._logits(inputs))
+                if not torch.isfinite(entropy_tensor):
+                    raise FloatingPointError("non-finite post-update entropy")
+                entropy_after = float(entropy_tensor.cpu().item())
+
             self.adaptation_count += 1
             return TentUpdateResult(
                 True,
@@ -173,6 +188,7 @@ class BatchNormTentAdapter:
             self.optimizer.load_state_dict(optimizer_snapshot)
             self.gate.__dict__.clear()
             self.gate.__dict__.update(gate_snapshot)
+            self._restore_batchnorm_tracking()
             self.model.eval()
             return TentUpdateResult(
                 False,
