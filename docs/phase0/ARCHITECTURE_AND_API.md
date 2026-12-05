@@ -165,3 +165,12 @@ The SOC API accepts `pull_request`, `build_scenario`, `zeek_connection`, `code_a
 The triage graph consists of deterministic structured-evidence Investigator, Challenger, and Judge nodes. The optional LangGraph StateGraph invokes the same functions; no LLM provider or key is required. The judge emits `ESCALATE_BLOCK` only when explicit cross-layer provenance and positive deterministic verification agree; `DISMISS_FP` requires only `NO_EXPLOIT` results and all present detector scores below the provisional threshold; all ambiguity routes to `NEEDS_HUMAN`. Confidence constants are policy weights, not calibrated probabilities.
 
 M3 flow alert and M2 code alert APIs accept and preserve the provenance fields so those edges can be constructed from producer evidence. See `docs/m5/IMPLEMENTATION.md` for policy details and limitations.
+
+## 15. M6 dashboard and evaluation interfaces
+
+The dashboard is a separate Next.js application under `dashboard/`. Same-origin API handlers proxy incident list/detail, triage, and SARIF requests to the SOC service. The incident detail API exposes type-specific bounded evidence summaries and saved decisions; the list response includes a nullable decision field. The UI does not connect directly to SQLite or reimplement triage policy.
+
+The SOC dashboard defaults to a loopback backend `http://127.0.0.1:8004` and must remain local unless an authenticated, authorized deployment boundary is added. See `docs/m6/IMPLEMENTATION.md`.
+
+The CPU-only ablation entry point is `python -m eval.run_ablations --seed 42`. It records fixture version/hash, seed, runner version, raw scenario decisions and metrics for explicit provenance correlation, dialectical triage, and trusted-benign gated feature adaptation.
+
