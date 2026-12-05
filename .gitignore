@@ -28,3 +28,7 @@ eval/results/
 Thumbs.db
 .vscode/
 .idea/
+
+# Foundry build outputs
+lab/solidity/sandbox-verifier/out/
+lab/solidity/sandbox-verifier/cache/
