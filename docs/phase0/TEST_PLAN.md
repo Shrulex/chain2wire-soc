@@ -94,3 +94,5 @@ A milestone is complete only when acceptance tests pass, output artefacts are co
 - Automatic dismissal requires all available verifier results to be NO_EXPLOIT and every present detector score below the conservative configured thresholds.
 - SARIF output must retain code/flow/verification evidence, incident IDs, correlation edge IDs, and final disposition.
 - Optional LangGraph output must match the deterministic fallback policy; the default CPU workflow does not install LangGraph or call a hosted LLM.
+
+- A sandbox verdict elsewhere in the same scenario must not affect automatic escalation/dismissal unless its event_id or alert_id explicitly links to a code/flow alert on the cross-layer edge.
