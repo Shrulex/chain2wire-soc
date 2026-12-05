@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+
 from services.wire_ml.features import FlowWindow
 
 
@@ -29,6 +30,7 @@ def _parse_window(raw: dict[str, Any]) -> FlowWindow:
     for key in tuple_fields:
         prepared[key] = tuple(float(value) for value in prepared[key])
     window = FlowWindow(**prepared)
+
     lengths = {
         len(window.packet_size_signed_log),
         len(window.inter_arrival_log_ms),
@@ -39,6 +41,31 @@ def _parse_window(raw: dict[str, Any]) -> FlowWindow:
         raise ValueError("flow sequence channels and mask must have equal lengths")
     if not window.mask or not any(value > 0 for value in window.mask):
         raise ValueError("flow window must contain at least one unmasked packet")
+    if any(value not in (0.0, 1.0) for value in window.mask):
+        raise ValueError("flow mask values must be 0 or 1")
+    if sum(window.mask) != window.packet_count:
+        raise ValueError("flow mask count must equal packet_count")
+    if any(not __import__("math").isfinite(value) for value in (
+        *window.packet_size_signed_log,
+        *window.inter_arrival_log_ms,
+        *window.direction,
+        window.timestamp_start,
+        window.timestamp_end,
+        *window.summary_features.values(),
+    )):
+        raise ValueError("flow window features and timestamps must be finite")
+    if window.timestamp_end < window.timestamp_start:
+        raise ValueError("flow timestamp_end must be >= timestamp_start")
+    if any(value not in (-1.0, 0.0, 1.0) for value in window.direction):
+        raise ValueError("flow direction values must be -1, 0, or 1")
+    if any(
+        direction == 0.0 and mask == 1.0
+        or direction != 0.0 and mask == 0.0
+        for direction, mask in zip(window.direction, window.mask)
+    ):
+        raise ValueError("flow direction padding must agree with the sequence mask")
+    if window.packet_count < 1 or window.packet_count > len(window.mask):
+        raise ValueError("flow packet_count is outside the sequence length")
     if window.split not in {None, "train", "validation", "test"}:
         raise ValueError("window split must be train, validation, test, or None")
     return window
@@ -48,17 +75,23 @@ def parse_flow_record(raw: dict[str, Any], line_number: int) -> FlowTrainingSamp
     required = {"group_id", "split", "dataset_id", "target_label", "window"}
     missing = required - set(raw)
     if missing:
-        raise ValueError(f"traffic dataset line {line_number} missing fields: {sorted(missing)}")
+        raise ValueError(
+            f"traffic dataset line {line_number} missing fields: {sorted(missing)}"
+        )
     group_id = str(raw["group_id"]).strip()
     dataset_id = str(raw["dataset_id"]).strip()
     split = str(raw["split"])
     target_label = raw["target_label"]
     if not group_id or not dataset_id:
-        raise ValueError(f"traffic dataset line {line_number}: group_id and dataset_id are required")
+        raise ValueError(
+            f"traffic dataset line {line_number}: group_id and dataset_id are required"
+        )
     if split not in {"train", "validation", "test"}:
         raise ValueError(f"traffic dataset line {line_number}: invalid split")
-    if target_label not in (0, 1):
-        raise ValueError(f"traffic dataset line {line_number}: target_label must be 0 or 1")
+    if type(target_label) is not int or target_label not in (0, 1):
+        raise ValueError(
+            f"traffic dataset line {line_number}: target_label must be integer 0 or 1"
+        )
     if not isinstance(raw["window"], dict):
         raise ValueError(f"traffic dataset line {line_number}: window must be an object")
 
@@ -69,7 +102,7 @@ def parse_flow_record(raw: dict[str, Any], line_number: int) -> FlowTrainingSamp
         raise ValueError(f"traffic dataset line {line_number}: window split mismatch")
     if window.target_label is not None and window.target_label != target_label:
         raise ValueError(f"traffic dataset line {line_number}: target label mismatch")
-    return FlowTrainingSample(group_id, split, dataset_id, int(target_label), window)
+    return FlowTrainingSample(group_id, split, dataset_id, target_label, window)
 
 
 def validate_group_splits(samples: list[FlowTrainingSample]) -> None:
@@ -90,6 +123,34 @@ def validate_group_splits(samples: list[FlowTrainingSample]) -> None:
             raise ValueError(f"traffic dataset requires a non-empty {split} split")
 
 
+def group_samples_by_session(
+    samples: list[FlowTrainingSample],
+) -> list[list[FlowTrainingSample]]:
+    """Group windows so GraphSAGE can see all flows in the same session group."""
+    grouped: dict[tuple[str, str], list[FlowTrainingSample]] = {}
+    for sample in samples:
+        grouped.setdefault((sample.split, sample.group_id), []).append(sample)
+
+    result: list[list[FlowTrainingSample]] = []
+    for key in sorted(grouped):
+        group = grouped[key]
+        dataset_ids = {sample.dataset_id for sample in group}
+        if len(dataset_ids) != 1:
+            raise ValueError(
+                f"session group {key[1]!r} contains multiple dataset IDs"
+            )
+        lengths = {
+            len(sample.window.packet_size_signed_log)
+            for sample in group
+        }
+        if len(lengths) != 1:
+            raise ValueError(
+                f"session group {key[1]!r} contains inconsistent sequence lengths"
+            )
+        result.append(group)
+    return result
+
+
 def load_flow_jsonl(path: str | Path) -> list[FlowTrainingSample]:
     samples: list[FlowTrainingSample] = []
     with Path(path).open("r", encoding="utf-8") as handle:
@@ -106,4 +167,5 @@ def load_flow_jsonl(path: str | Path) -> list[FlowTrainingSample]:
                 raise ValueError(f"traffic dataset line {line_number} must be an object")
             samples.append(parse_flow_record(raw, line_number))
     validate_group_splits(samples)
+    group_samples_by_session(samples)
     return samples
