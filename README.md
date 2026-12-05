@@ -94,9 +94,9 @@ See [M2 implementation notes](docs/m2/IMPLEMENTATION.md). PyTorch/PyG and QLoRA 
 
 ## M3 encrypted-flow and TTA work
 
-M3 adds payload-free classic-PCAP flow extraction, protocol-aware packet windows, a causal TCN + GraphSAGE detector, optional River KSWIN drift monitoring, and gated feature/TENT adaptation. UDP/443 is not automatically called QUIC; TCP/443 is not automatically called DoH. The training API is unavailable until an approved dataset and trained checkpoint exist.
+M3 adds metadata-only classic-PCAP extraction, deterministic packet windows, a causal TCN + session-context GraphSAGE detector, optional River KSWIN drift monitoring, and gated feature/TENT adaptation. Multi-window scoring builds one host graph across a shared session group; overlapping windows do not inflate unique-flow counts. UDP/443 is not automatically called QUIC; TCP/443 is not automatically called DoH. Both scoring endpoints fail closed until a trained checkpoint exists.
 
-See [M3 implementation notes](docs/m3/IMPLEMENTATION.md). The CPU path requires no GPU, Docker, or paid service. PyTorch/PyG and River remain optional.
+See [M3 implementation notes](docs/m3/IMPLEMENTATION.md) for extraction, dataset validation, API and training commands, limitations, and acceptance criteria. The CPU path requires no GPU, Docker, or paid service. PyTorch/PyG and River remain optional.
 
 ## Safety boundary
 
