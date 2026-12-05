@@ -66,7 +66,7 @@ def test_pcap_parser_skips_non_first_ipv4_fragments(tmp_path):
     parsed, stats = read_classic_pcap(path)
 
     assert parsed == []
-    assert stats.skipped_non_ip == 1
+    assert stats.skipped_fragments == 1
 
 
 def test_pcap_parser_rejects_pcapng_and_truncated_capture(tmp_path):
