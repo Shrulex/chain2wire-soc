@@ -66,3 +66,15 @@ Each run must record:
 ## 8. Reporting rules
 
 No target from the project charter is a measured result. Never fabricate performance, sample counts, latency, or significance. Report all attempted experiments, including failed runs and negative results. Any protocol change after seeing test results must be documented as exploratory and cannot silently replace the preregistered result.
+
+
+## 8. M5 provenance and triage evaluation plan — not executed
+
+Evaluate the SOC decision layer with known synthetic ground-truth links and labels before claiming operational accuracy:
+
+1. **Correlation ablation:** compare explicit PR/commit/build/container/evidence matching against scenario-only grouping. Measure edge precision/recall and false causal links. Scenario-only grouping is a comparison baseline, not an allowed production correlation rule.
+2. **Dialectical triage ablation:** compare Investigator-only, Investigator+Challenger, and the full Investigator→Challenger→Judge policy. Measure final disposition accuracy, false escalation, false dismissal, NEEDS_HUMAN rate, evidence completeness, and triage latency.
+3. **Verification gate ablation:** compare decisions with and without deterministic verifier evidence. Include PASS_EXPLOIT, NO_EXPLOIT, HARNESS_ERROR, TIMEOUT, and INCONCLUSIVE, including contradictory outcomes.
+4. **Orchestration ablation:** compare direct deterministic node execution with optional LangGraph execution using identical inputs and functions. This tests orchestration parity, not an AI model improvement.
+
+The configured confidence constants are uncalibrated policy weights. They must not be scored as probability calibration until calibration data and an explicit calibration protocol are available. No result is claimed until the experiment registry contains the dataset/fixture version, ground-truth labels, repository SHA, configuration, raw decisions, and metrics.
