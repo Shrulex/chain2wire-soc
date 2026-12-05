@@ -15,6 +15,7 @@ from services.graph_ml.attention_slices import (
 from services.graph_ml.extractor import extract_code_graph
 from services.graph_ml.package_hooks import extract_npm_manifest_graph, attach_setup_py_hooks
 from services.graph_ml.sink_candidates import find_sink_candidates
+from services.graph_ml.scoring import score_sink_candidates
 from services.graph_ml.slices import extract_source_slice
 from shared.schemas import CodeSliceAlert, LayerSource
 
@@ -142,19 +143,23 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
             with torch.no_grad():
                 logits, attention_weights = scorer(bundle.data)
 
-            call_scores = torch.sigmoid(logits["call"])
-            call_positions = {
-                node_id: index
-                for index, node_id in enumerate(bundle.node_ids_by_type["call"])
-            }
-            scored = [
-                (float(call_scores[call_positions[item.node_id]].item()), item)
-                for item in candidates
-                if item.node_id in call_positions
-            ]
+            syntax_probabilities = (
+                torch.sigmoid(logits["syntax"]).detach().cpu().tolist()
+            )
+            scored = score_sink_candidates(
+                graph,
+                candidates,
+                bundle.node_ids_by_type["syntax"],
+                syntax_probabilities,
+            )
             if not scored:
-                raise HTTPException(status_code=422, detail="GNN did not produce a score for candidate nodes")
-            score, winner = max(scored, key=lambda pair: pair[0])
+                raise HTTPException(
+                    status_code=422,
+                    detail="no candidate call site maps to a trained syntax node",
+                )
+            winner_record = max(scored, key=lambda item: item.score)
+            score = winner_record.score
+            winner = winner_record.candidate
             attention_edges = attention_edges_from_pyg(bundle, attention_weights)
             sliced_code = extract_attention_guided_slice(
                 graph,
