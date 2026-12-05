@@ -32,7 +32,7 @@ def collect_evidence_inventory(incident: CorrelatedIncident, records: list[SocRe
 
 
 def summarize_verification(verdicts: list[SandboxVerdict]) -> dict[str, Any]:
-    counts = Counter(v.verdict.value for v in verdicts)
+    counts = Counter(str(v.verdict) for v in verdicts)
     return {
         "count": len(verdicts),
         "counts": dict(sorted(counts.items())),
