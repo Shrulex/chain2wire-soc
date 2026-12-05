@@ -44,3 +44,11 @@
 - **Additional coverage:** PR/build/Zeek topic routing, publisher-outage outbox retention, GitHub webhook signature validation, webhook delivery retry, and explicit timestamp conflict semantics.
 - **Warnings:** the successful test job reported two upstream dependency deprecation warnings (OpenTelemetry logging API and Starlette's httpx TestClient integration). They did not fail tests; dependency pinning/replacement will be reviewed before these dependencies become a long-term API test stack.
 - **Validation boundary:** Compose configuration was parsed only. No images were pulled and no containers were started. Live Redpanda/Neo4j/Anvil health, Zeek PCAP processing, and broker delivery remain unverified. No datasets, models, or paid resources were acquired.
+
+
+## 2026-12-05 — M1 webhook resource-limit hardening and final PR validation
+
+- **Webhook hardening:** the 1 MiB request-body limit is now enforced while streaming the request, before the complete payload is buffered or parsed. An oversized-body regression test was added.
+- **Latest validation:** GitHub Actions run `47473808625` on commit `1a48ef19c29fa61f8b88e664445cdbda883de135` completed successfully. All 39 tests passed in 0.68 seconds. Both `docker compose --profile full-lab config --quiet` and `docker compose --profile zeek-offline config --quiet` passed.
+- **What this proves:** schema, API/mock, SQLite outbox, retry/idempotency, signed webhook, benchmark metadata, Zeek parsing, and Compose configuration tests pass on the hosted runner.
+- **What it does not prove:** no Docker image pull or container startup occurred. Redpanda/Neo4j/Anvil health, Zeek execution against a PCAP, live network capture, and broker-to-ingestion end-to-end delivery remain untested.
