@@ -164,3 +164,23 @@ def test_api_rejects_nonzero_padding_and_negative_inter_arrival():
         response = client.post("/analyze/window", json=payload)
 
     assert response.status_code == 422
+
+def test_flow_alert_provenance_envelope_fields_are_preserved():
+    from services.wire_ml.main import FlowWindowRequest, _to_alert
+
+    payload = window_payload()
+    payload.update({
+        "pr_id": "PR-42",
+        "commit_sha": "a" * 40,
+        "build_id": "build-42",
+        "container_id": "container-42",
+        "alert_id": "wire-alert-42",
+    })
+    request = FlowWindowRequest(**payload)
+    alert = _to_alert(request.to_domain(), 0.87, "wire-model-test", request)
+
+    assert alert.pr_id == "PR-42"
+    assert alert.commit_sha == "a" * 40
+    assert alert.build_id == "build-42"
+    assert alert.container_id == "container-42"
+    assert alert.alert_id == "wire-alert-42"

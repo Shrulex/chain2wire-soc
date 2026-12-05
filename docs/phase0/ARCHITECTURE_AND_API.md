@@ -155,3 +155,13 @@ M4 implements fixed-scenario verification adapters under services/sandbox:
 - Both adapters return the shared SandboxVerdict; timeout, harness error, and incomplete evidence never become NO_EXPLOIT.
 
 These container fixtures are not a VM boundary and are not approved for arbitrary real malware. Actual Docker and Foundry integration runs are manual-only on ephemeral hosted CI workers under the no-purchase policy. See docs/m4/IMPLEMENTATION.md.
+
+## 14. M5 provenance and dialectical SOC contracts
+
+The M5 CPU/mock implementation stores validated typed records in SQLite and builds incident edges only from explicit shared identifiers or exact evidence references. Supported match keys are `pr_id`, `commit_sha`, `build_id`, `container_id`, exact shared evidence references, and SandboxVerdict links through matching `event_id` / `alert_id`. `scenario_id` scopes records but never creates an edge by itself. Temporal proximity is never used as a causal link.
+
+The SOC API accepts `pull_request`, `build_scenario`, `zeek_connection`, `code_alert`, `flow_alert`, and `sandbox_verdict` records. It exposes record ingestion, scenario correlation, incident retrieval, triage, and SARIF 2.1.0 export. Identical record IDs/content are idempotent; reuse of the same ID with different content returns a conflict.
+
+The triage graph consists of deterministic structured-evidence Investigator, Challenger, and Judge nodes. The optional LangGraph StateGraph invokes the same functions; no LLM provider or key is required. The judge emits `ESCALATE_BLOCK` only when explicit cross-layer provenance and positive deterministic verification agree; `DISMISS_FP` requires only `NO_EXPLOIT` results and all present detector scores below the provisional threshold; all ambiguity routes to `NEEDS_HUMAN`. Confidence constants are policy weights, not calibrated probabilities.
+
+M3 flow alert and M2 code alert APIs accept and preserve the provenance fields so those edges can be constructed from producer evidence. See `docs/m5/IMPLEMENTATION.md` for policy details and limitations.

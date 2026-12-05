@@ -1,0 +1,135 @@
+"""FastAPI endpoints for CPU/mock provenance correlation and SOC triage."""
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from services.soc.correlator import ProvenanceCorrelator
+from services.soc.models import (
+    CorrelateRequest, RecordInput, get_alert_id, get_record_id,
+    get_record_type, get_scenario_id, parse_soc_record,
+)
+from services.soc.sarif import build_sarif
+from services.soc.store import RecordConflictError, SQLiteSocStore
+from services.soc.triage import run_dialectical_triage
+
+
+def create_app(store: SQLiteSocStore | None = None, database_path: str | None = None) -> FastAPI:
+    app = FastAPI(
+        title="Chain2Wire-SOC Provenance and Dialectical SOC",
+        version="0.1.0",
+        description="CPU/mock incident store, explicit provenance graph, deterministic triage, and SARIF export.",
+    )
+    app.state.store = store or SQLiteSocStore(database_path or os.getenv("SOC_DATABASE_PATH", ":memory:"))
+    app.state.correlator = ProvenanceCorrelator()
+
+    @app.get("/healthz")
+    def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "service": "soc-orchestrator",
+            "backend": "sqlite",
+            "langgraph_available": _langgraph_available(),
+        }
+
+    @app.post("/api/v1/records")
+    def ingest_record(request: RecordInput) -> dict[str, Any]:
+        try:
+            record = parse_soc_record(request.record_type, request.payload)
+            inserted = app.state.store.add_record(
+                request.record_type,
+                record,
+                idempotency_payload=request.payload,
+            )
+        except RecordConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except (ValidationError, ValueError, TypeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "record_id": get_record_id(record),
+            "record_type": get_record_type(record),
+            "scenario_id": get_scenario_id(record),
+            "duplicate": not inserted,
+        }
+
+    @app.post("/api/v1/incidents/correlate")
+    def correlate(request: CorrelateRequest) -> dict[str, Any]:
+        records = app.state.store.records_for_scenario(request.scenario_id)
+        try:
+            incident = app.state.correlator.correlate(records, request.scenario_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        app.state.store.save_incident(incident)
+        return incident.model_dump(mode="json")
+
+    @app.post("/api/v1/incidents/{incident_id}/triage")
+    def triage(incident_id: str) -> dict[str, Any]:
+        incident = app.state.store.get_incident(incident_id)
+        if incident is None:
+            raise HTTPException(status_code=404, detail="incident not found")
+        records = app.state.store.records_by_ids(incident.record_ids)
+        if not records:
+            raise HTTPException(status_code=409, detail="incident evidence is unavailable")
+        try:
+            decision = run_dialectical_triage(incident, records)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        app.state.store.save_decision(decision)
+        return decision.model_dump(mode="json")
+
+    @app.get("/api/v1/incidents")
+    def list_incidents(limit: int = 100) -> list[dict[str, Any]]:
+        try:
+            incidents = app.state.store.list_incidents(limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return [incident.model_dump(mode="json") for incident in incidents]
+
+    @app.get("/api/v1/incidents/{incident_id}")
+    def get_incident(incident_id: str) -> dict[str, Any]:
+        incident = app.state.store.get_incident(incident_id)
+        if incident is None:
+            raise HTTPException(status_code=404, detail="incident not found")
+        records = app.state.store.records_by_ids(incident.record_ids)
+        decision = app.state.store.get_decision(incident_id)
+        return {
+            "incident": incident.model_dump(mode="json"),
+            "decision": decision.model_dump(mode="json") if decision else None,
+            "records": [{
+                "record_id": get_record_id(record),
+                "record_type": get_record_type(record),
+                "scenario_id": record.scenario_id,
+                "evidence_refs": record.evidence_refs,
+            } for record in records],
+        }
+
+    @app.get("/api/v1/incidents/{incident_id}/sarif")
+    def get_sarif(incident_id: str) -> JSONResponse:
+        incident = app.state.store.get_incident(incident_id)
+        decision = app.state.store.get_decision(incident_id)
+        if incident is None:
+            raise HTTPException(status_code=404, detail="incident not found")
+        if decision is None:
+            raise HTTPException(status_code=409, detail="incident has not been triaged")
+        records = app.state.store.records_by_ids(incident.record_ids)
+        return JSONResponse(
+            content=build_sarif(incident, decision, records),
+            media_type="application/sarif+json",
+        )
+
+    return app
+
+
+def _langgraph_available() -> bool:
+    try:
+        import langgraph.graph  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+app = create_app()

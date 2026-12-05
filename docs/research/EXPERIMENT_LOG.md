@@ -71,3 +71,14 @@ No experiments have been executed yet. Add one section per run; never insert est
 - Adaptation permitted only when drift is detected, the independent anomaly score is below threshold, and analyst-confirmed benign feedback is present.
 - Report adaptation count, rollback count, benign false-positive change, attack recall after drift, and performance on unreviewed attacks.
 - Current status: code path implemented; no adaptation experiment performed.
+
+## M5 evaluation registrations — not yet executed
+
+| Experiment | Planned comparison | Primary measures | Status |
+|---|---|---|---|
+| M5-E1 provenance correlation | explicit PR/commit/build/container/evidence keys vs scenario-only grouping baseline | edge precision, edge recall, false causal links | Planned; no dataset/results |
+| M5-E2 dialectical triage | Investigator only vs Investigator+Challenger vs full triad | decision accuracy, false escalation, false dismissal, human-review rate, evidence completeness, latency | Planned; no dataset/results |
+| M5-E3 verification gate | triage with vs without deterministic verdicts across all five verdict states | decision accuracy, false dismissal, unresolved cases | Planned; no dataset/results |
+| M5-E4 orchestration parity | direct deterministic node calls vs LangGraph using identical functions | output parity, orchestration latency | Planned; no results |
+
+These entries register future experiments only. No metrics, performance improvements, or benchmark conclusions have been observed.

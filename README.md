@@ -119,3 +119,11 @@ M4 adds a fixed-fixture Docker worker with preinstalled strace, non-root executi
 The Foundry fixture pair demonstrates a reentrant withdrawal against a vulnerable vault and a patched checks-effects-interactions vault. The Python verifier reads the owner-balance invariant before/after and maps failures/timeouts to non-benign verdicts.
 
 Read [M4 implementation notes](docs/m4/IMPLEMENTATION.md). The real Docker and Foundry workflows are manual-only to prevent unexpected Actions usage. No arbitrary malware or third-party package archive is executed; containers are not treated as a VM isolation boundary.
+
+## M5 provenance and dialectical SOC
+
+M5 adds an SQLite-backed CPU/mock incident store, explicit provenance correlation, deterministic Investigator → Challenger → Judge triage, and SARIF 2.1.0 export. It uses shared PR, commit, build, container, event, alert, and evidence identifiers. Scenario membership alone never creates a provenance edge.
+
+The three triage roles are structured deterministic policy agents, not separate trained LLMs. Optional LangGraph executes the same node sequence without an external LLM API; the default CPU path runs without LangGraph or credentials. The policy escalates only when explicit code-to-flow provenance and a positive verifier result explicitly linked to that alert chain agree. Unlinked sandbox results remain audit evidence and force human review. Dismissal requires explicitly linked NO_EXPLOIT results and low detector scores; otherwise it requests human review. The confidence constants are uncalibrated policy values, not probabilities.
+
+See [M5 implementation notes](docs/m5/IMPLEMENTATION.md). Neo4j, LLM providers, Shuffle, and public hosting remain optional and are not required for the CPU/mock path. No triage-accuracy or false-positive reduction result is claimed.
