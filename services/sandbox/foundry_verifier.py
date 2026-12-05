@@ -35,6 +35,7 @@ TEST_NAMES = {
     FoundryScenario.VULNERABLE_VAULT: "testVulnerableVaultAttackScenario",
     FoundryScenario.PATCHED_VAULT: "testPatchedVaultAttackScenario",
 }
+EXPECTED_INVARIANT_ID = "unauthorized_owner_balance"
 
 
 def parse_invariant_output(output: str) -> tuple[str, int, int] | None:
@@ -151,6 +152,12 @@ class FoundryVerifier:
         elif invariant is None:
             verdict = VerificationVerdict.INCONCLUSIVE
             error_summary = "Forge completed but did not emit exactly one invariant record"
+        elif invariant[0] != EXPECTED_INVARIANT_ID or invariant[1] <= 0:
+            verdict = VerificationVerdict.INCONCLUSIVE
+            error_summary = "Forge emitted an unexpected invariant ID or invalid owner-balance baseline"
+        elif invariant[2] > invariant[1]:
+            verdict = VerificationVerdict.INCONCLUSIVE
+            error_summary = "owner-balance invariant increased unexpectedly"
         else:
             _invariant_id, before_value, after_value = invariant
             if after_value < before_value:
