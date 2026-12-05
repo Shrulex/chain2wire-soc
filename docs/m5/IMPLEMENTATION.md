@@ -127,3 +127,12 @@ Measure edge precision/recall against synthetic known ground-truth links, final 
 - The deterministic Judge thresholds are provisional and confidence constants are uncalibrated.
 - No analyst study, triage-quality experiment, false-positive reduction, or latency result has been measured.
 - M5 remains in progress until CPU tests pass and the cross-layer pipeline is exercised end-to-end with recorded synthetic evidence. Research claims require later ablations.
+
+
+## 11. Replay and verifier-link invariants
+
+- The SQLite idempotency digest includes the record type and the original validated request payload. This makes a byte-for-byte semantic replay idempotent even when Pydantic fills an omitted timestamp default again on receipt.
+- Reusing a record ID with modified content or a different record type is a conflict.
+- A verifier record is considered decision evidence only when its event_id or alert_id explicitly matches a code/flow alert that participates in the cross-layer provenance edge.
+- Orphan verifier records are still retained in the incident and SARIF evidence, but the Challenger flags them and the Judge routes the incident to NEEDS_HUMAN.
+- A scenario-scoped verifier record, by itself, cannot prove or disprove the related code/flow alert chain.
