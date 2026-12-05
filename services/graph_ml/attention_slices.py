@@ -6,7 +6,8 @@ from typing import Any
 
 from services.graph_ml.ir import CodeGraph
 from services.graph_ml.pyg_adapter import PyGGraphBundle
-from services.graph_ml.model import relation_key
+def _relation_key(edge_type: tuple[str, str, str]) -> str:
+    return "__".join(edge_type)
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,7 +25,7 @@ def attention_edges_from_pyg(
     """Map PyG per-relation GAT attention coefficients back to stable node IDs."""
     edges: list[AttentionEdge] = []
     for edge_type in bundle.edge_types:
-        key = relation_key(edge_type)
+        key = _relation_key(edge_type)
         alpha = attention_weights.get(key)
         if alpha is None:
             continue
