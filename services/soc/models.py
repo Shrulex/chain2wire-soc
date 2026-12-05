@@ -129,10 +129,10 @@ def summarize_record(record: SocRecord) -> dict[str, Any]:
         "timestamp": record_timestamp.isoformat() if record_timestamp is not None else None,
         "evidence_refs": list(record.evidence_refs),
         "provenance": {
-            "pr_id": record.pr_id,
-            "commit_sha": record.commit_sha,
-            "build_id": record.build_id,
-            "container_id": record.container_id,
+            "pr_id": getattr(record, "pr_id", None),
+            "commit_sha": getattr(record, "commit_sha", None),
+            "build_id": getattr(record, "build_id", None),
+            "container_id": getattr(record, "container_id", None),
         },
         "details": {},
     }
