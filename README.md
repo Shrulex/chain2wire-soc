@@ -11,8 +11,9 @@ Does cross-layer provenance correlation combined with deterministic security ver
 ## Project status
 
 - **Phase 0:** architecture baseline and CPU contract CI established.
-- **M1 — Lab & Telemetry:** implementation in progress on `feat/m1-lab-telemetry`.
-- **M2–M6:** not started.
+- **M1 — Lab & Telemetry:** CPU/mock ingestion path merged; 39 tests and both Compose profile configurations passed. Live container integration remains unverified.
+- **M2 — Code Graph & QLoRA:** implementation in progress on `feat/m2-graph-ml`.
+- **M3–M6:** not started.
 - **Experimental results:** none. No detection-performance or end-to-end claims are made.
 
 ## Zero-purchase development strategy
@@ -75,6 +76,20 @@ See [M1 implementation notes](docs/m1/IMPLEMENTATION.md) and [local/cloud execut
 - `docs/phase0/RESEARCH_METHODOLOGY.md` — hypotheses, baselines, metrics, and ablations.
 - `docs/phase0/DECISIONS.md` — architecture decision records.
 - `docs/research/` — append-only research and experiment records.
+
+## M2 code graph work
+
+The optional Tree-sitter graph extractor supports JavaScript/TypeScript, Python, and Solidity. The graph IR has separate syntax, symbol, call, and hook node types; the optional PyG scorer uses relation-specific R-GCN and GATv2. The API exposes `/analyze/code`; `/score/code` remains unavailable until a trained model checkpoint exists. Static sink rules are candidates, not vulnerability labels.
+
+Install only the lightweight parser/API extras for CPU work:
+
+```powershell
+python -m pip install -e ".[dev,graph,service]"
+python -m pytest -q
+uvicorn services.graph_ml.main:app --host 127.0.0.1 --port 8002
+```
+
+See [M2 implementation notes](docs/m2/IMPLEMENTATION.md). PyTorch/PyG and QLoRA dependencies are optional and must not be installed on the laptop; training is deferred until labeled data is approved and free GPU capacity is available.
 
 ## Safety boundary
 
