@@ -30,6 +30,9 @@ class CodeAnalysisRequest(BaseModel):
     language: str | None = None
     pr_id: str | None = None
     commit_sha: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{7,64}$")
+    build_id: str | None = None
+    container_id: str | None = None
+    alert_id: str | None = None
 
 
 def _extract(request: CodeAnalysisRequest):
@@ -184,6 +187,9 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
                 scenario_id=request.scenario_id,
                 pr_id=request.pr_id,
                 commit_sha=request.commit_sha,
+                build_id=request.build_id,
+                container_id=request.container_id,
+                alert_id=request.alert_id,
                 source=_layer_source(graph.language),
                 repository=request.repository,
                 file_path=request.file_path,
