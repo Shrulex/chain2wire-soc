@@ -71,7 +71,13 @@ def build_host_interaction_graph(windows: list[FlowWindow]) -> HostInteractionGr
         dst_index = positions[flow.dst_ip]
         flow_src_indices.append(src_index)
         flow_dst_indices.append(dst_index)
-        unique_edges.setdefault(flow.flow_id, (src_index, dst_index))
+        edge = (src_index, dst_index)
+        existing = unique_edges.get(flow.flow_id)
+        if existing is not None and existing != edge:
+            raise ValueError(
+                f"flow_id {flow.flow_id!r} is associated with multiple endpoint pairs"
+            )
+        unique_edges.setdefault(flow.flow_id, edge)
         unique_flows.setdefault(flow.flow_id, flow)
 
     for flow in unique_flows.values():
