@@ -126,3 +126,11 @@
 - **Verified coverage:** parser skip/error counters, original-length checks, deterministic flow-window extraction, annotation preservation, group-disjoint splits, session grouping, unique-flow graph aggregation, batch API contracts, fail-closed scoring without a checkpoint, feature numeric/sign/mask validation, and all pre-existing CPU/mock and Tree-sitter regressions.
 - **Still unverified:** PyTorch/PyG forward and backprop, River KSWIN runtime, TENT runtime/rollback tests, approved real traffic data, model training, locked test metrics, drift detection, and adaptation gains. The four skips are intentional on the minimal runner; no heavyweight packages were installed and no paid compute was used.
 - **Current status:** M3 implementation foundation is ready for review/merge, but M3 research acceptance remains open until the optional runtime and data/experiment gates above are satisfied.
+
+
+
+## 2026-12-05 — M3 review candidate CI confirmation
+
+- **CI run:** GitHub Actions run `47477832690` (#49) at commit `72c6f04839a8e48e763952ee49c8e7a390e5936f` completed successfully.
+- **Outcome:** 95 passed, 4 skipped (PyTorch/PyG and River optional tests absent on the lightweight runner), 2 non-blocking warnings. Both `docker compose --profile full-lab config --quiet` and `docker compose --profile zeek-offline config --quiet` passed.
+- **Interpretation:** The tested CPU/parser/dataset/API/Tree-sitter/Compose contracts are green. This does not validate live services, the PyTorch/PyG model path, River/TENT runtime, a real capture corpus, model quality, or research claims.
