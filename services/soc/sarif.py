@@ -59,7 +59,7 @@ def build_sarif(
                 "properties": {
                     "scenarioId": record.scenario_id, "incidentId": incident.incident_id,
                     "alertId": record.alert_id, "verdictId": record.verdict_id,
-                    "verificationVerdict": record.verdict.value,
+                    "verificationVerdict": str(record.verdict),
                     "transferredBytes": record.transferred_bytes,
                     "invariantResults": [item.model_dump(mode="json") for item in record.invariant_results],
                     "evidenceRefs": record.evidence_refs,
