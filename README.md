@@ -10,41 +10,80 @@ Does cross-layer provenance correlation combined with deterministic security ver
 
 ## Project status
 
-- **Phase 0 — Architecture and protocol freeze:** in progress.
-- **Implementation milestones M1–M6:** not started / not yet evidenced in this repository.
-- **Experimental results:** none recorded yet. No performance claims should be treated as achieved results.
+- **Phase 0:** architecture baseline and CPU contract CI established.
+- **M1 — Lab & Telemetry:** implementation in progress on `feat/m1-lab-telemetry`.
+- **M2–M6:** not started.
+- **Experimental results:** none. No detection-performance or end-to-end claims are made.
 
-## Hardware-aware development
+## Zero-purchase development strategy
 
-The current development machine is Windows 11, 16 GB RAM, Intel Core i5-1135G7 with likely integrated Intel Iris Xe graphics, and only 1.96 GB reported free storage. Docker Desktop is not installed. The local machine is therefore not the assumed 1–2 CUDA GPU training environment in the original charter.
+The project must remain buildable without purchasing cloud compute or software:
+- GitHub Actions runs short CPU tests and static Compose validation.
+- SQLite and a durable outbox provide the default CPU/mock event path; Redpanda is an optional publisher.
+- Colab/Kaggle free notebook sessions may be used for bounded model experiments when free resources are available. No continuous service is hosted there.
+- The multi-container lab is opt-in. It is not started automatically in CI and must not be installed on the current laptop while storage is constrained.
+- No paid VM, hosted database, managed queue, or paid GPU is a project dependency.
 
-Development will use:
-- CPU-compatible unit tests and mock services locally;
-- small models and bounded fixtures on the laptop;
-- optional cloud GPU sessions for model training, with environment, cost, artifact, and reproducibility records;
-- external or secondary storage for datasets, container images, and checkpoints.
+## Current development environment
 
-Do not download datasets or large model weights to the laptop until adequate storage is available.
+Researcher-provided system: Windows 11, 16 GB RAM, Intel Core i5-1135G7, Intel Iris Xe integrated graphics, Docker Desktop not installed, and approximately 11.83 GiB free on C:.
+
+The separate 14.97 GB volume labelled `Image` is a hidden Windows Recovery partition. It is not project storage and must not be assigned, formatted, resized, or used. Do not modify `DELLSUPPORT` or `WINRETOOLS`.
+
+Do not download datasets, container images, or large model weights to the laptop.
+
+## CPU/mock quickstart
+
+Requires Python 3.11 or later. These commands run without Docker, CUDA, Redpanda, Neo4j, or internet-facing services.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,service]"
+python -m pytest -q
+python -m lab.chain2wire_bench.validate
+```
+
+Run the local ingestion API on loopback only:
+
+```powershell
+uvicorn services.ingestion.main:app --host 127.0.0.1 --port 8001
+```
+
+The API exposes `/healthz`, `/api/v1/events`, `/api/v1/events/{event_id}`, and outbox status/flush endpoints. GitHub webhook intake at `/webhooks/github` is disabled until an `INGEST_WEBHOOK_SECRET` is configured; it verifies GitHub's HMAC-SHA256 signature and does not store the raw webhook body.
+
+## M1 lab options
+
+The Compose profiles are opt-in:
+- `full-lab`: Redpanda, Neo4j, Anvil, and the ingestion API.
+- `zeek-offline`: Zeek reads an explicitly supplied PCAP file; this is offline analysis, not live host capture.
+
+To generate the tiny synthetic DNS PCAP, install the optional Scapy dependency with `python -m pip install -e ".[lab]"` and run `python -m lab.chain2wire_bench.generate_pcap`. The generated PCAP is ignored by Git. All example IPs are documentation ranges; no real traffic is sent.
+
+The current laptop is not the target for the full container stack. The Compose files are configuration artefacts until a suitable no-cost execution slot is available. Do not run `make up` locally on this machine.
+
+See [M1 implementation notes](docs/m1/IMPLEMENTATION.md) and [local/cloud execution strategy](docs/phase0/LOCAL_DEV_AND_CLOUD_EXECUTION.md).
 
 ## Documentation map
 
 - `docs/phase0/SRS.md` — requirements and acceptance criteria.
-- `docs/phase0/ARCHITECTURE_AND_API.md` — components, event flow, and shared contract requirements.
+- `docs/phase0/ARCHITECTURE_AND_API.md` — system components and event contracts.
 - `docs/phase0/DATASET_PROTOCOL.md` — dataset governance and leakage prevention.
 - `docs/phase0/THREAT_MODEL.md` — trust boundaries and sandbox requirements.
-- `docs/phase0/TEST_PLAN.md` — test strategy and gates.
+- `docs/phase0/TEST_PLAN.md` — testing strategy.
 - `docs/phase0/RESEARCH_METHODOLOGY.md` — hypotheses, baselines, metrics, and ablations.
-- `docs/phase0/SUBMISSION_PLAN.md` — report, paper, demo, and viva evidence.
+- `docs/phase0/DECISIONS.md` — architecture decision records.
 - `docs/research/` — append-only research and experiment records.
 
 ## Safety boundary
 
-All attack fixtures are synthetic or explicitly authorized datasets, run only in disposable isolated lab environments. Never use real credentials, production systems, public targets, or uncontrolled malware samples.
+All attack fixtures are synthetic or explicitly authorized. M1 fixtures contain event metadata only; they do not execute package hooks, perform exploit attempts, or generate command-and-control traffic. Dynamic analysis is deferred until the dedicated sandbox controls and security tests exist.
 
 ## Development principles
 
 1. Evidence before claims: every milestone requires tests and artifacts.
-2. Reproducibility: record commit SHA, configuration, seeds, dataset hashes, and environment for experiments.
-3. Fail closed: unknown, timed-out, or harness-error verification is not equivalent to a clean verdict.
-4. Data integrity: preserve source labels and licensing; do not infer malicious ground truth from unlabeled collections.
-5. Resource-aware implementation: CPU/mock mode is a first-class path, not a broken fallback.
+2. Reproducibility: record commit SHA, config, seed, dataset hashes, and environment.
+3. Fail closed: unknown, timed-out, and harness-error states are not benign verdicts.
+4. Data integrity: preserve source labels, licensing, and dataset provenance.
+5. Resource awareness: CPU/mock mode is a first-class path, not a degraded fallback.

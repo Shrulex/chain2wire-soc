@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from services.ingestion.main import create_app
+
+
+class RecordingPublisher:
+    def __init__(self):
+        self.messages = []
+
+    def publish(self, topic: str, event_id: str, payload_json: str) -> None:
+        self.messages.append((topic, event_id, payload_json))
+
+
+def pr_event(event_id: str = "evt-api-001") -> dict:
+    return {
+        "event_type": "pull_request",
+        "event_id": event_id,
+        "scenario_id": "api-scenario-001",
+        "pr_id": "pr-api-1",
+        "repository": "owner/repo",
+        "pr_number": 1,
+        "action": "opened",
+        "head_sha": "a" * 40,
+        "base_sha": "b" * 40,
+    }
+
+
+def test_ingestion_persists_and_publishes_to_pr_topic(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "events.sqlite3", publisher=publisher)
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=pr_event())
+
+    assert response.status_code == 202
+    assert response.json()["stored"] is True
+    assert response.json()["delivery_status"] == "published"
+    assert len(publisher.messages) == 1
+    assert publisher.messages[0][0] == "pr.events"
+    assert publisher.messages[0][1] == "evt-api-001"
+
+
+def test_replayed_event_id_is_idempotent(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "events.sqlite3", publisher=publisher)
+
+    with TestClient(app) as client:
+        first = client.post("/api/v1/events", json=pr_event())
+        second = client.post("/api/v1/events", json=pr_event())
+
+    assert first.status_code == 202
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert len(publisher.messages) == 1
+
+
+def test_event_id_reuse_with_different_payload_returns_conflict(tmp_path):
+    app = create_app(tmp_path / "events.sqlite3", publisher=RecordingPublisher())
+
+    with TestClient(app) as client:
+        first = client.post("/api/v1/events", json=pr_event())
+        altered = pr_event()
+        altered["action"] = "closed"
+        second = client.post("/api/v1/events", json=altered)
+
+    assert first.status_code == 202
+    assert second.status_code == 409
+
+
+def test_cpu_mock_mode_keeps_event_in_durable_outbox(tmp_path):
+    app = create_app(tmp_path / "events.sqlite3", publisher=None)
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=pr_event())
+        outbox = client.get("/api/v1/outbox/status")
+
+    assert response.status_code == 202
+    assert response.json()["delivery_status"] == "not_configured"
+    assert outbox.status_code == 200
+    assert outbox.json()["pending"] == 1
+
+
+def test_optional_webhook_secret_is_enforced(tmp_path):
+    app = create_app(
+        tmp_path / "events.sqlite3",
+        publisher=RecordingPublisher(),
+        webhook_secret="dev-only-secret",
+    )
+
+    with TestClient(app) as client:
+        denied = client.post("/api/v1/events", json=pr_event())
+        allowed = client.post(
+            "/api/v1/events",
+            json=pr_event("evt-api-secret"),
+            headers={"Authorization": "Bearer dev-only-secret"},
+        )
+
+    assert denied.status_code == 401
+    assert allowed.status_code == 202
+
+
+def test_explicit_timestamp_is_part_of_event_identity(tmp_path):
+    app = create_app(tmp_path / "events.sqlite3", publisher=RecordingPublisher())
+    first_event = pr_event("evt-explicit-ts")
+    first_event["timestamp"] = "2026-12-05T00:00:00Z"
+    changed_event = pr_event("evt-explicit-ts")
+    changed_event["timestamp"] = "2026-12-05T00:00:01Z"
+
+    with TestClient(app) as client:
+        first = client.post("/api/v1/events", json=first_event)
+        changed = client.post("/api/v1/events", json=changed_event)
+
+    assert first.status_code == 202
+    assert changed.status_code == 409
+
+
+def test_build_events_publish_to_build_topic(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "events.sqlite3", publisher=publisher)
+    event = {
+        "event_type": "build_scenario",
+        "scenario_id": "build-route-1",
+        "repository": "owner/repo",
+        "commit_sha": "c" * 40,
+        "build_id": "build-route-1",
+        "container_id": "container-route-1",
+        "package_manager": "npm",
+        "scenario_kind": "benign",
+    }
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=event)
+
+    assert response.status_code == 202
+    assert publisher.messages[0][0] == "build.events"
+
+
+def test_zeek_events_publish_to_zeek_topic(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "events.sqlite3", publisher=publisher)
+    event = {
+        "event_type": "zeek_connection",
+        "scenario_id": "flow-route-1",
+        "zeek_uid": "C2WROUTE1",
+        "src_ip": "192.0.2.10",
+        "src_port": 52000,
+        "dst_ip": "198.51.100.10",
+        "dst_port": 443,
+        "transport_protocol": "tcp",
+        "application_protocol": "unknown",
+    }
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=event)
+
+    assert response.status_code == 202
+    assert publisher.messages[0][0] == "zeek.flows"
+
+
+class FailingPublisher:
+    def publish(self, topic: str, event_id: str, payload_json: str) -> None:
+        raise RuntimeError("simulated broker outage")
+
+
+def test_publisher_failure_keeps_event_pending_for_retry(tmp_path):
+    app = create_app(tmp_path / "events.sqlite3", publisher=FailingPublisher())
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=pr_event())
+        outbox = client.get("/api/v1/outbox/status")
+
+    assert response.status_code == 202
+    assert response.json()["delivery_status"] == "pending"
+    assert outbox.json()["pending"] == 1

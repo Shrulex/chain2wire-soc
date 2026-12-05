@@ -1,12 +1,12 @@
 # System Requirements Specification (SRS)
 
-**Status:** Draft for Phase 0 freeze  
+**Status:** Draft; Phase 0 baseline established, M1 in progress  
 **Project:** Chain2Wire-SOC  
 **Version:** 0.1.0
 
 ## 1. Purpose and scope
 
-Chain2Wire-SOC is a research prototype for correlating software supply-chain and Solidity code findings with runtime encrypted network-flow evidence, then grounding SOC triage in deterministic verification. The system is not a production malware-analysis service and must not execute untrusted artifacts outside a disposable lab.
+Chain2Wire-SOC is a research prototype for correlating software supply-chain and Solidity code findings with runtime encrypted network-flow evidence, then grounding SOC triage in deterministic verification. It is not a production malware-analysis service. Untrusted artifacts must not be executed outside a disposable, security-tested lab.
 
 ## 2. Research question
 
@@ -31,14 +31,15 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - Autonomous destructive containment of real systems.
 - Claims of universal detection or production-grade throughput.
 - Training a 7B model on the local laptop.
+- Paid cloud infrastructure as a prerequisite.
 
 ## 5. Functional requirements
 
 | ID | Requirement | Acceptance evidence |
 |---|---|---|
-| FR-01 | Ingest a PR/commit event and assign stable scenario and correlation identifiers. | Validated event fixture and idempotency test. |
+| FR-01 | Ingest PR/commit events and assign stable scenario and correlation identifiers. | Signed webhook/API fixtures, validation, and idempotency test. |
 | FR-02 | Parse supported JavaScript/Python/Solidity inputs and produce typed graph/slice records. | Parser fixtures with expected node/edge counts. |
-| FR-03 | Extract payload-free packet/flow features while keeping transport and application protocol separate. | Feature schema tests and labelled PCAP fixture. |
+| FR-03 | Extract payload-free packet/flow features with separate transport and application protocol fields. | Feature-schema tests and labelled PCAP fixture. |
 | FR-04 | Emit code and flow alerts using the versioned shared event envelope. | Schema validation and compatibility tests. |
 | FR-05 | Correlate PR → code/package/contract → build container → network flow. | Deterministic graph-query integration test. |
 | FR-06 | Execute package and Solidity verification only in hardened disposable sandboxes. | Security tests and sandbox audit evidence. |
@@ -52,27 +53,29 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **NFR-01 Reproducibility:** each run records commit SHA, config hash, random seed, dataset version/hash, environment, and timestamp.
 - **NFR-02 Traceability:** every alert and decision has stable IDs and evidence references.
 - **NFR-03 Security:** no Docker socket mounted into an untrusted workload; no secrets in fixtures; least privilege and resource limits.
-- **NFR-04 Resource awareness:** CPU/mock profile must run schema, API, and orchestration tests without GPU.
-- **NFR-05 Portability:** no hard-coded Linux interface name such as docker0 as the only capture path.
-- **NFR-06 Fault semantics:** timeouts and harness failures must never be interpreted as benign or exploitable.
+- **NFR-04 Resource awareness:** CPU/mock tests and API flows must run without GPU or persistent infrastructure.
+- **NFR-05 Portability:** no hard-coded Linux interface such as docker0 as the only capture path.
+- **NFR-06 Fault semantics:** timeouts and harness failures must never be interpreted as benign or exploit-confirmed.
 - **NFR-07 Data governance:** dataset provenance, license, hashes, label semantics, and split strategy are documented.
+- **NFR-08 Zero-purchase operation:** core development and repeatable mock demo must not require paid software, hardware, hosted databases, VMs, or GPU time.
 
 ## 7. Success criteria
 
-The project is considered functionally complete only when all M1–M6 acceptance gates in the roadmap have corresponding automated test output and reviewable artifacts. Research claims require measured results; targets in the original charter (for example PR-AUC, F1 retention, or latency) are goals, not results.
+The project is functionally complete only when all M1–M6 acceptance gates have test output and reviewable artefacts. Research claims require measured results; charter targets are goals, not results. A passing mock path is not evidence that full infrastructure or a sandbox is operational.
 
 ## 8. Constraints and assumptions
 
-- Current laptop: Windows 11, 16 GB RAM, Intel i5-1135G7, likely integrated Iris Xe, 1.96 GB free storage, no Docker Desktop.
-- Local CUDA training is not assumed.
-- Docker-based integration tests are blocked until storage is increased and Docker/WSL prerequisites are verified.
-- The system must support CPU/mock development and optional cloud GPU experiments.
-- The current repo is private and initially empty; Phase 0 documentation establishes the first commit.
+- Current laptop: Windows 11, 16 GB RAM, Intel i5-1135G7, Intel Iris Xe integrated graphics, no Docker Desktop.
+- Latest PowerShell reading: C: has 12,699,545,600 bytes free (approximately 11.83 GiB).
+- The 14.97 GB hidden `Image` volume is a Windows Recovery partition, not usable project storage. `DELLSUPPORT` and `WINRETOOLS` are also excluded.
+- Local CUDA training and a full Docker stack are not assumed.
+- No paid compute or managed services may be required.
+- Use short GitHub Actions CPU checks and free notebook sessions when available; neither is assumed to provide a permanent SOC host.
+- Full-lab containers remain opt-in; do not run them on the current laptop.
 
 ## 9. Open decisions
 
-- Exact available disk capacity and target drive for Docker/WSL data.
-- Confirmed GPU model from Windows Device Manager / Task Manager.
-- Whether cloud GPU is available and which provider/account limits apply.
-- Exact dataset versions, licenses, and checksums at acquisition time.
-- Whether the first runnable demo uses NetworkX + SQLite before Neo4j.
+- Exact dataset releases, licenses, and hashes at acquisition time.
+- Availability and quotas of free notebook accelerators at experiment time.
+- Whether any one-off container integration test can fit within included GitHub Actions usage without overage.
+- Whether the first always-repeatable demo should remain SQLite-only or later add NetworkX as the in-memory graph adapter.

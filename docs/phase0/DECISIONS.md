@@ -32,10 +32,26 @@
 - **Decision:** No untrusted workload or sandbox execution service receives the host Docker socket. Use a separate rootless/VM/remote worker boundary with constrained control plane.
 - **Consequences:** M4 design and tests must validate isolation and lifecycle.
 
-## ADR-0005 — Resource-aware CPU/mock first development
+## ADR-0005 — CPU/mock-first development
 
 - **Date:** 2026-12-04
 - **Status:** Accepted
-- **Context:** The current laptop has 16 GB RAM, likely integrated GPU, and only 1.96 GB free disk.
-- **Decision:** Develop contracts and deterministic mock flows locally; move large datasets, container images, and GPU training to adequately provisioned storage or cloud resources.
-- **Consequences:** No large downloads or Docker installation until storage is expanded and verified.
+- **Context:** The laptop has 16 GB RAM, integrated graphics, and limited free storage.
+- **Decision:** Develop contracts and deterministic mock flows locally; avoid large downloads and local Docker until storage and resources are adequate.
+- **Consequences:** CPU/mock mode is first class; model training is not assumed local.
+
+## ADR-0006 — Zero-purchase execution plan
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** The researcher requires the project to be completed without purchasing compute, storage, software, or managed services.
+- **Decision:** The default path is Python + SQLite + deterministic fixtures + GitHub Actions CPU CI. Colab/Kaggle are optional, bounded notebook sessions only when free capacity is available. No always-on cloud host, paid database, paid queue, paid GPU, or paid web service is a project dependency.
+- **Consequences:** A permanent full-lab service cannot be assumed. If a free ephemeral runner is unavailable, the CPU/mock route remains the repeatable end-to-end demo and any missing full-lab evidence is reported honestly.
+
+## ADR-0007 — Persist first, publish through an outbox
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** A direct broker publish can lose events if the broker is unavailable or publish errors occur after event receipt.
+- **Decision:** SQLite event and outbox rows are inserted in one transaction. Redpanda publication is optional and retries pending outbox records. Stable event IDs provide idempotency at the ingestion boundary.
+- **Consequences:** M1 can be tested without a broker; Redpanda remains an interchangeable event transport for full-lab use.

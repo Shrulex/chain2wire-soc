@@ -1,0 +1,1 @@
+# Zeek PCAP fixtures\n\nGenerate a tiny benign DNS capture with `python -m lab.chain2wire_bench.generate_pcap`. The output is intentionally not committed as a binary; generate it when running the opt-in Zeek profile. All addresses are reserved documentation ranges and no real traffic is sent.\n

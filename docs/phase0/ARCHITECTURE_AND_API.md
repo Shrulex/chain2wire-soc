@@ -1,13 +1,13 @@
 # Architecture and API Contract
 
-**Status:** Draft for Phase 0 freeze  
+**Status:** Phase 0 baseline; M1 implementation in progress  
 **Version:** 0.1.0
 
 ## 1. Architecture
 
 The system is an event-driven pipeline with six logical modules:
 
-A. **Ingestion, telemetry, and lab plane** — GitHub PR/commit events, controlled build scenarios, Zeek/packet telemetry, Redpanda-compatible event transport.
+A. **Ingestion, telemetry, and lab plane** — GitHub PR metadata, controlled build scenarios, Zeek connection metadata, Redpanda-compatible event transport, and reproducible benchmark fixtures.
 
 B. **Code-graph slicing** — Tree-sitter and Slither extraction; AST/CFG/DFG and install-hook relations; heterogeneous graph scoring (R-GCN/GATv2); evidence-bearing code slices.
 
@@ -23,72 +23,98 @@ F. **Response, evaluation, and UI** — SARIF, optional Shuffle integration, das
 
 `PullRequest / Commit → Package or Contract → CodeSliceAlert → BuildScenario / Container → EncryptedFlowAlert → SandboxVerdict → IncidentDecision`
 
-A link must be established by recorded identifiers or explicit evidence. Temporal proximity alone is insufficient to claim causality. Each edge in the provenance graph must store its source event IDs and linkage rationale.
+A link must be established by recorded identifiers or explicit evidence. Temporal proximity alone is insufficient to claim causality. Each provenance edge stores its source event IDs and linkage rationale.
 
-## 3. Shared event envelope
+## 3. Shared event envelope and M1 ingestion models
 
-Every event type must include:
-- `event_id`: globally unique event identifier.
-- `schema_version`: explicit semantic version.
-- `scenario_id`: benchmark scenario or replay identifier.
-- `timestamp`: timezone-aware UTC timestamp.
-- `evidence_refs`: list of stable references to raw or derived evidence.
+Every event carries:
+- `event_id`: unique identifier; deterministic for Zeek connection records and GitHub delivery retries.
+- `schema_version`: currently locked to `0.1.0`.
+- `scenario_id`: benchmark or replay scenario.
+- `timestamp`: timezone-aware timestamp.
+- `evidence_refs`: stable references to raw or derived evidence.
 - `pr_id`, `commit_sha`, `build_id`, `container_id`, and `alert_id` when applicable.
 - `source`: typed layer/source enum.
-- `correlation_keys`: optional explicit linkage fields, never free-form guessed associations.
 
-Event payloads include:
-- `CodeSliceAlert`: repository, commit, file, language, sink, score, slice, graph artifact reference.
-- `EncryptedFlowAlert`: source/destination metadata, transport protocol, application protocol, flow features, drift result, model version.
-- `SandboxVerdict`: sandbox type, typed verdict, harness version, exit status, timeout, syscall evidence, invariant results.
-- `DialecticalDecision`: linked alert IDs, investigator hypothesis, challenger rebuttal, evidence list, judge verdict, confidence/calibration metadata.
+M1 adds three discriminated event models:
+- `PullRequestEvent`: PR number, repository, action, head SHA, and base SHA.
+- `BuildScenarioEvent`: repository/commit/build/container identifiers, package manager, and controlled scenario kind.
+- `ZeekConnectionEvent`: Zeek UID, source/destination IPs and ports, transport, application protocol, connection duration, byte/packet counts, and connection state.
 
-## 4. Protocol distinctions
+These models are carried by a Pydantic discriminated union named `IngestionEvent`. Extra fields are forbidden; unsupported schema versions are rejected.
 
-Transport protocol and application protocol are independent fields:
-- `transport_protocol`: TCP, QUIC, or UNKNOWN.
-- `application_protocol`: DoH, HTTP/3, HTTPS, DNS, or UNKNOWN.
+## 4. Ingestion API and event routing
 
-Do not encode DoH and QUIC as mutually exclusive values in one protocol field. DoH may run over HTTP/2 or HTTP/3; HTTP/3 uses QUIC.
+The FastAPI service exposes:
+- `GET /healthz` — process and SQLite health plus outbox depth.
+- `POST /api/v1/events` — typed internal ingestion endpoint; optional bearer token when `INGEST_WEBHOOK_SECRET` is configured.
+- `POST /webhooks/github` — GitHub pull-request webhook; disabled unless a webhook secret is configured; validates `X-Hub-Signature-256` with HMAC-SHA256 before parsing only PR metadata.
+- `GET /api/v1/events/{event_id}` — retrieve the canonical stored JSON event.
+- `GET /api/v1/outbox/status` and `POST /api/v1/outbox/flush` — inspect and retry pending event delivery.
 
-Zeek connection logs do not by themselves provide the complete packet-size and inter-arrival-time sequence required by the proposed traffic model. A packet-level extractor (for example, Scapy or tshark) must be evaluated and joined to Zeek flow metadata using stable flow keys.
+SQLite is the default durable store. Event insert and outbox insert are transactional. Replaying the same `event_id` with the same canonical payload is idempotent; reusing the ID with a different payload returns a conflict. The optional Kafka publisher sends with the stable event ID as its message key.
 
-## 5. Verification verdict semantics
+Topic mapping:
+- `PullRequestEvent` → `pr.events`
+- `BuildScenarioEvent` → `build.events`
+- `ZeekConnectionEvent` → `zeek.flows`
 
-- `PASS_EXPLOIT`: a controlled exploit test passed and the specified security invariant was demonstrably violated.
-- `NO_EXPLOIT`: the test harness executed correctly and did not reproduce the claimed exploit under the declared scenario.
+A missing Redpanda configuration does not discard events; they remain in the SQLite outbox and API responses show `not_configured`.
+
+## 5. Protocol distinctions and Zeek limits
+
+Transport and application protocol are independent fields:
+- `transport_protocol`: TCP, QUIC, UDP, or UNKNOWN.
+- `application_protocol`: DoH, HTTP/3, HTTP/2, HTTPS, DNS, or UNKNOWN.
+
+Do not encode DoH and QUIC as mutually exclusive values in one protocol field. DoH may use HTTP/2 or HTTP/3; HTTP/3 uses QUIC.
+
+The M1 Zeek adapter consumes JSON `conn.log` records. A Zeek `service=dns` is mapped to DNS, not DoH. Port 443 alone is not sufficient to infer DoH or HTTP/3. Connection logs do not provide packet-size and inter-arrival-time sequences; a separate packet-level extractor must produce these for M3.
+
+The `zeek-offline` Compose profile analyses an explicit PCAP. It does not perform live host capture and does not depend on a hard-coded interface such as docker0.
+
+## 6. M1 lab and execution modes
+
+- **CPU/mock path:** FastAPI + SQLite event store/outbox, fake publisher tests, synthetic event fixtures, Zeek parser unit tests. It needs no Docker, CUDA, Redpanda, Neo4j, Anvil, or paid service.
+- **Optional full-lab profile:** Redpanda, Neo4j, Anvil, and ingestion API. Services bind host ports to loopback and do not mount the Docker socket.
+- **Optional Zeek offline profile:** pinned Zeek image reads a supplied PCAP read-only and writes JSON logs to the ignored artefact directory.
+
+The current laptop is not the execution target for the full container stack. Compose configuration may be validated in CI without pulling images or starting containers. Do not mistake configuration validation for a live integration test.
+
+## 7. Later module contracts
+
+- `CodeSliceAlert`: repository, commit, file, language, sink, score, slice, and graph artefact reference.
+- `EncryptedFlowAlert`: source/destination, protocol axes, flow features, drift result, and model version.
+- `SandboxVerdict`: typed verdict, harness version, timeout, syscall evidence, and invariant results.
+- `DialecticalDecision`: linked alert IDs, investigator hypothesis, challenger rebuttal, evidence IDs, judge verdict, and confidence.
+
+## 8. Verification verdict semantics
+
+- `PASS_EXPLOIT`: controlled exploit test passed and the specified security invariant was demonstrably violated.
+- `NO_EXPLOIT`: harness executed correctly and did not reproduce the claimed exploit.
 - `HARNESS_ERROR`: setup, compilation, instrumentation, or harness failure prevents a valid security conclusion.
 - `TIMEOUT`: execution exceeded its declared deadline.
 - `INCONCLUSIVE`: evidence is insufficient or ambiguous.
 
-A successful test process exit code alone is not proof of exploitability. Solidity verification must assert an explicit before/after invariant. Package verification must distinguish attempted syscalls, successful connections, and confirmed data transfer to a controlled sinkhole.
+A successful process exit code alone is not proof of exploitability. Package verification must distinguish attempted syscalls, successful connections, and confirmed transfer to a controlled sinkhole.
 
-## 6. API boundaries
+## 9. API boundaries after M1
 
-Initial services expose versioned JSON APIs:
-- ingestion: receive PR/commit and scenario events;
+Planned services expose versioned JSON APIs:
 - graph-ml: score code and return a CodeSliceAlert;
 - wire-ml: score flow windows and return an EncryptedFlowAlert;
 - sandboxes: verify package and Solidity scenarios and return SandboxVerdict;
 - soc-orchestrator: create and retrieve incident decisions;
 - dashboard: read-only incident and evidence views.
 
-Exact paths, request models, response models, authentication, and error codes must be frozen alongside `shared/schemas.py` before M1 implementation. No service may invent local variants of shared event fields.
+No service may invent local variants of shared event fields.
 
-## 7. Resource-aware topology
+## 10. Known unsafe or incorrect starter patterns to remove
 
-Two profiles are required:
-- **cpu-mock:** schemas, API, deterministic fixtures, small local graph/flow models, and mock LLM; no GPU reservation and no large model download.
-- **full-lab:** Docker services, telemetry, sandboxes, and optional model-serving components; activated only after sufficient disk and resource checks.
-
-Neo4j/Redpanda/Ollama should not all be mandatory for the smallest local tests. NetworkX + SQLite and mock adapters are acceptable for early CPU development, provided the interfaces remain replaceable and limitations are reported.
-
-## 8. Known unsafe or incorrect starter patterns to remove
-
-- Do not mount `/var/run/docker.sock` into the sandbox service.
+- Do not mount `/var/run/docker.sock` into a sandbox or untrusted service.
 - Do not install strace at runtime inside a `--network=none` container; bake it into a pinned worker image.
 - Do not infer exploitability from any observed `connect()` or `.env` open call.
-- Do not use a single homogeneous GNN as if it were heterogeneous AST/CFG/DFG message passing.
+- Do not use a homogeneous GNN as if it were heterogeneous AST/CFG/DFG message passing.
 - Do not treat a placeholder ablation manifest as an experiment.
 - Do not hard-code `docker0` as the only capture interface.
-- Do not make `make down` delete persistent data; destructive cleanup must be a separate explicit target.
+- Do not make `make down` delete persistent data; volume deletion remains a separate explicit command.

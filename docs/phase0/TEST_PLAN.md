@@ -1,6 +1,6 @@
 # Test and Verification Plan
 
-**Status:** Draft for Phase 0.
+**Status:** Phase 0 baseline established; M1 tests being added.
 
 ## 1. Test pyramid
 
@@ -15,19 +15,40 @@
 - SRS and architecture reviewed and internally consistent.
 - Dataset protocol and threat model approved before downloading/executing untrusted artifacts.
 - Event envelope and typed verdict semantics frozen before M1 parallel service development.
-- Test fixtures define both positive and negative paths.
-- CPU/mock test profile does not require Docker, CUDA, Neo4j, Redpanda, or a local LLM.
+- Fixtures define positive and negative paths.
+- CPU/mock path runs without Docker, CUDA, Neo4j, Redpanda, or a local LLM.
 
-## 3. Mandatory schema tests
+## 3. M1 unit and contract tests
 
-- Valid payloads parse and serialize deterministically.
-- Missing required identifiers are rejected.
-- Invalid score ranges and malformed timestamps are rejected.
-- Unknown schema versions fail with a clear compatibility error.
-- Event IDs are unique and idempotency behavior is tested.
-- `HARNESS_ERROR`, `TIMEOUT`, and `INCONCLUSIVE` never collapse to `NO_EXPLOIT`.
+- Validate all ingestion event types and reject unsupported schema versions.
+- Reject timezone-naive timestamps, invalid IP addresses, invalid ports, malformed SHA values, and unknown event fields.
+- Verify transport and application protocols are independent.
+- Verify the Zeek adapter does not infer DoH/HTTP3 from port 443 and uses deterministic event IDs.
+- Validate all Chain2Wire-Bench fixture events, scenario IDs, event ID uniqueness, and cross-layer provenance links.
+- Verify an event and its outbox row are committed atomically.
+- Verify identical event replays are idempotent and reused IDs with changed payloads conflict.
+- Verify publisher failure leaves the event pending for retry.
+- Verify GitHub webhook HMAC, delivery retry idempotency, unsupported actions, and secret-disabled behavior.
 
-## 4. Sandbox test matrix
+## 4. M1 API and routing checks
+
+- `GET /healthz` reports the local event store state.
+- `POST /api/v1/events` validates the discriminated event union.
+- PR, build, and Zeek events route to `pr.events`, `build.events`, and `zeek.flows`.
+- CPU/mock mode persists events even when no publisher is configured.
+- Webhook route rejects an invalid HMAC before storing any event.
+- All listener ports in Compose bind to loopback on the host.
+
+## 5. Compose and lab checks
+
+- Parse every opt-in Compose profile with `docker compose config --quiet`.
+- Keep full-lab services opt-in; default Compose starts nothing.
+- No Docker socket or host secret mount appears in services.
+- Ingestion waits for Redpanda health and persists SQLite data to a named volume.
+- Zeek offline mode requires a declared PCAP file and never assumes docker0.
+- Container startup/health and Zeek execution remain separate gates; configuration validation is not live integration proof.
+
+## 6. Sandbox test matrix (M4)
 
 - Worker starts with expected UID/capabilities and no host mounts.
 - No Docker socket is present in worker.
@@ -38,15 +59,14 @@
 - A package that only calls connect() is not automatically labelled as successful exfiltration.
 - Solidity PoC must prove a declared invariant violation; compile failure and timeout produce harness-specific verdicts.
 
-## 5. CI gates
+## 7. CI gates
 
-- Format/lint and static type checks.
-- Unit and contract tests on every pull request.
-- Security checks for dependencies and secret scanning.
-- CPU/mock integration test.
-- Compose configuration validation when Compose files are introduced.
-- Full lab and expensive ML tests run on explicitly labelled runners or scheduled workflows, not on every small documentation change.
+- Unit and contract tests on pull requests.
+- Compose profile configuration validation without starting services.
+- CPU/mock service tests must remain small and must not download datasets or model weights.
+- Container-start integration and expensive ML tests are manual/opt-in only, and may run only where included no-cost compute is available with overage disabled.
+- Add formatting, static typing, dependency, and secret-scanning gates as service code grows.
 
-## 6. Exit criteria
+## 8. Exit criteria
 
-A milestone is complete only when its acceptance tests pass, output artifacts are committed or attached to the release, and the research log records limitations and failures. A green unit test suite does not imply sandbox security or research validity.
+A milestone is complete only when acceptance tests pass, output artefacts are committed or attached to the release, and the research log records limitations and failures. A green unit test suite does not imply live infrastructure, sandbox security, or research validity.
