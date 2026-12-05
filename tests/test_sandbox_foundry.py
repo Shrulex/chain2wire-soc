@@ -146,13 +146,18 @@ def test_successful_forge_run_without_invariant_becomes_inconclusive(foundry_pro
     ],
 )
 def test_real_foundry_vault_verification(scenario, expected, tmp_path):
+    import os
+
     project = (
         Path(__file__).resolve().parents[1]
         / "lab"
         / "solidity"
         / "sandbox-verifier"
     )
-    verifier = FoundryVerifier(project, evidence_dir=tmp_path / "evidence")
+    verifier = FoundryVerifier(
+        project,
+        evidence_dir=os.environ.get("CHAIN2WIRE_EVIDENCE_DIR", str(tmp_path / "evidence")),
+    )
     result = verifier.verify(
         event_id=f"ci-{scenario.value}",
         scenario_id=f"ci-{scenario.value}",
