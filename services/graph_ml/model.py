@@ -58,10 +58,9 @@ class HeterogeneousCodeSliceScorer(nn.Module):
             )
             for edge_type in self.edge_types
         })
-        self.node_heads = nn.ModuleDict({
-            node_type: nn.Linear(self.hidden_dim, 1)
-            for node_type in self.node_types
-        })
+        # Labels are defined on syntax nodes. Call candidates inherit the score
+        # of their corresponding call-expression syntax node in the API.
+        self.sink_head = nn.Linear(self.hidden_dim, 1)
 
     def forward(self, data: Any) -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]:
         actual_node_types, actual_edge_types = data.metadata()
@@ -121,14 +120,10 @@ class HeterogeneousCodeSliceScorer(nn.Module):
             aggregated[target_type] = aggregated[target_type] + output
             attention_weights[relation_key(edge_type)] = alpha
 
-        logits: dict[str, torch.Tensor] = {}
-        for node_type in self.node_types:
-            final_hidden = F.gelu(
-                hidden_by_type[node_type] + aggregated[node_type]
-            )
-            logits[node_type] = self.node_heads[node_type](
-                final_hidden
-            ).squeeze(-1)
+        syntax_hidden = F.gelu(
+            hidden_by_type["syntax"] + aggregated["syntax"]
+        )
+        logits = {"syntax": self.sink_head(syntax_hidden).squeeze(-1)}
         return logits, attention_weights
 
 
