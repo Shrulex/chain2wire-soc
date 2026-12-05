@@ -77,3 +77,13 @@
 - **Attention-guided slices:** the scorer's relation-specific GATv2 weights are now mapped back to graph node IDs and used to rank each k-hop expansion; the generic k-hop utility remains a fallback when no attention relation is returned.
 - **Warnings:** FastAPI telemetry imports the deprecated OpenTelemetry logging API; Starlette warns that the current `httpx` TestClient integration is deprecated. They do not fail tests. Dependency cleanup remains pending.
 - **Remaining M2 validation:** optional PyG model forward/backprop, real Slither/solc run, approved labeled dataset, trained GNN checkpoint, held-out PR-AUC, QLoRA adapter, JSON output quality, token reduction, and VRAM usage have not been measured. No M2 model result is claimed.
+
+
+## 2026-12-05 — M2 scoring-label alignment and latest CI
+
+- **Scoring alignment review:** the GNN training dataset labels syntax-node IDs. Code review found the initial API draft attempted to read logits from the call-node head, which was not trained by the syntax labels. This could have returned an untrained score. The classifier is now a syntax-node sink head only.
+- **Correction:** the /score/code route maps each heuristic call-site candidate through the graph's contains_call edge to its enclosing syntax node, then reads the trained syntax probability. A new scoring helper validates probability bounds and explicit mapping. The PyG model test asserts that no call-node logits are emitted.
+- **Earlier check:** run 47475108175 on commit 393510abcb24747c7c427d3f61fecfe2e70f9009 failed because the new syntax-scoring code was not yet in sync with the PyG test/model interface. The subsequent syntax-head and mapping change resolved this.
+- **Latest CI:** run 47475127948 on commit 4b935e71b4e9adc3e1e041354387e5d7247fa701 completed successfully. It reports 65 passed, 1 skipped, and 2 dependency deprecation warnings in 2.05 seconds. Both full-lab and Zeek-offline Compose profile configuration checks passed.
+- **Skipped test:** the optional PyG forward test remains skipped because CI intentionally does not install PyTorch/PyG. No claim of successful model forward/backprop is made.
+- **Remaining M2 evidence:** no approved graph-label dataset, trained GNN checkpoint, held-out PR-AUC, actual Slither/solc extraction, QLoRA adapter, model JSON quality, prompt-token reduction, or GPU-memory measurement exists. No model or dataset was downloaded. The project remains zero-purchase.
