@@ -114,3 +114,15 @@
 - **Additional contract hardening:** PCAP declared-length checks, strict finite traffic features, direction/mask consistency, packet-count equality, IP address parsing, batch sequence shape and group checks, and a fail-closed session-batch scoring route now have regression coverage.
 - **Current validation status:** CI is pending for the session-context graph changes and new batch API tests. The last observed passing run (#31) does not include these later commits.
 - **Research status:** no traffic corpus has been acquired or label-audited, no GNN checkpoint exists, no Torch/PyG forward/training run has been performed in a free GPU session, and no detection, drift, or TTA metric is available. M3 remains in progress.
+
+
+
+## 2026-12-05 — M3 session-context validation and strict input contracts
+
+- **Session-context CI:** run `47477538277` at commit `62d7fd3a39c6ac6d034f01f83e4659ef60d67c71` passed 90 tests, skipped 4 optional Torch/PyG/River tests, and validated both Compose profiles. This included the multi-flow session graph, session-batch API, topology deduplication, and dataset grouping changes.
+- **Strict feature-contract CI:** run `47477628211` at commit `c515c4d320f9af6ac6bd544407022ac3237f93a7` passed 90 tests, skipped 4 optional tests, and validated both Compose profiles. API validation now rejects invalid IP addresses, non-finite values, inconsistent packet counts, mismatched signed packet-size/direction channels, non-zero padding, and negative inter-arrival values.
+- **Dataset loader validation:** dataset admission now applies the same finite-value, IP, packet-count, direction, mask, sign, and padding invariants before a sample enters training. The first new corruption test run (`47477691553`) failed because the test fixture accidentally shortened one sequence channel, so the parser correctly rejected channel-length mismatch before reaching the intended sign check. The fixture was corrected to alter only one value while preserving its original window length.
+- **Latest M3 CPU CI:** run `47477760303` at commit `a3dc7ddd2951c815d0499acde748f113f02d1592` passed 95 tests, skipped 4 optional Torch/PyG/River tests, and validated both Compose configurations.
+- **Verified coverage:** parser skip/error counters, original-length checks, deterministic flow-window extraction, annotation preservation, group-disjoint splits, session grouping, unique-flow graph aggregation, batch API contracts, fail-closed scoring without a checkpoint, feature numeric/sign/mask validation, and all pre-existing CPU/mock and Tree-sitter regressions.
+- **Still unverified:** PyTorch/PyG forward and backprop, River KSWIN runtime, TENT runtime/rollback tests, approved real traffic data, model training, locked test metrics, drift detection, and adaptation gains. The four skips are intentional on the minimal runner; no heavyweight packages were installed and no paid compute was used.
+- **Current status:** M3 implementation foundation is ready for review/merge, but M3 research acceptance remains open until the optional runtime and data/experiment gates above are satisfied.
