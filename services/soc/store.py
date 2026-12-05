@@ -1,0 +1,204 @@
+"""SQLite-backed CPU/mock SOC record and incident store."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+from threading import RLock
+from typing import Any, Iterable
+
+from shared.schemas import DialecticalDecision
+from services.soc.models import (
+    CorrelatedIncident,
+    SocRecord,
+    StoredRecord,
+    get_record_id,
+    get_record_type,
+    get_scenario_id,
+    parse_soc_record,
+)
+
+
+class RecordConflictError(ValueError):
+    """The same record ID was submitted with different content."""
+
+
+class SQLiteSocStore:
+    """Idempotent typed record store suitable for CPU/mock execution."""
+
+    def __init__(self, database_path: str | Path = ":memory:") -> None:
+        self.database_path = str(database_path)
+        if self.database_path != ":memory:":
+            Path(self.database_path).expanduser().resolve().parent.mkdir(
+                parents=True, exist_ok=True
+            )
+        self._lock = RLock()
+        self._connection = sqlite3.connect(
+            self.database_path,
+            check_same_thread=False,
+            isolation_level=None,
+        )
+        self._connection.row_factory = sqlite3.Row
+        with self._lock:
+            self._connection.executescript(
+                """
+                PRAGMA foreign_keys = ON;
+                CREATE TABLE IF NOT EXISTS records (
+                    record_id TEXT PRIMARY KEY,
+                    record_type TEXT NOT NULL,
+                    scenario_id TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_records_scenario
+                    ON records(scenario_id, record_type);
+                CREATE TABLE IF NOT EXISTS incidents (
+                    incident_id TEXT PRIMARY KEY,
+                    scenario_id TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_incidents_scenario
+                    ON incidents(scenario_id);
+                CREATE TABLE IF NOT EXISTS decisions (
+                    incident_id TEXT PRIMARY KEY,
+                    payload_json TEXT NOT NULL,
+                    FOREIGN KEY(incident_id) REFERENCES incidents(incident_id)
+                        ON DELETE CASCADE
+                );
+                """
+            )
+
+    @staticmethod
+    def _canonical_json(value: dict[str, Any]) -> str:
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+    def add_record(self, record_type: str, record: SocRecord) -> bool:
+        actual_type = get_record_type(record)
+        if record_type != actual_type:
+            raise ValueError(
+                f"record_type {record_type!r} does not match payload type {actual_type!r}"
+            )
+        record_id = get_record_id(record)
+        scenario_id = get_scenario_id(record)
+        payload_json = self._canonical_json(record.model_dump(mode="json"))
+        digest = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+
+        with self._lock:
+            existing = self._connection.execute(
+                "SELECT payload_sha256 FROM records WHERE record_id = ?",
+                (record_id,),
+            ).fetchone()
+            if existing:
+                if existing["payload_sha256"] != digest:
+                    raise RecordConflictError(
+                        f"record_id {record_id!r} already exists with different content"
+                    )
+                return False
+            self._connection.execute(
+                """
+                INSERT INTO records (
+                    record_id, record_type, scenario_id, payload_json, payload_sha256
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (record_id, record_type, scenario_id, payload_json, digest),
+            )
+        return True
+
+    def records_for_scenario(self, scenario_id: str) -> list[SocRecord]:
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT record_type, payload_json FROM records
+                WHERE scenario_id = ?
+                ORDER BY record_id
+                """,
+                (scenario_id,),
+            ).fetchall()
+        return [
+            parse_soc_record(row["record_type"], json.loads(row["payload_json"]))
+            for row in rows
+        ]
+
+    def records_by_ids(self, record_ids: Iterable[str]) -> list[SocRecord]:
+        ids = sorted(set(record_ids))
+        if not ids:
+            return []
+        placeholders = ",".join("?" for _ in ids)
+        with self._lock:
+            rows = self._connection.execute(
+                f"""
+                SELECT record_type, payload_json FROM records
+                WHERE record_id IN ({placeholders})
+                ORDER BY record_id
+                """,
+                ids,
+            ).fetchall()
+        return [
+            parse_soc_record(row["record_type"], json.loads(row["payload_json"]))
+            for row in rows
+        ]
+
+    def save_incident(self, incident: CorrelatedIncident) -> None:
+        payload = self._canonical_json(incident.model_dump(mode="json"))
+        with self._lock:
+            self._connection.execute(
+                """
+                INSERT INTO incidents(incident_id, scenario_id, payload_json)
+                VALUES (?, ?, ?)
+                ON CONFLICT(incident_id) DO UPDATE SET payload_json = excluded.payload_json
+                """,
+                (incident.incident_id, incident.scenario_id, payload),
+            )
+
+    def get_incident(self, incident_id: str) -> CorrelatedIncident | None:
+        with self._lock:
+            row = self._connection.execute(
+                "SELECT payload_json FROM incidents WHERE incident_id = ?",
+                (incident_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return CorrelatedIncident.model_validate(json.loads(row["payload_json"]))
+
+    def save_decision(self, decision: DialecticalDecision) -> None:
+        payload = self._canonical_json(decision.model_dump(mode="json"))
+        with self._lock:
+            self._connection.execute(
+                """
+                INSERT INTO decisions(incident_id, payload_json)
+                VALUES (?, ?)
+                ON CONFLICT(incident_id) DO UPDATE SET payload_json = excluded.payload_json
+                """,
+                (decision.incident_id, payload),
+            )
+
+    def get_decision(self, incident_id: str) -> DialecticalDecision | None:
+        with self._lock:
+            row = self._connection.execute(
+                "SELECT payload_json FROM decisions WHERE incident_id = ?",
+                (incident_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return DialecticalDecision.model_validate(json.loads(row["payload_json"]))
+
+    def list_incidents(self, limit: int = 100) -> list[CorrelatedIncident]:
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be between 1 and 500")
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT payload_json FROM incidents
+                ORDER BY rowid DESC LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [
+            CorrelatedIncident.model_validate(json.loads(row["payload_json"]))
+            for row in rows
+        ]
+
+    def close(self) -> None:
+        with self._lock:
+            self._connection.close()
