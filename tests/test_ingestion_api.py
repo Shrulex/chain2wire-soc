@@ -99,3 +99,18 @@ def test_optional_webhook_secret_is_enforced(tmp_path):
 
     assert denied.status_code == 401
     assert allowed.status_code == 202
+
+
+def test_explicit_timestamp_is_part_of_event_identity(tmp_path):
+    app = create_app(tmp_path / "events.sqlite3", publisher=RecordingPublisher())
+    first_event = pr_event("evt-explicit-ts")
+    first_event["timestamp"] = "2026-12-05T00:00:00Z"
+    changed_event = pr_event("evt-explicit-ts")
+    changed_event["timestamp"] = "2026-12-05T00:00:01Z"
+
+    with TestClient(app) as client:
+        first = client.post("/api/v1/events", json=first_event)
+        changed = client.post("/api/v1/events", json=changed_event)
+
+    assert first.status_code == 202
+    assert changed.status_code == 409
