@@ -134,3 +134,13 @@ M6 adds a local Next.js incident dashboard backed by the existing SQLite SOC API
 
 The dashboard is a loopback-only research interface; it is not authenticated for public deployment. The synthetic ablation outputs are implementation-validation data, not real-world SOC benchmark results. No false-positive reduction or generalization claim is made.
 
+
+
+### M6 synthetic validation snapshot
+
+The initial CPU-only synthetic M6 run (16 versioned scenarios, seed 42) produced:
+- E1 explicit provenance precision/recall/F1 1.000/1.000/1.000 versus scenario-only grouping 0.875/1.000/0.933.
+- E2 disposition accuracy 0.500 for score-only, 0.625 for cross-layer without verifier, and 1.000 for the full deterministic triad on the fixture oracle labels.
+- E3 controlled synthetic drift benign FPR 1.000 frozen versus 0.000 with gated TTA; attack recall remained 1.000 in both cases.
+
+These are synthetic implementation/branch-coverage measurements only, not public-dataset or operational SOC performance. Exact fixture hash, confusion matrices, runner version and CI reference are in [the M6 result record](docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md).
