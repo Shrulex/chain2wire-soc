@@ -87,3 +87,17 @@
 - **Latest CI:** run 47475127948 on commit 4b935e71b4e9adc3e1e041354387e5d7247fa701 completed successfully. It reports 65 passed, 1 skipped, and 2 dependency deprecation warnings in 2.05 seconds. Both full-lab and Zeek-offline Compose profile configuration checks passed.
 - **Skipped test:** the optional PyG forward test remains skipped because CI intentionally does not install PyTorch/PyG. No claim of successful model forward/backprop is made.
 - **Remaining M2 evidence:** no approved graph-label dataset, trained GNN checkpoint, held-out PR-AUC, actual Slither/solc extraction, QLoRA adapter, model JSON quality, prompt-token reduction, or GPU-memory measurement exists. No model or dataset was downloaded. The project remains zero-purchase.
+
+
+## 2026-12-05 — M3 encrypted-flow and guarded TTA implementation work
+
+- **Branch:** feat/m3-encrypted-flow-tta, created from merged M2 main.
+- **PCAP parser:** added a standard-library classic-PCAP reader for Ethernet IPv4/IPv6 TCP/UDP headers, VLAN tags, and common IPv6 extension headers. It emits timestamps, endpoint tuples, transport metadata, and IP packet lengths only. Payload bytes are not stored or decoded. PCAP-NG and non-Ethernet link types are explicitly rejected; fragmented datagrams are skipped.
+- **Flow feature extractor:** groups bidirectional flows, creates deterministic fixed-length masked windows, and emits signed log packet-size, log inter-arrival, direction, and summary channels.
+- **Protocol semantics:** transport and application protocols stay separate. UDP/443 does not become QUIC and TCP/443 does not become DoH without explicit trusted annotations. Original source labels and separately mapped binary targets are retained.
+- **Dataset guard:** added JSONL loader with explicit train/validation/test splits and rejection of capture/session group leakage.
+- **Model implementation:** added causal dilated TCN sequence encoder and GraphSAGE host-interaction topology encoder, fused in a binary anomaly head; added an optional training runner with validation AP selection, held-out test evaluation, checkpoint hashes, and raw test predictions.
+- **Drift/TTA:** added River KSWIN adapter (uppercase class name), bounded feature-stat adapter, and optional BatchNorm-only entropy-minimization TENT adapter. Adaptation requires drift, low anomaly score, and analyst-confirmed benign feedback; model/optimizer/gate state is rolled back on non-finite adaptation.
+- **API:** added /analyze/window and fail-closed /score/window returning shared EncryptedFlowAlert only when a trained checkpoint is loaded.
+- **Research status:** no traffic datasets were downloaded; no binary labels were created; no TCN/GraphSAGE model was trained; no detection metrics, drift results, TTA gains, or false-positive reductions are claimed.
+- **Validation at log time:** M3 branch tests are pending. Optional PyTorch/PyG/River tests are not run in CPU CI. No container, dataset, model weight, or paid compute was used.
