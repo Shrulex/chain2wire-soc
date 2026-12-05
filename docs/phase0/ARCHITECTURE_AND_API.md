@@ -130,3 +130,14 @@ The code graph service is implemented under `services/graph_ml`:
 Graph node types are `syntax`, `symbol`, `call`, and `hook`. Edge stores distinguish AST containment, sequential CFG approximations, data-dependency approximations, calls/targets, install-hook relations, and optional Slither SSA relations. The PyG adapter preserves these as typed `HeteroData` stores. The model applies R-GCN over typed relation IDs and relation-specific GATv2 layers.
 
 The current Tree-sitter CFG/DFG relations are explicitly approximate and do not replace compiler-grade control-flow, alias, or interprocedural analysis. Slither SSA enrichment is optional and has not yet been run against a real compiler fixture. No trained model checkpoint exists yet.
+
+
+## 12. M3 encrypted-flow contract
+
+M3 extracts only packet timestamps, IPs, ports, transport metadata, and packet lengths from supported classic-PCAP Ethernet IPv4/IPv6 TCP/UDP captures. It never stores or decodes application payload bytes. PCAP-NG, unsupported link types, and fragmented packets are explicitly excluded from this initial parser.
+
+Each flow window carries sequence channels (signed packet-size log, inter-arrival log, direction), a padding mask, summary features, and explicit annotations. Transport protocol and application protocol remain independent. A UDP/443 tuple alone does not mean QUIC; TCP/443 alone does not mean DoH.
+
+The optional model fuses a causal TCN packet-sequence encoder with GraphSAGE host-interaction embeddings. River KSWIN monitors selected summary features. The optional TENT adapter updates only BatchNorm affine parameters and requires drift, low anomaly score, and analyst-confirmed benign feedback; non-finite updates roll back.
+
+M3 exposes /analyze/window for metadata inspection and /score/window only when a trained TCN+GraphSAGE checkpoint is configured. No flow score or adaptation result is manufactured when a checkpoint/feedback signal is absent.
