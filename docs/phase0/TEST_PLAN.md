@@ -108,3 +108,8 @@ A milestone is complete only when acceptance tests pass, output artefacts are co
 - The gated-TTA mechanism test must require analyst-confirmed-benign feedback and reject untrusted attack samples.
 - All M6 results must be labelled synthetic; no public-dataset, production detection or analyst-study claim is permitted from these fixtures.
 
+
+
+## 12. M6 validation result
+
+The M6 PR CI run #69 passed with 149 tests passed, 8 optional integration/model tests skipped, and zero failures. Both Compose configuration validation steps passed. The synthetic ablation runner completed and uploaded its result artifact. The Next.js production build passed compilation, TypeScript checking and static page generation. The synthetic metrics and interpretation limits are recorded in `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`.
