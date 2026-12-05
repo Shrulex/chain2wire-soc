@@ -38,5 +38,5 @@ def test_rgcn_gatv2_model_runs_with_typed_relation_attention():
     logits, attention = model(bundle.data)
 
     assert logits["syntax"].shape[0] == len(bundle.node_ids_by_type["syntax"])
-    assert logits["call"].shape[0] == len(bundle.node_ids_by_type["call"])
+    assert "call" not in logits
     assert attention
