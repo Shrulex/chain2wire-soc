@@ -9,7 +9,7 @@ from services.sandbox.package_verifier import (
     PackageFixture,
     SandboxLimits,
 )
-from services.sandbox.runtime import DockerCommandResult
+from services.sandbox.runtime import DockerCommandResult, DockerRuntimeError
 from shared.schemas import VerificationVerdict
 
 
@@ -32,6 +32,12 @@ class FakeDockerRuntime:
         self.calls = []
         self.worker_name = None
         self.sinkhole_name = None
+
+    def require(self, args, *, timeout_seconds=15.0):
+        result = self.run(args, timeout_seconds=timeout_seconds)
+        if result.returncode != 0:
+            raise DockerRuntimeError("fake Docker command failed")
+        return result
 
     def run(self, args, *, timeout_seconds=15.0):
         args = list(args)
