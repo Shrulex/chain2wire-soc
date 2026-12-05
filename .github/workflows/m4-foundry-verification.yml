@@ -30,6 +30,7 @@ jobs:
       - name: Run deterministic local-EVM verifier tests
         env:
           CHAIN2WIRE_FORGE_INTEGRATION: "1"
+          CHAIN2WIRE_EVIDENCE_DIR: artifacts/sandbox
         run: python -m pytest tests/test_sandbox_foundry.py -q
       - name: Upload Foundry verification evidence
         if: always()
