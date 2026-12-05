@@ -16,7 +16,8 @@ _IPV4_RE = re.compile(
 )
 _IPV6_RE = re.compile(
     r"sin6_port=htons\((?P<port>\d+)\).*?"
-    r"inet_pton\(AF_INET6,\s*\"(?P<ip>[^\"]+)\"\)",
+    r"inet_pton\(AF_INET6,\s*\"(?P<ip>[^\"]+)\"",
+
 )
 _RESULT_RE = re.compile(r"\)\s+=\s+(?P<result>0|-1\s+[A-Z0-9_]+)")
 
