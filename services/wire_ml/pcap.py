@@ -1,8 +1,7 @@
-"""Minimal, payload-free classic-PCAP reader for Ethernet IPv4/IPv6 TCP/UDP.
+"""Minimal classic-PCAP reader for Ethernet IPv4/IPv6 TCP/UDP metadata.
 
-The parser never retains or decodes application payload bytes. It reads only
-link/network/transport headers, timestamps, packet lengths, and endpoint tuples.
-PCAP-NG and non-Ethernet link types are deliberately rejected for now.
+Only link, network, and transport headers are inspected. Packet payloads are
+not decoded or included in returned observations.
 """
 from __future__ import annotations
 
@@ -10,7 +9,7 @@ import ipaddress
 import struct
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO, Iterator
+from typing import BinaryIO
 
 
 MAGIC = {
@@ -40,6 +39,11 @@ class PcapReadStats:
     skipped_non_ip: int = 0
     skipped_unsupported_transport: int = 0
     skipped_fragments: int = 0
+    skipped_malformed: int = 0
+
+
+ParsedPacket = tuple[str, str, int, int, str, int]
+ParseOutcome = tuple[ParsedPacket | None, str | None]
 
 
 def _read_exact(handle: BinaryIO, size: int, context: str) -> bytes:
@@ -49,28 +53,6 @@ def _read_exact(handle: BinaryIO, size: int, context: str) -> bytes:
     return data
 
 
-def _parse_ethernet(frame: bytes) -> tuple[str, str, int, int, str, int] | None:
-    if len(frame) < 14:
-        return None
-    ether_type = struct.unpack("!H", frame[12:14])[0]
-    offset = 14
-
-    # VLAN/QinQ tags can be stacked.
-    while ether_type in {0x8100, 0x88A8, 0x9100}:
-        if len(frame) < offset + 4:
-            return None
-        ether_type = struct.unpack("!H", frame[offset + 2:offset + 4])[0]
-        offset += 4
-
-    if ether_type == 0x0800:
-        parsed = _parse_ipv4(frame, offset)
-    elif ether_type == 0x86DD:
-        parsed = _parse_ipv6(frame, offset)
-    else:
-        return None
-    return parsed
-
-
 def _parse_ports(
     frame: bytes,
     offset: int,
@@ -78,7 +60,8 @@ def _parse_ports(
     src_ip: str,
     dst_ip: str,
     packet_length: int,
-) -> tuple[str, str, int, int, str, int] | None:
+    transport_length: int,
+) -> ParseOutcome:
     if protocol_number == 6:
         protocol = "tcp"
         minimum_header = 20
@@ -86,16 +69,32 @@ def _parse_ports(
         protocol = "udp"
         minimum_header = 8
     else:
-        return None
-    if len(frame) < offset + 4 or packet_length <= 0:
-        return None
+        return None, "unsupported_transport"
+
+    if (
+        packet_length <= 0
+        or transport_length < minimum_header
+        or len(frame) < offset + minimum_header
+    ):
+        return None, "malformed"
+
     src_port, dst_port = struct.unpack("!HH", frame[offset:offset + 4])
     if src_port == 0 or dst_port == 0:
-        return None
-    if len(frame) < offset + minimum_header:
-        # A truncated packet can still expose ports; we exclude it to avoid
-        # incomplete transport metadata being treated as a full observation.
-        return None
+        return None, "malformed"
+
+    if protocol == "tcp":
+        tcp_header_length = (frame[offset + 12] >> 4) * 4
+        if (
+            tcp_header_length < 20
+            or tcp_header_length > transport_length
+            or len(frame) < offset + tcp_header_length
+        ):
+            return None, "malformed"
+    else:
+        udp_length = struct.unpack("!H", frame[offset + 4:offset + 6])[0]
+        if udp_length < 8 or udp_length > transport_length:
+            return None, "malformed"
+
     return (
         src_ip,
         dst_ip,
@@ -103,32 +102,33 @@ def _parse_ports(
         int(dst_port),
         protocol,
         int(packet_length),
-    )
+    ), None
 
 
-def _parse_ipv4(
-    frame: bytes, offset: int
-) -> tuple[str, str, int, int, str, int] | None:
+def _parse_ipv4(frame: bytes, offset: int) -> ParseOutcome:
     if len(frame) < offset + 20:
-        return None
+        return None, "malformed"
     version_ihl = frame[offset]
     if version_ihl >> 4 != 4:
-        return None
+        return None, "malformed"
     header_length = (version_ihl & 0x0F) * 4
     if header_length < 20 or len(frame) < offset + header_length:
-        return None
+        return None, "malformed"
     total_length = struct.unpack("!H", frame[offset + 2:offset + 4])[0]
     if total_length < header_length:
-        return None
+        return None, "malformed"
+
     fragment_field = struct.unpack("!H", frame[offset + 6:offset + 8])[0]
     fragment_offset = fragment_field & 0x1FFF
     more_fragments = bool(fragment_field & 0x2000)
     if fragment_offset != 0 or more_fragments:
-        return None
+        return None, "fragment"
+
     protocol_number = frame[offset + 9]
     src_ip = str(ipaddress.IPv4Address(frame[offset + 12:offset + 16]))
     dst_ip = str(ipaddress.IPv4Address(frame[offset + 16:offset + 20]))
     transport_offset = offset + header_length
+    transport_length = total_length - header_length
     return _parse_ports(
         frame,
         transport_offset,
@@ -136,14 +136,13 @@ def _parse_ipv4(
         src_ip,
         dst_ip,
         total_length,
+        transport_length,
     )
 
 
-def _parse_ipv6(
-    frame: bytes, offset: int
-) -> tuple[str, str, int, int, str, int] | None:
+def _parse_ipv6(frame: bytes, offset: int) -> ParseOutcome:
     if len(frame) < offset + 40 or frame[offset] >> 4 != 6:
-        return None
+        return None, "malformed"
     payload_length = struct.unpack("!H", frame[offset + 4:offset + 6])[0]
     next_header = frame[offset + 6]
     src_ip = str(ipaddress.IPv6Address(frame[offset + 8:offset + 24]))
@@ -151,35 +150,80 @@ def _parse_ipv6(
     cursor = offset + 40
     end = cursor + payload_length
 
-    # Walk common extension headers without inspecting application payload.
+    # Walk bounded common extension headers without inspecting application data.
+    extension_count = 0
     while next_header in {0, 43, 44, 60, 51}:
+        extension_count += 1
+        if extension_count > 16:
+            return None, "malformed"
         if next_header == 44:  # Fragment header
-            if len(frame) < cursor + 8:
-                return None
+            if len(frame) < cursor + 8 or end < cursor + 8:
+                return None, "malformed"
             fragment = struct.unpack("!H", frame[cursor + 2:cursor + 4])[0]
             if (fragment >> 3) != 0 or (fragment & 1):
-                return None
+                return None, "fragment"
             next_header = frame[cursor]
             cursor += 8
         elif next_header == 51:  # Authentication header
-            if len(frame) < cursor + 2:
-                return None
+            if len(frame) < cursor + 2 or end < cursor + 2:
+                return None, "malformed"
             header_size = (frame[cursor + 1] + 2) * 4
+            if header_size < 8 or cursor + header_size > end:
+                return None, "malformed"
             next_header = frame[cursor]
             cursor += header_size
         else:
-            if len(frame) < cursor + 2:
-                return None
+            if len(frame) < cursor + 2 or end < cursor + 2:
+                return None, "malformed"
             header_size = (frame[cursor + 1] + 1) * 8
+            if header_size < 8 or cursor + header_size > end:
+                return None, "malformed"
             next_header = frame[cursor]
             cursor += header_size
         if cursor > end or cursor > len(frame):
-            return None
+            return None, "malformed"
 
     packet_length = 40 + payload_length
+    transport_length = end - cursor
     return _parse_ports(
-        frame, cursor, next_header, src_ip, dst_ip, packet_length
+        frame,
+        cursor,
+        next_header,
+        src_ip,
+        dst_ip,
+        packet_length,
+        transport_length,
     )
+
+
+def _parse_ethernet(frame: bytes) -> ParseOutcome:
+    if len(frame) < 14:
+        return None, "malformed"
+    ether_type = struct.unpack("!H", frame[12:14])[0]
+    offset = 14
+
+    # VLAN/QinQ tags can be stacked.
+    while ether_type in {0x8100, 0x88A8, 0x9100}:
+        if len(frame) < offset + 4:
+            return None, "malformed"
+        ether_type = struct.unpack("!H", frame[offset + 2:offset + 4])[0]
+        offset += 4
+
+    if ether_type == 0x0800:
+        return _parse_ipv4(frame, offset)
+    if ether_type == 0x86DD:
+        return _parse_ipv6(frame, offset)
+    return None, "non_ip"
+
+
+def _increment_skip(stats: PcapReadStats, reason: str | None) -> None:
+    attribute = {
+        "non_ip": "skipped_non_ip",
+        "unsupported_transport": "skipped_unsupported_transport",
+        "fragment": "skipped_fragments",
+        "malformed": "skipped_malformed",
+    }.get(reason or "malformed", "skipped_malformed")
+    setattr(stats, attribute, getattr(stats, attribute) + 1)
 
 
 def read_classic_pcap(path: str | Path) -> tuple[list[PacketObservation], PcapReadStats]:
@@ -218,20 +262,20 @@ def read_classic_pcap(path: str | Path) -> tuple[list[PacketObservation], PcapRe
                 endian + "IIII", record_header
             )
             stats.total_records += 1
+            if fraction >= fractional_scale:
+                raise ValueError("invalid PCAP timestamp fraction")
             if included_length > snaplen or included_length > MAX_CAPTURED_FRAME_BYTES:
                 raise ValueError("PCAP record exceeds declared/allowed capture length")
             if original_length < included_length:
                 raise ValueError("PCAP original length is smaller than included length")
             frame = _read_exact(handle, included_length, "packet data")
 
-            parsed = _parse_ethernet(frame)
+            parsed, reason = _parse_ethernet(frame)
             if parsed is None:
-                stats.skipped_non_ip += 1
+                _increment_skip(stats, reason)
                 continue
+
             src_ip, dst_ip, src_port, dst_port, transport, packet_length = parsed
-            if transport not in {"tcp", "udp"}:
-                stats.skipped_unsupported_transport += 1
-                continue
             timestamp = seconds + (fraction / fractional_scale)
             observations.append(
                 PacketObservation(
