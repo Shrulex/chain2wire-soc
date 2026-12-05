@@ -1,0 +1,211 @@
+{
+  "benchmark_version": "0.1.0",
+  "notice": "Synthetic metadata fixtures only. They do not execute package hooks, send network traffic, or prove an exploit.",
+  "scenarios": [
+    {
+      "scenario_id": "bench-benign-001",
+      "description": "Benign pull request and build with no suspicious network event.",
+      "expected_layer": "benign",
+      "expected_m4_verdict": "NOT_REQUIRED",
+      "events": [
+        {
+          "event_type": "pull_request",
+          "event_id": "evt-benign-pr-001",
+          "scenario_id": "bench-benign-001",
+          "timestamp": "2026-12-05T00:00:00Z",
+          "pr_id": "pr-benign-1",
+          "repository": "chain2wire-fixtures/benign-app",
+          "pr_number": 1,
+          "action": "opened",
+          "head_sha": "1111111111111111111111111111111111111111",
+          "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "event_type": "build_scenario",
+          "event_id": "evt-benign-build-001",
+          "scenario_id": "bench-benign-001",
+          "timestamp": "2026-12-05T00:00:05Z",
+          "pr_id": "pr-benign-1",
+          "repository": "chain2wire-fixtures/benign-app",
+          "commit_sha": "1111111111111111111111111111111111111111",
+          "build_id": "build-benign-001",
+          "container_id": "container-benign-001",
+          "package_manager": "npm",
+          "scenario_kind": "benign",
+          "package_name": "example-safe-package",
+          "package_version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "scenario_id": "bench-code-only-002",
+      "description": "Synthetic suspicious package-hook metadata without a linked network event.",
+      "expected_layer": "code_only",
+      "expected_m4_verdict": "PENDING_M4",
+      "events": [
+        {
+          "event_type": "pull_request",
+          "event_id": "evt-code-pr-002",
+          "scenario_id": "bench-code-only-002",
+          "timestamp": "2026-12-05T00:01:00Z",
+          "pr_id": "pr-code-2",
+          "repository": "chain2wire-fixtures/suspicious-hook",
+          "pr_number": 2,
+          "action": "opened",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "event_type": "build_scenario",
+          "event_id": "evt-code-build-002",
+          "scenario_id": "bench-code-only-002",
+          "timestamp": "2026-12-05T00:01:05Z",
+          "pr_id": "pr-code-2",
+          "repository": "chain2wire-fixtures/suspicious-hook",
+          "commit_sha": "2222222222222222222222222222222222222222",
+          "build_id": "build-code-002",
+          "container_id": "container-code-002",
+          "package_manager": "npm",
+          "scenario_kind": "suspicious_hook",
+          "package_name": "fixture-typosquat-example",
+          "package_version": "0.0.1"
+        }
+      ]
+    },
+    {
+      "scenario_id": "bench-network-only-003",
+      "description": "Synthetic QUIC and HTTP/3 connection metadata without a matching PR or build event.",
+      "expected_layer": "network_only",
+      "expected_m4_verdict": "PENDING_M4",
+      "events": [
+        {
+          "event_type": "zeek_connection",
+          "event_id": "evt-flow-only-003",
+          "scenario_id": "bench-network-only-003",
+          "timestamp": "2026-12-05T00:02:00Z",
+          "zeek_uid": "C2WNET003",
+          "src_ip": "192.0.2.10",
+          "src_port": 53003,
+          "dst_ip": "198.51.100.23",
+          "dst_port": 443,
+          "transport_protocol": "quic",
+          "application_protocol": "http3",
+          "zeek_service": "unknown",
+          "duration_seconds": 3.2,
+          "orig_bytes": 1800,
+          "resp_bytes": 4200,
+          "orig_pkts": 9,
+          "resp_pkts": 11,
+          "conn_state": "SF",
+          "evidence_refs": [
+            "fixture://bench-network-only-003/zeek-conn"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "bench-cross-layer-004",
+      "description": "Synthetic PR, build-container, and DoH-over-TCP connection joined by explicit provenance IDs.",
+      "expected_layer": "cross_layer",
+      "expected_m4_verdict": "PENDING_M4",
+      "events": [
+        {
+          "event_type": "pull_request",
+          "event_id": "evt-cross-pr-004",
+          "scenario_id": "bench-cross-layer-004",
+          "timestamp": "2026-12-05T00:03:00Z",
+          "pr_id": "pr-cross-4",
+          "repository": "chain2wire-fixtures/multi-stage",
+          "pr_number": 4,
+          "action": "synchronize",
+          "head_sha": "4444444444444444444444444444444444444444",
+          "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "event_type": "build_scenario",
+          "event_id": "evt-cross-build-004",
+          "scenario_id": "bench-cross-layer-004",
+          "timestamp": "2026-12-05T00:03:05Z",
+          "pr_id": "pr-cross-4",
+          "repository": "chain2wire-fixtures/multi-stage",
+          "commit_sha": "4444444444444444444444444444444444444444",
+          "build_id": "build-cross-004",
+          "container_id": "container-cross-004",
+          "package_manager": "npm",
+          "scenario_kind": "suspicious_hook",
+          "package_name": "fixture-hook-example",
+          "package_version": "2.0.0"
+        },
+        {
+          "event_type": "zeek_connection",
+          "event_id": "evt-cross-flow-004",
+          "scenario_id": "bench-cross-layer-004",
+          "timestamp": "2026-12-05T00:03:12Z",
+          "pr_id": "pr-cross-4",
+          "commit_sha": "4444444444444444444444444444444444444444",
+          "build_id": "build-cross-004",
+          "container_id": "container-cross-004",
+          "zeek_uid": "C2WCRO004",
+          "src_ip": "192.0.2.44",
+          "src_port": 53444,
+          "dst_ip": "198.51.100.44",
+          "dst_port": 443,
+          "transport_protocol": "tcp",
+          "application_protocol": "doh",
+          "zeek_service": "dns",
+          "duration_seconds": 4.4,
+          "orig_bytes": 2400,
+          "resp_bytes": 900,
+          "orig_pkts": 12,
+          "resp_pkts": 8,
+          "conn_state": "SF",
+          "evidence_refs": [
+            "fixture://bench-cross-layer-004/zeek-conn"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "bench-harness-error-005",
+      "description": "Fixture metadata for a future M4 harness setup failure; no verification is executed in M1.",
+      "expected_layer": "code_only",
+      "expected_m4_verdict": "HARNESS_ERROR",
+      "events": [
+        {
+          "event_type": "build_scenario",
+          "event_id": "evt-harness-build-005",
+          "scenario_id": "bench-harness-error-005",
+          "timestamp": "2026-12-05T00:04:00Z",
+          "pr_id": "pr-harness-5",
+          "repository": "chain2wire-fixtures/harness-error",
+          "commit_sha": "5555555555555555555555555555555555555555",
+          "build_id": "build-harness-005",
+          "container_id": "container-harness-005",
+          "package_manager": "foundry",
+          "scenario_kind": "solidity_poc"
+        }
+      ]
+    },
+    {
+      "scenario_id": "bench-timeout-006",
+      "description": "Fixture metadata for a future M4 execution timeout; no verification is executed in M1.",
+      "expected_layer": "code_only",
+      "expected_m4_verdict": "TIMEOUT",
+      "events": [
+        {
+          "event_type": "build_scenario",
+          "event_id": "evt-timeout-build-006",
+          "scenario_id": "bench-timeout-006",
+          "timestamp": "2026-12-05T00:05:00Z",
+          "pr_id": "pr-timeout-6",
+          "repository": "chain2wire-fixtures/timeout",
+          "commit_sha": "6666666666666666666666666666666666666666",
+          "build_id": "build-timeout-006",
+          "container_id": "container-timeout-006",
+          "package_manager": "foundry",
+          "scenario_kind": "solidity_poc"
+        }
+      ]
+    }
+  ]
+}
