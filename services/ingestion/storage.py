@@ -62,13 +62,28 @@ class EventStore:
 
     def add_event(self, event: IngestionEvent) -> bool:
         """Persist event and outbox record atomically; return True if duplicate."""
+        event_payload = event.model_dump(mode="json")
         payload = json.dumps(
-            event.model_dump(mode="json"),
+            event_payload,
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
         )
-        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+        # Server-generated timestamps vary across retries. They remain stored
+        # in the first accepted event, but do not change retry identity when
+        # the caller did not explicitly provide a timestamp.
+        identity_payload = dict(event_payload)
+        timestamp_was_supplied = "timestamp" in event.model_fields_set
+        if not timestamp_was_supplied:
+            identity_payload.pop("timestamp", None)
+        identity_json = json.dumps(
+            identity_payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        digest = hashlib.sha256(identity_json.encode("utf-8")).hexdigest()
         topic = TOPICS[event.event_type]
 
         with self._lock:
@@ -76,11 +91,23 @@ class EventStore:
             cursor.execute("BEGIN IMMEDIATE")
             try:
                 existing = cursor.execute(
-                    "SELECT payload_sha256 FROM events WHERE event_id=?",
+                    "SELECT payload_json FROM events WHERE event_id=?",
                     (event.event_id,),
                 ).fetchone()
                 if existing:
-                    if existing["payload_sha256"] != digest:
+                    existing_payload = json.loads(existing["payload_json"])
+                    if not timestamp_was_supplied:
+                        existing_payload.pop("timestamp", None)
+                    existing_identity_json = json.dumps(
+                        existing_payload,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                    )
+                    existing_digest = hashlib.sha256(
+                        existing_identity_json.encode("utf-8")
+                    ).hexdigest()
+                    if existing_digest != digest:
                         raise EventConflictError(
                             f"event_id {event.event_id!r} already exists with different content"
                         )
