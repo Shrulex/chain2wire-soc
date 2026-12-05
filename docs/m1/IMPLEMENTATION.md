@@ -112,11 +112,11 @@ The full-lab services bind host ports to loopback and do not mount the Docker so
 - [x] SQLite event store and transactional outbox.
 - [x] Optional Redpanda publisher adapter.
 - [x] FastAPI typed event ingest/retrieval/health routes.
-- [x] Signed GitHub PR webhook intake implementation.
+- [x] Signed GitHub PR webhook intake implementation (HMAC-SHA256, retry-idempotent delivery, streaming 1 MiB body limit).
 - [x] Six synthetic benchmark metadata scenarios and validator.
 - [x] Zeek conn.log JSON adapter and parser tests.
 - [x] Optional offline Zeek, Anvil, Neo4j, Redpanda Compose scaffolding.
-- [x] Hosted GitHub Actions run #10: 38 tests passed; full-lab and zeek-offline Compose profile configuration checks passed without starting containers.
+- [x] Hosted GitHub Actions run #12: 39 tests passed; full-lab and zeek-offline Compose profile configuration checks passed without starting containers.
 - [ ] Live Redpanda, Neo4j, Anvil container startup/health integration.
 - [ ] Actual Zeek PCAP run and output inspection.
 - [ ] End-to-end event path through a real broker.
