@@ -143,6 +143,8 @@ def create_app(
             )
 
         body = await request.body()
+        if len(body) > 1_048_576:
+            raise HTTPException(status_code=413, detail="GitHub webhook body exceeds 1 MiB")
         if not _github_signature_is_valid(secret, body, x_hub_signature_256):
             raise HTTPException(status_code=401, detail="invalid GitHub webhook signature")
 
@@ -153,9 +155,11 @@ def create_app(
             payload = json.loads(body)
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise HTTPException(status_code=400, detail="invalid JSON body") from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="GitHub webhook JSON must be an object")
 
         action = payload.get("action")
-        if action not in SUPPORTED_GITHUB_PR_ACTIONS:
+        if not isinstance(action, str) or action not in SUPPORTED_GITHUB_PR_ACTIONS:
             return {
                 "accepted": True,
                 "ignored": True,
