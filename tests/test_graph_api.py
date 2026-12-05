@@ -34,3 +34,23 @@ def test_score_code_fails_closed_without_a_trained_checkpoint(monkeypatch):
 
     assert response.status_code == 503
     assert "No trained heterogeneous GNN checkpoint" in response.json()["detail"]
+
+def test_code_analysis_accepts_provenance_context_fields():
+    from services.graph_ml.main import CodeAnalysisRequest
+
+    request = CodeAnalysisRequest(
+        scenario_id="scenario-graph",
+        repository="owner/repo",
+        file_path="src/worker.py",
+        source_code="import subprocess\nsubprocess.run(['echo', 'ok'])\n",
+        pr_id="PR-7",
+        commit_sha="b" * 40,
+        build_id="build-7",
+        container_id="container-7",
+        alert_id="code-alert-7",
+    )
+    assert request.pr_id == "PR-7"
+    assert request.commit_sha == "b" * 40
+    assert request.build_id == "build-7"
+    assert request.container_id == "container-7"
+    assert request.alert_id == "code-alert-7"
