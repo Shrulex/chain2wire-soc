@@ -40,7 +40,11 @@ def create_app(store: SQLiteSocStore | None = None, database_path: str | None = 
     def ingest_record(request: RecordInput) -> dict[str, Any]:
         try:
             record = parse_soc_record(request.record_type, request.payload)
-            inserted = app.state.store.add_record(request.record_type, record)
+            inserted = app.state.store.add_record(
+                request.record_type,
+                record,
+                idempotency_payload=request.payload,
+            )
         except RecordConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except (ValidationError, ValueError, TypeError) as exc:
