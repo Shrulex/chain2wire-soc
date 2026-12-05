@@ -91,8 +91,15 @@ class SQLiteSocStore:
         # Hash the original validated request payload when available. This avoids
         # changing the idempotency key when Pydantic supplies a fresh default
         # timestamp for an otherwise identical replay.
-        digest_payload = idempotency_payload if idempotency_payload is not None else record.model_dump(mode="json")
-        digest_json = self._canonical_json(digest_payload)
+        digest_payload = (
+            idempotency_payload
+            if idempotency_payload is not None
+            else record.model_dump(mode="json")
+        )
+        digest_json = self._canonical_json({
+            "record_type": record_type,
+            "payload": digest_payload,
+        })
         digest = hashlib.sha256(digest_json.encode("utf-8")).hexdigest()
 
         with self._lock:
