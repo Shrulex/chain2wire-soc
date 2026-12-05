@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
 
 from services.wire_ml.features import FlowWindow
 
@@ -45,22 +45,23 @@ def _parse_window(raw: dict[str, Any]) -> FlowWindow:
         raise ValueError("flow mask values must be 0 or 1")
     if sum(window.mask) != window.packet_count:
         raise ValueError("flow mask count must equal packet_count")
-    if any(not __import__("math").isfinite(value) for value in (
+
+    numeric_values = (
         *window.packet_size_signed_log,
         *window.inter_arrival_log_ms,
         *window.direction,
         window.timestamp_start,
         window.timestamp_end,
         *window.summary_features.values(),
-    )):
+    )
+    if any(not math.isfinite(float(value)) for value in numeric_values):
         raise ValueError("flow window features and timestamps must be finite")
     if window.timestamp_end < window.timestamp_start:
         raise ValueError("flow timestamp_end must be >= timestamp_start")
     if any(value not in (-1.0, 0.0, 1.0) for value in window.direction):
         raise ValueError("flow direction values must be -1, 0, or 1")
     if any(
-        direction == 0.0 and mask == 1.0
-        or direction != 0.0 and mask == 0.0
+        (direction == 0.0) != (mask == 0.0)
         for direction, mask in zip(window.direction, window.mask)
     ):
         raise ValueError("flow direction padding must agree with the sequence mask")
