@@ -30,12 +30,19 @@ def attach_slither_ir_records(
     next_index = 0
 
     for record in records:
-        source_node = next(
-            (
-                node for node in syntax_nodes
-                if node.line_start <= record.line <= node.line_end
-            ),
-            None,
+        matching_nodes = [
+            node for node in syntax_nodes
+            if node.line_start <= record.line <= node.line_end
+        ]
+        source_node = (
+            min(
+                matching_nodes,
+                key=lambda node: (
+                    node.line_end - node.line_start,
+                    -int(node.attributes.get("depth", 0)),
+                ),
+            )
+            if matching_nodes else None
         )
         if source_node is None:
             graph.warnings.append(
