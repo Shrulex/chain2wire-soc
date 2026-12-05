@@ -1,0 +1,55 @@
+name: M4 Foundry verification
+
+on:
+  pull_request:
+    paths:
+      - "lab/solidity/sandbox-verifier/**"
+      - "services/sandbox/foundry_verifier.py"
+      - "tests/test_sandbox_foundry.py"
+      - ".github/workflows/m4-foundry-verification.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lab/solidity/sandbox-verifier/**"
+      - "services/sandbox/foundry_verifier.py"
+      - "tests/test_sandbox_foundry.py"
+      - ".github/workflows/m4-foundry-verification.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-evm-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install lightweight project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Install pinned Foundry toolchain
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - name: Show Foundry version
+        run: forge --version
+      - name: Run deterministic local-EVM verifier tests
+        env:
+          CHAIN2WIRE_FORGE_INTEGRATION: "1"
+        run: python -m pytest tests/test_sandbox_foundry.py -q
+      - name: Upload Foundry verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4-foundry-verification-evidence
+          path: artifacts/sandbox/
+          if-no-files-found: ignore
+          retention-days: 7
