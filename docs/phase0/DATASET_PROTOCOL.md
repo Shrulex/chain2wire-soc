@@ -46,3 +46,13 @@ Report class counts and prevalence for each split. Use PR-AUC, macro-F1, class-w
 ## 6. Safety and licensing
 
 Do not execute downloaded packages or contracts during curation. Static extraction comes first. Dynamic analysis is allowed only in the hardened lab after sandbox security tests pass. Respect licenses, attribution, rate limits, and dataset terms. Do not commit large datasets, secrets, or restricted artifacts to Git.
+
+
+## Encrypted-flow and TTA label/split rules
+
+- Preserve each dataset's original label and record any binary mapping separately with its source, version, and rationale.
+- Do not infer protocol or maliciousness from ports alone. A UDP/443 flow remains UDP/unknown without explicit QUIC/HTTP3 annotation; TCP/443 remains TCP/unknown without an explicit application-layer annotation.
+- Split by capture/session/flow group before windowing. All overlapping windows from the same group must remain in exactly one of train, validation, or test.
+- Retain chronological holdout and unseen-family splits as separate evaluation protocols.
+- Drift is not proof of attack. TTA must require a low independent anomaly score and trusted-benign feedback; unknown or suspicious windows cannot update model state.
+- Retain payload-free feature artifacts, original labels, flow metadata, feature version, capture hash, and extraction config.

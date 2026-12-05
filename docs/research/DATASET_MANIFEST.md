@@ -48,3 +48,23 @@ The following roles must be documented separately before any training data is ad
 - Group related package versions, repository forks, contracts, and duplicate source files before splitting.
 - Require disjoint group IDs across train, validation, and test. Keep the final test split locked.
 - Retain source licenses and redistribution restrictions; do not put restricted source code in the public repository.
+
+
+## M3 encrypted-flow dataset requirements (no data acquired)
+
+Candidate data roles and restrictions:
+- **CESNET-QUIC22:** candidate for original-label benign/background QUIC and temporal drift experiments only. It is not a malicious exfiltration dataset. Its source license, release hash, split semantics, time span, and capture/session grouping must be verified before use.
+- **DoH traffic datasets:** candidates for DoH/app classification and browser-vs-normal-DNS characterization. Preserve original labels and avoid remapping all encrypted DNS into malicious.
+- **Controlled synthetic PCAPs:** parser/feature and end-to-end integration tests only. The tiny M1 DNS PCAP is benign and not a model training dataset.
+
+Each admitted source must record:
+- exact release/source URL and access date;
+- license/terms and allowed transformations/redistribution;
+- original archive and extracted data SHA-256;
+- capture/session/host grouping and duplicate policy;
+- original label names and documented binary mapping (if any);
+- packet parser version, transport/app annotation provenance, feature version, window size/stride;
+- chronological and unseen-family split identity;
+- limitations, class distribution, missing metadata, and exclusions.
+
+Never label QUIC or DoH as malicious merely because of protocol, destination port, encryption, or drift.

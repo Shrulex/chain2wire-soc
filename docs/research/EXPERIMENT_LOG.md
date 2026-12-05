@@ -50,3 +50,24 @@ No experiments have been executed yet. Add one section per run; never insert est
 - Regression test: tests/test_graph_scoring.py.
 - CI run: 47475127948, 65 passed / 1 skipped. The optional PyG model test remains skipped because Torch is not installed in CPU CI.
 - This verifies deterministic ID alignment logic only; it does not demonstrate the model's numerical forward pass or any predictive performance.
+
+
+## M3 planned experiments (not executed)
+
+### Wire model — causal TCN + GraphSAGE
+- Hypothesis: combining directional packet sequences with host interaction topology improves encrypted-flow anomaly detection over flow-summary-only baselines.
+- Input: fixed-size masked windows with signed log packet size, log IAT, direction; GraphSAGE host topology.
+- Split: capture/session/flow group-disjoint, with a separate chronological holdout.
+- Primary metric: average precision / PR-AUC; secondary: AUROC, per-family recall, false-positive rate, latency, and calibration.
+- Current status: planned. No dataset or model trained.
+
+### Drift monitor — River KSWIN
+- Features: mean packet size, p95 inter-arrival time, source/destination byte ratio, packets per second.
+- Report p-values, warm-up, false alarm rate on stationary benign segments, detection delay on controlled drift.
+- Current status: code path implemented; no River run or drift metric recorded.
+
+### Guarded TTA — BatchNorm-only TENT and feature calibration
+- Compare frozen model, feature-stat calibration, and BatchNorm-only TENT.
+- Adaptation permitted only when drift is detected, the independent anomaly score is below threshold, and analyst-confirmed benign feedback is present.
+- Report adaptation count, rollback count, benign false-positive change, attack recall after drift, and performance on unreviewed attacks.
+- Current status: code path implemented; no adaptation experiment performed.

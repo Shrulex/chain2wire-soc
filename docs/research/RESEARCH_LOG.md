@@ -87,3 +87,50 @@
 - **Latest CI:** run 47475127948 on commit 4b935e71b4e9adc3e1e041354387e5d7247fa701 completed successfully. It reports 65 passed, 1 skipped, and 2 dependency deprecation warnings in 2.05 seconds. Both full-lab and Zeek-offline Compose profile configuration checks passed.
 - **Skipped test:** the optional PyG forward test remains skipped because CI intentionally does not install PyTorch/PyG. No claim of successful model forward/backprop is made.
 - **Remaining M2 evidence:** no approved graph-label dataset, trained GNN checkpoint, held-out PR-AUC, actual Slither/solc extraction, QLoRA adapter, model JSON quality, prompt-token reduction, or GPU-memory measurement exists. No model or dataset was downloaded. The project remains zero-purchase.
+
+
+## 2026-12-05 — M3 encrypted-flow and guarded TTA implementation work
+
+- **Branch:** feat/m3-encrypted-flow-tta, created from merged M2 main.
+- **PCAP parser:** added a standard-library classic-PCAP reader for Ethernet IPv4/IPv6 TCP/UDP headers, VLAN tags, and common IPv6 extension headers. It emits timestamps, endpoint tuples, transport metadata, and IP packet lengths only. Payload bytes are not stored or decoded. PCAP-NG and non-Ethernet link types are explicitly rejected; fragmented datagrams are skipped.
+- **Flow feature extractor:** groups bidirectional flows, creates deterministic fixed-length masked windows, and emits signed log packet-size, log inter-arrival, direction, and summary channels.
+- **Protocol semantics:** transport and application protocols stay separate. UDP/443 does not become QUIC and TCP/443 does not become DoH without explicit trusted annotations. Original source labels and separately mapped binary targets are retained.
+- **Dataset guard:** added JSONL loader with explicit train/validation/test splits and rejection of capture/session group leakage.
+- **Model implementation:** added causal dilated TCN sequence encoder and GraphSAGE host-interaction topology encoder, fused in a binary anomaly head; added an optional training runner with validation AP selection, held-out test evaluation, checkpoint hashes, and raw test predictions.
+- **Drift/TTA:** added River KSWIN adapter (uppercase class name), bounded feature-stat adapter, and optional BatchNorm-only entropy-minimization TENT adapter. Adaptation requires drift, low anomaly score, and analyst-confirmed benign feedback; model/optimizer/gate state is rolled back on non-finite adaptation.
+- **API:** added /analyze/window and fail-closed /score/window returning shared EncryptedFlowAlert only when a trained checkpoint is loaded.
+- **Research status:** no traffic datasets were downloaded; no binary labels were created; no TCN/GraphSAGE model was trained; no detection metrics, drift results, TTA gains, or false-positive reductions are claimed.
+- **Validation at log time:** M3 branch tests are pending. Optional PyTorch/PyG/River tests are not run in CPU CI. No container, dataset, model weight, or paid compute was used.
+
+
+
+## 2026-12-05 — M3 parser hardening and session-context graph integration
+
+- **First M3 CI finding:** run `47476963784` on the initial M3 head failed with 82 passed, 1 failed, 4 skipped. The failing PCAP test showed that fragmented IPv4 packets were counted as generic non-IP skips. The PCAP reader was changed to return explicit skip reasons and now records separate fragment, malformed, non-IP, and unsupported-transport counters.
+- **Second M3 CI finding:** run `47477088512` failed with 84 passed, 1 failed, 4 skipped. The malformed-packet test demonstrated that a truncated record could be accepted when the IP-declared packet length exceeded the original PCAP frame length. The reader now compares IPv4 and IPv6 declared lengths against the record's original frame length and validates transport-header lengths.
+- **TENT rollback hardening:** model review identified that the feature adapter's trusted-benign baseline was mutated before the TENT update completed. TENT now snapshots the gate before adaptation and restores it together with model and optimizer state on failure. BatchNorm running-stat buffers are frozen during affine-only adaptation. Regression tests assert buffers are unchanged and rollback restores model/gate state. These tests are optional and were not executed by CPU CI because Torch is absent.
+- **CI after PCAP fixes:** run `47477158398` at commit `46b55f661407d4aa99d30b8991eb6ebef1080feb` passed 85 tests, skipped 4 optional Torch/River tests, and successfully validated both the full-lab and Zeek-offline Compose configurations. This run predates the session-context graph integration below.
+- **Topology review and correction:** the initial trainer and scorer constructed a graph from one flow window at a time. That meant GraphSAGE only saw a two-endpoint edge and did not use multi-flow session context. The training runner now batches all flow windows sharing a group_id, builds a graph across unique flow IDs, and maps each temporal window back to its flow endpoints. Overlapping windows remain samples but do not double-count host flow/byte aggregates. The API now includes `POST /score/windows` for session-batch scoring; `/score/window` is documented as pairwise context only.
+- **Additional contract hardening:** PCAP declared-length checks, strict finite traffic features, direction/mask consistency, packet-count equality, IP address parsing, batch sequence shape and group checks, and a fail-closed session-batch scoring route now have regression coverage.
+- **Current validation status:** CI is pending for the session-context graph changes and new batch API tests. The last observed passing run (#31) does not include these later commits.
+- **Research status:** no traffic corpus has been acquired or label-audited, no GNN checkpoint exists, no Torch/PyG forward/training run has been performed in a free GPU session, and no detection, drift, or TTA metric is available. M3 remains in progress.
+
+
+
+## 2026-12-05 — M3 session-context validation and strict input contracts
+
+- **Session-context CI:** run `47477538277` at commit `62d7fd3a39c6ac6d034f01f83e4659ef60d67c71` passed 90 tests, skipped 4 optional Torch/PyG/River tests, and validated both Compose profiles. This included the multi-flow session graph, session-batch API, topology deduplication, and dataset grouping changes.
+- **Strict feature-contract CI:** run `47477628211` at commit `c515c4d320f9af6ac6bd544407022ac3237f93a7` passed 90 tests, skipped 4 optional tests, and validated both Compose profiles. API validation now rejects invalid IP addresses, non-finite values, inconsistent packet counts, mismatched signed packet-size/direction channels, non-zero padding, and negative inter-arrival values.
+- **Dataset loader validation:** dataset admission now applies the same finite-value, IP, packet-count, direction, mask, sign, and padding invariants before a sample enters training. The first new corruption test run (`47477691553`) failed because the test fixture accidentally shortened one sequence channel, so the parser correctly rejected channel-length mismatch before reaching the intended sign check. The fixture was corrected to alter only one value while preserving its original window length.
+- **Latest M3 CPU CI:** run `47477760303` at commit `a3dc7ddd2951c815d0499acde748f113f02d1592` passed 95 tests, skipped 4 optional Torch/PyG/River tests, and validated both Compose configurations.
+- **Verified coverage:** parser skip/error counters, original-length checks, deterministic flow-window extraction, annotation preservation, group-disjoint splits, session grouping, unique-flow graph aggregation, batch API contracts, fail-closed scoring without a checkpoint, feature numeric/sign/mask validation, and all pre-existing CPU/mock and Tree-sitter regressions.
+- **Still unverified:** PyTorch/PyG forward and backprop, River KSWIN runtime, TENT runtime/rollback tests, approved real traffic data, model training, locked test metrics, drift detection, and adaptation gains. The four skips are intentional on the minimal runner; no heavyweight packages were installed and no paid compute was used.
+- **Current status:** M3 implementation foundation is ready for review/merge, but M3 research acceptance remains open until the optional runtime and data/experiment gates above are satisfied.
+
+
+
+## 2026-12-05 — M3 review candidate CI confirmation
+
+- **CI run:** GitHub Actions run `47477832690` (#49) at commit `72c6f04839a8e48e763952ee49c8e7a390e5936f` completed successfully.
+- **Outcome:** 95 passed, 4 skipped (PyTorch/PyG and River optional tests absent on the lightweight runner), 2 non-blocking warnings. Both `docker compose --profile full-lab config --quiet` and `docker compose --profile zeek-offline config --quiet` passed.
+- **Interpretation:** The tested CPU/parser/dataset/API/Tree-sitter/Compose contracts are green. This does not validate live services, the PyTorch/PyG model path, River/TENT runtime, a real capture corpus, model quality, or research claims.
