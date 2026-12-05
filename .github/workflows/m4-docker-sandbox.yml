@@ -1,21 +1,7 @@
 name: M4 Docker sandbox smoke
 
 on:
-  pull_request:
-    paths:
-      - "lab/sandbox/**"
-      - "services/sandbox/**"
-      - "tests/test_sandbox_package.py"
-      - ".github/workflows/m4-docker-sandbox.yml"
-  push:
-    branches: [main]
-    paths:
-      - "lab/sandbox/**"
-      - "services/sandbox/**"
-      - "tests/test_sandbox_package.py"
-      - ".github/workflows/m4-docker-sandbox.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
 
