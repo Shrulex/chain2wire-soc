@@ -1,0 +1,182 @@
+"""FastAPI entry point for M2 code-graph extraction and model scoring."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from services.graph_ml.extractor import extract_code_graph
+from services.graph_ml.package_hooks import extract_npm_manifest_graph, attach_setup_py_hooks
+from services.graph_ml.sink_candidates import find_sink_candidates
+from services.graph_ml.slices import extract_source_slice
+from shared.schemas import CodeSliceAlert, LayerSource
+
+
+class CodeAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str = Field(min_length=1)
+    repository: str = Field(min_length=1)
+    file_path: str = Field(min_length=1)
+    source_code: str = Field(min_length=1, max_length=1_000_000)
+    language: str | None = None
+    pr_id: str | None = None
+    commit_sha: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{7,64}$")
+
+
+def _extract(request: CodeAnalysisRequest):
+    filename = Path(request.file_path).name.lower()
+    if filename == "package.json":
+        return extract_npm_manifest_graph(request.source_code, request.file_path)
+    graph = extract_code_graph(
+        request.source_code,
+        request.file_path,
+        request.language,
+    )
+    if filename == "setup.py":
+        graph = attach_setup_py_hooks(graph, request.source_code)
+    return graph
+
+
+def _layer_source(language: str) -> LayerSource:
+    if language == "solidity":
+        return LayerSource.SOLIDITY
+    if language == "python":
+        return LayerSource.PYPI_PKG
+    return LayerSource.NPM_PKG
+
+
+def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
+    app = FastAPI(
+        title="Chain2Wire-SOC Code Graph API",
+        version="0.1.0",
+        description=(
+            "Tree-sitter code graph extraction and optional heterogeneous GNN scoring. "
+            "Static sink rules are evidence candidates, not vulnerability verdicts."
+        ),
+    )
+    app.state.scorer = None
+    app.state.model_version = None
+
+    checkpoint_path = model_checkpoint_path or os.getenv("GRAPH_MODEL_CHECKPOINT")
+    if checkpoint_path:
+        path = Path(checkpoint_path)
+        if not path.is_file():
+            raise RuntimeError(f"GRAPH_MODEL_CHECKPOINT does not exist: {path}")
+        try:
+            import torch
+            from services.graph_ml.model import build_scorer_from_checkpoint
+
+            checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+            scorer = build_scorer_from_checkpoint(checkpoint)
+            app.state.scorer = scorer
+            app.state.model_version = str(checkpoint.get("model_version", "unversioned"))
+        except Exception as exc:
+            raise RuntimeError(f"failed to load graph model checkpoint: {type(exc).__name__}") from exc
+
+    @app.get("/healthz")
+    def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "service": "graph-ml",
+            "model_loaded": app.state.scorer is not None,
+            "model_version": app.state.model_version,
+        }
+
+    @app.post("/analyze/code")
+    def analyze_code(request: CodeAnalysisRequest) -> dict[str, Any]:
+        try:
+            graph = _extract(request)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        candidates = find_sink_candidates(graph)
+        return {
+            "scenario_id": request.scenario_id,
+            "graph": graph.summary(),
+            "sink_candidates": [
+                {
+                    "rule_id": item.rule_id,
+                    "sink_symbol": item.sink_symbol,
+                    "category": item.category,
+                    "node_id": item.node_id,
+                    "file_path": item.file_path,
+                    "line_start": item.line_start,
+                    "evidence": item.evidence,
+                    "label": "static_candidate_not_a_verdict",
+                }
+                for item in candidates
+            ],
+        }
+
+    @app.post("/score/code", response_model=CodeSliceAlert)
+    def score_code(request: CodeAnalysisRequest) -> CodeSliceAlert:
+        scorer = app.state.scorer
+        if scorer is None:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "No trained heterogeneous GNN checkpoint is configured. "
+                    "Run the documented graph training workflow and set GRAPH_MODEL_CHECKPOINT. "
+                    "Static rule candidates are available at POST /analyze/code."
+                ),
+            )
+
+        try:
+            import torch
+            from services.graph_ml.pyg_adapter import to_pyg_heterodata
+
+            graph = _extract(request)
+            candidates = find_sink_candidates(graph)
+            if not candidates:
+                raise HTTPException(status_code=422, detail="no supported sink candidate in source")
+            bundle = to_pyg_heterodata(graph)
+            scorer.eval()
+            with torch.no_grad():
+                logits, _attention = scorer(bundle.data)
+
+            call_scores = torch.sigmoid(logits["call"])
+            call_positions = {
+                node_id: index
+                for index, node_id in enumerate(bundle.node_ids_by_type["call"])
+            }
+            scored = [
+                (float(call_scores[call_positions[item.node_id]].item()), item)
+                for item in candidates
+                if item.node_id in call_positions
+            ]
+            if not scored:
+                raise HTTPException(status_code=422, detail="GNN did not produce a score for candidate nodes")
+            score, winner = max(scored, key=lambda pair: pair[0])
+            sliced_code = extract_source_slice(
+                graph,
+                request.source_code,
+                [winner.node_id],
+                hops=2,
+                context_lines=1,
+            )
+            return CodeSliceAlert(
+                scenario_id=request.scenario_id,
+                pr_id=request.pr_id,
+                commit_sha=request.commit_sha,
+                source=_layer_source(graph.language),
+                repository=request.repository,
+                file_path=request.file_path,
+                language=graph.language,
+                sink_symbol=winner.sink_symbol,
+                gnn_score=score,
+                sliced_code=sliced_code or winner.evidence,
+                evidence_refs=[f"codegraph:{graph.graph_id}", f"rule:{winner.rule_id}"],
+            )
+        except HTTPException:
+            raise
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return app
+
+
+app = create_app()
