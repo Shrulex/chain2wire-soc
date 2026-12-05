@@ -7,16 +7,16 @@ export async function proxySoc(
   init?: RequestInit
 ): Promise<NextResponse> {
   const base = process.env.SOC_API_BASE_URL || DEFAULT_SOC_API;
+  const headers = new Headers(init?.headers);
+  headers.set("accept", "application/json");
+  if (init?.body) headers.set("content-type", "application/json");
+
   let upstream: Response;
   try {
     upstream = await fetch(`${base.replace(/\/$/, "")}${path}`, {
       ...init,
-      cache: "no-store",
-      headers: {
-        accept: "application/json",
-        ...(init?.body ? { "content-type": "application/json" } : {}),
-        ...init?.headers
-      }
+      headers,
+      cache: "no-store"
     });
   } catch {
     return NextResponse.json(
