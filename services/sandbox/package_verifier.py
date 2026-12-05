@@ -316,11 +316,15 @@ class DockerPackageVerifier:
                     worker_stderr = worker_logs.stderr or worker_stderr
 
                 if sinkhole_created:
-                    sinkhole_logs = self.runtime.run(
+                    sinkhole_result = self.runtime.run(
                         ["logs", sinkhole_name],
                         timeout_seconds=5,
-                    ).stdout
-                    transfer_events = _sinkhole_events(sinkhole_logs)
+                    )
+                    if sinkhole_result.returncode != 0:
+                        setup_error = "could not retrieve independent sinkhole byte evidence"
+                    else:
+                        sinkhole_log = sinkhole_result.stdout
+                        transfer_events = _sinkhole_events(sinkhole_log)
             except (DockerRuntimeError, OSError, subprocess.TimeoutExpired) as exc:
                 setup_error = f"{type(exc).__name__}: {str(exc)[:300]}"
             finally:
