@@ -154,6 +154,8 @@ def extract_code_graph(
         text: str, attributes: dict[str, Any] | None = None,
     ) -> str:
         nonlocal counter
+        if counter >= max_nodes:
+            raise ValueError(f"code graph exceeds max_nodes={max_nodes}")
         node_id = f"{graph_id}-n{counter:06d}"
         counter += 1
         nodes.append(GraphNode(
