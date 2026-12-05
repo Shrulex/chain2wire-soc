@@ -31,6 +31,8 @@ RULES = (
      re.compile(r"\b(?:exec|eval|compile)\s*\(")),
     ("SOL-CALL-001", "delegatecall", "external_call",
      re.compile(r"\.delegatecall\s*\(")),
+    ("SOL-CALL-002", "address.call", "external_call",
+     re.compile(r"\.call(?:\s*\{[^}]*\})?\s*\(")),
     ("SOL-DESTROY-001", "selfdestruct", "destructive_operation",
      re.compile(r"\bselfdestruct\s*\(")),
 )
