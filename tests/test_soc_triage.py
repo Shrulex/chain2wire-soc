@@ -123,6 +123,36 @@ def test_positive_sandbox_verdict_without_code_flow_edge_requires_human():
     assert decision.final_verdict == "NEEDS_HUMAN"
 
 
+def test_unrelated_sandbox_verdict_cannot_escalate_a_linked_code_flow_pair():
+    records = [
+        code_alert(),
+        flow_alert(),
+        verifier(VerificationVerdict.PASS_EXPLOIT).model_copy(
+            update={
+                "event_id": "unrelated-event",
+                "alert_id": "unrelated-alert",
+            }
+        ),
+    ]
+    _, decision = run(records)
+    assert decision.final_verdict == "NEEDS_HUMAN"
+
+
+def test_unrelated_no_exploit_verdict_cannot_dismiss_low_score_alerts():
+    records = [
+        code_alert(0.2),
+        flow_alert(0.3),
+        verifier(VerificationVerdict.NO_EXPLOIT).model_copy(
+            update={
+                "event_id": "unrelated-event",
+                "alert_id": "unrelated-alert",
+            }
+        ),
+    ]
+    _, decision = run(records)
+    assert decision.final_verdict == "NEEDS_HUMAN"
+
+
 def test_conflicting_exploit_and_no_exploit_verdicts_require_human():
     records = [
         code_alert(),
