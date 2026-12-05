@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from services.soc.correlator import ProvenanceCorrelator
 from services.soc.models import (
     CorrelateRequest, RecordInput, get_alert_id, get_record_id,
-    get_record_type, get_scenario_id, parse_soc_record,
+    get_record_type, get_scenario_id, parse_soc_record, summarize_record,
 )
 from services.soc.sarif import build_sarif
 from services.soc.store import RecordConflictError, SQLiteSocStore
@@ -87,7 +87,13 @@ def create_app(store: SQLiteSocStore | None = None, database_path: str | None = 
             incidents = app.state.store.list_incidents(limit=limit)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        return [incident.model_dump(mode="json") for incident in incidents]
+        result = []
+        for incident in incidents:
+            item = incident.model_dump(mode="json")
+            decision = app.state.store.get_decision(incident.incident_id)
+            item["decision"] = decision.model_dump(mode="json") if decision else None
+            result.append(item)
+        return result
 
     @app.get("/api/v1/incidents/{incident_id}")
     def get_incident(incident_id: str) -> dict[str, Any]:
@@ -99,12 +105,7 @@ def create_app(store: SQLiteSocStore | None = None, database_path: str | None = 
         return {
             "incident": incident.model_dump(mode="json"),
             "decision": decision.model_dump(mode="json") if decision else None,
-            "records": [{
-                "record_id": get_record_id(record),
-                "record_type": get_record_type(record),
-                "scenario_id": record.scenario_id,
-                "evidence_refs": record.evidence_refs,
-            } for record in records],
+            "records": [summarize_record(record) for record in records],
         }
 
     @app.get("/api/v1/incidents/{incident_id}/sarif")
