@@ -13,8 +13,9 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **Phase 0:** architecture baseline and CPU contract CI established.
 - **M1 — Lab & Telemetry:** CPU/mock ingestion path merged; 39 tests and both Compose profile configurations passed. Live container integration remains unverified.
 - **M2 — Code Graph & QLoRA:** CPU/parser foundation merged; model training and audited datasets remain pending.
-- **M3 — Encrypted Flow & TTA:** implementation in progress on `feat/m3-encrypted-flow-tta`.
-- **M4–M6:** not started.
+- **M3 — Encrypted Flow & TTA:** CPU/parser/dataset/API/session-context graph foundation merged; real data, model training, and drift/TTA experiments remain pending.
+- **M4 — Deterministic Verification:** fixed synthetic Docker/strace and Foundry verifier foundation implemented; real integration workflows are manual-only and have not been executed.
+- **M5–M6:** provenance/Dialectical SOC, dashboard, and ablations remain pending.
 - **Experimental results:** none. No detection-performance or end-to-end claims are made.
 
 ## Zero-purchase development strategy
@@ -109,3 +110,12 @@ All attack fixtures are synthetic or explicitly authorized. M1 fixtures contain 
 3. Fail closed: unknown, timed-out, and harness-error states are not benign verdicts.
 4. Data integrity: preserve source labels, licensing, and dataset provenance.
 5. Resource awareness: CPU/mock mode is a first-class path, not a degraded fallback.
+
+
+## M4 deterministic verification
+
+M4 adds a fixed-fixture Docker worker with preinstalled strace, non-root execution, read-only root filesystem, bounded tmpfs/CPU/memory/PIDs/time, no host mounts or Docker socket, and a private internal-only HTTP sinkhole. The verifier distinguishes connection attempts, successful connections, and independently confirmed HTTP bytes. A successful connect() alone is not exfiltration.
+
+The Foundry fixture pair demonstrates a reentrant withdrawal against a vulnerable vault and a patched checks-effects-interactions vault. The Python verifier reads the owner-balance invariant before/after and maps failures/timeouts to non-benign verdicts.
+
+Read [M4 implementation notes](docs/m4/IMPLEMENTATION.md). The real Docker and Foundry workflows are manual-only to prevent unexpected Actions usage. No arbitrary malware or third-party package archive is executed; containers are not treated as a VM isolation boundary.
