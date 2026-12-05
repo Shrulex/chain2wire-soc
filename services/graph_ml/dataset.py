@@ -1,0 +1,95 @@
+"""Dataset contract for code-graph supervised training.
+
+Each JSONL line is one file graph with repository/package group identity,
+a preassigned temporal/group split, and labels keyed by syntax node ID.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from services.graph_ml.ir import CodeGraph
+
+
+@dataclass(slots=True)
+class CodeTrainingSample:
+    group_id: str
+    split: str
+    graph: CodeGraph
+    labels: dict[str, int]
+    dataset_id: str
+
+
+def parse_training_record(raw: dict[str, Any], line_number: int) -> CodeTrainingSample:
+    required = {"group_id", "split", "graph", "labels", "dataset_id"}
+    missing = required - set(raw)
+    if missing:
+        raise ValueError(f"dataset line {line_number} is missing fields: {sorted(missing)}")
+
+    split = str(raw["split"])
+    if split not in {"train", "validation", "test"}:
+        raise ValueError(f"dataset line {line_number}: split must be train/validation/test")
+    group_id = str(raw["group_id"]).strip()
+    dataset_id = str(raw["dataset_id"]).strip()
+    if not group_id or not dataset_id:
+        raise ValueError(f"dataset line {line_number}: group_id and dataset_id are required")
+
+    graph = CodeGraph.from_dict(raw["graph"])
+    labels_raw = raw["labels"]
+    if not isinstance(labels_raw, dict):
+        raise ValueError(f"dataset line {line_number}: labels must be an object")
+    known_ids = {node.node_id for node in graph.nodes if node.node_type == "syntax"}
+    labels: dict[str, int] = {}
+    for node_id, value in labels_raw.items():
+        if node_id not in known_ids:
+            raise ValueError(
+                f"dataset line {line_number}: label refers to unknown/non-syntax node {node_id}"
+            )
+        if value not in (0, 1):
+            raise ValueError(f"dataset line {line_number}: labels must be binary")
+        labels[str(node_id)] = int(value)
+
+    if not labels:
+        raise ValueError(f"dataset line {line_number}: at least one syntax-node label is required")
+    return CodeTrainingSample(group_id, split, graph, labels, dataset_id)
+
+
+def load_training_jsonl(path: str | Path) -> list[CodeTrainingSample]:
+    samples: list[CodeTrainingSample] = []
+    with Path(path).open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                raw = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"invalid JSON on dataset line {line_number}: {exc.msg}"
+                ) from exc
+            if not isinstance(raw, dict):
+                raise ValueError(f"dataset line {line_number} must be a JSON object")
+            samples.append(parse_training_record(raw, line_number))
+    validate_group_splits(samples)
+    return samples
+
+
+def validate_group_splits(samples: list[CodeTrainingSample]) -> None:
+    groups_by_split: dict[str, set[str]] = {
+        "train": set(), "validation": set(), "test": set()
+    }
+    for sample in samples:
+        groups_by_split[sample.split].add(sample.group_id)
+
+    splits = list(groups_by_split)
+    for index, left in enumerate(splits):
+        for right in splits[index + 1:]:
+            overlap = groups_by_split[left] & groups_by_split[right]
+            if overlap:
+                raise ValueError(
+                    f"group leakage between {left} and {right}: {sorted(overlap)[:5]}"
+                )
+    for required_split in ("train", "validation", "test"):
+        if not groups_by_split[required_split]:
+            raise ValueError(f"dataset requires a non-empty {required_split} split")
