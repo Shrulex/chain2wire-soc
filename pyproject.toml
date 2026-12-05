@@ -12,6 +12,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+soc = [
+  "langgraph>=1.2,<2",
+]
 service = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -53,4 +56,4 @@ python_files = ["test_*.py"]
 addopts = "-ra"
 
 [tool.setuptools]
-packages = ["shared", "services", "services.ingestion", "services.graph_ml", "lab", "lab.chain2wire_bench", "services.wire_ml", "services.sandbox"]
+packages = ["shared", "services", "services.ingestion", "services.graph_ml", "lab", "lab.chain2wire_bench", "services.wire_ml", "services.sandbox", "services.soc"]
