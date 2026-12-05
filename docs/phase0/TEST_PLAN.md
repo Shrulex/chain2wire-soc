@@ -70,3 +70,14 @@
 ## 8. Exit criteria
 
 A milestone is complete only when acceptance tests pass, output artefacts are committed or attached to the release, and the research log records limitations and failures. A green unit test suite does not imply live infrastructure, sandbox security, or research validity.
+
+
+## 9. M4 fixed-fixture verification coverage
+
+- A denied external connect() attempt under network=none is recorded as an attempt, not as a successful connection.
+- A successful sinkhole connection with zero application bytes is not labelled exfiltration.
+- A synthetic HTTP upload is a positive exploit fixture only when sinkhole logs independently report a non-zero body byte count.
+- Worker read-only root, non-root UID, capability drop, bounded tmpfs, CPU/memory/PID/file limits, timeout, and cleanup arguments are inspected by CPU tests.
+- Foundry vulnerable and patched fixtures emit owner-balance before/after markers. Process failures and timeouts map to HARNESS_ERROR and TIMEOUT respectively.
+- Real Docker and Foundry runtime smoke tests are separate manual-only workflows to avoid unexpected private-repository Actions compute use.
+- These checks cover repository-owned synthetic fixtures only; they do not authorize execution of arbitrary hostile binaries in a shared-kernel container.

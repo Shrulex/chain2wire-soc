@@ -134,3 +134,24 @@
 - **CI run:** GitHub Actions run `47477832690` (#49) at commit `72c6f04839a8e48e763952ee49c8e7a390e5936f` completed successfully.
 - **Outcome:** 95 passed, 4 skipped (PyTorch/PyG and River optional tests absent on the lightweight runner), 2 non-blocking warnings. Both `docker compose --profile full-lab config --quiet` and `docker compose --profile zeek-offline config --quiet` passed.
 - **Interpretation:** The tested CPU/parser/dataset/API/Tree-sitter/Compose contracts are green. This does not validate live services, the PyTorch/PyG model path, River/TENT runtime, a real capture corpus, model quality, or research claims.
+
+
+## 2026-12-05 — M4 synthetic verification foundation
+
+- **Scope implemented:** fixed-fixture Docker package verifier, minimal connect() strace parser, controlled internal-only HTTP sinkhole, and local Foundry vulnerable/patched vault fixtures with a measured before/after owner-balance invariant.
+- **Worker boundary:** prebuilt Python/strace image, non-root UID/GID 10001, read-only root, bounded tmpfs, CPU/memory/PID/file/time limits, dropped capabilities except SYS_PTRACE for tracing the fixture's own child, no host mounts, and no Docker socket in worker or sinkhole.
+- **Evidence semantics:** attempted connect(), successful connect(), and sinkhole-observed HTTP request bytes are kept separate. A successful connect() without transferred application bytes is NO_EXPLOIT. Only the fixed upload fixture with non-zero sinkhole-recorded bytes may yield PASS_EXPLOIT.
+- **Foundry semantics:** fixed test names only, local EVM only, no remote RPC or transaction broadcast. A decrease in the declared owner-balance invariant is PASS_EXPLOIT; an unchanged balance is NO_EXPLOIT. Missing/ambiguous/unexpected invariant evidence is INCONCLUSIVE. Compile/tool errors and timeout remain distinct.
+- **Cost control:** the normal CI remains CPU-only and runs fake-runtime/fake-Forge tests. The actual Docker and Foundry smoke workflows are workflow_dispatch-only to avoid unexpected private-repository Actions compute usage. No user laptop software installation or paid cloud resource was used.
+- **Limitations:** actual Docker and Foundry integration workflows have not been manually dispatched; their results are pending. The worker is a shared-kernel container and must never be used for arbitrary real malware or untrusted package archives. No general-purpose package install/execute API is exposed. The Foundry fixtures cover one synthetic reentrancy invariant only.
+- **Research status:** M4 remains in progress until the manual-only synthetic integration workflows are executed at no cost and their uploaded artifacts reviewed. Even after those checks, the container is not a hardened isolation boundary for arbitrary hostile code.
+
+
+
+## 2026-12-05 — M4 CPU CI findings and correction
+
+- **First M4 PR CI:** run `47479064504` (#52) failed with 111 passed, 7 skipped, and 5 failed. Four sinkhole scenarios exposed that the fake Docker runtime lacked the `require()` adapter used by the controller. The IPv6 trace test exposed that the parser expected a shorter `inet_pton()` spelling and did not allow the `&sin6_addr` argument used by the fixture.
+- **Corrections:** the fake runtime now implements the same fail-on-nonzero `require()` contract as the production Docker adapter. The IPv6 parser now matches the address literal without assuming the closing-parenthesis position. The synthetic sinkhole byte count assertion was corrected to the fixture's 39-byte body. The sinkhole evidence retrieval failure is now a HARNESS_ERROR, and a regression test asserts cleanup of the internal network.
+- **Foundry marker hardening:** the verifier accepts only the expected `unauthorized_owner_balance` invariant ID and rejects a zero baseline or unexpected balance increases as INCONCLUSIVE. A regression test covers an unexpected invariant marker.
+- **Latest M4 PR CI:** run `47479144674` (#53) on commit `b07f0f4406af868f3744e240ac3aa1b217b4b665` completed successfully: **116 passed, 7 skipped**, with both full-lab and Zeek-offline Compose configuration checks passing. Skips are optional Torch/PyG/River runtime tests and the manual-only real Docker/Foundry integration tests.
+- **Interpretation and limitations:** the green run validates the CPU fake-runtime/fake-Forge contracts and Compose syntax only. The actual Docker worker and Foundry local-EVM workflows have not been dispatched; the manual-only workflows and their evidence artifacts remain pending. No real malware, untrusted package archive, production target, paid VM, or paid service was used. The container worker remains a synthetic shared-kernel test harness, not a VM isolation boundary.

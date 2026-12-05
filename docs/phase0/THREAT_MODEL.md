@@ -75,3 +75,12 @@ All imported code, metadata, and telemetry are untrusted data, never instruction
 ## 8. Residual risks
 
 Container isolation shares the host kernel; for genuinely hostile binaries, use a disposable VM or remote isolated worker. ML detections remain probabilistic and can be evaded. Correlation can be wrong when IP/container mappings are stale. The system is a research prototype and must not autonomously contain production assets.
+
+
+## 9. Implemented M4 fixture boundary
+
+The current M4 worker accepts only a small enum of baked-in synthetic fixtures. It does not accept uploaded packages, user-provided shell commands, repository worktrees, host paths, or Docker control socket mounts. The host-side controller is outside the worker and runs only on a fresh hosted CI runner for the optional manual smoke workflow.
+
+The worker uses a non-root UID, read-only root, bounded tmpfs, resource limits, dropped capabilities except SYS_PTRACE for its own child process, and a network selected by the fixed fixture. The sinkhole uses an internal-only Docker network, has no published host port, and logs only request path, byte count, and body digest.
+
+**Residual boundary:** this is not a hardened VM or microVM. It is not approved for genuine malware, arbitrary third-party package archives, hostile tenant code, production assets, or secrets. Under the no-purchase constraint M4 deliberately verifies repository-owned synthetic behaviors only. A future arbitrary-sample sandbox would require a separate isolation and budget decision.

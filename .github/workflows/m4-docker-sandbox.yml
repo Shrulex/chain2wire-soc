@@ -1,0 +1,41 @@
+name: M4 Docker sandbox smoke
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  isolated-worker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install lightweight project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Verify ephemeral Docker runner
+        run: docker info
+      - name: Build the pre-provisioned strace worker image
+        run: docker build --tag chain2wire-sandbox-worker:ci --file lab/sandbox/Dockerfile.worker lab/sandbox
+      - name: Run Docker sandbox integration tests
+        env:
+          CHAIN2WIRE_DOCKER_INTEGRATION: "1"
+          CHAIN2WIRE_DOCKER_IMAGE: chain2wire-sandbox-worker:ci
+          CHAIN2WIRE_EVIDENCE_DIR: artifacts/sandbox
+        run: python -m pytest tests/test_sandbox_package.py -q
+      - name: Upload synthetic sandbox evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4-docker-sandbox-evidence
+          path: artifacts/sandbox/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -141,3 +141,17 @@ Each flow window carries sequence channels (signed packet-size log, inter-arriva
 The optional model fuses a causal TCN packet-sequence encoder with GraphSAGE host-interaction embeddings. River KSWIN monitors selected summary features. The optional TENT adapter updates only BatchNorm affine parameters and requires drift, low anomaly score, and analyst-confirmed benign feedback; non-finite updates roll back.
 
 M3 exposes /analyze/window, single-window /score/window, and session-batch /score/windows. The batch endpoint requires all windows to share one non-empty group_id and scenario_id, then builds a shared host graph across the included unique flows. A single-window request is only a two-endpoint context. Both scoring routes require a trained checkpoint and fail closed when it is absent. No flow score or adaptation result is manufactured when a checkpoint/feedback signal is absent.
+
+
+## 13. M4 deterministic-verification interfaces
+
+M4 implements fixed-scenario verification adapters under services/sandbox:
+
+- DockerPackageVerifier accepts only a fixed fixture enum and executes a repository-owned prebuilt worker image. It does not accept arbitrary shell commands, uploaded archives, host mount paths, or Docker image overrides from event data.
+- The worker runs non-root with a read-only root filesystem, bounded tmpfs, CPU/memory/PID/time/file limits, dropped capabilities except SYS_PTRACE for tracing its own child, and no host mount or Docker socket.
+- Default network is none. Sinkhole fixtures use a Docker internal network containing only the controlled HTTP receiver; there are no published ports or public egress routes.
+- The controller records attempted connect() syscalls from strace, successful connect() results, and sinkhole-reported request bytes independently.
+- FoundryVerifier runs fixed test names in a local Foundry EVM; no remote RPC or transaction broadcast is accepted. The owner-balance invariant is read before/after the synthetic reentrancy fixture.
+- Both adapters return the shared SandboxVerdict; timeout, harness error, and incomplete evidence never become NO_EXPLOIT.
+
+These container fixtures are not a VM boundary and are not approved for arbitrary real malware. Actual Docker and Foundry integration runs are manual-only on ephemeral hosted CI workers under the no-purchase policy. See docs/m4/IMPLEMENTATION.md.
