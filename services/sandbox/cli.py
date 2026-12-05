@@ -27,15 +27,11 @@ def main() -> None:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     build = subparsers.add_parser("build-package-image")
-    build.add_argument("--context", default=str(DEFAULT_PACKAGE_CONTEXT))
-    build.add_argument("--image", default="chain2wire-sandbox-worker:local")
-
     package = subparsers.add_parser("run-package")
     package.add_argument("--fixture", choices=[item.value for item in PackageFixture], required=True)
     package.add_argument("--event-id", required=True)
     package.add_argument("--scenario-id", required=True)
     package.add_argument("--alert-id", required=True)
-    package.add_argument("--image", default="chain2wire-sandbox-worker:local")
     package.add_argument("--evidence-dir", default="artifacts/sandbox")
 
     foundry = subparsers.add_parser("run-foundry")
@@ -47,14 +43,13 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.command == "build-package-image":
-        verifier = DockerPackageVerifier(image=args.image)
-        verifier.build_image(args.context)
-        print(json.dumps({"status": "image_built", "image": args.image}))
+        verifier = DockerPackageVerifier()
+        verifier.build_image(DEFAULT_PACKAGE_CONTEXT)
+        print(json.dumps({"status": "image_built", "image": "chain2wire-sandbox-worker:local"}))
         return
 
     if args.command == "run-package":
         verifier = DockerPackageVerifier(
-            image=args.image,
             evidence_dir=args.evidence_dir,
         )
         result = verifier.verify(
