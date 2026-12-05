@@ -206,7 +206,7 @@ def test_real_docker_sandbox_smoke(tmp_path):
 
     verifier = DockerPackageVerifier(
         image=os.environ["CHAIN2WIRE_DOCKER_IMAGE"],
-        evidence_dir=tmp_path / "evidence",
+        evidence_dir=os.environ.get("CHAIN2WIRE_EVIDENCE_DIR", "artifacts/sandbox"),
     )
     result = verifier.verify(
         event_id="ci-docker-event",
