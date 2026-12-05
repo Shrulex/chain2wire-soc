@@ -231,6 +231,7 @@ class DockerPackageVerifier:
         worker_result: DockerCommandResult | None = None
         timed_out = False
         trace_text = ""
+        trace_available = False
         worker_stdout = ""
         worker_stderr = ""
         sinkhole_log = ""
@@ -282,6 +283,7 @@ class DockerPackageVerifier:
                     timeout_seconds=5,
                 )
                 if copied.returncode == 0 and trace_path.is_file():
+                    trace_available = True
                     trace_text = trace_path.read_text(
                         encoding="utf-8", errors="replace"
                     )
@@ -357,7 +359,7 @@ class DockerPackageVerifier:
             elif worker_result.returncode != 0:
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = f"worker exited with status {worker_result.returncode}"
-            elif not trace_text.strip():
+            elif not trace_available:
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = "strace evidence file was not produced"
             elif fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT and (
