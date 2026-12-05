@@ -37,14 +37,15 @@ services:
     image: neo4j:5.24-community
     profiles: ["full-lab"]
     environment:
-      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/chain2wire_local_only}
+      NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD:-chain2wire_local_only}"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD:-chain2wire_local_only}"
     ports:
       - "7474:7474"
       - "7687:7687"
     volumes:
       - neo4j_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$$${NEO4J_PASSWORD:-chain2wire_local_only}\" 'RETURN 1'"]
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$$NEO4J_PASSWORD\" 'RETURN 1'"]
       interval: 15s
       timeout: 10s
       retries: 15
