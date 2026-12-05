@@ -1,6 +1,6 @@
 name: chain2wire-soc
 
-# Heavy infrastructure is opt-in. The default profile starts no containers.
+# Full infrastructure is opt-in. Default Compose starts no containers.
 # Never mount the Docker daemon socket into an application or sandbox service.
 services:
   redpanda:
@@ -24,7 +24,7 @@ services:
       - --advertise-kafka-addr
       - internal://redpanda:9092,external://localhost:19092
     ports:
-      - "19092:19092"
+      - "127.0.0.1:19092:19092"
     healthcheck:
       test: ["CMD", "rpk", "cluster", "health", "--brokers", "localhost:9092"]
       interval: 10s
@@ -40,8 +40,8 @@ services:
       NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD:-chain2wire_local_only}"
       NEO4J_PASSWORD: "${NEO4J_PASSWORD:-chain2wire_local_only}"
     ports:
-      - "7474:7474"
-      - "7687:7687"
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
     volumes:
       - neo4j_data:/data
     healthcheck:
@@ -52,5 +52,63 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:v1.10.1
+    profiles: ["full-lab"]
+    entrypoint: ["anvil", "--host", "0.0.0.0", "--port", "8545", "--chain-id", "31337"]
+    ports:
+      - "127.0.0.1:8545:8545"
+    healthcheck:
+      test: ["CMD", "cast", "chain-id", "--rpc-url", "http://localhost:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  ingestion-api:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["full-lab"]
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      EVENT_DB_PATH: /app/data/events.sqlite3
+      INGEST_WEBHOOK_SECRET: "${INGEST_WEBHOOK_SECRET:-}"
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ingestion_data:/app/data
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  zeek-sensor:
+    image: zeek/zeek:8.0.12
+    profiles: ["zeek-offline"]
+    working_dir: /logs
+    entrypoint: ["/bin/sh", "-ec"]
+    command: >
+      test -n "$${ZEEK_PCAP_FILE:-}" &&
+      test -f "/pcaps/$${ZEEK_PCAP_FILE}" &&
+      zeek -r "/pcaps/$${ZEEK_PCAP_FILE}" LogAscii::use_json=T
+    environment:
+      ZEEK_PCAP_FILE: "${ZEEK_PCAP_FILE:-m1-benign-dns.pcap}"
+    volumes:
+      - ./lab/pcaps:/pcaps:ro
+      - ./artifacts/zeek:/logs
+
 volumes:
   neo4j_data:
+  ingestion_data:
