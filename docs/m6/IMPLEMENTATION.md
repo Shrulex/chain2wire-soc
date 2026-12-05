@@ -92,3 +92,20 @@ The generated `artifacts/ablations/` folder is ignored by Git. CI uploads a shor
 The M6 fixture is deliberately synthetic and small. Its labels are oracle labels for testing known policy branches, not labels from production incidents or a public benchmark. High accuracy on this fixture demonstrates deterministic implementation behavior only; it cannot establish generalization, operational false-positive reduction, analyst productivity, robustness to unseen threats, or research superiority.
 
 No model checkpoint, real dataset metric, human study, public deployment or paid infrastructure is part of M6. Real-dataset experiments remain separate work after licensing, label auditing, capture/session leakage controls and free compute availability are established.
+
+
+## 8. CI acceptance and synthetic fixture results
+
+GitHub Actions run #69 / ID `47489680610`, on tested source SHA `bb77d1cd464841fe29c287897fe17d6628a6c0c3`:
+
+- 149 passed, 8 skipped, 0 failed.
+- Both Compose profile validation steps passed.
+- M6 ablation JSON/Markdown artifact uploaded.
+- Next.js production build passed compile, TypeScript check and static page generation.
+
+Measured fixture results for version `m6-soc-synthetic-v1`, seed 42:
+- E1 explicit provenance precision/recall/F1 = 1.000/1.000/1.000; scenario-only baseline = 0.875/1.000/0.933.
+- E2 score-only accuracy = 0.500; cross-layer/no-verifier = 0.625; full M5 triad = 1.000 with 50% human review on the ambiguous scenarios.
+- E3 controlled drift: benign FPR 1.000 frozen vs 0.000 adapted; attack recall 1.000 for both; 40 trusted updates accepted and 10 untrusted attack updates rejected.
+
+The fixture digest and counts are recorded in `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`. These are synthetic oracle/mechanism results only, not public-dataset or production SOC performance.
