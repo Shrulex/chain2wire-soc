@@ -118,3 +118,15 @@ No service may invent local variants of shared event fields.
 - Do not treat a placeholder ablation manifest as an experiment.
 - Do not hard-code `docker0` as the only capture interface.
 - Do not make `make down` delete persistent data; volume deletion remains a separate explicit command.
+
+
+## 11. M2 code-graph service contract
+
+The code graph service is implemented under `services/graph_ml`:
+- `POST /analyze/code` builds a Tree-sitter graph and reports conservative sink candidates without model scores.
+- `POST /score/code` requires an explicitly configured trained heterogeneous GNN checkpoint and returns the shared `CodeSliceAlert` contract. No heuristic fallback is allowed for `gnn_score`.
+- `GET /healthz` reports whether a checkpoint is loaded.
+
+Graph node types are `syntax`, `symbol`, `call`, and `hook`. Edge stores distinguish AST containment, sequential CFG approximations, data-dependency approximations, calls/targets, install-hook relations, and optional Slither SSA relations. The PyG adapter preserves these as typed `HeteroData` stores. The model applies R-GCN over typed relation IDs and relation-specific GATv2 layers.
+
+The current Tree-sitter CFG/DFG relations are explicitly approximate and do not replace compiler-grade control-flow, alias, or interprocedural analysis. Slither SSA enrichment is optional and has not yet been run against a real compiler fixture. No trained model checkpoint exists yet.
