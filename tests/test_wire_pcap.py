@@ -1,8 +1,11 @@
+import argparse
+import json
 import struct
 from pathlib import Path
 
 import pytest
 
+from services.wire_ml.cli import extract
 from services.wire_ml.pcap import read_classic_pcap
 
 
@@ -13,7 +16,8 @@ def ipv4_udp(src, dst, sport, dport, payload=b"xxxx", fragment=0):
     udp = struct.pack("!HHHH", sport, dport, udp_length, 0) + payload
     total_length = 20 + len(udp)
     ip = (
-        struct.pack("!BBHHHBBH4s4s",
+        struct.pack(
+            "!BBHHHBBH4s4s",
             0x45, 0, total_length, 1, fragment, 64, 17, 0,
             ipaddress.IPv4Address(src).packed,
             ipaddress.IPv4Address(dst).packed,
@@ -56,10 +60,10 @@ def test_payload_free_pcap_parser_reads_bidirectional_udp_metadata(tmp_path):
     assert stats.parsed_packets == 2
 
 
-def test_pcap_parser_skips_non_first_ipv4_fragments(tmp_path):
+def test_pcap_parser_counts_ipv4_fragments_separately(tmp_path):
     path = tmp_path / "fragment.pcap"
     frame = ipv4_udp(
-        "192.0.2.1", "198.51.100.1", 50000, 53, fragment=1
+        "192.0.2.1", "198.51.100.1", 50000, 53, fragment=0x2000
     )
     write_pcap(path, [(100, 0, frame)])
 
@@ -67,6 +71,28 @@ def test_pcap_parser_skips_non_first_ipv4_fragments(tmp_path):
 
     assert parsed == []
     assert stats.skipped_fragments == 1
+    assert stats.skipped_non_ip == 0
+    assert stats.skipped_malformed == 0
+
+
+def test_pcap_parser_counts_unsupported_transport_and_malformed_packet(tmp_path):
+    unsupported = bytearray(
+        ipv4_udp("192.0.2.1", "198.51.100.1", 50000, 53)
+    )
+    unsupported[23] = 1  # ICMP, not TCP or UDP
+
+    malformed = ipv4_udp("192.0.2.2", "198.51.100.2", 50001, 53)
+    malformed = malformed[:-4]  # declared UDP length exceeds captured IP bytes
+
+    path = tmp_path / "skip-counters.pcap"
+    write_pcap(path, [(100, 0, bytes(unsupported)), (101, 0, malformed)])
+
+    parsed, stats = read_classic_pcap(path)
+
+    assert parsed == []
+    assert stats.skipped_unsupported_transport == 1
+    assert stats.skipped_malformed == 1
+    assert stats.skipped_non_ip == 0
 
 
 def test_pcap_parser_rejects_pcapng_and_truncated_capture(tmp_path):
@@ -79,3 +105,31 @@ def test_pcap_parser_rejects_pcapng_and_truncated_capture(tmp_path):
     broken.write_bytes(b"\xd4\xc3\xb2\xa1" + b"\x00" * 5)
     with pytest.raises(ValueError, match="truncated PCAP global header"):
         read_classic_pcap(broken)
+
+
+def test_cli_writes_complete_skip_statistics_to_manifest(tmp_path):
+    capture = tmp_path / "fragment.pcap"
+    output = tmp_path / "features.jsonl"
+    fragment = ipv4_udp(
+        "192.0.2.1", "198.51.100.1", 50000, 53, fragment=0x2000
+    )
+    write_pcap(capture, [(100, 0, fragment)])
+
+    extract(
+        argparse.Namespace(
+            pcap=str(capture),
+            capture_id="capture-cli-test",
+            scenario_id="scenario-cli-test",
+            output=str(output),
+            annotations=None,
+            window_size=8,
+            stride=4,
+        )
+    )
+
+    manifest = json.loads(
+        Path(str(output) + ".manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["packet_stats"]["skipped_fragments"] == 1
+    assert manifest["packet_stats"]["skipped_malformed"] == 0
+    assert manifest["window_count"] == 0
