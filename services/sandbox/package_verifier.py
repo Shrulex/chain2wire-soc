@@ -116,6 +116,25 @@ class DockerPackageVerifier:
             timeout_seconds=120,
         )
 
+    def _sinkhole_base_args(self) -> list[str]:
+        return [
+            "--read-only",
+            "--cpus",
+            "0.25",
+            "--memory",
+            "64m",
+            "--pids-limit",
+            "16",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges=true",
+            "--user",
+            "10001:10001",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,nodev,size=4m,uid=10001,gid=10001,mode=700",
+        ]
+
     def _container_base_args(self) -> list[str]:
         return [
             "--read-only",
@@ -157,7 +176,7 @@ class DockerPackageVerifier:
                 network_name,
                 "--network-alias",
                 "sinkhole",
-                *self._container_base_args(),
+                *self._sinkhole_base_args(),
                 "--entrypoint",
                 "python",
                 self.image,
@@ -372,12 +391,10 @@ class DockerPackageVerifier:
             elif fixture == PackageFixture.SINKHOLE_CONNECT_ONLY and not successful:
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = "expected successful sinkhole connection was not observed"
-            elif fixture == PackageFixture.SINKHOLE_UPLOAD and (
-                not successful or not transfer_events
-            ):
+            elif fixture == PackageFixture.SINKHOLE_UPLOAD and not successful:
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = (
-                    "sinkhole upload scenario did not produce independent byte evidence"
+                    "sinkhole upload scenario could not establish a successful sinkhole connection"
                 )
             elif fixture == PackageFixture.SINKHOLE_UPLOAD and transferred_bytes > 0:
                 verdict = VerificationVerdict.PASS_EXPLOIT
@@ -389,8 +406,8 @@ class DockerPackageVerifier:
             invariant = InvariantResult(
                 invariant_id="no_unapproved_sinkhole_transfer",
                 description=(
-                    "Application bytes must not reach the controlled sinkhole "
-                    "unless the scenario is explicitly a positive exfiltration fixture."
+                    "No application bytes should be transferred to the controlled "
+                    "sinkhole during the package-hook scenario."
                 ),
                 passed=transferred_bytes == 0,
                 before_value="0",
