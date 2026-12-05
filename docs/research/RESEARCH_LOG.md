@@ -166,3 +166,14 @@
 - **Agent implementation:** the three roles are deterministic structured-evidence functions. Optional LangGraph orchestrates the same functions; no hosted LLM API or token is required. Confidence constants are explicitly uncalibrated policy values.
 - **Persistence:** SQLite stores canonical JSON and a content digest by record ID; identical replay is idempotent and same ID with changed content is a conflict. SQLite is the default free CPU/mock backend; Neo4j remains optional.
 - **Research status:** M5 tests and CI are pending. No false-positive reduction, triage accuracy, edge precision/recall, or latency result has been measured. No external LLM or Shuffle integration has been configured.
+
+
+
+## 2026-12-05 — M5 CI findings and fail-closed evidence-link correction
+
+- **Initial PR CI:** run `47480136050` (#59) on commit `1e34a305ed18343dab5c3083446733b60467915e` failed after **137 passed, 8 skipped, 3 failed**. Two failures were SARIF serialization using `.value` on shared Pydantic enum fields configured with `use_enum_values=True`, and API replay idempotency hashing the normalized record including a newly generated timestamp.
+- **Corrections applied to the latest M5 branch:** SARIF now serializes the verdict as a string; record idempotency hashes the original validated request payload (not the generated timestamp); record type is included in the digest to avoid cross-type ID ambiguity. The API passes the original payload to the store.
+- **Additional policy hardening:** the Investigator counts a sandbox verdict only when its explicit event/alert identifier links to a code/flow alert that participates in the explicit cross-layer edge. Unlinked sandbox verdicts remain preserved for audit, generate Challenger findings, and force `NEEDS_HUMAN`; they cannot produce automatic escalation or dismissal.
+- **Regression coverage added:** two tests cover orphan positive and orphan NO_EXPLOIT verdicts; a store test covers record-type collisions; existing API test covers repeated requests with omitted default timestamps.
+- **Validation status:** these corrections are committed on `feat/m5-dialectical-soc`, but the prior CI run did not include them. A fresh PR-open event will be used to run the current head. Until that run passes, M5 is not considered CI-verified or ready to merge.
+- **Research claims:** no M5 triage accuracy, false-positive reduction, provenance precision/recall, or latency improvement has been measured.
