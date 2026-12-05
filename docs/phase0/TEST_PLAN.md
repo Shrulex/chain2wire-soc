@@ -81,3 +81,17 @@ A milestone is complete only when acceptance tests pass, output artefacts are co
 - Foundry vulnerable and patched fixtures emit owner-balance before/after markers. Process failures and timeouts map to HARNESS_ERROR and TIMEOUT respectively.
 - Real Docker and Foundry runtime smoke tests are separate manual-only workflows to avoid unexpected private-repository Actions compute use.
 - These checks cover repository-owned synthetic fixtures only; they do not authorize execution of arbitrary hostile binaries in a shared-kernel container.
+
+## 10. M5 provenance and dialectical SOC tests
+
+- Records from the same scenario without shared provenance must not create a correlation edge.
+- Explicit PR/commit/build/container identifiers or exact shared evidence references must create an edge with the matched key recorded.
+- Sandbox verdicts must attach only through their explicit event/alert identifiers.
+- Identical record replays are idempotent; same record ID with changed content is a conflict.
+- Missing, timed-out, harness-error, inconclusive, and contradictory verifier outcomes must not be silently dismissed.
+- Automatic escalation requires an explicit code-to-flow edge and positive deterministic verification; a positive sandbox verdict alone is insufficient.
+- Automatic dismissal requires all available verifier results to be NO_EXPLOIT and every present detector score below the conservative configured thresholds.
+- SARIF output must retain code/flow/verification evidence, incident IDs, correlation edge IDs, and final disposition.
+- Optional LangGraph output must match the deterministic fallback policy; the default CPU workflow does not install LangGraph or call a hosted LLM.
+
+- A sandbox verdict elsewhere in the same scenario must not affect automatic escalation/dismissal unless its event_id or alert_id explicitly links to a code/flow alert on the cross-layer edge.
