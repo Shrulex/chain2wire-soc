@@ -126,13 +126,20 @@ def attach_setup_py_hooks(graph: CodeGraph, source_code: str) -> CodeGraph:
             continue
 
         hook_line = matches[0]
-        candidate = next(
-            (
-                node for node in graph.nodes
-                if node.node_type == "syntax"
-                and node.line_start <= hook_line <= node.line_end
-            ),
-            None,
+        matching_nodes = [
+            node for node in graph.nodes
+            if node.node_type == "syntax"
+            and node.line_start <= hook_line <= node.line_end
+        ]
+        candidate = (
+            min(
+                matching_nodes,
+                key=lambda node: (
+                    node.line_end - node.line_start,
+                    -int(node.attributes.get("depth", 0)),
+                ),
+            )
+            if matching_nodes else None
         )
         hook_id = f"{graph.graph_id}-setup-hook-{hook_name}"
         if hook_id in graph.nodes_by_id:
