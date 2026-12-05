@@ -105,7 +105,9 @@ def _parse_ports(
     ), None
 
 
-def _parse_ipv4(frame: bytes, offset: int) -> ParseOutcome:
+def _parse_ipv4(
+    frame: bytes, offset: int, original_frame_length: int
+) -> ParseOutcome:
     if len(frame) < offset + 20:
         return None, "malformed"
     version_ihl = frame[offset]
@@ -115,7 +117,10 @@ def _parse_ipv4(frame: bytes, offset: int) -> ParseOutcome:
     if header_length < 20 or len(frame) < offset + header_length:
         return None, "malformed"
     total_length = struct.unpack("!H", frame[offset + 2:offset + 4])[0]
-    if total_length < header_length:
+    if (
+        total_length < header_length
+        or total_length > original_frame_length - offset
+    ):
         return None, "malformed"
 
     fragment_field = struct.unpack("!H", frame[offset + 6:offset + 8])[0]
@@ -140,10 +145,15 @@ def _parse_ipv4(frame: bytes, offset: int) -> ParseOutcome:
     )
 
 
-def _parse_ipv6(frame: bytes, offset: int) -> ParseOutcome:
+def _parse_ipv6(
+    frame: bytes, offset: int, original_frame_length: int
+) -> ParseOutcome:
     if len(frame) < offset + 40 or frame[offset] >> 4 != 6:
         return None, "malformed"
     payload_length = struct.unpack("!H", frame[offset + 4:offset + 6])[0]
+    packet_length = 40 + payload_length
+    if packet_length > original_frame_length - offset:
+        return None, "malformed"
     next_header = frame[offset + 6]
     src_ip = str(ipaddress.IPv6Address(frame[offset + 8:offset + 24]))
     dst_ip = str(ipaddress.IPv6Address(frame[offset + 24:offset + 40]))
@@ -183,7 +193,6 @@ def _parse_ipv6(frame: bytes, offset: int) -> ParseOutcome:
         if cursor > end or cursor > len(frame):
             return None, "malformed"
 
-    packet_length = 40 + payload_length
     transport_length = end - cursor
     return _parse_ports(
         frame,
@@ -196,7 +205,7 @@ def _parse_ipv6(frame: bytes, offset: int) -> ParseOutcome:
     )
 
 
-def _parse_ethernet(frame: bytes) -> ParseOutcome:
+def _parse_ethernet(frame: bytes, original_frame_length: int) -> ParseOutcome:
     if len(frame) < 14:
         return None, "malformed"
     ether_type = struct.unpack("!H", frame[12:14])[0]
@@ -210,9 +219,9 @@ def _parse_ethernet(frame: bytes) -> ParseOutcome:
         offset += 4
 
     if ether_type == 0x0800:
-        return _parse_ipv4(frame, offset)
+        return _parse_ipv4(frame, offset, original_frame_length)
     if ether_type == 0x86DD:
-        return _parse_ipv6(frame, offset)
+        return _parse_ipv6(frame, offset, original_frame_length)
     return None, "non_ip"
 
 
@@ -270,7 +279,7 @@ def read_classic_pcap(path: str | Path) -> tuple[list[PacketObservation], PcapRe
                 raise ValueError("PCAP original length is smaller than included length")
             frame = _read_exact(handle, included_length, "packet data")
 
-            parsed, reason = _parse_ethernet(frame)
+            parsed, reason = _parse_ethernet(frame, original_length)
             if parsed is None:
                 _increment_skip(stats, reason)
                 continue
