@@ -87,6 +87,16 @@ def test_low_detector_scores_plus_only_no_exploit_can_dismiss():
     assert decision.confidence == 0.90
 
 
+def test_missing_explicit_cross_layer_link_blocks_auto_dismissal():
+    records = [
+        code_alert(0.2),
+        flow_alert(0.3).model_copy(update={"commit_sha": "b" * 40}),
+        verifier(VerificationVerdict.NO_EXPLOIT),
+    ]
+    _, decision = run(records)
+    assert decision.final_verdict == "NEEDS_HUMAN"
+
+
 def test_missing_verification_requires_human():
     records = [code_alert(), flow_alert()]
     _, decision = run(records)
