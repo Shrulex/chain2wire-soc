@@ -1,11 +1,15 @@
 import json
+from dataclasses import replace
 
 import pytest
 
-from services.wire_ml.dataset import load_flow_jsonl
-from services.wire_ml.features import extract_flow_windows
+from services.wire_ml.dataset import (
+    FlowTrainingSample,
+    group_samples_by_session,
+    load_flow_jsonl,
+)
+from services.wire_ml.features import FlowAnnotation, extract_flow_windows
 from services.wire_ml.pcap import PacketObservation
-from services.wire_ml.features import FlowAnnotation
 
 
 def sample_window(group_id, split, target):
@@ -54,10 +58,10 @@ def test_flow_dataset_loads_explicit_labels_and_disjoint_groups(tmp_path):
 
 def test_flow_dataset_rejects_session_group_leakage(tmp_path):
     rows = []
-    for split, label, capture in (
-        ("train", 0, "capture-a"),
-        ("validation", 1, "capture-b"),
-        ("test", 0, "capture-c"),
+    for split, label in (
+        ("train", 0),
+        ("validation", 1),
+        ("test", 0),
     ):
         window = sample_window("same-session", split, label)
         rows.append({
@@ -87,4 +91,70 @@ def test_flow_dataset_rejects_missing_or_invalid_target_labels(tmp_path):
     path.write_text(json.dumps(record), encoding="utf-8")
 
     with pytest.raises(ValueError, match="target_label"):
+        load_flow_jsonl(path)
+
+
+def test_session_grouping_combines_multiple_flow_windows():
+    first_window = sample_window("session-train", "train", 0)
+    second_window = replace(
+        first_window,
+        flow_id="flow-second",
+        window_id="window-second",
+        src_ip="198.51.100.10",
+        dst_ip="203.0.113.10",
+    )
+    first = FlowTrainingSample(
+        "session-train", "train", "wire-test-v1", 0, first_window
+    )
+    second = FlowTrainingSample(
+        "session-train", "train", "wire-test-v1", 1, second_window
+    )
+
+    groups = group_samples_by_session([first, second])
+
+    assert len(groups) == 1
+    assert len(groups[0]) == 2
+    assert {item.window.flow_id for item in groups[0]} == {
+        "flow-second",
+        first_window.flow_id,
+    }
+
+
+def test_flow_dataset_rejects_non_finite_features(tmp_path):
+    window = sample_window("session-finite", "train", 0)
+    record = {
+        "group_id": "session-finite",
+        "split": "train",
+        "dataset_id": "wire-test-v1",
+        "target_label": 0,
+        "window": window.to_dict(),
+    }
+    record["window"]["summary_features"]["mean_packet_bytes"] = float("nan")
+    path = tmp_path / "non-finite.jsonl"
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="finite"):
+        load_flow_jsonl(path)
+
+
+def test_flow_dataset_rejects_packet_size_direction_mismatch(tmp_path):
+    window = sample_window("session-direction", "train", 0)
+    corrupted = replace(
+        window,
+        packet_size_signed_log=(
+            window.packet_size_signed_log[0],
+            abs(window.packet_size_signed_log[1]),
+        ),
+    )
+    record = {
+        "group_id": "session-direction",
+        "split": "train",
+        "dataset_id": "wire-test-v1",
+        "target_label": 0,
+        "window": corrupted.to_dict(),
+    }
+    path = tmp_path / "direction-mismatch.jsonl"
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="sign must agree"):
         load_flow_jsonl(path)
