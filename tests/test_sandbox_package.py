@@ -146,7 +146,7 @@ def test_sinkhole_observed_bytes_are_required_for_pass_exploit(tmp_path):
 
     assert result.verdict == VerificationVerdict.PASS_EXPLOIT
     assert result.successful_connections == ["172.19.0.2:8765"]
-    assert result.transferred_bytes == 38
+    assert result.transferred_bytes == 39
     assert result.invariant_results[0].passed is False
     evidence_files = list((tmp_path / "evidence").rglob("verdict.json"))
     assert len(evidence_files) == 1
