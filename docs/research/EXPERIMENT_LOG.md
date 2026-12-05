@@ -82,3 +82,14 @@ No experiments have been executed yet. Add one section per run; never insert est
 | M5-E4 orchestration parity | direct deterministic node calls vs LangGraph using identical functions | output parity, orchestration latency | Planned; no results |
 
 These entries register future experiments only. No metrics, performance improvements, or benchmark conclusions have been observed.
+
+## M6 ablation registrations — pending CI execution
+
+| Experiment | Comparison | Primary measures | Status |
+|---|---|---|---|
+| M6-E1 provenance | explicit identifier matching vs scenario-only grouping; isolated score-OR comparator on labeled rows | edge precision/recall/F1, false links, binary precision/recall | Implemented; awaiting CI run |
+| M6-E2 triage | score-only vs cross-layer without verifier vs full Investigator/Challenger/Judge | accuracy, false escalation/dismissal, human-review rate, confusion matrix | Implemented; awaiting CI run |
+| M6-E3 gated TTA | frozen normalization vs analyst-confirmed benign feature adaptation | benign FPR, attack recall, accepted/rejected updates | Implemented; awaiting CI run |
+
+Fixture: `eval/fixtures/m6_soc_scenarios.json`; runner: `eval/run_ablations.py`. These are synthetic mechanism tests only. No result is recorded until the CI runner has executed on a known commit and the result artifact has been inspected.
+
