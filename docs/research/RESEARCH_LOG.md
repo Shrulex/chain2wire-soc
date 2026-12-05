@@ -192,3 +192,13 @@
 - **Regression coverage added:** two tests cover orphan positive and orphan NO_EXPLOIT verdicts; a store test covers record-type collisions; existing API test covers repeated requests with omitted default timestamps.
 - **Validation status:** these corrections are committed on `feat/m5-dialectical-soc`, but the prior CI run did not include them. A fresh PR-open event will be used to run the current head. Until that run passes, M5 is not considered CI-verified or ready to merge.
 - **Research claims:** no M5 triage accuracy, false-positive reduction, provenance precision/recall, or latency improvement has been measured.
+
+
+## 2026-12-05 — M5 clean-branch CI acceptance
+
+- **Clean review branch:** `feat/m5-dialectical-soc-clean`, based on main commit `b5569393b62a12ad4b908c84604f4e1ad06bb949` (zero commits behind main).
+- **GitHub Actions run:** #64, run ID `47488560843`, tested head `6736a72f72a34fef65fbee11805816387c2ba7d5`.
+- **Outcome:** workflow completed successfully: **143 passed, 8 skipped, 0 failed**. The skipped tests require optional PyTorch/PyG, River, LangGraph, or the manual-only real Docker/Foundry integrations.
+- **Compose validation:** `docker compose --profile full-lab config --quiet` passed, and `docker compose --profile zeek-offline config --quiet` passed. No services were started.
+- **Interpretation:** this validates the CPU/mock SOC API, SQLite storage, provenance correlation, triage rules, SARIF output, existing M1–M4 contracts, and Compose configuration. It does not validate external LLM behavior, optional neural model execution, real Docker/Foundry runtime, or research-performance claims.
+- **M5 status:** implementation foundation is ready to merge. Research ablations remain planned and unexecuted; no false-positive reduction, decision accuracy, edge precision/recall, or triage latency result is claimed.
