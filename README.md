@@ -12,8 +12,9 @@ Does cross-layer provenance correlation combined with deterministic security ver
 
 - **Phase 0:** architecture baseline and CPU contract CI established.
 - **M1 — Lab & Telemetry:** CPU/mock ingestion path merged; 39 tests and both Compose profile configurations passed. Live container integration remains unverified.
-- **M2 — Code Graph & QLoRA:** implementation in progress on `feat/m2-graph-ml`.
-- **M3–M6:** not started.
+- **M2 — Code Graph & QLoRA:** CPU/parser foundation merged; model training and audited datasets remain pending.
+- **M3 — Encrypted Flow & TTA:** implementation in progress on `feat/m3-encrypted-flow-tta`.
+- **M4–M6:** not started.
 - **Experimental results:** none. No detection-performance or end-to-end claims are made.
 
 ## Zero-purchase development strategy
@@ -90,6 +91,12 @@ uvicorn services.graph_ml.main:app --host 127.0.0.1 --port 8002
 ```
 
 See [M2 implementation notes](docs/m2/IMPLEMENTATION.md). PyTorch/PyG and QLoRA dependencies are optional and must not be installed on the laptop; training is deferred until labeled data is approved and free GPU capacity is available.
+
+## M3 encrypted-flow and TTA work
+
+M3 adds payload-free classic-PCAP flow extraction, protocol-aware packet windows, a causal TCN + GraphSAGE detector, optional River KSWIN drift monitoring, and gated feature/TENT adaptation. UDP/443 is not automatically called QUIC; TCP/443 is not automatically called DoH. The training API is unavailable until an approved dataset and trained checkpoint exist.
+
+See [M3 implementation notes](docs/m3/IMPLEMENTATION.md). The CPU path requires no GPU, Docker, or paid service. PyTorch/PyG and River remain optional.
 
 ## Safety boundary
 
