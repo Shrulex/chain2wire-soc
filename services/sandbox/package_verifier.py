@@ -146,11 +146,7 @@ class DockerPackageVerifier:
             "core=0:0",
         ]
 
-    def _start_sinkhole(self, network_name: str, sinkhole_name: str) -> None:
-        self.runtime.require(
-            ["network", "create", "--internal", network_name],
-            timeout_seconds=10,
-        )
+    def _start_sinkhole_container(self, network_name: str, sinkhole_name: str) -> None:
         self.runtime.require(
             [
                 "run",
@@ -170,13 +166,15 @@ class DockerPackageVerifier:
             ],
             timeout_seconds=15,
         )
+
+    def _wait_for_sinkhole(self, sinkhole_name: str) -> None:
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             result = self.runtime.run(
                 ["logs", sinkhole_name],
                 timeout_seconds=2,
             )
-            if "SINKHOLE_READY" in result.stdout:
+            if result.returncode == 0 and "SINKHOLE_READY" in result.stdout:
                 return
             time.sleep(0.1)
         raise DockerRuntimeError("controlled sinkhole did not become ready")
@@ -207,10 +205,15 @@ class DockerPackageVerifier:
         alert_id: str,
         fixture: PackageFixture,
     ) -> SandboxVerdict:
-        if not all(isinstance(value, str) and value.strip() for value in (event_id, alert_id)):
+        if not all(
+            isinstance(value, str) and value.strip()
+            for value in (event_id, alert_id)
+        ):
             raise ValueError("event_id and alert_id are required")
         if not isinstance(scenario_id, str) or not SCENARIO_ID_RE.fullmatch(scenario_id):
-            raise ValueError("scenario_id must contain only letters, digits, dot, underscore, colon, or hyphen")
+            raise ValueError(
+                "scenario_id must contain only letters, digits, dot, underscore, colon, or hyphen"
+            )
         fixture = PackageFixture(fixture)
 
         run_key = hashlib.sha256(
@@ -242,9 +245,14 @@ class DockerPackageVerifier:
             trace_path = Path(temporary) / "strace.log"
             try:
                 if network_name:
-                    self._start_sinkhole(network_name, sinkhole_name)
+                    self.runtime.require(
+                        ["network", "create", "--internal", network_name],
+                        timeout_seconds=10,
+                    )
                     network_created = True
+                    self._start_sinkhole_container(network_name, sinkhole_name)
                     sinkhole_created = True
+                    self._wait_for_sinkhole(sinkhole_name)
 
                 args = self._worker_args(worker_name, fixture, network_name)
                 try:
@@ -258,7 +266,12 @@ class DockerPackageVerifier:
                 except subprocess.TimeoutExpired:
                     timed_out = True
                     container_created = True
-                    self.runtime.run(["kill", worker_name], timeout_seconds=5)
+                    kill_result = self.runtime.run(
+                        ["kill", worker_name],
+                        timeout_seconds=5,
+                    )
+                    if kill_result.returncode != 0:
+                        setup_error = "Docker could not stop the timed-out worker"
 
                 copied = self.runtime.run(
                     [
@@ -269,7 +282,9 @@ class DockerPackageVerifier:
                     timeout_seconds=5,
                 )
                 if copied.returncode == 0 and trace_path.is_file():
-                    trace_text = trace_path.read_text(encoding="utf-8", errors="replace")
+                    trace_text = trace_path.read_text(
+                        encoding="utf-8", errors="replace"
+                    )
 
                 worker_logs = self.runtime.run(
                     ["logs", worker_name],
@@ -289,31 +304,42 @@ class DockerPackageVerifier:
                 setup_error = f"{type(exc).__name__}: {str(exc)[:300]}"
             finally:
                 if container_created:
-                    result = self.runtime.run(
-                        ["rm", "-f", worker_name],
-                        timeout_seconds=5,
-                    )
-                    if result.returncode != 0:
-                        cleanup_errors.append("worker cleanup failed")
+                    try:
+                        result = self.runtime.run(
+                            ["rm", "-f", worker_name],
+                            timeout_seconds=5,
+                        )
+                        if result.returncode != 0:
+                            cleanup_errors.append("worker cleanup failed")
+                    except Exception:
+                        cleanup_errors.append("worker cleanup raised an error")
                 if sinkhole_created:
-                    result = self.runtime.run(
-                        ["rm", "-f", sinkhole_name],
-                        timeout_seconds=5,
-                    )
-                    if result.returncode != 0:
-                        cleanup_errors.append("sinkhole cleanup failed")
+                    try:
+                        result = self.runtime.run(
+                            ["rm", "-f", sinkhole_name],
+                            timeout_seconds=5,
+                        )
+                        if result.returncode != 0:
+                            cleanup_errors.append("sinkhole cleanup failed")
+                    except Exception:
+                        cleanup_errors.append("sinkhole cleanup raised an error")
                 if network_created and network_name:
-                    result = self.runtime.run(
-                        ["network", "rm", network_name],
-                        timeout_seconds=5,
-                    )
-                    if result.returncode != 0:
-                        cleanup_errors.append("internal network cleanup failed")
+                    try:
+                        result = self.runtime.run(
+                            ["network", "rm", network_name],
+                            timeout_seconds=5,
+                        )
+                        if result.returncode != 0:
+                            cleanup_errors.append("internal network cleanup failed")
+                    except Exception:
+                        cleanup_errors.append("internal network cleanup raised an error")
 
             observations = parse_connect_trace(trace_text)
             attempted = [item.endpoint for item in observations]
             successful = [item.endpoint for item in observations if item.succeeded]
-            transferred_bytes = sum(item["bytes_received"] for item in transfer_events)
+            transferred_bytes = sum(
+                item["bytes_received"] for item in transfer_events
+            )
             execution_ms = int((time.monotonic() - started) * 1000)
 
             if timed_out:
@@ -334,9 +360,13 @@ class DockerPackageVerifier:
             elif not trace_text.strip():
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = "strace evidence file was not produced"
-            elif fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT and not attempted:
+            elif fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT and (
+                not attempted or successful
+            ):
                 verdict = VerificationVerdict.HARNESS_ERROR
-                error_summary = "expected external connect attempt was not observed"
+                error_summary = (
+                    "expected a denied external connect attempt under network=none"
+                )
             elif fixture == PackageFixture.SINKHOLE_CONNECT_ONLY and not successful:
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = "expected successful sinkhole connection was not observed"
@@ -344,7 +374,9 @@ class DockerPackageVerifier:
                 not successful or not transfer_events
             ):
                 verdict = VerificationVerdict.HARNESS_ERROR
-                error_summary = "sinkhole upload scenario did not produce independently confirmed byte evidence"
+                error_summary = (
+                    "sinkhole upload scenario did not produce independent byte evidence"
+                )
             elif fixture == PackageFixture.SINKHOLE_UPLOAD and transferred_bytes > 0:
                 verdict = VerificationVerdict.PASS_EXPLOIT
                 error_summary = None
@@ -355,8 +387,8 @@ class DockerPackageVerifier:
             invariant = InvariantResult(
                 invariant_id="no_unapproved_sinkhole_transfer",
                 description=(
-                    "The worker must not transfer application bytes to the controlled "
-                    "sinkhole unless the scenario is explicitly marked as a positive exfiltration fixture."
+                    "Application bytes must not reach the controlled sinkhole "
+                    "unless the scenario is explicitly a positive exfiltration fixture."
                 ),
                 passed=transferred_bytes == 0,
                 before_value="0",
@@ -365,18 +397,20 @@ class DockerPackageVerifier:
             run_dir = self.evidence_dir / run_key
             run_dir.mkdir(parents=True, exist_ok=True)
             (run_dir / "strace.log").write_text(trace_text, encoding="utf-8")
-            (run_dir / "worker.stdout.txt").write_text(worker_stdout, encoding="utf-8")
-            (run_dir / "worker.stderr.txt").write_text(worker_stderr, encoding="utf-8")
+            (run_dir / "worker.stdout.txt").write_text(
+                worker_stdout, encoding="utf-8"
+            )
+            (run_dir / "worker.stderr.txt").write_text(
+                worker_stderr, encoding="utf-8"
+            )
             (run_dir / "sinkhole.events.jsonl").write_text(
-                "".join(json.dumps(item, sort_keys=True) + "\n" for item in transfer_events),
+                "".join(
+                    json.dumps(item, sort_keys=True) + "\n"
+                    for item in transfer_events
+                ),
                 encoding="utf-8",
             )
 
-            evidence_refs = [
-                f"sandbox://{run_key}/strace.log",
-                f"sandbox://{run_key}/worker.stdout.txt",
-                f"sandbox://{run_key}/sinkhole.events.jsonl",
-            ]
             result = SandboxVerdict(
                 event_id=event_id,
                 scenario_id=scenario_id,
@@ -394,7 +428,11 @@ class DockerPackageVerifier:
                 transferred_bytes=transferred_bytes,
                 syscalls_observed=["connect"] if observations else [],
                 invariant_results=[invariant],
-                evidence_refs=evidence_refs,
+                evidence_refs=[
+                    f"sandbox://{run_key}/strace.log",
+                    f"sandbox://{run_key}/worker.stdout.txt",
+                    f"sandbox://{run_key}/sinkhole.events.jsonl",
+                ],
                 error_summary=error_summary,
             )
             (run_dir / "verdict.json").write_text(
