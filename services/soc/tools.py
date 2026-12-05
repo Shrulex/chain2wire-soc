@@ -119,7 +119,8 @@ def judge_tool(
           and alerts
           and all(a.gnn_score < 0.5 for a in inventory["code_alerts"])
           and all(a.anomaly_score < 0.5 for a in inventory["flow_alerts"])
-          and not contradiction):
+          and not contradiction
+          and not challenger["challenges"]):
         final, confidence = "DISMISS_FP", 0.90
         rationale = "All verification results are NO_EXPLOIT and all present detector scores are below conservative dismissal thresholds."
     else:
