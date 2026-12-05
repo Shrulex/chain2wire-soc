@@ -139,12 +139,11 @@ def test_flow_dataset_rejects_non_finite_features(tmp_path):
 
 def test_flow_dataset_rejects_packet_size_direction_mismatch(tmp_path):
     window = sample_window("session-direction", "train", 0)
+    packet_sizes = list(window.packet_size_signed_log)
+    packet_sizes[1] = abs(packet_sizes[1])
     corrupted = replace(
         window,
-        packet_size_signed_log=(
-            window.packet_size_signed_log[0],
-            abs(window.packet_size_signed_log[1]),
-        ),
+        packet_size_signed_log=tuple(packet_sizes),
     )
     record = {
         "group_id": "session-direction",
