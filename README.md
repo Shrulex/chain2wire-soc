@@ -29,11 +29,11 @@ The project must remain buildable without purchasing cloud compute or software:
 
 ## Current development environment
 
-Researcher-provided system: Windows 11, 16 GB RAM, Intel Core i5-1135G7, Intel Iris Xe integrated graphics, Docker Desktop not installed, and approximately 11.83 GiB free on C:.
+Researcher-provided system: Windows 11, 16 GB RAM, Intel Core i5-1135G7, likely Intel Iris Xe integrated graphics, Docker Desktop not installed, and **1.96 GB free storage (latest researcher confirmation, 2026-12-05)**. An earlier PowerShell measurement recorded approximately 11.83 GiB free on C:. These figures conflict; use 1.96 GB as the conservative working limit until the exact drive and current free-space reading are rechecked. The GPU identification is still provisional; dedicated VRAM has not been established.
 
 The separate 14.97 GB volume labelled `Image` is a hidden Windows Recovery partition. It is not project storage and must not be assigned, formatted, resized, or used. Do not modify `DELLSUPPORT` or `WINRETOOLS`.
 
-Do not download datasets, container images, or large model weights to the laptop.
+Do not download datasets, container images, or large model weights to the laptop. Do not install Docker Desktop until adequate storage is available and the disk-space discrepancy is reconciled.
 
 ## CPU/mock quickstart
 
@@ -41,7 +41,7 @@ Requires Python 3.11 or later. These commands run without Docker, CUDA, Redpanda
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev,service]"
 python -m pytest -q
