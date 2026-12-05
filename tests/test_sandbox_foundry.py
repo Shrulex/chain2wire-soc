@@ -47,6 +47,21 @@ def test_parse_foundry_invariant_from_single_line_or_multiline_output():
     ) == ("unauthorized_owner_balance", 200, 200)
 
 
+def test_foundry_verifier_rejects_an_unexpected_invariant_id(foundry_project):
+    runner = FakeForgeRunner(
+        stdout="CHAIN2WIRE_INVARIANT:unexpected_balance 200 100"
+    )
+    result = FoundryVerifier(foundry_project, runner=runner).verify(
+        event_id="event-unexpected-marker",
+        scenario_id="scenario-unexpected-marker",
+        alert_id="alert-unexpected-marker",
+        scenario=FoundryScenario.VULNERABLE_VAULT,
+    )
+
+    assert result.verdict == VerificationVerdict.INCONCLUSIVE
+    assert "unexpected invariant ID" in result.error_summary
+
+
 def test_parser_rejects_missing_or_ambiguous_invariant():
     assert parse_invariant_output("Forge completed successfully") is None
     assert parse_invariant_output(
