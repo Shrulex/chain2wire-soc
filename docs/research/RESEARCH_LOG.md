@@ -67,3 +67,13 @@
 - **Dataset status:** no SmartBugs/npm/PyPI/Solidity corpus has been acquired, hashed, licensed, labeled, or approved for M2 training. No model weights were downloaded. No GNN or QLoRA training run has been performed; all charter accuracy/token/VRAM numbers remain targets, not results.
 - **Resource policy:** CPU graph extraction and parser tests use the free path. PyTorch/PyG and 7B QLoRA dependencies remain optional and must not be installed on the constrained laptop. Any future training must use an available free notebook session and record runtime quotas, interruptions, commit SHA, dataset hash, split identity, seeds, and artifact hashes.
 - **Validation:** the M2 branch CI run is pending at the time of this entry. No M2 acceptance claim is made until tests pass. No paid compute, Docker image pulls, or live services were used.
+
+
+## 2026-12-05 — M2 CPU validation and attention-slice correction
+
+- **Initial CPU/parser validation:** run `47474856957` at commit `3c6667ba598398b76299ccf7d1bd3466e1c1c86a` passed 61 tests and skipped the optional PyG forward test because PyTorch was not installed.
+- **Attention-slice integration defect:** the first attention integration imported the relation-key helper from the PyG model module at CPU API import time. This pulled in PyTorch even when no model checkpoint was configured. CI run `47474966714` caught the error during test collection. The helper was moved into the dependency-light attention module so the CPU API has no top-level PyTorch/PyG import.
+- **Corrected latest validation:** run `47474986996` at commit `f142f1c8ecd0768ec59e89b8780a678736ae5f6a` completed successfully. It reports 63 passed, 1 skipped, and 2 warnings in 1.97 seconds. The skipped test is the optional R-GCN/GATv2 forward test because Torch is intentionally absent from CI. Both full-lab and Zeek-offline Compose profile configuration checks passed.
+- **Attention-guided slices:** the scorer's relation-specific GATv2 weights are now mapped back to graph node IDs and used to rank each k-hop expansion; the generic k-hop utility remains a fallback when no attention relation is returned.
+- **Warnings:** FastAPI telemetry imports the deprecated OpenTelemetry logging API; Starlette warns that the current `httpx` TestClient integration is deprecated. They do not fail tests. Dependency cleanup remains pending.
+- **Remaining M2 validation:** optional PyG model forward/backprop, real Slither/solc run, approved labeled dataset, trained GNN checkpoint, held-out PR-AUC, QLoRA adapter, JSON output quality, token reduction, and VRAM usage have not been measured. No M2 model result is claimed.
