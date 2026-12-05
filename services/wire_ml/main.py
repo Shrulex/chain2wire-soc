@@ -45,6 +45,12 @@ class FlowWindowRequest(BaseModel):
     group_id: str | None = None
     split: Literal["train", "validation", "test"] | None = None
     target_label: Literal[0, 1] | None = None
+    # Provenance fields are carried through to the SOC alert envelope.
+    pr_id: str | None = None
+    commit_sha: str | None = None
+    build_id: str | None = None
+    container_id: str | None = None
+    alert_id: str | None = None
 
     @model_validator(mode="after")
     def validate_sequence_shape(self):
@@ -194,9 +200,15 @@ def _to_alert(
     window: FlowWindow,
     score: float,
     model_version: str,
+    provenance: FlowWindowRequest,
 ) -> EncryptedFlowAlert:
     return EncryptedFlowAlert(
         scenario_id=window.scenario_id,
+        pr_id=provenance.pr_id,
+        commit_sha=provenance.commit_sha,
+        build_id=provenance.build_id,
+        container_id=provenance.container_id,
+        alert_id=provenance.alert_id,
         source="wire_flow",
         src_ip=window.src_ip,
         dst_ip=window.dst_ip,
@@ -293,6 +305,7 @@ def create_app(checkpoint_path: str | None = None) -> FastAPI:
                 window,
                 score,
                 app.state.model_version or "unversioned",
+                request,
             )
         except HTTPException:
             raise
@@ -318,8 +331,10 @@ def create_app(checkpoint_path: str | None = None) -> FastAPI:
             scores = _score_windows(windows, app.state.model, torch)
             version = app.state.model_version or "unversioned"
             return [
-                _to_alert(window, score, version)
-                for window, score in zip(windows, scores)
+                _to_alert(window, score, version, source_request)
+                for window, score, source_request in zip(
+                    windows, scores, request.windows
+                )
             ]
         except HTTPException:
             raise
