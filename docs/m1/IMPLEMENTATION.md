@@ -116,9 +116,9 @@ The full-lab services bind host ports to loopback and do not mount the Docker so
 - [x] Six synthetic benchmark metadata scenarios and validator.
 - [x] Zeek conn.log JSON adapter and parser tests.
 - [x] Optional offline Zeek, Anvil, Neo4j, Redpanda Compose scaffolding.
-- [ ] Hosted test suite and Compose-profile configuration checks for this M1 branch.
+- [x] Hosted GitHub Actions run #10: 38 tests passed; full-lab and zeek-offline Compose profile configuration checks passed without starting containers.
 - [ ] Live Redpanda, Neo4j, Anvil container startup/health integration.
 - [ ] Actual Zeek PCAP run and output inspection.
 - [ ] End-to-end event path through a real broker.
 
-Until the unchecked integration gates have evidence, M1 remains in progress. We will not claim the full M1 lab deliverable is operational based solely on unit tests or YAML validation.
+The live container, actual PCAP-processing, and broker end-to-end integration gates remain unchecked. Until those gates have evidence, M1 remains in progress. We will not claim the full M1 lab deliverable is operational based solely on unit tests or YAML validation.
