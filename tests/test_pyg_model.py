@@ -98,4 +98,4 @@ def test_model_rejects_nonpositive_attention_head_count():
             hidden_dim=16,
             heads=0,
         )
-\n
+
