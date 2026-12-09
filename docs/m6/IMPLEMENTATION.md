@@ -1,6 +1,6 @@
 # M6 Implementation — SOC Dashboard and Reproducible Ablations
 
-**Status:** dashboard and synthetic ablation runner implemented; CI validation pending.  
+**Status:** dashboard and synthetic ablation runner merged; GitHub Actions PR run #69 and post-merge main run #73 passed. The PR validation recorded 149 passed, 8 skipped, 0 failed.  
 **Cost boundary:** no paid hosting, managed database, hosted LLM, or GPU is required.
 
 ## 1. Dashboard architecture
