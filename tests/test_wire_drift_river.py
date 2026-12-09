@@ -183,3 +183,78 @@ def test_synthetic_drift_evaluator_rejects_attack_labels_and_non_chronological_t
             detector_factory=_synthetic_detector_factory,
         )
 
+def test_drift_signal_converts_to_typed_non_alert_soc_context():
+    from services.wire_ml.soc_adapter import to_soc_drift_observation
+
+    class AlwaysDrift:
+        drift_detected = True
+        p_value = 0.001
+
+        def update(self, value):
+            return None
+
+    monitor = EncryptedFlowDriftMonitor(
+        feature_names=("mean_packet_bytes", "p95_iat_ms"),
+        family_alpha=0.008,
+        window_size=2,
+        stat_size=1,
+        detector_factory=lambda *args: AlwaysDrift(),
+    )
+    monitor.update(
+        {"mean_packet_bytes": 600.0, "p95_iat_ms": 40.0},
+        window_id="quic-window-001",
+        timestamp=1_700_000_000.0,
+    )
+    signal = monitor.update(
+        {"mean_packet_bytes": 1000.0, "p95_iat_ms": 10.0},
+        window_id="quic-window-001",
+        timestamp=1_700_000_001.0,
+    )
+
+    record = to_soc_drift_observation(
+        signal,
+        scenario_id="scenario-001",
+        dataset_id="synthetic-flow-v1",
+        evidence_refs=["artifact://drift/window-001"],
+    )
+
+    assert record.event_type == "flow_drift_observation"
+    assert record.window_id == "quic-window-001"
+    assert record.sample_count == 2
+    assert record.drift_features == ["mean_packet_bytes", "p95_iat_ms"]
+    assert record.feature_p_values == {
+        "mean_packet_bytes": 0.001,
+        "p95_iat_ms": 0.001,
+    }
+    assert record.timestamp.isoformat() == "2023-11-14T22:13:21+00:00"
+    assert record.commit_sha is None
+    assert record.payload_bytes_used is False
+    assert record.attack_labels_present is False
+    assert record.online_model_adaptation is False
+
+
+def test_soc_drift_adapter_accepts_only_explicit_provenance_fields():
+    from services.wire_ml.soc_adapter import to_soc_drift_observation
+
+    monitor = EncryptedFlowDriftMonitor(
+        feature_names=("mean_packet_bytes",),
+        family_alpha=0.005,
+        window_size=2,
+        stat_size=1,
+        detector_factory=lambda *args: _PredicateDetector(lambda value: False),
+    )
+    signal = monitor.update(
+        {"mean_packet_bytes": 1.0},
+        window_id="window-1",
+        timestamp=100.0,
+    )
+    record = to_soc_drift_observation(
+        signal,
+        scenario_id="scenario-001",
+        commit_sha="a" * 40,
+    )
+    assert record.commit_sha == "a" * 40
+    assert record.pr_id is None
+    assert record.build_id is None
+    assert record.container_id is None
+
