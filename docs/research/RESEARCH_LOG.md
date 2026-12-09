@@ -244,3 +244,12 @@
 - A later review of the CGT paper identified 166 problematic/incorrect classifications for this eThor weakness category. The raw label file is not an acceptable primary ground-truth source without correcting and independently tracing those records.
 - The eThor importer path is being removed; the contract-level graph head/trainer is retained as a dataset-agnostic capability. ReentrancyStudy-Data and CVE Smart Contracts remain unapproved candidates pending label and license audits.
 - No dataset was imported into the project workspace and no model was trained from these labels.
+
+## 2026-12-09 — Reentrancy candidate reconciliation and inventory tooling
+
+- Corrected the DSN companion README drift using the final IEEE DSN 2026 publication: 432 real-world contracts and 143 handcrafted RSD examples; these match the pinned source-tree counts. The earlier audit incorrectly framed README drift as missing source files.
+- Audited the separate Ca' Foscari handcrafted mechanism corpus at commit `9225b59`: 365 dataset Solidity files (0.4: 119; 0.5: 121; 0.8: 125), with 167 filename-`ree` and 198 filename-`safe` labels. The 0.4/0.5 variants are generated from 0.8 by regex rewrite scripts and must not be counted as independent observations.
+- Found a per-file licensing warning: a sampled Solidity source declares GPL-3.0 although the repository root has an MIT licence. No contract source was copied into Chain2Wire-SOC.
+- Added `eval.audit_solidity_corpus`, a standard-library-only SHA-256/SPDX inventory and deterministic group-split utility. It joins path-matched version variants and exact-source duplicates and always emits `license_verified=false` and `labels_verified=false`.
+- Added synthetic tests for version grouping, suffix-based labels, SPDX capture, duplicate-label conflict, deterministic splits, minimum independent group counts, and candidate-only output.
+- No external corpus was downloaded, no model was trained, and no performance result is claimed. Next gate: PR CI, then a bounded 0.8-only inventory in an already-available free research environment after licence handling is agreed.
