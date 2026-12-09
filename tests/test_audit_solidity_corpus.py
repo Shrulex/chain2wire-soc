@@ -148,18 +148,18 @@ def test_inventory_resolves_local_imports_and_records_auxiliary_license(tmp_path
     source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
     source = source_path.read_text(encoding="utf-8")
     source = source.replace(
-        "pragma solidity ^0.8.0;\\n",
-        "pragma solidity ^0.8.0;\\n"
-        'import "./Shared.sol";\\n'
-        'import "@openzeppelin/contracts/access/Ownable.sol";\\n'
-        '// import "./CommentOnly.sol";\\n',
+        "pragma solidity ^0.8.0;\n",
+        "pragma solidity ^0.8.0;\n"
+        'import "./Shared.sol";\n'
+        'import "@openzeppelin/contracts/access/Ownable.sol";\n'
+        '// import "./CommentOnly.sol";\n',
     )
     source_path.write_text(source, encoding="utf-8")
     helper_path = root / "0_8" / "single-function" / "Shared.sol"
     helper_path.write_text(
-        "// SPDX-License-Identifier: MIT\\n"
-        "pragma solidity ^0.8.0;\\n"
-        "library Shared {}\\n",
+        "// SPDX-License-Identifier: MIT\n"
+        "pragma solidity ^0.8.0;\n"
+        "library Shared {}\n",
         encoding="utf-8",
     )
 
@@ -193,8 +193,8 @@ def test_import_scanner_ignores_comment_only_imports(tmp_path):
     _make_fixture(root)
     source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
     with source_path.open("a", encoding="utf-8") as handle:
-        handle.write('// import "./NotARealImport.sol";\\n')
-        handle.write('/* import "./AlsoNotARealImport.sol"; */\\n')
+        handle.write('// import "./NotARealImport.sol";\n')
+        handle.write('/* import "./AlsoNotARealImport.sol"; */\n')
 
     records, _, _ = build_inventory(root, dataset_id="fixture-comment-imports")
     sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
@@ -206,7 +206,7 @@ def test_inventory_marks_missing_relative_imports_without_fetching(tmp_path):
     _make_fixture(root)
     source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
     with source_path.open("a", encoding="utf-8") as handle:
-        handle.write('import "./Missing.sol";\\n')
+        handle.write('import "./Missing.sol";\n')
 
     records, summary, _ = build_inventory(root, dataset_id="fixture-missing-import")
     sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
@@ -222,8 +222,8 @@ def test_multiple_spdx_declarations_are_flagged_for_manual_review(tmp_path):
     source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
     source = source_path.read_text(encoding="utf-8")
     source_path.write_text(
-        "// SPDX-License-Identifier: MIT\\n"
-        "// SPDX-License-Identifier: GPL-3.0\\n" + source,
+        "// SPDX-License-Identifier: MIT\n"
+        "// SPDX-License-Identifier: GPL-3.0\n" + source,
         encoding="utf-8",
     )
 
@@ -238,7 +238,7 @@ def test_inventory_writes_auxiliary_import_audit_separately(tmp_path):
     root = tmp_path / "dataset"
     _make_fixture(root)
     helper_path = root / "0_8" / "single-function" / "Shared.sol"
-    helper_path.write_text("// SPDX-License-Identifier: MIT\\nlibrary Shared {}\\n", encoding="utf-8")
+    helper_path.write_text("// SPDX-License-Identifier: MIT\nlibrary Shared {}\n", encoding="utf-8")
     records, summary, assignments = build_inventory(root, dataset_id="fixture-aux-output")
     output_paths = write_inventory(records, summary, assignments, tmp_path / "out")
 
@@ -251,4 +251,4 @@ def test_inventory_writes_auxiliary_import_audit_separately(tmp_path):
     assert auxiliary_rows[0]["record_role"] == "unlabelled_auxiliary_source"
     assert audit_summary["auxiliary_source_inventory_sha256"]
     assert set(output_paths) == {"inventory", "auxiliary_inventory", "split_manifest", "summary"}
-\n
+
