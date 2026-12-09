@@ -441,6 +441,7 @@ def run_dataset_experiment(
 def run_cached_experiment(
     data_root: str | Path,
     *,
+    confirm_dataset_rights_review: bool = False,
     weeks: Sequence[str] = DEFAULT_WEEKS,
     max_flows_per_week: int = 5_000,
     seed: int = 42,
@@ -448,6 +449,12 @@ def run_cached_experiment(
     window_size: int = 100,
     stat_size: int = 30,
 ) -> dict[str, Any]:
+    if not confirm_dataset_rights_review:
+        raise PermissionError(
+            "The retrieved Zenodo dataset record does not expose a populated "
+            "Rights/License value. Review and clear the data-use terms before "
+            "processing any cached CESNET-QUIC22 source."
+        )
     root, database_path, service_map_path = require_cached_quic22_xs(data_root)
     try:
         from cesnet_datazoo.config import AppSelection, DataLoaderOrder, DatasetConfig
@@ -510,6 +517,11 @@ def main() -> None:
         required=True,
         help="Parent path containing an existing XS/CESNET-QUIC22-XS.h5 and XS/servicemap.csv",
     )
+    parser.add_argument(
+        "--confirm-dataset-rights-review",
+        action="store_true",
+        help="Confirm that the CESNET-QUIC22 source rights have been independently reviewed.",
+    )
     parser.add_argument("--weeks", nargs="+", default=list(DEFAULT_WEEKS))
     parser.add_argument("--max-flows-per-week", type=int, default=5_000)
     parser.add_argument("--family-alpha", type=float, default=0.01)
@@ -524,6 +536,7 @@ def main() -> None:
 
     result = run_cached_experiment(
         args.data_root,
+        confirm_dataset_rights_review=args.confirm_dataset_rights_review,
         weeks=args.weeks,
         max_flows_per_week=args.max_flows_per_week,
         seed=args.seed,
