@@ -104,3 +104,26 @@ Run #69 / ID `47489680610`, source SHA `bb77d1cd464841fe29c287897fe17d6628a6c0c3
 - **E3 gated TTA:** controlled synthetic drift test, frozen benign FPR 1.000 versus adapted FPR 0.000; attack recall 1.000 before and after; 40 trusted benign updates accepted and 10 untrusted attack updates rejected. Drift signal is injected; this is not a KSWIN detection test.
 - Full metrics and limitations: `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`. Raw JSON and summary were uploaded as GitHub artifact `m6-synthetic-ablation-results` (ID `15920370335`, 14-day retention).
 - **Interpretation:** synthetic mechanism/policy validation only. No public-data or production SOC performance result is claimed.
+
+## M7 public-data runs — pending
+
+### M7-E1 — CGT eThor / reentrancy / SWC-107 (planned; not executed)
+- Hypothesis: heterogeneous graph representations can distinguish manually labelled eThor reentrancy-positive and negative contracts under normalized-source-fingerprint group-disjoint splits.
+- Data: pinned gsalzer/cgt commit f8cd72cf7fbbfebc809c454667eee271706a4b2b; select dataset=eThor, property=reentrancy, swc=107.
+- Source inventory: 702 assessment rows, 596 fp_sol2 groups, 172 positive and 424 negative before source and parser exclusions.
+- Split: class-stratified 70/15/15 by fp_sol2, seed 42.
+- Model: heterogeneous R-GCN + relation-specific GATv2 with mean-pooled syntax-node graph head.
+- Primary metric: average precision. Secondary: ROC-AUC, F1, recall/FPR at validation-selected 0.90 recall, group-bootstrap 95% CI.
+- Current status: importer, loader, graph head, and trainer added on branch feat/m7-cgt-benchmark. No data imported, training run, checkpoint, or metric exists. Source license and task-specific label audit pending.
+
+### M7-E2 — SmartBugs Curated line localization (exploratory; not executed)
+- Data: pinned SmartBugs Curated commit 230e649123477eff332742a59a1c7cc6dc286cab.
+- Task: weakly supervised syntax-node localization from upstream vulnerable-line annotations. Non-annotated nodes are weak negatives only.
+- Split: exact source SHA group-disjoint 70/15/15; manual near-duplicate review required.
+- Status: importer and tests merged; no full import, training, or public result.
+
+### M7-E3 — QUIC application-classification / drift study (planned; not executed)
+- Candidate: CESNET-QUIC22 v3, Zenodo DOI 10.5281/zenodo.10728760. Use only a small licensed DataZoo subset; preserve service labels and chronology.
+- Task: benign service classification and temporal drift analysis, not malicious exfiltration detection.
+- Pair attack labels only from separately labelled controlled DoH/C2 scenarios or an independently audited attack corpus.
+- Status: no data acquired or model trained. Full 21 GB archive is excluded from the laptop/zero-purchase plan.
