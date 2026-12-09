@@ -295,7 +295,11 @@ def run_dataset_experiment(
         raise ValueError("weeks must contain at least two unique, ordered periods")
     if max_flows_per_week < 1:
         raise ValueError("max_flows_per_week must be positive")
-    if tuple(weeks) != tuple(sorted(weeks, key=lambda value: dataset.time_periods[value][0])):
+    unknown_weeks = [week for week in weeks if week not in dataset.time_periods]
+    if unknown_weeks:
+        raise ValueError(f"periods are not available in CESNET-QUIC22: {unknown_weeks}")
+    ordered_weeks = tuple(sorted(weeks, key=lambda value: dataset.time_periods[value][0]))
+    if tuple(weeks) != ordered_weeks:
         raise ValueError("weeks must be supplied in chronological order")
     ppi_feature_names = list(dataset.metadata.ppi_features)
     flowstat_feature_names: list[str] | None = None
