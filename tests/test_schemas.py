@@ -7,6 +7,7 @@ from shared.schemas import (
     ApplicationProtocol,
     CodeSliceAlert,
     EncryptedFlowAlert,
+    FlowDriftObservation,
     LayerSource,
     SandboxVerdict,
     TransportProtocol,
@@ -92,3 +93,66 @@ def test_naive_timestamp_is_rejected():
             gnn_score=0.5,
             sliced_code="x",
         )
+
+def _flow_drift_observation(**overrides):
+    values = {
+        "event_id": "drift-event-001",
+        "scenario_id": "scenario-001",
+        "window_id": "window-0001",
+        "detector": "river_kswin",
+        "sample_count": 150,
+        "feature_names": [
+            "mean_packet_bytes",
+            "p95_iat_ms",
+            "packets_per_second",
+            "source_destination_byte_ratio",
+        ],
+        "drift_features": ["mean_packet_bytes", "p95_iat_ms"],
+        "feature_p_values": {
+            "mean_packet_bytes": 0.001,
+            "p95_iat_ms": 0.002,
+            "packets_per_second": 0.42,
+            "source_destination_byte_ratio": None,
+        },
+        "family_alpha": 0.01,
+        "per_feature_alpha": 0.0025,
+        "dataset_id": "synthetic-flow-v1",
+        "payload_bytes_used": False,
+        "attack_labels_present": False,
+        "online_model_adaptation": False,
+    }
+    values.update(overrides)
+    return FlowDriftObservation(**values)
+
+
+def test_flow_drift_observation_is_context_not_an_alert():
+    observation = _flow_drift_observation()
+    assert observation.event_type == "flow_drift_observation"
+    assert observation.source == "wire_flow"
+    assert observation.drift_features == ["mean_packet_bytes", "p95_iat_ms"]
+    assert observation.payload_bytes_used is False
+    assert observation.attack_labels_present is False
+    assert observation.online_model_adaptation is False
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"payload_bytes_used": True},
+        {"attack_labels_present": True},
+        {"online_model_adaptation": True},
+        {"drift_features": ["unobserved_feature"]},
+        {"per_feature_alpha": 0.005},
+        {"feature_p_values": {"mean_packet_bytes": 0.1}},
+        {"feature_p_values": {
+            "mean_packet_bytes": 1.5,
+            "p95_iat_ms": 0.1,
+            "packets_per_second": 0.1,
+            "source_destination_byte_ratio": 0.1,
+        }},
+    ],
+)
+def test_flow_drift_observation_rejects_invalid_or_unsafe_metadata(overrides):
+    with pytest.raises(ValidationError):
+        _flow_drift_observation(**overrides)
+
