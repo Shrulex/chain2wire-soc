@@ -22,9 +22,26 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install project and lightweight parser test dependencies
-        run: python -m pip install -e ".[dev,graph]"
+        run: python -m pip install -e ".[dev,graph,drift]"
       - name: Run all CPU, mock, and Tree-sitter tests
         run: python -m pytest -q
+      - name: Run synthetic M7-E3 encrypted-flow drift smoke experiment
+        run: >-
+          python -m eval.run_traffic_drift_experiment
+          --baseline-windows 200
+          --shifted-windows 200
+          --window-size 60
+          --stat-size 20
+          --seed 42
+          --output artifacts/drift/m7_e3_synthetic_drift.json
+      - name: Upload synthetic M7-E3 drift artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m7-e3-synthetic-flow-drift
+          path: artifacts/drift/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Validate full-lab Compose configuration without starting services
         run: docker compose --profile full-lab config --quiet
       - name: Validate Zeek offline Compose configuration without starting services
