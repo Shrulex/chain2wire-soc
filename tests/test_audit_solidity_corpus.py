@@ -45,6 +45,10 @@ def test_inventory_groups_compiler_variants_and_extracts_spdx(tmp_path):
     assert scenario[0]["group_id"] == scenario[1]["group_id"]
     assert scenario[0]["split"] == scenario[1]["split"]
     assert scenario[0]["spdx_license"] == "GPL-3.0"
+    for row in scenario:
+        source_path = root / row["source_file"]
+        assert row["source_size_bytes"] == source_path.stat().st_size
+    assert summary["source_bytes_total"] == sum(row["source_size_bytes"] for row in records)
     assert summary["license_verified"] is False
     assert summary["labels_verified"] is False
     assert summary["multi_version_group_count"] == 12
