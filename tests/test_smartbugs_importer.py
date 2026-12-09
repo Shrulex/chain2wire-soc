@@ -1,7 +1,7 @@
 import json
 import pytest
 
-from eval.import_smartbugs_curated import build_dataset
+from eval.import_smartbugs_curated import build_dataset, _spdx_license_metadata
 
 
 def test_importer_maps_vulnerable_lines_and_writes_grouped_records(tmp_path):
@@ -18,6 +18,7 @@ contract Vault {
         balances[msg.sender] -= amount;
     }
 }
+// SPDX-License-Identifier: MIT
 """
     metadata = []
     for index in range(11):
@@ -37,7 +38,11 @@ contract Vault {
     assert set(report["split_contract_counts"]) == {"train", "validation", "test"}
     assert all(item["label_semantics"].startswith("weakly_supervised") for item in records)
     assert all(sum(item["labels"].values()) > 0 for item in records)
-    group_splits = {}
+    assert all(item["source_metadata"]["spdx_license_expressions"] == ["MIT"] for item in records)
+    assert all(item["source_metadata"]["license_verified"] is False for item in records)
+    assert report["source_license_review"]["license_verified"] is False
+    assert report["source_license_review"]["per_file_spdx_expression_counts"] == {"MIT": 11}
+    group_splits = {};
     for item in records:
         group_splits.setdefault(item["group_id"], set()).add(item["split"])
     assert all(len(splits) == 1 for splits in group_splits.values())
@@ -106,3 +111,79 @@ def test_node_labels_prefer_statement_nodes_over_deeper_expression_leaves():
     labels, unmapped = _node_labels(SimpleNamespace(nodes=nodes), {5})
     assert labels == {"root": 0, "statement": 1, "call": 0, "identifier": 0}
     assert unmapped == []
+
+def test_spdx_extraction_reports_missing_single_and_multiple_expressions():
+    assert _spdx_license_metadata("pragma solidity ^0.8.0;") == (
+        [],
+        "not_declared",
+        0,
+    )
+    assert _spdx_license_metadata("// SPDX-License-Identifier: MIT\n") == (
+        ["MIT"],
+        "single_expression",
+        1,
+    )
+    expressions, status, count = _spdx_license_metadata(
+        "// SPDX-License-Identifier: MIT\n"
+        "// SPDX-License-Identifier: GPL-3.0\n"
+    )
+    assert expressions == ["GPL-3.0", "MIT"]
+    assert status == "multiple_expressions_review_required"
+    assert count == 2
+
+
+def test_importer_writes_per_file_spdx_ledger_without_approving_licenses(tmp_path):
+    pytest.importorskip("tree_sitter_language_pack")
+    root = tmp_path / "smartbugs"
+    source_dir = root / "dataset" / "reentrancy"
+    source_dir.mkdir(parents=True)
+    source_template = """pragma solidity ^0.8.0;
+contract Vault{index} {{
+    function withdraw() public {{
+        (bool ok,) = msg.sender.call(\"\");
+        require(ok);
+    }}
+}}
+"""
+    metadata = []
+    for index in range(11):
+        content = source_template.format(index=index)
+        if index == 1:
+            content += "\n// SPDX-License-Identifier: MIT\n// SPDX-License-Identifier: GPL-3.0\n"
+        elif index != 0:
+            content += "\n// SPDX-License-Identifier: MIT\n"
+        name = f"vault_{index}.sol"
+        (source_dir / name).write_text(content, encoding="utf-8")
+        metadata.append({
+            "path": f"dataset/reentrancy/{name}",
+            "vulnerabilities": [{"lines": [4], "category": "reentrancy"}],
+        })
+    (root / "vulnerabilities.json").write_text(json.dumps(metadata), encoding="utf-8")
+    output = tmp_path / "spdx.jsonl"
+
+    report = build_dataset(root, output, seed=42)
+    records = [
+        json.loads(line)
+        for line in output.read_text(encoding="utf-8").splitlines()
+    ]
+    ledger = report["source_license_review"]
+
+    assert report["contracts_imported"] == 11
+    assert ledger["status"] == "UNREVIEWED"
+    assert ledger["license_verified"] is False
+    assert ledger["per_file_spdx_declaration_status_counts"] == {
+        "multiple_expressions_review_required": 1,
+        "not_declared": 1,
+        "single_expression": 9,
+    }
+    assert ledger["per_file_spdx_expression_counts"] == {
+        "GPL-3.0": 1,
+        "MIT": 10,
+    }
+    assert len(ledger["files_without_spdx_declaration"]) == 1
+    assert len(ledger["files_with_multiple_spdx_expressions"]) == 1
+    assert all(
+        record["source_metadata"]["license_verified"] is False
+        and record["source_metadata"]["license_review_status"] == "UNREVIEWED"
+        for record in records
+    )

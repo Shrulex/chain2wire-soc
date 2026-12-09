@@ -6,7 +6,7 @@ syntax nodes. Unannotated nodes are weak localization negatives, not audited
 secure examples. Original contract licenses remain applicable per file.
 """
 from __future__ import annotations
-import argparse, hashlib, json, random
+import argparse, hashlib, json, random, re
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,29 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+SPDX_LICENSE_RE = re.compile(
+    r"SPDX-License-Identifier\s*:\s*([^\r\n*]+)",
+    re.IGNORECASE,
+)
+
+
+def _spdx_license_metadata(source_text: str) -> tuple[list[str], str, int]:
+    """Record SPDX declarations without treating them as legal approval."""
+    matches = [
+        match.strip().removesuffix("*/").strip()
+        for match in SPDX_LICENSE_RE.findall(source_text)
+        if match.strip().removesuffix("*/").strip()
+    ]
+    expressions = sorted(set(matches))
+    if not expressions:
+        status = "not_declared"
+    elif len(expressions) == 1:
+        status = "single_expression"
+    else:
+        status = "multiple_expressions_review_required"
+    return expressions, status, len(matches)
 
 
 def _safe_source_path(root: Path, relative: str) -> Path:
@@ -127,6 +150,9 @@ def build_dataset(source_root: str | Path, output_path: str | Path, *,
         source_bytes = source_path.read_bytes()
         source_hash = hashlib.sha256(source_bytes).hexdigest()
         source_text = source_bytes.decode("utf-8", errors="replace")
+        spdx_expressions, spdx_status, spdx_declaration_count = (
+            _spdx_license_metadata(source_text)
+        )
         graph = extract_code_graph(source_text, relative, language="solidity")
         labels, unmapped = _node_labels(graph, vulnerable_lines)
         positive_nodes = sum(labels.values())
@@ -138,6 +164,12 @@ def build_dataset(source_root: str | Path, output_path: str | Path, *,
             "dataset_id": DATASET_ID,
             "source_path": relative,
             "source_sha256": source_hash,
+            "source_size_bytes": len(source_bytes),
+            "spdx_license_expressions": spdx_expressions,
+            "spdx_declaration_status": spdx_status,
+            "spdx_declaration_count": spdx_declaration_count,
+            "license_review_status": "UNREVIEWED",
+            "license_verified": False,
             "vulnerable_lines": sorted(vulnerable_lines),
             "unmapped_vulnerable_lines": unmapped,
             "categories": sorted(categories),
@@ -151,11 +183,20 @@ def build_dataset(source_root: str | Path, output_path: str | Path, *,
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     category_counts, split_counts, node_counts = Counter(), Counter(), Counter()
+    spdx_status_counts, spdx_expression_counts = Counter(), Counter()
+    missing_spdx_paths, multiple_spdx_paths = [], []
     with output.open("w", encoding="utf-8", newline="\n") as handle:
         for row in sorted(prepared, key=lambda item: item["source_path"]):
             split = split_by_group[row["group_id"]]
             for category in row["categories"]: category_counts[category] += 1
             split_counts[split] += 1
+            spdx_status_counts[row["spdx_declaration_status"]] += 1
+            for expression in row["spdx_license_expressions"]:
+                spdx_expression_counts[expression] += 1
+            if row["spdx_declaration_status"] == "not_declared":
+                missing_spdx_paths.append(row["source_path"])
+            if row["spdx_declaration_status"] == "multiple_expressions_review_required":
+                multiple_spdx_paths.append(row["source_path"])
             node_counts[f"{split}_positive_nodes"] += row["positive_node_count"]
             node_counts[f"{split}_all_nodes"] += row["syntax_node_count"]
             record = {
@@ -164,6 +205,12 @@ def build_dataset(source_root: str | Path, output_path: str | Path, *,
                 "label_semantics": "weakly_supervised_annotated_vulnerable_source_line_localization",
                 "source_metadata": {
                     "path": row["source_path"], "sha256": row["source_sha256"],
+                    "size_bytes": row["source_size_bytes"],
+                    "spdx_license_expressions": row["spdx_license_expressions"],
+                    "spdx_declaration_status": row["spdx_declaration_status"],
+                    "spdx_declaration_count": row["spdx_declaration_count"],
+                    "license_review_status": row["license_review_status"],
+                    "license_verified": row["license_verified"],
                     "vulnerable_lines": row["vulnerable_lines"],
                     "unmapped_vulnerable_lines": row["unmapped_vulnerable_lines"],
                     "categories": row["categories"], "upstream_repository": SMARTBUGS_REPOSITORY,
@@ -182,7 +229,17 @@ def build_dataset(source_root: str | Path, output_path: str | Path, *,
         "contracts_skipped": len(skipped),
         "split_contract_counts": dict(sorted(split_counts.items())),
         "vulnerability_category_counts": dict(sorted(category_counts.items())),
-        "node_label_counts": dict(sorted(node_counts.items())), "skipped": skipped,
+        "node_label_counts": dict(sorted(node_counts.items())),
+        "source_license_review": {
+            "status": "UNREVIEWED",
+            "license_verified": False,
+            "per_file_spdx_declaration_status_counts": dict(sorted(spdx_status_counts.items())),
+            "per_file_spdx_expression_counts": dict(sorted(spdx_expression_counts.items())),
+            "files_without_spdx_declaration": sorted(missing_spdx_paths),
+            "files_with_multiple_spdx_expressions": sorted(multiple_spdx_paths),
+            "note": "SPDX headers are recorded as source metadata only; they do not establish ownership, compatibility, or permission to redistribute. Human per-file review remains required.",
+        },
+        "skipped": skipped,
         "label_limitations": [
             "SmartBugs Curated is a collection of vulnerable contracts, not a balanced secure/vulnerable contract classification corpus.",
             "Positive labels map upstream vulnerable source lines to the narrowest Tree-sitter syntax nodes.",
