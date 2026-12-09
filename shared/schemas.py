@@ -132,12 +132,6 @@ class ZeekConnectionEvent(EventEnvelope):
     conn_state: str | None = None
 
 
-IngestionEvent = Annotated[
-    Union[PullRequestEvent, BuildScenarioEvent, ZeekConnectionEvent],
-    Field(discriminator="event_type"),
-]
-
-
 class CodeSliceAlert(EventEnvelope):
     source: LayerSource
     repository: str = Field(min_length=1)
@@ -207,6 +201,17 @@ class FlowDriftObservation(EventEnvelope):
                 "per_feature_alpha must equal family_alpha divided by feature count"
             )
         return self
+
+
+IngestionEvent = Annotated[
+    Union[
+        PullRequestEvent,
+        BuildScenarioEvent,
+        ZeekConnectionEvent,
+        FlowDriftObservation,
+    ],
+    Field(discriminator="event_type"),
+]
 
 
 class InvariantResult(StrictModel):
