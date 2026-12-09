@@ -88,14 +88,14 @@ A future bounded graph extraction would still need to check the exact release ar
 
 | Gate | Status |
 |---|---|
-| Pinned release and upstream commit identified | <badge color="success">Documented</badge> |
-| Release archive SHA-256 independently computed by Chain2Wire | <badge color="warning">Not done — archive not acquired</badge> |
-| Repository-authored dataset content licence identified | <badge color="success">CC BY 4.0, with stated exclusions</badge> |
-| Per-file third-party contract-source rights reviewed | <badge color="danger">Not reviewed</badge> |
-| CVE/artifact correspondence labels independently establish vulnerability truth | <badge color="danger">No</badge> |
+| Pinned release and upstream commit identified | Documented |
+| Release archive SHA-256 independently computed by Chain2Wire | Not done — archive not acquired |
+| Repository-authored dataset content licence identified | CC BY 4.0 for repository-authored dataset content only; third-party sources excluded |
+| Per-file third-party contract-source rights reviewed | Not reviewed |
+| CVE/artifact correspondence labels independently establish vulnerability truth | No |
 | Sufficient independent Reentrancy positive groups | <badge color="danger">No — one SWC-107 / Iuliano 1A1 case</badge> |
-| Leakage-safe, frozen graph split generated | <badge color="warning">Not generated</badge> |
-| Suitable as primary Reentrancy benchmark | <badge color="danger">Not admitted</badge> |
-| Suitable as supplementary exploratory source | <badge color="warning">Candidate only, after rights and label review</badge> |
+| Leakage-safe, frozen graph split generated | Not generated |
+| Suitable as primary Reentrancy benchmark | Not admitted |
+| Suitable as supplementary exploratory source | Candidate only, after rights and label review |
 
 Do not set `license_verified=true` or `labels_verified=true`, do not create an admitted graph dataset manifest, and do not invoke the manifest-gated GNN trainer for this release. The existing fail-closed training gate must remain in force.
