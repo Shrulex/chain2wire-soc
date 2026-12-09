@@ -303,3 +303,11 @@
 - Added SARIF rule `C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT` at level `note`, with `contextOnly=true` and `maliciousnessVerdict=false`.
 - Added tests for strict schema semantics, signal conversion, outbox topic delivery, drift-only incident rejection, explicit-provenance-only links, unchanged triage dispositions, and note-only SARIF output.
 - This integration does not turn CESNET-QUIC22 APP labels into attack labels or associate public traffic with a repository/build. The QUIC22 licence/cache gate remains in place; no traffic was downloaded or processed.
+
+## 2026-12-10 — SmartBugs per-file SPDX inventory
+
+- Extended the local SmartBugs Curated importer to extract SPDX license expression declarations from each source file before graph generation.
+- The per-sample graph JSONL now records source path, exact SHA-256, byte size, declared SPDX expressions, SPDX declaration count/status, and the explicit review fields `license_review_status=UNREVIEWED` and `license_verified=false`.
+- The sidecar manifest aggregates SPDX expression counts, declaration-status counts, paths with no SPDX declaration, and paths containing multiple distinct expressions. It explicitly says that SPDX headers do not establish ownership, compatibility or redistribution permission.
+- Added synthetic tests for absent, single, and multiple SPDX declarations plus an 11-file importer fixture containing missing and multiple declarations. The test asserts that no source is marked licence-verified automatically.
+- No SmartBugs contracts were downloaded or copied into the repository. The importer remains an offline reader for a user-staged clone and its labels remain weakly supervised source-line annotations.
