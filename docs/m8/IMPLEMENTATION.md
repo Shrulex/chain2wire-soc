@@ -40,3 +40,13 @@ All records, detector scores, network metadata, and verifier outcomes are synthe
 The \`PASS_EXPLOIT\` fixture demonstrates that the SOC policy honors an explicitly linked positive verifier record; it is **not** evidence that an exploit was executed or independently verified. Similarly, \`NO_EXPLOIT\`, timeout, and orphan outcomes are policy fixtures, not M4 runtime test outcomes.
 
 Passing M8 proves the typed API/orchestration, stored-decision, and SARIF integration behaves as expected on these synthetic cases. It does not prove detector accuracy, cross-layer causal truth outside the explicit IDs, sandbox isolation, or production readiness. M4's Docker and Foundry integration workflows remain separate and manual-only. The unauthenticated dashboard and SOC API must remain loopback-only.
+
+
+## 6. CI acceptance
+
+Main-branch GitHub Actions run #94 (source SHA 64fcfca11b82f48944ed44b740ca6d8a7e2b6ad3) completed successfully on 2026-12-09:
+- 168 passed, 8 optional dependency/integration tests skipped, 0 failures.
+- M8 scenario runner: 8/8 expected dispositions; 0 mismatches.
+- M8 SARIF artifacts uploaded successfully (14-day retention): [download from GitHub Actions run #94](https://github.com/Shrulex/chain2wire-soc/actions/runs/48310384436/artifacts/16287298249).
+- Both Compose configuration checks passed without starting services.
+- M6 deterministic ablations and Next.js dashboard production build passed.

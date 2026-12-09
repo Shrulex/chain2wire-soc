@@ -16,9 +16,10 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **M3 — Encrypted Flow & TTA:** metadata-only PCAP extraction, flow features, TCN/session-context GraphSAGE training path, KSWIN integration and guarded TTA merged. No approved traffic corpus or trained checkpoint exists.
 - **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier merged. Runtime integration workflows are manual-only and have not been executed.
 - **M5 — Provenance & Dialectical SOC:** SQLite evidence store, explicit cross-layer correlation, deterministic Investigator/Challenger/Judge policy, and SARIF export merged.
-- **M6 — Dashboard & Synthetic Ablations:** local Next.js dashboard, typed incident evidence views, and three reproducible CPU synthetic ablations merged. CI passed on main commit `aeea33310387aa75b087ec27251ed0ae629f6b11` (149 passed, 8 skipped in the PR validation run).
+- **M6 — Dashboard & Synthetic Ablations:** local Next.js dashboard, typed incident evidence views, and three reproducible CPU synthetic mechanism ablations merged. The fixed-seed runner remains part of main-branch CI.
 - **M7 — Research Evaluation:** generic manifest-gated evaluator, SmartBugs Curated weak-localization importer, dataset-agnostic graph-level HeteroGNN head, group-isolated contract loader, and manifest-gated trainer merged to `main` on 2026-12-09 (PR #12). CPU CI passed 167 tests with 8 optional tests skipped on the validated PR head. No primary public dataset has passed license and label review; no public model has been trained.
-- **Experimental status:** only M6 synthetic mechanism results exist. No public-dataset training, model benchmark, or end-to-end production detection result is claimed.
+- **M8 — End-to-End SOC Demo:** an eight-case synthetic metadata runner exercises the actual FastAPI record, correlation, triage, incident-detail, and SARIF routes with in-memory SQLite. Main CI run #94 passed 168 tests (8 optional tests skipped), all 8 demo scenarios, both Compose configuration checks, the M6 ablation runner, and the dashboard production build. This validates API/policy integration only; it does not execute detectors or the M4 sandbox.
+- **Experimental status:** M6 synthetic mechanism results and M8 synthetic policy-integration results only. No public-dataset training, real-model benchmark, M4 sandbox execution claim, or production detection result is claimed.
 
 ## Zero-purchase development strategy
 
@@ -80,6 +81,7 @@ See [M1 implementation notes](docs/m1/IMPLEMENTATION.md) and [local/cloud execut
 - `docs/phase0/RESEARCH_METHODOLOGY.md` — hypotheses, baselines, metrics, and ablations.
 - `docs/phase0/DECISIONS.md` — architecture decision records.
 - `docs/research/` — append-only research and experiment records.
+- `docs/m8/IMPLEMENTATION.md` — reproducible SOC demonstration and interpretation boundaries.
 
 ## M2 code graph work
 

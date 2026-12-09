@@ -43,3 +43,11 @@ M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTH
 - A post-merge PR #12 validation run found one stale test call after the benchmark prediction loader began requiring the exact dataset SHA-256. Updated both call sites; the failure was a test API mismatch, not a model failure.
 - Tightened the graph-level trainer so it now requires a separate reviewed manifest before importing PyTorch or starting training. The manifest must have explicit license and label approval, the same dataset ID, and the SHA-256 of the exact graph JSONL. Its own SHA-256 is recorded in checkpoint/training metadata.
 - Added CPU-only tests for valid manifest admission, unverified-label rejection, and dataset-hash mismatch. No public dataset is approved, so no training was run and no public result is claimed.
+
+
+## 2026-12-09 — Read-only smart-contract dataset candidate audit
+
+- Reviewed public metadata and pinned repository states for the 2026 DSN reentrancy benchmark, the Ca' Foscari handcrafted scenario repository, ReentrancyStudy-Data, and SCRUBD v6.
+- Found unresolved licensing constraints: no LICENSE file in the DSN companion repo; per-file GPL-3.0 headers inside the handcrafted dataset despite a root MIT license; and no SPDX header in the sampled ReentrancyStudy contract even though its repository root is Apache-2.0.
+- Found a material DSN benchmark count inconsistency: the published abstract and pinned folder counts are 432 + 143, while the README opening text says 436 + 154 and later 150.
+- No source corpus was downloaded or imported; no license/label manifest was marked approved, and no training run or performance claim follows from this audit.

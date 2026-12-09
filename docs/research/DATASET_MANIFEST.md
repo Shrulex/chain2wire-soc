@@ -79,3 +79,22 @@ Each admitted source must record:
 - limitations, class distribution, missing metadata, and exclusions.
 
 Never label QUIC or DoH as malicious merely because of protocol, destination port, encryption, or drift.
+
+
+## Additional M7 public-candidate audit (read-only; accessed 2026-12-09)
+
+No candidate below is admitted for training. This review inspected public repository metadata, README/license files, filename-level label conventions, and selected source headers only. No dataset archive or source corpus was downloaded.
+
+| Candidate | Pinned repository state | What was verified | Admission decision |
+|---|---|---|---|
+| Reentrancy Detection Tools in the Age of LLMs | ca-foscari-reentrancy-research-group/reentrancy-detection-llms, d7c9496121931cff7c55b2047d18fb048fefe2cb | Companion repo for a 2026 DSN paper. IEEE abstract reports 432 real-world contracts and 143 handcrafted scenarios. Its README instead says 436 unique contracts and 154 RSD in its opening section, later says 150, while the pinned tree contains 432 files under benchmarks/aggregated-benchmark/ and 143 under benchmarks/RSD/src/. No repository LICENSE file was found; README says source data are included where original licenses permit. | Strong manual-label research candidate, but **not approved**: resolve count/version contradictions and verify permissions for each source family before acquisition or training. |
+| Ca' Foscari Handcrafted Reentrancy Dataset | ca-foscari-reentrancy-research-group/handcrafted-dataset, 9225b59c7c11b9a6c9b7743a3e921048bb2eb129 | Root MIT license exists. The pinned tree contains 491 Solidity files: 223 filenames ending in _reeN.sol, 249 ending in _safeN.sol, and 19 without either suffix. Inspected positive and safe examples explicitly declare SPDX-License-Identifier: GPL-3.0; root MIT does not override those per-file source licenses. README describes a handcrafted scenario taxonomy and paper submitted to NDSS 2027. | Candidate for controlled scenario/stress evaluation, **not** a real-world primary corpus. Not approved until per-file license obligations and the 19 unmatched files are reviewed. |
+| ReentrancyStudy-Data | InPlusLab/ReentrancyStudy-Data, e3e089c4d119ac4de1398345c525f06dc4f2ef96 | Root repository has Apache-2.0. README defines true_positive=1 as manually verified true reentrancy, 0 as manually verified false reentrancy, and N/A as not successfully analysed by a tool. An inspected Solidity source sample has Etherscan verification metadata but no SPDX license header. | Potential primary candidate because label semantics are documented, but **not approved**: repository-level Apache-2.0 is not assumed to grant rights to every third-party contract; per-contract source licensing and sample provenance need review. |
+| SCRUBD v6 | sujeetc/SCRUBD, V6.0 (2026-03-05) | README describes function-level labels and reports 746 crowdsourced RE function records (227 vulnerable, 519 non-vulnerable) plus a 242-sample synthesized RE set (151 vulnerable, 91 non-vulnerable). The repository root has no LICENSE file in the inspected tree. | Useful function-level robustness candidate, but **not approved** until redistribution/training terms and label-adjudication scope are clarified. Do not treat blank/unknown function labels as safe. |
+
+### Audit conclusion
+
+- The best label-quality lead is the 2026 DSN manually verified benchmark, but its repository has no license grant and its README/file-tree counts conflict with the published abstract. Do not import it yet.
+- ReentrancyStudy-Data provides explicit manual-label semantics and a root Apache-2.0 license, but the sampled contract source has no SPDX declaration. The top-level license is not enough to approve third-party contract files.
+- The MIT-licensed handcrafted repository can be assessed as a separate stress suite, but inspected Solidity files declare GPL-3.0. Keep its files and derivatives out of this repository until source-license obligations are reviewed.
+- No candidate passed the full manifest gate. Keep license_verified=false and labels_verified=false until exact source artifacts and labels are individually audited.
