@@ -91,3 +91,11 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Impact:** Accidental data loss, Windows portability issues, and startup failure on CPU-only hardware.
 - **Mitigation:** Separate non-destructive stop from explicit volume deletion; configurable capture interface; CPU profile without GPU reservation.
 - **Status:** Phase 0 infrastructure design.
+
+## 2026-12-09 — Public label admission failure: CGT eThor
+
+- The CGT eThor/reentrancy/SWC-107 subset was initially identified as a candidate from its CSV counts.
+- CGT's own paper reports 166 problematic/incorrect classifications in this eThor weakness category.
+- The raw source labels are quarantined; do not use them as primary ground truth or train a model against them.
+- See \`docs/research/CGT_EVALUATION_PROTOCOL.md\` and \`docs/research/DECISION_RECORDS/ADR-012-dataset-label-admission.md\`.
+- This is a dataset-admission failure before training, not a model failure. No model results were generated.
