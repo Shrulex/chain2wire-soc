@@ -9,6 +9,7 @@ from typing import Iterable
 from shared.schemas import (
     CodeSliceAlert,
     EncryptedFlowAlert,
+    FlowDriftObservation,
     SandboxVerdict,
 )
 from services.soc.models import (
@@ -70,6 +71,9 @@ class ProvenanceCorrelator:
         code_alerts = [r for r in scenario_records if isinstance(r, CodeSliceAlert)]
         flow_alerts = [r for r in scenario_records if isinstance(r, EncryptedFlowAlert)]
         sandbox_verdicts = [r for r in scenario_records if isinstance(r, SandboxVerdict)]
+        drift_observations = [
+            r for r in scenario_records if isinstance(r, FlowDriftObservation)
+        ]
         linked_alerts = [*code_alerts, *flow_alerts]
         if not linked_alerts:
             raise ValueError("at least one code or encrypted-flow alert is required")
@@ -127,6 +131,9 @@ class ProvenanceCorrelator:
             code_alert_ids=sorted({get_alert_id(r) for r in code_alerts}),
             flow_alert_ids=sorted({get_alert_id(r) for r in flow_alerts}),
             sandbox_verdict_ids=sorted({r.verdict_id for r in sandbox_verdicts}),
+            drift_observation_ids=sorted({
+                r.event_id for r in drift_observations
+            }),
             edges=sorted(edges, key=lambda edge: edge.edge_id),
             evidence_refs=evidence_refs,
         )
