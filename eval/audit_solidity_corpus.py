@@ -692,6 +692,7 @@ def build_inventory(
         for reference in record["import_references"]:
             import_counts[reference["resolution_status"]] += 1
         split_samples[record["split"]] += 1
+        split_groups[record["split"]][str(record["label"])].add(record["group_id"])
 
     for record in auxiliary_sources:
         auxiliary_license_counts[record["spdx_license"] or "UNDECLARED_OR_AMBIGUOUS"] += 1
