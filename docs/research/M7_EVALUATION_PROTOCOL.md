@@ -100,6 +100,33 @@ DataZoo's constructor downloads automatically when cache files are missing. To p
 
 **Rights status:** CESNET DataZoo's current metadata points CESNET-QUIC22 to Zenodo record 7963302 and article DOI 10.1016/j.dib.2023.108888. The retrieved Zenodo page displays a Rights/License heading but no populated value; the article's open-access status and DataZoo software's BSD-3-Clause licence do not establish the dataset licence. Consequently the adapter records `dataset_license=null` and refuses to process a cache unless `--confirm-dataset-rights-review` is provided after independent rights review. This flag is an explicit operator acknowledgement, not a licence grant. The adapter is not run in CI because no licensed cache is staged.
 
+### SOC evidence integration
+
+A KSWIN signal can be converted into a versioned `FlowDriftObservation` with `services.wire_ml.soc_adapter.to_soc_drift_observation`. This record type is intentionally distinct from `EncryptedFlowAlert`: it contains the window ID, sample count, feature names, per-feature p-values, Bonferroni thresholds, dataset ID and explicit false-valued safety flags for payload use, attack labels and online model adaptation.
+
+The typed record is accepted by the ingestion event contract and is published to the `wire.drift` topic. It can also be stored through the SOC API at `POST /api/v1/records` with `record_type=flow_drift_observation`. The SOC persists it as a context record and exposes its ID in `CorrelatedIncident.drift_observation_ids`. A drift observation alone cannot create an incident: correlation still requires at least one code or encrypted-flow alert.
+
+Drift-to-alert edges are created only when an explicit provenance key or exact evidence reference matches. Scenario identity or timestamp proximity alone is not a causal link. Drift records never enter `linked_alert_ids` or the sandbox-verdict inventory. The Investigator/Challenger workflow displays a warning that distribution drift is not a maliciousness or benignness verdict; the Judge's escalation and dismissal predicates do not use drift fields. SARIF exports these records only as `note` results under `C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT`, with `contextOnly=true` and `maliciousnessVerdict=false`.
+
+Example conversion (only pass provenance fields when the association is explicitly established):
+
+```python
+from services.wire_ml.soc_adapter import to_soc_drift_observation
+
+record = to_soc_drift_observation(
+    signal,
+    scenario_id="scenario-bound-to-this-capture",
+    dataset_id="your-reviewed-flow-source",
+    evidence_refs=["artifact://capture/window-001"],
+    commit_sha="verified-commit-sha",  # omit when not verified
+)
+payload = record.model_dump(mode="json")
+# POST {"record_type": "flow_drift_observation", "payload": payload}
+# to the SOC /api/v1/records endpoint.
+```
+
+A public QUIC22 observation must not be assigned a repository/build provenance key merely to force a correlation. Since the public dataset is not tied to a Chain2Wire build, it remains observational unless an independently verified association exists.
+
 The full CESNET-QUIC22 archive is 21 GB compressed and approximately 89 GB expanded; do not download it to the laptop. The public record describes four weeks (31 October–27 November 2022), 153 million flows, 30-packet sequences and whole-flow statistics. See the [CESNET-QUIC22 record](https://zenodo.org/records/7963302), [DataZoo metadata](https://cesnet.github.io/cesnet-datazoo/dataset_metadata/), and [DataZoo dataset-size options](https://cesnet.github.io/cesnet-datazoo/).
 
 Run only in an already-provisioned free research environment after rights review and cache availability:
