@@ -58,11 +58,7 @@ class HeterogeneousCodeSliceScorer(nn.Module):
             )
             for edge_type in self.edge_types
         })
-        # Labels are defined on syntax nodes. Call candidates inherit the score
-        # of their corresponding call-expression syntax node in the API.
         self.sink_head = nn.Linear(self.hidden_dim, 1)
-        # Graph-level output supports contract/property classification datasets
-        # with audited contract labels (separate from syntax-node localization).
         self.graph_head = nn.Linear(self.hidden_dim, 1)
 
     def forward(self, data: Any) -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]:
@@ -73,6 +69,8 @@ class HeterogeneousCodeSliceScorer(nn.Module):
             raise ValueError(
                 "input HeteroData metadata does not match the model's typed graph schema"
             )
+        if "syntax" not in self.node_types:
+            raise ValueError("graph scoring requires a syntax node type")
 
         homogeneous = data.to_homogeneous()
         node_type_ids = homogeneous.node_type
@@ -86,7 +84,6 @@ class HeterogeneousCodeSliceScorer(nn.Module):
                     homogeneous.x[mask]
                 )
 
-        # to_homogeneous preserves node_type and edge_type IDs in metadata order.
         hidden = F.gelu(
             self.rgcn(
                 projected,
@@ -98,6 +95,10 @@ class HeterogeneousCodeSliceScorer(nn.Module):
         for index, node_type in enumerate(self.node_types):
             mask = node_type_ids == index
             hidden_by_type[node_type] = hidden[mask]
+
+        syntax_initial = hidden_by_type["syntax"]
+        if syntax_initial.size(0) == 0:
+            raise ValueError("graph scoring requires at least one syntax node")
 
         aggregated = {
             node_type: torch.zeros_like(hidden_by_type[node_type])
@@ -124,7 +125,7 @@ class HeterogeneousCodeSliceScorer(nn.Module):
             attention_weights[relation_key(edge_type)] = alpha
 
         syntax_hidden = F.gelu(
-            hidden_by_type["syntax"] + aggregated["syntax"]
+            syntax_initial + aggregated["syntax"]
         )
         syntax_logits = self.sink_head(syntax_hidden).squeeze(-1)
         graph_embedding = syntax_hidden.mean(dim=0, keepdim=True)
@@ -148,9 +149,6 @@ def build_scorer_from_checkpoint(
     missing, unexpected = model.load_state_dict(
         checkpoint["model_state_dict"], strict=False
     )
-    # Earlier node-localization checkpoints predate the graph head. They remain
-    # loadable for syntax scoring; the newly initialized graph head is not a
-    # trained contract classifier unless explicitly fine-tuned.
     allowed_missing = {"graph_head.weight", "graph_head.bias"}
     if set(missing) - allowed_missing or unexpected:
         raise ValueError(
