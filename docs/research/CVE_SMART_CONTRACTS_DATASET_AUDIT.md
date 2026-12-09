@@ -35,6 +35,16 @@ The pinned `metadata.json`, README, `data/index.csv`, and `cve.json` distinguish
 
 A validation `match` is **not** a finding that the code is exploitable or that the CVE claim is independently true. The upstream validation README defines it as evidence supporting the mapping between the CVE claim, source artifact, and, where supplied, deployment. A `non_match` rejects that indexed correspondence, not necessarily the CVE claim itself. The upstream README explicitly says the dataset does not independently verify the vulnerability claims. The eight refuted records are excluded from `cve.json`.
 
+The counts above overlap and must not be added together. A direct join of the pinned `data/index.csv` and `validation/validation.csv` by `cve_id` gives this cross-tab for the 542 contract rows:
+
+| Index refuted flag | Validation match | Validation non-match | Contract rows | Selected into `cve.json` |
+|---|---:|---:|---:|---:|
+| `refuted=f` | 491 | 43 | 534 | 491 |
+| `refuted=t` | 6 | 2 | 8 | 0 |
+| **Total** | **497** | **45** | **542** | **491** |
+
+The 26 library/project rows are in the 568-row index but are not part of the contract-only validation table. This explains why the 497 correspondence matches do not equal the 491 selected catalogue rows: six of the matches are explicitly refuted and excluded from `cve.json`; two refuted rows are also non-matches. The selected catalogue is exactly the 491 non-refuted contract matches with labels and reviewed function localizations.
+
 The selected catalogue therefore represents CVE-linked claims with matching artifacts and reviewed locations, not an independently executed set of exploit-confirmed vulnerable contracts and not an audited secure-negative cohort.
 
 ## Reentrancy suitability
