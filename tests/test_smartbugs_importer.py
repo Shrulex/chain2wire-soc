@@ -118,14 +118,14 @@ def test_spdx_extraction_reports_missing_single_and_multiple_expressions():
         "not_declared",
         0,
     )
-    assert _spdx_license_metadata("// SPDX-License-Identifier: MIT\\n") == (
+    assert _spdx_license_metadata("// SPDX-License-Identifier: MIT\n") == (
         ["MIT"],
         "single_expression",
         1,
     )
     expressions, status, count = _spdx_license_metadata(
-        "// SPDX-License-Identifier: MIT\\n"
-        "// SPDX-License-Identifier: GPL-3.0\\n"
+        "// SPDX-License-Identifier: MIT\n"
+        "// SPDX-License-Identifier: GPL-3.0\n"
     )
     assert expressions == ["GPL-3.0", "MIT"]
     assert status == "multiple_expressions_review_required"
@@ -149,9 +149,9 @@ contract Vault{index} {{
     for index in range(11):
         content = source_template.format(index=index)
         if index == 1:
-            content += "\\n// SPDX-License-Identifier: MIT\\n// SPDX-License-Identifier: GPL-3.0\\n"
+            content += "\n// SPDX-License-Identifier: MIT\n// SPDX-License-Identifier: GPL-3.0\n"
         elif index != 0:
-            content += "\\n// SPDX-License-Identifier: MIT\\n"
+            content += "\n// SPDX-License-Identifier: MIT\n"
         name = f"vault_{index}.sol"
         (source_dir / name).write_text(content, encoding="utf-8")
         metadata.append({
