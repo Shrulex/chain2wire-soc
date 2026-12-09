@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "replace-with-the-exact-dataset-id",
+  "lineage_groups": [
+    {
+      "lineage_id": "shared-origin-family-001",
+      "reason": "Describe the verified common upstream source or shared local dependency and why the samples must remain in one split.",
+      "source_files": [
+        "0_8/category/ContractA_ree1.sol",
+        "0_8/category/ContractA_safe1.sol"
+      ]
+    }
+  ]
+}
