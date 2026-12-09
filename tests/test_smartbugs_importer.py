@@ -53,3 +53,36 @@ def test_importer_rejects_path_traversal(tmp_path):
     }]), encoding="utf-8")
     with pytest.raises(ValueError, match="escapes"):
         build_dataset(root, tmp_path / "out.jsonl")
+
+def test_imported_jsonl_passes_existing_graph_training_loader(tmp_path):
+    pytest.importorskip("tree_sitter_language_pack")
+    from services.graph_ml.dataset import load_training_jsonl
+
+    root = tmp_path / "smartbugs"
+    source_dir = root / "dataset" / "reentrancy"
+    source_dir.mkdir(parents=True)
+    source = """pragma solidity ^0.8.0;
+contract Vault {
+    function withdraw() public {
+        (bool ok,) = msg.sender.call("");
+        require(ok);
+    }
+}
+"""
+    metadata = []
+    for index in range(11):
+        name = f"vault_{index}.sol"
+        (source_dir / name).write_text(
+            source.replace("contract Vault", f"contract Vault{index}"),
+            encoding="utf-8",
+        )
+        metadata.append({
+            "path": f"dataset/reentrancy/{name}",
+            "vulnerabilities": [{"lines": [4], "category": "reentrancy"}],
+        })
+    (root / "vulnerabilities.json").write_text(json.dumps(metadata), encoding="utf-8")
+    output = tmp_path / "graph.jsonl"
+    build_dataset(root, output, seed=42)
+    samples = load_training_jsonl(output)
+    assert len(samples) == 11
+    assert {sample.split for sample in samples} == {"train", "validation", "test"}
