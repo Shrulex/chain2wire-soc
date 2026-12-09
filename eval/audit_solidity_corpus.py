@@ -14,9 +14,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-VERSION_DIR_RE = re.compile(r"^\\d+(?:_\\d+)+$")
-LABEL_SUFFIX_RE = re.compile(r"_(ree|safe)\\d+\\.sol$", re.IGNORECASE)
-SPDX_RE = re.compile(r"SPDX-License-Identifier\\s*:\\s*([^\\r\\n*]+)", re.IGNORECASE)
+VERSION_DIR_RE = re.compile(r"^\d+(?:_\d+)+$")
+LABEL_SUFFIX_RE = re.compile(r"_(ree|safe)\d+\.sol$", re.IGNORECASE)
+SPDX_RE = re.compile(r"SPDX-License-Identifier\s*:\s*([^\r\n*]+)", re.IGNORECASE)
 SPLITS = ("train", "validation", "test")
 
 
@@ -140,7 +140,7 @@ def _assign_groups(records: list[dict[str, Any]]) -> dict[str, list[int]]:
     group_indices: dict[str, list[int]] = {}
     for indices in components.values():
         scenario_keys = sorted({records[index]["scenario_key"] for index in indices})
-        group_identity = "\\n".join(scenario_keys)
+        group_identity = "\n".join(scenario_keys)
         group_id = "scenario:" + hashlib.sha256(group_identity.encode("utf-8")).hexdigest()[:20]
         labels = {records[index]["label"] for index in indices}
         if len(labels) != 1:
@@ -191,7 +191,7 @@ def _group_split(
         ordered = sorted(
             group_ids,
             key=lambda group_id: hashlib.sha256(
-                f"{seed}\\0{label}\\0{group_id}".encode("utf-8")
+                f"{seed}\0{label}\0{group_id}".encode("utf-8")
             ).hexdigest(),
         )
         validation_count = max(
@@ -354,7 +354,7 @@ def write_inventory(
     destination.mkdir(parents=True, exist_ok=True)
     inventory_path = destination / "source_inventory.jsonl"
     inventory_bytes = "".join(
-        json.dumps(record, sort_keys=True, ensure_ascii=False) + "\\n"
+        json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n"
         for record in sorted(records, key=lambda item: item["sample_id"])
     ).encode("utf-8")
     inventory_path.write_bytes(inventory_bytes)
@@ -369,7 +369,7 @@ def write_inventory(
     }
     split_path = destination / "group_split_manifest.json"
     split_bytes = (
-        json.dumps(split_manifest, indent=2, sort_keys=True, ensure_ascii=False) + "\\n"
+        json.dumps(split_manifest, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     split_path.write_bytes(split_bytes)
 
@@ -378,7 +378,7 @@ def write_inventory(
     summary["group_split_manifest_sha256"] = hashlib.sha256(split_bytes).hexdigest()
     summary_path = destination / "audit_summary.json"
     summary_bytes = (
-        json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\\n"
+        json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     summary_path.write_bytes(summary_bytes)
     return {
