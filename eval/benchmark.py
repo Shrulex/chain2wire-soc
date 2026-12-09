@@ -51,6 +51,21 @@ def load_dataset_manifest(path: str | Path) -> tuple[dict[str, Any], str]:
     return manifest, hashlib.sha256(raw).hexdigest()
 
 
+def validate_training_dataset_manifest(
+    manifest_path: str | Path,
+    dataset_path: str | Path,
+    dataset_id: str,
+) -> tuple[dict[str, Any], str]:
+    """Require a reviewed manifest bound to the exact graph JSONL before training."""
+    manifest, manifest_sha256 = load_dataset_manifest(manifest_path)
+    if manifest["dataset_id"] != dataset_id:
+        raise ValueError("training dataset_id does not match the reviewed manifest")
+    actual_dataset_sha256 = sha256_file(dataset_path)
+    if manifest["dataset_sha256"] != actual_dataset_sha256:
+        raise ValueError("training dataset SHA-256 does not match the reviewed manifest")
+    return manifest, manifest_sha256
+
+
 def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> list[dict[str, Any]]:
     rows, seen = [], set()
     group_splits = defaultdict(set)
