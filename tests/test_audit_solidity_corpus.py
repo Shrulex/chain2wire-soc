@@ -164,7 +164,11 @@ def test_inventory_resolves_local_imports_and_records_auxiliary_license(tmp_path
     )
 
     records, summary, _ = build_inventory(root, dataset_id="fixture-imports")
-    sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
 
     assert sample["import_specifiers"] == [
         "@openzeppelin/contracts/access/Ownable.sol",
@@ -203,7 +207,11 @@ def test_import_scanner_ignores_comment_only_imports(tmp_path):
         handle.write('/* import "./AlsoNotARealImport.sol"; */\n')
 
     records, _, _ = build_inventory(root, dataset_id="fixture-comment-imports")
-    sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
     assert sample["import_specifiers"] == []
 
 
@@ -215,7 +223,11 @@ def test_inventory_marks_missing_relative_imports_without_fetching(tmp_path):
         handle.write('import "./Missing.sol";\n')
 
     records, summary, _ = build_inventory(root, dataset_id="fixture-missing-import")
-    sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
     reference = sample["import_references"][0]
     assert reference["resolution_status"] == "MISSING_RELATIVE_IMPORT"
     assert reference["resolved_source_file"] is None
@@ -234,7 +246,11 @@ def test_multiple_spdx_declarations_are_flagged_for_manual_review(tmp_path):
     )
 
     records, summary, _ = build_inventory(root, dataset_id="fixture-multiple-spdx")
-    sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
     assert sample["spdx_license"] is None
     assert sample["license_declaration_status"] == "MULTIPLE_DISTINCT_DECLARATIONS_REVIEW_REQUIRED"
     assert summary["license_declaration_status_counts"]["MULTIPLE_DISTINCT_DECLARATIONS_REVIEW_REQUIRED"] == 1
@@ -266,7 +282,11 @@ def test_relative_import_path_escape_is_blocked(tmp_path):
         handle.write('import "../../../outside.sol";\n')
 
     records, summary, _ = build_inventory(root, dataset_id="fixture-import-path-escape")
-    sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
     reference = sample["import_references"][0]
     assert reference["resolution_status"] == "BLOCKED_OUTSIDE_COMPILER_ROOT"
     assert reference["resolved_source_file"] is None
