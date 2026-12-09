@@ -50,6 +50,8 @@ The graph-level loader now requires:
 
 The model also fails with a clear error rather than producing a NaN graph embedding when an empty syntax graph is passed directly. These are input-integrity checks, not evidence that labels are correct or that the dataset has been admitted.
 
+**DIVE is a candidate, not an admitted corpus.** A paper-level audit found an openly licensed (CC BY 4.0) Solidity contract dataset with source artifacts and eight DASP labels. Its labels remain tool-voted/post-processed, and the paper reports substantial duplicate opcode families, so no training is approved until the exact record files/checksums, source-license metadata, label semantics, and group-disjoint split are reviewed. See [DIVE dataset audit](DIVE_DATASET_AUDIT.md).
+
 **No primary corpus is admitted yet.** The initially inspected CGT eThor/reentrancy/SWC-107 subset had 702 source assessment rows and 596 normalized source groups (172 positive/424 negative) in its CSV. However, CGT's own paper reports 166 problematic/incorrect eThor classifications for the relevant weakness category. The subset is quarantined for label-noise analysis and must not be trained or evaluated as primary ground truth without a complete, versioned correction. See [CGT eThor label audit](CGT_EVALUATION_PROTOCOL.md).
 
 A separate ReentrancyStudy-Data repository is a candidate, but its exact label semantics, negative-class meaning, source mapping, per-contract license, and feasible small-sample acquisition path are not yet approved. Do not use its name or advertised row counts as validation of labels.
