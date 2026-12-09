@@ -17,10 +17,6 @@ from typing import Any
 VERSION_DIR_RE = re.compile(r"^\d+(?:_\d+)+$")
 LABEL_SUFFIX_RE = re.compile(r"_(ree|safe)\d+\.sol$", re.IGNORECASE)
 SPDX_RE = re.compile(r"SPDX-License-Identifier\s*:\s*([^\r\n*]+)", re.IGNORECASE)
-IMPORT_RE = re.compile(
-    r"""\bimport\s+(?:[^;]*?\s+from\s+)?["']([^"']+)["']\s*;""",
-    re.DOTALL,
-)
 SPLITS = ("train", "validation", "test")
 
 
@@ -92,6 +88,53 @@ def _strip_solidity_comments(source: str) -> str:
     return "".join(output)
 
 
+def _extract_import_specifiers(source: str) -> list[str]:
+    """Find import statements while skipping comments and unrelated string literals."""
+    cleaned = _strip_solidity_comments(source)
+    specifiers: set[str] = set()
+    index = 0
+    while index < len(cleaned):
+        char = cleaned[index]
+        if char in {"'", '"'}:
+            quote = char
+            index += 1
+            while index < len(cleaned):
+                if cleaned[index] == "\\":
+                    index += 2
+                    continue
+                if cleaned[index] == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+
+        token = "import"
+        before_is_identifier = (
+            index > 0 and (cleaned[index - 1].isalnum() or cleaned[index - 1] in "_$")
+        )
+        after_index = index + len(token)
+        after_is_identifier = (
+            after_index < len(cleaned)
+            and (cleaned[after_index].isalnum() or cleaned[after_index] in "_$")
+        )
+        if (
+            cleaned.startswith(token, index)
+            and not before_is_identifier
+            and not after_is_identifier
+        ):
+            statement_end = cleaned.find(";", after_index)
+            if statement_end < 0:
+                break
+            statement = cleaned[after_index:statement_end]
+            path_match = re.search(r"""["']([^"']+)["']""", statement)
+            if path_match:
+                specifiers.add(path_match.group(1).strip())
+            index = statement_end + 1
+            continue
+        index += 1
+    return sorted(specifiers)
+
+
 def _read_source(path: Path) -> tuple[str, str, list[str], int, list[str]]:
     raw = path.read_bytes()
     try:
@@ -100,8 +143,7 @@ def _read_source(path: Path) -> tuple[str, str, list[str], int, list[str]]:
         raise ValueError(f"Solidity source is not valid UTF-8: {path}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     declarations = sorted({match.strip() for match in SPDX_RE.findall(text) if match.strip()})
-    importable_text = _strip_solidity_comments(text)
-    import_specifiers = sorted({match.strip() for match in IMPORT_RE.findall(importable_text)})
+    import_specifiers = _extract_import_specifiers(text)
     return text, digest, declarations, len(raw), import_specifiers
 
 
@@ -263,7 +305,7 @@ def _discover_sources(
                 "license_declaration_status": _license_declaration_status(spdx_declarations),
                 "license_review_status": "REVIEW_REQUIRED",
                 "label_review_status": "UNVERIFIED",
-                "import_scan_method": "comment_aware_lexical_regex",
+                "import_scan_method": "comment_aware_lexical_scanner",
                 "import_specifiers": import_specifiers,
                 "import_references": import_references,
             })
@@ -511,7 +553,7 @@ def build_inventory(
         },
         "warnings": [
             "SPDX declarations are recorded, not legally approved; review every sample and auxiliary source plus imported dependency before reuse.",
-            "Import scanning is comment-aware lexical analysis, not a full Solidity compiler or AST resolution; external/base-path imports are never fetched.",
+            "Import scanning is comment-aware lexical analysis, not a full Solidity compiler or AST resolution; external/base-path imports are never fetched and shared local dependencies are not automatically merged into split groups.",
             "Unlabelled Solidity files are recorded as auxiliary sources and are never assigned synthetic binary labels.",
             "Binary labels are inferred from filename suffixes and remain unverified until independently audited.",
             "Compiler-version variants are grouped and must never cross train/validation/test splits.",
