@@ -93,3 +93,108 @@ def validate_group_splits(samples: list[CodeTrainingSample]) -> None:
     for required_split in ("train", "validation", "test"):
         if not groups_by_split[required_split]:
             raise ValueError(f"dataset requires a non-empty {required_split} split")
+
+
+
+@dataclass(slots=True)
+class ContractTrainingSample:
+    """One graph-level contract/property assessment."""
+
+    sample_id: str
+    group_id: str
+    split: str
+    graph: CodeGraph
+    label: int
+    dataset_id: str
+
+
+def parse_contract_training_record(
+    raw: dict[str, Any], line_number: int
+) -> ContractTrainingSample:
+    required = {"sample_id", "group_id", "split", "graph", "graph_label", "dataset_id"}
+    missing = required - set(raw)
+    if missing:
+        raise ValueError(
+            f"contract dataset line {line_number} is missing fields: {sorted(missing)}"
+        )
+
+    sample_id = str(raw["sample_id"]).strip()
+    group_id = str(raw["group_id"]).strip()
+    dataset_id = str(raw["dataset_id"]).strip()
+    split = str(raw["split"])
+    label = raw["graph_label"]
+    if not sample_id or not group_id or not dataset_id:
+        raise ValueError(
+            f"contract dataset line {line_number}: sample_id, group_id and dataset_id are required"
+        )
+    if split not in {"train", "validation", "test"}:
+        raise ValueError(
+            f"contract dataset line {line_number}: split must be train/validation/test"
+        )
+    if type(label) is not int or label not in (0, 1):
+        raise ValueError(
+            f"contract dataset line {line_number}: graph_label must be integer 0 or 1"
+        )
+    graph = CodeGraph.from_dict(raw["graph"])
+    return ContractTrainingSample(
+        sample_id=sample_id,
+        group_id=group_id,
+        split=split,
+        graph=graph,
+        label=label,
+        dataset_id=dataset_id,
+    )
+
+
+def load_contract_training_jsonl(path: str | Path) -> list[ContractTrainingSample]:
+    """Load graph-level labels and enforce sample uniqueness and group isolation."""
+    samples: list[ContractTrainingSample] = []
+    seen_sample_ids: set[str] = set()
+    dataset_ids: set[str] = set()
+    with Path(path).open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                raw = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"invalid JSON on contract dataset line {line_number}: {exc.msg}"
+                ) from exc
+            if not isinstance(raw, dict):
+                raise ValueError(
+                    f"contract dataset line {line_number} must be a JSON object"
+                )
+            sample = parse_contract_training_record(raw, line_number)
+            if sample.sample_id in seen_sample_ids:
+                raise ValueError(f"duplicate contract sample_id: {sample.sample_id}")
+            seen_sample_ids.add(sample.sample_id)
+            dataset_ids.add(sample.dataset_id)
+            samples.append(sample)
+
+    if not samples:
+        raise ValueError("contract training dataset contains no samples")
+    if len(dataset_ids) != 1:
+        raise ValueError("one contract training file must contain exactly one dataset_id")
+    groups_by_split: dict[str, set[str]] = {
+        "train": set(), "validation": set(), "test": set()
+    }
+    labels_by_split: dict[str, set[int]] = {
+        "train": set(), "validation": set(), "test": set()
+    }
+    for sample in samples:
+        groups_by_split[sample.split].add(sample.group_id)
+        labels_by_split[sample.split].add(sample.label)
+
+    for left, right in (("train", "validation"), ("train", "test"), ("validation", "test")):
+        overlap = groups_by_split[left] & groups_by_split[right]
+        if overlap:
+            raise ValueError(
+                f"group leakage between {left} and {right}: {sorted(overlap)[:5]}"
+            )
+    for split in ("train", "validation", "test"):
+        if not groups_by_split[split]:
+            raise ValueError(f"contract dataset requires a non-empty {split} split")
+        if labels_by_split[split] != {0, 1}:
+            raise ValueError(f"contract dataset {split} split must contain both classes")
+    return samples
