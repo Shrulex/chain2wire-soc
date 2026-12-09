@@ -263,3 +263,12 @@
 - Auxiliary sources get their own JSONL inventory and are never assigned binary labels or included as split samples. Shared local dependencies are exposed for later leakage-group review but are not automatically merged into split groups.
 - Added synthetic regressions for local resolution, external imports, missing imports, comment/string lookalikes, multiple SPDX declarations, and auxiliary inventory output.
 - Dataset admission remains blocked: source licences and labels remain unverified, no graph records were generated, and no model was trained.
+
+## 2026-12-09 — Reviewed lineage-aware leakage groups
+
+- Added an optional schema-versioned lineage manifest to the Solidity corpus inventory so investigators can keep separately named samples with shared source ancestry or shared local dependencies in one train/validation/test group.
+- The manifest is bound to the exact dataset ID, validates source paths against the labelled sample inventory, rejects duplicate IDs/paths and malformed entries, and is SHA-256 recorded in both the audit summary and split manifest.
+- Updated the union-find grouping to apply reviewed lineage edges transitively after the existing same-scenario compiler-variant and exact-source-hash groups. The contradictory-label guard remains on each base path/hash component and cannot be overridden by a lineage map.
+- Updated the splitter to handle mixed-label groups. It first reserves the required number of independent groups for both labels in each split, then balances per-class sample and group counts deterministically. It never splits a lineage group.
+- Added a reusable lineage-manifest schema note and JSON template plus synthetic tests for mixed-label grouping, deterministic assignment, unknown paths, dataset-ID mismatch and hash-bound outputs.
+- No source corpus was downloaded and no labels or licences were approved. The feature only prepares safe group boundaries for a future reviewed dataset.
