@@ -30,6 +30,7 @@ def _predict(
     *,
     model_id: str,
     source_commit: str,
+    dataset_sha256: str,
 ) -> list[dict[str, Any]]:
     predictions: list[dict[str, Any]] = []
     model.eval()
@@ -48,6 +49,7 @@ def _predict(
                 "score": probability,
                 "model_id": model_id,
                 "source_commit": source_commit,
+                "dataset_sha256": dataset_sha256,
             })
     return predictions
 
@@ -142,6 +144,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         validation_predictions = _predict(
             partitions["validation"], model, device, torch,
             model_id=model_id, source_commit=args.source_commit,
+            dataset_sha256=dataset_sha256,
         )
         validation_ap = _average_precision(validation_predictions)
         record = {
@@ -187,6 +190,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         predictions.extend(_predict(
             partitions[split], model, device, torch,
             model_id=model_id, source_commit=args.source_commit,
+            dataset_sha256=dataset_sha256,
         ))
 
     predictions_path = output_path.with_suffix(".predictions.jsonl")
