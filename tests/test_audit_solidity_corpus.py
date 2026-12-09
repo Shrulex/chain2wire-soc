@@ -192,6 +192,12 @@ def test_import_scanner_ignores_comment_only_imports(tmp_path):
     root = tmp_path / "dataset"
     _make_fixture(root)
     source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
+    source = source_path.read_text(encoding="utf-8")
+    source = source.replace(
+        "contract Fixture {}",
+        """contract Fixture { string constant note = "text import './StringOnly.sol';"; }""",
+    )
+    source_path.write_text(source, encoding="utf-8")
     with source_path.open("a", encoding="utf-8") as handle:
         handle.write('// import "./NotARealImport.sol";\n')
         handle.write('/* import "./AlsoNotARealImport.sol"; */\n')
