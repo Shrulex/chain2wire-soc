@@ -8,6 +8,7 @@ from eval.run_cesnet_quic22_drift import (
     derive_quic_flow_features,
     evaluate_quic_batches,
     require_cached_quic22_xs,
+    run_cached_experiment,
     run_dataset_experiment,
 )
 from services.wire_ml.drift import EncryptedFlowDriftMonitor
@@ -89,6 +90,7 @@ class _FakeClosableDataset:
 class _FakeDataset:
     def __init__(self):
         self.metadata = _FakeMetadata()
+        self.available_classes = ["google-www", "youtube", "default-background"]
         self.train_dataset = None
         self.closed_train_datasets = []
         self.time_periods = {
@@ -297,7 +299,8 @@ def test_dataset_experiment_uses_weekly_sequential_configs_and_never_persists_id
     result = run_dataset_experiment(
         dataset,
         config_factory=_FakeDatasetConfig,
-        all_known_apps="ALL_KNOWN",
+        fixed_apps_selection="FIXED",
+        fixed_known_apps=dataset.available_classes,
         sequential_order="SEQUENTIAL",
         weeks=("W-2022-44", "W-2022-45"),
         max_flows_per_week=2,
@@ -321,6 +324,9 @@ def test_dataset_experiment_uses_weekly_sequential_configs_and_never_persists_id
     assert all(item.cleanup_calls == 1 for item in dataset.closed_train_datasets)
     for config in dataset.configs:
         assert config.kwargs["train_dataloader_order"] == "SEQUENTIAL"
+        assert config.kwargs["apps_selection"] == "FIXED"
+        assert config.kwargs["apps_selection_fixed_known"] == dataset.available_classes
+        assert config.kwargs["apps_selection_fixed_unknown"] == []
         assert config.kwargs["return_other_fields"] is True
         assert config.kwargs["return_tensors"] is False
         assert config.kwargs["train_size"] == 2
@@ -339,7 +345,8 @@ def test_dataset_experiment_rejects_unknown_and_out_of_order_periods():
         run_dataset_experiment(
             dataset,
             config_factory=_FakeDatasetConfig,
-            all_known_apps="ALL_KNOWN",
+            fixed_apps_selection="FIXED",
+            fixed_known_apps=dataset.available_classes,
             sequential_order="SEQUENTIAL",
             weeks=("W-2022-44", "unknown-week"),
             max_flows_per_week=10,
@@ -390,5 +397,18 @@ def test_quic_flow_feature_mapping_rejects_impossible_or_negative_counters():
             [300.0, 100.0, 2.0, 1.0, 0.3, 4.0, 2.0, 0.03],
             ppi_feature_names=PPI_NAMES,
             flowstat_feature_names=FLOW_NAMES,
+        )
+
+def test_cached_quic22_reader_requires_rights_review_before_cache_access(tmp_path):
+    with pytest.raises(PermissionError, match="Rights/License"):
+        run_cached_experiment(tmp_path)
+
+    # Once the reviewer gate is acknowledged, a missing cache still fails
+    # closed before the optional DataZoo package is imported or any download
+    # code can run.
+    with pytest.raises(FileNotFoundError, match="No download was attempted"):
+        run_cached_experiment(
+            tmp_path,
+            confirm_dataset_rights_review=True,
         )
 
