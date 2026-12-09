@@ -174,3 +174,33 @@ def test_publisher_failure_keeps_event_pending_for_retry(tmp_path):
     assert response.status_code == 202
     assert response.json()["delivery_status"] == "pending"
     assert outbox.json()["pending"] == 1
+
+def test_flow_drift_context_is_published_to_non_alert_wire_topic(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "events.sqlite3", publisher=publisher)
+    event = {
+        "event_type": "flow_drift_observation",
+        "event_id": "evt-drift-context-001",
+        "scenario_id": "quic-observation-001",
+        "window_id": "quic-week-44-window-001",
+        "sample_count": 150,
+        "feature_names": ["mean_packet_bytes", "p95_iat_ms"],
+        "drift_features": ["mean_packet_bytes"],
+        "feature_p_values": {
+            "mean_packet_bytes": 0.001,
+            "p95_iat_ms": 0.5,
+        },
+        "family_alpha": 0.01,
+        "per_feature_alpha": 0.005,
+        "dataset_id": "CESNET-QUIC22",
+    }
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=event)
+
+    assert response.status_code == 202
+    assert response.json()["event_type"] == "flow_drift_observation"
+    assert len(publisher.messages) == 1
+    assert publisher.messages[0][0] == "wire.drift"
+    assert publisher.messages[0][1] == "evt-drift-context-001"
+
