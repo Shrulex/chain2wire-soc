@@ -49,5 +49,5 @@ M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTH
 
 - Reviewed public metadata and pinned repository states for the 2026 DSN reentrancy benchmark, the Ca' Foscari handcrafted scenario repository, ReentrancyStudy-Data, and SCRUBD v6.
 - Found unresolved licensing constraints: no LICENSE file in the DSN companion repo; per-file GPL-3.0 headers inside the handcrafted dataset despite a root MIT license; and no SPDX header in the sampled ReentrancyStudy contract even though its repository root is Apache-2.0.
-- Found a material DSN benchmark count inconsistency: the published abstract and pinned folder counts are 432 + 143, while the README opening text says 436 + 154 and later 150.
+- Corrected the earlier README-count interpretation after checking the final IEEE DSN 2026 publication: it reports 432 real-world contracts and 143 RSD examples, matching the pinned source-tree counts. The README's older 436/154/150 figures are stale documentation, not evidence of missing source files.
 - No source corpus was downloaded or imported; no license/label manifest was marked approved, and no training run or performance claim follows from this audit.
