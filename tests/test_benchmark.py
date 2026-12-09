@@ -25,10 +25,18 @@ def _manifest(path):
 def _rows():
     result = []
     partitions = {
-        "train": [("tr-1", 0, 0.1), ("tr-2", 1, 0.9)],
-        "validation": [("va-1", 0, 0.2), ("va-2", 1, 0.8)],
-        "test": [("te-1", 0, 0.1), ("te-2", 1, 0.9),
-                 ("te-3", 0, 0.3), ("te-4", 1, 0.7)],
+        "train": [
+            ("tr-1", 0, 0.1), ("tr-2", 1, 0.9),
+            ("tr-3", 0, 0.2), ("tr-4", 1, 0.8),
+        ],
+        "validation": [
+            ("va-1", 0, 0.2), ("va-2", 1, 0.8),
+            ("va-3", 0, 0.4), ("va-4", 1, 0.9),
+        ],
+        "test": [
+            ("te-1", 0, 0.1), ("te-2", 1, 0.9),
+            ("te-3", 0, 0.3), ("te-4", 1, 0.7),
+        ],
     }
     for split, groups in partitions.items():
         for group, label, score in groups:
@@ -36,6 +44,7 @@ def _rows():
                 "sample_id": f"{split}-{group}", "group_id": group,
                 "dataset_id": "fixture-v1", "dataset_sha256": hashlib.sha256(b"fixture dataset").hexdigest(), "split": split,
                 "label": label, "score": score, "model_id": "fixture-model",
+                "source_commit": "a" * 40,
             })
     return result
 
@@ -62,7 +71,7 @@ def test_threshold_uses_validation_scores_and_target_recall():
 def test_loader_rejects_group_leakage(tmp_path):
     data = _rows()
     data[0]["group_id"] = "shared"
-    data[2]["group_id"] = "shared"
+    data[4]["group_id"] = "shared"
     path = tmp_path / "predictions.jsonl"
     _write_rows(path, data)
     with pytest.raises(ValueError, match="group leakage"):
@@ -113,6 +122,13 @@ def test_benchmark_records_held_out_test_and_group_bootstrap(tmp_path):
     assert result["held_out_test"]["group_bootstrap"]["valid_iterations"] == 50
     assert result["split_integrity"]["test_used_for_model_or_threshold_selection"] is False
     assert result["input"]["groups_by_split"]["test"] == 4
+    assert result["input"]["prediction_source_commit"] == "a" * 40
+    assert result["input"]["independent_groups_by_split_and_label"] == {
+        "train": {"0": 2, "1": 2},
+        "validation": {"0": 2, "1": 2},
+        "test": {"0": 2, "1": 2},
+    }
+    assert result["split_integrity"]["minimum_independent_groups_per_class_per_split"] == 2
 
 
 def test_group_bootstrap_is_reproducible():
@@ -173,3 +189,56 @@ def test_training_admission_rejects_dataset_hash_mismatch(tmp_path):
     _manifest(manifest)
     with pytest.raises(ValueError, match="SHA-256"):
         validate_training_dataset_manifest(manifest, dataset, "fixture-v1")
+
+def test_loader_rejects_class_with_only_one_independent_group_per_split(tmp_path):
+    data = _rows()
+    # Keep the two positive training samples in the same leakage group.
+    data[3]["group_id"] = data[1]["group_id"]
+    path = tmp_path / "one-positive-group.jsonl"
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="at least two independent groups"):
+        load_predictions(
+            path,
+            "fixture-v1",
+            hashlib.sha256(b"fixture dataset").hexdigest(),
+        )
+
+
+def test_benchmark_rejects_prediction_source_commit_mismatch(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    predictions = tmp_path / "predictions.jsonl"
+    _manifest(manifest)
+    _write_rows(predictions, _rows())
+
+    with pytest.raises(ValueError, match="source_commit does not match"):
+        run_benchmark(
+            predictions,
+            manifest,
+            source_commit="b" * 40,
+            target_recall=1.0,
+            bootstrap_iterations=20,
+        )
+
+
+def test_loader_rejects_missing_or_malformed_source_commit(tmp_path):
+    data = _rows()
+    data[0].pop("source_commit")
+    path = tmp_path / "missing-source-commit.jsonl"
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="source_commit"):
+        load_predictions(
+            path,
+            "fixture-v1",
+            hashlib.sha256(b"fixture dataset").hexdigest(),
+        )
+
+    data = _rows()
+    data[0]["source_commit"] = "not-a-git-sha"
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="source_commit"):
+        load_predictions(
+            path,
+            "fixture-v1",
+            hashlib.sha256(b"fixture dataset").hexdigest(),
+        )
+

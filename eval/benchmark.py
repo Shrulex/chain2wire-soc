@@ -71,6 +71,10 @@ def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> 
     group_splits = defaultdict(set)
     split_counts = {name: 0 for name in SPLITS}
     split_labels = {name: set() for name in SPLITS}
+    split_group_labels = {
+        name: {label: set() for label in (0, 1)}
+        for name in SPLITS
+    }
     with Path(path).open("r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, start=1):
             if not line.strip():
@@ -98,6 +102,13 @@ def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> 
             label = row.get("label")
             if type(label) is not int or label not in (0, 1):
                 raise ValueError(f"predictions line {line_number}: label must be integer 0 or 1")
+            row_source_commit = _require_text(
+                row.get("source_commit"), "source_commit"
+            )
+            if not GIT_SHA_RE.fullmatch(row_source_commit):
+                raise ValueError(
+                    f"predictions line {line_number}: source_commit must be a 7-40 character Git SHA"
+                )
             score = row.get("score")
             if isinstance(score, bool) or not isinstance(score, (int, float)):
                 raise ValueError(f"predictions line {line_number}: score must be numeric")
@@ -108,9 +119,11 @@ def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> 
             group_splits[group_id].add(split)
             split_counts[split] += 1
             split_labels[split].add(label)
+            split_group_labels[split][label].add(group_id)
             rows.append({"sample_id": sample_id, "group_id": group_id, "dataset_id": row_dataset,
                          "split": split, "label": label, "score": score, "model_id": model_id,
-                "dataset_sha256": row_dataset_sha,
+                         "source_commit": row_source_commit.lower(),
+                         "dataset_sha256": row_dataset_sha,
                          "family": row.get("family"), "timestamp": row.get("timestamp")})
     if not rows:
         raise ValueError("predictions file contains no rows")
@@ -123,6 +136,16 @@ def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> 
             raise ValueError(f"predictions require a non-empty {split} split")
         if split_labels[split] != {0, 1}:
             raise ValueError(f"{split} split must contain both binary classes")
+        unsupported = {
+            label: len(group_ids)
+            for label, group_ids in split_group_labels[split].items()
+            if len(group_ids) < 2
+        }
+        if unsupported:
+            raise ValueError(
+                f"{split} split must represent each class in at least two independent groups; "
+                f"group counts={unsupported}"
+            )
     return rows
 
 
@@ -253,9 +276,24 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
     rows = load_predictions(
         predictions_path, manifest["dataset_id"], manifest["dataset_sha256"]
     )
+    prediction_commits = {row["source_commit"] for row in rows}
+    if prediction_commits != {source_commit.lower()}:
+        raise ValueError(
+            "prediction source_commit does not match the requested benchmark source_commit"
+        )
     by_split = {name: [row for row in rows if row["split"] == name] for name in SPLITS}
     threshold = select_threshold([row["label"] for row in by_split["validation"]],
                                  [row["score"] for row in by_split["validation"]], target_recall)
+    group_support = {
+        split: {
+            str(label): len({
+                row["group_id"] for row in by_split[split]
+                if row["label"] == label
+            })
+            for label in (0, 1)
+        }
+        for split in SPLITS
+    }
     test_rows = by_split["test"]
     test_metrics = compute_metrics([row["label"] for row in test_rows],
                                    [row["score"] for row in test_rows], threshold["threshold"])
@@ -266,7 +304,7 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
     config = {"target_recall": target_recall, "bootstrap_iterations": bootstrap_iterations,
               "seed": seed, "threshold_selection_split": "validation",
               "test_split_used_for_threshold_selection": False, "bootstrap_unit": "group_id"}
-    return {"benchmark_version": "m7-group-bootstrap-0.1.0",
+    return {"benchmark_version": "m7-group-bootstrap-0.2.0",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source_commit": source_commit.lower(), "model_id": model_ids[0],
             "dataset": {"dataset_id": manifest["dataset_id"], "release": manifest["release"],
@@ -277,8 +315,10 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
                         "manifest_sha256": manifest_hash, "feature_version": manifest["feature_version"],
                         "label_policy": manifest["label_policy"]},
             "input": {"predictions_sha256": sha256_file(predictions_path),
+                      "prediction_source_commit": source_commit.lower(),
                       "samples_by_split": {name: len(by_split[name]) for name in SPLITS},
-                      "groups_by_split": {name: len({row["group_id"] for row in by_split[name]}) for name in SPLITS}},
+                      "groups_by_split": {name: len({row["group_id"] for row in by_split[name]}) for name in SPLITS},
+                      "independent_groups_by_split_and_label": group_support},
             "configuration": config,
             "configuration_sha256": hashlib.sha256(json.dumps(config, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
             "runtime": {"python": platform.python_version(), "platform": platform.platform()},
@@ -286,6 +326,8 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
             "held_out_test": {"metrics": test_metrics, "group_bootstrap": bootstrap,
                               "interpretation": "Test metrics use a threshold selected on validation; they are dataset- and split-specific, not production performance."},
             "split_integrity": {"group_disjoint": True, "train_validation_test_all_present": True,
+                                "minimum_independent_groups_per_class_per_split": 2,
+                                "independent_groups_by_split_and_label": group_support,
                                 "test_used_for_model_or_threshold_selection": False}}
 
 
