@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from eval.benchmark import validate_training_dataset_manifest
 from services.graph_ml.dataset import ContractTrainingSample, load_contract_training_jsonl
 from services.graph_ml.pyg_adapter import FEATURE_DIM, to_pyg_heterodata
 
@@ -67,6 +68,14 @@ def _average_precision(predictions: list[dict[str, Any]]) -> float:
 def train(args: argparse.Namespace) -> dict[str, Any]:
     if not GIT_SHA_RE.fullmatch(args.source_commit):
         raise ValueError("--source-commit must be a 7-40 character hexadecimal Git SHA")
+
+    dataset_path = Path(args.dataset)
+    samples = load_contract_training_jsonl(dataset_path)
+    reviewed_manifest, manifest_sha256 = validate_training_dataset_manifest(
+        args.manifest, dataset_path, samples[0].dataset_id
+    )
+    dataset_sha256 = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
+
     try:
         import torch
         import torch.nn.functional as F
@@ -84,8 +93,6 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
 
-    dataset_path = Path(args.dataset)
-    samples = load_contract_training_jsonl(dataset_path)
     partitions = {
         name: [sample for sample in samples if sample.split == name]
         for name in ("train", "validation", "test")
@@ -115,7 +122,6 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     )
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    dataset_sha256 = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
     training_config = {
         "epochs": args.epochs, "patience": args.patience,
         "hidden_dim": args.hidden_dim, "heads": args.heads,
@@ -188,8 +194,8 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
                 "task": "contract_property_binary_classification",
                 "dataset_id": samples[0].dataset_id,
                 "dataset_sha256": dataset_sha256,
+                "dataset_manifest_sha256": manifest_sha256,
                 "source_commit": args.source_commit,
-                "dataset_sha256": dataset_sha256,
                 "training_config": training_config,
                 "training_config_sha256": training_config_sha256,
                 "seed": args.seed,
@@ -222,8 +228,8 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         "task": "contract_property_binary_classification",
         "dataset_id": samples[0].dataset_id,
         "dataset_sha256": dataset_sha256,
+        "dataset_manifest_sha256": manifest_sha256,
         "source_commit": args.source_commit,
-        "dataset_sha256": dataset_sha256,
         "training_config": training_config,
         "training_config_sha256": training_config_sha256,
         "runtime": {
@@ -259,7 +265,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Train the graph-level HeteroGNN on a reviewed contract-property dataset."
     )
-    parser.add_argument("--dataset", required=True, help="CGT graph-level JSONL")
+    parser.add_argument("--dataset", required=True, help="Graph-level contract JSONL")
+    parser.add_argument("--manifest", required=True, help="Reviewed dataset manifest JSON; must match this exact JSONL SHA-256")
     parser.add_argument("--source-commit", required=True, help="Chain2Wire Git commit")
     parser.add_argument("--output", default="artifacts/graph-ml/contract-classifier.pt")
     parser.add_argument("--epochs", type=int, default=20)
