@@ -119,3 +119,9 @@ def test_group_bootstrap_is_reproducible():
     first = group_bootstrap_intervals(rows, 0.5, iterations=40, seed=7)
     second = group_bootstrap_intervals(rows, 0.5, iterations=40, seed=7)
     assert first == second
+
+
+def test_average_precision_handles_tied_scores_without_order_bias():
+    from eval.benchmark import _average_precision
+    assert _average_precision([1, 0], [0.5, 0.5]) == 0.5
+    assert _average_precision([0, 1], [0.5, 0.5]) == 0.5
