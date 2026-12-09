@@ -1,28 +1,28 @@
 # M7 Research Evaluation Protocol
 
-**Status:** generic benchmark evaluator and manifest checks are merged. A dataset-agnostic graph-level HeteroGNN head, group-isolated graph dataset loader, and trainer are under validation in this branch. No public dataset is currently approved for the primary binary classifier; no public dataset model has been trained.
+**Status:** generic benchmark evaluator and manifest checks are merged. The dataset-agnostic graph-level HeteroGNN head, group-isolated graph dataset loader, and manifest-gated trainer are also merged. No public dataset is currently approved for the primary binary classifier; no public dataset model has been trained.
 
 ## Universal prediction contract
 
 One JSONL row represents one held-out item and contains:
-- \`sample_id\`: unique item ID;
-- \`group_id\`: leakage-control unit (contract source fingerprint, package/repository, or original traffic session/capture);
-- \`dataset_id\`: identifier from a reviewed dataset manifest;
-- \`dataset_sha256\`: exact SHA-256 of the graph/feature dataset JSONL used for training and scoring;
-- \`split\`: train, validation, or test;
-- \`label\`: audited integer 0 or 1;
-- \`score\`: finite probability in [0, 1];
-- \`model_id\`: stable model/checkpoint identifier.
+- `sample_id`: unique item ID;
+- `group_id`: leakage-control unit (contract source fingerprint, package/repository, or original traffic session/capture);
+- `dataset_id`: identifier from a reviewed dataset manifest;
+- `dataset_sha256`: exact SHA-256 of the graph/feature dataset JSONL used for training and scoring;
+- `split`: train, validation, or test;
+- `label`: audited integer 0 or 1;
+- `score`: finite probability in [0, 1];
+- `model_id`: stable model/checkpoint identifier.
 
 The manifest must include dataset_id, release, source_url, license, feature_version, label_policy, dataset_sha256, license_verified=true, and labels_verified=true. Each prediction row must carry the same dataset_sha256. The evaluator rejects unverified manifests, invalid labels/scores, duplicate sample IDs, model mixing, incomplete splits, group leakage, and dataset hash mismatch.
 
 The decision threshold is selected on validation only: choose the highest score threshold achieving the pre-registered target recall (default 0.90). Apply that frozen threshold to the held-out test split once. Report confusion counts, precision, recall, F1, specificity, FPR, balanced accuracy, average precision, ROC-AUC, and 95% percentile confidence intervals from group-level bootstrap. Bootstrap by group, not overlapping packet windows or graph fragments.
 
-The generic evaluator is \`eval/benchmark.py\`. It calculates test metrics only from external prediction rows and does not train, select a model, or tune a threshold on test.
+The generic evaluator is `eval/benchmark.py`. It calculates test metrics only from external prediction rows and does not train, select a model, or tune a threshold on test.
 
 ## M7-E1: Graph-level contract/property classification (dataset not selected)
 
-The model branch adds:
+The model includes:
 - a contract-level loader with unique sample IDs, one dataset ID, binary graph labels, and train/validation/test group isolation;
 - a mean-pooled syntax-node graph head alongside the existing syntax-node localization head;
 - a graph-level trainer with train-only optimization, validation average-precision checkpoint selection, exact dataset-hash binding, and prediction export;
@@ -39,6 +39,16 @@ python -m services.graph_ml.train_contract_gnn \
 ```
 
 The placeholder command is not runnable until a public dataset has passed source-license and label review. In particular, the quarantined CGT eThor/SWC-107 subset must not be marked verified.
+
+### Graph-data integrity invariants
+
+The graph-level loader now requires:
+- `sample_id`, `group_id`, `dataset_id`, and `split` to be non-empty strings (no coercion of nulls or numeric IDs);
+- each `group_id` to map to one binary label within a split, preventing contradictory labels from manufacturing class coverage;
+- both classes to be represented by independent groups in train, validation, and test;
+- each graph to contain at least one syntax node, because the graph-level readout pools syntax-node embeddings.
+
+The model also fails with a clear error rather than producing a NaN graph embedding when an empty syntax graph is passed directly. These are input-integrity checks, not evidence that labels are correct or that the dataset has been admitted.
 
 **No primary corpus is admitted yet.** The initially inspected CGT eThor/reentrancy/SWC-107 subset had 702 source assessment rows and 596 normalized source groups (172 positive/424 negative) in its CSV. However, CGT's own paper reports 166 problematic/incorrect eThor classifications for the relevant weakness category. The subset is quarantined for label-noise analysis and must not be trained or evaluated as primary ground truth without a complete, versioned correction. See [CGT eThor label audit](CGT_EVALUATION_PROTOCOL.md).
 
