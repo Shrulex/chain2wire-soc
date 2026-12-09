@@ -59,7 +59,11 @@ class _FakeILoc:
 
 class _FakeFrame:
     def __init__(self, rows):
+        self.rows = rows
         self.iloc = _FakeILoc(rows)
+
+    def __len__(self):
+        return len(self.rows)
 
 
 class _FakeDatasetConfig:
@@ -74,9 +78,19 @@ class _FakeMetadata:
     ppi_features = PPI_NAMES
 
 
+class _FakeClosableDataset:
+    def __init__(self):
+        self.cleanup_calls = 0
+
+    def cleanup(self):
+        self.cleanup_calls += 1
+
+
 class _FakeDataset:
     def __init__(self):
         self.metadata = _FakeMetadata()
+        self.train_dataset = None
+        self.closed_train_datasets = []
         self.time_periods = {
             "W-2022-44": ["20221031", "20221101"],
             "W-2022-45": ["20221107", "20221108"],
@@ -88,6 +102,8 @@ class _FakeDataset:
     def set_dataset_config_and_initialize(self, config, disable_indices_cache=False):
         assert disable_indices_cache is True
         self.dataset_config = config
+        self.train_dataset = _FakeClosableDataset()
+        self.closed_train_datasets.append(self.train_dataset)
         self.configs.append(config)
 
     def get_train_dataloader(self):
@@ -292,7 +308,7 @@ def test_dataset_experiment_uses_weekly_sequential_configs_and_never_persists_id
     )
 
     assert result["dataset"]["dataset_doi"] == DATASET_DOI
-    assert result["dataset"]["dataset_license"] == DATASET_LICENSE is None
+    assert result["dataset"]["dataset_license"] is DATASET_LICENSE
     assert "MANUAL_REVIEW_REQUIRED" in result["dataset"]["dataset_license_status"]
     assert result["dataset"]["attack_labels_present"] is False
     assert result["dataset"]["ip_addresses_or_sni_written"] is False
@@ -301,6 +317,8 @@ def test_dataset_experiment_uses_weekly_sequential_configs_and_never_persists_id
         "W-2022-44",
         "W-2022-45",
     ]
+    assert len(dataset.closed_train_datasets) == 2
+    assert all(item.cleanup_calls == 1 for item in dataset.closed_train_datasets)
     for config in dataset.configs:
         assert config.kwargs["train_dataloader_order"] == "SEQUENTIAL"
         assert config.kwargs["return_other_fields"] is True
