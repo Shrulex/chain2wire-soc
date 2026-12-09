@@ -114,7 +114,8 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     dataset_sha256 = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
-    model_id = f"cgt-ethor-swc107-rgcn-gatv2-seed{args.seed}-{args.source_commit[:8]}"
+    dataset_slug = re.sub(r"[^a-z0-9]+", "-", samples[0].dataset_id.lower()).strip("-")
+    model_id = f"{dataset_slug}-rgcn-gatv2-seed{args.seed}-{args.source_commit[:8]}"
     best_validation_ap = -1.0
     best_epoch = 0
     stale_epochs = 0
@@ -227,11 +228,11 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Train the graph-level HeteroGNN on CGT eThor/SWC-107 samples."
+        description="Train the graph-level HeteroGNN on a reviewed contract-property dataset."
     )
     parser.add_argument("--dataset", required=True, help="CGT graph-level JSONL")
     parser.add_argument("--source-commit", required=True, help="Chain2Wire Git commit")
-    parser.add_argument("--output", default="artifacts/graph-ml/cgt-ethor-swc107.pt")
+    parser.add_argument("--output", default="artifacts/graph-ml/contract-classifier.pt")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--patience", type=int, default=4)
     parser.add_argument("--hidden-dim", type=int, default=64)
