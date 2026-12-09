@@ -90,14 +90,31 @@ def evaluate_synthetic_drift_stream(
     if not 0 < change_point_index < len(records):
         raise ValueError("change_point_index must lie inside the stream")
     required_features = set(FLOW_DRIFT_FEATURES)
+    seen_window_ids: set[str] = set()
+    previous_timestamp = -1.0
     for expected_index, record in enumerate(records):
         if record.get("sequence_index") != expected_index:
             raise ValueError("stream sequence_index values must be contiguous and start at zero")
+        if "target_label" in record or "attack_label" in record:
+            raise ValueError("distribution-drift stream must not contain attack or target labels")
+        window_id = record.get("window_id")
+        if not isinstance(window_id, str) or not window_id.strip():
+            raise ValueError(f"stream record {expected_index} requires a non-empty window_id")
+        if window_id in seen_window_ids:
+            raise ValueError(f"duplicate window_id: {window_id}")
+        seen_window_ids.add(window_id)
+        timestamp = float(record.get("timestamp_seconds", float("nan")))
+        if not __import__("math").isfinite(timestamp) or timestamp < previous_timestamp:
+            raise ValueError("stream timestamps must be finite, non-negative, and chronological")
+        previous_timestamp = timestamp
         if not isinstance(record.get("features"), dict):
             raise ValueError(f"stream record {expected_index} must contain a features object")
         missing = sorted(required_features - set(record["features"]))
         if missing:
             raise ValueError(f"stream record {expected_index} is missing features: {missing}")
+        expected_phase = "baseline" if expected_index < change_point_index else "shifted_distribution"
+        if record.get("phase") != expected_phase:
+            raise ValueError(f"stream record {expected_index} phase does not match the declared change point")
 
     monitor = EncryptedFlowDriftMonitor(
         feature_names=FLOW_DRIFT_FEATURES,
