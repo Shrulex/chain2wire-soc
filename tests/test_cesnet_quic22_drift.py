@@ -118,7 +118,9 @@ def test_cesnet_quic22_flow_feature_mapping_matches_chain2wire_fields():
         flowstat_feature_names=FLOW_NAMES,
     )
 
-    assert features["mean_packet_bytes"] == pytest.approx(200.0)
+    # Mean bytes uses whole-flow counters (400 bytes / 3 packets), not only
+    # the first-30-packet PPI sequence.
+    assert features["mean_packet_bytes"] == pytest.approx(400.0 / 3.0)
     assert features["p95_iat_ms"] == pytest.approx(20.0)
     assert features["source_destination_byte_ratio"] == pytest.approx(3.0)
     assert features["packets_per_second"] == pytest.approx(10.0)
@@ -290,7 +292,8 @@ def test_dataset_experiment_uses_weekly_sequential_configs_and_never_persists_id
     )
 
     assert result["dataset"]["dataset_doi"] == DATASET_DOI
-    assert result["dataset"]["dataset_license"] == DATASET_LICENSE
+    assert result["dataset"]["dataset_license"] == DATASET_LICENSE is None
+    assert "MANUAL_REVIEW_REQUIRED" in result["dataset"]["dataset_license_status"]
     assert result["dataset"]["attack_labels_present"] is False
     assert result["dataset"]["ip_addresses_or_sni_written"] is False
     assert result["results"]["total_flows_processed"] == 4
@@ -332,3 +335,42 @@ def test_dataset_experiment_rejects_unknown_and_out_of_order_periods():
             weeks=("W-2022-45", "W-2022-44"),
             max_flows_per_week=10,
         )
+
+def test_quic_flow_mean_uses_whole_flow_counters_not_first_30_packet_ppi():
+    ppi = [
+        [0.0, 2.0, 3.0],
+        [1.0, -1.0, 1.0],
+        [10.0, 10.0, 10.0],
+    ]
+    flowstats = [8_000.0, 2_000.0, 80.0, 20.0, 10.0, 3.0, 2.0, 0.03]
+    features = derive_quic_flow_features(
+        ppi,
+        flowstats,
+        ppi_feature_names=PPI_NAMES,
+        flowstat_feature_names=FLOW_NAMES,
+    )
+    assert features["mean_packet_bytes"] == pytest.approx(100.0)
+    assert features["packets_per_second"] == pytest.approx(10.0)
+
+
+def test_quic_flow_feature_mapping_rejects_impossible_or_negative_counters():
+    ppi = [
+        [0.0, 10.0, 20.0],
+        [1.0, -1.0, 1.0],
+        [100.0, 200.0, 300.0],
+    ]
+    with pytest.raises(ValueError, match="non-negative"):
+        derive_quic_flow_features(
+            ppi,
+            [-1.0, 100.0, 2.0, 1.0, 0.3, 3.0, 2.0, 0.03],
+            ppi_feature_names=PPI_NAMES,
+            flowstat_feature_names=FLOW_NAMES,
+        )
+    with pytest.raises(ValueError, match="PPI_LEN cannot exceed"):
+        derive_quic_flow_features(
+            ppi,
+            [300.0, 100.0, 2.0, 1.0, 0.3, 4.0, 2.0, 0.03],
+            ppi_feature_names=PPI_NAMES,
+            flowstat_feature_names=FLOW_NAMES,
+        )
+
