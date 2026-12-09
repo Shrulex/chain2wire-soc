@@ -74,7 +74,7 @@ class FakeDockerRuntime:
                     "bytes_received": self.sinkhole_bytes,
                     "sha256": self.sinkhole_digest,
                 }
-                log += "SINKHOLE_EVENT " + json.dumps(event, sort_keys=True) + "\\n"
+                log += "SINKHOLE_EVENT " + json.dumps(event, sort_keys=True) + "\n"
             return DockerCommandResult(0, log)
         if args and args[0] == "run" and "--name" in args:
             self.worker_name = args[args.index("--name") + 1]
