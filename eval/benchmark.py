@@ -1,0 +1,290 @@
+"""Leakage-aware binary benchmark evaluator for held-out SOC datasets.
+
+Input is JSONL predictions with sample_id, group_id, split, label, and score.
+The threshold is selected on validation only; the test split is evaluated once.
+No third-party metric package is required.
+"""
+from __future__ import annotations
+import argparse, hashlib, json, math, platform, random, re
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+GIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+SPLITS = ("train", "validation", "test")
+METRIC_NAMES = ("precision", "recall", "f1", "false_positive_rate", "balanced_accuracy", "average_precision", "roc_auc")
+
+
+def sha256_file(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _require_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty string")
+    return value.strip()
+
+
+def load_dataset_manifest(path: str | Path) -> tuple[dict[str, Any], str]:
+    raw = Path(path).read_bytes()
+    try:
+        manifest = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid dataset manifest JSON: {exc.msg}") from exc
+    if not isinstance(manifest, dict):
+        raise ValueError("dataset manifest must be a JSON object")
+    for field in ("dataset_id", "release", "source_url", "license", "feature_version", "label_policy"):
+        _require_text(manifest.get(field), field)
+    if manifest.get("license_verified") is not True:
+        raise ValueError("dataset manifest must explicitly set license_verified=true")
+    if manifest.get("labels_verified") is not True:
+        raise ValueError("dataset manifest must explicitly set labels_verified=true")
+    archive_hash = manifest.get("archive_sha256")
+    if not isinstance(archive_hash, str) or not SHA256_RE.fullmatch(archive_hash):
+        raise ValueError("archive_sha256 must be a verified 64-character SHA-256")
+    return manifest, hashlib.sha256(raw).hexdigest()
+
+
+def load_predictions(path: str | Path, dataset_id: str) -> list[dict[str, Any]]:
+    rows, seen = [], set()
+    group_splits = defaultdict(set)
+    split_counts = {name: 0 for name in SPLITS}
+    split_labels = {name: set() for name in SPLITS}
+    with Path(path).open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"invalid predictions JSONL line {line_number}: {exc.msg}") from exc
+            if not isinstance(row, dict):
+                raise ValueError(f"predictions line {line_number} must be an object")
+            sample_id = _require_text(row.get("sample_id"), "sample_id")
+            group_id = _require_text(row.get("group_id"), "group_id")
+            row_dataset = _require_text(row.get("dataset_id"), "dataset_id")
+            split = _require_text(row.get("split"), "split")
+            if row_dataset != dataset_id:
+                raise ValueError(f"predictions line {line_number}: dataset_id does not match manifest")
+            if split not in SPLITS:
+                raise ValueError(f"predictions line {line_number}: invalid split {split!r}")
+            if sample_id in seen:
+                raise ValueError(f"duplicate sample_id: {sample_id}")
+            seen.add(sample_id)
+            label = row.get("label")
+            if type(label) is not int or label not in (0, 1):
+                raise ValueError(f"predictions line {line_number}: label must be integer 0 or 1")
+            score = row.get("score")
+            if isinstance(score, bool) or not isinstance(score, (int, float)):
+                raise ValueError(f"predictions line {line_number}: score must be numeric")
+            score = float(score)
+            if not math.isfinite(score) or not 0.0 <= score <= 1.0:
+                raise ValueError(f"predictions line {line_number}: score must be finite in [0, 1]")
+            model_id = _require_text(row.get("model_id", "unspecified"), "model_id")
+            group_splits[group_id].add(split)
+            split_counts[split] += 1
+            split_labels[split].add(label)
+            rows.append({"sample_id": sample_id, "group_id": group_id, "dataset_id": row_dataset,
+                         "split": split, "label": label, "score": score, "model_id": model_id,
+                         "family": row.get("family"), "timestamp": row.get("timestamp")})
+    if not rows:
+        raise ValueError("predictions file contains no rows")
+    leaking = {group: sorted(splits) for group, splits in group_splits.items() if len(splits) > 1}
+    if leaking:
+        group, splits = next(iter(leaking.items()))
+        raise ValueError(f"group leakage across splits: {group} appears in {splits}")
+    for split in SPLITS:
+        if split_counts[split] == 0:
+            raise ValueError(f"predictions require a non-empty {split} split")
+        if split_labels[split] != {0, 1}:
+            raise ValueError(f"{split} split must contain both binary classes")
+    return rows
+
+
+def _confusion(labels: list[int], scores: list[float], threshold: float) -> dict[str, int]:
+    tp = fp = tn = fn = 0
+    for label, score in zip(labels, scores):
+        predicted = score >= threshold
+        if label == 1 and predicted: tp += 1
+        elif label == 0 and predicted: fp += 1
+        elif label == 0: tn += 1
+        else: fn += 1
+    return {"tp": tp, "fp": fp, "tn": tn, "fn": fn}
+
+
+def _average_precision(labels: list[int], scores: list[float]) -> float:
+    positives = sum(labels)
+    if positives == 0: raise ValueError("average precision requires positive labels")
+    ordered = sorted(zip(scores, labels), key=lambda item: item[0], reverse=True)
+    true_positive, false_positive, previous_true_positive = 0, 0, 0
+    total = 0.0
+    index = 0
+    while index < len(ordered):
+        end = index + 1
+        while end < len(ordered) and ordered[end][0] == ordered[index][0]:
+            end += 1
+        group_labels = [label for _, label in ordered[index:end]]
+        true_positive += sum(group_labels)
+        false_positive += len(group_labels) - sum(group_labels)
+        gained = true_positive - previous_true_positive
+        precision_at_threshold = true_positive / (true_positive + false_positive)
+        total += (gained / positives) * precision_at_threshold
+        previous_true_positive = true_positive
+        index = end
+    return total
+
+
+def _roc_auc(labels: list[int], scores: list[float]) -> float:
+    positives = sum(labels)
+    negatives = len(labels) - positives
+    if positives == 0 or negatives == 0: raise ValueError("ROC-AUC requires both binary classes")
+    ordered = sorted(zip(scores, labels), key=lambda item: item[0])
+    positive_rank_sum, index = 0.0, 0
+    while index < len(ordered):
+        end = index + 1
+        while end < len(ordered) and ordered[end][0] == ordered[index][0]: end += 1
+        average_rank = ((index + 1) + end) / 2.0
+        positive_rank_sum += average_rank * sum(label for _, label in ordered[index:end])
+        index = end
+    return (positive_rank_sum - positives * (positives + 1) / 2.0) / (positives * negatives)
+
+
+def compute_metrics(labels: list[int], scores: list[float], threshold: float) -> dict[str, Any]:
+    if len(labels) != len(scores) or not labels: raise ValueError("labels and scores must be non-empty and equal length")
+    if set(labels) != {0, 1}: raise ValueError("metrics require both binary classes")
+    counts = _confusion(labels, scores, threshold)
+    tp, fp, tn, fn = (counts[key] for key in ("tp", "fp", "tn", "fn"))
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    specificity = tn / (tn + fp) if tn + fp else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {**counts, "samples": len(labels), "prevalence": sum(labels) / len(labels),
+            "precision": precision, "recall": recall, "specificity": specificity,
+            "false_positive_rate": fp / (fp + tn) if fp + tn else 0.0, "f1": f1,
+            "balanced_accuracy": (recall + specificity) / 2.0,
+            "average_precision": _average_precision(labels, scores),
+            "roc_auc": _roc_auc(labels, scores), "threshold": threshold}
+
+
+def select_threshold(labels: list[int], scores: list[float], target_recall: float) -> dict[str, float]:
+    if not 0.0 < target_recall <= 1.0: raise ValueError("target_recall must be in (0, 1]")
+    if len(labels) != len(scores) or set(labels) != {0, 1}:
+        raise ValueError("validation threshold selection requires both classes")
+    eligible = []
+    for threshold in sorted({0.0, *scores}):
+        metrics = compute_metrics(labels, scores, threshold)
+        if metrics["recall"] >= target_recall:
+            eligible.append((threshold, metrics["false_positive_rate"], metrics["recall"]))
+    if not eligible: raise ValueError("no validation threshold met the target recall")
+    threshold, validation_fpr, validation_recall = max(eligible, key=lambda item: item[0])
+    return {"threshold": threshold, "target_recall": target_recall,
+            "validation_recall": validation_recall, "validation_false_positive_rate": validation_fpr}
+
+
+def _quantile(values: list[float], probability: float) -> float:
+    ordered = sorted(values)
+    if not ordered: raise ValueError("cannot calculate a quantile from no values")
+    position = (len(ordered) - 1) * probability
+    lower, upper = math.floor(position), math.ceil(position)
+    if lower == upper: return ordered[lower]
+    fraction = position - lower
+    return ordered[lower] * (1.0 - fraction) + ordered[upper] * fraction
+
+
+def group_bootstrap_intervals(rows: list[dict[str, Any]], threshold: float, *,
+                              iterations: int = 1000, seed: int = 42) -> dict[str, Any]:
+    if iterations < 1: raise ValueError("bootstrap iterations must be at least 1")
+    grouped = defaultdict(list)
+    for row in rows: grouped[row["group_id"]].append(row)
+    group_ids = sorted(grouped)
+    if len(group_ids) < 2: raise ValueError("group bootstrap requires at least two independent groups")
+    rng = random.Random(seed)
+    samples = {name: [] for name in METRIC_NAMES}
+    valid, attempts = 0, 0
+    max_attempts = max(iterations * 20, iterations + 100)
+    while valid < iterations and attempts < max_attempts:
+        attempts += 1
+        selected = [rng.choice(group_ids) for _ in group_ids]
+        replicate = [row for group_id in selected for row in grouped[group_id]]
+        labels = [row["label"] for row in replicate]
+        if set(labels) != {0, 1}: continue
+        metrics = compute_metrics(labels, [row["score"] for row in replicate], threshold)
+        for name in METRIC_NAMES: samples[name].append(float(metrics[name]))
+        valid += 1
+    intervals = {name: ({"lower_95": _quantile(values, 0.025), "upper_95": _quantile(values, 0.975)}
+                        if values else None) for name, values in samples.items()}
+    return {"unit": "group_id (sample/session/contract group)", "requested_iterations": iterations,
+            "valid_iterations": valid, "attempts": attempts, "seed": seed,
+            "confidence_level": 0.95, "intervals": intervals,
+            "warning": None if valid == iterations else "Some bootstrap replicates lacked both classes and were omitted."}
+
+
+def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
+                  source_commit: str, target_recall: float = 0.90,
+                  bootstrap_iterations: int = 1000, seed: int = 42) -> dict[str, Any]:
+    if not GIT_SHA_RE.fullmatch(source_commit):
+        raise ValueError("source_commit must be a 7-40 character hexadecimal Git SHA")
+    manifest, manifest_hash = load_dataset_manifest(manifest_path)
+    rows = load_predictions(predictions_path, manifest["dataset_id"])
+    by_split = {name: [row for row in rows if row["split"] == name] for name in SPLITS}
+    threshold = select_threshold([row["label"] for row in by_split["validation"]],
+                                 [row["score"] for row in by_split["validation"]], target_recall)
+    test_rows = by_split["test"]
+    test_metrics = compute_metrics([row["label"] for row in test_rows],
+                                   [row["score"] for row in test_rows], threshold["threshold"])
+    bootstrap = group_bootstrap_intervals(test_rows, threshold["threshold"],
+                                           iterations=bootstrap_iterations, seed=seed)
+    model_ids = sorted({row["model_id"] for row in rows})
+    if len(model_ids) != 1: raise ValueError("one benchmark run must contain exactly one model_id")
+    config = {"target_recall": target_recall, "bootstrap_iterations": bootstrap_iterations,
+              "seed": seed, "threshold_selection_split": "validation",
+              "test_split_used_for_threshold_selection": False, "bootstrap_unit": "group_id"}
+    return {"benchmark_version": "m7-group-bootstrap-0.1.0",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "source_commit": source_commit.lower(), "model_id": model_ids[0],
+            "dataset": {"dataset_id": manifest["dataset_id"], "release": manifest["release"],
+                        "source_url": manifest["source_url"], "license": manifest["license"],
+                        "license_verified": manifest["license_verified"],
+                        "labels_verified": manifest["labels_verified"],
+                        "archive_sha256": manifest["archive_sha256"],
+                        "manifest_sha256": manifest_hash, "feature_version": manifest["feature_version"],
+                        "label_policy": manifest["label_policy"]},
+            "input": {"predictions_sha256": sha256_file(predictions_path),
+                      "samples_by_split": {name: len(by_split[name]) for name in SPLITS},
+                      "groups_by_split": {name: len({row["group_id"] for row in by_split[name]}) for name in SPLITS}},
+            "configuration": config,
+            "configuration_sha256": hashlib.sha256(json.dumps(config, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "runtime": {"python": platform.python_version(), "platform": platform.platform()},
+            "threshold_selection": threshold,
+            "held_out_test": {"metrics": test_metrics, "group_bootstrap": bootstrap,
+                              "interpretation": "Test metrics use a threshold selected on validation; they are dataset- and split-specific, not production performance."},
+            "split_integrity": {"group_disjoint": True, "train_validation_test_all_present": True,
+                                "test_used_for_model_or_threshold_selection": False}}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate one model on a manifest-approved, group-disjoint dataset.")
+    parser.add_argument("--predictions", required=True)
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--output", default="artifacts/benchmark/results.json")
+    parser.add_argument("--target-recall", type=float, default=0.90)
+    parser.add_argument("--bootstrap", type=int, default=1000)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+    result = run_benchmark(args.predictions, args.manifest, source_commit=args.source_commit,
+                           target_recall=args.target_recall, bootstrap_iterations=args.bootstrap, seed=args.seed)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(result["held_out_test"], indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

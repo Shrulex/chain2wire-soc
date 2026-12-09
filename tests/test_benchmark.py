@@ -1,0 +1,127 @@
+import hashlib
+import json
+import pytest
+
+from eval.benchmark import (
+    compute_metrics, group_bootstrap_intervals, load_predictions,
+    run_benchmark, select_threshold,
+)
+
+
+def _manifest(path):
+    path.write_text(json.dumps({
+        "dataset_id": "fixture-v1",
+        "release": "test-release",
+        "source_url": "https://example.invalid/fixture",
+        "license": "CC0-1.0",
+        "license_verified": True,
+        "labels_verified": True,
+        "archive_sha256": hashlib.sha256(b"fixture archive").hexdigest(),
+        "feature_version": "test-feature-1",
+        "label_policy": "explicit fixture binary labels",
+    }), encoding="utf-8")
+
+
+def _rows():
+    result = []
+    partitions = {
+        "train": [("tr-1", 0, 0.1), ("tr-2", 1, 0.9)],
+        "validation": [("va-1", 0, 0.2), ("va-2", 1, 0.8)],
+        "test": [("te-1", 0, 0.1), ("te-2", 1, 0.9),
+                 ("te-3", 0, 0.3), ("te-4", 1, 0.7)],
+    }
+    for split, groups in partitions.items():
+        for group, label, score in groups:
+            result.append({
+                "sample_id": f"{split}-{group}", "group_id": group,
+                "dataset_id": "fixture-v1", "split": split,
+                "label": label, "score": score, "model_id": "fixture-model",
+            })
+    return result
+
+
+def _write_rows(path, data):
+    path.write_text("".join(json.dumps(row) + "\n" for row in data), encoding="utf-8")
+
+
+def test_metrics_perfect_separation():
+    metrics = compute_metrics([0, 1, 0, 1], [0.1, 0.9, 0.2, 0.8], 0.5)
+    assert metrics["tp"] == 2 and metrics["tn"] == 2
+    assert metrics["fp"] == 0 and metrics["fn"] == 0
+    assert metrics["average_precision"] == 1.0
+    assert metrics["roc_auc"] == 1.0
+    assert metrics["f1"] == 1.0
+
+
+def test_threshold_uses_validation_scores_and_target_recall():
+    selected = select_threshold([0, 1, 0, 1], [0.2, 0.8, 0.4, 0.6], 1.0)
+    assert selected["threshold"] == 0.6
+    assert selected["validation_recall"] == 1.0
+
+
+def test_loader_rejects_group_leakage(tmp_path):
+    data = _rows()
+    data[0]["group_id"] = "shared"
+    data[2]["group_id"] = "shared"
+    path = tmp_path / "predictions.jsonl"
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="group leakage"):
+        load_predictions(path, "fixture-v1")
+
+
+def test_loader_rejects_duplicate_ids_and_non_finite_scores(tmp_path):
+    data = _rows()
+    data[1]["sample_id"] = data[0]["sample_id"]
+    path = tmp_path / "predictions.jsonl"
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="duplicate sample_id"):
+        load_predictions(path, "fixture-v1")
+    data = _rows()
+    data[0]["score"] = float("nan")
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="finite"):
+        load_predictions(path, "fixture-v1")
+
+
+def test_loader_rejects_unverified_manifest(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["license_verified"] = False
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    from eval.benchmark import load_dataset_manifest
+    with pytest.raises(ValueError, match="license_verified"):
+        load_dataset_manifest(manifest)
+
+
+def test_benchmark_records_held_out_test_and_group_bootstrap(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    predictions = tmp_path / "predictions.jsonl"
+    _manifest(manifest)
+    _write_rows(predictions, _rows())
+    result = run_benchmark(
+        predictions, manifest, source_commit="a" * 40,
+        target_recall=1.0, bootstrap_iterations=50, seed=123,
+    )
+    assert result["held_out_test"]["metrics"]["f1"] == 1.0
+    assert result["held_out_test"]["group_bootstrap"]["valid_iterations"] == 50
+    assert result["split_integrity"]["test_used_for_model_or_threshold_selection"] is False
+    assert result["input"]["groups_by_split"]["test"] == 4
+
+
+def test_group_bootstrap_is_reproducible():
+    rows = [
+        {"group_id": "a", "label": 0, "score": 0.1},
+        {"group_id": "b", "label": 1, "score": 0.9},
+        {"group_id": "c", "label": 0, "score": 0.2},
+        {"group_id": "d", "label": 1, "score": 0.8},
+    ]
+    first = group_bootstrap_intervals(rows, 0.5, iterations=40, seed=7)
+    second = group_bootstrap_intervals(rows, 0.5, iterations=40, seed=7)
+    assert first == second
+
+
+def test_average_precision_handles_tied_scores_without_order_bias():
+    from eval.benchmark import _average_precision
+    assert _average_precision([1, 0], [0.5, 0.5]) == 0.5
+    assert _average_precision([0, 1], [0.5, 0.5]) == 0.5
