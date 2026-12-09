@@ -272,3 +272,11 @@
 - Updated the splitter to handle mixed-label groups. It first reserves the required number of independent groups for both labels in each split, then balances per-class sample and group counts deterministically. It never splits a lineage group.
 - Added a reusable lineage-manifest schema note and JSON template plus synthetic tests for mixed-label grouping, deterministic assignment, unknown paths, dataset-ID mismatch and hash-bound outputs.
 - No source corpus was downloaded and no labels or licences were approved. The feature only prepares safe group boundaries for a future reviewed dataset.
+
+## 2026-12-09 — M7-E3 synthetic encrypted-flow drift harness
+
+- Added `EncryptedFlowDriftMonitor` over the existing payload-free flow summary fields: mean packet bytes, 95th-percentile inter-arrival time, source/destination byte ratio, and packets per second.
+- Applied Bonferroni correction across per-feature KSWIN monitors using a declared family-wise alpha; each monitor has an explicit warm-up period. Drift reports are evidence only and do not adapt the model or classify traffic as malicious.
+- Added a deterministic synthetic baseline-to-shift stream generator and evaluator that records stream SHA-256, known change point, per-feature false alarms before change, first detection, and detection delay. The stream contains phase metadata only and deliberately has no attack labels or payload bytes.
+- Updated CI to install the already-declared optional River extra, exercise the River monitor, run a short synthetic M7-E3 experiment, and upload its JSON report as a workflow artifact.
+- Registered the synthetic stream as a mechanism smoke-test fixture only. CESNET-QUIC22 remains unacquired; no licence approval, traffic attack ground truth, public-data result, or real-network efficacy claim is made.
