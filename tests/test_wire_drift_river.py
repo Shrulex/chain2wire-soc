@@ -153,3 +153,33 @@ def test_optional_river_flow_monitor_uses_bonferroni_adjusted_alpha():
     assert signal.family_alpha == pytest.approx(0.008)
     assert signal.per_feature_alpha == pytest.approx(0.004)
     assert set(signal.observations) == {"mean_packet_bytes", "p95_iat_ms"}
+
+def test_synthetic_drift_evaluator_rejects_attack_labels_and_non_chronological_time():
+    from eval.run_traffic_drift_experiment import evaluate_synthetic_drift_stream
+
+    records = generate_synthetic_flow_stream(
+        baseline_windows=12, shifted_windows=8, seed=9
+    )
+    records[3]["timestamp_seconds"] = -1.0
+    with pytest.raises(ValueError, match="chronological"):
+        evaluate_synthetic_drift_stream(
+            records,
+            change_point_index=12,
+            window_size=5,
+            stat_size=2,
+            detector_factory=_synthetic_detector_factory,
+        )
+
+    records = generate_synthetic_flow_stream(
+        baseline_windows=12, shifted_windows=8, seed=9
+    )
+    records[4]["attack_label"] = 0
+    with pytest.raises(ValueError, match="must not contain attack"):
+        evaluate_synthetic_drift_stream(
+            records,
+            change_point_index=12,
+            window_size=5,
+            stat_size=2,
+            detector_factory=_synthetic_detector_factory,
+        )
+
