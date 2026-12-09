@@ -104,7 +104,10 @@ def evaluate_synthetic_drift_stream(
         if window_id in seen_window_ids:
             raise ValueError(f"duplicate window_id: {window_id}")
         seen_window_ids.add(window_id)
-        timestamp = float(record.get("timestamp_seconds", float("nan")))
+        try:
+            timestamp = float(record.get("timestamp_seconds", float("nan")))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"stream record {expected_index} timestamp must be numeric") from exc
         if not math.isfinite(timestamp) or timestamp < 0 or timestamp < previous_timestamp:
             raise ValueError("stream timestamps must be finite, non-negative, and chronological")
         previous_timestamp = timestamp
