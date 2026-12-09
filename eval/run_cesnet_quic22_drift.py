@@ -222,15 +222,23 @@ def evaluate_quic_batches(
         batch_len = len(ppi_batch)
         if len(flowstats_batch) != batch_len or len(app_labels) != batch_len:
             raise ValueError("DataZoo batch arrays have inconsistent sample counts")
-        if not hasattr(other_fields, "iloc"):
-            raise ValueError("DataZoo other_fields must be a pandas DataFrame")
+        if not hasattr(other_fields, "iloc") or len(other_fields) != batch_len:
+            raise ValueError("DataZoo other_fields must be a row-aligned pandas DataFrame")
+
+        # Extract only timestamps, then release the original metadata frame. The
+        # DataZoo frame also contains IPs, ports, SNI, user agents and IDs; none
+        # of those values are retained by this experiment.
+        try:
+            timestamp_values = [
+                other_fields.iloc[row_index][RETAINED_OTHER_FIELD]
+                for row_index in range(batch_len)
+            ]
+        except (KeyError, TypeError) as exc:
+            raise ValueError("DataZoo batch must include TIME_FIRST") from exc
+        del other_fields
 
         for row_index in range(batch_len):
-            row = other_fields.iloc[row_index]
-            try:
-                current_timestamp = _epoch_seconds(row[RETAINED_OTHER_FIELD])
-            except (KeyError, TypeError) as exc:
-                raise ValueError("DataZoo batch must include TIME_FIRST") from exc
+            current_timestamp = _epoch_seconds(timestamp_values[row_index])
             if timestamp is not None and current_timestamp < timestamp:
                 raise ValueError(
                     f"DataZoo sequential loader is not chronological in period {period_name}"
@@ -352,20 +360,28 @@ def run_dataset_experiment(
             config,
             disable_indices_cache=True,
         )
-        flowstat_feature_names = list(
-            dataset.dataset_config.get_flowstats_feature_names_expanded()
-        )
-        weekly_result, sequence_index, previous_timestamp = evaluate_quic_batches(
-            dataset.get_train_dataloader(),
-            period_name=period_name,
-            monitor=monitor,
-            ppi_feature_names=ppi_feature_names,
-            flowstat_feature_names=flowstat_feature_names,
-            max_flows=max_flows_per_week,
-            sequence_start=sequence_index,
-            previous_timestamp=previous_timestamp,
-        )
-        weekly_results.append(weekly_result)
+        try:
+            flowstat_feature_names = list(
+                dataset.dataset_config.get_flowstats_feature_names_expanded()
+            )
+            weekly_result, sequence_index, previous_timestamp = evaluate_quic_batches(
+                dataset.get_train_dataloader(),
+                period_name=period_name,
+                monitor=monitor,
+                ppi_feature_names=ppi_feature_names,
+                flowstat_feature_names=flowstat_feature_names,
+                max_flows=max_flows_per_week,
+                sequence_start=sequence_index,
+                previous_timestamp=previous_timestamp,
+            )
+            weekly_results.append(weekly_result)
+        finally:
+            # DataZoo exposes cleanup on the underlying PyTablesDataset rather
+            # than on the top-level CESNET_QUIC22 wrapper.
+            train_dataset = getattr(dataset, "train_dataset", None)
+            cleanup = getattr(train_dataset, "cleanup", None)
+            if callable(cleanup):
+                cleanup()
 
     return {
         "experiment_id": "m7-e3-cesnet-quic22-observational-drift-v1",
@@ -378,6 +394,7 @@ def run_dataset_experiment(
             "dataset_article_doi": DATASET_ARTICLE_DOI,
             "dataset_license": DATASET_LICENSE,
             "dataset_license_status": DATASET_LICENSE_STATUS,
+            "data_article_license_note": "The article is open access; the retrieved Zenodo dataset record does not expose a populated Rights/License value. Do not infer the dataset licence from DataZoo software or article access status.",
             "datazoo_code_license": DATAZOO_CODE_LICENSE,
             "datazoo_size": "XS",
             "datazoo_xs_max_samples": DATASET_SIZE_SAMPLES["XS"],
