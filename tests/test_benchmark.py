@@ -142,3 +142,34 @@ def test_loader_rejects_prediction_dataset_hash_mismatch(tmp_path):
         load_predictions(
             path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest()
         )
+
+
+def test_training_admission_requires_reviewed_manifest_and_exact_dataset_hash(tmp_path):
+    from eval.benchmark import validate_training_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    dataset = tmp_path / "graphs.jsonl"
+    dataset.write_bytes(b"fixture dataset")
+    _manifest(manifest)
+    approved, manifest_sha256 = validate_training_dataset_manifest(
+        manifest, dataset, "fixture-v1"
+    )
+    assert approved["dataset_id"] == "fixture-v1"
+    assert len(manifest_sha256) == 64
+
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["labels_verified"] = False
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="labels_verified"):
+        validate_training_dataset_manifest(manifest, dataset, "fixture-v1")
+
+
+def test_training_admission_rejects_dataset_hash_mismatch(tmp_path):
+    from eval.benchmark import validate_training_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    dataset = tmp_path / "graphs.jsonl"
+    dataset.write_bytes(b"different graph dataset")
+    _manifest(manifest)
+    with pytest.raises(ValueError, match="SHA-256"):
+        validate_training_dataset_manifest(manifest, dataset, "fixture-v1")
