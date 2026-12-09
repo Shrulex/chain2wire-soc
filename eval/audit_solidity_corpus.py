@@ -641,6 +641,7 @@ def build_inventory(
     *,
     dataset_id: str,
     compiler_version: str | None = None,
+    lineage_manifest_path: str | Path | None = None,
     seed: int = 42,
     validation_ratio: float = 0.15,
     test_ratio: float = 0.15,
@@ -649,9 +650,13 @@ def build_inventory(
     root = Path(dataset_root)
     if not isinstance(dataset_id, str) or not dataset_id.strip():
         raise ValueError("dataset_id must be a non-empty string")
+    dataset_id = dataset_id.strip()
 
     records, auxiliary_sources = _discover_sources(root, compiler_version)
-    group_indices = _assign_groups(records)
+    lineage_groups, lineage_manifest_sha256 = _load_lineage_manifest(
+        lineage_manifest_path, dataset_id, records
+    )
+    group_indices = _assign_groups(records, lineage_groups)
     assignments = _group_split(
         records,
         group_indices,
@@ -713,6 +718,8 @@ def build_inventory(
         "auxiliary_source_bytes_total": sum(record["source_size_bytes"] for record in auxiliary_sources),
         "discovered_solidity_file_count": len(records) + len(auxiliary_sources),
         "group_count": len(group_indices),
+        "reviewed_lineage_group_count": len(lineage_groups),
+        "lineage_manifest_sha256": lineage_manifest_sha256,
         "multi_version_group_count": multi_version_groups,
         "exact_content_duplicate_hash_groups": sum(1 for count in exact_hash_counts.values() if count > 1),
         "compiler_versions": by_version,
@@ -728,7 +735,7 @@ def build_inventory(
         },
         "split_policy": {
             "unit": "group_id",
-            "grouping": "same relative scenario path across compiler versions OR exact source SHA-256; local imports are recorded for dependency review",
+            "grouping": "same relative scenario path across compiler versions OR exact source SHA-256, transitive with explicitly reviewed lineage-manifest groups; import references are recorded separately",
             "seed": seed,
             "validation_ratio_target": validation_ratio,
             "test_ratio_target": test_ratio,
@@ -736,7 +743,7 @@ def build_inventory(
         },
         "warnings": [
             "SPDX declarations are recorded, not legally approved; review every sample and auxiliary source plus imported dependency before reuse.",
-            "Import scanning is comment-aware lexical analysis, not a full Solidity compiler or AST resolution; external/base-path imports are never fetched and shared local dependencies are not automatically merged into split groups.",
+            "Import scanning is comment-aware lexical analysis, not a full Solidity compiler or AST resolution; external/base-path imports are never fetched. Shared dependency consumers must be joined using a reviewed lineage manifest before training.",
             "Unlabelled Solidity files are recorded as auxiliary sources and are never assigned synthetic binary labels.",
             "Binary labels are inferred from filename suffixes and remain unverified until independently audited.",
             "Compiler-version variants are grouped and must never cross train/validation/test splits.",
@@ -775,6 +782,8 @@ def write_inventory(
         "status": "CANDIDATE_ONLY",
         "seed": summary["split_policy"]["seed"],
         "group_to_split": dict(sorted(assignments.items())),
+        "lineage_manifest_sha256": summary.get("lineage_manifest_sha256"),
+        "reviewed_lineage_group_count": summary.get("reviewed_lineage_group_count", 0),
         "license_verified": False,
         "labels_verified": False,
     }
@@ -809,6 +818,10 @@ def main() -> None:
     parser.add_argument("--dataset-root", required=True, help="Directory containing version folders such as 0_8/")
     parser.add_argument("--dataset-id", required=True)
     parser.add_argument("--compiler-version", help="Optional version folder, e.g. 0_8 or 0.8")
+    parser.add_argument(
+        "--lineage-manifest",
+        help="Optional reviewed JSON map grouping related sample source paths before splitting",
+    )
     parser.add_argument("--output-dir", default="artifacts/dataset-audit")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--validation-ratio", type=float, default=0.15)
@@ -820,6 +833,7 @@ def main() -> None:
         args.dataset_root,
         dataset_id=args.dataset_id,
         compiler_version=args.compiler_version,
+        lineage_manifest_path=args.lineage_manifest,
         seed=args.seed,
         validation_ratio=args.validation_ratio,
         test_ratio=args.test_ratio,
