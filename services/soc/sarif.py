@@ -5,7 +5,7 @@ from typing import Any
 
 from shared.schemas import (
     CodeSliceAlert, DialecticalDecision, EncryptedFlowAlert,
-    SandboxVerdict, VerificationVerdict,
+    FlowDriftObservation, SandboxVerdict, VerificationVerdict,
 )
 from services.soc.models import CorrelatedIncident, SocRecord, get_alert_id
 
@@ -22,6 +22,7 @@ def build_sarif(
         {"id": "C2W.CODE.SUSPICIOUS_SINK", "shortDescription": {"text": "Potentially dangerous code sink"}},
         {"id": "C2W.FLOW.ENCRYPTED_ANOMALY", "shortDescription": {"text": "Encrypted-flow anomaly"}},
         {"id": "C2W.SANDBOX.VERIFICATION", "shortDescription": {"text": "Deterministic verification result"}},
+        {"id": "C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT", "shortDescription": {"text": "Flow distribution drift context (not an attack verdict)"}},
     ]
     results: list[dict[str, Any]] = []
     for record in records:
@@ -48,6 +49,39 @@ def build_sarif(
                     "alertId": get_alert_id(record), "anomalyScore": record.anomaly_score,
                     "sourceIp": record.src_ip, "destinationIp": record.dst_ip,
                     "destinationPort": record.dst_port, "evidenceRefs": record.evidence_refs,
+                },
+            })
+        elif isinstance(record, FlowDriftObservation):
+            drift_text = (
+                ", ".join(record.drift_features)
+                if record.drift_features
+                else "no feature triggered"
+            )
+            results.append({
+                "ruleId": "C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT",
+                "level": "note",
+                "message": {
+                    "text": (
+                        f"Flow distribution drift observation for window {record.window_id}: "
+                        f"{drift_text}. This is distribution context only, not an attack or benign verdict."
+                    )
+                },
+                "properties": {
+                    "scenarioId": incident.scenario_id,
+                    "incidentId": incident.incident_id,
+                    "observationId": record.event_id,
+                    "windowId": record.window_id,
+                    "contextOnly": True,
+                    "maliciousnessVerdict": False,
+                    "driftFeatures": record.drift_features,
+                    "featurePValues": record.feature_p_values,
+                    "familyAlpha": record.family_alpha,
+                    "perFeatureAlpha": record.per_feature_alpha,
+                    "payloadBytesUsed": False,
+                    "attackLabelsPresent": False,
+                    "onlineModelAdaptation": False,
+                    "datasetId": record.dataset_id,
+                    "evidenceRefs": record.evidence_refs,
                 },
             })
         elif isinstance(record, SandboxVerdict):
