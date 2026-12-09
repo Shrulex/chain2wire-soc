@@ -64,6 +64,8 @@ SmartBugs Curated lists 143 vulnerable Solidity contracts with source-line annot
 
 This task may be used for exploratory node localization and parser-alignment analysis, not as the primary binary classification benchmark.
 
+The node-level JSONL loader also fails closed on malformed metadata: `group_id`, `dataset_id`, and `split` must be non-empty strings; one file must contain exactly one `dataset_id`; labels must be actual integer 0/1 values (booleans are rejected); each graph must be an object with at least one syntax node; and every labeled node ID must resolve to a syntax node in that graph. Group-disjoint split validation remains mandatory. These checks protect the dataset contract but do not upgrade weak negatives into verified secure labels.
+
 ## M7-E3: Encrypted traffic and temporal drift (planned)
 
 CESNET-QUIC22 v3 (Zenodo DOI 10.5281/zenodo.10728760, 2024-02-29) describes four weeks of QUIC traffic, 153 million flows, packet-size/direction/inter-arrival sequences, and service/SNI labels. The complete archive is 21 GB and the expanded corpus is approximately 89 GB. This does not fit the current laptop storage constraint. Service/background labels are not malicious-exfiltration labels.
