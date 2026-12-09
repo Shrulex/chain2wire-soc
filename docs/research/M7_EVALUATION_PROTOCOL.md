@@ -76,22 +76,43 @@ The node-level JSONL loader also fails closed on malformed metadata: `group_id`,
 
 ## M7-E3: Encrypted traffic and temporal drift
 
-**Synthetic mechanism harness implemented; public-traffic evaluation remains blocked on source/licence/label review.**
+**Synthetic mechanism harness merged. A bounded DataZoo reader is implemented but intentionally blocked pending source-rights review and a pre-existing cache. No public traffic result has been produced.**
 
-The existing payload-free feature extractor produces the summary fields `mean_packet_bytes`, `p95_iat_ms`, `source_destination_byte_ratio`, and `packets_per_second`. `services.wire_ml.drift.EncryptedFlowDriftMonitor` now runs one River KSWIN monitor per selected feature and applies a Bonferroni family-wise alpha correction. Each monitor warms up before emitting a drift signal. The detector emits evidence only: it does not classify a flow as malicious and does not adapt the downstream model.
+The existing payload-free feature extractor produces `mean_packet_bytes`, `p95_iat_ms`, `source_destination_byte_ratio`, and `packets_per_second`. `EncryptedFlowDriftMonitor` runs a River KSWIN detector per feature with Bonferroni family-wise alpha correction and warm-up gating. A drift signal is evidence of a distribution change only; it does not classify a flow as malicious and does not adapt the downstream model.
 
-`eval.run_traffic_drift_experiment` generates a seeded synthetic baseline followed by a known abrupt distribution shift. It records the synthetic stream SHA-256, change-point location, per-feature first detection, false alarms before the shift, detection delay, and alpha settings. It has no attack labels and uses no packet payload bytes. CI installs the existing optional `drift` extra, tests the adapter, runs a short synthetic experiment, and uploads the JSON result as a workflow artifact.
+### Synthetic validation
 
-The harness validates the monitor wiring and measurement/reporting path only. Synthetic thresholds are not real-world FPR/FNR estimates, and a detected distribution shift is not proof of malicious activity.
+`eval.run_traffic_drift_experiment` generates a seeded synthetic baseline followed by a known abrupt shift. It records the stream SHA-256, change point, per-feature first detection, false alarms before change, detection delay, and alpha settings. It contains no attack labels and uses no payload bytes. CI runs this mechanism test and uploads the JSON artifact. Synthetic values are not real-network FPR/FNR estimates.
 
-CESNET-QUIC22 v3 (Zenodo DOI 10.5281/zenodo.10728760, 2024-02-29) describes four weeks of QUIC traffic, 153 million flows, packet-size/direction/inter-arrival sequences, and service/SNI labels. The complete archive is 21 GB and the expanded corpus is approximately 89 GB; it is not to be downloaded to the current laptop. Service/background labels are not malicious-exfiltration labels. The archive remains unacquired and its reuse terms have not been approved.
+### Bounded CESNET-QUIC22 adapter
 
-Next public-data gate:
-1. verify a small DataZoo subset's source terms, archive integrity, per-file metadata and label semantics before any acquisition;
-2. preserve the original chronological ordering and group all windows from the same capture/session/source before creating a time-respecting split;
-3. evaluate benign application/service drift only with service labels;
-4. pair with separately labelled controlled DoH/C2 fixtures or another independently labelled attack corpus before making any attack-detection claim;
-5. never relabel ordinary QUIC or background traffic as malicious.
+`eval.run_cesnet_quic22_drift` provides a no-download reader for an already-staged CESNET DataZoo `XS` cache. DataZoo defines the `XS` size as a 10-million-flow subset. The adapter samples at most 5,000 flows from each of the four week periods by seeded sampling, then asks DataZoo for sequential ordering and verifies monotonically increasing `TIME_FIRST` timestamps. The selected sample is bounded; it is not a census of the dataset or a randomised split across weeks.
+
+The adapter derives four features with explicit scopes:
+- `mean_packet_bytes`: whole-flow `BYTES + BYTES_REV` divided by `PACKETS + PACKETS_REV`;
+- `p95_iat_ms`: positive inter-packet times available in the first-30-packet PPI only;
+- `source_destination_byte_ratio`: whole-flow client-to-server `BYTES` divided by server-to-client `BYTES_REV`;
+- `packets_per_second`: whole-flow packet count divided by `DURATION`.
+
+The DataZoo `APP` field is an application/service/background class, not maliciousness ground truth. The adapter includes the available APP classes for descriptive counts only. It does not produce attack labels, recall, precision, false-positive rate, or malicious-activity detection delay. A distribution shift is not proof of C2, exfiltration, or compromise.
+
+DataZoo's constructor downloads automatically when cache files are missing. To prevent accidental acquisition, the Chain2Wire adapter first requires both `XS/CESNET-QUIC22-XS.h5` and `XS/servicemap.csv` to exist. It will not install DataZoo, fetch files, or download the full archive. It reads only `TIME_FIRST` from the auxiliary metadata and discards the rest of the batch metadata before feature processing; IP addresses, ports, SNI, user agents and flow IDs are not written to the report. Each weekly PyTables reader is explicitly closed after use.
+
+**Rights status:** CESNET DataZoo's current metadata points CESNET-QUIC22 to Zenodo record 7963302 and article DOI 10.1016/j.dib.2023.108888. The retrieved Zenodo page displays a Rights/License heading but no populated value; the article's open-access status and DataZoo software's BSD-3-Clause licence do not establish the dataset licence. Consequently the adapter records `dataset_license=null` and refuses to process a cache unless `--confirm-dataset-rights-review` is provided after independent rights review. This flag is an explicit operator acknowledgement, not a licence grant. The adapter is not run in CI because no licensed cache is staged.
+
+The full CESNET-QUIC22 archive is 21 GB compressed and approximately 89 GB expanded; do not download it to the laptop. The public record describes four weeks (31 October–27 November 2022), 153 million flows, 30-packet sequences and whole-flow statistics. See the [CESNET-QUIC22 record](https://zenodo.org/records/7963302), [DataZoo metadata](https://cesnet.github.io/cesnet-datazoo/dataset_metadata/), and [DataZoo dataset-size options](https://cesnet.github.io/cesnet-datazoo/).
+
+Run only in an already-provisioned free research environment after rights review and cache availability:
+
+```bash
+python -m eval.run_cesnet_quic22_drift \
+  --data-root /path/to/preexisting/cesnet-datazoo-cache \
+  --confirm-dataset-rights-review \
+  --max-flows-per-week 5000 \
+  --seed 42
+```
+
+Without the explicit rights acknowledgement or either pre-existing cache file, the command fails closed before importing/constructing the DataZoo dataset object. No dataset cache has been acquired, and no laptop installation or network download has been started.
 
 ## Experiment reporting requirements
 
