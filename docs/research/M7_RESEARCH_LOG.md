@@ -26,3 +26,13 @@ Append dated entries. Preserve failures, exclusions, and incomplete work. Do not
 ## Research boundary
 
 M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`. They are not public dataset results. M7 public benchmark remains pending until a reviewed dataset manifest and real predictions exist.
+
+## 2026-12-09 — CGT eThor label-quality gate failed
+
+- A review of the CGT paper found that it reports 166 problematic/incorrect classifications in the eThor reentrancy/SWC-107 subset. The initially counted 702 assessment rows / 596 fp_sol2 source groups (172 positive, 424 negative) are only source metadata counts and must not be treated as verified labels.
+- Decision: eThor reentrancy/SWC-107 is quarantined for label-noise analysis. Do not train, select a model, or report test performance on these raw labels.
+- The eThor-specific importer and tests were removed from the proposed change. The graph-level loader, pooled model head, and trainer were generalized to accept any future reviewed binary graph dataset.
+- ReentrancyStudy-Data is a candidate for review, not approved: confirm what its true_positive field means, how negatives are established, how source files map to labels, per-contract license terms, and a feasible bounded sample strategy.
+- CVE Smart Contracts is also exploratory: it exposes vulnerability claims and function locations, but its maintainers state claims are not independently verified.
+- Updated CGT_EVALUATION_PROTOCOL.md and M7_EVALUATION_PROTOCOL.md to record this rejection and preserve the source inventory as an audit trail.
+- **No training ran and no public result was generated.** This was a pre-training dataset admission failure, not a model result.
