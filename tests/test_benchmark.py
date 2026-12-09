@@ -131,3 +131,14 @@ def test_average_precision_handles_tied_scores_without_order_bias():
     from eval.benchmark import _average_precision
     assert _average_precision([1, 0], [0.5, 0.5]) == 0.5
     assert _average_precision([0, 1], [0.5, 0.5]) == 0.5
+
+
+def test_loader_rejects_prediction_dataset_hash_mismatch(tmp_path):
+    data = _rows()
+    data[0]["dataset_sha256"] = "0" * 64
+    path = tmp_path / "predictions.jsonl"
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="dataset_sha256"):
+        load_predictions(
+            path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest()
+        )
