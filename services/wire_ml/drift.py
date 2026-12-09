@@ -160,6 +160,8 @@ class EncryptedFlowDriftMonitor:
     ) -> FlowDriftSignal:
         if not isinstance(window_id, str) or not window_id.strip():
             raise ValueError("window_id must be a non-empty string")
+        if not isinstance(features, Mapping):
+            raise ValueError("features must be a mapping of feature names to numeric values")
         numeric_timestamp = float(timestamp)
         if not math.isfinite(numeric_timestamp) or numeric_timestamp < 0:
             raise ValueError("timestamp must be finite and non-negative")
@@ -169,6 +171,8 @@ class EncryptedFlowDriftMonitor:
 
         observations: dict[str, DriftObservation] = {}
         for name in self.feature_names:
+            if isinstance(features[name], bool):
+                raise ValueError(f"flow drift feature {name!r} must be numeric, not boolean")
             value = float(features[name])
             if not math.isfinite(value):
                 raise ValueError(f"flow drift feature {name!r} must be finite")
