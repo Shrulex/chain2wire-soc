@@ -433,7 +433,7 @@ def _assign_groups(
             for lineage_id in lineage_by_sample.get(records[index]["source_file"], [])
         })
         identity_parts = scenario_keys + [f"lineage:{lineage_id}" for lineage_id in lineage_ids]
-        group_identity = "\\n".join(identity_parts)
+        group_identity = "\n".join(identity_parts)
         group_id = "scenario:" + hashlib.sha256(group_identity.encode("utf-8")).hexdigest()[:20]
         group_indices[group_id] = indices
         for index in indices:
