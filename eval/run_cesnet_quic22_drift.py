@@ -120,7 +120,9 @@ def derive_quic_flow_features(
         for name in REQUIRED_FLOWSTAT_FIELDS
     }
     ppi_len_float = flow_values["PPI_LEN"]
-    ppi_len = int(round(ppi_len_float))
+    if ppi_len_float < 0 or not ppi_len_float.is_integer():
+        raise ValueError("PPI_LEN must be a non-negative integer")
+    ppi_len = int(ppi_len_float)
     size_channel = ppi_row[ppi_names.index("SIZE")]
     iat_channel = ppi_row[ppi_names.index("IPT")]
     if ppi_len < 1:
@@ -132,6 +134,8 @@ def derive_quic_flow_features(
         _numeric(iat_channel[index], f"IPT[{index}]")
         for index in range(1, ppi_len)
     ]
+    if any(value < 0 for value in inter_packet_times):
+        raise ValueError("PPI inter-packet times must be non-negative")
     # DataZoo defines the first packet IPT as zero; it is not an interval.
     inter_packet_times = [value for value in inter_packet_times if value > 0]
 
