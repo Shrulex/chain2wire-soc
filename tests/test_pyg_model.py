@@ -35,6 +35,7 @@ def test_rgcn_gatv2_model_runs_with_typed_relation_attention():
         hidden_dim=16,
         heads=2,
     )
+    assert model.heads == 2
     logits, attention = model(bundle.data)
 
     assert logits["syntax"].shape[0] == len(bundle.node_ids_by_type["syntax"])
@@ -82,3 +83,19 @@ def test_legacy_node_checkpoint_remains_loadable_after_graph_head_addition():
     logits, _ = loaded(bundle.data)
     assert logits["syntax"].shape[0] == len(bundle.node_ids_by_type["syntax"])
     assert logits["graph"].shape == (1,)
+
+def test_model_rejects_nonpositive_attention_head_count():
+    graph = extract_code_graph(
+        "def f(cmd):\n    subprocess.run(cmd)\n",
+        "worker.py",
+    )
+    bundle = to_pyg_heterodata(graph)
+    node_types, edge_types = bundle.data.metadata()
+    with pytest.raises(ValueError, match="must be positive"):
+        HeterogeneousCodeSliceScorer(
+            node_types=node_types,
+            edge_types=edge_types,
+            hidden_dim=16,
+            heads=0,
+        )
+

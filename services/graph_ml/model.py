@@ -35,6 +35,9 @@ class HeterogeneousCodeSliceScorer(nn.Module):
         self.edge_types = tuple(tuple(edge_type) for edge_type in edge_types)
         self.feature_dim = int(feature_dim)
         self.hidden_dim = int(hidden_dim)
+        self.heads = int(heads)
+        if self.feature_dim < 1 or self.hidden_dim < 1 or self.heads < 1:
+            raise ValueError("feature_dim, hidden_dim, and heads must be positive")
 
         self.input_projection = nn.ModuleDict({
             node_type: nn.Linear(self.feature_dim, self.hidden_dim)
@@ -51,7 +54,7 @@ class HeterogeneousCodeSliceScorer(nn.Module):
             relation_key(edge_type): GATv2Conv(
                 (self.hidden_dim, self.hidden_dim),
                 self.hidden_dim,
-                heads=heads,
+                heads=self.heads,
                 concat=False,
                 add_self_loops=False,
                 share_weights=False,
