@@ -12,6 +12,8 @@ import hashlib
 import json
 import random
 import re
+import platform
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -114,6 +116,18 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     dataset_sha256 = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
+    training_config = {
+        "epochs": args.epochs, "patience": args.patience,
+        "hidden_dim": args.hidden_dim, "heads": args.heads,
+        "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
+        "seed": args.seed, "pos_weight": train_negative / train_positive,
+        "loss": "binary_cross_entropy_with_logits",
+        "checkpoint_selection": "validation_average_precision",
+        "graph_pooling": "mean_syntax_node_embedding",
+    }
+    training_config_sha256 = hashlib.sha256(
+        json.dumps(training_config, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     dataset_slug = re.sub(r"[^a-z0-9]+", "-", samples[0].dataset_id.lower()).strip("-")
     model_id = f"{dataset_slug}-rgcn-gatv2-seed{args.seed}-{args.source_commit[:8]}"
     best_validation_ap = -1.0
@@ -175,6 +189,9 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
                 "dataset_id": samples[0].dataset_id,
                 "dataset_sha256": dataset_sha256,
                 "source_commit": args.source_commit,
+                "dataset_sha256": dataset_sha256,
+                "training_config": training_config,
+                "training_config_sha256": training_config_sha256,
                 "seed": args.seed,
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
@@ -206,6 +223,17 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         "dataset_id": samples[0].dataset_id,
         "dataset_sha256": dataset_sha256,
         "source_commit": args.source_commit,
+        "dataset_sha256": dataset_sha256,
+        "training_config": training_config,
+        "training_config_sha256": training_config_sha256,
+        "runtime": {
+            "python": sys.version.split()[0],
+            "platform": platform.platform(),
+            "torch": torch.__version__,
+            "torch_geometric": __import__("torch_geometric").__version__,
+            "device": str(device),
+            "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
+        },
         "seed": args.seed,
         "device": str(device),
         "best_epoch": best_epoch,
@@ -216,6 +244,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         },
         "prediction_file": str(predictions_path),
         "prediction_file_sha256": hashlib.sha256(predictions_path.read_bytes()).hexdigest(),
+        "checkpoint_sha256": hashlib.sha256(output_path.read_bytes()).hexdigest(),
         "history": history,
         "test_metrics_not_computed": True,
         "note": "Held-out test metrics must be calculated once using eval.benchmark with a reviewed dataset manifest.",
