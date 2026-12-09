@@ -44,8 +44,8 @@ The placeholder command is not runnable until a public dataset has passed source
 
 The graph-level loader now requires:
 - `sample_id`, `group_id`, `dataset_id`, and `split` to be non-empty strings (no coercion of nulls or numeric IDs);
-- each `group_id` to map to one binary label within a split, preventing contradictory labels from manufacturing class coverage;
-- both classes to be represented by independent groups in train, validation, and test;
+- every sample with the same `group_id` to remain in one split, while allowing legitimate mixed labels inside a leakage group (for example, vulnerable and patched versions from the same repository);
+- each binary class to be represented by at least two distinct leakage groups in train, validation, and test, so duplicated samples inside a single group cannot manufacture class coverage;
 - each graph to contain at least one syntax node, because the graph-level readout pools syntax-node embeddings.
 
 The model also fails with a clear error rather than producing a NaN graph embedding when an empty syntax graph is passed directly. These are input-integrity checks, not evidence that labels are correct or that the dataset has been admitted.
