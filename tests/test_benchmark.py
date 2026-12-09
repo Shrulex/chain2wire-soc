@@ -103,7 +103,13 @@ def test_benchmark_records_held_out_test_and_group_bootstrap(tmp_path):
         predictions, manifest, source_commit="a" * 40,
         target_recall=1.0, bootstrap_iterations=50, seed=123,
     )
-    assert result["held_out_test"]["metrics"]["f1"] == 1.0
+    test_metrics = result["held_out_test"]["metrics"]
+    # Validation's highest threshold with 100% recall is 0.8. A test positive
+    # at 0.7 must remain a false negative; the test threshold is never retuned.
+    assert result["threshold_selection"]["threshold"] == 0.8
+    assert test_metrics["f1"] == pytest.approx(2 / 3)
+    assert test_metrics["recall"] == 0.5
+    assert test_metrics["fn"] == 1
     assert result["held_out_test"]["group_bootstrap"]["valid_iterations"] == 50
     assert result["split_integrity"]["test_used_for_model_or_threshold_selection"] is False
     assert result["input"]["groups_by_split"]["test"] == 4

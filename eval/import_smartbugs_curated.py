@@ -50,17 +50,34 @@ def _split_contracts(rows: list[dict[str, Any]], seed: int) -> dict[str, str]:
 
 def _node_labels(graph: Any, vulnerable_lines: set[int]) -> tuple[dict[str, int], list[int]]:
     syntax_nodes = [node for node in graph.nodes if node.node_type == "syntax"]
+    statement_suffixes = ("_statement", "_declaration", "_definition")
+    statement_types = {
+        "function_definition", "function_declaration", "class_definition",
+        "class_declaration", "variable_declaration", "lexical_declaration",
+        "import_statement", "return_statement", "if_statement",
+        "for_statement", "while_statement", "expression_statement",
+    }
     selected, unmapped = set(), []
     for line in sorted(vulnerable_lines):
         candidates = [node for node in syntax_nodes if node.line_start <= line <= node.line_end]
         if not candidates:
             unmapped.append(line)
             continue
-        shortest_span = min(node.line_end - node.line_start for node in candidates)
-        narrowest = [node for node in candidates if node.line_end - node.line_start == shortest_span]
+        # Prefer the narrowest statement/declaration containing the annotated
+        # line; only fall back to arbitrary syntax nodes if the grammar has no
+        # statement node for that line.
+        statement_candidates = [
+            node for node in candidates
+            if node.kind in statement_types or node.kind.endswith(statement_suffixes)
+        ]
+        pool = statement_candidates or candidates
+        shortest_span = min(node.line_end - node.line_start for node in pool)
+        narrowest = [node for node in pool if node.line_end - node.line_start == shortest_span]
         max_depth = max(int(node.attributes.get("depth", 0)) for node in narrowest)
-        selected.update(node.node_id for node in narrowest
-                        if int(node.attributes.get("depth", 0)) == max_depth)
+        selected.update(
+            node.node_id for node in narrowest
+            if int(node.attributes.get("depth", 0)) == max_depth
+        )
     return {node.node_id: int(node.node_id in selected) for node in syntax_nodes}, unmapped
 
 

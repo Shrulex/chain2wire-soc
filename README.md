@@ -10,13 +10,15 @@ Does cross-layer provenance correlation combined with deterministic security ver
 
 ## Project status
 
-- **Phase 0:** architecture baseline and CPU contract CI established.
-- **M1 — Lab & Telemetry:** CPU/mock ingestion path merged; 39 tests and both Compose profile configurations passed. Live container integration remains unverified.
-- **M2 — Code Graph & QLoRA:** CPU/parser foundation merged; model training and audited datasets remain pending.
-- **M3 — Encrypted Flow & TTA:** CPU/parser/dataset/API/session-context graph foundation merged; real data, model training, and drift/TTA experiments remain pending.
-- **M4 — Deterministic Verification:** fixed synthetic Docker/strace and Foundry verifier foundation implemented; real integration workflows are manual-only and have not been executed.
-- **M5–M6:** provenance/Dialectical SOC, dashboard, and ablations remain pending.
-- **Experimental results:** none. No detection-performance or end-to-end claims are made.
+- **Phase 0:** architecture, threat model, schemas, dataset protocol, and CPU CI baseline established.
+- **M1 — Lab & Telemetry:** ingestion, SQLite outbox, typed events, webhook validation, Zeek adapter, and Compose profiles merged. Live Redpanda/Neo4j/Zeek integration remains unverified.
+- **M2 — Code Graph & QLoRA:** Tree-sitter heterogeneous graph extraction, static analysis adapters, graph model and QLoRA training foundations merged. No audited training corpus or trained checkpoint exists.
+- **M3 — Encrypted Flow & TTA:** metadata-only PCAP extraction, flow features, TCN/session-context GraphSAGE training path, KSWIN integration and guarded TTA merged. No approved traffic corpus or trained checkpoint exists.
+- **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier merged. Runtime integration workflows are manual-only and have not been executed.
+- **M5 — Provenance & Dialectical SOC:** SQLite evidence store, explicit cross-layer correlation, deterministic Investigator/Challenger/Judge policy, and SARIF export merged.
+- **M6 — Dashboard & Synthetic Ablations:** local Next.js dashboard, typed incident evidence views, and three reproducible CPU synthetic ablations merged. CI passed on main commit `aeea33310387aa75b087ec27251ed0ae629f6b11` (149 passed, 8 skipped in the PR validation run).
+- **M7 — Research Evaluation:** group-disjoint benchmark evaluator and SmartBugs Curated weakly supervised line-localization importer under development on `feat/m7-research-evaluation`.
+- **Experimental status:** only M6 synthetic mechanism results exist. No public-dataset training, model benchmark, or end-to-end production detection result is claimed.
 
 ## Zero-purchase development strategy
 
@@ -29,7 +31,7 @@ The project must remain buildable without purchasing cloud compute or software:
 
 ## Current development environment
 
-Researcher-provided system: Windows 11, 16 GB RAM, Intel Core i5-1135G7, likely Intel Iris Xe integrated graphics, Docker Desktop not installed, and **1.96 GB free storage (latest researcher confirmation, 2026-12-05)**. An earlier PowerShell measurement recorded approximately 11.83 GiB free on C:. These figures conflict; use 1.96 GB as the conservative working limit until the exact drive and current free-space reading are rechecked. The GPU identification is still provisional; dedicated VRAM has not been established.
+Researcher-provided system: Windows 11, 16 GB RAM, Intel Core i5-1135G7, Intel Iris Xe integrated graphics, and Docker Desktop not installed. Latest PowerShell reading supplied on 2026-12-09 showed approximately 11.83 GiB free on C:. The 14.97 GB hidden volume labelled Image is GPT type Recovery and is not project storage. Do not assign, format, resize, or use it; do not modify DELLSUPPORT or WINRETOOLS. Dedicated GPU VRAM/CUDA capability is not assumed.
 
 The separate 14.97 GB volume labelled `Image` is a hidden Windows Recovery partition. It is not project storage and must not be assigned, formatted, resized, or used. Do not modify `DELLSUPPORT` or `WINRETOOLS`.
 
@@ -144,3 +146,18 @@ The initial CPU-only synthetic M6 run (16 versioned scenarios, seed 42) produced
 - E3 controlled synthetic drift benign FPR 1.000 frozen versus 0.000 with gated TTA; attack recall remained 1.000 in both cases.
 
 These are synthetic implementation/branch-coverage measurements only, not public-dataset or operational SOC performance. Exact fixture hash, confusion matrices, runner version and CI reference are in [the M6 result record](docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md).
+
+
+## M7 research evaluation tooling
+
+The M7 branch adds a dependency-light evaluator for approved binary benchmark predictions. It validates dataset admission metadata, unique sample IDs, group-disjoint train/validation/test splits, finite scores, validation-only threshold selection at a target recall, held-out test metrics, and group-level bootstrap intervals.
+
+It also adds a local importer for SmartBugs Curated that maps upstream vulnerable source-line annotations to the most specific overlapping Tree-sitter nodes. This is an exploratory weakly supervised localization task: unannotated nodes are not verified secure examples, and each source contract retains its original license. Dataset contents and derived graphs are not committed.
+
+See:
+- [M7 evaluation protocol](docs/research/M7_EVALUATION_PROTOCOL.md)
+- [SmartBugs source and label audit](docs/research/SMARTBUGS_CURATED_PROTOCOL.md)
+- [M7 research log](docs/research/M7_RESEARCH_LOG.md)
+- [Dataset manifest](docs/research/DATASET_MANIFEST.md)
+
+No public dataset has been acquired, no model has been trained, and no public benchmark metric is available yet. M7 tooling is not complete until the CI suite passes and a license-reviewed, independently audited dataset is admitted.

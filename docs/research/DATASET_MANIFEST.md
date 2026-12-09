@@ -1,19 +1,25 @@
 # Dataset Manifest
 
-**Manifest version:** 0.1.0  
-**Status:** candidates only — no data acquired, checksummed, or approved for training.
+**Manifest version:** 0.2.0  
+**Status:** no public dataset has been acquired or approved for model training. Source metadata and importer tooling have been inspected; archive checksums, per-file license decisions, label audit and split manifests remain outstanding.
 
 | Dataset | Intended role | Version / release | License | SHA-256 | Labels verified? | Split manifest | Status / limitations |
 |---|---|---|---|---|---|---|---|
 | Datadog malicious packages | npm/PyPI malicious examples | TBD | TBD | TBD | No | TBD | Candidate only; verify source and terms. |
 | Backstabber's Knife Collection | Malicious package examples | TBD | TBD | TBD | No | TBD | Candidate only; safe static handling first. |
 | Benign npm/PyPI package sample | Benign comparison | Acquisition snapshot TBD | TBD | TBD | No | TBD | Define sampling frame and time to avoid selection bias. |
-| SmartBugs Curated | Labelled Solidity vulnerability corpus | TBD | TBD | TBD | No | TBD | Audit label definitions and duplicate contracts. |
+| SmartBugs Curated | Weakly supervised Solidity source-line localization | upstream commit 230e649123477eff332742a59a1c7cc6dc286cab (2024-06-16) | Apache-2.0 for repository metadata/scripts; contract files retain original per-file licenses | Not acquired | Upstream vulnerability-line annotations inspected; local mapping not yet validated on full corpus | Planned contract-source-hash group split | Not balanced secure/vulnerable classification data; non-annotated nodes are weak negatives only. |
 | SmartBugs Wild | Solidity corpus | TBD | TBD | TBD | No | TBD | Do not assume all entries are malicious or labelled. |
 | DAppSCAN / Code4rena | Solidity benchmark | TBD | TBD | TBD | No | TBD | Verify redistribution and use permissions. |
 | CIRA-CIC-DoHBrw-2020 | DoH traffic | 2020 release | TBD | TBD | No | TBD | Preserve original labels and capture semantics. |
-| CESNET-QUIC22 | QUIC background and temporal drift | Zenodo record/version TBD | TBD | TBD | No | Chronological, session-grouped | Treat as benign/background only where source supports it; not malicious exfiltration ground truth. |
+| CESNET-QUIC22 | QUIC background and temporal drift | Zenodo v2 (2023); four weeks / 153M flows | TBD; verify source terms | Not acquired | Original labels/classes documented by DataZoo | Chronological, session-grouped | Full corpus is about 89 GB uncompressed; one archive listed for download is 21 GB. Not malicious exfiltration ground truth. |
 | Chain2Wire-Bench | Controlled cross-layer scenarios | Internal version TBD | Project-defined | Per-artifact | Generated labels | Scenario-grouped | Synthetic fixtures; publish generator and scenario manifest. |
+
+## M7 source review notes
+
+- **SmartBugs Curated:** upstream README documents annotated vulnerable source lines and states contract files retain their original licenses. The SmartBugs catalogue lists 143 SB Curated contracts. It is admitted only as a weakly supervised source-line localization candidate; audit individual contract licenses and labels before redistribution or publication.
+- **CESNET-QUIC22:** CESNET DataZoo describes 153 million QUIC flow samples over four weeks, 102 application classes and three background classes. Its size is incompatible with laptop storage and should not be downloaded wholesale for the zero-purchase plan. Preserve source classes; do not interpret background traffic or QUIC itself as attack labels.
+- **M7 importer:** `eval/import_smartbugs_curated.py` reads a local upstream clone, hashes each source, maps annotated lines to narrow Tree-sitter nodes and keeps exact-source-hash groups in one split. It does not perform an independent license review or upload source code.
 
 ## Acquisition record template
 

@@ -86,3 +86,23 @@ contract Vault {
     samples = load_training_jsonl(output)
     assert len(samples) == 11
     assert {sample.split for sample in samples} == {"train", "validation", "test"}
+
+
+def test_node_labels_prefer_statement_nodes_over_deeper_expression_leaves():
+    from types import SimpleNamespace
+    from services.graph_ml.ir import GraphNode
+    from eval.import_smartbugs_curated import _node_labels
+
+    nodes = [
+        GraphNode("root", "syntax", "source_file", "sample.sol", 1, 10,
+                  attributes={"depth": 0}),
+        GraphNode("statement", "syntax", "expression_statement", "sample.sol", 5, 5,
+                  attributes={"depth": 4}),
+        GraphNode("call", "syntax", "call_expression", "sample.sol", 5, 5,
+                  attributes={"depth": 5}),
+        GraphNode("identifier", "syntax", "identifier", "sample.sol", 5, 5,
+                  attributes={"depth": 6}),
+    ]
+    labels, unmapped = _node_labels(SimpleNamespace(nodes=nodes), {5})
+    assert labels == {"root": 0, "statement": 1, "call": 0, "identifier": 0}
+    assert unmapped == []
