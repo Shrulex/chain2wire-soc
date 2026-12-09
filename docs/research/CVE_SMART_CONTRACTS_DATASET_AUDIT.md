@@ -93,7 +93,7 @@ A future bounded graph extraction would still need to check the exact release ar
 | Repository-authored dataset content licence identified | CC BY 4.0 for repository-authored dataset content only; third-party sources excluded |
 | Per-file third-party contract-source rights reviewed | Not reviewed |
 | CVE/artifact correspondence labels independently establish vulnerability truth | No |
-| Sufficient independent Reentrancy positive groups | <badge color="danger">No — one SWC-107 / Iuliano 1A1 case</badge> |
+| Sufficient independent Reentrancy positive groups | No — one SWC-107 / Iuliano 1A1 case |
 | Leakage-safe, frozen graph split generated | Not generated |
 | Suitable as primary Reentrancy benchmark | Not admitted |
 | Suitable as supplementary exploratory source | Candidate only, after rights and label review |
