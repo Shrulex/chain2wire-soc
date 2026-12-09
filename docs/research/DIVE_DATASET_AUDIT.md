@@ -79,3 +79,13 @@ Until those gates pass, keep `license_verified=false` and `labels_verified=false
 
 1. Alsunaidi, S. J., Aljamaan, H., & Hammoudeh, M. (2026). DIVE: A Multi-Label Smart Contract Vulnerability Dataset. *Scientific Data*, 13, 664. https://doi.org/10.1038/s41597-026-07025-5
 2. DIVE dataset record. Zenodo. https://doi.org/10.5281/zenodo.18519253
+
+## 7. Dataset-label distribution and framework licence separation (follow-up audit)
+
+The paper's multi-label distribution figure reports **11,400 Reentrancy-positive contracts (51.1%)** and **2,686 contracts in the separate Safe category**, within the 22,330-contract population. Other vulnerability labels overlap with Reentrancy because the task is multi-label. For a Reentrancy one-vs-rest experiment, the mathematical complement is 10,930 records, but those must be described as **not labelled Reentrancy**, not “safe”; the separate Safe label is not interchangeable with Reentrancy-negative. Preserve the eight output labels and all per-tool votes.
+
+The GitHub framework repository is independently pinned at `DIVE4Data/DIVE` main commit `e83cd39633f6c34340c10a5c00371243d34110fe`. Its own `LICENSE.md` states CC BY-NC 4.0 and reserves patent rights. That is the **framework repository's** licence, not the dataset's licence. The dataset article states CC BY 4.0 for the dataset (DOI `10.5281/zenodo.18519253`); this still does not resolve rights in every third-party Etherscan source artifact. The framework GitHub tree contains no dataset labels or Solidity corpus, only placeholders; the released Zenodo archives are the required source of data.
+
+The dataset's raw/preprocessed feature design includes Etherscan `LicenseType` metadata. A future bounded extraction must retain this field and produce a per-contract licence ledger before graph generation. Blank, None, Unknown, non-commercial, reciprocal, or conflicting terms must be excluded or separately cleared. Do not infer a source-code redistribution grant solely from the dataset's CC BY 4.0 research-data licence.
+
+No archive version, file checksum, file size or source contract has been independently captured or acquired by Chain2Wire. The DIVE sample remains a candidate only; these counts and clarifications do not change the admission decision.
