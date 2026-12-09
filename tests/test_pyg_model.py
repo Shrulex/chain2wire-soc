@@ -86,7 +86,7 @@ def test_legacy_node_checkpoint_remains_loadable_after_graph_head_addition():
 
 def test_model_rejects_nonpositive_attention_head_count():
     graph = extract_code_graph(
-        "def f(cmd):\\n    subprocess.run(cmd)\\n",
+        "def f(cmd):\n    subprocess.run(cmd)\n",
         "worker.py",
     )
     bundle = to_pyg_heterodata(graph)
