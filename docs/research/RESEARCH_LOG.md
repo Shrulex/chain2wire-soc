@@ -291,3 +291,15 @@
 - The DataZoo batch contains additional identifiers, IP addresses, ports, QUIC SNI and user-agent metadata. The adapter extracts only `TIME_FIRST` into a separate list and deletes the original metadata frame before feature processing. It writes no IP/SNI/user-agent/flow-ID data and closes each per-week PyTables dataset after iteration.
 - Added synthetic tests for feature mapping, bounded-cache preflight, explicit rights acknowledgement, chronological batches, complete APP-class configuration, privacy non-persistence, and per-week reader cleanup. CI is configured to run `python -m eval.run_cesnet_quic22_drift --help` without installing DataZoo; no external package, cache, dataset archive or network download is needed.
 - The full archive remains unacquired. No XS cache is staged, no real traffic has been evaluated, and no public-traffic efficacy or attack-detection claim is made. Real-cache execution remains blocked on independent rights review and an already-provisioned free research cache; it must not use the laptop's constrained storage.
+
+## 2026-12-10 — Distribution-drift context integrated with SOC evidence
+
+- Added strict shared `FlowDriftObservation` event contract. It records window identity, sample count, feature names, detected features, per-feature p-values, family-wise/per-feature alpha, and optional dataset ID. Payload bytes, attack labels, and online model adaptation are fixed to false; p-values and family-alpha correction are validated.
+- Added `services.wire_ml.soc_adapter.to_soc_drift_observation` to convert the existing River KSWIN signal into the typed SOC record. Provenance keys are copied only when explicitly supplied by the caller.
+- Extended the versioned ingestion event union and durable outbox topic map; these non-alert records publish to `wire.drift`.
+- Added `flow_drift_observation` to the SOC record registry and REST ingestion model. SOC incident summaries preserve drift IDs separately from code/flow alert IDs.
+- Correlation still requires a code or encrypted-flow alert. Drift observations may connect to those records only through an explicit provenance key or exact evidence reference; scenario ID/time proximity is not a causal link.
+- Added a separate drift-context inventory to the Investigator/Challenger tools. The Challenger surfaces a caution that drift is not maliciousness/benignness ground truth, but the Judge does not read drift fields when computing ESCALATE_BLOCK or DISMISS_FP.
+- Added SARIF rule `C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT` at level `note`, with `contextOnly=true` and `maliciousnessVerdict=false`.
+- Added tests for strict schema semantics, signal conversion, outbox topic delivery, drift-only incident rejection, explicit-provenance-only links, unchanged triage dispositions, and note-only SARIF output.
+- This integration does not turn CESNET-QUIC22 APP labels into attack labels or associate public traffic with a repository/build. The QUIC22 licence/cache gate remains in place; no traffic was downloaded or processed.

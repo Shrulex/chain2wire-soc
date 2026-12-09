@@ -5,6 +5,7 @@ from shared.schemas import (
     ApplicationProtocol,
     CodeSliceAlert,
     EncryptedFlowAlert,
+    FlowDriftObservation,
     SandboxVerdict,
     VerificationVerdict,
 )
@@ -132,3 +133,69 @@ def test_correlation_requires_at_least_one_detector_alert():
         ProvenanceCorrelator().correlate(
             [sandbox_verdict()], "scenario-001"
         )
+
+def flow_drift_observation(**overrides):
+    values = {
+        "event_id": "drift-event-001",
+        "scenario_id": "scenario-001",
+        "window_id": "quic-week-44-000001",
+        "sample_count": 120,
+        "feature_names": [
+            "mean_packet_bytes",
+            "p95_iat_ms",
+            "source_destination_byte_ratio",
+            "packets_per_second",
+        ],
+        "drift_features": ["mean_packet_bytes"],
+        "feature_p_values": {
+            "mean_packet_bytes": 0.001,
+            "p95_iat_ms": 0.5,
+            "source_destination_byte_ratio": 0.5,
+            "packets_per_second": 0.5,
+        },
+        "family_alpha": 0.01,
+        "per_feature_alpha": 0.0025,
+        "dataset_id": "CESNET-QUIC22",
+    }
+    values.update(overrides)
+    return FlowDriftObservation(**values)
+
+
+def test_drift_observation_is_preserved_as_context_without_becoming_an_alert():
+    observation = flow_drift_observation()
+    code = code_alert()
+    flow = flow_alert()
+    incident = ProvenanceCorrelator().correlate(
+        [code, flow, observation], "scenario-001"
+    )
+
+    assert incident.drift_observation_ids == ["drift-event-001"]
+    assert incident.linked_alert_ids == ["code-alert-001", "flow-alert-001"]
+    assert len(incident.edges) == 1
+    assert all(
+        "drift-event-001" not in {edge.source_record_id, edge.target_record_id}
+        for edge in incident.edges
+    )
+
+
+def test_drift_observation_alone_cannot_create_an_incident():
+    with pytest.raises(ValueError, match="at least one code or encrypted-flow alert"):
+        ProvenanceCorrelator().correlate(
+            [flow_drift_observation()], "scenario-001"
+        )
+
+
+def test_drift_observation_links_only_with_explicit_provenance():
+    observation = flow_drift_observation(commit_sha="a" * 40)
+    incident = ProvenanceCorrelator().correlate(
+        [code_alert(), flow_alert(), observation], "scenario-001"
+    )
+
+    drift_edges = [
+        edge for edge in incident.edges
+        if "drift-event-001" in {edge.source_record_id, edge.target_record_id}
+    ]
+    assert len(drift_edges) == 2
+    assert all("commit_sha" in edge.matched_keys for edge in drift_edges)
+    assert incident.drift_observation_ids == ["drift-event-001"]
+

@@ -15,6 +15,7 @@ TOPICS = {
     "pull_request": "pr.events",
     "build_scenario": "build.events",
     "zeek_connection": "zeek.flows",
+    "flow_drift_observation": "wire.drift",
 }
 
 
