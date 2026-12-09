@@ -150,6 +150,12 @@ def test_flow_drift_observation_is_context_not_an_alert():
             "packets_per_second": 0.1,
             "source_destination_byte_ratio": 0.1,
         }},
+        {"feature_p_values": {
+            "mean_packet_bytes": True,
+            "p95_iat_ms": 0.1,
+            "packets_per_second": 0.1,
+            "source_destination_byte_ratio": 0.1,
+        }},
     ],
 )
 def test_flow_drift_observation_rejects_invalid_or_unsafe_metadata(overrides):
