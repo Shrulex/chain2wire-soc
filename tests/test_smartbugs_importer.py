@@ -187,4 +187,3 @@ contract Vault{index} {{
         and record["source_metadata"]["license_review_status"] == "UNREVIEWED"
         for record in records
     )
-\n
