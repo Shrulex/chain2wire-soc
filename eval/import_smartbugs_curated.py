@@ -25,7 +25,7 @@ def sha256_file(path: Path) -> str:
 
 
 SPDX_LICENSE_RE = re.compile(
-    r"SPDX-License-Identifier\\s*:\\s*([^\\r\\n*]+)",
+    r"SPDX-License-Identifier\s*:\s*([^\r\n*]+)",
     re.IGNORECASE,
 )
 
