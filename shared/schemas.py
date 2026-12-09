@@ -5,12 +5,13 @@ explicit. Event types are stable JSON contracts shared by every service.
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Annotated, Any, Literal, Union
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.networks import IPvAnyAddress
 
 
@@ -161,6 +162,51 @@ class EncryptedFlowAlert(EventEnvelope):
     tta_adapted: bool = False
     model_version: str = Field(min_length=1)
     flow_feature_ref: str
+
+
+class FlowDriftObservation(EventEnvelope):
+    """Non-alert distribution-drift context; never an attack or benign verdict."""
+
+    event_type: Literal["flow_drift_observation"] = "flow_drift_observation"
+    source: LayerSource = LayerSource.WIRE_FLOW
+    window_id: str = Field(min_length=1)
+    detector: Literal["river_kswin"] = "river_kswin"
+    sample_count: int = Field(ge=1)
+    feature_names: list[str] = Field(min_length=1)
+    drift_features: list[str] = Field(default_factory=list)
+    feature_p_values: dict[str, float | None]
+    family_alpha: float = Field(gt=0.0, lt=1.0)
+    per_feature_alpha: float = Field(gt=0.0, lt=0.01)
+    dataset_id: str | None = None
+    payload_bytes_used: Literal[False] = False
+    attack_labels_present: Literal[False] = False
+    online_model_adaptation: Literal[False] = False
+
+    @model_validator(mode="after")
+    def validate_distribution_only_contract(self) -> "FlowDriftObservation":
+        if len(set(self.feature_names)) != len(self.feature_names):
+            raise ValueError("feature_names must be unique")
+        if any(not name.strip() for name in self.feature_names):
+            raise ValueError("feature_names must not contain blank names")
+        if len(set(self.drift_features)) != len(self.drift_features):
+            raise ValueError("drift_features must be unique")
+        if not set(self.drift_features).issubset(self.feature_names):
+            raise ValueError("drift_features must be a subset of feature_names")
+        if set(self.feature_p_values) != set(self.feature_names):
+            raise ValueError("feature_p_values must contain exactly one entry per feature")
+        for feature, value in self.feature_p_values.items():
+            if value is not None and (
+                not math.isfinite(value) or not 0.0 <= value <= 1.0
+            ):
+                raise ValueError(f"p-value for {feature!r} must be between 0 and 1")
+        expected_alpha = self.family_alpha / len(self.feature_names)
+        if not math.isclose(
+            self.per_feature_alpha, expected_alpha, rel_tol=1e-6, abs_tol=1e-12
+        ):
+            raise ValueError(
+                "per_feature_alpha must equal family_alpha divided by feature count"
+            )
+        return self
 
 
 class InvariantResult(StrictModel):
