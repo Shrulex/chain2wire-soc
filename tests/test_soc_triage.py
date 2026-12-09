@@ -5,6 +5,7 @@ from shared.schemas import (
     CodeSliceAlert,
     DialecticalDecision,
     EncryptedFlowAlert,
+    FlowDriftObservation,
     SandboxVerdict,
     VerificationVerdict,
 )
@@ -178,3 +179,78 @@ def test_sarif_schema_and_decision_model_are_json_serializable():
     records = [code_alert(), flow_alert(), verifier(VerificationVerdict.PASS_EXPLOIT)]
     _, decision = run(records)
     assert DialecticalDecision.model_validate_json(decision.model_dump_json()) == decision
+
+def flow_drift_observation():
+    return FlowDriftObservation(
+        event_id="triage-drift-context",
+        scenario_id="scenario",
+        window_id="quic-window-001",
+        sample_count=120,
+        feature_names=[
+            "mean_packet_bytes",
+            "p95_iat_ms",
+            "source_destination_byte_ratio",
+            "packets_per_second",
+        ],
+        drift_features=["mean_packet_bytes", "p95_iat_ms"],
+        feature_p_values={
+            "mean_packet_bytes": 0.001,
+            "p95_iat_ms": 0.002,
+            "source_destination_byte_ratio": 0.5,
+            "packets_per_second": 0.5,
+        },
+        family_alpha=0.01,
+        per_feature_alpha=0.0025,
+        dataset_id="CESNET-QUIC22",
+    )
+
+
+def test_drift_context_does_not_change_escalation_or_dismissal_decisions():
+    escalation_records = [
+        code_alert(),
+        flow_alert(),
+        verifier(VerificationVerdict.PASS_EXPLOIT),
+    ]
+    _, escalation_without_drift = run(escalation_records)
+    _, escalation_with_drift = run(
+        [*escalation_records, flow_drift_observation()]
+    )
+    assert escalation_with_drift.final_verdict == escalation_without_drift.final_verdict == "ESCALATE_BLOCK"
+    assert escalation_with_drift.confidence == escalation_without_drift.confidence
+    assert "distribution-change context only" in escalation_with_drift.challenger_rebuttal
+
+    dismissal_records = [
+        code_alert(0.2),
+        flow_alert(0.3),
+        verifier(VerificationVerdict.NO_EXPLOIT),
+    ]
+    _, dismissal_without_drift = run(dismissal_records)
+    _, dismissal_with_drift = run(
+        [*dismissal_records, flow_drift_observation()]
+    )
+    assert dismissal_with_drift.final_verdict == dismissal_without_drift.final_verdict == "DISMISS_FP"
+    assert dismissal_with_drift.confidence == dismissal_without_drift.confidence
+    assert "distribution-change context only" in dismissal_with_drift.challenger_rebuttal
+
+
+def test_sarif_exports_drift_as_note_with_explicit_context_only_flags():
+    records = [
+        code_alert(),
+        flow_alert(),
+        verifier(VerificationVerdict.PASS_EXPLOIT),
+        flow_drift_observation(),
+    ]
+    incident, decision = run(records)
+    sarif = build_sarif(incident, decision, records)
+    results = sarif["runs"][0]["results"]
+    drift_results = [
+        result for result in results
+        if result["ruleId"] == "C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT"
+    ]
+
+    assert len(drift_results) == 1
+    assert drift_results[0]["level"] == "note"
+    assert drift_results[0]["properties"]["contextOnly"] is True
+    assert drift_results[0]["properties"]["maliciousnessVerdict"] is False
+    assert "not an attack or benign verdict" in drift_results[0]["message"]["text"]
+
