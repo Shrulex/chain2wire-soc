@@ -9,6 +9,7 @@ from shared.schemas import (
     BuildScenarioEvent,
     CodeSliceAlert,
     EncryptedFlowAlert,
+    FlowDriftObservation,
     PullRequestEvent,
     SandboxVerdict,
     ZeekConnectionEvent,
@@ -21,6 +22,7 @@ RECORD_MODELS = {
     "zeek_connection": ZeekConnectionEvent,
     "code_alert": CodeSliceAlert,
     "flow_alert": EncryptedFlowAlert,
+    "flow_drift_observation": FlowDriftObservation,
     "sandbox_verdict": SandboxVerdict,
 }
 
@@ -30,6 +32,7 @@ SocRecord = Union[
     ZeekConnectionEvent,
     CodeSliceAlert,
     EncryptedFlowAlert,
+    FlowDriftObservation,
     SandboxVerdict,
 ]
 
@@ -43,6 +46,7 @@ class RecordInput(BaseModel):
         "zeek_connection",
         "code_alert",
         "flow_alert",
+        "flow_drift_observation",
         "sandbox_verdict",
     ]
     payload: dict[str, Any]
@@ -77,6 +81,7 @@ class CorrelatedIncident(BaseModel):
     code_alert_ids: list[str] = Field(default_factory=list)
     flow_alert_ids: list[str] = Field(default_factory=list)
     sandbox_verdict_ids: list[str] = Field(default_factory=list)
+    drift_observation_ids: list[str] = Field(default_factory=list)
     edges: list[CorrelationEdge] = Field(default_factory=list)
     evidence_refs: list[str] = Field(default_factory=list)
 
@@ -162,6 +167,22 @@ def summarize_record(record: SocRecord) -> dict[str, Any]:
             "tta_adapted": record.tta_adapted,
             "model_version": record.model_version,
             "flow_feature_ref": record.flow_feature_ref,
+        }
+    elif isinstance(record, FlowDriftObservation):
+        result["details"] = {
+            "window_id": record.window_id,
+            "detector": record.detector,
+            "sample_count": record.sample_count,
+            "feature_names": list(record.feature_names),
+            "drift_features": list(record.drift_features),
+            "feature_p_values": dict(record.feature_p_values),
+            "family_alpha": record.family_alpha,
+            "per_feature_alpha": record.per_feature_alpha,
+            "dataset_id": record.dataset_id,
+            "payload_bytes_used": record.payload_bytes_used,
+            "attack_labels_present": record.attack_labels_present,
+            "online_model_adaptation": record.online_model_adaptation,
+            "interpretation": "distribution change only; not an attack verdict",
         }
     elif isinstance(record, SandboxVerdict):
         result["alert_id"] = record.alert_id
