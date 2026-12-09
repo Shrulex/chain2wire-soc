@@ -16,7 +16,7 @@ def _manifest(path):
         "license": "CC0-1.0",
         "license_verified": True,
         "labels_verified": True,
-        "archive_sha256": hashlib.sha256(b"fixture archive").hexdigest(),
+        "dataset_sha256": hashlib.sha256(b"fixture dataset").hexdigest(),
         "feature_version": "test-feature-1",
         "label_policy": "explicit fixture binary labels",
     }), encoding="utf-8")
@@ -34,7 +34,7 @@ def _rows():
         for group, label, score in groups:
             result.append({
                 "sample_id": f"{split}-{group}", "group_id": group,
-                "dataset_id": "fixture-v1", "split": split,
+                "dataset_id": "fixture-v1", "dataset_sha256": hashlib.sha256(b"fixture dataset").hexdigest(), "split": split,
                 "label": label, "score": score, "model_id": "fixture-model",
             })
     return result
@@ -66,7 +66,7 @@ def test_loader_rejects_group_leakage(tmp_path):
     path = tmp_path / "predictions.jsonl"
     _write_rows(path, data)
     with pytest.raises(ValueError, match="group leakage"):
-        load_predictions(path, "fixture-v1")
+        load_predictions(path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest())
 
 
 def test_loader_rejects_duplicate_ids_and_non_finite_scores(tmp_path):
@@ -75,12 +75,12 @@ def test_loader_rejects_duplicate_ids_and_non_finite_scores(tmp_path):
     path = tmp_path / "predictions.jsonl"
     _write_rows(path, data)
     with pytest.raises(ValueError, match="duplicate sample_id"):
-        load_predictions(path, "fixture-v1")
+        load_predictions(path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest())
     data = _rows()
     data[0]["score"] = float("nan")
     _write_rows(path, data)
     with pytest.raises(ValueError, match="finite"):
-        load_predictions(path, "fixture-v1")
+        load_predictions(path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest())
 
 
 def test_loader_rejects_unverified_manifest(tmp_path):
@@ -131,3 +131,45 @@ def test_average_precision_handles_tied_scores_without_order_bias():
     from eval.benchmark import _average_precision
     assert _average_precision([1, 0], [0.5, 0.5]) == 0.5
     assert _average_precision([0, 1], [0.5, 0.5]) == 0.5
+
+
+def test_loader_rejects_prediction_dataset_hash_mismatch(tmp_path):
+    data = _rows()
+    data[0]["dataset_sha256"] = "0" * 64
+    path = tmp_path / "predictions.jsonl"
+    _write_rows(path, data)
+    with pytest.raises(ValueError, match="dataset_sha256"):
+        load_predictions(
+            path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest()
+        )
+
+
+def test_training_admission_requires_reviewed_manifest_and_exact_dataset_hash(tmp_path):
+    from eval.benchmark import validate_training_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    dataset = tmp_path / "graphs.jsonl"
+    dataset.write_bytes(b"fixture dataset")
+    _manifest(manifest)
+    approved, manifest_sha256 = validate_training_dataset_manifest(
+        manifest, dataset, "fixture-v1"
+    )
+    assert approved["dataset_id"] == "fixture-v1"
+    assert len(manifest_sha256) == 64
+
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["labels_verified"] = False
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="labels_verified"):
+        validate_training_dataset_manifest(manifest, dataset, "fixture-v1")
+
+
+def test_training_admission_rejects_dataset_hash_mismatch(tmp_path):
+    from eval.benchmark import validate_training_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    dataset = tmp_path / "graphs.jsonl"
+    dataset.write_bytes(b"different graph dataset")
+    _manifest(manifest)
+    with pytest.raises(ValueError, match="SHA-256"):
+        validate_training_dataset_manifest(manifest, dataset, "fixture-v1")

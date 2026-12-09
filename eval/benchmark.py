@@ -45,13 +45,28 @@ def load_dataset_manifest(path: str | Path) -> tuple[dict[str, Any], str]:
         raise ValueError("dataset manifest must explicitly set license_verified=true")
     if manifest.get("labels_verified") is not True:
         raise ValueError("dataset manifest must explicitly set labels_verified=true")
-    archive_hash = manifest.get("archive_sha256")
-    if not isinstance(archive_hash, str) or not SHA256_RE.fullmatch(archive_hash):
-        raise ValueError("archive_sha256 must be a verified 64-character SHA-256")
+    dataset_hash = manifest.get("dataset_sha256")
+    if not isinstance(dataset_hash, str) or not SHA256_RE.fullmatch(dataset_hash):
+        raise ValueError("dataset_sha256 must be a verified 64-character SHA-256")
     return manifest, hashlib.sha256(raw).hexdigest()
 
 
-def load_predictions(path: str | Path, dataset_id: str) -> list[dict[str, Any]]:
+def validate_training_dataset_manifest(
+    manifest_path: str | Path,
+    dataset_path: str | Path,
+    dataset_id: str,
+) -> tuple[dict[str, Any], str]:
+    """Require a reviewed manifest bound to the exact graph JSONL before training."""
+    manifest, manifest_sha256 = load_dataset_manifest(manifest_path)
+    if manifest["dataset_id"] != dataset_id:
+        raise ValueError("training dataset_id does not match the reviewed manifest")
+    actual_dataset_sha256 = sha256_file(dataset_path)
+    if manifest["dataset_sha256"] != actual_dataset_sha256:
+        raise ValueError("training dataset SHA-256 does not match the reviewed manifest")
+    return manifest, manifest_sha256
+
+
+def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> list[dict[str, Any]]:
     rows, seen = [], set()
     group_splits = defaultdict(set)
     split_counts = {name: 0 for name in SPLITS}
@@ -69,9 +84,12 @@ def load_predictions(path: str | Path, dataset_id: str) -> list[dict[str, Any]]:
             sample_id = _require_text(row.get("sample_id"), "sample_id")
             group_id = _require_text(row.get("group_id"), "group_id")
             row_dataset = _require_text(row.get("dataset_id"), "dataset_id")
+            row_dataset_sha = _require_text(row.get("dataset_sha256"), "dataset_sha256")
             split = _require_text(row.get("split"), "split")
             if row_dataset != dataset_id:
                 raise ValueError(f"predictions line {line_number}: dataset_id does not match manifest")
+            if row_dataset_sha != dataset_sha256:
+                raise ValueError(f"predictions line {line_number}: dataset_sha256 does not match manifest")
             if split not in SPLITS:
                 raise ValueError(f"predictions line {line_number}: invalid split {split!r}")
             if sample_id in seen:
@@ -92,6 +110,7 @@ def load_predictions(path: str | Path, dataset_id: str) -> list[dict[str, Any]]:
             split_labels[split].add(label)
             rows.append({"sample_id": sample_id, "group_id": group_id, "dataset_id": row_dataset,
                          "split": split, "label": label, "score": score, "model_id": model_id,
+                "dataset_sha256": row_dataset_sha,
                          "family": row.get("family"), "timestamp": row.get("timestamp")})
     if not rows:
         raise ValueError("predictions file contains no rows")
@@ -231,7 +250,9 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
     if not GIT_SHA_RE.fullmatch(source_commit):
         raise ValueError("source_commit must be a 7-40 character hexadecimal Git SHA")
     manifest, manifest_hash = load_dataset_manifest(manifest_path)
-    rows = load_predictions(predictions_path, manifest["dataset_id"])
+    rows = load_predictions(
+        predictions_path, manifest["dataset_id"], manifest["dataset_sha256"]
+    )
     by_split = {name: [row for row in rows if row["split"] == name] for name in SPLITS}
     threshold = select_threshold([row["label"] for row in by_split["validation"]],
                                  [row["score"] for row in by_split["validation"]], target_recall)
@@ -252,7 +273,7 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
                         "source_url": manifest["source_url"], "license": manifest["license"],
                         "license_verified": manifest["license_verified"],
                         "labels_verified": manifest["labels_verified"],
-                        "archive_sha256": manifest["archive_sha256"],
+                        "dataset_sha256": manifest["dataset_sha256"],
                         "manifest_sha256": manifest_hash, "feature_version": manifest["feature_version"],
                         "label_policy": manifest["label_policy"]},
             "input": {"predictions_sha256": sha256_file(predictions_path),

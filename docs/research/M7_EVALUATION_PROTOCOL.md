@@ -1,0 +1,73 @@
+# M7 Research Evaluation Protocol
+
+**Status:** generic benchmark evaluator and manifest checks are merged. A dataset-agnostic graph-level HeteroGNN head, group-isolated graph dataset loader, and trainer are under validation in this branch. No public dataset is currently approved for the primary binary classifier; no public dataset model has been trained.
+
+## Universal prediction contract
+
+One JSONL row represents one held-out item and contains:
+- \`sample_id\`: unique item ID;
+- \`group_id\`: leakage-control unit (contract source fingerprint, package/repository, or original traffic session/capture);
+- \`dataset_id\`: identifier from a reviewed dataset manifest;
+- \`dataset_sha256\`: exact SHA-256 of the graph/feature dataset JSONL used for training and scoring;
+- \`split\`: train, validation, or test;
+- \`label\`: audited integer 0 or 1;
+- \`score\`: finite probability in [0, 1];
+- \`model_id\`: stable model/checkpoint identifier.
+
+The manifest must include dataset_id, release, source_url, license, feature_version, label_policy, dataset_sha256, license_verified=true, and labels_verified=true. Each prediction row must carry the same dataset_sha256. The evaluator rejects unverified manifests, invalid labels/scores, duplicate sample IDs, model mixing, incomplete splits, group leakage, and dataset hash mismatch.
+
+The decision threshold is selected on validation only: choose the highest score threshold achieving the pre-registered target recall (default 0.90). Apply that frozen threshold to the held-out test split once. Report confusion counts, precision, recall, F1, specificity, FPR, balanced accuracy, average precision, ROC-AUC, and 95% percentile confidence intervals from group-level bootstrap. Bootstrap by group, not overlapping packet windows or graph fragments.
+
+The generic evaluator is \`eval/benchmark.py\`. It calculates test metrics only from external prediction rows and does not train, select a model, or tune a threshold on test.
+
+## M7-E1: Graph-level contract/property classification (dataset not selected)
+
+The model branch adds:
+- a contract-level loader with unique sample IDs, one dataset ID, binary graph labels, and train/validation/test group isolation;
+- a mean-pooled syntax-node graph head alongside the existing syntax-node localization head;
+- a graph-level trainer with train-only optimization, validation average-precision checkpoint selection, exact dataset-hash binding, and prediction export;
+- no test metrics in the trainer; held-out test metrics remain the evaluator's responsibility.
+
+Training is deliberately fail-closed: the trainer requires both the graph JSONL and a separate reviewed manifest. The manifest must set `license_verified=true` and `labels_verified=true`, identify the same `dataset_id`, and contain the SHA-256 of the exact graph JSONL. The trainer rejects a missing, unreviewed, mismatched, or stale manifest before importing PyTorch or starting training. For a future admitted dataset, the command shape is:
+
+```bash
+python -m services.graph_ml.train_contract_gnn \
+  --dataset data/reviewed/contracts.graphs.jsonl \
+  --manifest data/reviewed/manifest.json \
+  --source-commit <chain2wire-commit-sha> \
+  --output artifacts/graph-ml/contract-classifier.pt
+```
+
+The placeholder command is not runnable until a public dataset has passed source-license and label review. In particular, the quarantined CGT eThor/SWC-107 subset must not be marked verified.
+
+**No primary corpus is admitted yet.** The initially inspected CGT eThor/reentrancy/SWC-107 subset had 702 source assessment rows and 596 normalized source groups (172 positive/424 negative) in its CSV. However, CGT's own paper reports 166 problematic/incorrect eThor classifications for the relevant weakness category. The subset is quarantined for label-noise analysis and must not be trained or evaluated as primary ground truth without a complete, versioned correction. See [CGT eThor label audit](CGT_EVALUATION_PROTOCOL.md).
+
+A separate ReentrancyStudy-Data repository is a candidate, but its exact label semantics, negative-class meaning, source mapping, per-contract license, and feasible small-sample acquisition path are not yet approved. Do not use its name or advertised row counts as validation of labels.
+
+## M7-E2: Source-line localization (exploratory weak supervision)
+
+SmartBugs Curated lists 143 vulnerable Solidity contracts with source-line annotations. The local importer maps annotated lines to the narrowest/deepest Tree-sitter statement/declaration node it can find. Non-annotated nodes are weak negatives only; they are not audited secure examples. This collection is not a balanced secure/vulnerable contract dataset and cannot estimate contract-level false-positive rates. Contract source files retain their original licenses.
+
+This task may be used for exploratory node localization and parser-alignment analysis, not as the primary binary classification benchmark.
+
+## M7-E3: Encrypted traffic and temporal drift (planned)
+
+CESNET-QUIC22 v3 (Zenodo DOI 10.5281/zenodo.10728760, 2024-02-29) describes four weeks of QUIC traffic, 153 million flows, packet-size/direction/inter-arrival sequences, and service/SNI labels. The complete archive is 21 GB and the expanded corpus is approximately 89 GB. This does not fit the current laptop storage constraint. Service/background labels are not malicious-exfiltration labels.
+
+A small, source-reviewed DataZoo subset may be considered for benign application classification and temporal-drift analysis. Pair it with separately labelled controlled DoH/C2 fixtures or another independently labelled attack corpus. Never relabel ordinary QUIC or background traffic as malicious.
+
+## Experiment reporting requirements
+
+For every run record:
+- exact Chain2Wire commit SHA;
+- pinned dataset release/commit and dataset JSONL SHA-256;
+- source and split manifest hashes;
+- model/checkpoint hash and model version;
+- training configuration hash, seed, runtime/library versions, CPU/GPU details;
+- number of samples and independent groups in every split;
+- class distribution, exclusions, parser errors, duplicates/conflicts;
+- validation threshold-selection procedure;
+- test metrics and group-bootstrap interval;
+- raw prediction hash, failure modes, and deviations.
+
+Synthetic M6 mechanism experiments remain separate from public-dataset model results. Never report fixture pass rates as detection accuracy, and never insert estimates or illustrative values in the results registry.

@@ -61,6 +61,9 @@ class HeterogeneousCodeSliceScorer(nn.Module):
         # Labels are defined on syntax nodes. Call candidates inherit the score
         # of their corresponding call-expression syntax node in the API.
         self.sink_head = nn.Linear(self.hidden_dim, 1)
+        # Graph-level output supports contract/property classification datasets
+        # with audited contract labels (separate from syntax-node localization).
+        self.graph_head = nn.Linear(self.hidden_dim, 1)
 
     def forward(self, data: Any) -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]:
         actual_node_types, actual_edge_types = data.metadata()
@@ -123,7 +126,10 @@ class HeterogeneousCodeSliceScorer(nn.Module):
         syntax_hidden = F.gelu(
             hidden_by_type["syntax"] + aggregated["syntax"]
         )
-        logits = {"syntax": self.sink_head(syntax_hidden).squeeze(-1)}
+        syntax_logits = self.sink_head(syntax_hidden).squeeze(-1)
+        graph_embedding = syntax_hidden.mean(dim=0, keepdim=True)
+        graph_logits = self.graph_head(graph_embedding).squeeze(-1)
+        logits = {"syntax": syntax_logits, "graph": graph_logits}
         return logits, attention_weights
 
 
@@ -139,7 +145,17 @@ def build_scorer_from_checkpoint(
         hidden_dim=int(metadata.get("hidden_dim", 64)),
         heads=int(metadata.get("heads", 2)),
     )
-    model.load_state_dict(checkpoint["model_state_dict"])
+    missing, unexpected = model.load_state_dict(
+        checkpoint["model_state_dict"], strict=False
+    )
+    # Earlier node-localization checkpoints predate the graph head. They remain
+    # loadable for syntax scoring; the newly initialized graph head is not a
+    # trained contract classifier unless explicitly fine-tuned.
+    allowed_missing = {"graph_head.weight", "graph_head.bias"}
+    if set(missing) - allowed_missing or unexpected:
+        raise ValueError(
+            f"checkpoint/model parameter mismatch; missing={missing}, unexpected={unexpected}"
+        )
     model.to(map_location)
     model.eval()
     return model
