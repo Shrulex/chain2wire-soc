@@ -176,6 +176,15 @@ class FlowDriftObservation(EventEnvelope):
     attack_labels_present: Literal[False] = False
     online_model_adaptation: Literal[False] = False
 
+    @field_validator("feature_p_values", mode="before")
+    @classmethod
+    def p_values_must_not_be_booleans(cls, value: Any) -> Any:
+        if isinstance(value, dict) and any(
+            isinstance(item, bool) for item in value.values()
+        ):
+            raise ValueError("feature p-values must be numeric, not boolean")
+        return value
+
     @model_validator(mode="after")
     def validate_distribution_only_contract(self) -> "FlowDriftObservation":
         if len(set(self.feature_names)) != len(self.feature_names):
