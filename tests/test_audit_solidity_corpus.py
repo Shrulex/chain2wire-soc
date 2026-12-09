@@ -292,3 +292,151 @@ def test_relative_import_path_escape_is_blocked(tmp_path):
     assert reference["resolved_source_file"] is None
     assert summary["import_resolution_counts"]["BLOCKED_OUTSIDE_COMPILER_ROOT"] == 1
 
+def _write_lineage_manifest(path, source_files, dataset_id="fixture-lineage"):
+    path.write_text(
+        json.dumps({
+            "schema_version": "1.0",
+            "dataset_id": dataset_id,
+            "lineage_groups": [
+                {
+                    "lineage_id": "shared-reviewed-family",
+                    "reason": "Reviewed common source lineage for leakage prevention.",
+                    "source_files": source_files,
+                }
+            ],
+        }, indent=2),
+        encoding="utf-8",
+    )
+
+
+def test_reviewed_lineage_groups_join_different_files_and_labels(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    lineage = tmp_path / "lineage.json"
+    _write_lineage_manifest(
+        lineage,
+        [
+            "0_8/single-function/Scenario0_ree1.sol",
+            "0_8/single-function/Scenario0_safe1.sol",
+        ],
+    )
+
+    records, summary, assignments = build_inventory(
+        root,
+        dataset_id="fixture-lineage",
+        lineage_manifest_path=lineage,
+        seed=23,
+    )
+    positive = next(
+        row for row in records
+        if row["source_file"] == "0_8/single-function/Scenario0_ree1.sol"
+    )
+    safe = next(
+        row for row in records
+        if row["source_file"] == "0_8/single-function/Scenario0_safe1.sol"
+    )
+
+    assert positive["group_id"] == safe["group_id"]
+    assert positive["split"] == safe["split"]
+    assert positive["reviewed_lineage_group_ids"] == ["shared-reviewed-family"]
+    assert safe["reviewed_lineage_group_ids"] == ["shared-reviewed-family"]
+    assert summary["reviewed_lineage_group_count"] == 1
+    assert summary["lineage_manifest_sha256"] == __import__("hashlib").sha256(lineage.read_bytes()).hexdigest()
+    assert len(assignments) == summary["group_count"] == 12
+    assert all(
+        len({row["split"] for row in records if row["group_id"] == group_id}) == 1
+        for group_id in assignments
+    )
+    # A mixed-label lineage group is counted as an independent group for both classes.
+    assert all(
+        summary["independent_groups_by_split_and_label"][split][label] >= 2
+        for split in ("train", "validation", "test")
+        for label in ("0", "1")
+    )
+
+
+def test_reviewed_lineage_group_assignment_is_deterministic(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    lineage = tmp_path / "lineage.json"
+    _write_lineage_manifest(
+        lineage,
+        [
+            "0_8/single-function/Scenario1_ree1.sol",
+            "0_8/single-function/Scenario2_safe1.sol",
+        ],
+    )
+
+    first = build_inventory(
+        root, dataset_id="fixture-lineage", lineage_manifest_path=lineage, seed=91
+    )
+    second = build_inventory(
+        root, dataset_id="fixture-lineage", lineage_manifest_path=lineage, seed=91
+    )
+    assert first[2] == second[2]
+    assert [
+        (row["source_file"], row["group_id"], row["split"])
+        for row in first[0]
+    ] == [
+        (row["source_file"], row["group_id"], row["split"])
+        for row in second[0]
+    ]
+
+
+def test_lineage_manifest_rejects_unknown_or_unlabelled_source_paths(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    lineage = tmp_path / "lineage.json"
+    _write_lineage_manifest(
+        lineage,
+        [
+            "0_8/single-function/Scenario0_ree1.sol",
+            "0_8/single-function/NotInCorpus_safe1.sol",
+        ],
+    )
+    with pytest.raises(ValueError, match="unknown or unlabelled sample paths"):
+        build_inventory(
+            root, dataset_id="fixture-lineage", lineage_manifest_path=lineage
+        )
+
+
+def test_lineage_manifest_rejects_wrong_dataset_id(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    lineage = tmp_path / "lineage.json"
+    _write_lineage_manifest(
+        lineage,
+        [
+            "0_8/single-function/Scenario0_ree1.sol",
+            "0_8/single-function/Scenario0_safe1.sol",
+        ],
+        dataset_id="different-dataset",
+    )
+    with pytest.raises(ValueError, match="dataset_id"):
+        build_inventory(
+            root, dataset_id="fixture-lineage", lineage_manifest_path=lineage
+        )
+
+
+def test_split_manifest_records_reviewed_lineage_manifest_hash(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    lineage = tmp_path / "lineage.json"
+    _write_lineage_manifest(
+        lineage,
+        [
+            "0_8/single-function/Scenario0_ree1.sol",
+            "0_8/single-function/Scenario0_safe1.sol",
+        ],
+    )
+    records, summary, assignments = build_inventory(
+        root, dataset_id="fixture-lineage", lineage_manifest_path=lineage
+    )
+    outputs = write_inventory(records, summary, assignments, tmp_path / "out")
+    split_manifest = json.loads(
+        (tmp_path / "out" / "group_split_manifest.json").read_text(encoding="utf-8")
+    )
+    assert split_manifest["lineage_manifest_sha256"] == summary["lineage_manifest_sha256"]
+    assert split_manifest["reviewed_lineage_group_count"] == 1
+    assert outputs["split_manifest"].endswith("group_split_manifest.json")
+
