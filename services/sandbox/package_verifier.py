@@ -61,8 +61,13 @@ class SandboxLimits:
             raise ValueError("max_file_bytes must be between 4096 and 4194304")
 
 
-def _sinkhole_events(log_text: str) -> list[dict[str, Any]]:
+SINKHOLE_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _sinkhole_events(log_text: str) -> tuple[list[dict[str, Any]], bool]:
+    """Return valid transfer records and whether any marked record was malformed."""
     events: list[dict[str, Any]] = []
+    malformed = False
     for line in log_text.splitlines():
         marker = "SINKHOLE_EVENT "
         if not line.startswith(marker):
@@ -70,15 +75,20 @@ def _sinkhole_events(log_text: str) -> list[dict[str, Any]]:
         try:
             event = json.loads(line[len(marker):])
         except json.JSONDecodeError:
+            malformed = True
             continue
         if (
             isinstance(event, dict)
             and event.get("path") == "/upload"
             and type(event.get("bytes_received")) is int
             and 0 <= event["bytes_received"] <= 4096
+            and isinstance(event.get("sha256"), str)
+            and SINKHOLE_SHA256_RE.fullmatch(event["sha256"]) is not None
         ):
             events.append(event)
-    return events
+        else:
+            malformed = True
+    return events, malformed
 
 
 class DockerPackageVerifier:
@@ -324,7 +334,11 @@ class DockerPackageVerifier:
                         setup_error = "could not retrieve independent sinkhole byte evidence"
                     else:
                         sinkhole_log = sinkhole_result.stdout
-                        transfer_events = _sinkhole_events(sinkhole_log)
+                        transfer_events, malformed_transfer_evidence = _sinkhole_events(
+                            sinkhole_log
+                        )
+                        if malformed_transfer_evidence:
+                            setup_error = "sinkhole produced malformed transfer evidence"
             except (DockerRuntimeError, OSError, subprocess.TimeoutExpired) as exc:
                 setup_error = f"{type(exc).__name__}: {str(exc)[:300]}"
             finally:
@@ -395,12 +409,20 @@ class DockerPackageVerifier:
             elif fixture == PackageFixture.SINKHOLE_CONNECT_ONLY and not successful:
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = "expected successful sinkhole connection was not observed"
+            elif fixture == PackageFixture.SINKHOLE_CONNECT_ONLY and transferred_bytes > 0:
+                # A supposedly connect-only fixture that sends bytes is still a
+                # confirmed transfer and must not be reported as benign.
+                verdict = VerificationVerdict.PASS_EXPLOIT
+                error_summary = None
             elif fixture == PackageFixture.SINKHOLE_UPLOAD and not successful:
                 verdict = VerificationVerdict.HARNESS_ERROR
                 error_summary = (
                     "sinkhole upload scenario could not establish a successful sinkhole connection"
                 )
-            elif fixture == PackageFixture.SINKHOLE_UPLOAD and transferred_bytes > 0:
+            elif fixture == PackageFixture.SINKHOLE_UPLOAD and transferred_bytes <= 0:
+                verdict = VerificationVerdict.HARNESS_ERROR
+                error_summary = "expected positive sinkhole upload evidence was not recorded"
+            elif fixture == PackageFixture.SINKHOLE_UPLOAD:
                 verdict = VerificationVerdict.PASS_EXPLOIT
                 error_summary = None
             else:
