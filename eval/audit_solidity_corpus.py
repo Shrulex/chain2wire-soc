@@ -467,7 +467,6 @@ def build_inventory(
         auxiliary_license_counts[record["spdx_license"] or "UNDECLARED_OR_AMBIGUOUS"] += 1
         for reference in record["import_references"]:
             import_counts[reference["resolution_status"]] += 1
-        split_groups[record["split"]][str(record["label"])].add(record["group_id"])
 
     scenarios_by_group = {
         group_id: sorted({records[index]["scenario_key"] for index in indices})
@@ -519,6 +518,7 @@ def build_inventory(
             "This inventory is not a graph dataset and does not authorize model training.",
         ],
     }
+    summary["auxiliary_sources"] = auxiliary_sources
     return records, summary, assignments
 
 
@@ -540,7 +540,7 @@ def write_inventory(
     auxiliary_records = summary.get("auxiliary_sources", [])
     auxiliary_path = destination / "auxiliary_source_inventory.jsonl"
     auxiliary_bytes = "".join(
-        json.dumps(record, sort_keys=True, ensure_ascii=False) + "\\n"
+        json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n"
         for record in sorted(auxiliary_records, key=lambda item: item["source_file"])
     ).encode("utf-8")
     auxiliary_path.write_bytes(auxiliary_bytes)
