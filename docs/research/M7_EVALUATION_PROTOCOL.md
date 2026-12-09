@@ -74,11 +74,24 @@ This task may be used for exploratory node localization and parser-alignment ana
 
 The node-level JSONL loader also fails closed on malformed metadata: `group_id`, `dataset_id`, and `split` must be non-empty strings; one file must contain exactly one `dataset_id`; labels must be actual integer 0/1 values (booleans are rejected); each graph must be an object with at least one syntax node; and every labeled node ID must resolve to a syntax node in that graph. Group-disjoint split validation remains mandatory. These checks protect the dataset contract but do not upgrade weak negatives into verified secure labels.
 
-## M7-E3: Encrypted traffic and temporal drift (planned)
+## M7-E3: Encrypted traffic and temporal drift
 
-CESNET-QUIC22 v3 (Zenodo DOI 10.5281/zenodo.10728760, 2024-02-29) describes four weeks of QUIC traffic, 153 million flows, packet-size/direction/inter-arrival sequences, and service/SNI labels. The complete archive is 21 GB and the expanded corpus is approximately 89 GB. This does not fit the current laptop storage constraint. Service/background labels are not malicious-exfiltration labels.
+**Synthetic mechanism harness implemented; public-traffic evaluation remains blocked on source/licence/label review.**
 
-A small, source-reviewed DataZoo subset may be considered for benign application classification and temporal-drift analysis. Pair it with separately labelled controlled DoH/C2 fixtures or another independently labelled attack corpus. Never relabel ordinary QUIC or background traffic as malicious.
+The existing payload-free feature extractor produces the summary fields `mean_packet_bytes`, `p95_iat_ms`, `source_destination_byte_ratio`, and `packets_per_second`. `services.wire_ml.drift.EncryptedFlowDriftMonitor` now runs one River KSWIN monitor per selected feature and applies a Bonferroni family-wise alpha correction. Each monitor warms up before emitting a drift signal. The detector emits evidence only: it does not classify a flow as malicious and does not adapt the downstream model.
+
+`eval.run_traffic_drift_experiment` generates a seeded synthetic baseline followed by a known abrupt distribution shift. It records the synthetic stream SHA-256, change-point location, per-feature first detection, false alarms before the shift, detection delay, and alpha settings. It has no attack labels and uses no packet payload bytes. CI installs the existing optional `drift` extra, tests the adapter, runs a short synthetic experiment, and uploads the JSON result as a workflow artifact.
+
+The harness validates the monitor wiring and measurement/reporting path only. Synthetic thresholds are not real-world FPR/FNR estimates, and a detected distribution shift is not proof of malicious activity.
+
+CESNET-QUIC22 v3 (Zenodo DOI 10.5281/zenodo.10728760, 2024-02-29) describes four weeks of QUIC traffic, 153 million flows, packet-size/direction/inter-arrival sequences, and service/SNI labels. The complete archive is 21 GB and the expanded corpus is approximately 89 GB; it is not to be downloaded to the current laptop. Service/background labels are not malicious-exfiltration labels. The archive remains unacquired and its reuse terms have not been approved.
+
+Next public-data gate:
+1. verify a small DataZoo subset's source terms, archive integrity, per-file metadata and label semantics before any acquisition;
+2. preserve the original chronological ordering and group all windows from the same capture/session/source before creating a time-respecting split;
+3. evaluate benign application/service drift only with service labels;
+4. pair with separately labelled controlled DoH/C2 fixtures or another independently labelled attack corpus before making any attack-detection claim;
+5. never relabel ordinary QUIC or background traffic as malicious.
 
 ## Experiment reporting requirements
 
