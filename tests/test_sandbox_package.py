@@ -25,9 +25,24 @@ DENIED_TRACE = (
 
 
 class FakeDockerRuntime:
-    def __init__(self, fixture: PackageFixture, *, fail_sinkhole_capture=False):
+    def __init__(
+        self,
+        fixture: PackageFixture,
+        *,
+        fail_sinkhole_capture=False,
+        emit_sinkhole_event: bool | None = None,
+        sinkhole_digest: str = "a" * 64,
+        sinkhole_bytes: int = 39,
+    ):
         self.fixture = fixture
         self.fail_sinkhole_capture = fail_sinkhole_capture
+        self.emit_sinkhole_event = (
+            fixture == PackageFixture.SINKHOLE_UPLOAD
+            if emit_sinkhole_event is None
+            else emit_sinkhole_event
+        )
+        self.sinkhole_digest = sinkhole_digest
+        self.sinkhole_bytes = sinkhole_bytes
         self.sinkhole_log_calls = 0
         self.calls = []
         self.worker_name = None
@@ -53,11 +68,13 @@ class FakeDockerRuntime:
             if self.fail_sinkhole_capture and self.sinkhole_log_calls > 1:
                 return DockerCommandResult(1, "", "synthetic log failure")
             log = "SINKHOLE_READY\n"
-            if self.fixture == PackageFixture.SINKHOLE_UPLOAD:
-                log += (
-                    'SINKHOLE_EVENT {"path":"/upload","bytes_received":'
-                    '39,"sha256":"synthetic"}\n'
-                )
+            if self.emit_sinkhole_event:
+                event = {
+                    "path": "/upload",
+                    "bytes_received": self.sinkhole_bytes,
+                    "sha256": self.sinkhole_digest,
+                }
+                log += "SINKHOLE_EVENT " + json.dumps(event, sort_keys=True) + "\\n"
             return DockerCommandResult(0, log)
         if args and args[0] == "run" and "--name" in args:
             self.worker_name = args[args.index("--name") + 1]
@@ -89,10 +106,21 @@ class FakeDockerRuntime:
         raise AssertionError(f"unexpected Docker invocation: {args}")
 
 
-def run_fixture(tmp_path, fixture, *, fail_sinkhole_capture=False):
+def run_fixture(
+    tmp_path,
+    fixture,
+    *,
+    fail_sinkhole_capture=False,
+    emit_sinkhole_event: bool | None = None,
+    sinkhole_digest: str = "a" * 64,
+    sinkhole_bytes: int = 39,
+):
     runtime = FakeDockerRuntime(
         fixture,
         fail_sinkhole_capture=fail_sinkhole_capture,
+        emit_sinkhole_event=emit_sinkhole_event,
+        sinkhole_digest=sinkhole_digest,
+        sinkhole_bytes=sinkhole_bytes,
     )
     verifier = DockerPackageVerifier(
         runtime=runtime,
@@ -158,6 +186,40 @@ def test_sinkhole_observed_bytes_are_required_for_pass_exploit(tmp_path):
     assert len(evidence_files) == 1
     saved = json.loads(evidence_files[0].read_text(encoding="utf-8"))
     assert saved["verdict"] == "PASS_EXPLOIT"
+
+
+def test_sinkhole_upload_without_transfer_event_is_harness_error(tmp_path):
+    result, runtime = run_fixture(
+        tmp_path,
+        PackageFixture.SINKHOLE_UPLOAD,
+        emit_sinkhole_event=False,
+    )
+
+    assert result.verdict == VerificationVerdict.HARNESS_ERROR
+    assert "positive sinkhole upload evidence" in result.error_summary
+
+
+def test_sinkhole_upload_with_malformed_digest_is_harness_error(tmp_path):
+    result, runtime = run_fixture(
+        tmp_path,
+        PackageFixture.SINKHOLE_UPLOAD,
+        sinkhole_digest="synthetic",
+    )
+
+    assert result.verdict == VerificationVerdict.HARNESS_ERROR
+    assert "malformed transfer evidence" in result.error_summary
+
+
+def test_connect_only_fixture_with_observed_bytes_is_not_dismissed(tmp_path):
+    result, runtime = run_fixture(
+        tmp_path,
+        PackageFixture.SINKHOLE_CONNECT_ONLY,
+        emit_sinkhole_event=True,
+    )
+
+    assert result.verdict == VerificationVerdict.PASS_EXPLOIT
+    assert result.transferred_bytes == 39
+    assert result.invariant_results[0].passed is False
 
 
 def test_timeout_is_not_collapsed_into_no_exploit(tmp_path):
