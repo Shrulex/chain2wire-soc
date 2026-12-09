@@ -22,8 +22,8 @@ from services.wire_ml.drift import EncryptedFlowDriftMonitor, FLOW_DRIFT_FEATURE
 DATASET_DOI = "10.5281/zenodo.7963302"
 DATASET_RECORD_URL = "https://zenodo.org/records/7963302"
 DATASET_ARTICLE_DOI = "10.1016/j.dib.2023.108888"
-DATASET_LICENSE = "CC-BY-4.0"
-DATASET_LICENSE_STATUS = "SOURCE_RECORD_DECLARES_CC_BY_4_0_ATTRIBUTION_REQUIRED"
+DATASET_LICENSE = "UNVERIFIED"
+DATASET_LICENSE_STATUS = "ZENODO_RIGHTS_FIELD_REQUIRES_MANUAL_REVIEW"
 DATAZOO_CODE_LICENSE = "BSD-3-Clause"
 DATASET_SIZE_SAMPLES = {"XS": 10_000_000}
 DEFAULT_WEEKS = ("W-2022-44", "W-2022-45", "W-2022-46", "W-2022-47")
@@ -128,10 +128,6 @@ def derive_quic_flow_features(
     if ppi_len > len(size_channel) or ppi_len > len(iat_channel):
         raise ValueError("PPI_LEN exceeds the available PPI sequence length")
 
-    packet_sizes = [
-        _numeric(size_channel[index], f"SIZE[{index}]")
-        for index in range(ppi_len)
-    ]
     inter_packet_times = [
         _numeric(iat_channel[index], f"IPT[{index}]")
         for index in range(1, ppi_len)
@@ -141,8 +137,23 @@ def derive_quic_flow_features(
 
     forward_bytes = flow_values["BYTES"]
     reverse_bytes = flow_values["BYTES_REV"]
+    forward_packets = flow_values["PACKETS"]
+    reverse_packets = flow_values["PACKETS_REV"]
     duration = flow_values["DURATION"]
-    total_packets = flow_values["PACKETS"] + flow_values["PACKETS_REV"]
+    numeric_flow_values = {
+        "BYTES": forward_bytes,
+        "BYTES_REV": reverse_bytes,
+        "PACKETS": forward_packets,
+        "PACKETS_REV": reverse_packets,
+        "DURATION": duration,
+    }
+    for name, value in numeric_flow_values.items():
+        if value < 0:
+            raise ValueError(f"{name} must be non-negative")
+    total_bytes = forward_bytes + reverse_bytes
+    total_packets = forward_packets + reverse_packets
+    if ppi_len > total_packets:
+        raise ValueError("PPI_LEN cannot exceed the total flow packet count")
     ratio = (
         forward_bytes / reverse_bytes
         if reverse_bytes > 0
@@ -151,9 +162,10 @@ def derive_quic_flow_features(
     packets_per_second = total_packets / duration if duration > 0 else 0.0
 
     features = {
-        "mean_packet_bytes": (
-            sum(packet_sizes) / len(packet_sizes) if packet_sizes else 0.0
-        ),
+        # BYTES/PACKETS describe the complete bidirectional flow. PPI only
+        # covers the first 30 packets and is not used for this mean.
+        "mean_packet_bytes": total_bytes / total_packets if total_packets > 0 else 0.0,
+        # p95 IAT is intentionally scoped to the available first-30-packet PPI.
         "p95_iat_ms": _nearest_rank_percentile(inter_packet_times, 0.95),
         "source_destination_byte_ratio": ratio,
         "packets_per_second": packets_per_second,
@@ -373,6 +385,12 @@ def run_dataset_experiment(
             "max_flows_per_period": max_flows_per_week,
             "payload_contents_used": False,
             "attack_labels_present": False,
+            "feature_scopes": {
+                "mean_packet_bytes": "whole-flow BYTES plus BYTES_REV divided by PACKETS plus PACKETS_REV",
+                "p95_iat_ms": "observed positive inter-packet times in the first-30-packet PPI sequence only",
+                "source_destination_byte_ratio": "whole-flow BYTES divided by BYTES_REV",
+                "packets_per_second": "whole-flow packet count divided by DURATION",
+            },
             "application_labels_semantics": "APP service/application classes; descriptive only, not maliciousness ground truth",
             "ip_addresses_or_sni_written": False,
         },
