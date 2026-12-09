@@ -19,12 +19,14 @@ def _graph_record(graph, sample_id, group_id, split, label, dataset_id="fixture-
 
 def _valid_rows(graph):
     rows = []
-    for label in (0, 1):
-        for index in range(10):
-            split = "train" if index < 7 else ("validation" if index == 7 else "test")
-            rows.append(_graph_record(
-                graph, f"{label}-{index}", f"group-{label}-{index}", split, label
-            ))
+    for split in ("train", "validation", "test"):
+        for label in (0, 1):
+            for group_index in range(2):
+                sample_id = f"{split}-{label}-{group_index}"
+                group_id = f"group-{split}-{label}-{group_index}"
+                rows.append(_graph_record(
+                    graph, sample_id, group_id, split, label
+                ))
     return rows
 
 
@@ -57,7 +59,7 @@ def test_contract_graph_loader_accepts_group_disjoint_binary_data(tmp_path):
     _write_rows(path, rows)
 
     samples = load_contract_training_jsonl(path)
-    assert len(samples) == 20
+    assert len(samples) == 12
     assert {sample.split for sample in samples} == {"train", "validation", "test"}
     assert {sample.label for sample in samples} == {0, 1}
     assert {sample.dataset_id for sample in samples} == {"fixture-contracts"}
@@ -106,14 +108,31 @@ def test_contract_graph_loader_rejects_non_string_identifiers(tmp_path, field, b
         load_contract_training_jsonl(path)
 
 
-def test_contract_graph_loader_rejects_conflicting_labels_within_group(tmp_path):
+def test_contract_graph_loader_allows_mixed_labels_inside_one_leakage_group(tmp_path):
     graph = _fixture_graph()
     rows = _valid_rows(graph)
-    rows[1]["group_id"] = rows[0]["group_id"]
-    rows[1]["graph_label"] = 1
-    path = tmp_path / "conflicting-group-labels.jsonl"
+    rows.extend([
+        _graph_record(graph, "same-project-vulnerable", "same-project", "train", 1),
+        _graph_record(graph, "same-project-patched", "same-project", "train", 0),
+    ])
+    path = tmp_path / "paired-project-versions.jsonl"
     _write_rows(path, rows)
-    with pytest.raises(ValueError, match="conflicting graph_label"):
+
+    samples = load_contract_training_jsonl(path)
+    paired = [sample for sample in samples if sample.group_id == "same-project"]
+    assert {sample.label for sample in paired} == {0, 1}
+    assert {sample.split for sample in paired} == {"train"}
+
+
+def test_contract_graph_loader_rejects_class_supported_by_only_one_group(tmp_path):
+    graph = _fixture_graph()
+    rows = _valid_rows(graph)
+    for row in rows:
+        if row["split"] == "train" and row["graph_label"] == 1:
+            row["group_id"] = "one-positive-group"
+    path = tmp_path / "single-group-class.jsonl"
+    _write_rows(path, rows)
+    with pytest.raises(ValueError, match="at least two independent groups"):
         load_contract_training_jsonl(path)
 
 
