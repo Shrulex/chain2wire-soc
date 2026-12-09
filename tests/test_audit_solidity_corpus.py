@@ -263,7 +263,7 @@ def test_relative_import_path_escape_is_blocked(tmp_path):
     _make_fixture(root)
     source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
     with source_path.open("a", encoding="utf-8") as handle:
-        handle.write('import "../../../outside.sol";\\n')
+        handle.write('import "../../../outside.sol";\n')
 
     records, summary, _ = build_inventory(root, dataset_id="fixture-import-path-escape")
     sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
