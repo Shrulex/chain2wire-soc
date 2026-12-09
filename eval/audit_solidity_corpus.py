@@ -315,8 +315,70 @@ def _discover_sources(
     return records, auxiliary_sources
 
 
-def _assign_groups(records: list[dict[str, Any]]) -> dict[str, list[int]]:
-    """Link version variants by relative scenario path and exact clones by SHA-256."""
+def _load_lineage_manifest(
+    path: str | Path | None,
+    dataset_id: str,
+    records: list[dict[str, Any]],
+) -> tuple[dict[str, list[str]], str | None]:
+    """Load a human-reviewed map connecting samples with shared source lineage."""
+    if path is None:
+        return {}, None
+    manifest_path = Path(path)
+    raw = manifest_path.read_bytes()
+    try:
+        manifest = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid lineage manifest JSON: {exc.msg}") from exc
+    if not isinstance(manifest, dict):
+        raise ValueError("lineage manifest must be a JSON object")
+    if manifest.get("schema_version") != "1.0":
+        raise ValueError("lineage manifest schema_version must be '1.0'")
+    if _require_manifest_text(manifest.get("dataset_id"), "lineage dataset_id") != dataset_id:
+        raise ValueError("lineage manifest dataset_id does not match the inventory dataset_id")
+
+    known_samples = {record["source_file"] for record in records}
+    groups = manifest.get("lineage_groups")
+    if not isinstance(groups, list):
+        raise ValueError("lineage_groups must be a JSON array")
+
+    result: dict[str, list[str]] = {}
+    for index, item in enumerate(groups):
+        if not isinstance(item, dict):
+            raise ValueError(f"lineage_groups[{index}] must be an object")
+        lineage_id = _require_manifest_text(item.get("lineage_id"), f"lineage_groups[{index}].lineage_id")
+        _require_manifest_text(item.get("reason"), f"lineage_groups[{index}].reason")
+        if lineage_id in result:
+            raise ValueError(f"duplicate lineage_id: {lineage_id}")
+        source_files = item.get("source_files")
+        if not isinstance(source_files, list) or len(source_files) < 2:
+            raise ValueError(f"lineage_groups[{index}].source_files must contain at least two sample paths")
+        if any(not isinstance(value, str) or not value.strip() for value in source_files):
+            raise ValueError(f"lineage_groups[{index}].source_files entries must be non-empty strings")
+        normalized = sorted({value.strip() for value in source_files})
+        if len(normalized) != len(source_files):
+            raise ValueError(f"lineage_groups[{index}].source_files contains duplicate paths")
+        unknown = sorted(set(normalized) - known_samples)
+        if unknown:
+            raise ValueError(
+                f"lineage_groups[{index}] references unknown or unlabelled sample paths: "
+                + ", ".join(unknown[:5])
+            )
+        result[lineage_id] = normalized
+
+    return result, hashlib.sha256(raw).hexdigest()
+
+
+def _require_manifest_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty string")
+    return value.strip()
+
+
+def _assign_groups(
+    records: list[dict[str, Any]],
+    lineage_groups: dict[str, list[str]] | None = None,
+) -> dict[str, list[int]]:
+    """Group compiler variants, exact clones, then reviewed cross-file lineage."""
     union_find = _UnionFind(len(records))
     by_scenario: dict[str, int] = {}
     by_digest: dict[str, int] = {}
@@ -333,6 +395,31 @@ def _assign_groups(records: list[dict[str, Any]]) -> dict[str, list[int]]:
         else:
             by_digest[digest] = index
 
+    base_components: dict[int, list[int]] = defaultdict(list)
+    for index in range(len(records)):
+        base_components[union_find.find(index)].append(index)
+
+    # Exact clones or compiler variants carrying contradictory filename labels
+    # are a data conflict, not something a lineage override may conceal.
+    for indices in base_components.values():
+        labels = {records[index]["label"] for index in indices}
+        if len(labels) > 1:
+            sources = [records[index]["source_file"] for index in indices]
+            raise ValueError(
+                "one duplicate/variant group has conflicting filename labels: "
+                + ", ".join(sources[:8])
+            )
+
+    sample_index = {record["source_file"]: index for index, record in enumerate(records)}
+    lineage_by_sample: dict[str, list[str]] = defaultdict(list)
+    for lineage_id, source_files in sorted((lineage_groups or {}).items()):
+        indices = [sample_index[source_file] for source_file in source_files]
+        for source_file in source_files:
+            lineage_by_sample[source_file].append(lineage_id)
+        first = indices[0]
+        for index in indices[1:]:
+            union_find.union(first, index)
+
     components: dict[int, list[int]] = defaultdict(list)
     for index in range(len(records)):
         components[union_find.find(index)].append(index)
@@ -340,18 +427,20 @@ def _assign_groups(records: list[dict[str, Any]]) -> dict[str, list[int]]:
     group_indices: dict[str, list[int]] = {}
     for indices in components.values():
         scenario_keys = sorted({records[index]["scenario_key"] for index in indices})
-        group_identity = "\n".join(scenario_keys)
+        lineage_ids = sorted({
+            lineage_id
+            for index in indices
+            for lineage_id in lineage_by_sample.get(records[index]["source_file"], [])
+        })
+        identity_parts = scenario_keys + [f"lineage:{lineage_id}" for lineage_id in lineage_ids]
+        group_identity = "\\n".join(identity_parts)
         group_id = "scenario:" + hashlib.sha256(group_identity.encode("utf-8")).hexdigest()[:20]
-        labels = {records[index]["label"] for index in indices}
-        if len(labels) != 1:
-            sources = [records[index]["source_file"] for index in indices]
-            raise ValueError(
-                "one duplicate/variant group has conflicting filename labels: "
-                + ", ".join(sources[:8])
-            )
         group_indices[group_id] = indices
         for index in indices:
             records[index]["group_id"] = group_id
+            records[index]["reviewed_lineage_group_ids"] = sorted(
+                lineage_by_sample.get(records[index]["source_file"], [])
+            )
     return group_indices
 
 
@@ -364,6 +453,7 @@ def _group_split(
     test_ratio: float,
     minimum_groups_per_class_per_split: int,
 ) -> dict[str, str]:
+    """Assign whole possibly-mixed-label lineage groups with deterministic balance."""
     if not 0 < validation_ratio < 1 or not 0 < test_ratio < 1:
         raise ValueError("validation_ratio and test_ratio must each be between 0 and 1")
     if validation_ratio + test_ratio >= 1:
@@ -371,53 +461,146 @@ def _group_split(
     if minimum_groups_per_class_per_split < 1:
         raise ValueError("minimum_groups_per_class_per_split must be positive")
 
-    groups_by_label: dict[int, list[str]] = {0: [], 1: []}
+    ratios = {
+        "train": 1.0 - validation_ratio - test_ratio,
+        "validation": validation_ratio,
+        "test": test_ratio,
+    }
+    group_label_counts: dict[str, dict[int, int]] = {}
+    supporting_groups: dict[int, list[str]] = {0: [], 1: []}
+    total_label_counts = {0: 0, 1: 0}
     for group_id, indices in group_indices.items():
-        labels = {records[index]["label"] for index in indices}
-        if len(labels) != 1:
-            raise ValueError(f"group {group_id} contains conflicting labels")
-        groups_by_label[next(iter(labels))].append(group_id)
+        counts = {0: 0, 1: 0}
+        for index in indices:
+            label = records[index]["label"]
+            counts[label] += 1
+        group_label_counts[group_id] = counts
+        for label in (0, 1):
+            if counts[label] > 0:
+                supporting_groups[label].append(group_id)
+                total_label_counts[label] += counts[label]
 
     minimum_total = minimum_groups_per_class_per_split * len(SPLITS)
-    for label, group_ids in groups_by_label.items():
-        if len(group_ids) < minimum_total:
+    for label in (0, 1):
+        if len(supporting_groups[label]) < minimum_total:
             raise ValueError(
-                f"class {label} has {len(group_ids)} independent groups; "
+                f"class {label} appears in {len(supporting_groups[label])} independent groups; "
                 f"at least {minimum_total} are required to populate all splits"
             )
 
+    # First reserve the minimum number of independent groups supporting each
+    # class in every split. A mixed-label lineage group can satisfy both classes.
     assignments: dict[str, str] = {}
-    for label, group_ids in groups_by_label.items():
-        ordered = sorted(
-            group_ids,
-            key=lambda group_id: hashlib.sha256(
-                f"{seed}\0{label}\0{group_id}".encode("utf-8")
-            ).hexdigest(),
-        )
-        validation_count = max(
-            minimum_groups_per_class_per_split,
-            int(round(len(ordered) * validation_ratio)),
-        )
-        test_count = max(
-            minimum_groups_per_class_per_split,
-            int(round(len(ordered) * test_ratio)),
-        )
-        while len(ordered) - validation_count - test_count < minimum_groups_per_class_per_split:
-            if validation_count > minimum_groups_per_class_per_split and validation_count >= test_count:
-                validation_count -= 1
-            elif test_count > minimum_groups_per_class_per_split:
-                test_count -= 1
-            else:
-                raise ValueError(f"class {label} cannot satisfy minimum group counts")
+    assigned_group_counts = {split: {0: 0, 1: 0} for split in SPLITS}
+    assigned_sample_counts = {split: {0: 0, 1: 0} for split in SPLITS}
+    unassigned = set(group_indices)
 
-        train_end = len(ordered) - validation_count - test_count
-        validation_end = len(ordered) - test_count
-        for group_id in ordered[:train_end]:
-            assignments[group_id] = "train"
-        for group_id in ordered[train_end:validation_end]:
-            assignments[group_id] = "validation"
-        for group_id in ordered[validation_end:]:
-            assignments[group_id] = "test"
+    while any(
+        assigned_group_counts[split][label] < minimum_groups_per_class_per_split
+        for split in SPLITS for label in (0, 1)
+    ):
+        remaining_support = {
+            label: sum(
+                1 for group_id in unassigned
+                if group_label_counts[group_id][label] > 0
+            )
+            for label in (0, 1)
+        }
+        choices: list[tuple[tuple[float, float, float, str], str, str]] = []
+        for group_id in unassigned:
+            present_labels = [
+                label for label in (0, 1)
+                if group_label_counts[group_id][label] > 0
+            ]
+            for split in SPLITS:
+                deficits = [
+                    label for label in present_labels
+                    if assigned_group_counts[split][label] < minimum_groups_per_class_per_split
+                ]
+                if not deficits:
+                    continue
+                coverage_gain = float(len(deficits))
+                scarcity_gain = sum(1.0 / max(remaining_support[label], 1) for label in deficits)
+                unmet_gain = sum(
+                    (minimum_groups_per_class_per_split - assigned_group_counts[split][label])
+                    / minimum_groups_per_class_per_split
+                    for label in deficits
+                )
+                tie = hashlib.sha256(
+                    f"{seed}\\0coverage\\0{group_id}\\0{split}".encode("utf-8")
+                ).hexdigest()
+                choices.append(((coverage_gain, scarcity_gain, unmet_gain, tie), group_id, split))
+        if not choices:
+            raise ValueError(
+                "reviewed lineage groups cannot satisfy minimum independent-group coverage "
+                "for both classes in every split"
+            )
+        _, selected_group, selected_split = max(choices, key=lambda item: item[0])
+        assignments[selected_group] = selected_split
+        unassigned.remove(selected_group)
+        for label in (0, 1):
+            assigned_group_counts[selected_split][label] += int(
+                group_label_counts[selected_group][label] > 0
+            )
+            assigned_sample_counts[selected_split][label] += group_label_counts[selected_group][label]
+
+    # Place remaining groups by minimizing normalized sample-count and
+    # independent-group-count deviations from the requested split ratios.
+    group_order = sorted(
+        unassigned,
+        key=lambda group_id: (
+            -sum(group_label_counts[group_id].values()),
+            -sum(
+                1.0 / len(supporting_groups[label])
+                for label in (0, 1) if group_label_counts[group_id][label] > 0
+            ),
+            hashlib.sha256(f"{seed}\\0balance\\0{group_id}".encode("utf-8")).hexdigest(),
+        ),
+    )
+    target_samples = {
+        split: {label: total_label_counts[label] * ratios[split] for label in (0, 1)}
+        for split in SPLITS
+    }
+    target_groups = {
+        split: {label: len(supporting_groups[label]) * ratios[split] for label in (0, 1)}
+        for split in SPLITS
+    }
+
+    for group_id in group_order:
+        best_split = None
+        best_score = None
+        for split in SPLITS:
+            score = 0.0
+            for candidate_split in SPLITS:
+                for label in (0, 1):
+                    projected_samples = assigned_sample_counts[candidate_split][label]
+                    projected_groups = assigned_group_counts[candidate_split][label]
+                    if candidate_split == split:
+                        projected_samples += group_label_counts[group_id][label]
+                        projected_groups += int(group_label_counts[group_id][label] > 0)
+                    sample_scale = max(total_label_counts[label], 1)
+                    group_scale = max(len(supporting_groups[label]), 1)
+                    score += (
+                        (projected_samples - target_samples[candidate_split][label]) / sample_scale
+                    ) ** 2
+                    score += 0.25 * (
+                        (projected_groups - target_groups[candidate_split][label]) / group_scale
+                    ) ** 2
+            tie = hashlib.sha256(
+                f"{seed}\\0balance-tie\\0{group_id}\\0{split}".encode("utf-8")
+            ).hexdigest()
+            candidate_score = (score, tie)
+            if best_score is None or candidate_score < best_score:
+                best_score = candidate_score
+                best_split = split
+
+        assert best_split is not None
+        assignments[group_id] = best_split
+        for label in (0, 1):
+            assigned_group_counts[best_split][label] += int(
+                group_label_counts[group_id][label] > 0
+            )
+            assigned_sample_counts[best_split][label] += group_label_counts[group_id][label]
 
     for record in records:
         record["split"] = assignments[record["group_id"]]
