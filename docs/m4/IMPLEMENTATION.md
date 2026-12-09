@@ -62,6 +62,12 @@ Three different observations remain distinct:
 
 A successful connect() with zero received application bytes is not called exfiltration. The sinkhole is attached to a Docker --internal network, has no published host port, and records only the request path, byte count, and digest—not the body itself.
 
+### Sinkhole evidence validation and verdict rules
+
+The controller accepts a marked sinkhole transfer record only when it is valid JSON, names the exact `/upload` path, contains an integer byte count within the sinkhole's 0–4096 byte bound, and carries a 64-character lowercase SHA-256 digest. A malformed marked record makes the run `HARNESS_ERROR`; it is not silently discarded as a benign result.
+
+The fixed `sinkhole_upload` fixture must produce at least one valid positive-byte record. Missing or zero-byte evidence is `HARNESS_ERROR`, not `NO_EXPLOIT`, because the expected positive control did not execute as specified. Conversely, if the `sinkhole_connect_only` fixture unexpectedly produces valid positive-byte evidence, the verifier reports `PASS_EXPLOIT` rather than treating the observed transfer as benign. The digest is validated for format and retained as evidence; the body itself is not stored by the sinkhole.
+
 The current strace policy records the connect syscall only. It does not claim to observe every file or process syscall. No public C2, external service, or real credential is contacted.
 
 ## 5. Solidity fixture and invariant semantics
