@@ -355,7 +355,8 @@ def test_dataset_experiment_rejects_unknown_and_out_of_order_periods():
         run_dataset_experiment(
             dataset,
             config_factory=_FakeDatasetConfig,
-            all_known_apps="ALL_KNOWN",
+            fixed_apps_selection="FIXED",
+            fixed_known_apps=dataset.available_classes,
             sequential_order="SEQUENTIAL",
             weeks=("W-2022-45", "W-2022-44"),
             max_flows_per_week=10,
