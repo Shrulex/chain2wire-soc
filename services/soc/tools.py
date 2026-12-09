@@ -7,6 +7,7 @@ from typing import Any
 from shared.schemas import (
     CodeSliceAlert,
     EncryptedFlowAlert,
+    FlowDriftObservation,
     SandboxVerdict,
     VerificationVerdict,
 )
@@ -24,6 +25,9 @@ def collect_evidence_inventory(
 ) -> dict[str, Any]:
     code_alerts = [r for r in records if isinstance(r, CodeSliceAlert)]
     flow_alerts = [r for r in records if isinstance(r, EncryptedFlowAlert)]
+    drift_observations = [
+        r for r in records if isinstance(r, FlowDriftObservation)
+    ]
     verdicts = [r for r in records if isinstance(r, SandboxVerdict)]
     by_id = {get_record_id(r): r for r in records}
 
@@ -43,6 +47,25 @@ def collect_evidence_inventory(
             cross_layer_alert_ids.update(
                 {get_alert_id(left), get_alert_id(right)}
             )
+
+    # Drift observations are distribution context, never detector alerts.
+    # They are considered linked context only when an explicit provenance or
+    # exact evidence-reference edge connects them to a typed code/flow alert.
+    drift_context_edges = []
+    linked_drift_observation_ids: set[str] = set()
+    for edge in incident.edges:
+        left = by_id.get(edge.source_record_id)
+        right = by_id.get(edge.target_record_id)
+        if isinstance(left, FlowDriftObservation) and isinstance(
+            right, (CodeSliceAlert, EncryptedFlowAlert)
+        ):
+            drift_context_edges.append(edge)
+            linked_drift_observation_ids.add(left.event_id)
+        elif isinstance(right, FlowDriftObservation) and isinstance(
+            left, (CodeSliceAlert, EncryptedFlowAlert)
+        ):
+            drift_context_edges.append(edge)
+            linked_drift_observation_ids.add(right.event_id)
 
     # A verdict counts toward the decision only when its event_id or alert_id
     # explicitly identifies an alert that participates in a code<->flow edge.
@@ -84,6 +107,29 @@ def collect_evidence_inventory(
         "code_alerts": code_alerts,
         "flow_alerts": flow_alerts,
         "sandbox_verdicts": verdicts,
+        "drift_observations": drift_observations,
+        "linked_drift_observations": [
+            observation for observation in drift_observations
+            if observation.event_id in linked_drift_observation_ids
+        ],
+        "unlinked_drift_observations": [
+            observation for observation in drift_observations
+            if observation.event_id not in linked_drift_observation_ids
+        ],
+        "drift_context_edges": drift_context_edges,
+        "distribution_drift_summary": {
+            "observation_count": len(drift_observations),
+            "observations_with_detected_features": sum(
+                bool(observation.drift_features)
+                for observation in drift_observations
+            ),
+            "detected_features": sorted({
+                feature
+                for observation in drift_observations
+                for feature in observation.drift_features
+            }),
+            "interpretation": "distribution change only; not an attack verdict or benign verdict",
+        },
         "linked_sandbox_verdicts": linked_verdicts,
         "unlinked_sandbox_verdicts": unlinked_verdicts,
         "cross_layer_edges": cross_layer_edges,
@@ -203,13 +249,24 @@ def challenger_tool(investigator: dict[str, Any]) -> dict[str, Any]:
             "A high-scoring detector alert remains despite a linked NO_EXPLOIT result."
         )
 
+    context_notes: list[str] = []
+    if inventory["drift_observations"]:
+        context_notes.append(
+            "Encrypted-flow drift observations are distribution-change context only. "
+            "They are not maliciousness or benignness verdicts and do not independently "
+            "justify escalation or dismissal."
+        )
+
+    rebuttal_parts = (
+        [" ".join(challenges)]
+        if challenges
+        else ["No policy-level contradiction was found in the structured evidence."]
+    )
+    rebuttal_parts.extend(context_notes)
     return {
         "challenges": challenges,
-        "rebuttal": (
-            " ".join(challenges)
-            if challenges
-            else "No policy-level contradiction was found in the structured evidence."
-        ),
+        "context_notes": context_notes,
+        "rebuttal": " ".join(rebuttal_parts),
     }
 
 
