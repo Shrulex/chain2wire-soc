@@ -122,6 +122,13 @@ def test_benchmark_records_held_out_test_and_group_bootstrap(tmp_path):
     assert result["held_out_test"]["group_bootstrap"]["valid_iterations"] == 50
     assert result["split_integrity"]["test_used_for_model_or_threshold_selection"] is False
     assert result["input"]["groups_by_split"]["test"] == 4
+    assert result["input"]["prediction_source_commit"] == "a" * 40
+    assert result["input"]["independent_groups_by_split_and_label"] == {
+        "train": {"0": 2, "1": 2},
+        "validation": {"0": 2, "1": 2},
+        "test": {"0": 2, "1": 2},
+    }
+    assert result["split_integrity"]["minimum_independent_groups_per_class_per_split"] == 2
 
 
 def test_group_bootstrap_is_reproducible():
