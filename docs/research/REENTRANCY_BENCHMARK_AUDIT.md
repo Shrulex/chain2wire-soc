@@ -1,71 +1,55 @@
-# Manually Verified Reentrancy Benchmark Audit
+# Reentrancy Detection Tools in the Age of LLMs — Dataset Audit
 
-**Status: secondary candidate only — not admitted for training or evaluation.**
+**Status: strong real-world reentrancy candidate, not admitted for Chain2Wire training.**
 
 Audit date: 2026-12-09
 
-## 1. Source and intended task
+## 1. Published benchmark identity
 
-Repository: https://github.com/ca-foscari-reentrancy-research-group/reentrancy-detection-llms
+- Companion repository: https://github.com/ca-foscari-reentrancy-research-group/reentrancy-detection-llms
+- Inspected repository `main` commit: `d7c9496121931cff7c55b2047d18fb048fefe2cb`.
+- Final paper: *Reentrancy Detection in the Age of LLMs*, IEEE DSN 2026, DOI: https://doi.org/10.1109/DSN69566.2026.00050.
+- IEEE Xplore lists the publication as added 2026-07-08; the conference took place 2026-06-22 to 2026-06-25.
 
-The repository README accompanies the DSN 2026 submission *Reentrancy Detection Tools in the Age of LLMs*. It describes a manually verified reentrancy benchmark based on a defined reentrancy systematization:
-- Aggregated Benchmark: README claim of 436 unique contracts (122 reentrant, 314 safe), aggregated from CGT, HuangGai, and Reentrancy Study, then manually reviewed/relabelled.
-- Reentrancy Scenarios Dataset (RSD): described as handcrafted/selected and manually verified.
+The final published abstract reports:
+- Aggregated Benchmark: **432 real-world Solidity contracts**.
+- Reentrancy Scenarios Dataset (RSD): **143 handcrafted minimal working examples**.
 
-This is a potentially better semantic match than broad multi-vulnerability corpora for a narrowly scoped Reentrancy one-vs-rest evaluation. It does not cover all eight DASP labels and cannot validate Chain2Wire's encrypted-flow or cross-layer provenance hypothesis by itself.
+These final publication counts match the checked-in source structure observed in the companion repository: 120 files under `benchmarks/aggregated-benchmark/src/reentrant`, 312 under `.../src/safe`, and 143 under `benchmarks/RSD/src`.
 
-## 2. Counts that must be reconciled
+## 2. README version drift
 
-A direct listing of the repository's current source directories does not match its README summary:
-- `benchmarks/aggregated-benchmark/src/reentrant`: 120 Solidity files.
-- `benchmarks/aggregated-benchmark/src/safe`: 312 Solidity files.
-- Observed source-file total: 432, compared with the README's 436 unique contracts (122 reentrant + 314 safe).
+The companion repository README is stale relative to the final published paper:
+- its opening section still says 436 aggregated contracts (122 reentrant, 314 safe);
+- its opening RSD summary says 154;
+- a later README section says 150 RSD examples;
+- the final IEEE paper reports 432 and 143.
 
-The RSD count is also inconsistent within the README:
-- The summary describes 154 unique contracts.
-- A later detailed section describes 150 handcrafted/selected contracts.
-- `benchmarks/RSD/src` currently contains 143 Solidity files.
+For any future experiment, cite and use the final paper's 432/143 counts, pin the exact Git commit, and preserve the local file inventory. The old README figures should not be repeated as the final benchmark size. This is documentation drift, not evidence that four source files are missing from the current final benchmark.
 
-These discrepancies may reflect source files that were intentionally not redistributed, repository-version drift, or documentation drift. Do not silently replace the paper/README sample counts with directory counts or assume the missing files have a particular label. Reconcile against the exact paper version, benchmark manifests, source tree commit, and upstream study references.
+## 3. Label quality and task fit
 
-## 3. Label and provenance strengths / limitations
+The paper and repository describe a manually verified reentrancy systematization and two distinct tasks:
+- the 432-contract aggregated set is the more suitable candidate for a real-world Reentrancy classification benchmark;
+- the 143-example RSD is a controlled scenario challenge set and should not be used as a population-representative benchmark.
 
-Strengths claimed by the README:
-- Positive and negative samples were manually inspected and relabelled using a stated reentrancy systematization.
-- The aggregated benchmark reports 122 reentrant and 314 safe labels.
-- The RSD collection is designed to cover varied and subtle reentrancy scenarios.
+This candidate covers reentrancy, not the full Chain2Wire cross-layer provenance hypothesis or all smart-contract weakness types. Preserve the paper's exact scope: "safe" means not reentrant under the stated systematization, not free of all vulnerabilities.
 
-Cautions:
-- “Safe” is scoped to the documented reentrancy systematization, not a claim that a contract has no other security weakness.
-- The repository aggregates CGT, HuangGai, and Reentrancy Study sources; preserve original source IDs and lineage to identify duplicates and shared provenance.
-- The README says source data are included only where permissible under their original licenses. The GitHub repository metadata currently reports no recognized repository license, and there is no top-level `LICENSE` file. This is not proof that every file is unlicensed, but it means reuse rights cannot be assumed.
-- Every Solidity file must be tied to its origin and checked against its original license or permission before it is copied, transformed, or redistributed. Unclear files must be excluded from any derived corpus.
+## 4. Licensing and provenance
 
-## 4. Acquisition and leakage plan
-
-No benchmark sources have been downloaded into Chain2Wire. Before using any file:
-1. Pin the exact repository commit SHA and the exact paper/preprint version.
-2. Reconcile README counts with the source tree and any published manifest.
-3. Build a file inventory containing path, origin dataset, source ID/address, label, size, SHA-256, and license evidence.
-4. Verify exact-source hashes and semantic/bytecode clone families across CGT, HuangGai, and Reentrancy Study origins.
-5. Put every connected duplicate/provenance group into exactly one split. Never allow source variants from one original contract/project to cross train, validation, and test.
-6. Require each class to be represented by at least two independent leakage groups in each split. If the small data cannot support this, keep the set as exploratory case studies rather than force an invalid benchmark.
-7. Freeze the split manifest and preserve the manual label-systematization text before training.
-
-Because the repository is small (the repository metadata reports approximately 14.8 MB), a bounded source subset may be practical in a free environment once licenses and counts are resolved. Do not infer the size of the complete staged data from the repository metadata alone, and do not use the laptop as a staging area.
+The repository README says source files are included only where permissible under their original licences. The companion repository has no top-level `LICENSE` file or recognised repository-wide licence in the inspected metadata. Therefore:
+- do not assume the whole source tree is available under an open licence;
+- preserve source origin IDs and the CGT/HuangGai/Reentrancy Study lineage;
+- inspect each file's SPDX header and upstream source licence before copying or redistributing it;
+- exclude any source with unclear reuse rights from a derived training corpus.
 
 ## 5. Admission decision
 
-This benchmark is a **strong label-quality candidate for a Reentrancy-only pilot**, but it is not currently approved because:
-- advertised and checked-in source counts do not match;
-- the RSD counts are internally inconsistent;
-- a top-level repository license is absent and individual source-file rights are unresolved;
-- independent leakage groups and class coverage after licensing exclusions have not been measured.
+This is a strong candidate for future real-world reentrancy evaluation because the published work describes manual label review and the final file counts align with the paper. It is **not admitted** until a pinned, per-file provenance/licence inventory exists and source reuse rights are resolved.
 
-Admission requires reconciled counts, a per-file license ledger, exact commit/version pins, duplicate/provenance grouping, and valid split-level group counts. Until then, do not set `license_verified=true` or `labels_verified=true`, do not build a training manifest, and do not train on these files.
+No contract sources were imported into Chain2Wire-SOC, no public dataset manifest was marked verified, and no model was trained from this benchmark.
 
 ## References
 
-1. Repository README and dataset files: https://github.com/ca-foscari-reentrancy-research-group/reentrancy-detection-llms
-2. Aggregated benchmark source: https://github.com/ca-foscari-reentrancy-research-group/reentrancy-detection-llms/tree/main/benchmarks/aggregated-benchmark/src
-3. RSD source: https://github.com/ca-foscari-reentrancy-research-group/reentrancy-detection-llms/tree/main/benchmarks/RSD/src
+1. Spanò et al., *Reentrancy Detection in the Age of LLMs*, IEEE DSN 2026, DOI 10.1109/DSN69566.2026.00050: https://ieeexplore.ieee.org/abstract/document/11593389
+2. Companion source repository: https://github.com/ca-foscari-reentrancy-research-group/reentrancy-detection-llms

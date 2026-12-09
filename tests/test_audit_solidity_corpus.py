@@ -1,0 +1,134 @@
+import json
+
+import pytest
+
+from eval.audit_solidity_corpus import build_inventory, write_inventory
+
+
+def _write_solidity(path, label, marker, spdx="GPL-3.0"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"// SPDX-License-Identifier: {spdx}\npragma solidity ^0.8.0;\n// {marker}\ncontract Fixture {{}}\n",
+        encoding="utf-8",
+    )
+
+
+def _make_fixture(root):
+    for label, suffix in ((1, "ree"), (0, "safe")):
+        for index in range(6):
+            name = f"Scenario{index}_{suffix}1.sol"
+            # Identical scenario paths across compiler folders are one group.
+            _write_solidity(root / "0_8" / "single-function" / name, label, f"{label}-{index}-0.8")
+            _write_solidity(root / "0_5" / "single-function" / name, label, f"{label}-{index}-0.5")
+    # A filename suffix, not its category folder, supplies the binary target.
+    _write_solidity(
+        root / "0_8" / "safe-by-design" / "ProtectedReentry_ree1.sol",
+        1,
+        "positive-example-under-safe-by-design-category",
+    )
+
+
+def test_inventory_groups_compiler_variants_and_extracts_spdx(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    records, summary, assignments = build_inventory(
+        root,
+        dataset_id="fixture-reentrancy",
+        seed=42,
+    )
+
+    scenario = [
+        row for row in records
+        if row["source_file"].endswith("Scenario0_ree1.sol")
+    ]
+    assert len(scenario) == 2
+    assert scenario[0]["group_id"] == scenario[1]["group_id"]
+    assert scenario[0]["split"] == scenario[1]["split"]
+    assert scenario[0]["spdx_license"] == "GPL-3.0"
+    assert summary["license_verified"] is False
+    assert summary["labels_verified"] is False
+    assert summary["multi_version_group_count"] == 12
+    assert len(assignments) == 13
+
+
+def test_filename_suffix_overrides_category_name(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    records, _, _ = build_inventory(root, dataset_id="fixture-reentrancy")
+    positive = next(row for row in records if row["source_file"].endswith("ProtectedReentry_ree1.sol"))
+    assert positive["category"] == "safe-by-design"
+    assert positive["label"] == 1
+
+
+def test_split_manifest_is_deterministic_and_group_disjoint(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    records_a, summary_a, assignments_a = build_inventory(
+        root, dataset_id="fixture-reentrancy", seed=17
+    )
+    records_b, summary_b, assignments_b = build_inventory(
+        root, dataset_id="fixture-reentrancy", seed=17
+    )
+    assert assignments_a == assignments_b
+    assert summary_a["independent_groups_by_split_and_label"] == summary_b["independent_groups_by_split_and_label"]
+    for group_id, split in assignments_a.items():
+        rows = [row for row in records_a if row["group_id"] == group_id]
+        assert {row["split"] for row in rows} == {split}
+
+
+def test_inventory_writes_hash_bound_outputs_and_candidate_only_status(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    records, summary, assignments = build_inventory(root, dataset_id="fixture-reentrancy")
+    output_paths = write_inventory(records, summary, assignments, tmp_path / "out")
+    inventory_rows = [
+        json.loads(line)
+        for line in (tmp_path / "out" / "source_inventory.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    split_manifest = json.loads((tmp_path / "out" / "group_split_manifest.json").read_text(encoding="utf-8"))
+    audit_summary = json.loads((tmp_path / "out" / "audit_summary.json").read_text(encoding="utf-8"))
+    assert len(inventory_rows) == len(records)
+    assert split_manifest["license_verified"] is False
+    assert split_manifest["labels_verified"] is False
+    assert len(audit_summary["source_inventory_sha256"]) == 64
+    assert set(output_paths) == {"inventory", "split_manifest", "summary"}
+
+
+def test_inventory_rejects_filename_without_explicit_label_suffix(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    _write_solidity(root / "0_8" / "single-function" / "Unknown.sol", 0, "unknown")
+    with pytest.raises(ValueError, match="explicit binary label"):
+        build_inventory(root, dataset_id="fixture-reentrancy")
+
+
+def test_inventory_rejects_exact_duplicate_sources_with_conflicting_labels(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    duplicate = root / "0_8" / "cross-function" / "Cloned_safe1.sol"
+    duplicate.parent.mkdir(parents=True, exist_ok=True)
+    source = (root / "0_8" / "single-function" / "Scenario0_ree1.sol").read_text(encoding="utf-8")
+    duplicate.write_text(source, encoding="utf-8")
+    with pytest.raises(ValueError, match="conflicting filename labels"):
+        build_inventory(root, dataset_id="fixture-reentrancy")
+
+
+def test_inventory_rejects_insufficient_independent_groups(tmp_path):
+    root = tmp_path / "dataset"
+    for index in range(5):
+        _write_solidity(root / "0_8" / "single-function" / f"Only{index}_ree1.sol", 1, f"positive-{index}")
+    for index in range(6):
+        _write_solidity(root / "0_8" / "single-function" / f"Safe{index}_safe1.sol", 0, f"negative-{index}")
+    with pytest.raises(ValueError, match="independent groups"):
+        build_inventory(root, dataset_id="insufficient-reentrancy", minimum_groups_per_class_per_split=2)
+
+
+def test_inventory_can_filter_to_one_compiler_version(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    records, summary, assignments = build_inventory(
+        root, dataset_id="fixture-reentrancy", compiler_version="0.8"
+    )
+    assert len(records) == 13
+    assert set(summary["compiler_versions"]) == {"0_8"}
+    assert len(assignments) == 13

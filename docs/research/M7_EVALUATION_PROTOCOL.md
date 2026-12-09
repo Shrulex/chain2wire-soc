@@ -58,6 +58,14 @@ The model also fails with a clear error rather than producing a NaN graph embedd
 
 A separate ReentrancyStudy-Data repository is a candidate, but its exact label semantics, negative-class meaning, source mapping, per-contract license, and feasible small-sample acquisition path are not yet approved. Do not use its name or advertised row counts as validation of labels.
 
+### Dataset candidates for the graph-level Reentrancy subtask
+
+**Published DSN 2026 benchmark:** the final IEEE paper reports 432 real-world contracts and 143 handcrafted RSD examples. These counts match the pinned companion-tree file structure; the companion README's 436/154/150 figures are stale. The repository has no top-level licence, and its README restricts source inclusion to what original licences permit. It remains unapproved until a per-file source/provenance licence ledger is complete. See [DSN 2026 benchmark audit](REENTRANCY_BENCHMARK_AUDIT.md).
+
+**Ca' Foscari handcrafted mechanism corpus:** the pinned dataset tree has 365 source files across compiler folders, of which only 125 are in the 0.8 folder. The 0.4/0.5 trees are script-generated syntax rewrites from 0.8 and are not independent samples; path-matched variants must share a split. A sampled source declares GPL-3.0 despite the repository root MIT file. Filename suffixes provide the candidate binary labels, but the labels and supplied runtime harness have not been fully reconciled. Use only as a controlled mechanism/stress-test candidate, not as the real-world primary benchmark. See [handcrafted corpus audit](HANDCRAFTED_REENTRANCY_CORPUS_AUDIT.md).
+
+The inventory utility `python -m eval.audit_solidity_corpus` records exact SHA-256 hashes, filename labels, SPDX declarations, and deterministic group-level splits. It never marks licences or labels verified and does not create graph records or start training. A candidate-only inventory can be generated using the command in the audit note; the 0.8-only subset is the preferred initial parser smoke-test. Do not commit third-party source files to this repository before licence review.
+
 ## M7-E2: Source-line localization (exploratory weak supervision)
 
 SmartBugs Curated lists 143 vulnerable Solidity contracts with source-line annotations. The local importer maps annotated lines to the narrowest/deepest Tree-sitter statement/declaration node it can find. Non-annotated nodes are weak negatives only; they are not audited secure examples. This collection is not a balanced secure/vulnerable contract dataset and cannot estimate contract-level false-positive rates. Contract source files retain their original licenses.
