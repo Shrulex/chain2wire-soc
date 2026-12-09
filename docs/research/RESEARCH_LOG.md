@@ -237,3 +237,10 @@
 - **Traffic data fit:** CESNET-QUIC22 documents 153M QUIC flows over four weeks and about 89 GB uncompressed (a listed archive is 21 GB). It is unsuitable for wholesale acquisition under the zero-purchase/laptop-storage constraint. QUIC background classes are not malicious-exfiltration labels.
 - **Documentation updated:** M7 evaluation and SmartBugs protocols, dataset manifest notes, README milestone status, and M6 CI status.
 - **Pending:** execute new tests in GitHub Actions; inspect annotation mapping and full-corpus split counts only after a dataset source is cloned in a free environment; perform manual per-file license audit; do not claim model performance yet.
+
+## 2026-12-09 — Dataset label audit blocked CGT eThor
+
+- The CGT eThor/reentrancy/SWC-107 subset was initially counted at 702 assessment rows and 596 normalized source groups (172 positive, 424 negative).
+- A later review of the CGT paper identified 166 problematic/incorrect classifications for this eThor weakness category. The raw label file is not an acceptable primary ground-truth source without correcting and independently tracing those records.
+- The eThor importer path is being removed; the contract-level graph head/trainer is retained as a dataset-agnostic capability. ReentrancyStudy-Data and CVE Smart Contracts remain unapproved candidates pending label and license audits.
+- No dataset was imported into the project workspace and no model was trained from these labels.
