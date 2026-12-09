@@ -98,12 +98,16 @@ def test_inventory_writes_hash_bound_outputs_and_candidate_only_status(tmp_path)
     assert set(output_paths) == {"inventory", "auxiliary_inventory", "split_manifest", "summary"}
 
 
-def test_inventory_rejects_filename_without_explicit_label_suffix(tmp_path):
+def test_inventory_records_unlabelled_sources_as_auxiliary(tmp_path):
     root = tmp_path / "dataset"
     _make_fixture(root)
     _write_solidity(root / "0_8" / "single-function" / "Unknown.sol", 0, "unknown")
-    with pytest.raises(ValueError, match="explicit binary label"):
-        build_inventory(root, dataset_id="fixture-reentrancy")
+
+    records, summary, _ = build_inventory(root, dataset_id="fixture-reentrancy")
+    assert not any(row["source_file"].endswith("Unknown.sol") for row in records)
+    auxiliary = next(row for row in summary["auxiliary_sources"] if row["source_file"].endswith("Unknown.sol"))
+    assert auxiliary["record_role"] == "unlabelled_auxiliary_source"
+    assert "label" not in auxiliary
 
 
 def test_inventory_rejects_exact_duplicate_sources_with_conflicting_labels(tmp_path):
@@ -244,7 +248,7 @@ def test_inventory_writes_auxiliary_import_audit_separately(tmp_path):
     ]
     audit_summary = json.loads((tmp_path / "out" / "audit_summary.json").read_text(encoding="utf-8"))
     assert len(auxiliary_rows) == 1
-    assert auxiliary_rows[0]["label_source"] if "label_source" in auxiliary_rows[0] else True
+    assert auxiliary_rows[0]["record_role"] == "unlabelled_auxiliary_source"
     assert audit_summary["auxiliary_source_inventory_sha256"]
     assert set(output_paths) == {"inventory", "auxiliary_inventory", "split_manifest", "summary"}
 \n
