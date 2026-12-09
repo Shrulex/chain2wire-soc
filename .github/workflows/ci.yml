@@ -29,6 +29,16 @@ jobs:
         run: docker compose --profile full-lab config --quiet
       - name: Validate Zeek offline Compose configuration without starting services
         run: docker compose --profile zeek-offline config --quiet
+      - name: Run synthetic M8 end-to-end SOC demo
+        run: python -m eval.run_soc_demo --output-dir artifacts/demo/m8
+      - name: Upload synthetic M8 SOC demo artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m8-soc-e2e-demo
+          path: artifacts/demo/m8/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Run deterministic synthetic M6 ablations
         run: python -m eval.run_ablations --output-dir artifacts/ablations/m6 --seed 42
