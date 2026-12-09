@@ -16,7 +16,7 @@ def _manifest(path):
         "license": "CC0-1.0",
         "license_verified": True,
         "labels_verified": True,
-        "archive_sha256": hashlib.sha256(b"fixture archive").hexdigest(),
+        "dataset_sha256": hashlib.sha256(b"fixture dataset").hexdigest(),
         "feature_version": "test-feature-1",
         "label_policy": "explicit fixture binary labels",
     }), encoding="utf-8")
@@ -34,7 +34,7 @@ def _rows():
         for group, label, score in groups:
             result.append({
                 "sample_id": f"{split}-{group}", "group_id": group,
-                "dataset_id": "fixture-v1", "split": split,
+                "dataset_id": "fixture-v1", "dataset_sha256": hashlib.sha256(b"fixture dataset").hexdigest(), "split": split,
                 "label": label, "score": score, "model_id": "fixture-model",
             })
     return result
@@ -66,7 +66,7 @@ def test_loader_rejects_group_leakage(tmp_path):
     path = tmp_path / "predictions.jsonl"
     _write_rows(path, data)
     with pytest.raises(ValueError, match="group leakage"):
-        load_predictions(path, "fixture-v1")
+        load_predictions(path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest())
 
 
 def test_loader_rejects_duplicate_ids_and_non_finite_scores(tmp_path):
