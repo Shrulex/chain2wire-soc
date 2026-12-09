@@ -86,7 +86,6 @@ def _sandbox_verdict(
             f"{scenario_id}-flow-alert" if linked else f"{scenario_id}-unrelated-alert"
         ),
         "scenario_id": scenario_id,
-        "timestamp": FIXED_TIMESTAMP,
         "sandbox_type": "synthetic-verdict-fixture",
         "verdict": verdict,
         "harness_version": "metadata-only-demo-v1",
