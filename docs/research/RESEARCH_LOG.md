@@ -253,3 +253,13 @@
 - Added `eval.audit_solidity_corpus`, a standard-library-only SHA-256/SPDX inventory and deterministic group-split utility. It joins path-matched version variants and exact-source duplicates and always emits `license_verified=false` and `labels_verified=false`.
 - Added synthetic tests for version grouping, suffix-based labels, SPDX capture, duplicate-label conflict, deterministic splits, minimum independent group counts, and candidate-only output.
 - No external corpus was downloaded, no model was trained, and no performance result is claimed. Next gate: PR CI, then a bounded 0.8-only inventory in an already-available free research environment after licence handling is agreed.
+
+## 2026-12-09 — Import and auxiliary-source provenance audit
+
+- Extended the Solidity corpus audit to inventory every Solidity file under selected compiler-version folders, separating filename-labelled samples from unlabelled auxiliary/helper sources.
+- Added comment-aware lexical import scanning that ignores comment-only and string-literal lookalikes. Relative imports are resolved only inside the selected compiler root; local targets contribute their exact SHA-256, byte size, and SPDX declarations to the referencing sample.
+- External/base-path imports are recorded as `NOT_FETCHED`; missing relative imports and path escapes are explicit. No package install, dependency fetch, archive download, or source copy was performed.
+- Added distinct SPDX declaration statuses for undeclared, single-declaration-needs-review, and multiple-distinct-declarations-needs-review. None is treated as legal approval.
+- Auxiliary sources get their own JSONL inventory and are never assigned binary labels or included as split samples. Shared local dependencies are exposed for later leakage-group review but are not automatically merged into split groups.
+- Added synthetic regressions for local resolution, external imports, missing imports, comment/string lookalikes, multiple SPDX declarations, and auxiliary inventory output.
+- Dataset admission remains blocked: source licences and labels remain unverified, no graph records were generated, and no model was trained.

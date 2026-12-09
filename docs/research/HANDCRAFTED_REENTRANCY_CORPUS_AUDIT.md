@@ -94,7 +94,7 @@ python -m eval.audit_solidity_corpus \
   --output-dir artifacts/dataset-audit/handcrafted-reentrancy-0_8
 ```
 
-It writes `source_inventory.jsonl`, `group_split_manifest.json`, and `audit_summary.json`. The manifest remains `CANDIDATE_ONLY` with `license_verified=false` and `labels_verified=false`; the utility does not download code, convert source into graph JSONL, or start training.
+It writes `source_inventory.jsonl`, `auxiliary_source_inventory.jsonl`, `group_split_manifest.json`, and `audit_summary.json`. Local relative imports are resolved only within the selected compiler-version tree and their target hashes, sizes, and SPDX declarations are captured; external/base-path imports are recorded but never fetched. Unlabelled Solidity files are retained in the auxiliary inventory without inferred labels. The manifest remains `CANDIDATE_ONLY` with `license_verified=false` and `labels_verified=false`; the utility does not download code, convert source into graph JSONL, or start training. The scanner is lexical rather than compiler/AST-based, and shared imported dependencies still require manual leakage-group review.
 
 ## References
 

@@ -47,7 +47,95 @@ def _normalise_version(value: str) -> str:
     return value.strip().replace(".", "_")
 
 
-def _read_source(path: Path) -> tuple[str, str, list[str]]:
+def _strip_solidity_comments(source: str) -> str:
+    """Remove comments while preserving quoted strings and line boundaries."""
+    output: list[str] = []
+    index = 0
+    quote: str | None = None
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+
+        if quote:
+            output.append(char)
+            if char == "\\" and index + 1 < len(source):
+                index += 1
+                output.append(source[index])
+            elif char == quote:
+                quote = None
+        elif char in {"'", '"'}:
+            quote = char
+            output.append(char)
+        elif char == "/" and next_char == "/":
+            output.extend((" ", " "))
+            index += 1
+            while index + 1 < len(source) and source[index + 1] != "\n":
+                index += 1
+                output.append(" ")
+        elif char == "/" and next_char == "*":
+            output.extend((" ", " "))
+            index += 1
+            while index + 1 < len(source):
+                index += 1
+                if source[index] == "*" and source[index + 1] == "/":
+                    output.extend((" ", " "))
+                    index += 1
+                    break
+                output.append("\n" if source[index] == "\n" else " ")
+        else:
+            output.append(char)
+        index += 1
+    return "".join(output)
+
+
+def _extract_import_specifiers(source: str) -> list[str]:
+    """Find import statements while skipping comments and unrelated string literals."""
+    cleaned = _strip_solidity_comments(source)
+    specifiers: set[str] = set()
+    index = 0
+    while index < len(cleaned):
+        char = cleaned[index]
+        if char in {"'", '"'}:
+            quote = char
+            index += 1
+            while index < len(cleaned):
+                if cleaned[index] == "\\":
+                    index += 2
+                    continue
+                if cleaned[index] == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+
+        token = "import"
+        before_is_identifier = (
+            index > 0 and (cleaned[index - 1].isalnum() or cleaned[index - 1] in "_$")
+        )
+        after_index = index + len(token)
+        after_is_identifier = (
+            after_index < len(cleaned)
+            and (cleaned[after_index].isalnum() or cleaned[after_index] in "_$")
+        )
+        if (
+            cleaned.startswith(token, index)
+            and not before_is_identifier
+            and not after_is_identifier
+        ):
+            statement_end = cleaned.find(";", after_index)
+            if statement_end < 0:
+                break
+            statement = cleaned[after_index:statement_end]
+            path_match = re.search(r"""["']([^"']+)["']""", statement)
+            if path_match:
+                specifiers.add(path_match.group(1).strip())
+            index = statement_end + 1
+            continue
+        index += 1
+    return sorted(specifiers)
+
+
+def _read_source(path: Path) -> tuple[str, str, list[str], int, list[str]]:
     raw = path.read_bytes()
     try:
         text = raw.decode("utf-8")
@@ -55,12 +143,88 @@ def _read_source(path: Path) -> tuple[str, str, list[str]]:
         raise ValueError(f"Solidity source is not valid UTF-8: {path}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     declarations = sorted({match.strip() for match in SPDX_RE.findall(text) if match.strip()})
-    return text, digest, declarations, len(raw)
+    import_specifiers = _extract_import_specifiers(text)
+    return text, digest, declarations, len(raw), import_specifiers
+
+
+def _license_declaration_status(declarations: list[str]) -> str:
+    if not declarations:
+        return "UNDECLARED"
+    if len(declarations) > 1:
+        return "MULTIPLE_DISTINCT_DECLARATIONS_REVIEW_REQUIRED"
+    return "DECLARED_REVIEW_REQUIRED"
+
+
+def _resolve_import_references(
+    path: Path,
+    version_root: Path,
+    dataset_root: Path,
+    source_data: dict[Path, dict[str, Any]],
+    import_specifiers: list[str],
+) -> list[dict[str, Any]]:
+    references: list[dict[str, Any]] = []
+    version_root_resolved = version_root.resolve()
+    for specifier in import_specifiers:
+        if not specifier.startswith("."):
+            references.append({
+                "specifier": specifier,
+                "kind": "external_or_base_path",
+                "resolution_status": "NOT_FETCHED",
+                "resolved_source_file": None,
+                "resolved_source_sha256": None,
+                "resolved_source_size_bytes": None,
+                "resolved_spdx_declarations": [],
+                "resolved_target_labelled": None,
+            })
+            continue
+
+        target_path = (path.parent / specifier).resolve()
+        try:
+            target_path.relative_to(version_root_resolved)
+        except ValueError:
+            references.append({
+                "specifier": specifier,
+                "kind": "relative",
+                "resolution_status": "BLOCKED_OUTSIDE_COMPILER_ROOT",
+                "resolved_source_file": None,
+                "resolved_source_sha256": None,
+                "resolved_source_size_bytes": None,
+                "resolved_spdx_declarations": [],
+                "resolved_target_labelled": None,
+            })
+            continue
+
+        target_data = source_data.get(target_path)
+        if target_data is None:
+            references.append({
+                "specifier": specifier,
+                "kind": "relative",
+                "resolution_status": "MISSING_RELATIVE_IMPORT",
+                "resolved_source_file": None,
+                "resolved_source_sha256": None,
+                "resolved_source_size_bytes": None,
+                "resolved_spdx_declarations": [],
+                "resolved_target_labelled": None,
+            })
+            continue
+
+        target_relative = target_path.relative_to(dataset_root.resolve()).as_posix()
+        references.append({
+            "specifier": specifier,
+            "kind": "relative",
+            "resolution_status": "RESOLVED_LOCAL_SOURCE",
+            "resolved_source_file": target_relative,
+            "resolved_source_sha256": target_data["source_sha256"],
+            "resolved_source_size_bytes": target_data["source_size_bytes"],
+            "resolved_spdx_declarations": target_data["spdx_declarations"],
+            "resolved_target_labelled": bool(target_data["labelled"]),
+        })
+    return references
 
 
 def _discover_sources(
     dataset_root: Path, compiler_version: str | None
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if not dataset_root.exists() or not dataset_root.is_dir():
         raise ValueError(f"dataset root is not a directory: {dataset_root}")
 
@@ -77,25 +241,56 @@ def _discover_sources(
         raise ValueError("dataset root must contain version folders such as 0_8")
 
     records: list[dict[str, Any]] = []
+    auxiliary_sources: list[dict[str, Any]] = []
     for version_root in version_roots:
         source_paths = sorted(
-            path for path in version_root.rglob("*")
+            path.resolve() for path in version_root.rglob("*")
             if path.is_file() and path.suffix.lower() == ".sol"
         )
+        source_data: dict[Path, dict[str, Any]] = {}
+        for source_path in source_paths:
+            _, digest, declarations, source_size_bytes, imports = _read_source(source_path)
+            source_data[source_path] = {
+                "source_sha256": digest,
+                "source_size_bytes": source_size_bytes,
+                "spdx_declarations": declarations,
+                "import_specifiers": imports,
+                "labelled": bool(LABEL_SUFFIX_RE.search(source_path.name)),
+            }
+
         for path in source_paths:
-            relative_to_version = path.relative_to(version_root).as_posix()
+            relative_to_version = path.relative_to(version_root.resolve()).as_posix()
             match = LABEL_SUFFIX_RE.search(path.name)
+            _, digest, spdx_declarations, source_size_bytes, import_specifiers = _read_source(path)
+            import_references = _resolve_import_references(
+                path,
+                version_root,
+                dataset_root,
+                source_data,
+                import_specifiers,
+            )
             if not match:
-                raise ValueError(
-                    f"cannot infer an explicit binary label from filename: {path}"
-                )
+                auxiliary_sources.append({
+                    "source_file": path.relative_to(dataset_root.resolve()).as_posix(),
+                    "compiler_version_folder": version_root.name,
+                    "source_sha256": digest,
+                    "source_size_bytes": source_size_bytes,
+                    "spdx_declarations": spdx_declarations,
+                    "spdx_license": spdx_declarations[0] if len(spdx_declarations) == 1 else None,
+                    "license_declaration_status": _license_declaration_status(spdx_declarations),
+                    "license_review_status": "REVIEW_REQUIRED",
+                    "import_specifiers": import_specifiers,
+                    "import_references": import_references,
+                    "record_role": "unlabelled_auxiliary_source",
+                })
+                continue
+
             label_name = match.group(1).lower()
             label = 1 if label_name == "ree" else 0
-            text, digest, spdx_declarations, source_size_bytes = _read_source(path)
             category = relative_to_version.split("/", 1)[0]
             records.append({
-                "sample_id": path.relative_to(dataset_root).as_posix(),
-                "source_file": path.relative_to(dataset_root).as_posix(),
+                "sample_id": path.relative_to(dataset_root.resolve()).as_posix(),
+                "source_file": path.relative_to(dataset_root.resolve()).as_posix(),
                 "scenario_key": relative_to_version,
                 "compiler_version_folder": version_root.name,
                 "compiler_version": version_root.name.replace("_", "."),
@@ -107,13 +302,17 @@ def _discover_sources(
                 "source_size_bytes": source_size_bytes,
                 "spdx_declarations": spdx_declarations,
                 "spdx_license": spdx_declarations[0] if len(spdx_declarations) == 1 else None,
+                "license_declaration_status": _license_declaration_status(spdx_declarations),
                 "license_review_status": "REVIEW_REQUIRED",
                 "label_review_status": "UNVERIFIED",
+                "import_scan_method": "comment_aware_lexical_scanner",
+                "import_specifiers": import_specifiers,
+                "import_references": import_references,
             })
 
     if not records:
-        raise ValueError("no Solidity source files were found in the selected version folders")
-    return records
+        raise ValueError("no labelled Solidity source files were found in the selected version folders")
+    return records, auxiliary_sources
 
 
 def _assign_groups(records: list[dict[str, Any]]) -> dict[str, list[int]]:
@@ -268,7 +467,7 @@ def build_inventory(
     if not isinstance(dataset_id, str) or not dataset_id.strip():
         raise ValueError("dataset_id must be a non-empty string")
 
-    records = _discover_sources(root, compiler_version)
+    records, auxiliary_sources = _discover_sources(root, compiler_version)
     group_indices = _assign_groups(records)
     assignments = _group_split(
         records,
@@ -285,6 +484,9 @@ def build_inventory(
     by_version: dict[str, dict[str, int]] = {}
     by_category: dict[str, dict[str, int]] = {}
     license_counts: Counter[str] = Counter()
+    license_status_counts: Counter[str] = Counter()
+    auxiliary_license_counts: Counter[str] = Counter()
+    import_counts: Counter[str] = Counter()
     split_samples: Counter[str] = Counter()
     split_groups: dict[str, dict[str, set[str]]] = {
         split: {"0": set(), "1": set()} for split in SPLITS
@@ -298,8 +500,15 @@ def build_inventory(
         by_category[record["category"]]["samples"] += 1
         by_category[record["category"]]["reentrant" if record["label"] == 1 else "safe"] += 1
         license_counts[record["spdx_license"] or "UNDECLARED_OR_AMBIGUOUS"] += 1
+        license_status_counts[record["license_declaration_status"]] += 1
+        for reference in record["import_references"]:
+            import_counts[reference["resolution_status"]] += 1
         split_samples[record["split"]] += 1
-        split_groups[record["split"]][str(record["label"])].add(record["group_id"])
+
+    for record in auxiliary_sources:
+        auxiliary_license_counts[record["spdx_license"] or "UNDECLARED_OR_AMBIGUOUS"] += 1
+        for reference in record["import_references"]:
+            import_counts[reference["resolution_status"]] += 1
 
     scenarios_by_group = {
         group_id: sorted({records[index]["scenario_key"] for index in indices})
@@ -317,12 +526,18 @@ def build_inventory(
         "labels_verified": False,
         "source_count": len(records),
         "source_bytes_total": sum(record["source_size_bytes"] for record in records),
+        "auxiliary_source_count": len(auxiliary_sources),
+        "auxiliary_source_bytes_total": sum(record["source_size_bytes"] for record in auxiliary_sources),
+        "discovered_solidity_file_count": len(records) + len(auxiliary_sources),
         "group_count": len(group_indices),
         "multi_version_group_count": multi_version_groups,
         "exact_content_duplicate_hash_groups": sum(1 for count in exact_hash_counts.values() if count > 1),
         "compiler_versions": by_version,
         "categories": by_category,
         "spdx_declaration_counts": dict(sorted(license_counts.items())),
+        "license_declaration_status_counts": dict(sorted(license_status_counts.items())),
+        "auxiliary_spdx_declaration_counts": dict(sorted(auxiliary_license_counts.items())),
+        "import_resolution_counts": dict(sorted(import_counts.items())),
         "samples_by_split": {split: split_samples[split] for split in SPLITS},
         "independent_groups_by_split_and_label": {
             split: {label: len(split_groups[split][label]) for label in ("0", "1")}
@@ -330,19 +545,22 @@ def build_inventory(
         },
         "split_policy": {
             "unit": "group_id",
-            "grouping": "same relative scenario path across compiler versions OR exact source SHA-256",
+            "grouping": "same relative scenario path across compiler versions OR exact source SHA-256; local imports are recorded for dependency review",
             "seed": seed,
             "validation_ratio_target": validation_ratio,
             "test_ratio_target": test_ratio,
             "minimum_groups_per_class_per_split": minimum_groups_per_class_per_split,
         },
         "warnings": [
-            "SPDX declarations are recorded, not legally approved; review every source file before reuse.",
+            "SPDX declarations are recorded, not legally approved; review every sample and auxiliary source plus imported dependency before reuse.",
+            "Import scanning is comment-aware lexical analysis, not a full Solidity compiler or AST resolution; external/base-path imports are never fetched and shared local dependencies are not automatically merged into split groups.",
+            "Unlabelled Solidity files are recorded as auxiliary sources and are never assigned synthetic binary labels.",
             "Binary labels are inferred from filename suffixes and remain unverified until independently audited.",
             "Compiler-version variants are grouped and must never cross train/validation/test splits.",
             "This inventory is not a graph dataset and does not authorize model training.",
         ],
     }
+    summary["auxiliary_sources"] = auxiliary_sources
     return records, summary, assignments
 
 
@@ -361,6 +579,14 @@ def write_inventory(
     ).encode("utf-8")
     inventory_path.write_bytes(inventory_bytes)
 
+    auxiliary_records = summary.get("auxiliary_sources", [])
+    auxiliary_path = destination / "auxiliary_source_inventory.jsonl"
+    auxiliary_bytes = "".join(
+        json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n"
+        for record in sorted(auxiliary_records, key=lambda item: item["source_file"])
+    ).encode("utf-8")
+    auxiliary_path.write_bytes(auxiliary_bytes)
+
     split_manifest = {
         "dataset_id": summary["dataset_id"],
         "status": "CANDIDATE_ONLY",
@@ -376,7 +602,9 @@ def write_inventory(
     split_path.write_bytes(split_bytes)
 
     summary = dict(summary)
+    summary.pop("auxiliary_sources", None)
     summary["source_inventory_sha256"] = hashlib.sha256(inventory_bytes).hexdigest()
+    summary["auxiliary_source_inventory_sha256"] = hashlib.sha256(auxiliary_bytes).hexdigest()
     summary["group_split_manifest_sha256"] = hashlib.sha256(split_bytes).hexdigest()
     summary_path = destination / "audit_summary.json"
     summary_bytes = (
@@ -385,6 +613,7 @@ def write_inventory(
     summary_path.write_bytes(summary_bytes)
     return {
         "inventory": str(inventory_path),
+        "auxiliary_inventory": str(auxiliary_path),
         "split_manifest": str(split_path),
         "summary": str(summary_path),
     }

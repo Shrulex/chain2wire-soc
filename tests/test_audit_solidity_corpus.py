@@ -95,15 +95,19 @@ def test_inventory_writes_hash_bound_outputs_and_candidate_only_status(tmp_path)
     assert split_manifest["license_verified"] is False
     assert split_manifest["labels_verified"] is False
     assert len(audit_summary["source_inventory_sha256"]) == 64
-    assert set(output_paths) == {"inventory", "split_manifest", "summary"}
+    assert set(output_paths) == {"inventory", "auxiliary_inventory", "split_manifest", "summary"}
 
 
-def test_inventory_rejects_filename_without_explicit_label_suffix(tmp_path):
+def test_inventory_records_unlabelled_sources_as_auxiliary(tmp_path):
     root = tmp_path / "dataset"
     _make_fixture(root)
     _write_solidity(root / "0_8" / "single-function" / "Unknown.sol", 0, "unknown")
-    with pytest.raises(ValueError, match="explicit binary label"):
-        build_inventory(root, dataset_id="fixture-reentrancy")
+
+    records, summary, _ = build_inventory(root, dataset_id="fixture-reentrancy")
+    assert not any(row["source_file"].endswith("Unknown.sol") for row in records)
+    auxiliary = next(row for row in summary["auxiliary_sources"] if row["source_file"].endswith("Unknown.sol"))
+    assert auxiliary["record_role"] == "unlabelled_auxiliary_source"
+    assert "label" not in auxiliary
 
 
 def test_inventory_rejects_exact_duplicate_sources_with_conflicting_labels(tmp_path):
@@ -136,3 +140,155 @@ def test_inventory_can_filter_to_one_compiler_version(tmp_path):
     assert len(records) == 13
     assert set(summary["compiler_versions"]) == {"0_8"}
     assert len(assignments) == 13
+
+
+def test_inventory_resolves_local_imports_and_records_auxiliary_license(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
+    source = source_path.read_text(encoding="utf-8")
+    source = source.replace(
+        "pragma solidity ^0.8.0;\n",
+        "pragma solidity ^0.8.0;\n"
+        'import "./Shared.sol";\n'
+        'import "@openzeppelin/contracts/access/Ownable.sol";\n'
+        '// import "./CommentOnly.sol";\n',
+    )
+    source_path.write_text(source, encoding="utf-8")
+    helper_path = root / "0_8" / "single-function" / "Shared.sol"
+    helper_path.write_text(
+        "// SPDX-License-Identifier: MIT\n"
+        "pragma solidity ^0.8.0;\n"
+        "library Shared {}\n",
+        encoding="utf-8",
+    )
+
+    records, summary, _ = build_inventory(root, dataset_id="fixture-imports")
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
+
+    assert sample["import_specifiers"] == [
+        "./Shared.sol",
+        "@openzeppelin/contracts/access/Ownable.sol",
+    ]
+    local = next(ref for ref in sample["import_references"] if ref["specifier"] == "./Shared.sol")
+    assert local["resolution_status"] == "RESOLVED_LOCAL_SOURCE"
+    assert local["resolved_source_file"] == "0_8/single-function/Shared.sol"
+    assert local["resolved_spdx_declarations"] == ["MIT"]
+    assert local["resolved_target_labelled"] is False
+
+    external = next(
+        ref for ref in sample["import_references"]
+        if ref["specifier"].startswith("@openzeppelin/")
+    )
+    assert external["resolution_status"] == "NOT_FETCHED"
+    assert len(summary["auxiliary_sources"]) == 1
+    assert summary["auxiliary_sources"][0]["source_file"] == "0_8/single-function/Shared.sol"
+    assert summary["auxiliary_sources"][0]["spdx_license"] == "MIT"
+    assert summary["auxiliary_source_count"] == 1
+    assert summary["license_verified"] is False
+
+
+def test_import_scanner_ignores_comment_only_imports(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
+    source = source_path.read_text(encoding="utf-8")
+    source = source.replace(
+        "contract Fixture {}",
+        """contract Fixture { string constant note = "text import './StringOnly.sol';"; }""",
+    )
+    source_path.write_text(source, encoding="utf-8")
+    with source_path.open("a", encoding="utf-8") as handle:
+        handle.write('// import "./NotARealImport.sol";\n')
+        handle.write('/* import "./AlsoNotARealImport.sol"; */\n')
+
+    records, _, _ = build_inventory(root, dataset_id="fixture-comment-imports")
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
+    assert sample["import_specifiers"] == []
+
+
+def test_inventory_marks_missing_relative_imports_without_fetching(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
+    with source_path.open("a", encoding="utf-8") as handle:
+        handle.write('import "./Missing.sol";\n')
+
+    records, summary, _ = build_inventory(root, dataset_id="fixture-missing-import")
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
+    reference = sample["import_references"][0]
+    assert reference["resolution_status"] == "MISSING_RELATIVE_IMPORT"
+    assert reference["resolved_source_file"] is None
+    assert summary["import_resolution_counts"]["MISSING_RELATIVE_IMPORT"] == 1
+
+
+def test_multiple_spdx_declarations_are_flagged_for_manual_review(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
+    source = source_path.read_text(encoding="utf-8")
+    source_path.write_text(
+        "// SPDX-License-Identifier: MIT\n"
+        "// SPDX-License-Identifier: GPL-3.0\n" + source,
+        encoding="utf-8",
+    )
+
+    records, summary, _ = build_inventory(root, dataset_id="fixture-multiple-spdx")
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
+    assert sample["spdx_license"] is None
+    assert sample["license_declaration_status"] == "MULTIPLE_DISTINCT_DECLARATIONS_REVIEW_REQUIRED"
+    assert summary["license_declaration_status_counts"]["MULTIPLE_DISTINCT_DECLARATIONS_REVIEW_REQUIRED"] == 1
+
+
+def test_inventory_writes_auxiliary_import_audit_separately(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    helper_path = root / "0_8" / "single-function" / "Shared.sol"
+    helper_path.write_text("// SPDX-License-Identifier: MIT\nlibrary Shared {}\n", encoding="utf-8")
+    records, summary, assignments = build_inventory(root, dataset_id="fixture-aux-output")
+    output_paths = write_inventory(records, summary, assignments, tmp_path / "out")
+
+    auxiliary_rows = [
+        json.loads(line)
+        for line in (tmp_path / "out" / "auxiliary_source_inventory.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    audit_summary = json.loads((tmp_path / "out" / "audit_summary.json").read_text(encoding="utf-8"))
+    assert len(auxiliary_rows) == 1
+    assert auxiliary_rows[0]["record_role"] == "unlabelled_auxiliary_source"
+    assert audit_summary["auxiliary_source_inventory_sha256"]
+    assert set(output_paths) == {"inventory", "auxiliary_inventory", "split_manifest", "summary"}
+
+def test_relative_import_path_escape_is_blocked(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
+    with source_path.open("a", encoding="utf-8") as handle:
+        handle.write('import "../../../outside.sol";\n')
+
+    records, summary, _ = build_inventory(root, dataset_id="fixture-import-path-escape")
+    sample = next(
+        row for row in records
+        if row["source_file"].startswith("0_8/")
+        and row["source_file"].endswith("Scenario0_ree1.sol")
+    )
+    reference = sample["import_references"][0]
+    assert reference["resolution_status"] == "BLOCKED_OUTSIDE_COMPILER_ROOT"
+    assert reference["resolved_source_file"] is None
+    assert summary["import_resolution_counts"]["BLOCKED_OUTSIDE_COMPILER_ROOT"] == 1
+
