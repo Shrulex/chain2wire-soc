@@ -258,3 +258,17 @@ def test_inventory_writes_auxiliary_import_audit_separately(tmp_path):
     assert audit_summary["auxiliary_source_inventory_sha256"]
     assert set(output_paths) == {"inventory", "auxiliary_inventory", "split_manifest", "summary"}
 
+def test_relative_import_path_escape_is_blocked(tmp_path):
+    root = tmp_path / "dataset"
+    _make_fixture(root)
+    source_path = root / "0_8" / "single-function" / "Scenario0_ree1.sol"
+    with source_path.open("a", encoding="utf-8") as handle:
+        handle.write('import "../../../outside.sol";\\n')
+
+    records, summary, _ = build_inventory(root, dataset_id="fixture-import-path-escape")
+    sample = next(row for row in records if row["source_file"].endswith("Scenario0_ree1.sol"))
+    reference = sample["import_references"][0]
+    assert reference["resolution_status"] == "BLOCKED_OUTSIDE_COMPILER_ROOT"
+    assert reference["resolved_source_file"] is None
+    assert summary["import_resolution_counts"]["BLOCKED_OUTSIDE_COMPILER_ROOT"] == 1
+
