@@ -119,11 +119,13 @@ class EncryptedFlowDriftMonitor:
             raise ValueError("feature_names must contain non-empty names")
         if len(set(feature_names)) != len(feature_names):
             raise ValueError("feature_names must be unique")
-        if not 0.0 < family_alpha < 0.01:
-            raise ValueError("family_alpha must be >0 and <0.01")
+        if not 0.0 < family_alpha < 1.0:
+            raise ValueError("family_alpha must be >0 and <1")
         self.feature_names = tuple(feature_names)
         self.family_alpha = family_alpha
         self.per_feature_alpha = family_alpha / len(self.feature_names)
+        if self.per_feature_alpha >= 0.01:
+            raise ValueError("family_alpha / number of features must be <0.01 for KSWIN")
         self.window_size = window_size
         self.stat_size = stat_size
         self.seed = seed
