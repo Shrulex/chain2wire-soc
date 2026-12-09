@@ -171,8 +171,8 @@ def test_inventory_resolves_local_imports_and_records_auxiliary_license(tmp_path
     )
 
     assert sample["import_specifiers"] == [
-        "@openzeppelin/contracts/access/Ownable.sol",
         "./Shared.sol",
+        "@openzeppelin/contracts/access/Ownable.sol",
     ]
     local = next(ref for ref in sample["import_references"] if ref["specifier"] == "./Shared.sol")
     assert local["resolution_status"] == "RESOLVED_LOCAL_SOURCE"
