@@ -210,20 +210,23 @@ def load_contract_training_jsonl(path: str | Path) -> list[ContractTrainingSampl
         group_labels = group_labels_by_split[split]
         if not group_labels:
             raise ValueError(f"contract dataset requires a non-empty {split} split")
-        conflicts = sorted(
-            group_id for group_id, labels in group_labels.items() if len(labels) != 1
-        )
-        if conflicts:
-            raise ValueError(
-                f"contract dataset {split} split has conflicting graph_label values "
-                f"within group_id(s): {conflicts[:5]}"
-            )
-        independent_group_labels = {
-            next(iter(labels)) for labels in group_labels.values()
+        groups_per_class = {
+            label: {
+                group_id
+                for group_id, labels in group_labels.items()
+                if label in labels
+            }
+            for label in (0, 1)
         }
-        if independent_group_labels != {0, 1}:
+        underrepresented = {
+            label: len(group_ids)
+            for label, group_ids in groups_per_class.items()
+            if len(group_ids) < 2
+        }
+        if underrepresented:
             raise ValueError(
-                f"contract dataset {split} split must contain both classes across "
-                "independent groups"
+                f"contract dataset {split} split must represent each class in at "
+                "least two independent groups; group counts="
+                f"{underrepresented}"
             )
     return samples
