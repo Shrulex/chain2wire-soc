@@ -316,6 +316,7 @@ def build_inventory(
         "license_verified": False,
         "labels_verified": False,
         "source_count": len(records),
+        "source_bytes_total": sum(record["source_size_bytes"] for record in records),
         "group_count": len(group_indices),
         "multi_version_group_count": multi_version_groups,
         "exact_content_duplicate_hash_groups": sum(1 for count in exact_hash_counts.values() if count > 1),
