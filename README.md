@@ -17,7 +17,7 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier merged. Runtime integration workflows are manual-only and have not been executed.
 - **M5 — Provenance & Dialectical SOC:** SQLite evidence store, explicit cross-layer correlation, deterministic Investigator/Challenger/Judge policy, and SARIF export merged.
 - **M6 — Dashboard & Synthetic Ablations:** local Next.js dashboard, typed incident evidence views, and three reproducible CPU synthetic ablations merged. CI passed on main commit `aeea33310387aa75b087ec27251ed0ae629f6b11` (149 passed, 8 skipped in the PR validation run).
-- **M7 — Research Evaluation:** generic manifest-gated evaluator and SmartBugs Curated weak-localization importer merged. A dataset-agnostic graph-level HeteroGNN head, group-isolated contract loader and trainer are under validation on `feat/m7-cgt-benchmark`. No primary public dataset has passed label and license review; no public model has been trained.
+- **M7 — Research Evaluation:** generic manifest-gated evaluator, SmartBugs Curated weak-localization importer, dataset-agnostic graph-level HeteroGNN head, group-isolated contract loader, and manifest-gated trainer merged to `main` on 2026-12-09 (PR #12). CPU CI passed 167 tests with 8 optional tests skipped on the validated PR head. No primary public dataset has passed license and label review; no public model has been trained.
 - **Experimental status:** only M6 synthetic mechanism results exist. No public-dataset training, model benchmark, or end-to-end production detection result is claimed.
 
 ## Zero-purchase development strategy
