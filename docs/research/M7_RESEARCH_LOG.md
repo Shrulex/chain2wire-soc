@@ -1,0 +1,28 @@
+# M7 Research Evaluation Log
+
+Append dated entries. Preserve failures, exclusions, and incomplete work. Do not rewrite planned or synthetic results as public benchmark outcomes.
+
+## 2026-12-09 — Initial M7 evaluation tooling merged
+
+- Main repository includes the generic manifest-gated evaluator, group-disjoint split checks, validation-only threshold selection, held-out test metrics, group-bootstrap confidence intervals, and local SmartBugs Curated importer.
+- PR #11 merged after the first CI attempt exposed an incorrect test expectation. The validation threshold was 0.8; one held-out positive scored 0.7. The correct behavior is a false negative at the frozen validation threshold. The test was fixed to assert the held-out result rather than retune on test.
+- CI passed on the post-merge main branch; confirm the exact run link from GitHub Actions before a paper claim.
+- The evaluator now binds prediction rows to the SHA-256 of the exact graph/feature JSONL. License and label flags are mandatory admission gates.
+- SmartBugs Curated is used only for exploratory weakly supervised source-line localization. It contains vulnerable contracts with source-line annotations, not an audited benign negative corpus; source contracts retain their original licenses.
+
+## 2026-12-09 — CGT eThor/SWC-107 task and graph-level model head
+
+- Upstream source: https://github.com/gsalzer/cgt, pinned commit `f8cd72cf7fbbfebc809c454667eee271706a4b2b`. Main metadata file: `consolidated.csv`; source code paths follow `source/<fp_sol>.sol`.
+- CSV inventory filtered to `dataset=eThor`, `property=reentrancy`, `swc=107`: 702 assessment rows.
+- Grouped by upstream `fp_sol2` source fingerprint: 596 normalized groups, 172 positive and 424 negative; no conflicting labels or multiple exact source variants were observed in this subset. These are counts from source metadata only; the importer may exclude missing source files or parser errors.
+- Other consolidated datasets are not mixed because CGT states property names can have different meanings across source datasets.
+- Implemented local-only importer `eval/import_cgt_ethor_reentrancy.py`, graph-level `ContractTrainingSample` loader, mean-pooled graph classification head on the heterogeneous GNN, and trainer `services/graph_ml/train_contract_gnn.py`.
+- The trainer selects the checkpoint using validation average precision, emits train/validation/test prediction rows bound to the exact dataset SHA-256, and does not compute test metrics.
+- The benchmark evaluator's manifest field was changed from archive_sha256 to dataset_sha256 so a materialized graph JSONL can be bound exactly.
+- CGT states the MIT license applies to Python/SQL code while source contracts retain original licenses. Importer sidecar intentionally sets `license_verified=false` and `labels_verified=false`; no benchmark is admissible until both reviews are completed.
+- **No source repository was cloned into the laptop, no graph dataset imported, no checkpoint trained, and no public model metric calculated.**
+- Pending: run CI for the CGT importer, dataset loader and classifier-head changes; compare full imported counts with the source inventory; audit label semantics and every source license; run training only on a free cloud environment after admission.
+
+## Research boundary
+
+M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`. They are not public dataset results. M7 public benchmark remains pending until a reviewed dataset manifest and real predictions exist.
