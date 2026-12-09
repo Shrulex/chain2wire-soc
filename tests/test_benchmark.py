@@ -75,12 +75,12 @@ def test_loader_rejects_duplicate_ids_and_non_finite_scores(tmp_path):
     path = tmp_path / "predictions.jsonl"
     _write_rows(path, data)
     with pytest.raises(ValueError, match="duplicate sample_id"):
-        load_predictions(path, "fixture-v1")
+        load_predictions(path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest())
     data = _rows()
     data[0]["score"] = float("nan")
     _write_rows(path, data)
     with pytest.raises(ValueError, match="finite"):
-        load_predictions(path, "fixture-v1")
+        load_predictions(path, "fixture-v1", hashlib.sha256(b"fixture dataset").hexdigest())
 
 
 def test_loader_rejects_unverified_manifest(tmp_path):
