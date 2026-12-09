@@ -22,34 +22,52 @@ class CodeTrainingSample:
     dataset_id: str
 
 
+def _require_training_text(value: Any, field: str, line_number: int) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(
+            f"dataset line {line_number}: {field} must be a non-empty string"
+        )
+    return value.strip()
+
+
 def parse_training_record(raw: dict[str, Any], line_number: int) -> CodeTrainingSample:
     required = {"group_id", "split", "graph", "labels", "dataset_id"}
     missing = required - set(raw)
     if missing:
         raise ValueError(f"dataset line {line_number} is missing fields: {sorted(missing)}")
 
-    split = str(raw["split"])
+    group_id = _require_training_text(raw["group_id"], "group_id", line_number)
+    dataset_id = _require_training_text(raw["dataset_id"], "dataset_id", line_number)
+    split = _require_training_text(raw["split"], "split", line_number)
     if split not in {"train", "validation", "test"}:
         raise ValueError(f"dataset line {line_number}: split must be train/validation/test")
-    group_id = str(raw["group_id"]).strip()
-    dataset_id = str(raw["dataset_id"]).strip()
-    if not group_id or not dataset_id:
-        raise ValueError(f"dataset line {line_number}: group_id and dataset_id are required")
 
-    graph = CodeGraph.from_dict(raw["graph"])
+    graph_raw = raw["graph"]
+    if not isinstance(graph_raw, dict):
+        raise ValueError(f"dataset line {line_number}: graph must be an object")
+    graph = CodeGraph.from_dict(graph_raw)
+    known_ids = {
+        node.node_id for node in graph.nodes if node.node_type == "syntax"
+    }
+    if not known_ids:
+        raise ValueError(
+            f"dataset line {line_number}: graph must contain at least one syntax node"
+        )
+
     labels_raw = raw["labels"]
     if not isinstance(labels_raw, dict):
         raise ValueError(f"dataset line {line_number}: labels must be an object")
-    known_ids = {node.node_id for node in graph.nodes if node.node_type == "syntax"}
     labels: dict[str, int] = {}
     for node_id, value in labels_raw.items():
         if node_id not in known_ids:
             raise ValueError(
                 f"dataset line {line_number}: label refers to unknown/non-syntax node {node_id}"
             )
-        if value not in (0, 1):
-            raise ValueError(f"dataset line {line_number}: labels must be binary")
-        labels[str(node_id)] = int(value)
+        if type(value) is not int or value not in (0, 1):
+            raise ValueError(
+                f"dataset line {line_number}: labels must be integer 0 or 1"
+            )
+        labels[node_id] = value
 
     if not labels:
         raise ValueError(f"dataset line {line_number}: at least one syntax-node label is required")
@@ -58,6 +76,7 @@ def parse_training_record(raw: dict[str, Any], line_number: int) -> CodeTraining
 
 def load_training_jsonl(path: str | Path) -> list[CodeTrainingSample]:
     samples: list[CodeTrainingSample] = []
+    dataset_ids: set[str] = set()
     with Path(path).open("r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, start=1):
             if not line.strip():
@@ -70,7 +89,16 @@ def load_training_jsonl(path: str | Path) -> list[CodeTrainingSample]:
                 ) from exc
             if not isinstance(raw, dict):
                 raise ValueError(f"dataset line {line_number} must be a JSON object")
-            samples.append(parse_training_record(raw, line_number))
+            sample = parse_training_record(raw, line_number)
+            samples.append(sample)
+            dataset_ids.add(sample.dataset_id)
+
+    if not samples:
+        raise ValueError("graph localization dataset contains no samples")
+    if len(dataset_ids) != 1:
+        raise ValueError(
+            "one graph localization dataset file must contain exactly one dataset_id"
+        )
     validate_group_splits(samples)
     return samples
 
