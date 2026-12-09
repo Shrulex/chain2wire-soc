@@ -55,7 +55,7 @@ def _read_source(path: Path) -> tuple[str, str, list[str]]:
         raise ValueError(f"Solidity source is not valid UTF-8: {path}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     declarations = sorted({match.strip() for match in SPDX_RE.findall(text) if match.strip()})
-    return text, digest, declarations
+    return text, digest, declarations, len(raw)
 
 
 def _discover_sources(
@@ -91,7 +91,7 @@ def _discover_sources(
                 )
             label_name = match.group(1).lower()
             label = 1 if label_name == "ree" else 0
-            text, digest, spdx_declarations = _read_source(path)
+            text, digest, spdx_declarations, source_size_bytes = _read_source(path)
             category = relative_to_version.split("/", 1)[0]
             records.append({
                 "sample_id": path.relative_to(dataset_root).as_posix(),
@@ -104,6 +104,7 @@ def _discover_sources(
                 "label_name": "reentrant" if label == 1 else "safe_under_reentrancy_policy",
                 "label_source": "filename_suffix",
                 "source_sha256": digest,
+                "source_size_bytes": source_size_bytes,
                 "spdx_declarations": spdx_declarations,
                 "spdx_license": spdx_declarations[0] if len(spdx_declarations) == 1 else None,
                 "license_review_status": "REVIEW_REQUIRED",
