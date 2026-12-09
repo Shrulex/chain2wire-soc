@@ -1,7 +1,7 @@
 """Dataset contract for code-graph supervised training.
 
 Each JSONL line is one file graph with repository/package group identity,
-a preassigned temporal/group split, and labels keyed by syntax node ID.
+a preassigned temporal/group split, and labels keyed to syntax nodes.
 """
 from __future__ import annotations
 
@@ -95,7 +95,6 @@ def validate_group_splits(samples: list[CodeTrainingSample]) -> None:
             raise ValueError(f"dataset requires a non-empty {required_split} split")
 
 
-
 @dataclass(slots=True)
 class ContractTrainingSample:
     """One graph-level contract/property assessment."""
@@ -108,6 +107,14 @@ class ContractTrainingSample:
     dataset_id: str
 
 
+def _require_contract_text(value: Any, field: str, line_number: int) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(
+            f"contract dataset line {line_number}: {field} must be a non-empty string"
+        )
+    return value.strip()
+
+
 def parse_contract_training_record(
     raw: dict[str, Any], line_number: int
 ) -> ContractTrainingSample:
@@ -118,15 +125,11 @@ def parse_contract_training_record(
             f"contract dataset line {line_number} is missing fields: {sorted(missing)}"
         )
 
-    sample_id = str(raw["sample_id"]).strip()
-    group_id = str(raw["group_id"]).strip()
-    dataset_id = str(raw["dataset_id"]).strip()
-    split = str(raw["split"])
+    sample_id = _require_contract_text(raw["sample_id"], "sample_id", line_number)
+    group_id = _require_contract_text(raw["group_id"], "group_id", line_number)
+    dataset_id = _require_contract_text(raw["dataset_id"], "dataset_id", line_number)
+    split = _require_contract_text(raw["split"], "split", line_number)
     label = raw["graph_label"]
-    if not sample_id or not group_id or not dataset_id:
-        raise ValueError(
-            f"contract dataset line {line_number}: sample_id, group_id and dataset_id are required"
-        )
     if split not in {"train", "validation", "test"}:
         raise ValueError(
             f"contract dataset line {line_number}: split must be train/validation/test"
@@ -135,7 +138,14 @@ def parse_contract_training_record(
         raise ValueError(
             f"contract dataset line {line_number}: graph_label must be integer 0 or 1"
         )
-    graph = CodeGraph.from_dict(raw["graph"])
+    graph_raw = raw["graph"]
+    if not isinstance(graph_raw, dict):
+        raise ValueError(f"contract dataset line {line_number}: graph must be an object")
+    graph = CodeGraph.from_dict(graph_raw)
+    if not any(node.node_type == "syntax" for node in graph.nodes):
+        raise ValueError(
+            f"contract dataset line {line_number}: graph must contain at least one syntax node"
+        )
     return ContractTrainingSample(
         sample_id=sample_id,
         group_id=group_id,
@@ -147,7 +157,7 @@ def parse_contract_training_record(
 
 
 def load_contract_training_jsonl(path: str | Path) -> list[ContractTrainingSample]:
-    """Load graph-level labels and enforce sample uniqueness and group isolation."""
+    """Load graph-level labels and enforce unique IDs, consistent groups, and split isolation."""
     samples: list[ContractTrainingSample] = []
     seen_sample_ids: set[str] = set()
     dataset_ids: set[str] = set()
@@ -176,25 +186,44 @@ def load_contract_training_jsonl(path: str | Path) -> list[ContractTrainingSampl
         raise ValueError("contract training dataset contains no samples")
     if len(dataset_ids) != 1:
         raise ValueError("one contract training file must contain exactly one dataset_id")
-    groups_by_split: dict[str, set[str]] = {
-        "train": set(), "validation": set(), "test": set()
-    }
-    labels_by_split: dict[str, set[int]] = {
-        "train": set(), "validation": set(), "test": set()
+
+    group_labels_by_split: dict[str, dict[str, set[int]]] = {
+        "train": {}, "validation": {}, "test": {}
     }
     for sample in samples:
-        groups_by_split[sample.split].add(sample.group_id)
-        labels_by_split[sample.split].add(sample.label)
+        labels = group_labels_by_split[sample.split].setdefault(sample.group_id, set())
+        labels.add(sample.label)
 
-    for left, right in (("train", "validation"), ("train", "test"), ("validation", "test")):
+    groups_by_split = {
+        split: set(groups) for split, groups in group_labels_by_split.items()
+    }
+    for left, right in (
+        ("train", "validation"), ("train", "test"), ("validation", "test")
+    ):
         overlap = groups_by_split[left] & groups_by_split[right]
         if overlap:
             raise ValueError(
                 f"group leakage between {left} and {right}: {sorted(overlap)[:5]}"
             )
+
     for split in ("train", "validation", "test"):
-        if not groups_by_split[split]:
+        group_labels = group_labels_by_split[split]
+        if not group_labels:
             raise ValueError(f"contract dataset requires a non-empty {split} split")
-        if labels_by_split[split] != {0, 1}:
-            raise ValueError(f"contract dataset {split} split must contain both classes")
+        conflicts = sorted(
+            group_id for group_id, labels in group_labels.items() if len(labels) != 1
+        )
+        if conflicts:
+            raise ValueError(
+                f"contract dataset {split} split has conflicting graph_label values "
+                f"within group_id(s): {conflicts[:5]}"
+            )
+        independent_group_labels = {
+            next(iter(labels)) for labels in group_labels.values()
+        }
+        if independent_group_labels != {0, 1}:
+            raise ValueError(
+                f"contract dataset {split} split must contain both classes across "
+                "independent groups"
+            )
     return samples
