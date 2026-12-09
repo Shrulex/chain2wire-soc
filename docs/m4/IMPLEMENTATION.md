@@ -120,3 +120,9 @@ M4 is not complete until both manual integration workflows have been executed su
 - The Foundry fixtures demonstrate one reentrancy invariant; they do not constitute a general smart-contract verifier.
 - No real package, malicious contract dataset, live traffic, public endpoint, or production secret is used.
 - A full secure sandbox for arbitrary hostile code would require an isolation boundary beyond a shared-kernel container. Under this project's no-purchase constraint, that capability is explicitly out of scope.
+
+### Sinkhole evidence validation and verdict rules
+
+The controller accepts a marked sinkhole transfer record only when it is valid JSON, names the exact `/upload` path, contains an integer byte count within the sinkhole's 0–4096 byte bound, and carries a 64-character lowercase SHA-256 digest. A malformed marked record makes the run `HARNESS_ERROR`; it is not silently discarded as a benign result.
+
+The fixed `sinkhole_upload` fixture must produce at least one valid positive-byte record. Missing or zero-byte evidence is `HARNESS_ERROR`, not `NO_EXPLOIT`, because the expected positive control did not execute as specified. Conversely, if the `sinkhole_connect_only` fixture unexpectedly produces valid positive-byte evidence, the verifier reports `PASS_EXPLOIT` rather than treating the observed transfer as benign. The digest is validated for format and retained as evidence; the body itself is not stored by the sinkhole.
