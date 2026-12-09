@@ -36,3 +36,10 @@ M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTH
 - CVE Smart Contracts is also exploratory: it exposes vulnerability claims and function locations, but its maintainers state claims are not independently verified.
 - Updated CGT_EVALUATION_PROTOCOL.md and M7_EVALUATION_PROTOCOL.md to record this rejection and preserve the source inventory as an audit trail.
 - **No training ran and no public result was generated.** This was a pre-training dataset admission failure, not a model result.
+
+
+## 2026-12-09 — Graph trainer admission and CI regression hardening
+
+- A post-merge PR #12 validation run found one stale test call after the benchmark prediction loader began requiring the exact dataset SHA-256. Updated both call sites; the failure was a test API mismatch, not a model failure.
+- Tightened the graph-level trainer so it now requires a separate reviewed manifest before importing PyTorch or starting training. The manifest must have explicit license and label approval, the same dataset ID, and the SHA-256 of the exact graph JSONL. Its own SHA-256 is recorded in checkpoint/training metadata.
+- Added CPU-only tests for valid manifest admission, unverified-label rejection, and dataset-hash mismatch. No public dataset is approved, so no training was run and no public result is claimed.
