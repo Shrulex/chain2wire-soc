@@ -20,7 +20,7 @@ The decision threshold is selected on validation only: choose the highest score 
 
 The generic evaluator is `eval/benchmark.py`. It calculates test metrics only from external prediction rows and does not train, select a model, or tune a threshold on test.
 
-## M7-E1: Graph-level contract/property classification (dataset not selected)
+## M7-E1: Graph-level contract/property classification (candidate selected; no corpus admitted)
 
 The model includes:
 - a contract-level loader with unique sample IDs, one dataset ID, binary graph labels, and train/validation/test group isolation;
