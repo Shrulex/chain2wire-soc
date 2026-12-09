@@ -395,7 +395,7 @@ def test_quic_flow_feature_mapping_rejects_impossible_or_negative_counters():
     with pytest.raises(ValueError, match="PPI_LEN cannot exceed"):
         derive_quic_flow_features(
             ppi,
-            [300.0, 100.0, 2.0, 1.0, 0.3, 4.0, 2.0, 0.03],
+            [300.0, 100.0, 1.0, 1.0, 0.3, 3.0, 2.0, 0.03],
             ppi_feature_names=PPI_NAMES,
             flowstat_feature_names=FLOW_NAMES,
         )
@@ -411,5 +411,26 @@ def test_cached_quic22_reader_requires_rights_review_before_cache_access(tmp_pat
         run_cached_experiment(
             tmp_path,
             confirm_dataset_rights_review=True,
+        )
+
+def test_quic_flow_feature_mapping_rejects_fractional_ppi_len_and_negative_iat():
+    ppi = [
+        [0.0, -1.0, 20.0],
+        [1.0, -1.0, 1.0],
+        [100.0, 200.0, 300.0],
+    ]
+    with pytest.raises(ValueError, match="PPI_LEN must be a non-negative integer"):
+        derive_quic_flow_features(
+            ppi,
+            [300.0, 100.0, 2.0, 1.0, 0.3, 2.5, 2.0, 0.03],
+            ppi_feature_names=PPI_NAMES,
+            flowstat_feature_names=FLOW_NAMES,
+        )
+    with pytest.raises(ValueError, match="inter-packet times must be non-negative"):
+        derive_quic_flow_features(
+            ppi,
+            [300.0, 100.0, 2.0, 1.0, 0.3, 3.0, 2.0, 0.03],
+            ppi_feature_names=PPI_NAMES,
+            flowstat_feature_names=FLOW_NAMES,
         )
 
