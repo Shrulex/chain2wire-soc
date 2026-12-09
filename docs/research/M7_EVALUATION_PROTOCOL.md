@@ -72,6 +72,8 @@ SmartBugs Curated lists 143 vulnerable Solidity contracts with source-line annot
 
 This task may be used for exploratory node localization and parser-alignment analysis, not as the primary binary classification benchmark.
 
+The SmartBugs importer now captures, for each included source, its exact SHA-256, byte size, SPDX license expression(s), declaration count, and a declaration status (`not_declared`, `single_expression`, or `multiple_expressions_review_required`). The sidecar `.manifest.json` reports declaration counts and paths requiring attention. Every entry remains `license_review_status=UNREVIEWED` with `license_verified=false`, including files that declare a single SPDX expression. An SPDX header is source metadata, not proof of ownership or permission to redistribute; a human must still review the original source and any upstream attribution/compatibility obligations.
+
 The node-level JSONL loader also fails closed on malformed metadata: `group_id`, `dataset_id`, and `split` must be non-empty strings; one file must contain exactly one `dataset_id`; labels must be actual integer 0/1 values (booleans are rejected); each graph must be an object with at least one syntax node; and every labeled node ID must resolve to a syntax node in that graph. Group-disjoint split validation remains mandatory. These checks protect the dataset contract but do not upgrade weak negatives into verified secure labels.
 
 ## M7-E3: Encrypted traffic and temporal drift
