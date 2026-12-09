@@ -17,7 +17,7 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier merged. Runtime integration workflows are manual-only and have not been executed.
 - **M5 — Provenance & Dialectical SOC:** SQLite evidence store, explicit cross-layer correlation, deterministic Investigator/Challenger/Judge policy, and SARIF export merged.
 - **M6 — Dashboard & Synthetic Ablations:** local Next.js dashboard, typed incident evidence views, and three reproducible CPU synthetic ablations merged. CI passed on main commit `aeea33310387aa75b087ec27251ed0ae629f6b11` (149 passed, 8 skipped in the PR validation run).
-- **M7 — Research Evaluation:** generic manifest-gated evaluator and SmartBugs Curated importer merged; CGT eThor graph-classification importer, graph head and trainer are under development on `feat/m7-cgt-benchmark`. No public data has been imported and no model has been trained.
+- **M7 — Research Evaluation:** generic manifest-gated evaluator and SmartBugs Curated weak-localization importer merged. A dataset-agnostic graph-level HeteroGNN head, group-isolated contract loader and trainer are under validation on `feat/m7-cgt-benchmark`. No primary public dataset has passed label and license review; no public model has been trained.
 - **Experimental status:** only M6 synthetic mechanism results exist. No public-dataset training, model benchmark, or end-to-end production detection result is claimed.
 
 ## Zero-purchase development strategy
@@ -166,6 +166,6 @@ No public dataset has been acquired, no model has been trained, and no public be
 
 The generic benchmark evaluator is `eval/benchmark.py`. It binds predictions to the exact dataset JSONL SHA-256, rejects group leakage and unreviewed manifests, selects a threshold on validation only, and computes held-out test metrics with group-level bootstrap intervals.
 
-The preferred contract-level benchmark candidate is the CGT eThor reentrancy/SWC-107 subset. The local importer and task-specific license/label constraints are documented in [CGT Evaluation Protocol](docs/research/CGT_EVALUATION_PROTOCOL.md). SmartBugs Curated remains a separate weakly supervised localization candidate. See [M7 Evaluation Protocol](docs/research/M7_EVALUATION_PROTOCOL.md) and [M7 Research Log](docs/research/M7_RESEARCH_LOG.md).
+The CGT eThor reentrancy/SWC-107 subset was quarantined after its own paper reported 166 problematic/incorrect classifications for this weakness category; it is not an approved training set. Its label audit is documented in [CGT Evaluation Protocol](docs/research/CGT_EVALUATION_PROTOCOL.md). ReentrancyStudy-Data is under investigation but not approved. SmartBugs Curated remains a separate weakly supervised localization candidate. See [M7 Evaluation Protocol](docs/research/M7_EVALUATION_PROTOCOL.md) and [M7 Research Log](docs/research/M7_RESEARCH_LOG.md).
 
 No public data, graph artifacts, or model checkpoints are committed. Source contracts retain original per-file licenses. No public benchmark result is claimed.
