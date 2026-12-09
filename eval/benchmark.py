@@ -284,6 +284,16 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
     by_split = {name: [row for row in rows if row["split"] == name] for name in SPLITS}
     threshold = select_threshold([row["label"] for row in by_split["validation"]],
                                  [row["score"] for row in by_split["validation"]], target_recall)
+    group_support = {
+        split: {
+            str(label): len({
+                row["group_id"] for row in by_split[split]
+                if row["label"] == label
+            })
+            for label in (0, 1)
+        }
+        for split in SPLITS
+    }
     test_rows = by_split["test"]
     test_metrics = compute_metrics([row["label"] for row in test_rows],
                                    [row["score"] for row in test_rows], threshold["threshold"])
@@ -294,7 +304,7 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
     config = {"target_recall": target_recall, "bootstrap_iterations": bootstrap_iterations,
               "seed": seed, "threshold_selection_split": "validation",
               "test_split_used_for_threshold_selection": False, "bootstrap_unit": "group_id"}
-    return {"benchmark_version": "m7-group-bootstrap-0.1.0",
+    return {"benchmark_version": "m7-group-bootstrap-0.2.0",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source_commit": source_commit.lower(), "model_id": model_ids[0],
             "dataset": {"dataset_id": manifest["dataset_id"], "release": manifest["release"],
@@ -305,8 +315,10 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
                         "manifest_sha256": manifest_hash, "feature_version": manifest["feature_version"],
                         "label_policy": manifest["label_policy"]},
             "input": {"predictions_sha256": sha256_file(predictions_path),
+                      "prediction_source_commit": source_commit.lower(),
                       "samples_by_split": {name: len(by_split[name]) for name in SPLITS},
-                      "groups_by_split": {name: len({row["group_id"] for row in by_split[name]}) for name in SPLITS}},
+                      "groups_by_split": {name: len({row["group_id"] for row in by_split[name]}) for name in SPLITS},
+                      "independent_groups_by_split_and_label": group_support},
             "configuration": config,
             "configuration_sha256": hashlib.sha256(json.dumps(config, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
             "runtime": {"python": platform.python_version(), "platform": platform.platform()},
@@ -314,6 +326,8 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
             "held_out_test": {"metrics": test_metrics, "group_bootstrap": bootstrap,
                               "interpretation": "Test metrics use a threshold selected on validation; they are dataset- and split-specific, not production performance."},
             "split_integrity": {"group_disjoint": True, "train_validation_test_all_present": True,
+                                "minimum_independent_groups_per_class_per_split": 2,
+                                "independent_groups_by_split_and_label": group_support,
                                 "test_used_for_model_or_threshold_selection": False}}
 
 
