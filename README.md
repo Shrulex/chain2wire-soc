@@ -146,3 +146,18 @@ The initial CPU-only synthetic M6 run (16 versioned scenarios, seed 42) produced
 - E3 controlled synthetic drift benign FPR 1.000 frozen versus 0.000 with gated TTA; attack recall remained 1.000 in both cases.
 
 These are synthetic implementation/branch-coverage measurements only, not public-dataset or operational SOC performance. Exact fixture hash, confusion matrices, runner version and CI reference are in [the M6 result record](docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md).
+
+
+## M7 research evaluation tooling
+
+The M7 branch adds a dependency-light evaluator for approved binary benchmark predictions. It validates dataset admission metadata, unique sample IDs, group-disjoint train/validation/test splits, finite scores, validation-only threshold selection at a target recall, held-out test metrics, and group-level bootstrap intervals.
+
+It also adds a local importer for SmartBugs Curated that maps upstream vulnerable source-line annotations to the most specific overlapping Tree-sitter nodes. This is an exploratory weakly supervised localization task: unannotated nodes are not verified secure examples, and each source contract retains its original license. Dataset contents and derived graphs are not committed.
+
+See:
+- [M7 evaluation protocol](docs/research/M7_EVALUATION_PROTOCOL.md)
+- [SmartBugs source and label audit](docs/research/SMARTBUGS_CURATED_PROTOCOL.md)
+- [M7 research log](docs/research/M7_RESEARCH_LOG.md)
+- [Dataset manifest](docs/research/DATASET_MANIFEST.md)
+
+No public dataset has been acquired, no model has been trained, and no public benchmark metric is available yet. M7 tooling is not complete until the CI suite passes and a license-reviewed, independently audited dataset is admitted.
