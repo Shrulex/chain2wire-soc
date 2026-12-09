@@ -311,3 +311,11 @@
 - The sidecar manifest aggregates SPDX expression counts, declaration-status counts, paths with no SPDX declaration, and paths containing multiple distinct expressions. It explicitly says that SPDX headers do not establish ownership, compatibility or redistribution permission.
 - Added synthetic tests for absent, single, and multiple SPDX declarations plus an 11-file importer fixture containing missing and multiple declarations. The test asserts that no source is marked licence-verified automatically.
 - No SmartBugs contracts were downloaded or copied into the repository. The importer remains an offline reader for a user-staged clone and its labels remain weakly supervised source-line annotations.
+
+## 2026-12-10 — M7 benchmark provenance and independent-class groups
+
+- Strengthened the held-out prediction loader to require a valid Git `source_commit` on every prediction row. `run_benchmark` rejects files whose row commits do not match the explicitly supplied benchmark source commit.
+- Added an independent-group support invariant to the evaluator itself: each class must appear in at least two distinct `group_id` values in train, validation, and test. This prevents a prediction file from passing evaluation by duplicating samples inside one group, even if both labels appear at the row level.
+- Added per-split/per-class independent-group counts and the source commit to the benchmark JSON report. Bumped the evaluator contract version to `m7-group-bootstrap-0.2.0`.
+- Expanded the synthetic fixture to include two independent groups per class in every split; added tests for under-supported classes, missing/malformed source commit, mismatched benchmark commit and reported support counts.
+- No dataset was admitted, no graph model was trained and no public performance result was produced.
