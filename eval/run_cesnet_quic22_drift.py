@@ -492,6 +492,8 @@ def run_cached_experiment(
             stat_size=stat_size,
         )
         result["dataset"]["datazoo_package_version"] = importlib.metadata.version("cesnet-datazoo")
+        result["dataset"]["data_rights_review_acknowledged_by_operator"] = True
+        result["dataset"]["rights_acknowledgement_is_not_a_license_grant"] = True
         result["dataset"]["cache_files"] = {
             "database": {
                 "name": database_path.name,
