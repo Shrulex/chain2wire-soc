@@ -122,12 +122,22 @@ def _average_precision(labels: list[int], scores: list[float]) -> float:
     positives = sum(labels)
     if positives == 0: raise ValueError("average precision requires positive labels")
     ordered = sorted(zip(scores, labels), key=lambda item: item[0], reverse=True)
-    true_positive, total = 0, 0.0
-    for rank, (_, label) in enumerate(ordered, start=1):
-        if label:
-            true_positive += 1
-            total += true_positive / rank
-    return total / positives
+    true_positive, false_positive, previous_true_positive = 0, 0, 0
+    total = 0.0
+    index = 0
+    while index < len(ordered):
+        end = index + 1
+        while end < len(ordered) and ordered[end][0] == ordered[index][0]:
+            end += 1
+        group_labels = [label for _, label in ordered[index:end]]
+        true_positive += sum(group_labels)
+        false_positive += len(group_labels) - sum(group_labels)
+        gained = true_positive - previous_true_positive
+        precision_at_threshold = true_positive / (true_positive + false_positive)
+        total += (gained / positives) * precision_at_threshold
+        previous_true_positive = true_positive
+        index = end
+    return total
 
 
 def _roc_auc(labels: list[int], scores: list[float]) -> float:
