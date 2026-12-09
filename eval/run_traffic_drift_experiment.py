@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import random
 from pathlib import Path
 from typing import Any, Callable
@@ -104,7 +105,7 @@ def evaluate_synthetic_drift_stream(
             raise ValueError(f"duplicate window_id: {window_id}")
         seen_window_ids.add(window_id)
         timestamp = float(record.get("timestamp_seconds", float("nan")))
-        if not __import__("math").isfinite(timestamp) or timestamp < previous_timestamp:
+        if not math.isfinite(timestamp) or timestamp < 0 or timestamp < previous_timestamp:
             raise ValueError("stream timestamps must be finite, non-negative, and chronological")
         previous_timestamp = timestamp
         if not isinstance(record.get("features"), dict):
