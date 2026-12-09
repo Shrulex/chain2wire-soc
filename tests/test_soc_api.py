@@ -119,3 +119,104 @@ def test_api_rejects_unknown_record_type_and_missing_incident():
 
     assert invalid.status_code == 422
     assert missing.status_code == 404
+
+def flow_drift_payload(**overrides):
+    values = {
+        "event_id": "api-drift-event",
+        "scenario_id": "api-scenario",
+        "window_id": "quic-window-001",
+        "detector": "river_kswin",
+        "sample_count": 120,
+        "feature_names": [
+            "mean_packet_bytes",
+            "p95_iat_ms",
+            "source_destination_byte_ratio",
+            "packets_per_second",
+        ],
+        "drift_features": ["mean_packet_bytes"],
+        "feature_p_values": {
+            "mean_packet_bytes": 0.001,
+            "p95_iat_ms": 0.5,
+            "source_destination_byte_ratio": 0.5,
+            "packets_per_second": 0.5,
+        },
+        "family_alpha": 0.01,
+        "per_feature_alpha": 0.0025,
+        "dataset_id": "CESNET-QUIC22",
+        "payload_bytes_used": False,
+        "attack_labels_present": False,
+        "online_model_adaptation": False,
+    }
+    values.update(overrides)
+    return values
+
+
+def test_drift_observation_ingests_but_cannot_create_incident_without_alerts():
+    app = create_app(store=SQLiteSocStore())
+    with TestClient(app) as client:
+        inserted = client.post(
+            "/api/v1/records",
+            json={
+                "record_type": "flow_drift_observation",
+                "payload": flow_drift_payload(),
+            },
+        )
+        assert inserted.status_code == 200
+        assert inserted.json()["record_type"] == "flow_drift_observation"
+
+        correlated = client.post(
+            "/api/v1/incidents/correlate",
+            json={"scenario_id": "api-scenario"},
+        )
+        assert correlated.status_code == 422
+        assert "at least one code or encrypted-flow alert" in correlated.json()["detail"]
+
+
+def test_drift_observation_is_incident_context_and_sarif_note_only():
+    app = create_app(store=SQLiteSocStore())
+    with TestClient(app) as client:
+        for record_type, payload in (
+            ("code_alert", code_payload()),
+            ("flow_alert", flow_payload()),
+            ("flow_drift_observation", flow_drift_payload()),
+        ):
+            response = client.post(
+                "/api/v1/records",
+                json={"record_type": record_type, "payload": payload},
+            )
+            assert response.status_code == 200
+
+        correlated = client.post(
+            "/api/v1/incidents/correlate",
+            json={"scenario_id": "api-scenario"},
+        )
+        assert correlated.status_code == 200
+        incident = correlated.json()
+        assert incident["drift_observation_ids"] == ["api-drift-event"]
+        assert incident["linked_alert_ids"] == ["api-code-alert", "api-flow-alert"]
+
+        detail = client.get(f"/api/v1/incidents/{incident['incident_id']}")
+        assert detail.status_code == 200
+        drift_record = next(
+            row for row in detail.json()["records"]
+            if row["record_type"] == "flow_drift_observation"
+        )
+        assert drift_record["details"]["interpretation"] == (
+            "distribution change only; not an attack verdict"
+        )
+        assert drift_record["details"]["drift_features"] == ["mean_packet_bytes"]
+
+        triaged = client.post(f"/api/v1/incidents/{incident['incident_id']}/triage")
+        assert triaged.status_code == 200
+        assert triaged.json()["final_verdict"] == "NEEDS_HUMAN"
+        assert "distribution-change context only" in triaged.json()["challenger_rebuttal"]
+
+        sarif = client.get(f"/api/v1/incidents/{incident['incident_id']}/sarif")
+        assert sarif.status_code == 200
+        drift_results = [
+            item for item in sarif.json()["runs"][0]["results"]
+            if item["ruleId"] == "C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT"
+        ]
+        assert len(drift_results) == 1
+        assert drift_results[0]["level"] == "note"
+
