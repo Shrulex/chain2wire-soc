@@ -22,7 +22,7 @@ def test_render_blueprint_contains_only_two_free_services_and_no_paid_stateful_r
     assert "envVarGroups" not in blueprint
 
 
-def test_render_blueprint_uses_internal_hostport_for_dashboard_to_soc_api():
+def test_render_blueprint_uses_api_external_url_for_free_dashboard_service():
     blueprint = yaml.safe_load((ROOT / "render.yaml").read_text(encoding="utf-8"))
     dashboard = next(
         item for item in blueprint["services"]

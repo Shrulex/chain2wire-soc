@@ -148,7 +148,13 @@ The three triage roles are structured deterministic policy agents, not separate 
 
 See [M5 implementation notes](docs/m5/IMPLEMENTATION.md). Neo4j, LLM providers, Shuffle, and public hosting remain optional and are not required for the CPU/mock path. No triage-accuracy or false-positive reduction result is claimed.
 
-## M6 dashboard and synthetic ablations
+
+## Deployment and research-paper workspace
+
+The Render read-only research demo configuration is documented in [the deployment guide](docs/deployment/RENDER_RESEARCH_DEMO.md). The deployment is not considered complete until the live read-only verifier passes against the actual Render URLs; CI now also exercises the production API and dashboard together over HTTP locally.
+
+The separate IEEE research workspace is maintained on branch [`research/ieee-base-paper-and-study-plan`](https://github.com/Shrulex/chain2wire-soc/tree/research/ieee-base-paper-and-study-plan). It contains the five-paper shortlist, the recommended PROFMAL base-paper review, PDF access/rights register, research questions, experiment plan, claim/evidence ledger, IEEE manuscript outline, and original figure plan. Paper binaries are added only when their exact PDF versions can be lawfully redistributed.
+\n## M6 dashboard and synthetic ablations
 
 M6 adds a local Next.js incident dashboard backed by the existing SQLite SOC API, plus a deterministic CPU-only synthetic ablation runner. The UI shows incident dispositions, cross-layer provenance, typed code/flow/sandbox evidence, the Investigator/Challenger/Judge reasoning, and SARIF export. The three M6 fixture experiments compare provenance matching, triage policies, and gated feature TTA. See [M6 implementation notes](docs/m6/IMPLEMENTATION.md).
 
