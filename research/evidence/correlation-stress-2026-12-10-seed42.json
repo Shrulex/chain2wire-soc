@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "experiment": "synthetic-cross-source-correlation-stress",
+  "runner_version": "correlation-stress-0.1.0",
+  "execution_date": "2026-12-10",
+  "workflow_run": {
+    "id": 48591679618,
+    "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/48591679618",
+    "workflow": "Research Correlation Stress",
+    "workflow_id": 448647370,
+    "conclusion": "success",
+    "tested_commit": "87b841cc2a2839325ea923a72af2b92e0bb83e2c",
+    "branch": "research/ieee-base-paper-and-study-plan"
+  },
+  "validation": {
+    "unit_tests_passed": 13,
+    "unit_tests_failed": 0,
+    "generated_pairs": 1600,
+    "independent_synthetic_groups": 100,
+    "positive_pairs": 800,
+    "negative_pairs": 800,
+    "seed": 42,
+    "tuple_time_window_seconds": 30
+  },
+  "artifact": {
+    "id": 16427176399,
+    "name": "synthetic-correlation-stress-seed42",
+    "archive_bytes": 108642,
+    "archive_sha256": "ff2a138d1c2c1620d01a6afb0f3793780453ab9d01caf7c8555d0b1b7ca475ff",
+    "retention_expires_at": "2027-01-09T16:21:27Z"
+  },
+  "files": {
+    "pairs.jsonl": {
+      "bytes": 1949601,
+      "sha256": "cc350937f068b42a58a27bd48ead9ab332f1494f64f6282b454a4aa39ae40c48"
+    },
+    "results.json": {
+      "bytes": 962293,
+      "sha256": "1687159316d52ced7e20a35c640fc9843e122d2b477e932f5943d2822be25faa"
+    },
+    "summary.md": {
+      "bytes": 1258,
+      "sha256": "369d9fecfea825cba45067dfdea506d1e6bc22f83aa22f4d024cd01d9410fae4"
+    }
+  },
+  "baseline_metrics": {
+    "explicit_identifier": {
+      "tp": 700,
+      "fp": 200,
+      "fn": 100,
+      "tn": 600,
+      "precision": 0.7777777778,
+      "recall": 0.875,
+      "f1": 0.8235294118,
+      "false_link_rate": 0.25,
+      "missed_link_rate": 0.125
+    },
+    "tuple_only": {
+      "tp": 600,
+      "fp": 500,
+      "fn": 200,
+      "tn": 300,
+      "precision": 0.5454545455,
+      "recall": 0.75,
+      "f1": 0.6315789474,
+      "false_link_rate": 0.625,
+      "missed_link_rate": 0.25
+    },
+    "tuple_time_window": {
+      "tp": 400,
+      "fp": 200,
+      "fn": 400,
+      "tn": 600,
+      "precision": 0.6666666667,
+      "recall": 0.5,
+      "f1": 0.5714285714,
+      "false_link_rate": 0.25,
+      "missed_link_rate": 0.5
+    },
+    "scenario_only_negative_control": {
+      "tp": 800,
+      "fp": 800,
+      "fn": 0,
+      "tn": 0,
+      "precision": 0.5,
+      "recall": 1,
+      "f1": 0.6666666667,
+      "false_link_rate": 1,
+      "missed_link_rate": 0
+    },
+    "timestamp_only_negative_control": {
+      "tp": 600,
+      "fp": 500,
+      "fn": 200,
+      "tn": 300,
+      "precision": 0.5454545455,
+      "recall": 0.75,
+      "f1": 0.6315789474,
+      "false_link_rate": 0.625,
+      "missed_link_rate": 0.25
+    }
+  },
+  "key_condition_results_per_100_pairs": {
+    "nat_rewritten_linked": "explicit-ID links 100/100; tuple-only and tuple+time miss 100/100",
+    "clock_skew_linked": "explicit-ID and tuple-only link 100/100; 30-second tuple+time misses 100/100",
+    "delayed_telemetry_linked": "explicit-ID and tuple-only link 100/100; 30-second tuple+time misses 100/100",
+    "missing_lineage_linked": "explicit-ID misses 100/100; tuple-only and tuple+time link 100/100",
+    "tuple_unavailable_linked": "explicit-ID links 100/100; tuple baselines miss 100/100",
+    "endpoint_reuse_far": "tuple-only creates 100/100 false links; tuple+time and explicit-ID create none",
+    "unrelated_same_tuple_close": "tuple-only and tuple+time create 100/100 false links; explicit-ID creates none",
+    "reused_container_id_unrelated": "current any-one-key explicit-ID rule creates 100/100 false links",
+    "shared_commit_distinct_build_unrelated": "current any-one-key explicit-ID rule creates 100/100 false links"
+  },
+  "interpretation": [
+    "Explicit-ID/evidence-reference matching had the highest F1 in this constructed matrix, but it was not error-free.",
+    "Its 0.25 false-link rate is driven by deliberately reused or overly broad identifiers: a container ID reused across unrelated events and a commit ID shared across distinct builds.",
+    "Missing lineage generated explicit-policy false negatives; tuple baselines recovered this deliberately well-observed tuple case, but also overlinked unrelated repeated tuples.",
+    "The 30-second tuple-time comparator reduced some repeated-tuple false links but lost true links under NAT, clock skew and delayed telemetry.",
+    "The aggregate timestamp-only and tuple-only metrics are coincidentally identical in this matrix; their per-condition error patterns differ.",
+    "This is synthetic mechanism evidence, not real-world attack detection, production SOC precision, human analyst evaluation, or proof that the explicit policy generalizes."
+  ],
+  "scope": {
+    "production_correlator_changed": false,
+    "main_branch_changed": false,
+    "external_data_downloaded": false,
+    "malware_executed": false,
+    "paid_resources_used": false
+  }
+}
