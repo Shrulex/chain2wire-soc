@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -39,6 +40,15 @@ def create_app(
         # A hosted seeded demo must never expose public mutation endpoints.
         readonly_mode = True
 
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):
+        if application.state.demo_mode:
+            application.state.demo_seed_summary = seed_demo_store(
+                application.state.store,
+                application.state.correlator,
+            )
+        yield
+
     app = FastAPI(
         title="Chain2Wire-SOC Provenance and Dialectical SOC",
         version="0.1.0",
@@ -49,6 +59,7 @@ def create_app(
         docs_url=None if readonly_mode else "/docs",
         redoc_url=None if readonly_mode else "/redoc",
         openapi_url=None if readonly_mode else "/openapi.json",
+        lifespan=lifespan,
     )
     configured_database = database_path or os.getenv(
         "SOC_DATABASE_PATH", ":memory:"
@@ -58,14 +69,6 @@ def create_app(
     app.state.read_only = readonly_mode
     app.state.demo_mode = demo_mode
     app.state.demo_seed_summary = None
-
-    @app.on_event("startup")
-    def seed_read_only_demo() -> None:
-        if app.state.demo_mode:
-            app.state.demo_seed_summary = seed_demo_store(
-                app.state.store,
-                app.state.correlator,
-            )
 
     def require_writable() -> None:
         if app.state.read_only:
