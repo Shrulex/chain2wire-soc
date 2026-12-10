@@ -36,6 +36,7 @@ The correct research position is to use CrossHound to frame multi-source provena
 - **DOI:** [10.1109/ASE63991.2025.00042](https://doi.org/10.1109/ASE63991.2025.00042).
 - **IEEE record:** [IEEE Xplore document 11334642](https://ieeexplore.ieee.org/document/11334642/).
 - **PDF:** [author-hosted 13-page PDF](https://chenbihuan.github.io/paper/ase25-huang-profmal.pdf).
+- **Research artifact:** [authors' ProfMal implementation repository](https://github.com/yiheng98/ProfMal). Check its current licence, pinned dependencies, and artifact version before attempting reproduction; the repository's existence does not itself grant permission to reuse third-party datasets or execute packages.
 - **Method:** script/entry-file analysis; code property/behaviour graph using control-flow and data-dependency relationships; call-graph-assisted interprocedural analysis; object-sensitive API resolution; dynamic augmentation of statically unresolved behaviour; sensitivity scoring; Heterogeneous Graph Transformer classifier.
 - **Reported evidence:** the authors report 92.4% F1 on their curated benchmark and 496 newly confirmed malicious npm packages in a three-month monitoring exercise. Their deployment table reports 692 flagged, 496 confirmed, and its own false-positive/false-negative estimates. Dynamic augmentation increases measured per-package analysis time from 115.7s to 179.5s.
 - **Fit:** strongest method reference for joining static code graph evidence with observed package runtime behaviour.
