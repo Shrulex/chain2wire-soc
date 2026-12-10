@@ -6,6 +6,7 @@ commands, image names, mount paths, or user-supplied package archives.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import re
 import subprocess
@@ -91,10 +92,40 @@ def _sinkhole_events(log_text: str) -> tuple[list[dict[str, Any]], bool]:
     return events, malformed
 
 
+def _sinkhole_connections(log_text: str) -> tuple[list[dict[str, Any]], bool]:
+    """Return independent accepted-connection records from the sinkhole."""
+    events: list[dict[str, Any]] = []
+    malformed = False
+    marker = "SINKHOLE_CONNECTION "
+    for line in log_text.splitlines():
+        if not line.startswith(marker):
+            continue
+        try:
+            event = json.loads(line[len(marker):])
+        except json.JSONDecodeError:
+            malformed = True
+            continue
+        if (
+            not isinstance(event, dict)
+            or not isinstance(event.get("peer_ip"), str)
+            or type(event.get("peer_port")) is not int
+            or not 1 <= event["peer_port"] <= 65535
+        ):
+            malformed = True
+            continue
+        try:
+            ipaddress.ip_address(event["peer_ip"])
+        except ValueError:
+            malformed = True
+            continue
+        events.append(event)
+    return events, malformed
+
+
 class DockerPackageVerifier:
     """Runs only baked-in fixtures under restrictive Docker runtime flags."""
 
-    harness_version = "docker-package-verifier-0.1.0"
+    harness_version = "docker-package-verifier-0.1.1"
 
     def __init__(
         self,
@@ -196,7 +227,7 @@ class DockerPackageVerifier:
             timeout_seconds=15,
         )
 
-    def _wait_for_sinkhole(self, sinkhole_name: str) -> None:
+    def _wait_for_sinkhole(self, sinkhole_name: str) -> str:
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             result = self.runtime.run(
@@ -204,7 +235,7 @@ class DockerPackageVerifier:
                 timeout_seconds=2,
             )
             if result.returncode == 0 and "SINKHOLE_READY" in result.stdout:
-                return
+                return result.stdout
             time.sleep(0.1)
         raise DockerRuntimeError("controlled sinkhole did not become ready")
 
@@ -265,6 +296,8 @@ class DockerPackageVerifier:
         worker_stderr = ""
         sinkhole_log = ""
         transfer_events: list[dict[str, Any]] = []
+        connection_events: list[dict[str, Any]] = []
+        sinkhole_connection_baseline = 0
         setup_error: str | None = None
         cleanup_errors: list[str] = []
         container_created = False
@@ -282,7 +315,11 @@ class DockerPackageVerifier:
                     network_created = True
                     self._start_sinkhole_container(network_name, sinkhole_name)
                     sinkhole_created = True
-                    self._wait_for_sinkhole(sinkhole_name)
+                    ready_log = self._wait_for_sinkhole(sinkhole_name)
+                    baseline_events, malformed_baseline = _sinkhole_connections(ready_log)
+                    if malformed_baseline:
+                        setup_error = "sinkhole readiness produced malformed connection evidence"
+                    sinkhole_connection_baseline = len(baseline_events)
 
                 args = self._worker_args(worker_name, fixture, network_name)
                 try:
@@ -303,26 +340,32 @@ class DockerPackageVerifier:
                     if kill_result.returncode != 0:
                         setup_error = "Docker could not stop the timed-out worker"
 
-                copied = self.runtime.run(
-                    [
-                        "cp",
-                        f"{worker_name}:/tmp/strace.log",
-                        str(trace_path),
-                    ],
-                    timeout_seconds=5,
-                )
-                if copied.returncode == 0 and trace_path.is_file():
-                    trace_available = True
-                    trace_text = trace_path.read_text(
-                        encoding="utf-8", errors="replace"
-                    )
-
                 worker_logs = self.runtime.run(
                     ["logs", worker_name],
                     timeout_seconds=5,
                 )
-                if worker_logs.returncode == 0:
-                    worker_stdout = worker_logs.stdout or worker_stdout
+                if worker_logs.returncode != 0:
+                    setup_error = "could not retrieve worker logs for strace evidence"
+                else:
+                    combined_logs = "\n".join(
+                        part for part in (worker_logs.stdout, worker_logs.stderr) if part
+                    )
+                    if "CHAIN2WIRE_STRACE_BEGIN" not in combined_logs:
+                        setup_error = "strace startup marker missing from worker logs"
+                    else:
+                        trace_available = True
+                        trace_lines = [
+                            line for line in combined_logs.splitlines()
+                            if "connect(" in line
+                        ]
+                        trace_text = "\n".join(trace_lines)
+                        if trace_text:
+                            trace_text += "\n"
+                        trace_path.write_text(trace_text, encoding="utf-8")
+                        worker_stdout = "\n".join(
+                            line for line in combined_logs.splitlines()
+                            if line != "CHAIN2WIRE_STRACE_BEGIN" and "connect(" not in line
+                        )
                     worker_stderr = worker_logs.stderr or worker_stderr
 
                 if sinkhole_created:
@@ -337,8 +380,14 @@ class DockerPackageVerifier:
                         transfer_events, malformed_transfer_evidence = _sinkhole_events(
                             sinkhole_log
                         )
+                        all_connection_events, malformed_connection_evidence = _sinkhole_connections(
+                            sinkhole_log
+                        )
+                        connection_events = all_connection_events[sinkhole_connection_baseline:]
                         if malformed_transfer_evidence:
                             setup_error = "sinkhole produced malformed transfer evidence"
+                        elif malformed_connection_evidence:
+                            setup_error = "sinkhole produced malformed connection evidence"
             except (DockerRuntimeError, OSError, subprocess.TimeoutExpired) as exc:
                 setup_error = f"{type(exc).__name__}: {str(exc)[:300]}"
             finally:
@@ -376,6 +425,10 @@ class DockerPackageVerifier:
             observations = parse_connect_trace(trace_text)
             attempted = [item.endpoint for item in observations]
             successful = [item.endpoint for item in observations if item.succeeded]
+            if connection_events:
+                for item in observations:
+                    if item.endpoint.endswith(":8765") and item.endpoint not in successful:
+                        successful.append(item.endpoint)
             transferred_bytes = sum(
                 item["bytes_received"] for item in transfer_events
             )
@@ -455,6 +508,13 @@ class DockerPackageVerifier:
                 ),
                 encoding="utf-8",
             )
+            (run_dir / "sinkhole.connections.jsonl").write_text(
+                "".join(
+                    json.dumps(item, sort_keys=True) + "\n"
+                    for item in connection_events
+                ),
+                encoding="utf-8",
+            )
 
             result = SandboxVerdict(
                 event_id=event_id,
@@ -477,6 +537,7 @@ class DockerPackageVerifier:
                     f"sandbox://{run_key}/strace.log",
                     f"sandbox://{run_key}/worker.stdout.txt",
                     f"sandbox://{run_key}/sinkhole.events.jsonl",
+                    f"sandbox://{run_key}/sinkhole.connections.jsonl",
                 ],
                 error_summary=error_summary,
             )

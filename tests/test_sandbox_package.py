@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import subprocess
 from pathlib import Path
@@ -8,14 +9,16 @@ from services.sandbox.package_verifier import (
     DockerPackageVerifier,
     PackageFixture,
     SandboxLimits,
+    _sinkhole_connections,
 )
 from services.sandbox.runtime import DockerCommandResult, DockerRuntimeError
 from shared.schemas import VerificationVerdict
 
 
-SUCCESSFUL_TRACE = (
+PENDING_SINKHOLE_TRACE = (
     'connect(3, {sa_family=AF_INET, sin_port=htons(8765), '
-    'sin_addr=inet_addr("172.19.0.2")}, 16) = 0\n'
+    'sin_addr=inet_addr("172.19.0.2")}, 16) = -1 EINPROGRESS '
+    '(Operation now in progress)\n'
 )
 DENIED_TRACE = (
     'connect(3, {sa_family=AF_INET, sin_port=htons(4444), '
@@ -33,6 +36,7 @@ class FakeDockerRuntime:
         emit_sinkhole_event: bool | None = None,
         sinkhole_digest: str = "a" * 64,
         sinkhole_bytes: int = 39,
+        emit_sinkhole_connection: bool = True,
     ):
         self.fixture = fixture
         self.fail_sinkhole_capture = fail_sinkhole_capture
@@ -43,7 +47,9 @@ class FakeDockerRuntime:
         )
         self.sinkhole_digest = sinkhole_digest
         self.sinkhole_bytes = sinkhole_bytes
+        self.emit_sinkhole_connection = emit_sinkhole_connection
         self.sinkhole_log_calls = 0
+        self.worker_started = False
         self.calls = []
         self.worker_name = None
         self.sinkhole_name = None
@@ -68,6 +74,16 @@ class FakeDockerRuntime:
             if self.fail_sinkhole_capture and self.sinkhole_log_calls > 1:
                 return DockerCommandResult(1, "", "synthetic log failure")
             log = "SINKHOLE_READY\n"
+            if (
+                self.worker_started
+                and self.emit_sinkhole_connection
+                and self.fixture in {
+                    PackageFixture.SINKHOLE_CONNECT_ONLY,
+                    PackageFixture.SINKHOLE_UPLOAD,
+                }
+            ):
+                connection = {"peer_ip": "172.19.0.3", "peer_port": 43210}
+                log += "SINKHOLE_CONNECTION " + json.dumps(connection, sort_keys=True) + "\n"
             if self.emit_sinkhole_event:
                 event = {
                     "path": "/upload",
@@ -78,27 +94,27 @@ class FakeDockerRuntime:
             return DockerCommandResult(0, log)
         if args and args[0] == "run" and "--name" in args:
             self.worker_name = args[args.index("--name") + 1]
+            self.worker_started = True
             if self.fixture == PackageFixture.TIMEOUT:
                 raise subprocess.TimeoutExpired("docker run", timeout_seconds)
             return DockerCommandResult(0, "worker completed")
         if args and args[0] == "kill":
             return DockerCommandResult(0, "killed")
-        if args and args[0] == "cp":
-            trace_path = Path(args[-1])
-            trace_path.write_text(
-                SUCCESSFUL_TRACE
+        if args[:2] == ["logs", self.worker_name]:
+            trace = (
+                PENDING_SINKHOLE_TRACE
                 if self.fixture in {
                     PackageFixture.SINKHOLE_CONNECT_ONLY,
                     PackageFixture.SINKHOLE_UPLOAD,
                 }
                 else DENIED_TRACE
                 if self.fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT
-                else "",
-                encoding="utf-8",
+                else ""
             )
-            return DockerCommandResult(0)
-        if args[:2] == ["logs", self.worker_name]:
-            return DockerCommandResult(0, "synthetic fixture output")
+            return DockerCommandResult(
+                0,
+                "CHAIN2WIRE_STRACE_BEGIN\n" + trace + "synthetic fixture output\n",
+            )
         if args[:2] == ["rm", "-f"]:
             return DockerCommandResult(0, "removed")
         if args[:2] == ["network", "rm"]:
@@ -114,6 +130,7 @@ def run_fixture(
     emit_sinkhole_event: bool | None = None,
     sinkhole_digest: str = "a" * 64,
     sinkhole_bytes: int = 39,
+    emit_sinkhole_connection: bool = True,
 ):
     runtime = FakeDockerRuntime(
         fixture,
@@ -121,6 +138,7 @@ def run_fixture(
         emit_sinkhole_event=emit_sinkhole_event,
         sinkhole_digest=sinkhole_digest,
         sinkhole_bytes=sinkhole_bytes,
+        emit_sinkhole_connection=emit_sinkhole_connection,
     )
     verifier = DockerPackageVerifier(
         runtime=runtime,
@@ -133,6 +151,14 @@ def run_fixture(
         fixture=fixture,
     )
     return result, runtime
+
+
+def test_sinkhole_connection_parser_rejects_invalid_peer_metadata():
+    events, malformed = _sinkhole_connections(
+        'SINKHOLE_CONNECTION {"peer_ip":"999.999.999.999","peer_port":0}\\n'
+    )
+    assert events == []
+    assert malformed is True
 
 
 def test_benign_fixture_with_empty_strace_log_is_valid_no_exploit(tmp_path):
@@ -186,6 +212,18 @@ def test_sinkhole_observed_bytes_are_required_for_pass_exploit(tmp_path):
     assert len(evidence_files) == 1
     saved = json.loads(evidence_files[0].read_text(encoding="utf-8"))
     assert saved["verdict"] == "PASS_EXPLOIT"
+
+
+def test_connect_in_progress_requires_sinkhole_accept_evidence(tmp_path):
+    result, _runtime = run_fixture(
+        tmp_path,
+        PackageFixture.SINKHOLE_CONNECT_ONLY,
+        emit_sinkhole_connection=False,
+    )
+
+    assert result.verdict == VerificationVerdict.HARNESS_ERROR
+    assert result.successful_connections == []
+    assert "successful sinkhole connection" in result.error_summary
 
 
 def test_sinkhole_upload_without_transfer_event_is_harness_error(tmp_path):
@@ -298,7 +336,17 @@ def test_sandbox_limits_reject_unsafe_values():
     __import__("os").environ.get("CHAIN2WIRE_DOCKER_INTEGRATION") != "1",
     reason="requires an ephemeral Linux runner with Docker; enabled in M4 integration workflow",
 )
-def test_real_docker_sandbox_smoke(tmp_path):
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        (PackageFixture.BENIGN, VerificationVerdict.NO_EXPLOIT),
+        (PackageFixture.EXTERNAL_CONNECT_ATTEMPT, VerificationVerdict.NO_EXPLOIT),
+        (PackageFixture.SINKHOLE_CONNECT_ONLY, VerificationVerdict.NO_EXPLOIT),
+        (PackageFixture.SINKHOLE_UPLOAD, VerificationVerdict.PASS_EXPLOIT),
+        (PackageFixture.TIMEOUT, VerificationVerdict.TIMEOUT),
+    ],
+)
+def test_real_docker_sandbox_smoke(tmp_path, fixture, expected):
     import os
 
     verifier = DockerPackageVerifier(
@@ -306,10 +354,32 @@ def test_real_docker_sandbox_smoke(tmp_path):
         evidence_dir=os.environ.get("CHAIN2WIRE_EVIDENCE_DIR", "artifacts/sandbox"),
     )
     result = verifier.verify(
-        event_id="ci-docker-event",
-        scenario_id="ci-docker-upload",
-        alert_id="ci-docker-alert",
-        fixture=PackageFixture.SINKHOLE_UPLOAD,
+        event_id=f"ci-docker-{fixture.value}",
+        scenario_id=f"ci-docker-{fixture.value}",
+        alert_id=f"ci-docker-{fixture.value}",
+        fixture=fixture,
     )
-    assert result.verdict == VerificationVerdict.PASS_EXPLOIT
-    assert result.transferred_bytes > 0
+    assert result.verdict == expected
+    assert result.evidence_refs
+    if fixture == PackageFixture.BENIGN:
+        assert result.attempted_connections == []
+        assert result.transferred_bytes == 0
+    elif fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT:
+        assert result.attempted_connections == ["203.0.113.8:4444"]
+        assert result.successful_connections == []
+        assert result.transferred_bytes == 0
+    elif fixture in {
+        PackageFixture.SINKHOLE_CONNECT_ONLY,
+        PackageFixture.SINKHOLE_UPLOAD,
+    }:
+        assert len(result.successful_connections) == 1
+        host, port = result.successful_connections[0].rsplit(":", 1)
+        assert ipaddress.ip_address(host).is_private
+        assert port == "8765"
+        assert result.attempted_connections == result.successful_connections
+        if fixture == PackageFixture.SINKHOLE_CONNECT_ONLY:
+            assert result.transferred_bytes == 0
+        else:
+            assert result.transferred_bytes > 0
+    elif fixture == PackageFixture.TIMEOUT:
+        assert result.timed_out is True

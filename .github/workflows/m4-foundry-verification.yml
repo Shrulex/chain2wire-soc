@@ -1,6 +1,14 @@
 name: M4 Foundry verification
 
 on:
+  push:
+    branches:
+      - verification/m4-integration
+    paths:
+      - .github/workflows/m4-foundry-verification.yml
+      - tests/test_sandbox_foundry.py
+      - services/sandbox/foundry_verifier.py
+      - lab/solidity/**
   workflow_dispatch:
 permissions:
   contents: read

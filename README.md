@@ -14,7 +14,7 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **M1 — Lab & Telemetry:** ingestion, SQLite outbox, typed events, webhook validation, Zeek adapter, and Compose profiles merged. Live Redpanda/Neo4j/Zeek integration remains unverified.
 - **M2 — Code Graph & QLoRA:** Tree-sitter heterogeneous graph extraction, static analysis adapters, graph model and QLoRA training foundations merged. No audited training corpus or trained checkpoint exists.
 - **M3 — Encrypted Flow & TTA:** metadata-only PCAP extraction, flow features, TCN/session-context GraphSAGE training path, KSWIN integration and guarded TTA merged. No approved traffic corpus or trained checkpoint exists.
-- **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier merged. Runtime integration workflows are manual-only and have not been executed.
+- **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier are now exercised on ephemeral GitHub-hosted Linux runners. The latest Docker integration run passed 20 tests across benign, denied-egress, sinkhole connect-only, sinkhole upload and timeout fixtures; the latest Foundry run passed 10 tests, including the vulnerable-vault `PASS_EXPLOIT` and patched-vault `NO_EXPLOIT` cases. See [M4 integration evidence](docs/sandbox/M4_INTEGRATION_RESULTS.md). This validates fixed fixtures, not arbitrary hostile-code isolation.
 - **M5 — Provenance & Dialectical SOC:** SQLite evidence store, explicit cross-layer correlation, deterministic Investigator/Challenger/Judge policy, and SARIF export merged.
 - **M6 — Dashboard & Synthetic Ablations:** local Next.js dashboard, typed incident evidence views, and three reproducible CPU synthetic mechanism ablations merged. The fixed-seed runner remains part of main-branch CI.
 - **M7 — Research Evaluation:** generic manifest-gated evaluator, SmartBugs Curated weak-localization importer, dataset-agnostic graph-level HeteroGNN head, group-isolated contract loader, and manifest-gated trainer merged to `main` on 2026-12-09 (PR #12). CPU CI passed 167 tests with 8 optional tests skipped on the validated PR head. No primary public dataset has passed license and label review; no public model has been trained.
@@ -22,8 +22,8 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **M7-E2 — Source-line localization:** SmartBugs Curated remains weakly supervised exploration only. Its importer now records each source file's SHA-256, size and SPDX declaration(s) in the graph JSONL and sidecar manifest. Missing or multiple declarations are flagged, and every file remains `UNREVIEWED` with `license_verified=false` until human per-file review. No source archive has been downloaded.
 - **M7 evaluation integrity:** held-out predictions are now bound to the evaluated Git source commit, and the evaluator independently requires at least two distinct leakage groups per class in every split. Reports include per-class group counts. This is an input-integrity safeguard, not a dataset-admission or model-performance claim.
 - **M7-E3 — Encrypted-flow drift:** a synthetic-only, payload-free KSWIN experiment exercises the existing flow-summary features, warm-up and family-wise alpha correction. A separate CESNET-QUIC22 XS reader is rights-gated and requires a pre-existing cache; no real cache has been evaluated. Drift signals can now be serialized as typed `FlowDriftObservation` SOC context and published to `wire.drift`. They are not alerts: drift-only input cannot create an incident, drift does not change escalation/dismissal criteria, and SARIF renders it as an informational note. The dataset licence remains unresolved; APP service labels and drift are not malicious-traffic ground truth.
-- **M8 — End-to-End SOC Demo:** an eight-case synthetic metadata runner exercises the actual FastAPI record, correlation, triage, incident-detail, and SARIF routes with in-memory SQLite. Main CI run #94 passed 168 tests (8 optional tests skipped), all 8 demo scenarios, both Compose configuration checks, the M6 ablation runner, and the dashboard production build. This validates API/policy integration only; it does not execute detectors or the M4 sandbox.
-- **Experimental status:** M6 synthetic mechanism results, M7-E3 synthetic distribution-drift smoke test (plus a not-yet-run, rights-gated cached-QUIC22 reader), and M8 synthetic policy-integration results only. No public-dataset training, real-model benchmark, malicious-traffic performance claim, M4 sandbox execution claim, or production detection result is claimed.
+- **M8 — End-to-End SOC Demo:** an eight-case synthetic metadata runner exercises FastAPI record, correlation, triage, incident-detail and SARIF routes; the full-stack CI also starts the production Next.js dashboard against the API. The deployed Render read-only demo passed [11/11 external HTTP checks](https://github.com/Shrulex/chain2wire-soc/actions/runs/48550962384): seven public GET routes returned 200 and four mutation probes returned 405. The live app seeds eight synthetic scenarios and seven incidents. This validates demo routing and policy integration, not real-world detection accuracy.
+- **Experimental status:** M4 fixed synthetic runtime fixtures, M6 synthetic mechanism results, M7-E3 synthetic distribution-drift smoke test (plus a not-yet-run, rights-gated cached-QUIC22 reader), and M8 synthetic policy-integration results only. No public-dataset training, real-model benchmark, malicious-traffic performance claim, arbitrary malicious-package isolation claim, or production detection result is claimed.
 
 ## Zero-purchase development strategy
 
@@ -36,15 +36,18 @@ The project must remain buildable without purchasing cloud compute or software:
 
 ## Public deployment target
 
-The repository now includes a Render Blueprint for a **free, read-only research demo**:
-- FastAPI SOC API seeded at startup with the eight deterministic M8 synthetic scenarios (seven correlated incidents).
-- Next.js dashboard calls the API's generated public HTTPS URL server-side. Both services are free; Render Free web services cannot receive private-network traffic, so hostport-to-hostport routing is not used.
-- Both services use free plans in Singapore and deploy only after GitHub checks pass. The workspace billing/payment-method state must be checked before approval: free instances can still incur bandwidth/build-pipeline overages if a payment method is attached.
+The repository includes a Render Blueprint for a **free, read-only research demo**, and both services are currently live:
+- **Dashboard:** [Chain2Wire-SOC](https://chain2wire-soc-dashboard-y299.onrender.com)
+- **API:** [Health check](https://chain2wire-soc-api-y299.onrender.com/healthz) · [Swagger UI](https://chain2wire-soc-api-y299.onrender.com/docs)
+- FastAPI SOC API is seeded at startup with the eight deterministic M8 synthetic scenarios (seven correlated incidents).
+- Next.js dashboard calls the API's public HTTPS URL server-side. Both services are Free in Singapore; Render Free web services cannot receive private-network traffic, so hostport-to-hostport routing is not used.
+- Services deploy after GitHub checks pass; the Blueprint has `autoSync=false`, so infrastructure changes require manual review. Keep usage within included Free quotas; do not add a payment method, paid add-on, or upgrade.
 - All SOC write endpoints are disabled in hosted demo mode; no re-triage control is exposed in the dashboard.
 - SQLite lives on ephemeral `/tmp` storage and is re-seeded on restart. This is a presentation/demo deployment, not durable production monitoring.
 - No hosted database, message broker, model checkpoint, external LLM/API key, dataset acquisition, or paid resource is provisioned.
+- The hosted verifier confirmed 7 GET endpoints with HTTP 200 and 4 negative write probes with HTTP 405. The report is archived at `research/evidence/render-live-verification-2026-12-10.json`.
 
-Deployment instructions and the expected approval/verification steps are in [docs/deployment/RENDER_RESEARCH_DEMO.md](docs/deployment/RENDER_RESEARCH_DEMO.md). The Blueprint is designed to be reviewed in Render; no infrastructure has been created or charged by committing the file.
+Deployment and verification details are in [docs/deployment/RENDER_RESEARCH_DEMO.md](docs/deployment/RENDER_RESEARCH_DEMO.md).
 
 ## Current development environment
 

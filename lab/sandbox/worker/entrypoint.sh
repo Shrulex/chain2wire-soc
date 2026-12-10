@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
-# Trace only network connect attempts. The trace file lives on the bounded
-# container tmpfs and is copied out by the trusted host controller after exit.
-exec strace -f -qq -e trace=connect -o /tmp/strace.log --   python -B /opt/worker/fixture.py "$@"
+# Emit a marker and stream strace's connect records to Docker logs. The
+# controller captures those logs before destroying the container; tmpfs
+# contents are not expected to survive container exit.
+printf 'CHAIN2WIRE_STRACE_BEGIN\n'
+exec strace -f -qq -e trace=connect -- python -B /opt/worker/fixture.py "$@"

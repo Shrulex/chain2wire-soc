@@ -93,7 +93,7 @@ class FoundryVerifier:
             "test",
             "--match-test",
             test_name,
-            "-vv",
+            "-vvvv",
             "--color",
             "never",
         ]

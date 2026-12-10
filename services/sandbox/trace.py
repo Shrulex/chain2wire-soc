@@ -32,8 +32,9 @@ class ConnectObservation:
 def parse_connect_trace(trace_text: str) -> list[ConnectObservation]:
     """Extract attempted and successful connect() calls.
 
-    The parser deliberately does not infer successful data transfer. That must
-    come from independent sinkhole-side byte evidence.
+    The parser records connect attempts only. The controller corroborates pending
+    internal connects with sinkhole accept logs and confirms data transfer only
+    from independent sinkhole-side byte evidence.
     """
     clean = _ANSI_RE.sub("", trace_text)
     observations: list[ConnectObservation] = []
@@ -44,11 +45,15 @@ def parse_connect_trace(trace_text: str) -> list[ConnectObservation]:
         result_match = _RESULT_RE.search(line)
         result = result_match.group("result") if result_match else "unknown"
         address_match = _IPV4_RE.search(line) or _IPV6_RE.search(line)
-        endpoint = "unknown"
-        if address_match:
-            ip = ipaddress.ip_address(address_match.group("ip"))
-            port = int(address_match.group("port"))
-            endpoint = f"[{ip.compressed}]:{port}" if ip.version == 6 else f"{ip.compressed}:{port}"
+        if not address_match:
+            # Ignore AF_UNIX IPC; this verifier measures network endpoints only.
+            continue
+        ip = ipaddress.ip_address(address_match.group("ip"))
+        port = int(address_match.group("port"))
+        endpoint = f"[{ip.compressed}]:{port}" if ip.version == 6 else f"{ip.compressed}:{port}"
+        if endpoint == "127.0.0.11:53":
+            # Docker's embedded DNS resolver is infrastructure, not an app destination.
+            continue
         observations.append(
             ConnectObservation(
                 endpoint=endpoint,
