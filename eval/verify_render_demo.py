@@ -197,7 +197,7 @@ def main() -> None:
     except (ValueError, RuntimeError) as exc:
         print(json.dumps({"passed": False, "error": str(exc)}, indent=2))
         raise SystemExit(1) from exc
-    serialized = json.dumps(result, indent=2, sort_keys=True) + "\\n"
+    serialized = json.dumps(result, indent=2, sort_keys=True) + "\n"
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(serialized, encoding="utf-8")
