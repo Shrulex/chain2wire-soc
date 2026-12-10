@@ -13,10 +13,6 @@ from services.sandbox.runtime import DockerCommandResult, DockerRuntimeError
 from shared.schemas import VerificationVerdict
 
 
-SUCCESSFUL_TRACE = (
-    'connect(3, {sa_family=AF_INET, sin_port=htons(8765), '
-    'sin_addr=inet_addr("172.19.0.2")}, 16) = 0\n'
-)
 PENDING_SINKHOLE_TRACE = (
     'connect(3, {sa_family=AF_INET, sin_port=htons(8765), '
     'sin_addr=inet_addr("172.19.0.2")}, 16) = -1 EINPROGRESS '
