@@ -8,18 +8,20 @@
 
 - Confirm the same 8 fixed M8 cases pass through the actual API, saved decisions, incident detail, and SARIF export.
 - Verify the hosted demo mode seeds 7 synthetic incidents from 8 scenarios and rejects all writes with HTTP 405.
-- Verify the dashboard is read-only and uses private backend routing.
+- Verify the dashboard is read-only; its Next.js server-side route handlers proxy to the API's Render-generated external HTTPS URL. The browser calls only same-origin dashboard endpoints; this is required because Free web services cannot receive private-network requests.
 - Test actual live Render health and user-facing interactions after the deployment plan is approved.
 - Keep a separate evidence log for GitHub Actions CI, Docker/Foundry runtime workflows, and hosted application checks; they prove different things.
 
 ### Stage 1 — Correlation benchmark (synthetic oracle fixtures)
 
 Compare:
-1. exact PR/commit/build/container/evidence matching;
-2. scenario-only grouping (negative control; not allowed in actual SOC);
-3. timestamp-only grouping (negative control; not allowed in actual SOC).
+1. exact PR/commit/build/container/event/alert/evidence-reference matching (Chain2Wire production rule);
+2. tuple-only host/network correlation (CrossHound-inspired alternative without a time window);
+3. tuple-plus-time-window correlation (CrossHound-style alternative; use the paper/released implementation's dataset-specific time-window policy only as a documented baseline);
+4. scenario-only grouping (negative control; not allowed in actual SOC);
+5. timestamp-only grouping (negative control; not allowed in actual SOC).
 
-Ground truth is scenario-specific expected lineage. Report edge precision, recall, F1 and false causal links. Include missing, stale, spoofed and reused identifiers. Record all generated IDs and fixture hashes.
+Ground truth is scenario-specific expected lineage. Report edge precision, recall, F1, false causal links, path reconstruction coverage and orphan rate. Include missing, stale, spoofed and reused IDs, NAT and endpoint reuse, clock skew, delayed telemetry, non-overlapping time windows, and temporally close but unrelated events. Record all generated IDs, tuple fields, timestamps, fixture hashes and baseline window settings. The alternative tuple/time matching must remain research-only; never enable it in the actual SOC correlation policy.
 
 ### Stage 2 — SOC policy ablation (synthetic oracle fixtures)
 
