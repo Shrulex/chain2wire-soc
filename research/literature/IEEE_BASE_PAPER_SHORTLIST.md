@@ -46,7 +46,8 @@ However, PROFMAL does not cover the entire Chain2Wire-SOC thesis. It does not pr
 - **Venue:** IEEE Transactions on Information Forensics and Security, Volume 21, pp. 1316-1331, publication date 14 January 2026.
 - **DOI:** [10.1109/TIFS.2026.3654388](https://doi.org/10.1109/TIFS.2026.3654388).
 - **IEEE record:** [IEEE Xplore document 11352995](https://ieeexplore.ieee.org/document/11352995/).
-- **PDF access:** IEEE Xplore full-text access; no openly redistributable copy was confirmed during this screening. Use institutional IEEE access if available.
+- **PDF:** [arXiv author preprint PDF (v1, 1 March 2025)](https://arxiv.org/pdf/2503.00324); [arXiv record](https://arxiv.org/abs/2503.00324); [final IEEE Xplore record](https://ieeexplore.ieee.org/document/11352995/).
+- **Access note:** the arXiv full text is available for reading; IEEE's final TIFS 2026 version is indexed as subscription content. The arXiv record's reuse licence was not confirmed in this screening, so link it but do not mirror the binary until its terms are checked.
 - **Method:** eBPF kernel/user-level probes observe install-time package behavior. The abstract describes 36 runtime features spanning system calls, network traffic, resource usage, directory access, and installation patterns.
 - **Reported evidence:** the abstract reports a 14,271-package dataset including 7,127 malicious traces, 96% accuracy, and under 0.5s ML inference latency after feature extraction.
 - **Fit:** directly informs the boundary between static source analysis and runtime host/network evidence; especially relevant to the project's strace and controlled-sinkhole verification.
