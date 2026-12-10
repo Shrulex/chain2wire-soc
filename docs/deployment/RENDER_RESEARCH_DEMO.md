@@ -17,6 +17,26 @@ The API uses SQLite at `/tmp/chain2wire-soc.sqlite3`. This is intentionally ephe
 
 Free web services may spin down when idle, so the first request after inactivity can be slow. This is a cost-free demonstration trade-off. If durable storage, continuous uptime, authentication, custom access control, or real telemetry is required, treat that as a separate production-readiness project and cost review; do not silently attach paid infrastructure.
 
+## Zero-charge preflight (required)
+
+A free compute plan means the service instance itself has no hourly compute charge. It does **not** by itself guarantee that a workspace can never incur usage charges. Render bills workspace-level usage separately.
+
+As checked on 2026-12-10, Render's published Hobby allowances include:
+- 750 Free instance hours per workspace per calendar month, shared across free web services.
+- 5 GB outbound bandwidth per month for the Hobby workspace.
+- 500 Starter build-pipeline minutes per month.
+
+Free web services spin down after 15 minutes without inbound traffic; restarting may take about one minute. The filesystem is ephemeral and is cleared on spin-down, restart, or redeploy. Outbound bandwidth above the included allowance can be billed at the published overage rate when a payment method is attached. Pipeline-minute overages can also be billed unless the workspace spend limit stops new builds. Without a payment method, Render suspends free services or stops new builds after the relevant included limits are exhausted.
+
+**Before approving the Blueprint, open Workspace → Billing and check the account's actual plan, included usage, payment-method state, and pipeline spend limit.** For the strict no-purchase requirement, do not proceed while a payment method could authorize overage charges. If there is no payment method, exceeding included usage should suspend services or stop new builds rather than create a charge. The ForgeAI service currently reports a free service compute plan; that does not reveal the workspace billing/payment-method state.
+
+References:
+- https://render.com/docs/free
+- https://render.com/docs/outbound-bandwidth
+- https://render.com/docs/build-pipeline
+
+The Blueprint provisions only free web-service compute, but workspace-level usage and billing are still controlled by the account. Do not upgrade the workspace, increase spend limits, attach a payment method, add paid resources, or accept any overage to make this demo run.
+
 ## Safety boundary
 
 - `SOC_DEMO_MODE=true` seeds only fixed, documentation-address synthetic M8 records.
@@ -46,6 +66,16 @@ The Blueprint and read-only demo code are already merged into `main`.
 The service URL slugs are illustrative until Render confirms the generated hostnames in the plan; use the actual URLs returned by Render. The Dashboard's SOC_API_BASE_URL is dynamically sourced from the API service's RENDER_EXTERNAL_URL environment variable, avoiding hard-coded hostnames.
 
 ## Operational verification
+
+After Render confirms both services are live, run the safe read-only hosted verifier from the repository root:
+
+```bash
+python -m eval.verify_render_demo \
+  --api-url https://<actual-api-host>.onrender.com \
+  --dashboard-url https://<actual-dashboard-host>.onrender.com
+```
+
+The verifier uses GET requests plus POST probes that must return HTTP 405; it never submits a valid mutation. It checks API and dashboard health, all seven synthetic incidents, all three demo dispositions, incident detail, SARIF 2.1.0 export, and the four read-only mutation boundaries. Save its JSON output and SHA-256 as live-system evidence in the research evidence ledger.
 
 Expected API health includes `read_only: true`, `demo_mode: true`, and a seed summary with 8 scenarios and 7 incidents. The dashboard should show seven synthetic incidents spanning `ESCALATE_BLOCK`, `NEEDS_HUMAN`, and `DISMISS_FP`.
 
