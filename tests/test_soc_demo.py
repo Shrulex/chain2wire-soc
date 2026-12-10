@@ -6,7 +6,7 @@ from eval.run_soc_demo import run_demo
 def test_m8_demo_exercises_expected_soc_dispositions_and_sarif(tmp_path):
     report = run_demo(tmp_path)
 
-    assert report["demo_version"] == "m8-soc-orchestrator-v1"
+    assert report["demo_version"] == "m8-soc-orchestrator-v2"
     assert report["not_a_performance_claim"] is True
     assert report["scenario_count"] == 8
     assert report["passed_scenarios"] == 8
@@ -26,6 +26,14 @@ def test_m8_demo_exercises_expected_soc_dispositions_and_sarif(tmp_path):
         "m8-orphan-positive-verifier": "NEEDS_HUMAN",
         "m8-contradictory-verdicts": "NEEDS_HUMAN",
     }
+
+    no_alert_case = next(
+        item for item in report["scenarios"]
+        if item["scenario_id"] == "m8-benign-no-alert"
+    )
+    assert no_alert_case["records_ingested"] == 1
+    assert no_alert_case["incident_id"] is None
+    assert no_alert_case["sarif_file"] is None
 
     summary_path = tmp_path / "summary.json"
     assert summary_path.exists()
