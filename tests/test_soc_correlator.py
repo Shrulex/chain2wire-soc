@@ -86,6 +86,7 @@ def test_shared_commit_sha_creates_explicit_code_to_flow_edge():
     assert len(incident.edges) == 1
     assert "commit_sha" in incident.edges[0].matched_keys
     assert incident.edges[0].relation == "explicit_provenance_match"
+    assert incident.edges[0].relation_type == "source_lineage"
 
 
 def test_exact_shared_evidence_reference_can_create_edge():
@@ -96,6 +97,7 @@ def test_exact_shared_evidence_reference_can_create_edge():
 
     assert len(incident.edges) == 1
     assert incident.edges[0].matched_keys == ["evidence_refs"]
+    assert incident.edges[0].relation_type == "evidence_reference"
     assert incident.edges[0].evidence_refs == ["artifact://shared/evidence"]
 
 
@@ -113,6 +115,7 @@ def test_sandbox_verdict_links_only_to_its_explicit_event_or_alert():
         if "sandbox.event_id" in edge.matched_keys or "sandbox.alert_id" in edge.matched_keys
     ]
     assert len(sandbox_edges) == 1
+    assert sandbox_edges[0].relation_type == "verifier_binding"
     assert incident.sandbox_verdict_ids == ["sandbox-verdict-001"]
 
 
@@ -133,6 +136,54 @@ def test_correlation_requires_at_least_one_detector_alert():
         ProvenanceCorrelator().correlate(
             [sandbox_verdict()], "scenario-001"
         )
+
+def test_build_or_container_identity_is_classified_as_execution_lineage():
+    incident = ProvenanceCorrelator().correlate(
+        [code_alert(build_id="build-42"), flow_alert(build_id="build-42")],
+        "scenario-001",
+    )
+
+    assert len(incident.edges) == 1
+    assert incident.edges[0].relation_type == "execution_lineage"
+    assert "build_id" in incident.edges[0].matched_keys
+
+
+def test_execution_lineage_takes_precedence_but_retains_all_matched_keys():
+    incident = ProvenanceCorrelator().correlate(
+        [
+            code_alert(build_id="build-42", container_id="container-42"),
+            flow_alert(
+                build_id="build-42",
+                container_id="container-42",
+                commit_sha="a" * 40,
+            ),
+        ],
+        "scenario-001",
+    )
+
+    assert len(incident.edges) == 1
+    assert incident.edges[0].relation_type == "execution_lineage"
+    assert {"commit_sha", "build_id", "container_id"}.issubset(
+        set(incident.edges[0].matched_keys)
+    )
+
+
+def test_legacy_serialized_edge_without_relation_type_remains_valid():
+    from services.soc.models import CorrelationEdge
+
+    edge = CorrelationEdge(
+        edge_id="edge-legacy",
+        scenario_id="scenario-001",
+        source_record_id="code-event-001",
+        target_record_id="flow-event-001",
+        source_record_type="code_alert",
+        target_record_type="flow_alert",
+        matched_keys=["commit_sha"],
+    )
+
+    assert edge.relation == "explicit_provenance_match"
+    assert edge.relation_type is None
+
 
 def flow_drift_observation(**overrides):
     values = {

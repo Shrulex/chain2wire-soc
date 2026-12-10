@@ -33,7 +33,7 @@ Permitted explicit matches:
 - SandboxVerdict `event_id` matching a source event ID;
 - SandboxVerdict `alert_id` matching a source event or alert ID.
 
-Every edge records the matching key(s), source/target record IDs and types, scenario, and shared evidence references. The edge relation is named `explicit_provenance_match`. Timestamp proximity is never used as a causal link.
+Every edge records the matching key(s), source/target record IDs and types, scenario, and shared evidence references. The legacy `relation` remains `explicit_provenance_match` for compatibility. The additive `relation_type` field classifies the strongest explicit association as `source_lineage` (PR/commit), `execution_lineage` (build/container), `evidence_reference`, or `verifier_binding` (sandbox event/alert). A verifier binding takes precedence when a pair matches a verifier event/alert. This taxonomy does not change which pairs create edges; it distinguishes their evidentiary scope. Timestamp proximity is never used as a causal link.
 
 Code and flow APIs now accept the shared provenance identifiers and copy them into their alert envelopes. A missing identifier remains missing; the correlator does not infer it.
 

@@ -23,6 +23,22 @@ from services.soc.models import (
 
 
 PROVENANCE_FIELDS = ("pr_id", "commit_sha", "build_id", "container_id")
+SOURCE_LINEAGE_FIELDS = {"pr_id", "commit_sha"}
+EXECUTION_LINEAGE_FIELDS = {"build_id", "container_id"}
+
+
+def _relation_type(matched_keys: list[str]) -> str:
+    """Classify the strongest evidenced relation without changing edge creation."""
+    keys = set(matched_keys)
+    if any(key.startswith("sandbox.") for key in keys):
+        return "verifier_binding"
+    if keys & EXECUTION_LINEAGE_FIELDS:
+        return "execution_lineage"
+    if keys & SOURCE_LINEAGE_FIELDS:
+        return "source_lineage"
+    if "evidence_refs" in keys:
+        return "evidence_reference"
+    raise ValueError("cannot classify an edge without an explicit match key")
 
 
 def _explicit_matches(left: SocRecord, right: SocRecord) -> tuple[list[str], list[str]]:
@@ -107,6 +123,7 @@ class ProvenanceCorrelator:
                         else get_record_type(left)
                     ),
                     matched_keys=matched_keys,
+                    relation_type=_relation_type(matched_keys),
                     evidence_refs=shared_refs,
                 )
             )
