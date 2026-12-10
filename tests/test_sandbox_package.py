@@ -98,7 +98,20 @@ class FakeDockerRuntime:
             )
             return DockerCommandResult(0)
         if args[:2] == ["logs", self.worker_name]:
-            return DockerCommandResult(0, "synthetic fixture output")
+            trace = (
+                SUCCESSFUL_TRACE
+                if self.fixture in {
+                    PackageFixture.SINKHOLE_CONNECT_ONLY,
+                    PackageFixture.SINKHOLE_UPLOAD,
+                }
+                else DENIED_TRACE
+                if self.fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT
+                else ""
+            )
+            return DockerCommandResult(
+                0,
+                "CHAIN2WIRE_STRACE_BEGIN\\n" + trace + "synthetic fixture output\\n",
+            )
         if args[:2] == ["rm", "-f"]:
             return DockerCommandResult(0, "removed")
         if args[:2] == ["network", "rm"]:
