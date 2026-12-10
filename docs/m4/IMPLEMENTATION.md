@@ -1,6 +1,6 @@
 # M4 Implementation — Deterministic Package and Solidity Verification
 
-**Status:** verifier foundation implemented; actual Docker and Foundry runtime smoke tests are manual-only and pending.  
+**Status:** fixed-fixture Docker/strace and Foundry integration checks have passed on ephemeral GitHub-hosted Linux runners. The evidence validates only the repository-owned fixtures described below; it is not a certification of arbitrary hostile-code isolation.  
 **Execution policy:** no purchases, no paid VM, no local Docker installation on the researcher's Windows laptop, and no real malware or production assets.
 
 ## 1. Scope
@@ -15,7 +15,9 @@ Both paths produce the shared SandboxVerdict model. A successful process exit al
 ## 2. Zero-purchase execution boundary
 
 - Unit/contract tests run in the existing lightweight GitHub Actions workflow.
-- Actual Docker and Foundry integration tests are in separate workflow_dispatch workflows and are **not automatic**. This avoids unexpectedly consuming private-repository Actions minutes.
+- Actual Docker and Foundry integration tests are in separate opt-in workflows. They run on pushes to the dedicated `verification/m4-integration` branch and can also be manually dispatched; they do not run on every `main` push and do not gate the Render deployment.
+- The current hosted results are recorded in [M4 integration evidence](../sandbox/M4_INTEGRATION_RESULTS.md): Docker/strace completed 20 tests across five fixtures; Foundry completed 10 tests across the vulnerable and patched local-EVM fixtures.
+- GitHub Actions has included usage limits on Free accounts. Keep these bounded runs within included quota; do not add billing, a payment method, or an upgrade.
 - Run those manual workflows only while the account has enough included Actions compute/storage allowance. GitHub documents included monthly compute and storage limits for Free accounts and may bill overage where billing is enabled:
   - https://docs.github.com/en/actions/reference/limits
   - https://docs.github.com/en/billing/concepts/product-billing/github-actions
@@ -112,9 +114,9 @@ The always-on CPU suite tests:
 - package verdict mapping for benign, denied connection, connect-only, confirmed upload, and timeout;
 - Foundry marker parsing and all five typed verdict paths using a fake Forge runner.
 
-The two manual integration workflows run the real Docker worker and the real Foundry local-EVM fixtures on fresh hosted runners. They are manual-only because this repository is private and Actions usage is limited.
+The two opt-in integration workflows run the real Docker worker and the real Foundry local-EVM fixtures on fresh hosted runners. The latest recorded Docker run passed 20 tests and exercised all five fixed package fixtures; the latest Foundry run passed 10 tests and exercised both vulnerable and patched local-EVM fixtures. Detailed outcomes and artifact digests are in [M4 integration evidence](../sandbox/M4_INTEGRATION_RESULTS.md).
 
-M4 is not complete until both manual integration workflows have been executed successfully and their artifacts reviewed. Even then, the results validate only these synthetic fixtures. They do not certify the container as safe for arbitrary hostile malware.
+The fixed-fixture integration acceptance criterion has been met for the recorded Docker/strace and Foundry runs. This milestone is complete only within that narrow fixture scope. The results do not certify the container as safe for arbitrary hostile malware.
 
 ## 8. Known limitations and next work
 
