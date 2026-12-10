@@ -69,14 +69,14 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
 
     assert report["passed"] is True
     assert report["seed"] == {"scenarios": 8, "incidents": 7}
-    assert report["check_count"] == 13
+    assert report["check_count"] == 11
     assert report["checks"][-4:] == [
         {"name": "api_record_write_blocked", "method": "POST", "status": 405},
         {"name": "api_correlation_write_blocked", "method": "POST", "status": 405},
         {"name": "api_triage_write_blocked", "method": "POST", "status": 405},
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
-    assert mocked.call_count == 13
+    assert mocked.call_count == 11
 
 
 def test_hosted_demo_verifier_fails_when_api_is_not_read_only():
