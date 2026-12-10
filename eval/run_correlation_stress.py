@@ -7,10 +7,12 @@ import random
 from pathlib import Path
 from typing import Any
 
-RUNNER_VERSION = "correlation-stress-0.1.0"
+RUNNER_VERSION = "correlation-stress-0.2.0"
 IDENTITY_FIELDS = ("pr_id", "commit_sha", "build_id", "container_id")
-BASELINES = ("explicit_identifier", "tuple_only", "tuple_time_window",
-             "scenario_only_negative_control", "timestamp_only_negative_control")
+STRONG_IDENTITY_FIELDS = ("build_id", "container_id")
+BASELINES = ("explicit_identifier", "build_container_conflict_aware", "tuple_only",
+             "tuple_time_window", "scenario_only_negative_control",
+             "timestamp_only_negative_control")
 
 
 def _identity_values(tag: str) -> dict[str, str]:
@@ -32,6 +34,32 @@ def explicit_identifier_match(left: dict[str, Any], right: dict[str, Any]) -> bo
     return bool(set(left.get("evidence_refs", [])) & set(right.get("evidence_refs", [])))
 
 
+def build_container_conflict_aware_match(
+    left: dict[str, Any], right: dict[str, Any]
+) -> bool:
+    """Require exact build/container lineage or a non-conflicting exact evidence ref.
+
+    A strong ID present on both sides but carrying different values is a hard
+    conflict, even when another strong field or weak PR/commit identifier agrees.
+    Missing values are not treated as mismatches. Scenario IDs and timestamps
+    never create an edge.
+    """
+    conflicts = any(
+        left.get(field) and right.get(field) and left[field] != right[field]
+        for field in STRONG_IDENTITY_FIELDS
+    )
+    if conflicts:
+        return False
+    shared_strong_id = any(
+        left.get(field) and left.get(field) == right.get(field)
+        for field in STRONG_IDENTITY_FIELDS
+    )
+    shared_evidence_ref = bool(
+        set(left.get("evidence_refs", [])) & set(right.get("evidence_refs", []))
+    )
+    return shared_strong_id or shared_evidence_ref
+
+
 def predict_pair(pair: dict[str, Any], tuple_window_seconds: int) -> dict[str, bool]:
     left, right = pair["left"], pair["right"]
     tuple_match = _same_tuple(left, right)
@@ -39,6 +67,7 @@ def predict_pair(pair: dict[str, Any], tuple_window_seconds: int) -> dict[str, b
     time_match = delta <= tuple_window_seconds
     return {
         "explicit_identifier": explicit_identifier_match(left, right),
+        "build_container_conflict_aware": build_container_conflict_aware_match(left, right),
         "tuple_only": tuple_match,
         "tuple_time_window": tuple_match and time_match,
         "scenario_only_negative_control": left["scenario_id"] == right["scenario_id"],
@@ -66,12 +95,16 @@ def generate_pairs(seed: int = 42, replicates: int = 100) -> list[dict[str, Any]
 
         def add(condition: str, linked: bool, shared_fields: tuple[str, ...] = (),
                 shared_ref: bool = False, left_tuple: list[Any] | None = None,
-                right_tuple: list[Any] | None = None, time_delta: int = 2) -> None:
+                right_tuple: list[Any] | None = None, time_delta: int = 2,
+                omit_fields: tuple[str, ...] = ()) -> None:
             pair_id = f"{group_id}-{condition}"
             left_ids = _identity_values(f"{pair_id}-host")
             right_ids = _identity_values(f"{pair_id}-network")
             for field in shared_fields:
                 right_ids[field] = left_ids[field]
+            for field in omit_fields:
+                left_ids.pop(field, None)
+                right_ids.pop(field, None)
             left_refs, right_refs = [f"artifact://{pair_id}/host"], [f"artifact://{pair_id}/network"]
             if shared_ref:
                 ref = f"artifact://{pair_id}/shared-evidence"
@@ -94,16 +127,26 @@ def generate_pairs(seed: int = 42, replicates: int = 100) -> list[dict[str, Any]
         add("nat_rewritten_linked", True, IDENTITY_FIELDS, left_tuple=base_tuple, right_tuple=nat_tuple)
         add("clock_skew_linked", True, IDENTITY_FIELDS, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=300)
         add("delayed_telemetry_linked", True, IDENTITY_FIELDS, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=1800)
-        add("partial_ids_linked", True, ("build_id", "container_id"), left_tuple=base_tuple, right_tuple=base_tuple)
-        add("evidence_reference_linked", True, shared_ref=True, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=10)
+        add("partial_ids_linked", True, ("build_id", "container_id"), left_tuple=base_tuple,
+            right_tuple=base_tuple, omit_fields=("pr_id", "commit_sha"))
+        add("evidence_reference_linked", True, shared_ref=True, left_tuple=base_tuple,
+            right_tuple=base_tuple, time_delta=10, omit_fields=("build_id", "container_id"))
         add("missing_lineage_linked", True, left_tuple=base_tuple, right_tuple=base_tuple)
         add("tuple_unavailable_linked", True, IDENTITY_FIELDS, left_tuple=None, right_tuple=base_tuple)
+        add("build_only_linked", True, ("build_id",), left_tuple=base_tuple,
+            right_tuple=base_tuple, omit_fields=("container_id",))
+        add("container_only_linked", True, ("container_id",), left_tuple=base_tuple,
+            right_tuple=base_tuple, omit_fields=("build_id",))
         add("unrelated_same_tuple_close", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=2)
         add("unrelated_same_tuple_far", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=1800)
         add("endpoint_reuse_close", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=15)
         add("endpoint_reuse_far", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=3600)
         add("reused_container_id_unrelated", False, ("container_id",), left_tuple=base_tuple, right_tuple=nat_tuple)
         add("shared_commit_distinct_build_unrelated", False, ("commit_sha",), left_tuple=base_tuple, right_tuple=nat_tuple)
+        add("shared_build_distinct_container_unrelated", False, ("build_id",),
+            left_tuple=base_tuple, right_tuple=nat_tuple)
+        add("shared_evidence_conflicting_strong_ids_unrelated", False, shared_ref=True,
+            left_tuple=base_tuple, right_tuple=nat_tuple)
         add("unrelated_near_different_tuple", False, left_tuple=base_tuple, right_tuple=nat_tuple)
         add("unrelated_same_tuple_clock_skew", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=300)
     return pairs
@@ -153,6 +196,11 @@ def evaluate(pairs: list[dict[str, Any]], tuple_window_seconds: int = 30) -> dic
             "tuple_equal": _same_tuple(left, right),
             "shared_identity_fields": [field for field in IDENTITY_FIELDS
                                        if left.get(field) and left.get(field) == right.get(field)],
+            "shared_strong_identity_fields": [field for field in STRONG_IDENTITY_FIELDS
+                                              if left.get(field) and left.get(field) == right.get(field)],
+            "strong_identity_conflicts": [field for field in STRONG_IDENTITY_FIELDS
+                                          if left.get(field) and right.get(field)
+                                          and left[field] != right[field]],
             "shared_evidence_refs": sorted(set(left["evidence_refs"]) & set(right["evidence_refs"])),
         })
     return {
@@ -164,6 +212,8 @@ def evaluate(pairs: list[dict[str, Any]], tuple_window_seconds: int = 30) -> dic
         "interpretation_limits": [
             "All events, labels, identifiers, tuples and timestamps are generated synthetic fixtures.",
             "Explicit matching mirrors the current host/network rule: any one equal non-empty PR, commit, build or container ID, or exact shared evidence reference.",
+            "The build/container comparator is a research-only conservative variant: it rejects conflicting strong IDs and otherwise requires a shared build/container ID or exact shared evidence reference.",
+            "An exact evidence reference is treated as strong only when no build/container contradiction is present; producer authenticity and reference lifecycle remain unverified.",
             "Reused or overly broad identifiers are deliberate negative challenges, not evidence that production identity producers are compromised.",
             "The tuple-time threshold is a configurable synthetic window, not a reproduction of CrossHound's dataset-specific thresholds.",
             "No detector, model, malware sample, packet payload or external dataset is used.",
@@ -183,7 +233,8 @@ def write_report(result: dict[str, Any], pairs: list[dict[str, Any]], output_dir
         json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
 
     labels = {
-        "explicit_identifier": "Explicit identifiers / exact evidence references",
+        "explicit_identifier": "Current OR: any explicit ID / exact evidence ref",
+        "build_container_conflict_aware": "Build/container + conflict-aware evidence ref",
         "tuple_only": "Exact network 5-tuple only",
         "tuple_time_window": "Exact 5-tuple + configured time window",
         "scenario_only_negative_control": "Scenario-only (negative control)",
@@ -205,8 +256,9 @@ def write_report(result: dict[str, Any], pairs: list[dict[str, Any]], output_dir
                      f"{row['f1']:.3f} | {row['false_link_rate']:.3f} | {row['missed_link_rate']:.3f} |")
     lines.extend([
         "", "## Interpretation", "",
-        "The matrix covers NAT rewriting, clock skew, delayed telemetry, partial/missing lineage, unavailable tuple metadata, endpoint reuse, repeated tuples, and reused or overly broad identifiers.",
-        "Inspect results.json for condition-level metrics and pairs.jsonl for every labelled pair and comparator output.",
+        "The matrix covers NAT rewriting, clock skew, delayed telemetry, partial/missing lineage, unavailable tuple metadata, endpoint reuse, repeated tuples, reused identifiers, strong-ID conflicts, and evidence-reference conflicts.",
+        "The build/container comparator is deliberately conservative: a shared weak PR/commit ID cannot override a conflicting build/container ID; missing strong-ID fields alone are not treated as conflicts.",
+        "Inspect results.json for condition-level metrics, strong-ID conflicts and every pair-level comparator output.",
         "", "All results are synthetic mechanism evidence. The configured time window is not a reproduced CrossHound threshold. No production performance claim follows.", "",
     ])
     (output_dir / "summary.md").write_text("\n".join(lines), encoding="utf-8")
