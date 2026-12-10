@@ -1,0 +1,159 @@
+{
+  "schema_version": "1.0",
+  "experiment": "synthetic-cross-source-correlation-stress",
+  "protocol_version": "0.2.0",
+  "runner_version": "correlation-stress-0.2.0",
+  "execution_date": "2026-12-10",
+  "workflow_run": {
+    "id": 48598149423,
+    "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/48598149423",
+    "workflow": "Research Correlation Stress",
+    "workflow_id": 448647370,
+    "run_number": 11,
+    "conclusion": "success",
+    "tested_commit": "8a61e54b8838e4a617da5f4670c399bb9f88efc5",
+    "branch": "research/ieee-base-paper-and-study-plan"
+  },
+  "validation": {
+    "unit_tests_passed": 17,
+    "unit_tests_failed": 0,
+    "generated_pairs": 2000,
+    "synthetic_groups": 100,
+    "positive_pairs": 1000,
+    "negative_pairs": 1000,
+    "seed": 42,
+    "tuple_time_window_seconds": 30
+  },
+  "artifact": {
+    "id": 16427489862,
+    "name": "synthetic-correlation-stress-seed42",
+    "archive_bytes": 141095,
+    "archive_sha256": "2c9f3777b2a4f4c67554067fb48780e6f81c10fb84288d78c0c26e6edeb68a34",
+    "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/48598149423/artifacts/16427489862",
+    "retention_expires_at": "2027-01-09T16:52:24Z"
+  },
+  "files": {
+    "pairs.jsonl": {
+      "bytes": 2433339,
+      "sha256": "8927c0431fcfb08f86883cb67e08de99f0e169287db8015a623a8be37409b207"
+    },
+    "results.json": {
+      "bytes": 1570981,
+      "sha256": "d6ea5cfc9c607efbae085d77e6fadc005a67464d156f01bbedbb381f9e0a1827"
+    },
+    "summary.md": {
+      "bytes": 1582,
+      "sha256": "dfd70ef3a697b951e3bbed6c5a068acbf38895e297173f27e889144bf7e4c283"
+    }
+  },
+  "comparator_metrics": {
+    "explicit_identifier": {
+      "tp": 900,
+      "fp": 400,
+      "fn": 100,
+      "tn": 600,
+      "precision": 0.6923076923,
+      "recall": 0.9,
+      "f1": 0.7826086957,
+      "false_link_rate": 0.4,
+      "missed_link_rate": 0.1
+    },
+    "build_container_conflict_aware": {
+      "tp": 900,
+      "fp": 0,
+      "fn": 100,
+      "tn": 1000,
+      "precision": 1,
+      "recall": 0.9,
+      "f1": 0.9473684211,
+      "false_link_rate": 0,
+      "missed_link_rate": 0.1
+    },
+    "tuple_only": {
+      "tp": 800,
+      "fp": 500,
+      "fn": 200,
+      "tn": 500,
+      "precision": 0.6153846154,
+      "recall": 0.8,
+      "f1": 0.6956521739,
+      "false_link_rate": 0.5,
+      "missed_link_rate": 0.2
+    },
+    "tuple_time_window": {
+      "tp": 600,
+      "fp": 200,
+      "fn": 400,
+      "tn": 800,
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.6666666667,
+      "false_link_rate": 0.2,
+      "missed_link_rate": 0.4
+    },
+    "scenario_only_negative_control": {
+      "tp": 1000,
+      "fp": 1000,
+      "fn": 0,
+      "tn": 0,
+      "precision": 0.5,
+      "recall": 1,
+      "f1": 0.6666666667,
+      "false_link_rate": 1,
+      "missed_link_rate": 0
+    },
+    "timestamp_only_negative_control": {
+      "tp": 800,
+      "fp": 700,
+      "fn": 200,
+      "tn": 300,
+      "precision": 0.5333333333,
+      "recall": 0.8,
+      "f1": 0.64,
+      "false_link_rate": 0.7,
+      "missed_link_rate": 0.2
+    }
+  },
+  "per_condition_findings": {
+    "build_container_conflict_aware": {
+      "linked_all_100": [
+        "clean_linked",
+        "nat_rewritten_linked",
+        "clock_skew_linked",
+        "delayed_telemetry_linked",
+        "partial_ids_linked",
+        "evidence_reference_linked",
+        "tuple_unavailable_linked",
+        "build_only_linked",
+        "container_only_linked"
+      ],
+      "missed_all_100": [
+        "missing_lineage_linked"
+      ],
+      "rejected_all_100": [
+        "reused_container_id_unrelated",
+        "shared_commit_distinct_build_unrelated",
+        "shared_build_distinct_container_unrelated",
+        "shared_evidence_conflicting_strong_ids_unrelated"
+      ]
+    }
+  },
+  "interpretation": [
+    "All inputs, labels, identifiers, tuples and timestamps are synthetic scenario fixtures.",
+    "The build/container comparator is a research-only conservative policy. It rejects a pair when a build_id or container_id present on both sides conflicts; otherwise it requires an exact shared build_id, container_id, or evidence reference.",
+    "Weak PR/commit identifier equality cannot override conflicting strong IDs. A shared evidence reference is also rejected when strong IDs conflict.",
+    "Missing strong-ID values alone are not conflicts; this matrix includes build-only and container-only positive cases.",
+    "All 100 missing_lineage_linked positives are missed because no explicit identity or evidence reference exists. Operationally this must remain unresolved / human review.",
+    "Zero false links is only a result on this researcher-designed synthetic matrix; it is not a real-world or production performance claim.",
+    "The 30-second tuple window is a chosen synthetic parameter, not CrossHound's dataset-specific temporal rule."
+  ],
+  "scope": {
+    "production_correlator_changed": false,
+    "main_branch_changed": false,
+    "render_services_changed": false,
+    "external_data_downloaded": false,
+    "malware_executed": false,
+    "paid_resources_used": false,
+    "billing_changed": false
+  }
+}

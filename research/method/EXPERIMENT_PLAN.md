@@ -1,6 +1,6 @@
 # Proposed experiment plan and baseline matrix
 
-**Status:** Stage 1 synthetic correlation stress has an executable protocol and a first successful run; Stages 2–5 remain protocol drafts. External-data experiments remain blocked until dataset and runtime rights are approved.
+**Status:** Stage 1 synthetic correlation stress and the Stage 1B build/container conflict-aware comparison are executable and have successful branch-scoped runs. Stages 2–5 remain protocol drafts. External-data experiments remain blocked until dataset and runtime rights are approved.
 
 ## Experimental stages
 
@@ -15,14 +15,15 @@
 ### Stage 1 — Correlation benchmark (synthetic oracle fixtures)
 
 Compare the executable protocol in [CORRELATION_STRESS_PROTOCOL.md](CORRELATION_STRESS_PROTOCOL.md):
-1. explicit identifier / exact evidence-reference matching, mirroring the current host/network production comparator;
-2. exact tuple-only host/network matching;
-3. exact tuple plus a configurable timestamp window (default 30 seconds; a synthetic parameter, not a reproduction of CrossHound's dataset-specific thresholds);
-4. scenario-only grouping and timestamp-only grouping as negative controls, never permitted as production causal rules.
+1. current explicit identifier/evidence-reference matching (the production host/network comparator's any-one-key OR semantics);
+2. research-only build/container conflict-aware matching, which rejects contradictory strong IDs and otherwise requires a common build/container ID or non-conflicting exact evidence reference;
+3. exact tuple-only host/network matching;
+4. exact tuple plus configurable timestamp window (default 30 seconds; a synthetic parameter, not a reproduction of CrossHound's dataset-specific thresholds);
+5. scenario-only grouping and timestamp-only grouping as negative controls, never permitted as production causal rules.
 
-The runner at `eval/run_correlation_stress.py` generates 16 oracle-labelled conditions per group (eight linked and eight unrelated), including NAT rewrite, clock skew, delayed telemetry, partial/missing lineage, missing tuple metadata, endpoint reuse, reused IDs, and shared commit IDs across distinct builds. The default run generates 1,600 pairs across 100 synthetic groups and stores the exact pair set as JSONL with a SHA-256, aggregate metrics, and per-condition confusion matrices. The scoped workflow `.github/workflows/research-correlation-stress.yml` validates the runner on this branch.
+The runner at `eval/run_correlation_stress.py` now generates 20 oracle-labelled conditions per group (ten linked and ten unrelated), including NAT rewrite, clock skew, delayed telemetry, true partial/missing fields, missing lineage, unavailable tuple metadata, build-only/container-only lineage, endpoint reuse, reused identifiers, and conflicting strong IDs/evidence references. The default run generates 2,000 pairs across 100 synthetic groups and stores the exact pair set as JSONL with SHA-256, aggregate metrics, pair predictions and per-condition confusion matrices. The scoped workflow `.github/workflows/research-correlation-stress.yml` validates the runner on this branch.
 
-Report precision, recall, F1, false-link rate, missed-link rate, specificity and confusion counts. The synthetic oracle defines the ground truth; it is not a human-reviewed production dataset. The current explicit comparator intentionally mirrors the existing OR rule (any one shared non-empty identifier or exact evidence reference), so identifier reuse and overly broad commit/container identity are measured as possible false links. The tuple/time baselines remain research-only; never enable them in the actual SOC correlation policy. All findings must be described as synthetic mechanism evidence.
+The v0.2.0 run passed 17 tests. On this deliberately balanced synthetic matrix, the conflict-aware variant recorded TP=900, FP=0, FN=100, TN=1,000 (precision 1.000, recall 0.900, F1 0.947); all remaining misses were the no-lineage positive condition. The current OR comparator recorded TP=900, FP=400, FN=100, TN=600. These are synthetic mechanism measurements only, not operational performance estimates. A common build/container ID is not automatically trustworthy: production proposal gates include producer authenticity, identifier scope, lifecycle/reuse, build fan-out and conflict semantics. Missing lineage must remain unresolved / human review; do not add scenario/time causal edges to recover recall.
 
 ### Stage 2 — SOC policy ablation (synthetic oracle fixtures)
 

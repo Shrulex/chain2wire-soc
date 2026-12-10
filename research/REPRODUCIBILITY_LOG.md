@@ -103,3 +103,33 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Evidence classification:** S + R (synthetic oracle mechanism and repository/CI evidence). Not D (external dataset evidence), H (human-adjudicated labels), real-world detection performance, operational SOC precision, or an analyst study.
 - **Scope/cost:** production correlator and `main` were not changed; no external data or malware was downloaded/executed; no paid compute/API or billing change.
 - **Machine-readable evidence record:** `research/evidence/correlation-stress-2026-12-10-seed42.json`.
+
+
+## 2026-12-10 — Build/container conflict-aware correlation stress (v0.2.0, seed 42)
+
+- **Research branch / tested commit:** `research/ieee-base-paper-and-study-plan`, `8a61e54b8838e4a617da5f4670c399bb9f88efc5`.
+- **Implementation commit:** `cae21693ead36397c0b4516ce189b115dbec4dd8` added the comparator and adversarial fixtures; `8a61e54` corrected the report-count assertion from 16 to 20 cases before the successful run.
+- **Workflow:** [Research Correlation Stress run #11](https://github.com/Shrulex/chain2wire-soc/actions/runs/48598149423), run ID `48598149423`, completed successfully.
+- **Unit tests:** **17 passed, 0 failed**. The default seed-42 experiment generated **2,000 pairs** across 100 synthetic groups, balanced as 1,000 linked and 1,000 unrelated.
+- **Configuration:** runner `correlation-stress-0.2.0`; seed 42; 30-second tuple-time window (synthetic parameter only).
+- **Pair dataset:** `pairs.jsonl`, 2,433,339 bytes, SHA-256 `8927c0431fcfb08f86883cb67e08de99f0e169287db8015a623a8be37409b207`.
+- **Results:** `results.json`, 1,570,981 bytes, SHA-256 `d6ea5cfc9c607efbae085d77e6fadc005a67464d156f01bbedbb381f9e0a1827`.
+- **Summary:** `summary.md`, 1,582 bytes, SHA-256 `dfd70ef3a697b951e3bbed6c5a068acbf38895e297173f27e889144bf7e4c283`.
+- **GitHub artifact:** ID `16427489862`, `synthetic-correlation-stress-seed42`, 141,095-byte ZIP, SHA-256 `2c9f3777b2a4f4c67554067fb48780e6f81c10fb84288d78c0c26e6edeb68a34`, retention until `2027-01-09T16:52:24Z`. [Open the artifact](https://github.com/Shrulex/chain2wire-soc/actions/runs/48598149423/artifacts/16427489862).
+ 
+| Comparator | TP | FP | FN | TN | Precision | Recall | F1 | False-link rate | Missed-link rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Current explicit OR rule | 900 | 400 | 100 | 600 | 0.692 | 0.900 | 0.783 | 0.400 | 0.100 |
+| Build/container conflict-aware (research only) | 900 | 0 | 100 | 1,000 | 1.000 | 0.900 | 0.947 | 0.000 | 0.100 |
+| Tuple only | 800 | 500 | 200 | 500 | 0.615 | 0.800 | 0.696 | 0.500 | 0.200 |
+| Tuple + 30-second window | 600 | 200 | 400 | 800 | 0.750 | 0.600 | 0.667 | 0.200 | 0.400 |
+| Scenario-only negative control | 1,000 | 1,000 | 0 | 0 | 0.500 | 1.000 | 0.667 | 1.000 | 0.000 |
+| Timestamp-only negative control | 800 | 700 | 200 | 300 | 0.533 | 0.800 | 0.640 | 0.700 | 0.200 |
+
+- **Per-condition findings:** the strict comparator linked all 100 examples in each of the nine positive conditions with shared build/container lineage or non-conflicting exact evidence reference, and rejected all four weak/reused/conflicting-identity negative conditions. It missed all 100 `missing_lineage_linked` cases, where no explicit identifier or evidence reference exists.
+- **Adversarial false links in current OR rule:** 100/100 each for `reused_container_id_unrelated`, `shared_commit_distinct_build_unrelated`, `shared_build_distinct_container_unrelated`, and `shared_evidence_conflicting_strong_ids_unrelated`. The conflict-aware comparator rejected each because a strong build/container field present on both sides contradicted.
+- **Partial metadata:** exact shared build-only or container-only IDs linked when the other strong field was absent on both sides; missing metadata by itself was not treated as a conflict. The revised `partial_ids_linked` fixture now omits PR and commit fields on both sides rather than using different values.
+- **Interpretation:** on this designed matrix only, the build/container comparator had no false links (FPR 0.000) and 0.900 recall. Missing lineage remains a false negative and should be unresolved / human review; it must not be patched with scenario, timestamp or tuple-only causal edges.
+- **Evidence class:** S + R (synthetic oracle mechanism and repository/CI evidence). Not D (external dataset evidence), H (human-adjudicated labels), real-world detection performance, operational SOC precision, a calibrated probability or an analyst study.
+- **Production / cost boundary:** `services/soc/correlator.py`, APIs, dashboard, `main` and Render services were not changed. No external data or malware was downloaded/executed; no paid compute/API, billing change, new service or paid resource was used.
+- **Machine-readable evidence record:** `research/evidence/correlation-build-container-stress-2026-12-10-seed42.json`.
