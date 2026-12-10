@@ -110,7 +110,7 @@ class FakeDockerRuntime:
             )
             return DockerCommandResult(
                 0,
-                "CHAIN2WIRE_STRACE_BEGIN\\n" + trace + "synthetic fixture output\\n",
+                "CHAIN2WIRE_STRACE_BEGIN\n" + trace + "synthetic fixture output\n",
             )
         if args[:2] == ["rm", "-f"]:
             return DockerCommandResult(0, "removed")
