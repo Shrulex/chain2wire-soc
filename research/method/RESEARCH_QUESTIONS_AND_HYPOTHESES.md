@@ -8,7 +8,7 @@ Does **provenance-conditioned fusion of code-graph evidence, privacy-preserving 
 
 ## Research questions
 
-- **RQ1 — Evidence linkage:** Does explicit PR/commit/build/container/evidence-reference matching improve cross-layer link precision and recall compared with scenario-only grouping and naive temporal matching?
+- **RQ1 — Evidence linkage:** Does explicit PR/commit/build/container/evidence-reference matching improve cross-layer link precision and auditability, and what coverage/recall trade-off does it create relative to tuple-plus-time-window matching (as used by CrossHound) and scenario-only grouping?
 - **RQ2 — Runtime corroboration:** Does an independent deterministic verification gate reduce false escalation and false dismissal compared with code+flow score aggregation and text-only triage?
 - **RQ3 — Privacy-preserving network context:** Does payload-free encrypted-flow context provide incremental utility when explicitly linked to pre-deployment code/build provenance, without turning drift or protocol class into an attack label?
 - **RQ4 — Contract path:** Can graph/sink evidence plus local EVM invariant checking provide a parallel DeFi verification path under the same typed provenance/disposition model?
@@ -16,13 +16,13 @@ Does **provenance-conditioned fusion of code-graph evidence, privacy-preserving 
 
 ## Falsifiable hypotheses
 
-- **H1:** explicit provenance edges have higher precision and lower false-link rate than scenario-only or timestamp-only grouping on oracle-labelled scenarios.
+- **H1:** explicit provenance edges have higher precision and lower false-link rate than tuple/time-window and scenario-only grouping on oracle-labelled scenarios, while any reduction in link coverage is quantified.
 - **H2:** the deterministic verification gate reduces false escalations and unsupported assertions relative to score-only or text-only triage, with a measurable trade-off in the proportion sent to human review.
 - **H3:** linked code+flow evidence improves scenario-level detection over isolated code-only and flow-only signals on a held-out, provenance-labelled multi-stage scenario set.
 - **H4:** a deterministic contract invariant result resolves an identified contract exploit claim more reliably than a static graph score alone.
 - **H5:** payload-free encrypted-flow monitoring can preserve useful behavior-change evidence while avoiding payload retention; KSWIN drift alone does not classify threats.
 
-H1/H2 can be validated initially on synthetic oracle fixtures. H3/H4 require a reviewed, independently labelled public or controlled corpus. H5 requires a chronological benign/attack-labelled traffic source for threat-detection claims; CESNET-QUIC22 alone is only a distribution-drift observation candidate and its data licence remains unresolved.
+H1/H2 can be validated initially on synthetic oracle fixtures, with CrossHound-style tuple/time-window matching included as an alternative/negative-control baseline. H3/H4 require a reviewed, independently labelled public or controlled corpus. H5 requires a chronological benign/attack-labelled traffic source for threat-detection claims; CESNET-QUIC22 alone is only a distribution-drift observation candidate and its data licence remains unresolved.
 
 ## Scope discipline
 
