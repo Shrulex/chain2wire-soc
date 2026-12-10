@@ -45,6 +45,18 @@ export async function loadEvidenceSnapshot(): Promise<EvidenceSnapshot> {
   };
 }
 
+export async function loadFlowDriftObservations(limit = 200): Promise<EvidenceRecord[]> {
+  const response = await fetch(
+    "/api/telemetry/flow-drift?limit=" + encodeURIComponent(String(limit)),
+    { cache: "no-store" }
+  );
+  const payload = await readPayload(response, "Flow drift telemetry");
+  if (!Array.isArray(payload)) {
+    throw new Error("SOC API returned an invalid flow-drift telemetry list.");
+  }
+  return payload as EvidenceRecord[];
+}
+
 export function detailText(record: EvidenceRecord, key: string): string {
   const value = record.details[key];
   if (value === null || value === undefined || value === "") return "—";
