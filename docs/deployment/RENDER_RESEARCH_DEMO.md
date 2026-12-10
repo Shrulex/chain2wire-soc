@@ -19,23 +19,17 @@ Free web services may spin down when idle, so the first request after inactivity
 
 ## Zero-charge preflight (required)
 
-A free compute plan means the service instance itself has no hourly compute charge. It does **not** by itself guarantee that a workspace can never incur usage charges. Render bills workspace-level usage separately.
+A Free compute plan has no hourly compute charge, but workspace-level usage limits still apply. As confirmed by the researcher on 2026-12-10, **no payment method is attached to the Render workspace**. Do not add one, start a paid trial, upgrade, raise a spend limit, or accept an overage.
 
-As checked on 2026-12-10, Render's published Hobby allowances include:
-- 750 Free instance hours per workspace per calendar month, shared across free web services.
-- 5 GB outbound bandwidth per month for the Hobby workspace.
-- 500 Starter build-pipeline minutes per month.
+The two Chain2Wire services are configured as `plan: free`, one instance each, Singapore. The workspace inventory contains only these two Chain2Wire services plus the separate ForgeAI service; no Postgres or Key Value resources were created for Chain2Wire. The Blueprint has `autoSync=false`, and no persistent disk, database, queue, worker, model API or other paid resource is part of this deployment.
 
-Free web services spin down after 15 minutes without inbound traffic; restarting may take about one minute. The filesystem is ephemeral and is cleared on spin-down, restart, or redeploy. Outbound bandwidth above the included allowance can be billed at the published overage rate when a payment method is attached. Pipeline-minute overages can also be billed unless the workspace spend limit stops new builds. Without a payment method, Render suspends free services or stops new builds after the relevant included limits are exhausted.
-
-**Before approving the Blueprint, open Workspace → Billing and check the account's actual plan, included usage, payment-method state, and pipeline spend limit.** For the strict no-purchase requirement, do not proceed while a payment method could authorize overage charges. If there is no payment method, exceeding included usage should suspend services or stop new builds rather than create a charge. The ForgeAI service currently reports a free service compute plan; that does not reveal the workspace billing/payment-method state.
-
-References:
+Render's published Free allowances and behavior can change; review the current official pages before planning long-running usage:
 - https://render.com/docs/free
+- https://render.com/docs/faq
 - https://render.com/docs/outbound-bandwidth
 - https://render.com/docs/build-pipeline
 
-The Blueprint provisions only free web-service compute, but workspace-level usage and billing are still controlled by the account. Do not upgrade the workspace, increase spend limits, attach a payment method, add paid resources, or accept any overage to make this demo run.
+Free services may spin down after inactivity, use ephemeral storage, and share workspace quotas. If included limits are exhausted without a payment method, services/builds may be suspended or paused rather than billed. The app is a demonstration; do not send high-volume traffic or real telemetry. The no-payment-method state is based on the researcher's explicit account confirmation, not an independent billing API inspection.
 
 ## Safety boundary
 
@@ -48,45 +42,33 @@ The Blueprint provisions only free web-service compute, but workspace-level usag
 - Flow drift observations remain informational context and cannot create an incident or change disposition.
 - No model is trained or loaded, and synthetic M8 scenarios are not detection-performance evidence.
 
-## Deploy after merge
+## Current deployment (2026-12-10)
 
-The Blueprint and read-only demo code are already merged into `main`.
+The initial Blueprint sync has been approved and both services are live:
 
-1. **Grant Render GitHub App access to this private repository.** Render's first plan attempt returned HTTP 400 because Render could not access `Shrulex/chain2wire-soc`, even though GitHub Actions can read it. Open [Render's GitHub App installation settings](https://github.com/apps/render/installations/new), choose the GitHub account that owns the repository, and edit the existing Render app installation. Under repository access, grant access to **only** `Shrulex/chain2wire-soc` (do not select all repositories unless you independently prefer that). Save the installation. This is an account permission change; it does not create or deploy infrastructure.
-2. After the permission update, open [Render Blueprint creation](https://dashboard.render.com/blueprint/new?repo=https://github.com/Shrulex/chain2wire-soc), or ask the deployment agent to run the Blueprint plan again.
-3. Confirm the target workspace is **My Workspace** and the Blueprint proposes only the two free web services above, both in Singapore.
-4. Check that there are no databases, disks, secrets, paid plans, or unexpected existing-resource updates.
-5. Review and approve the initial sync only after the plan has been presented and checked. No manual environment variables should be requested.
-6. Wait for both deploys to become `live`, then test:
-   - Dashboard: `https://chain2wire-soc-dashboard.onrender.com`
-   - Dashboard health: `https://chain2wire-soc-dashboard.onrender.com/api/health`
-   - API health: `https://chain2wire-soc-api.onrender.com/healthz`
-   - API incidents: `https://chain2wire-soc-api.onrender.com/api/v1/incidents`
+- API: https://chain2wire-soc-api-y299.onrender.com
+- Dashboard: https://chain2wire-soc-dashboard-y299.onrender.com
+- API service ID: `srv-dcd9udbl550s73cnj040`; live deploy `dep-dcda18i9lscs738584d0`.
+- Dashboard service ID: `srv-dcd9ut3l550s73cnl4mg`; live deploy `dep-dcda18mifb1s73fl94v0`.
+- Deployed commit: `007975b46c478591d6e33b8515231f128243015b`; main CI run #156 passed.
+- Both services are configured as Free web services in Singapore. The API is read-only and seeds fixed synthetic records at startup.
 
-The service URL slugs are illustrative until Render confirms the generated hostnames in the plan; use the actual URLs returned by Render. The Dashboard's SOC_API_BASE_URL is dynamically sourced from the API service's RENDER_EXTERNAL_URL environment variable, avoiding hard-coded hostnames.
+PR #37 corrected the dashboard's Render build command to include TypeScript and type packages from `devDependencies`. The corrected production build and service startup succeeded. The Blueprint remains `autoSync=false`; review and approve future infrastructure changes manually. The services themselves auto-deploy from `main` after repository checks pass.
 
 ## Operational verification
 
-After Render confirms both services are live, run the safe read-only hosted verifier from the repository root:
+The public hosted verifier has already passed from a GitHub-hosted runner:
 
-```bash
-python -m eval.verify_render_demo \
-  --api-url https://<actual-api-host>.onrender.com \
-  --dashboard-url https://<actual-dashboard-host>.onrender.com \
-  --timeout 120 \
-  --output artifacts/deployment/render-demo-verification.json
-```
+- Workflow: [Render live read-only smoke run #1](https://github.com/Shrulex/chain2wire-soc/actions/runs/48550962384).
+- Result: **11/11 checks passed** against the actual public API and dashboard URLs.
+- Seven GET checks returned HTTP 200: API health, incident list, incident detail, SARIF 2.1.0, dashboard health, dashboard incident list and detail.
+- Four negative POST probes returned HTTP 405: API record ingestion, API correlation, API triage and dashboard triage.
+- The API reported `read_only=true`, `demo_mode=true`, eight seeded scenarios and seven incidents spanning `ESCALATE_BLOCK`, `NEEDS_HUMAN` and `DISMISS_FP`.
+- The exact report is archived at `research/evidence/render-live-verification-2026-12-10.json`, SHA-256 `55296f7485b6dd57e04390c652cd6224e164b6d78bcec2b0bf81c9c6e14484ce`. The original GitHub artifact is ID `16406428437` (ZIP SHA-256 `fbf1fe16b54eba45b8fd4785ac45b53c9f1fb36d6c4aea9a7ea404cb32e11148`).
 
-The verifier uses GET requests plus POST probes that must return HTTP 405; it never submits a valid mutation. It checks API and dashboard health, all seven synthetic incidents, all three demo dispositions, incident detail, SARIF 2.1.0 export, and the four read-only mutation boundaries. The verifier defaults to a 120-second per-request timeout to accommodate Free-tier spin-up. It writes the JSON report and prints the report's SHA-256. Preserve both the report and digest as live-system evidence in the research evidence ledger.
+The reusable workflow is `.github/workflows/render-live-smoke.yml`. It can be manually dispatched from the GitHub Actions tab after the workflow is on the default branch; it also runs on pushes to the dedicated `verification/render-live-smoke` branch so it does not gate the main-branch deployment it checks. It performs only the read-only verifier's GETs and negative POST probes; no valid mutation is sent.
 
-Expected API health includes `read_only: true`, `demo_mode: true`, and a seed summary with 8 scenarios and 7 incidents. The dashboard should show seven synthetic incidents spanning `ESCALATE_BLOCK`, `NEEDS_HUMAN`, and `DISMISS_FP`.
-
-These requests must return HTTP 405:
-- `POST /api/v1/records`
-- `POST /api/v1/incidents/correlate`
-- `POST /api/v1/incidents/{incident_id}/triage`
-
-The dashboard's own `POST /api/incidents/{incident_id}/triage` route also returns 405. Verify GET incident detail and SARIF export remain available.
+Repeat this check after meaningful changes to the API, dashboard proxy, read-only policy or deployment configuration. A passing hosted smoke test proves route behavior for the synthetic demo at that time; it is not evidence of real-world detection performance, authenticated production readiness, persistent storage, or hostile-code isolation.
 
 ## Dashboard build dependency note
 
