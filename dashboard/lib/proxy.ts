@@ -7,9 +7,9 @@ export async function proxySoc(
   init?: RequestInit
 ): Promise<NextResponse> {
   const configuredBase = process.env.SOC_API_BASE_URL || DEFAULT_SOC_API;
-  const base = /^https?:\\/\\//i.test(configuredBase)
+  const base = /^https?:\/\//i.test(configuredBase)
     ? configuredBase
-    : `http://${configuredBase}`;
+    : \`http://\${configuredBase}\`;
   const headers = new Headers(init?.headers);
   headers.set("accept", "application/json");
   if (init?.body) headers.set("content-type", "application/json");
