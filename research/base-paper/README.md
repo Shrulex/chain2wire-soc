@@ -1,6 +1,6 @@
 # Base paper PDF access links
 
-The five primary IEEE options are ranked in `../literature/IEEE_BASE_PAPER_SHORTLIST.md`. The best overall architectural foundation is CrossHound; PROFMAL is the closest specialised paper for the package/code graph strand. This directory stores stable citations and PDF access links. It does not currently contain paper PDF binaries because the available runtime cannot retrieve source PDF bytes into Git and several papers have redistribution restrictions.
+The five primary IEEE options are ranked in `../literature/IEEE_BASE_PAPER_SHORTLIST.md`. The best overall architectural foundation is CrossHound; PROFMAL is the closest specialised paper for the package/code graph strand. This directory stores stable citations and PDF access links. It does not currently contain paper PDF binaries because the available runtime could not transfer source PDF bytes into Git in this pass and several papers have redistribution restrictions. A CC BY 4.0 author-preprint route for DySec and a CC BY 4.0 author-version route for MalPacDetector are recorded in the rights register; mirror only the exact licensed versions with attribution and SHA-256.
 
 ## Recommended overall base paper
 
