@@ -7,14 +7,22 @@ interface Vm {
     function deal(address account, uint256 newBalance) external;
 }
 
-interface IConsole {
-    function log(string calldata message, uint256 beforeValue, uint256 afterValue) external view;
-}
-
 contract VaultInvariantTest {
     Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
-    IConsole private constant console2 =
-        IConsole(address(0x000000000000000000636F6e736F6c652e6c6f67));
+    address private constant CONSOLE2 =
+        address(0x000000000000000000636F6e736F6c652e6c6f67);
+
+    function _logInvariant(uint256 beforeValue, uint256 afterValue) internal view {
+        (bool success, ) = CONSOLE2.staticcall(
+            abi.encodeWithSignature(
+                "log(string,uint256,uint256)",
+                "CHAIN2WIRE_INVARIANT:unauthorized_owner_balance",
+                beforeValue,
+                afterValue
+            )
+        );
+        require(success, "Foundry console log failed");
+    }
 
     function testVulnerableVaultAttackScenario() external {
         vm.deal(address(this), 3 ether);
@@ -26,11 +34,7 @@ contract VaultInvariantTest {
         try attacker.attack{value: 1 ether}() {} catch {}
         uint256 ownerBalanceAfterAttack = address(vault).balance;
 
-        console2.log(
-            "CHAIN2WIRE_INVARIANT:unauthorized_owner_balance",
-            ownerBalanceBeforeAttack,
-            ownerBalanceAfterAttack
-        );
+        _logInvariant(ownerBalanceBeforeAttack, ownerBalanceAfterAttack);
     }
 
     function testPatchedVaultAttackScenario() external {
