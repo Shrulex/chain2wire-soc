@@ -171,7 +171,7 @@ class CorrelationStressTests(unittest.TestCase):
             parsed = [json.loads(line) for line in pair_bytes.decode().splitlines()]
             self.assertEqual(len(parsed), 20)
             report = json.loads((output / "results.json").read_text(encoding="utf-8"))
-            self.assertEqual(report["pair_count"], 16)
+            self.assertEqual(report["pair_count"], 20)
             self.assertTrue((output / "summary.md").is_file())
 
 
