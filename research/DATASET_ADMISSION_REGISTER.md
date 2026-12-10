@@ -28,7 +28,7 @@
 
 ### Datadog malicious software packages — package candidate, not admitted
 
-- Source: [DataDog/malicious-software-packages-dataset](https://github.com/DataDog/malicious-software-packages-dataset). The repository states Apache-2.0 for its dataset project and says included packages were manually triaged; most examples were identified by GuardDog. It warns about selection bias and notes original package licences can still apply to third-party code.
+- Source: [DataDog/malicious-software-packages-dataset](https://github.com/DataDog/malicious-software-packages-dataset), pinned at commit `47c157f75cbfbf048ba309700196b6c7520fcba0` (2026-12-10 09:22:06 UTC). Its current README reports 29,847 malicious software packages across npm, PyPI, IDE extensions and AI Skills; this is a repository-reported count, not an independently re-counted or deduplicated sample total. The repository states Apache-2.0 for its dataset project and says every included package was manually triaged; most examples were identified by GuardDog. It warns about selection bias and notes original package licences can still apply to third-party code.
 - It is a positive-oriented collection, not a balanced benchmark. A separately sampled benign package population with an explicit ecosystem/time sampling frame is required.
 - The repository warns that samples are actively malicious and must not be run on a normal machine. No sample archive is downloaded or extracted.
 - **Decision:** metadata-only candidate. Any later use must be hash-first, static-only, bounded and rights-reviewed. Repository Apache-2.0 does not supersede each included package's original terms.
