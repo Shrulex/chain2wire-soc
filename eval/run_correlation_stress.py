@@ -90,19 +90,27 @@ def provenance_triage_disposition(
     left: dict[str, Any], right: dict[str, Any], tuple_window_seconds: int
 ) -> str:
     """Separate verified links from weak/conflicting candidates for human review."""
-    strong_conflict = any(
-        left.get(field) and right.get(field) and left[field] != right[field]
+    strong_conflicts = [
+        field for field in STRONG_IDENTITY_FIELDS
+        if left.get(field) and right.get(field) and left[field] != right[field]
+    ]
+    shared_strong = any(
+        left.get(field) and left.get(field) == right.get(field)
         for field in STRONG_IDENTITY_FIELDS
     )
-    if strong_conflict:
-        return "NEEDS_HUMAN"
-    if build_container_conflict_aware_match(left, right):
-        return "VERIFIED_LINK"
     weak_match = any(
         left.get(field) and left.get(field) == right.get(field)
         for field in ("pr_id", "commit_sha")
     )
-    if weak_match:
+    shared_evidence = bool(
+        set(left.get("evidence_refs", [])) & set(right.get("evidence_refs", []))
+    )
+    has_association_clue = shared_strong or weak_match or shared_evidence
+    if strong_conflicts and has_association_clue:
+        return "NEEDS_HUMAN"
+    if build_container_conflict_aware_match(left, right):
+        return "VERIFIED_LINK"
+    if weak_match or shared_evidence:
         return "NEEDS_HUMAN"
     delta = abs(int(left["timestamp_epoch_s"]) - int(right["timestamp_epoch_s"]))
     if _same_tuple(left, right) and delta <= tuple_window_seconds:

@@ -110,6 +110,10 @@ class CorrelationStressTests(unittest.TestCase):
         self.assertEqual(missing["triage_disposition"], "NEEDS_HUMAN")
         self.assertEqual(near_tuple["triage_disposition"], "NEEDS_HUMAN")
         self.assertEqual(unrelated_time["triage_disposition"], "NO_LINK")
+        unrelated_distinct_ids = predict_pair(
+            by_condition["unrelated_same_tuple_far"], 30
+        )
+        self.assertEqual(unrelated_distinct_ids["triage_disposition"], "NO_LINK")
 
     def test_missing_lineage_is_a_false_negative_for_explicit_policy(self) -> None:
         pair = next(p for p in generate_pairs(replicates=1)
