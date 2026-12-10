@@ -1,0 +1,55 @@
+name: Render live read-only smoke
+
+on:
+  # Run from a dedicated branch so this external verifier does not gate the
+  # main-branch Render deployment it is checking.
+  push:
+    branches:
+      - verification/render-live-smoke
+    paths:
+      - .github/workflows/render-live-smoke.yml
+      - eval/verify_render_demo.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted-read-only-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify the public Render API and dashboard
+        id: verify
+        shell: bash
+        run: |
+          set +e
+          python -m eval.verify_render_demo \
+            --api-url https://chain2wire-soc-api-y299.onrender.com \
+            --dashboard-url https://chain2wire-soc-dashboard-y299.onrender.com \
+            --timeout 120 \
+            --output artifacts/deployment/render-demo-verification.json
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload hosted verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-live-read-only-verification
+          path: artifacts/deployment/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Fail if hosted verification did not pass
+        if: steps.verify.outputs.exit_code != '0'
+        run: exit 1
