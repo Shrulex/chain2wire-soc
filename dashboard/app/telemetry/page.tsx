@@ -8,7 +8,8 @@ import { dateTime } from "@/lib/format";
 import type { EvidenceRecord } from "@/lib/types";
 
 type LoadState = "loading" | "ready" | "error";
-type TelemetryRow = { record: EvidenceRecord; incidentId?: string };
+type FlowTelemetryRow = { record: EvidenceRecord; incidentId: string };
+type DriftTelemetryRow = { record: EvidenceRecord; incidentId?: string };
 
 export default function TelemetryPage() {
   const [snapshot, setSnapshot] = useState<EvidenceSnapshot | null>(null);
@@ -35,7 +36,7 @@ export default function TelemetryPage() {
     return () => { active = false; };
   }, []);
 
-  const flowRows = useMemo<TelemetryRow[]>(() => {
+  const flowRows = useMemo<FlowTelemetryRow[]>(() => {
     if (!snapshot) return [];
     return snapshot.details.flatMap((detail) => detail.records
       .filter((record) => record.record_type === "flow_alert")
@@ -43,7 +44,7 @@ export default function TelemetryPage() {
     );
   }, [snapshot]);
 
-  const driftRows = useMemo<TelemetryRow[]>(() => {
+  const driftRows = useMemo<DriftTelemetryRow[]>(() => {
     return driftRecords.map((record) => {
       const incident = snapshot?.incidents.find((item) =>
         (item.drift_observation_ids || []).includes(record.record_id)
@@ -105,7 +106,7 @@ export default function TelemetryPage() {
             </section>
             <section className="panel incident-panel">
               <div className="panel-header"><div><div className="eyebrow">DRIFT MONITOR</div><h2>Distribution-shift observations <span className="count-chip">{driftRows.length}</span></h2></div></div>
-              {driftRows.length === 0 ? <div className="empty-state compact-empty"><strong>No drift observations are attached to the current incidents.</strong><span>Drift-only records are listed through a separate bounded GET feed and do not need to belong to an incident.</span></div> : (
+              {driftRows.length === 0 ? <div className="empty-state compact-empty"><strong>No flow-drift observations are stored in the current demo.</strong><span>Drift-only records are listed through a separate bounded GET feed and do not need to belong to an incident.</span></div> : (
                 <div className="incident-table-wrap">
                   <table className="incident-table">
                     <thead><tr><th>SCENARIO</th><th>DETECTOR</th><th>WINDOW</th><th>DRIFT FEATURES</th><th>ALPHA</th><th>DATASET</th><th>INTERPRETATION</th></tr></thead>
