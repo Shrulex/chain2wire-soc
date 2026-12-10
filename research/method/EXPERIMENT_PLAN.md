@@ -14,14 +14,15 @@
 
 ### Stage 1 — Correlation benchmark (synthetic oracle fixtures)
 
-Compare:
-1. exact PR/commit/build/container/event/alert/evidence-reference matching (Chain2Wire production rule);
-2. tuple-only host/network correlation (CrossHound-inspired alternative without a time window);
-3. tuple-plus-time-window correlation (CrossHound-style alternative; use the paper/released implementation's dataset-specific time-window policy only as a documented baseline);
-4. scenario-only grouping (negative control; not allowed in actual SOC);
-5. timestamp-only grouping (negative control; not allowed in actual SOC).
+Compare the executable protocol in [CORRELATION_STRESS_PROTOCOL.md](CORRELATION_STRESS_PROTOCOL.md):
+1. explicit identifier / exact evidence-reference matching, mirroring the current host/network production comparator;
+2. exact tuple-only host/network matching;
+3. exact tuple plus a configurable timestamp window (default 30 seconds; a synthetic parameter, not a reproduction of CrossHound's dataset-specific thresholds);
+4. scenario-only grouping and timestamp-only grouping as negative controls, never permitted as production causal rules.
 
-Ground truth is scenario-specific expected lineage. Report edge precision, recall, F1, false causal links, path reconstruction coverage and orphan rate. Include missing, stale, spoofed and reused IDs, NAT and endpoint reuse, clock skew, delayed telemetry, non-overlapping time windows, and temporally close but unrelated events. Record all generated IDs, tuple fields, timestamps, fixture hashes and baseline window settings. The alternative tuple/time matching must remain research-only; never enable it in the actual SOC correlation policy.
+The runner at `eval/run_correlation_stress.py` generates 16 oracle-labelled conditions per group (eight linked and eight unrelated), including NAT rewrite, clock skew, delayed telemetry, partial/missing lineage, missing tuple metadata, endpoint reuse, reused IDs, and shared commit IDs across distinct builds. The default run generates 1,600 pairs across 100 synthetic groups and stores the exact pair set as JSONL with a SHA-256, aggregate metrics, and per-condition confusion matrices. The scoped workflow `.github/workflows/research-correlation-stress.yml` validates the runner on this branch.
+
+Report precision, recall, F1, false-link rate, missed-link rate, specificity and confusion counts. The synthetic oracle defines the ground truth; it is not a human-reviewed production dataset. The current explicit comparator intentionally mirrors the existing OR rule (any one shared non-empty identifier or exact evidence reference), so identifier reuse and overly broad commit/container identity are measured as possible false links. The tuple/time baselines remain research-only; never enable them in the actual SOC correlation policy. All findings must be described as synthetic mechanism evidence.
 
 ### Stage 2 — SOC policy ablation (synthetic oracle fixtures)
 
