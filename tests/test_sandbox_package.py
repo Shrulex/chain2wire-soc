@@ -38,6 +38,7 @@ class FakeDockerRuntime:
         emit_sinkhole_event: bool | None = None,
         sinkhole_digest: str = "a" * 64,
         sinkhole_bytes: int = 39,
+        emit_sinkhole_connection: bool = True,
     ):
         self.fixture = fixture
         self.fail_sinkhole_capture = fail_sinkhole_capture
@@ -48,6 +49,7 @@ class FakeDockerRuntime:
         )
         self.sinkhole_digest = sinkhole_digest
         self.sinkhole_bytes = sinkhole_bytes
+        self.emit_sinkhole_connection = emit_sinkhole_connection
         self.sinkhole_log_calls = 0
         self.worker_started = False
         self.calls = []
@@ -90,23 +92,9 @@ class FakeDockerRuntime:
             return DockerCommandResult(0, "worker completed")
         if args and args[0] == "kill":
             return DockerCommandResult(0, "killed")
-        if args and args[0] == "cp":
-            trace_path = Path(args[-1])
-            trace_path.write_text(
-                PENDING_SINKHOLE_TRACE
-                if self.fixture in {
-                    PackageFixture.SINKHOLE_CONNECT_ONLY,
-                    PackageFixture.SINKHOLE_UPLOAD,
-                }
-                else DENIED_TRACE
-                if self.fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT
-                else "",
-                encoding="utf-8",
-            )
-            return DockerCommandResult(0)
         if args[:2] == ["logs", self.worker_name]:
             trace = (
-                SUCCESSFUL_TRACE
+                PENDING_SINKHOLE_TRACE
                 if self.fixture in {
                     PackageFixture.SINKHOLE_CONNECT_ONLY,
                     PackageFixture.SINKHOLE_UPLOAD,
@@ -141,6 +129,7 @@ def run_fixture(
         emit_sinkhole_event=emit_sinkhole_event,
         sinkhole_digest=sinkhole_digest,
         sinkhole_bytes=sinkhole_bytes,
+        emit_sinkhole_connection=emit_sinkhole_connection,
     )
     verifier = DockerPackageVerifier(
         runtime=runtime,
@@ -206,6 +195,18 @@ def test_sinkhole_observed_bytes_are_required_for_pass_exploit(tmp_path):
     assert len(evidence_files) == 1
     saved = json.loads(evidence_files[0].read_text(encoding="utf-8"))
     assert saved["verdict"] == "PASS_EXPLOIT"
+
+
+def test_connect_in_progress_requires_sinkhole_accept_evidence(tmp_path):
+    result, _runtime = run_fixture(
+        tmp_path,
+        PackageFixture.SINKHOLE_CONNECT_ONLY,
+        emit_sinkhole_connection=False,
+    )
+
+    assert result.verdict == VerificationVerdict.HARNESS_ERROR
+    assert result.successful_connections == []
+    assert "successful sinkhole connection" in result.error_summary
 
 
 def test_sinkhole_upload_without_transfer_event_is_harness_error(tmp_path):
