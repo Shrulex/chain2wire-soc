@@ -5,7 +5,7 @@
 
 ## 1. The master manuscript is not the submission layout
 
-The current long-form manuscript is a 20-page, single-column, US-Letter master draft. Its purpose is to preserve the research argument, methods, evidence limits, experiment protocol, literature synthesis and publication-readiness gates in one editable source.
+The current long-form manuscript is a 21-page, single-column, US-Letter master draft. Its purpose is to preserve the research argument, methods, evidence limits, experiment protocol, literature synthesis and publication-readiness gates in one editable source.
 
 It is not a publisher template and its 20-page count must not be represented as a target format for every IEEE or Elsevier venue. The content must be transferred into the selected venue's current Word or LaTeX template; margins, columns, font size and spacing must never be manipulated to meet a page cap.
 
@@ -66,7 +66,7 @@ No submission, author portal registration, APC, page charge, paid editing servic
 
 ## 6. Decision record
 
-- Current master: 20-page single-column editable draft.
+- Current master: 21-page single-column editable draft with 29 peer-reviewed references (25 IEEE/IEEE-ACM, two ACM, two Elsevier).
 - Candidate short-paper target: venue-dependent; 8–12 pages is an illustrative editing target, not an assumed rule.
 - Candidate longer-paper target: a 20-page or longer journal/review format only where the venue explicitly fits.
 - Target venue: not selected.
