@@ -22,7 +22,7 @@ services:
     plan: free
     region: singapore
     autoDeployTrigger: checksPass
-    buildCommand: cd dashboard && npm install && npm run build
+    buildCommand: cd dashboard && npm install --include=dev --no-audit --no-fund && npm run build
     startCommand: cd dashboard && npm run start -- --hostname 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
