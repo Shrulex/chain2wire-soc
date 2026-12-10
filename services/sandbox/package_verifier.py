@@ -310,7 +310,7 @@ class DockerPackageVerifier:
                 if worker_logs.returncode != 0:
                     setup_error = "could not retrieve worker logs for strace evidence"
                 else:
-                    combined_logs = "\\n".join(
+                    combined_logs = "\n".join(
                         part for part in (worker_logs.stdout, worker_logs.stderr) if part
                     )
                     if "CHAIN2WIRE_STRACE_BEGIN" not in combined_logs:
@@ -321,11 +321,11 @@ class DockerPackageVerifier:
                             line for line in combined_logs.splitlines()
                             if "connect(" in line
                         ]
-                        trace_text = "\\n".join(trace_lines)
+                        trace_text = "\n".join(trace_lines)
                         if trace_text:
-                            trace_text += "\\n"
+                            trace_text += "\n"
                         trace_path.write_text(trace_text, encoding="utf-8")
-                        worker_stdout = "\\n".join(
+                        worker_stdout = "\n".join(
                             line for line in combined_logs.splitlines()
                             if line != "CHAIN2WIRE_STRACE_BEGIN" and "connect(" not in line
                         )
