@@ -43,3 +43,14 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Foundry fixture outcomes:** vulnerable reentrancy vault `PASS_EXPLOIT`, owner balance 2 ETH → 1 ETH; patched vault `NO_EXPLOIT`, owner balance 2 ETH → 2 ETH. Local EVM only; no remote RPC or transaction broadcast.
 - **Archived machine-readable evidence:** `research/evidence/m4-integration-2026-12-10.json` records run IDs, artifact IDs/hashes and exact synthetic outcomes.
 - **Evidence class:** R + S + L for actual ephemeral hosted execution of fixed repository-owned fixtures. This is not evidence of arbitrary hostile-code isolation, container escape resistance, real-world detection accuracy, or a broad smart-contract security result.
+
+
+## 2026-12-10 — Public Render read-only verification run #4
+
+- **Workflow:** [Render live read-only smoke #4](https://github.com/Shrulex/chain2wire-soc/actions/runs/48566233611), branch `verification/render-live-smoke`, deployed main commit `7d9b0db3e86d29fe9ec591265fac5c44b7e91b85`.
+- **Result:** 13/13 checks passed against the actual public Render API and dashboard.
+- **Nine GETs** returned HTTP 200, including the new standalone API flow-drift feed and the same-origin dashboard proxy. **Four negative POST probes** returned HTTP 405; no valid mutation was sent.
+- Seed summary: eight synthetic scenarios, seven incidents, and the three expected dispositions. The flow-drift-only record is returned by telemetry but is not in any incident record set and does not create an incident.
+- **Exact report:** `research/evidence/render-live-verification-2026-12-10-run4.json`, SHA-256 `bc71788dc9a1faee739f895ecfb42e652913065bd4f26852194218a6ad5233fa`.
+- **GitHub artifact:** ID `16414634105`, `render-live-readonly-verification.zip`, 552 bytes; ZIP SHA-256 `2c705122c75248c5366c50265e9e79edbefd27ae8597cfd36761e9317574f5c9`; retention expiry `2027-01-09T14:18:59Z`.
+- **Evidence class:** L (live HTTP route and read-only boundary checks) over S (fixed synthetic demo records). This is not real-world detection-performance evidence, production authentication validation, durable-storage validation, or arbitrary hostile-code isolation evidence.
