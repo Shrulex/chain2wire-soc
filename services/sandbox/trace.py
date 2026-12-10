@@ -32,8 +32,9 @@ class ConnectObservation:
 def parse_connect_trace(trace_text: str) -> list[ConnectObservation]:
     """Extract attempted and successful connect() calls.
 
-    The parser deliberately does not infer successful data transfer. That must
-    come from independent sinkhole-side byte evidence.
+    The parser records connect attempts only. The controller corroborates pending
+    internal connects with sinkhole accept logs and confirms data transfer only
+    from independent sinkhole-side byte evidence.
     """
     clean = _ANSI_RE.sub("", trace_text)
     observations: list[ConnectObservation] = []
