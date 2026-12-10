@@ -36,6 +36,7 @@ export type Incident = {
   code_alert_ids: string[];
   flow_alert_ids: string[];
   sandbox_verdict_ids: string[];
+  drift_observation_ids?: string[];
   edges: CorrelationEdge[];
   evidence_refs: string[];
   decision?: Decision | null;

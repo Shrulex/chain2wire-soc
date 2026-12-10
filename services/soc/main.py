@@ -165,6 +165,18 @@ def create_app(
             "records": [summarize_record(record) for record in records],
         }
 
+    @app.get("/api/v1/telemetry/flow-drift")
+    def list_flow_drift_observations(limit: int = 100) -> list[dict[str, Any]]:
+        """Expose non-alert flow drift context without creating incidents."""
+        try:
+            records = app.state.store.records_by_type(
+                "flow_drift_observation",
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return [summarize_record(record) for record in records]
+
     @app.get("/api/v1/incidents/{incident_id}/sarif")
     def get_sarif(incident_id: str) -> JSONResponse:
         incident = app.state.store.get_incident(incident_id)

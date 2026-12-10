@@ -121,6 +121,19 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
     if not isinstance(sarif, dict) or sarif.get("version") != "2.1.0":
         raise RuntimeError("api_sarif: expected SARIF version 2.1.0")
 
+    drift = check("api_flow_drift_telemetry", f"{api}/api/v1/telemetry/flow-drift?limit=50")
+    if not isinstance(drift, list):
+        raise RuntimeError("api_flow_drift_telemetry: expected a JSON list")
+
+    if (
+        len(drift) != 1
+        or drift[0].get("record_type") != "flow_drift_observation"
+        or drift[0].get("scenario_id") != "m8-benign-no-alert"
+        or drift[0].get("details", {}).get("interpretation")
+        != "distribution change only; not an attack verdict"
+    ):
+        raise RuntimeError("api_flow_drift_telemetry: expected standalone drift context")
+
     dashboard_health = check("dashboard_health", f"{dashboard}/api/health")
     if not isinstance(dashboard_health, dict) or dashboard_health.get("status") != "ok":
         raise RuntimeError("dashboard_health: dashboard health payload is invalid")
@@ -133,6 +146,19 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
         "dashboard_incident_detail",
         f"{dashboard}/api/incidents/{incident_id}",
     )
+
+    dashboard_drift = check(
+        "dashboard_flow_drift_telemetry",
+        f"{dashboard}/api/telemetry/flow-drift?limit=50",
+    )
+    if not isinstance(dashboard_drift, list):
+        raise RuntimeError("dashboard_flow_drift_telemetry: expected a JSON list")
+
+    if (
+        len(dashboard_drift) != 1
+        or dashboard_drift[0].get("record_type") != "flow_drift_observation"
+    ):
+        raise RuntimeError("dashboard_flow_drift_telemetry: expected standalone drift context")
 
     # Read-only boundary probes: every mutation must return 405.
     check(

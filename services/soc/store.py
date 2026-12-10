@@ -138,6 +138,28 @@ class SQLiteSocStore:
             for row in rows
         ]
 
+    def records_by_type(
+        self, record_type: str, limit: int = 100
+    ) -> list[SocRecord]:
+        """Return a bounded, newest-first view of one validated record type."""
+        if not record_type.strip():
+            raise ValueError("record_type must not be empty")
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be between 1 and 500")
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT record_type, payload_json FROM records
+                WHERE record_type = ?
+                ORDER BY rowid DESC LIMIT ?
+                """,
+                (record_type, limit),
+            ).fetchall()
+        return [
+            parse_soc_record(row["record_type"], json.loads(row["payload_json"]))
+            for row in rows
+        ]
+
     def records_by_ids(self, record_ids: Iterable[str]) -> list[SocRecord]:
         ids = sorted(set(record_ids))
         if not ids:

@@ -57,6 +57,13 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
             return _Response(incidents)
         if url.endswith("/sarif"):
             return _Response({"version": "2.1.0", "runs": [{"results": []}]})
+        if url.endswith("/api/v1/telemetry/flow-drift?limit=50") or url.endswith("/api/telemetry/flow-drift?limit=50"):
+            return _Response([{
+                "record_id": "drift-event",
+                "scenario_id": "m8-benign-no-alert",
+                "record_type": "flow_drift_observation",
+                "details": {"interpretation": "distribution change only; not an attack verdict"},
+            }])
         return _Response({"incident": {"incident_id": "incident-0"}})
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen) as mocked:
@@ -68,14 +75,14 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
 
     assert report["passed"] is True
     assert report["seed"] == {"scenarios": 8, "incidents": 7}
-    assert report["check_count"] == 11
+    assert report["check_count"] == 13
     assert report["checks"][-4:] == [
         {"name": "api_record_write_blocked", "method": "POST", "status": 405},
         {"name": "api_correlation_write_blocked", "method": "POST", "status": 405},
         {"name": "api_triage_write_blocked", "method": "POST", "status": 405},
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
-    assert mocked.call_count == 11
+    assert mocked.call_count == 13
 
 
 def test_hosted_demo_verifier_fails_when_api_is_not_read_only():
@@ -113,7 +120,7 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
             "dashboard_url": dashboard_url,
             "timeout": timeout,
         })
-        return {"passed": True, "check_count": 11}
+        return {"passed": True, "check_count": 13}
 
     monkeypatch.setattr(verify_render_demo, "verify", fake_verify)
     monkeypatch.setattr(

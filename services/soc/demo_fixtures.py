@@ -11,7 +11,7 @@ from services.soc.models import parse_soc_record
 from services.soc.triage import run_dialectical_triage
 
 
-DEMO_VERSION = "m8-soc-orchestrator-v1"
+DEMO_VERSION = "m8-soc-orchestrator-v2"
 FIXED_TIMESTAMP = "2026-12-09T00:00:00Z"
 COMMIT_SHA = "a" * 40
 DOCUMENTATION_IP = "198.51.100.44"
@@ -61,6 +61,37 @@ def _flow_alert(scenario_id: str, score: float = 0.89) -> dict[str, Any]:
     }
 
 
+def _flow_drift_observation(scenario_id: str) -> dict[str, Any]:
+    return {
+        "event_id": f"{scenario_id}-drift-event",
+        "scenario_id": scenario_id,
+        "timestamp": FIXED_TIMESTAMP,
+        "window_id": f"{scenario_id}-flow-window",
+        "detector": "river_kswin",
+        "sample_count": 120,
+        "feature_names": [
+            "mean_packet_bytes",
+            "p95_iat_ms",
+            "source_destination_byte_ratio",
+            "packets_per_second",
+        ],
+        "drift_features": ["mean_packet_bytes", "p95_iat_ms"],
+        "feature_p_values": {
+            "mean_packet_bytes": 0.001,
+            "p95_iat_ms": 0.002,
+            "source_destination_byte_ratio": 0.5,
+            "packets_per_second": 0.5,
+        },
+        "family_alpha": 0.01,
+        "per_feature_alpha": 0.0025,
+        "dataset_id": "Chain2Wire-Synthetic-Flow-Drift",
+        "payload_bytes_used": False,
+        "attack_labels_present": False,
+        "online_model_adaptation": False,
+        "evidence_refs": [f"fixture://{scenario_id}/flow-drift"],
+    }
+
+
 def _sandbox_verdict(
     scenario_id: str,
     verdict: str,
@@ -101,9 +132,9 @@ def _scenarios() -> list[dict[str, Any]]:
     sid = "m8-benign-no-alert"
     scenarios = [{
         "scenario_id": sid,
-        "description": "Benign control; no detector alert is emitted.",
+        "description": "Distribution shift is stored as context only; no detector alert or SOC incident is emitted.",
         "expected": "NO_ALERT",
-        "records": [],
+        "records": [record("flow_drift_observation", _flow_drift_observation(sid))],
     }]
 
     sid = "m8-code-only"
@@ -206,7 +237,12 @@ def seed_demo_store(store: Any, correlator: Any) -> dict[str, int | str]:
             )
             inserted_records += int(inserted)
 
-        if not scenario_records:
+        has_alert_candidate = any(
+            item["record_type"] in {"code_alert", "flow_alert"}
+            for item in scenario_records
+        )
+        if not has_alert_candidate:
+            # Drift-only observations are stored for telemetry but cannot create incidents.
             continue
 
         records = store.records_for_scenario(scenario_id)

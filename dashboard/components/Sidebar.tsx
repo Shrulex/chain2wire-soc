@@ -1,0 +1,53 @@
+import Link from "next/link";
+
+export type SidebarPage = "overview" | "provenance" | "verification" | "telemetry" | "detail";
+type SidebarState = "ready" | "loading" | "error";
+
+export default function Sidebar({
+  active,
+  state = "ready",
+  subtitle = "Seeded fixtures · read only"
+}: {
+  active: SidebarPage;
+  state?: SidebarState;
+  subtitle?: string;
+}) {
+  const dotClass = state === "error"
+    ? "connection-dot disconnected"
+    : state === "loading"
+      ? "connection-dot checking"
+      : "connection-dot";
+
+  return (
+    <aside className="sidebar">
+      <Link href="/" className="brand">
+        <span className="brand-mark"><i /><i /><i /></span>
+        <span><strong>CHAIN2WIRE</strong><small>SECURITY OPERATIONS</small></span>
+      </Link>
+      <div className="side-label">WORKSPACE</div>
+      <Link href="/" className={active === "overview" ? "nav-item active" : "nav-item"} aria-current={active === "overview" ? "page" : undefined}>
+        <span className="nav-glyph">▦</span> Incident overview
+      </Link>
+      <div className="side-label">ANALYSIS</div>
+      <Link href="/provenance" className={active === "provenance" ? "nav-item active" : "nav-item"} aria-current={active === "provenance" ? "page" : undefined}>
+        <span className="nav-glyph">⌘</span> Provenance graph
+      </Link>
+      <Link href="/verification" className={active === "verification" ? "nav-item active" : "nav-item"} aria-current={active === "verification" ? "page" : undefined}>
+        <span className="nav-glyph">◈</span> Verification lab
+      </Link>
+      <Link href="/telemetry" className={active === "telemetry" ? "nav-item active" : "nav-item"} aria-current={active === "telemetry" ? "page" : undefined}>
+        <span className="nav-glyph">≋</span> Model telemetry
+      </Link>
+      {active === "detail" ? (
+        <>
+          <div className="side-label">CURRENT INCIDENT</div>
+          <div className="nav-item active"><span className="nav-glyph">⌁</span> Evidence detail</div>
+        </>
+      ) : null}
+      <div className="sidebar-footer">
+        <span className={dotClass} />
+        <span><strong>SYNTHETIC SOC DEMO</strong><small>{subtitle}</small></span>
+      </div>
+    </aside>
+  );
+}

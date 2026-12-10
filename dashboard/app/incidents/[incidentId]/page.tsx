@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dateTime, percentage, shortId, textValue, verdictClass } from "@/lib/format";
@@ -45,14 +46,7 @@ export default function IncidentDetailPage() {
 
   return (
     <main className="app-shell">
-      <aside className="sidebar">
-        <Link href="/" className="brand"><span className="brand-mark"><i /><i /><i /></span><span><strong>CHAIN2WIRE</strong><small>SECURITY OPERATIONS</small></span></Link>
-        <div className="side-label">WORKSPACE</div>
-        <Link href="/" className="nav-item"><span className="nav-glyph">▦</span> Incident overview</Link>
-        <div className="side-label">CURRENT INCIDENT</div>
-        <div className="nav-item active"><span className="nav-glyph">⌁</span> Evidence detail</div>
-        <div className="sidebar-footer"><span className="connection-dot" /><span><strong>SYNTHETIC SOC DEMO</strong><small>Seeded fixtures · read only</small></span></div>
-      </aside>
+      <Sidebar active="detail" />
 
       <section className="main-panel">
         <header className="topbar"><div className="breadcrumb"><Link href="/">WORKSPACE</Link> <span>/</span> INCIDENT DETAIL</div><div className="topbar-right"><span className="live-indicator" /> EVIDENCE VIEW</div></header>

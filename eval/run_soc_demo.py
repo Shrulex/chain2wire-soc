@@ -40,7 +40,24 @@ def run_demo(output_dir: str | Path | None = None) -> dict[str, Any]:
         for scenario in _scenarios():
             scenario_id = scenario["scenario_id"]
             records = scenario["records"]
-            if not records:
+            has_alert_candidate = any(
+                item["record_type"] in {"code_alert", "flow_alert"}
+                for item in records
+            )
+            if not has_alert_candidate:
+                for item in records:
+                    response = client.post(
+                        "/api/v1/records",
+                        json={
+                            "record_type": item["record_type"],
+                            "payload": item["payload"],
+                        },
+                    )
+                    if response.status_code != 200:
+                        raise RuntimeError(
+                            f"context ingestion failed for {scenario_id}: "
+                            f"{response.status_code} {response.text}"
+                        )
                 actual = "NO_ALERT"
                 report["scenarios"].append({
                     "scenario_id": scenario_id,
@@ -48,7 +65,7 @@ def run_demo(output_dir: str | Path | None = None) -> dict[str, Any]:
                     "expected": scenario["expected"],
                     "actual": actual,
                     "passed": actual == scenario["expected"],
-                    "records_ingested": 0,
+                    "records_ingested": len(records),
                     "correlation_edges": 0,
                     "incident_id": None,
                     "sarif_file": None,
