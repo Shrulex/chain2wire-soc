@@ -7,12 +7,12 @@ import random
 from pathlib import Path
 from typing import Any
 
-RUNNER_VERSION = "correlation-stress-0.2.0"
+RUNNER_VERSION = "correlation-stress-0.3.0"
 IDENTITY_FIELDS = ("pr_id", "commit_sha", "build_id", "container_id")
 STRONG_IDENTITY_FIELDS = ("build_id", "container_id")
-BASELINES = ("explicit_identifier", "build_container_conflict_aware", "tuple_only",
-             "tuple_time_window", "scenario_only_negative_control",
-             "timestamp_only_negative_control")
+BASELINES = ("explicit_identifier", "build_container_conflict_aware",
+             "build_container_or_weak_fallback", "tuple_only", "tuple_time_window",
+             "scenario_only_negative_control", "timestamp_only_negative_control")
 
 
 def _identity_values(tag: str) -> dict[str, str]:
@@ -60,7 +60,57 @@ def build_container_conflict_aware_match(
     return shared_strong_id or shared_evidence_ref
 
 
-def predict_pair(pair: dict[str, Any], tuple_window_seconds: int) -> dict[str, bool]:
+def build_container_or_weak_fallback_match(
+    left: dict[str, Any], right: dict[str, Any]
+) -> bool:
+    """Allow PR/commit-only matching only when neither side has strong lineage.
+
+    Strong-ID conflicts always reject. This comparator measures the recall/false-link
+    tradeoff if a weak source-lineage fallback is accepted without execution identity.
+    """
+    conflicts = any(
+        left.get(field) and right.get(field) and left[field] != right[field]
+        for field in STRONG_IDENTITY_FIELDS
+    )
+    if conflicts:
+        return False
+    if build_container_conflict_aware_match(left, right):
+        return True
+    any_strong_id = any(
+        left.get(field) or right.get(field) for field in STRONG_IDENTITY_FIELDS
+    )
+    shared_weak_id = any(
+        left.get(field) and left.get(field) == right.get(field)
+        for field in ("pr_id", "commit_sha")
+    )
+    return shared_weak_id and not any_strong_id
+
+
+def provenance_triage_disposition(
+    left: dict[str, Any], right: dict[str, Any], tuple_window_seconds: int
+) -> str:
+    """Separate verified links from weak/conflicting candidates for human review."""
+    strong_conflict = any(
+        left.get(field) and right.get(field) and left[field] != right[field]
+        for field in STRONG_IDENTITY_FIELDS
+    )
+    if strong_conflict:
+        return "NEEDS_HUMAN"
+    if build_container_conflict_aware_match(left, right):
+        return "VERIFIED_LINK"
+    weak_match = any(
+        left.get(field) and left.get(field) == right.get(field)
+        for field in ("pr_id", "commit_sha")
+    )
+    if weak_match:
+        return "NEEDS_HUMAN"
+    delta = abs(int(left["timestamp_epoch_s"]) - int(right["timestamp_epoch_s"]))
+    if _same_tuple(left, right) and delta <= tuple_window_seconds:
+        return "NEEDS_HUMAN"
+    return "NO_LINK"
+
+
+def predict_pair(pair: dict[str, Any], tuple_window_seconds: int) -> dict[str, Any]:
     left, right = pair["left"], pair["right"]
     tuple_match = _same_tuple(left, right)
     delta = abs(int(left["timestamp_epoch_s"]) - int(right["timestamp_epoch_s"]))
@@ -68,10 +118,12 @@ def predict_pair(pair: dict[str, Any], tuple_window_seconds: int) -> dict[str, b
     return {
         "explicit_identifier": explicit_identifier_match(left, right),
         "build_container_conflict_aware": build_container_conflict_aware_match(left, right),
+        "build_container_or_weak_fallback": build_container_or_weak_fallback_match(left, right),
         "tuple_only": tuple_match,
         "tuple_time_window": tuple_match and time_match,
         "scenario_only_negative_control": left["scenario_id"] == right["scenario_id"],
         "timestamp_only_negative_control": time_match,
+        "triage_disposition": provenance_triage_disposition(left, right, tuple_window_seconds),
     }
 
 
@@ -137,6 +189,10 @@ def generate_pairs(seed: int = 42, replicates: int = 100) -> list[dict[str, Any]
             right_tuple=base_tuple, omit_fields=("container_id",))
         add("container_only_linked", True, ("container_id",), left_tuple=base_tuple,
             right_tuple=base_tuple, omit_fields=("build_id",))
+        add("commit_only_linked", True, ("commit_sha",), left_tuple=base_tuple,
+            right_tuple=base_tuple, omit_fields=("pr_id", "build_id", "container_id"))
+        add("pr_only_linked", True, ("pr_id",), left_tuple=base_tuple,
+            right_tuple=base_tuple, omit_fields=("commit_sha", "build_id", "container_id"))
         add("unrelated_same_tuple_close", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=2)
         add("unrelated_same_tuple_far", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=1800)
         add("endpoint_reuse_close", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=15)
@@ -147,6 +203,10 @@ def generate_pairs(seed: int = 42, replicates: int = 100) -> list[dict[str, Any]
             left_tuple=base_tuple, right_tuple=nat_tuple)
         add("shared_evidence_conflicting_strong_ids_unrelated", False, shared_ref=True,
             left_tuple=base_tuple, right_tuple=nat_tuple)
+        add("commit_only_unrelated", False, ("commit_sha",), left_tuple=base_tuple,
+            right_tuple=nat_tuple, omit_fields=("pr_id", "build_id", "container_id"))
+        add("pr_only_unrelated", False, ("pr_id",), left_tuple=base_tuple,
+            right_tuple=nat_tuple, omit_fields=("commit_sha", "build_id", "container_id"))
         add("unrelated_near_different_tuple", False, left_tuple=base_tuple, right_tuple=nat_tuple)
         add("unrelated_same_tuple_clock_skew", False, left_tuple=base_tuple, right_tuple=base_tuple, time_delta=300)
     return pairs
@@ -175,9 +235,20 @@ def evaluate(pairs: list[dict[str, Any]], tuple_window_seconds: int = 30) -> dic
     if not pairs:
         raise ValueError("at least one candidate pair is required")
     labels = [bool(p["ground_truth_link"]) for p in pairs]
-    predictions = {name: [predict_pair(p, tuple_window_seconds)[name] for p in pairs]
-                   for name in BASELINES}
+    pair_predictions = [predict_pair(p, tuple_window_seconds) for p in pairs]
+    predictions = {name: [item[name] for item in pair_predictions] for name in BASELINES}
     aggregate = {name: _metrics(labels, predictions[name]) for name in BASELINES}
+    dispositions = [item["triage_disposition"] for item in pair_predictions]
+    disposition_summary = {
+        status: {
+            "pairs": sum(value == status for value in dispositions),
+            "linked_pairs": sum(value == status and labels[i]
+                                for i, value in enumerate(dispositions)),
+            "unrelated_pairs": sum(value == status and not labels[i]
+                                   for i, value in enumerate(dispositions)),
+        }
+        for status in ("VERIFIED_LINK", "NEEDS_HUMAN", "NO_LINK")
+    }
     by_condition: dict[str, Any] = {}
     for condition in sorted({p["condition"] for p in pairs}):
         indices = [i for i, p in enumerate(pairs) if p["condition"] == condition]
@@ -192,6 +263,7 @@ def evaluate(pairs: list[dict[str, Any]], tuple_window_seconds: int = 30) -> dic
             "pair_id": pair["pair_id"], "group_id": pair["group_id"],
             "condition": pair["condition"], "ground_truth_link": labels[i],
             "predictions": {name: predictions[name][i] for name in BASELINES},
+            "triage_disposition": dispositions[i],
             "timestamp_delta_seconds": abs(left["timestamp_epoch_s"] - right["timestamp_epoch_s"]),
             "tuple_equal": _same_tuple(left, right),
             "shared_identity_fields": [field for field in IDENTITY_FIELDS
@@ -208,11 +280,14 @@ def evaluate(pairs: list[dict[str, Any]], tuple_window_seconds: int = 30) -> dic
         "pair_count": len(pairs), "group_count": len({p["group_id"] for p in pairs}),
         "positive_pairs": sum(labels), "negative_pairs": len(labels) - sum(labels),
         "baseline_metrics": aggregate, "condition_metrics": by_condition,
+        "triage_disposition_summary": disposition_summary,
         "pair_results": pair_results,
         "interpretation_limits": [
             "All events, labels, identifiers, tuples and timestamps are generated synthetic fixtures.",
             "Explicit matching mirrors the current host/network rule: any one equal non-empty PR, commit, build or container ID, or exact shared evidence reference.",
             "The build/container comparator is a research-only conservative variant: it rejects conflicting strong IDs and otherwise requires a shared build/container ID or exact shared evidence reference.",
+            "The weak-fallback comparator permits a shared PR/commit only when neither side exposes build/container identity; it is intentionally measured for false-link risk.",
+            "Triage dispositions separate VERIFIED_LINK from NEEDS_HUMAN candidates and NO_LINK; weak IDs, strong-ID conflicts, and close tuple/time hints never create verified edges.",
             "An exact evidence reference is treated as strong only when no build/container contradiction is present; producer authenticity and reference lifecycle remain unverified.",
             "Reused or overly broad identifiers are deliberate negative challenges, not evidence that production identity producers are compromised.",
             "The tuple-time threshold is a configurable synthetic window, not a reproduction of CrossHound's dataset-specific thresholds.",
@@ -234,7 +309,8 @@ def write_report(result: dict[str, Any], pairs: list[dict[str, Any]], output_dir
 
     labels = {
         "explicit_identifier": "Current OR: any explicit ID / exact evidence ref",
-        "build_container_conflict_aware": "Build/container + conflict-aware evidence ref",
+        "build_container_conflict_aware": "Build/container conflict-aware (strict)",
+        "build_container_or_weak_fallback": "Conflict-aware + weak PR/commit fallback",
         "tuple_only": "Exact network 5-tuple only",
         "tuple_time_window": "Exact 5-tuple + configured time window",
         "scenario_only_negative_control": "Scenario-only (negative control)",
@@ -258,7 +334,13 @@ def write_report(result: dict[str, Any], pairs: list[dict[str, Any]], output_dir
         "", "## Interpretation", "",
         "The matrix covers NAT rewriting, clock skew, delayed telemetry, partial/missing lineage, unavailable tuple metadata, endpoint reuse, repeated tuples, reused identifiers, strong-ID conflicts, and evidence-reference conflicts.",
         "The build/container comparator is deliberately conservative: a shared weak PR/commit ID cannot override a conflicting build/container ID; missing strong-ID fields alone are not treated as conflicts.",
-        "Inspect results.json for condition-level metrics, strong-ID conflicts and every pair-level comparator output.",
+        "Inspect results.json for condition-level metrics, strong-ID conflicts, pair predictions and triage dispositions.",
+        "",
+        "| Triage disposition | Candidate pairs | Linked oracle pairs | Unrelated oracle pairs |",
+        "|---|---:|---:|---:|",
+        *[f"| {status} | {metrics['pairs']} | {metrics['linked_pairs']} | {metrics['unrelated_pairs']} |"
+          for status, metrics in result["triage_disposition_summary"].items()],
+        "", "Triage candidates are not graph edges. Weak IDs, conflicts and tuple/time proximity are review context only.",
         "", "All results are synthetic mechanism evidence. The configured time window is not a reproduced CrossHound threshold. No production performance claim follows.", "",
     ])
     (output_dir / "summary.md").write_text("\n".join(lines), encoding="utf-8")
