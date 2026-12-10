@@ -129,7 +129,7 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
     verify_render_demo.main()
 
     raw = output.read_bytes()
-    assert raw.endswith(b"\\n")
+    assert raw.endswith(b"\n")
     assert json.loads(raw)["passed"] is True
     assert calls["timeout"] == 120.0
 
