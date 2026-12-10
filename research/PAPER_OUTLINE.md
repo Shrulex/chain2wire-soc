@@ -11,10 +11,11 @@ Problem; gap; method; data/experimental design; quantitative findings only after
 Software supply-chain and smart-contract risk; why code-only and flow-only alerts are insufficient; problem of causality and false SOC conclusions; central research question and contributions.
 
 ## 3. Background and Related Work
-3.1 Malicious package detection and static/dynamic fusion (PROFMAL, MalPacDetector, DySec).  
-3.2 Encrypted-flow and unknown traffic detection (HyperVision).  
-3.3 Graph-based smart-contract analysis and rule/invariant verification (Liu et al.; later add ContractScanner/VulDet).  
-3.4 Provenance correlation, reproducibility, and evidence-governed decision systems.  
+3.1 Multi-source host/network provenance correlation and attack reconstruction (CrossHound; Deepro; additional SIEM and provenance work).  
+3.2 Malicious package detection and static/dynamic fusion (PROFMAL, DySec; MalPacDetector as a supplementary comparator).  
+3.3 Encrypted-flow and unknown traffic detection (HyperVision).  
+3.4 Graph-based smart-contract analysis and rule/invariant verification (Liu et al.; later add ContractScanner/VulDet).  
+3.5 Explicit-identifier provenance and deterministic verification compared with tuple/time-window correlation and anomaly-based path reconstruction.  
 A formal search protocol and inclusion/exclusion matrix must be recorded before the final literature section.
 
 ## 4. Problem Formulation and Threat Model
