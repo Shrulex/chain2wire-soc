@@ -48,9 +48,9 @@ The initial Blueprint sync has been approved and both services are live:
 
 - API: https://chain2wire-soc-api-y299.onrender.com
 - Dashboard: https://chain2wire-soc-dashboard-y299.onrender.com
-- API service ID: `srv-dcd9udbl550s73cnj040`; live deploy `dep-dcda5hdbedkc73cnnpvg`.
-- Dashboard service ID: `srv-dcd9ut3l550s73cnl4mg`; live deploy `dep-dcda5hdbedkc73cnnq3g`.
-- Deployed commit: `83cdba26b1d252cf9d9917121fff925ac438f98c`; main CI run #156 passed.
+- API service ID: `srv-dcd9udbl550s73cnj040`; live deploy `dep-dcdaftff3r2c7399l9i0`.
+- Dashboard service ID: `srv-dcd9ut3l550s73cnl4mg`; live deploy `dep-dcdaftff3r2c7399l9f0`.
+- Deployed commit: `ecb462acafa66265745c5d4bce71d81b29b36b6d`; main CI run #162 passed.
 - Both services are configured as Free web services in Singapore. The API is read-only and seeds fixed synthetic records at startup.
 
 PR #37 corrected the dashboard's Render build command to include TypeScript and type packages from `devDependencies`. The corrected production build and service startup succeeded. The Blueprint remains `autoSync=false`; review and approve future infrastructure changes manually. The services themselves auto-deploy from `main` after repository checks pass.
@@ -59,12 +59,12 @@ PR #37 corrected the dashboard's Render build command to include TypeScript and 
 
 The public hosted verifier has already passed from a GitHub-hosted runner:
 
-- Workflow: [Render live read-only smoke run #1](https://github.com/Shrulex/chain2wire-soc/actions/runs/48550962384).
+- Workflow: [Render live read-only smoke run #3](https://github.com/Shrulex/chain2wire-soc/actions/runs/48556094927).
 - Result: **11/11 checks passed** against the actual public API and dashboard URLs.
 - Seven GET checks returned HTTP 200: API health, incident list, incident detail, SARIF 2.1.0, dashboard health, dashboard incident list and detail.
 - Four negative POST probes returned HTTP 405: API record ingestion, API correlation, API triage and dashboard triage.
 - The API reported `read_only=true`, `demo_mode=true`, eight seeded scenarios and seven incidents spanning `ESCALATE_BLOCK`, `NEEDS_HUMAN` and `DISMISS_FP`.
-- The exact report is archived at `research/evidence/render-live-verification-2026-12-10.json`, SHA-256 `55296f7485b6dd57e04390c652cd6224e164b6d78bcec2b0bf81c9c6e14484ce`. The original GitHub artifact is ID `16406428437` (ZIP SHA-256 `fbf1fe16b54eba45b8fd4785ac45b53c9f1fb36d6c4aea9a7ea404cb32e11148`).
+- The exact report is archived at `research/evidence/render-live-verification-2026-12-10.json`, SHA-256 `55296f7485b6dd57e04390c652cd6224e164b6d78bcec2b0bf81c9c6e14484ce`. The original GitHub artifact is ID `16409483658` (ZIP SHA-256 `af914cb6da3949508f40ff8cb50ed040b068e47194b6fff848e5c81c092df92a`).
 
 The reusable workflow is `.github/workflows/render-live-smoke.yml`. It can be manually dispatched from the GitHub Actions tab after the workflow is on the default branch; it also runs on pushes to the dedicated `verification/render-live-smoke` branch so it does not gate the main-branch deployment it checks. It performs only the read-only verifier's GETs and negative POST probes; no valid mutation is sent.
 
