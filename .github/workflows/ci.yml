@@ -81,3 +81,45 @@ jobs:
       - name: Build dashboard
         working-directory: dashboard
         run: npm run build
+      - name: Start read-only SOC API for full-stack smoke test
+        env:
+          SOC_READ_ONLY: "true"
+          SOC_DEMO_MODE: "true"
+          SOC_DATABASE_PATH: /tmp/chain2wire-ci-smoke.sqlite3
+        run: |
+          nohup python -m uvicorn services.soc.main:app --host 127.0.0.1 --port 8004 > /tmp/chain2wire-api.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:8004/healthz > /tmp/chain2wire-api-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          python -c "import json; d=json.load(open('/tmp/chain2wire-api-health.json')); assert d['read_only'] is True and d['demo_mode'] is True"
+      - name: Start production dashboard against local SOC API
+        working-directory: dashboard
+        env:
+          SOC_API_BASE_URL: http://127.0.0.1:8004
+        run: |
+          nohup npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/chain2wire-dashboard.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:3000/api/health > /tmp/chain2wire-dashboard-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          python -c "import json; d=json.load(open('/tmp/chain2wire-dashboard-health.json')); assert d['status'] == 'ok'"
+      - name: Verify complete read-only API and dashboard over HTTP
+        run: |
+          python -m eval.verify_render_demo \
+            --api-url http://127.0.0.1:8004 \
+            --dashboard-url http://127.0.0.1:3000 \
+            --timeout 10 \
+            --output artifacts/deployment/local-read-only-smoke.json
+      - name: Upload full-stack smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-stack-read-only-smoke
+          path: artifacts/deployment/
+          if-no-files-found: ignore
+          retention-days: 14
