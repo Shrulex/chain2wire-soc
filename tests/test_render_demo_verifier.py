@@ -98,3 +98,42 @@ def test_hosted_demo_verifier_rejects_credentials_in_base_url():
             "https://user:password@api.example.test",
             "https://dashboard.example.test",
         )
+
+def test_verifier_cli_writes_newline_terminated_json_and_sha256(
+    tmp_path, monkeypatch, capsys
+):
+    from eval import verify_render_demo
+
+    output = tmp_path / "evidence" / "render-check.json"
+    calls = {}
+
+    def fake_verify(api_url, dashboard_url, timeout):
+        calls.update({
+            "api_url": api_url,
+            "dashboard_url": dashboard_url,
+            "timeout": timeout,
+        })
+        return {"passed": True, "check_count": 11}
+
+    monkeypatch.setattr(verify_render_demo, "verify", fake_verify)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "verify_render_demo",
+            "--api-url", "https://api.example.test",
+            "--dashboard-url", "https://dashboard.example.test",
+            "--output", str(output),
+        ],
+    )
+
+    verify_render_demo.main()
+
+    raw = output.read_bytes()
+    assert raw.endswith(b"\n")
+    assert json.loads(raw)["passed"] is True
+    assert calls["timeout"] == 120.0
+
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["passed"] is True
+    assert printed["sha256"] == __import__("hashlib").sha256(raw).hexdigest()
+

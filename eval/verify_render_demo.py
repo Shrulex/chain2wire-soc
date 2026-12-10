@@ -6,8 +6,10 @@ HTTP 405. It never sends a valid write operation or real evidence payload.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
+from pathlib import Path
 import urllib.error
 import urllib.request
 from typing import Any
@@ -30,7 +32,7 @@ def _request(
     *,
     method: str = "GET",
     payload: dict[str, Any] | None = None,
-    timeout: float = 60.0,
+    timeout: float = 120.0,
 ) -> tuple[int, Any]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
@@ -178,14 +180,35 @@ def main() -> None:
     )
     parser.add_argument("--api-url", required=True, help="API base URL, e.g. https://api.onrender.com")
     parser.add_argument("--dashboard-url", required=True, help="Dashboard base URL, e.g. https://demo.onrender.com")
-    parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=120.0,
+        help="Per-request timeout in seconds; use a larger value for free-tier cold starts.",
+    )
+    parser.add_argument(
+        "--output",
+        default="artifacts/deployment/render-demo-verification.json",
+        help="Path for the verification JSON evidence report.",
+    )
     args = parser.parse_args()
     try:
         result = verify(args.api_url, args.dashboard_url, args.timeout)
     except (ValueError, RuntimeError) as exc:
         print(json.dumps({"passed": False, "error": str(exc)}, indent=2))
         raise SystemExit(1) from exc
-    print(json.dumps(result, indent=2))
+    serialized = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(serialized, encoding="utf-8")
+    digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    print(json.dumps({
+        "passed": True,
+        "check_count": result["check_count"],
+        "output": str(output),
+        "sha256": digest,
+        "report": result,
+    }, indent=2))
 
 
 if __name__ == "__main__":
