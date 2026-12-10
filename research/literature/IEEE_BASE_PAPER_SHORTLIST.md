@@ -86,7 +86,7 @@ The correct research position is to use CrossHound to frame multi-source provena
 
 ## Other important candidates (not part of the five primary options)
 
-- **MalPacDetector: An LLM-Based Malicious NPM Package Detector**, IEEE TIFS 2025, DOI [10.1109/TIFS.2025.3580336](https://doi.org/10.1109/TIFS.2025.3580336), IEEE record [11037372](https://ieeexplore.ieee.org/document/11037372/). Useful package detector comparator and dataset de-duplication reference; author version appears under CC BY 4.0, but exact source PDF and licence notice must be preserved if shared.
+- **MalPacDetector: An LLM-Based Malicious NPM Package Detector**, IEEE TIFS 2025, DOI [10.1109/TIFS.2025.3580336](https://doi.org/10.1109/TIFS.2025.3580336), IEEE record [11037372](https://ieeexplore.ieee.org/document/11037372/). Useful LLM-assisted package feature-generation comparator; accessible author-version text carries CC BY 4.0. Its authors disclose that LLM feature generation used all malicious samples before the subsequent train/test split, a potential leakage risk. See [critical review](MALPACDETECTOR_CRITICAL_REVIEW.md).
 - **A Unified Log-Processing Framework for Multi-Source SIEM-Based Intrusion Detection**, IEEE CNS 2026, DOI [10.1109/CNS69863.2026.11720908](https://doi.org/10.1109/CNS69863.2026.11720908). Correlates DNS, web, auth, process and network-flow evidence in a shared temporal interaction representation. Strong additional SOC-related work, but full PDF was not available in this screening.
 - **Deepro: Provenance-based APT Campaigns Detection via GNN**, IEEE TrustCom 2022, DOI [10.1109/TrustCom56396.2022.00106](https://doi.org/10.1109/TrustCom56396.2022.00106). Uses GNNs on provenance graphs to detect process, file and network entities and reconstruct APT campaigns. Adds important provenance graph background.
 
@@ -96,4 +96,4 @@ For the project-wide IEEE paper, use **CrossHound as the main architectural base
 
 A key research comparison is CrossHound's tuple-plus-time-window linkage versus Chain2Wire's stricter explicit-identifier correlation. Test this under clock skew, address/port reuse, NAT, delayed logs, missing IDs and orphan evidence. Do not assume that strict identity linkage is superior: measure false-link precision and evidence-coverage/recall trade-offs.
 
-The related-work search is still a scoping review, not exhaustive. Novelty claims require the additional provenance, causal attack-graph and runtime-verification literature listed in SEARCH_PROTOCOL.md.
+The related-work search is still a scoping review, not exhaustive. Novelty claims require the additional provenance, causal attack-graph and runtime-verification literature listed in SEARCH_PROTOCOL.md. MalPacDetector's author-version threat-to-validity note is tracked separately rather than silently treating its reported benchmark as leakage-free.
