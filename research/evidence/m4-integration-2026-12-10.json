@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-10",
+  "project": "Chain2Wire-SOC",
+  "scope": "fixed synthetic Docker/strace and local Foundry EVM fixtures on ephemeral GitHub-hosted Linux runners",
+  "docker": {
+    "workflow_run": 48554421499,
+    "workflow_run_number": 21,
+    "workflow_url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/48554421499",
+    "tests_passed": 20,
+    "tests_failed": 0,
+    "artifact_id": 16411050040,
+    "artifact_zip_sha256": "587af40519850aa9a4add70db98fdf3a751d27689a711019b1c411e02cb75109",
+    "fixtures": [
+      {
+        "fixture": "BENIGN",
+        "run_key": "e309511af14a3eca",
+        "verdict": "NO_EXPLOIT",
+        "attempted_connections": [],
+        "successful_connections": [],
+        "transferred_bytes": 0
+      },
+      {
+        "fixture": "EXTERNAL_CONNECT_ATTEMPT",
+        "run_key": "93829c955dea1958",
+        "verdict": "NO_EXPLOIT",
+        "attempted_connections": ["203.0.113.8:4444"],
+        "successful_connections": [],
+        "transferred_bytes": 0
+      },
+      {
+        "fixture": "SINKHOLE_CONNECT_ONLY",
+        "run_key": "7c06cf69ee613ece",
+        "verdict": "NO_EXPLOIT",
+        "attempted_connections": ["172.18.0.2:8765"],
+        "successful_connections": ["172.18.0.2:8765"],
+        "transferred_bytes": 0,
+        "sinkhole_accept_recorded": true
+      },
+      {
+        "fixture": "SINKHOLE_UPLOAD",
+        "run_key": "423c22775abcb2fe",
+        "verdict": "PASS_EXPLOIT",
+        "attempted_connections": ["172.18.0.2:8765"],
+        "successful_connections": ["172.18.0.2:8765"],
+        "transferred_bytes": 39,
+        "transfer_sha256": "3c72bbfacb12d2a8c9c68334fd7a037b9ad178ca22b875bfd77c0698c2876da2",
+        "sinkhole_accept_recorded": true
+      },
+      {
+        "fixture": "TIMEOUT",
+        "run_key": "d228ba43a99874a9",
+        "verdict": "TIMEOUT",
+        "attempted_connections": [],
+        "successful_connections": [],
+        "transferred_bytes": 0
+      }
+    ]
+  },
+  "foundry": {
+    "workflow_run": 48554343795,
+    "workflow_run_number": 6,
+    "workflow_url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/48554343795",
+    "tests_passed": 10,
+    "tests_failed": 0,
+    "artifact_id": 16410276125,
+    "artifact_zip_sha256": "72e0d57777eb5fd22959ea4c22e1ef8e4b55d989ed05dc6cfe482a25e4a695ea",
+    "fixtures": [
+      {
+        "fixture": "VULNERABLE_REENTRANCY_VAULT",
+        "run_key": "2578135b576395f2",
+        "verdict": "PASS_EXPLOIT",
+        "invariant_id": "unauthorized_owner_balance",
+        "before_value_wei": "2000000000000000000",
+        "after_value_wei": "1000000000000000000",
+        "execution_ms": 517
+      },
+      {
+        "fixture": "PATCHED_REENTRANCY_VAULT",
+        "run_key": "fd60ab2619a5e3e1",
+        "verdict": "NO_EXPLOIT",
+        "invariant_id": "unauthorized_owner_balance",
+        "before_value_wei": "2000000000000000000",
+        "after_value_wei": "2000000000000000000",
+        "execution_ms": 51
+      }
+    ]
+  },
+  "limitations": [
+    "Only repository-owned fixed synthetic fixtures were executed.",
+    "The results do not establish arbitrary hostile-code isolation or container escape resistance.",
+    "The Foundry results cover one controlled reentrancy fixture, not all smart-contract vulnerability classes.",
+    "No real-world detection accuracy, false-positive rate, or performance improvement is claimed."
+  ]
+}
