@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import subprocess
 from pathlib import Path
@@ -358,10 +359,18 @@ def test_real_docker_sandbox_smoke(tmp_path, fixture, expected):
         assert result.attempted_connections == ["203.0.113.8:4444"]
         assert result.successful_connections == []
         assert result.transferred_bytes == 0
-    elif fixture == PackageFixture.SINKHOLE_CONNECT_ONLY:
-        assert result.successful_connections == ["172.19.0.2:8765"]
-        assert result.transferred_bytes == 0
-    elif fixture == PackageFixture.SINKHOLE_UPLOAD:
-        assert result.transferred_bytes > 0
+    elif fixture in {
+        PackageFixture.SINKHOLE_CONNECT_ONLY,
+        PackageFixture.SINKHOLE_UPLOAD,
+    }:
+        assert len(result.successful_connections) == 1
+        host, port = result.successful_connections[0].rsplit(":", 1)
+        assert ipaddress.ip_address(host).is_private
+        assert port == "8765"
+        assert result.attempted_connections == result.successful_connections
+        if fixture == PackageFixture.SINKHOLE_CONNECT_ONLY:
+            assert result.transferred_bytes == 0
+        else:
+            assert result.transferred_bytes > 0
     elif fixture == PackageFixture.TIMEOUT:
         assert result.timed_out is True
