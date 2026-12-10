@@ -303,32 +303,32 @@ class DockerPackageVerifier:
                     if kill_result.returncode != 0:
                         setup_error = "Docker could not stop the timed-out worker"
 
-                copied = self.runtime.run(
-                    [
-                        "cp",
-                        f"{worker_name}:/tmp/strace.log",
-                        str(trace_path),
-                    ],
-                    timeout_seconds=5,
-                )
-                if copied.returncode == 0 and trace_path.is_file():
-                    trace_available = True
-                    trace_text = trace_path.read_text(
-                        encoding="utf-8", errors="replace"
-                    )
-                else:
-                    detail = (copied.stderr or copied.stdout or "").strip()
-                    setup_error = (
-                        "strace evidence copy failed"
-                        + (f": {detail[-300:]}" if detail else f" (docker cp exit {copied.returncode})")
-                    )
-
                 worker_logs = self.runtime.run(
                     ["logs", worker_name],
                     timeout_seconds=5,
                 )
-                if worker_logs.returncode == 0:
-                    worker_stdout = worker_logs.stdout or worker_stdout
+                if worker_logs.returncode != 0:
+                    setup_error = "could not retrieve worker logs for strace evidence"
+                else:
+                    combined_logs = "\\n".join(
+                        part for part in (worker_logs.stdout, worker_logs.stderr) if part
+                    )
+                    if "CHAIN2WIRE_STRACE_BEGIN" not in combined_logs:
+                        setup_error = "strace startup marker missing from worker logs"
+                    else:
+                        trace_available = True
+                        trace_lines = [
+                            line for line in combined_logs.splitlines()
+                            if "connect(" in line
+                        ]
+                        trace_text = "\\n".join(trace_lines)
+                        if trace_text:
+                            trace_text += "\\n"
+                        trace_path.write_text(trace_text, encoding="utf-8")
+                        worker_stdout = "\\n".join(
+                            line for line in combined_logs.splitlines()
+                            if line != "CHAIN2WIRE_STRACE_BEGIN" and "connect(" not in line
+                        )
                     worker_stderr = worker_logs.stderr or worker_stderr
 
                 if sinkhole_created:
