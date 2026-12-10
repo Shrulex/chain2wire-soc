@@ -6,6 +6,7 @@ commands, image names, mount paths, or user-supplied package archives.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import re
 import subprocess
@@ -105,22 +106,26 @@ def _sinkhole_connections(log_text: str) -> tuple[list[dict[str, Any]], bool]:
             malformed = True
             continue
         if (
-            isinstance(event, dict)
-            and isinstance(event.get("peer_ip"), str)
-            and re.fullmatch(r"[0-9a-fA-F:.]+", event["peer_ip"]) is not None
-            and type(event.get("peer_port")) is int
-            and 1 <= event["peer_port"] <= 65535
+            not isinstance(event, dict)
+            or not isinstance(event.get("peer_ip"), str)
+            or type(event.get("peer_port")) is not int
+            or not 1 <= event["peer_port"] <= 65535
         ):
-            events.append(event)
-        else:
             malformed = True
+            continue
+        try:
+            ipaddress.ip_address(event["peer_ip"])
+        except ValueError:
+            malformed = True
+            continue
+        events.append(event)
     return events, malformed
 
 
 class DockerPackageVerifier:
     """Runs only baked-in fixtures under restrictive Docker runtime flags."""
 
-    harness_version = "docker-package-verifier-0.1.0"
+    harness_version = "docker-package-verifier-0.1.1"
 
     def __init__(
         self,
