@@ -36,7 +36,7 @@ The central comparison must be tested, not presumed. A passing synthetic demo, a
 - Full-text critical read: PROFMAL author-hosted 13-page PDF inspected. CrossHound abstract and released code/docs inspected; its host/network matching, temporal-window rule, STP approximation, dependency stack and lack of visible source licence recorded.
 - PDF mirroring: not done. Only copies with an explicit redistribution licence may be committed. Private repository access does not erase copyright restrictions.
 - Research hypotheses and preregistered experiment plan: drafted.
-- Dataset admission: unchanged; no public dataset is approved for primary training, and no data or model has been acquired/trained.
+- Dataset admission: no external corpus is admitted and no public data has been acquired or trained. The [dataset admission register](DATASET_ADMISSION_REGISTER.md) separates subsystem candidates from the synthetic end-to-end provenance/triage evaluation. DIVE is the lead Solidity candidate but remains blocked pending immutable record/checksum, source-rights, label and leakage-group review; Datadog is a separately gated package candidate; CESNET-QUIC22 remains rights-blocked.
 - Results: no real-world detection-performance result exists yet.
 - Application implementation: unchanged by this branch.
 
