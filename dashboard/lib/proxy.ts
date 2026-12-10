@@ -6,7 +6,10 @@ export async function proxySoc(
   path: string,
   init?: RequestInit
 ): Promise<NextResponse> {
-  const base = process.env.SOC_API_BASE_URL || DEFAULT_SOC_API;
+  const configuredBase = process.env.SOC_API_BASE_URL || DEFAULT_SOC_API;
+  const base = /^https?:\\/\\//i.test(configuredBase)
+    ? configuredBase
+    : `http://${configuredBase}`;
   const headers = new Headers(init?.headers);
   headers.set("accept", "application/json");
   if (init?.body) headers.set("content-type", "application/json");
@@ -20,7 +23,7 @@ export async function proxySoc(
     });
   } catch {
     return NextResponse.json(
-      { detail: "SOC API is unavailable. Start services.soc.main on 127.0.0.1:8004." },
+      { detail: "SOC API is unavailable. Check the configured SOC_API_BASE_URL and backend health." },
       { status: 503 }
     );
   }
