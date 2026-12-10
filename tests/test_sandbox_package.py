@@ -17,6 +17,11 @@ SUCCESSFUL_TRACE = (
     'connect(3, {sa_family=AF_INET, sin_port=htons(8765), '
     'sin_addr=inet_addr("172.19.0.2")}, 16) = 0\n'
 )
+PENDING_SINKHOLE_TRACE = (
+    'connect(3, {sa_family=AF_INET, sin_port=htons(8765), '
+    'sin_addr=inet_addr("172.19.0.2")}, 16) = -1 EINPROGRESS '
+    '(Operation now in progress)\\n'
+)
 DENIED_TRACE = (
     'connect(3, {sa_family=AF_INET, sin_port=htons(4444), '
     'sin_addr=inet_addr("203.0.113.8")}, 16) = -1 ENETUNREACH '
@@ -44,6 +49,7 @@ class FakeDockerRuntime:
         self.sinkhole_digest = sinkhole_digest
         self.sinkhole_bytes = sinkhole_bytes
         self.sinkhole_log_calls = 0
+        self.worker_started = False
         self.calls = []
         self.worker_name = None
         self.sinkhole_name = None
@@ -78,6 +84,7 @@ class FakeDockerRuntime:
             return DockerCommandResult(0, log)
         if args and args[0] == "run" and "--name" in args:
             self.worker_name = args[args.index("--name") + 1]
+            self.worker_started = True
             if self.fixture == PackageFixture.TIMEOUT:
                 raise subprocess.TimeoutExpired("docker run", timeout_seconds)
             return DockerCommandResult(0, "worker completed")
@@ -86,7 +93,7 @@ class FakeDockerRuntime:
         if args and args[0] == "cp":
             trace_path = Path(args[-1])
             trace_path.write_text(
-                SUCCESSFUL_TRACE
+                PENDING_SINKHOLE_TRACE
                 if self.fixture in {
                     PackageFixture.SINKHOLE_CONNECT_ONLY,
                     PackageFixture.SINKHOLE_UPLOAD,
