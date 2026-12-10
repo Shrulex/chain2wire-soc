@@ -12,6 +12,14 @@ MAX_BODY_BYTES = 4096
 class SinkholeHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def setup(self) -> None:
+        super().setup()
+        event = {
+            "peer_ip": self.client_address[0],
+            "peer_port": self.client_address[1],
+        }
+        print("SINKHOLE_CONNECTION " + json.dumps(event, sort_keys=True), flush=True)
+
     def log_message(self, _format: str, *_args: object) -> None:
         return
 
