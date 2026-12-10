@@ -33,7 +33,7 @@ def test_render_blueprint_uses_internal_hostport_for_dashboard_to_soc_api():
     assert api_url["fromService"] == {
         "type": "web",
         "name": "chain2wire-soc-api",
-        "property": "hostport",
+        "envVarKey": "RENDER_EXTERNAL_URL",
     }
     assert dashboard["healthCheckPath"] == "/api/health"
 
