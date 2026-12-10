@@ -54,3 +54,14 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Exact report:** `research/evidence/render-live-verification-2026-12-10-run4.json`, SHA-256 `bc71788dc9a1faee739f895ecfb42e652913065bd4f26852194218a6ad5233fa`.
 - **GitHub artifact:** ID `16414634105`, `render-live-readonly-verification.zip`, 552 bytes; ZIP SHA-256 `2c705122c75248c5366c50265e9e79edbefd27ae8597cfd36761e9317574f5c9`; retention expiry `2027-01-09T14:18:59Z`.
 - **Evidence class:** L (live HTTP route and read-only boundary checks) over S (fixed synthetic demo records). This is not real-world detection-performance evidence, production authentication validation, durable-storage validation, or arbitrary hostile-code isolation evidence.
+
+
+## 2026-12-10 — Public Render read-only verification run #5
+
+- **Workflow:** [Render live read-only smoke #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/48567316812), branch `verification/render-live-smoke`; application code under test was main commit `7d9b0db3e86d29fe9ec591265fac5c44b7e91b85`.
+- **Result:** **16/16 checks passed** against the live public Render API and dashboard.
+- **Twelve GETs** returned HTTP 200: API health, incident list/detail, SARIF, standalone flow-drift telemetry, dashboard health, incident list/detail, dashboard flow-drift proxy, and the three rendered pages (`/provenance`, `/verification`, `/telemetry`). **Four negative POST probes** returned HTTP 405; no valid mutation was sent.
+- Seed summary: eight synthetic scenarios and seven incidents, with dispositions `DISMISS_FP`, `ESCALATE_BLOCK`, and `NEEDS_HUMAN`. The drift-only observation is publicly visible in telemetry and remains outside the incident record sets.
+- **Exact report:** `research/evidence/render-live-verification-2026-12-10-run5.json`, SHA-256 `1f0ad9be729831076ea20938c6b798f68901f9dbf1319dc60542d5b7c9808b23`.
+- **GitHub artifact:** ID `16414174048`, `render-live-readonly-verification-16-checks.zip`, 578 bytes; ZIP SHA-256 `90bc890e3f6f766eca81d7aa9a92bb66c5d88216e2c133d19dbdcf90b56f8bed`; retention expiry `2027-01-09T14:24:20Z`.
+- **Evidence class:** L (live HTTP route/page and read-only boundary checks) over S (fixed synthetic demo records). This is not real-world detection-performance evidence, production authentication validation, persistent-storage validation, or arbitrary hostile-code isolation evidence.
