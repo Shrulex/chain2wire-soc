@@ -88,6 +88,10 @@ These requests must return HTTP 405:
 
 The dashboard's own `POST /api/incidents/{incident_id}/triage` route also returns 405. Verify GET incident detail and SARIF export remain available.
 
+## Dashboard build dependency note
+
+The dashboard's TypeScript compiler and React/Node type packages are declared in `devDependencies`. Render's production build environment may omit those packages during a plain `npm install`, causing Next.js compilation to succeed but TypeScript validation to fail. The Blueprint therefore uses `npm install --include=dev --no-audit --no-fund` before `next build`. This does not add runtime services or paid dependencies; it only ensures build-time packages are installed.
+
 ## Local validation
 
 The repository CI validates the Blueprint's critical shape, the read-only seed tests, the dashboard production build, and a full HTTP smoke test that starts the production FastAPI and Next.js servers together, exercises the dashboard proxy, verifies all seven synthetic incidents and SARIF, and confirms every mutation route returns HTTP 405. The CI smoke test uses loopback services and does not create Render resources. If Render CLI is available, also run:
