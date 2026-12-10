@@ -9,6 +9,7 @@ from services.sandbox.package_verifier import (
     DockerPackageVerifier,
     PackageFixture,
     SandboxLimits,
+    _sinkhole_connections,
 )
 from services.sandbox.runtime import DockerCommandResult, DockerRuntimeError
 from shared.schemas import VerificationVerdict
@@ -150,6 +151,14 @@ def run_fixture(
         fixture=fixture,
     )
     return result, runtime
+
+
+def test_sinkhole_connection_parser_rejects_invalid_peer_metadata():
+    events, malformed = _sinkhole_connections(
+        'SINKHOLE_CONNECTION {"peer_ip":"999.999.999.999","peer_port":0}\\n'
+    )
+    assert events == []
+    assert malformed is True
 
 
 def test_benign_fixture_with_empty_strace_log_is_valid_no_exploit(tmp_path):
