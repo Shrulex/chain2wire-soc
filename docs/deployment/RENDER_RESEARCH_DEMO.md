@@ -57,16 +57,17 @@ PR #37 corrected the dashboard's Render build command to include TypeScript and 
 
 ## Operational verification
 
-The public hosted verifier has already passed from a GitHub-hosted runner:
+The latest public hosted verifier passed from a GitHub-hosted runner after the read-only telemetry feed and analysis pages were deployed:
 
-- Workflow: [Render live read-only smoke run #3](https://github.com/Shrulex/chain2wire-soc/actions/runs/48556094927).
-- Result: **11/11 checks passed** against the actual public API and dashboard URLs.
-- Seven GET checks returned HTTP 200: API health, incident list, incident detail, SARIF 2.1.0, dashboard health, dashboard incident list and detail.
-- Four negative POST probes returned HTTP 405: API record ingestion, API correlation, API triage and dashboard triage.
-- The API reported `read_only=true`, `demo_mode=true`, eight seeded scenarios and seven incidents spanning `ESCALATE_BLOCK`, `NEEDS_HUMAN` and `DISMISS_FP`.
-- The exact report is archived at `research/evidence/render-live-verification-2026-12-10.json`, SHA-256 `55296f7485b6dd57e04390c652cd6224e164b6d78bcec2b0bf81c9c6e14484ce`. The original GitHub artifact is ID `16409483658` (ZIP SHA-256 `af914cb6da3949508f40ff8cb50ed040b068e47194b6fff848e5c81c092df92a`).
+- Latest workflow: [Render live read-only smoke run #4](https://github.com/Shrulex/chain2wire-soc/actions/runs/48566233611).
+- Result: **13/13 checks passed** against the actual public API and dashboard URLs.
+- Nine GET checks returned HTTP 200: API health, incident list, incident detail, SARIF 2.1.0, standalone flow-drift telemetry, dashboard health, dashboard incident list, dashboard incident detail, and the dashboard flow-drift proxy.
+- Four negative POST probes returned HTTP 405: API record ingestion, API correlation, API triage, and dashboard triage.
+- The verifier confirmed eight synthetic scenarios, seven incidents, and the three dispositions `ESCALATE_BLOCK`, `NEEDS_HUMAN`, and `DISMISS_FP`. The drift-only observation is returned by the telemetry feed but does not create an incident.
+- Report JSON SHA-256: `bc71788dc9a1faee739f895ecfb42e652913065bd4f26852194218a6ad5233fa`.
+- GitHub artifact ID: `16414634105`; ZIP SHA-256: `2c705122c75248c5366c50265e9e79edbefd27ae8597cfd36761e9317574f5c9` (552 bytes; retained until 2027-01-09).
 
-The reusable workflow is `.github/workflows/render-live-smoke.yml`. It can be manually dispatched from the GitHub Actions tab after the workflow is on the default branch; it also runs on pushes to the dedicated `verification/render-live-smoke` branch so it does not gate the main-branch deployment it checks. It performs only the read-only verifier's GETs and negative POST probes; no valid mutation is sent.
+The earlier run #3 passed 11/11 checks before the flow-drift telemetry feed was added. The reusable workflow remains `.github/workflows/render-live-smoke.yml` and runs on pushes to `verification/render-live-smoke`. It performs only GETs and negative POST probes; no valid mutation is sent.
 
 Repeat this check after meaningful changes to the API, dashboard proxy, read-only policy or deployment configuration. A passing hosted smoke test proves route behavior for the synthetic demo at that time; it is not evidence of real-world detection performance, authenticated production readiness, persistent storage, or hostile-code isolation.
 

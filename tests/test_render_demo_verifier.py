@@ -64,6 +64,12 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
                 "record_type": "flow_drift_observation",
                 "details": {"interpretation": "distribution change only; not an attack verdict"},
             }])
+        if url.endswith("/provenance"):
+            return _Response("<html><h1>Provenance graph</h1></html>")
+        if url.endswith("/verification"):
+            return _Response("<html><h1>Verification lab</h1></html>")
+        if url.endswith("/telemetry"):
+            return _Response("<html><h1>Model telemetry</h1></html>")
         return _Response({"incident": {"incident_id": "incident-0"}})
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen) as mocked:
@@ -75,14 +81,22 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
 
     assert report["passed"] is True
     assert report["seed"] == {"scenarios": 8, "incidents": 7}
-    assert report["check_count"] == 13
+    assert report["check_count"] == 16
+    assert {
+        check["name"] for check in report["checks"]
+        if check["name"].startswith("dashboard_") and check["name"].endswith("_page")
+    } == {
+        "dashboard_provenance_page",
+        "dashboard_verification_page",
+        "dashboard_telemetry_page",
+    }
     assert report["checks"][-4:] == [
         {"name": "api_record_write_blocked", "method": "POST", "status": 405},
         {"name": "api_correlation_write_blocked", "method": "POST", "status": 405},
         {"name": "api_triage_write_blocked", "method": "POST", "status": 405},
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
-    assert mocked.call_count == 13
+    assert mocked.call_count == 16
 
 
 def test_hosted_demo_verifier_fails_when_api_is_not_read_only():
