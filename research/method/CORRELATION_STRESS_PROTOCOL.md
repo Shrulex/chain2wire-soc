@@ -77,3 +77,24 @@ Report TP, FP, FN, TN, precision, recall, specificity, F1, accuracy, false-link 
 ## Planned follow-up
 
 After CI passes, review condition-level failures and decide whether the current OR-based explicit match policy needs a stronger rule for conflicting or weakly scoped identifiers. Keep the result on the research branch; do not merge it into `main` until the production contract and threat model are reviewed.
+## First execution — seed 42 (2026-12-10)
+
+The first branch-scoped run passed all 13 tests and generated 1,600 pairs across 100 balanced synthetic groups. Full counts, hashes and artifact metadata are stored in [the reproducibility log](../REPRODUCIBILITY_LOG.md) and [machine-readable evidence](../evidence/correlation-stress-2026-12-10-seed42.json).
+
+| Comparator | Precision | Recall | F1 | False-link rate | Missed-link rate |
+|---|---:|---:|---:|---:|---:|
+| Explicit IDs / exact evidence refs | 0.778 | 0.875 | 0.824 | 0.250 | 0.125 |
+| Tuple only | 0.545 | 0.750 | 0.632 | 0.625 | 0.250 |
+| Tuple + 30-second window | 0.667 | 0.500 | 0.571 | 0.250 | 0.500 |
+| Scenario-only negative control | 0.500 | 1.000 | 0.667 | 1.000 | 0.000 |
+| Timestamp-only negative control | 0.545 | 0.750 | 0.632 | 0.625 | 0.250 |
+
+### What the first run shows
+
+- Explicit identifiers were robust to NAT rewrite, clock skew, delayed telemetry and one-sided missing tuple metadata in the constructed cases. Exact evidence-reference matching also recovered a case with no shared identity fields.
+- Explicit matching missed the positive case with no shared identifier or evidence reference. Tuple and tuple-time matching recovered that deliberately observable tuple case; this illustrates the coverage cost when provenance is incomplete.
+- Tuple-only matching falsely linked unrelated repeated tuples, including endpoint reuse outside the configured window. The 30-second time window suppressed those far-apart false links but also missed true clock-skew and delayed-telemetry cases.
+- The current explicit policy's any-one-key OR rule falsely linked both a reused container identifier and a commit shared by different builds. That is the most important design finding: common source commit identity is not, by itself, proof that two runtime observations came from the same build/container execution. A follow-up should compare key hierarchy/strength, uniqueness and conflict-aware matching before any production policy change.
+- Timestamp-only and tuple-only happened to have identical aggregate metrics in this particular balanced matrix; their condition-level false-link and missed-link patterns differ. Inspect the per-condition results rather than interpreting the aggregate tie as equivalence.
+
+These scores are a deterministic synthetic stress characterization. The scenario oracle, conditions, and class balance are designed by the researcher; they are not a random operational sample and do not support confidence intervals, real-world performance claims or a conclusion that the explicit comparator is universally superior.
