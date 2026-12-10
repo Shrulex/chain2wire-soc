@@ -36,6 +36,8 @@ TEST_NAMES = {
     FoundryScenario.PATCHED_VAULT: "testPatchedVaultAttackScenario",
 }
 EXPECTED_INVARIANT_ID = "unauthorized_owner_balance"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+FOUNDRY_PROJECT_DIR = (REPOSITORY_ROOT / "lab" / "solidity" / "sandbox-verifier").resolve()
 
 
 def parse_invariant_output(output: str) -> tuple[str, int, int] | None:
@@ -56,7 +58,6 @@ class FoundryVerifier:
 
     def __init__(
         self,
-        project_dir: str | Path,
         *,
         timeout_seconds: float = 60.0,
         evidence_dir: str | Path = "artifacts/sandbox",
@@ -64,7 +65,9 @@ class FoundryVerifier:
     ) -> None:
         if not 1 <= timeout_seconds <= 180:
             raise ValueError("timeout_seconds must be between 1 and 180")
-        self.project_dir = Path(project_dir).resolve()
+        # Never execute a caller-supplied Foundry project. This verifier is
+        # intentionally pinned to the repository-owned synthetic fixtures.
+        self.project_dir = FOUNDRY_PROJECT_DIR
         self.timeout_seconds = timeout_seconds
         self.evidence_dir = Path(evidence_dir)
         self.runner = runner or subprocess.run

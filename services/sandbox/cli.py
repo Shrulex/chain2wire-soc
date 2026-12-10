@@ -11,9 +11,6 @@ from services.sandbox.package_verifier import DockerPackageVerifier, PackageFixt
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PACKAGE_CONTEXT = REPOSITORY_ROOT / "lab" / "sandbox"
-DEFAULT_FOUNDRY_PROJECT = (
-    REPOSITORY_ROOT / "lab" / "solidity" / "sandbox-verifier"
-)
 
 
 def _print_verdict(verdict) -> None:
@@ -61,10 +58,7 @@ def main() -> None:
         _print_verdict(result)
         return
 
-    verifier = FoundryVerifier(
-        DEFAULT_FOUNDRY_PROJECT,
-        evidence_dir=args.evidence_dir,
-    )
+    verifier = FoundryVerifier(evidence_dir=args.evidence_dir)
     result = verifier.verify(
         event_id=args.event_id,
         scenario_id=args.scenario_id,

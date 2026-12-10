@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from services.sandbox import foundry_verifier as foundry_verifier_module
 from services.sandbox.foundry_verifier import (
     FoundryScenario,
     FoundryVerifier,
@@ -32,9 +33,46 @@ class FakeForgeRunner:
 
 
 @pytest.fixture
-def foundry_project(tmp_path):
+def foundry_project(tmp_path, monkeypatch):
     (tmp_path / "foundry.toml").write_text("[profile.default]\n", encoding="utf-8")
+    # Substitute a temporary fixture in unit tests; production exposes no path override.
+    monkeypatch.setattr(foundry_verifier_module, "FOUNDRY_PROJECT_DIR", tmp_path.resolve())
     return tmp_path
+
+
+
+def test_foundry_verifier_is_pinned_to_repository_owned_fixture():
+    expected = (
+        Path(__file__).resolve().parents[1]
+        / "lab"
+        / "solidity"
+        / "sandbox-verifier"
+    ).resolve()
+    assert foundry_verifier_module.FOUNDRY_PROJECT_DIR == expected
+
+
+def test_foundry_verifier_does_not_accept_a_caller_supplied_project(tmp_path):
+    with pytest.raises(TypeError):
+        FoundryVerifier(tmp_path)
+
+
+def test_missing_pinned_project_returns_harness_error_without_running_forge(
+    tmp_path, monkeypatch
+):
+    missing_project = tmp_path / "not-a-foundry-project"
+    monkeypatch.setattr(
+        foundry_verifier_module, "FOUNDRY_PROJECT_DIR", missing_project
+    )
+    runner = FakeForgeRunner()
+    verifier = FoundryVerifier(runner=runner)
+    result = verifier.verify(
+        event_id="event-missing-project",
+        scenario_id="scenario-missing-project",
+        alert_id="alert-missing-project",
+        scenario=FoundryScenario.VULNERABLE_VAULT,
+    )
+    assert result.verdict == VerificationVerdict.HARNESS_ERROR
+    assert runner.calls == []
 
 
 def test_parse_foundry_invariant_from_single_line_or_multiline_output():
@@ -51,7 +89,7 @@ def test_foundry_verifier_rejects_an_unexpected_invariant_id(foundry_project):
     runner = FakeForgeRunner(
         stdout="CHAIN2WIRE_INVARIANT:unexpected_balance 200 100"
     )
-    result = FoundryVerifier(foundry_project, runner=runner).verify(
+    result = FoundryVerifier(runner=runner).verify(
         event_id="event-unexpected-marker",
         scenario_id="scenario-unexpected-marker",
         alert_id="alert-unexpected-marker",
@@ -74,7 +112,6 @@ def test_vulnerable_vault_balance_drop_becomes_pass_exploit(foundry_project, tmp
         stdout="CHAIN2WIRE_INVARIANT:unauthorized_owner_balance 2000000000000000000 1000000000000000000"
     )
     verifier = FoundryVerifier(
-        foundry_project,
         runner=runner,
         evidence_dir=tmp_path / "evidence",
     )
@@ -99,7 +136,7 @@ def test_patched_vault_preserved_owner_balance_becomes_no_exploit(foundry_projec
     runner = FakeForgeRunner(
         stdout="CHAIN2WIRE_INVARIANT:unauthorized_owner_balance\n2000000000000000000\n2000000000000000000"
     )
-    verifier = FoundryVerifier(foundry_project, runner=runner)
+    verifier = FoundryVerifier(runner=runner)
     result = verifier.verify(
         event_id="event-patched",
         scenario_id="scenario-patched",
@@ -113,7 +150,7 @@ def test_patched_vault_preserved_owner_balance_becomes_no_exploit(foundry_projec
 
 def test_forge_compile_or_test_failure_becomes_harness_error(foundry_project):
     runner = FakeForgeRunner(stderr="solc compile error", returncode=1)
-    result = FoundryVerifier(foundry_project, runner=runner).verify(
+    result = FoundryVerifier(runner=runner).verify(
         event_id="event-compile",
         scenario_id="scenario-compile",
         alert_id="alert-compile",
@@ -126,7 +163,7 @@ def test_forge_compile_or_test_failure_becomes_harness_error(foundry_project):
 
 def test_forge_timeout_becomes_timeout_verdict(foundry_project):
     runner = FakeForgeRunner(timeout=True)
-    result = FoundryVerifier(foundry_project, runner=runner, timeout_seconds=2).verify(
+    result = FoundryVerifier(runner=runner, timeout_seconds=2).verify(
         event_id="event-timeout",
         scenario_id="scenario-timeout",
         alert_id="alert-timeout",
@@ -139,7 +176,7 @@ def test_forge_timeout_becomes_timeout_verdict(foundry_project):
 
 def test_successful_forge_run_without_invariant_becomes_inconclusive(foundry_project):
     runner = FakeForgeRunner(stdout="Suite result: ok. 1 passed; 0 failed")
-    result = FoundryVerifier(foundry_project, runner=runner).verify(
+    result = FoundryVerifier(runner=runner).verify(
         event_id="event-no-marker",
         scenario_id="scenario-no-marker",
         alert_id="alert-no-marker",
@@ -163,14 +200,7 @@ def test_successful_forge_run_without_invariant_becomes_inconclusive(foundry_pro
 def test_real_foundry_vault_verification(scenario, expected, tmp_path):
     import os
 
-    project = (
-        Path(__file__).resolve().parents[1]
-        / "lab"
-        / "solidity"
-        / "sandbox-verifier"
-    )
     verifier = FoundryVerifier(
-        project,
         evidence_dir=os.environ.get("CHAIN2WIRE_EVIDENCE_DIR", str(tmp_path / "evidence")),
     )
     result = verifier.verify(
