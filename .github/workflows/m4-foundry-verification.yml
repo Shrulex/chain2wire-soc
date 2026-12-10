@@ -35,6 +35,11 @@ jobs:
           version: v1.10.1
       - name: Show Foundry version
         run: forge --version
+      - name: Capture verbose traces for both Solidity fixtures
+        continue-on-error: true
+        run: |
+          forge test --match-test testVulnerableVaultAttackScenario -vvvv
+          forge test --match-test testPatchedVaultAttackScenario -vvvv
       - name: Run deterministic local-EVM verifier tests
         env:
           CHAIN2WIRE_FORGE_INTEGRATION: "1"
