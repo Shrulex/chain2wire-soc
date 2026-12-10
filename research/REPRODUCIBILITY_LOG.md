@@ -77,3 +77,29 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Admission result:** no external dataset admitted; no source archive, malware sample, traffic capture or model checkpoint acquired; no external-data training or public benchmark metric produced.
 - **Evidence class:** P (paper/repository-reported metadata) and R (research documentation). This is not D (acquired dataset/hash/split evidence), L (live service evidence), or H (independent label/licence adjudication).
 - **Cost and safety:** no paid compute, API, trial, dataset acquisition or billing change. No archive or malware sample downloaded or executed.
+
+## 2026-12-10 — Synthetic cross-source correlation stress (seed 42)
+
+- **Research branch / tested commit:** `research/ieee-base-paper-and-study-plan`, `87b841cc2a2839325ea923a72af2b92e0bb83e2c`.
+- **Workflow:** [Research Correlation Stress run](https://github.com/Shrulex/chain2wire-soc/actions/runs/48591679618), run ID `48591679618`, completed successfully.
+- **Unit tests:** 13 passed, 0 failed. The default run generated 1,600 oracle-labelled pairs across 100 synthetic groups, balanced as 800 linked and 800 unrelated.
+- **Configuration:** seed 42; tuple-plus-time window 30 seconds. This is an explicit synthetic parameter, not a reproduction of CrossHound's dataset-specific temporal thresholds.
+- **Exact pair set:** `pairs.jsonl`, 1,949,601 bytes, SHA-256 `cc350937f068b42a58a27bd48ead9ab332f1494f64f6282b454a4aa39ae40c48`.
+- **Results file:** `results.json`, 962,293 bytes, SHA-256 `1687159316d52ced7e20a35c640fc9843e122d2b477e932f5943d2822be25faa`.
+- **Summary:** `summary.md`, 1,258 bytes, SHA-256 `369d9fecfea825cba45067dfdea506d1e6bc22f83aa22f4d024cd01d9410fae4`.
+- **GitHub artifact:** ID `16427176399`, `synthetic-correlation-stress-seed42`, 108,642-byte ZIP, SHA-256 `ff2a138d1c2c1620d01a6afb0f3793780453ab9d01caf7c8555d0b1b7ca475ff`, retention until `2027-01-09T16:21:27Z`.
+
+| Comparator | TP | FP | FN | TN | Precision | Recall | F1 | False-link rate | Missed-link rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Explicit IDs / exact evidence refs | 700 | 200 | 100 | 600 | 0.778 | 0.875 | 0.824 | 0.250 | 0.125 |
+| Tuple only | 600 | 500 | 200 | 300 | 0.545 | 0.750 | 0.632 | 0.625 | 0.250 |
+| Tuple + 30-second window | 400 | 200 | 400 | 600 | 0.667 | 0.500 | 0.571 | 0.250 | 0.500 |
+| Scenario-only negative control | 800 | 800 | 0 | 0 | 0.500 | 1.000 | 0.667 | 1.000 | 0.000 |
+| Timestamp-only negative control | 600 | 500 | 200 | 300 | 0.545 | 0.750 | 0.632 | 0.625 | 0.250 |
+
+- **Per-condition findings:** explicit matching retained all 100 NAT-rewritten, clock-skewed, delayed, partial-ID, evidence-reference and tuple-unavailable positive cases, but missed all 100 missing-lineage cases. The tuple-time window missed all clock-skewed and delayed positive cases. Tuple-only created 100 false links for each of the far endpoint-reuse and unrelated repeated-tuple cases.
+- **Current explicit-rule weakness:** because the implemented comparator accepts any one equal non-empty identifier, it created 100 false links in the `reused_container_id_unrelated` condition and 100 in `shared_commit_distinct_build_unrelated`. This is a synthetic threat case, but it exposes a real policy design question: a shared commit can identify common source while not proving that two observations belong to the same build/container execution. Review identifier scope, uniqueness and conflicting-lineage handling before relying on a single-key OR rule.
+- **Important nuance:** timestamp-only and tuple-only have coincidentally identical aggregate metrics in this balanced matrix, but different per-condition errors. The per-condition output is retained for that reason.
+- **Evidence classification:** S + R (synthetic oracle mechanism and repository/CI evidence). Not D (external dataset evidence), H (human-adjudicated labels), real-world detection performance, operational SOC precision, or an analyst study.
+- **Scope/cost:** production correlator and `main` were not changed; no external data or malware was downloaded/executed; no paid compute/API or billing change.
+- **Machine-readable evidence record:** `research/evidence/correlation-stress-2026-12-10-seed42.json`.
