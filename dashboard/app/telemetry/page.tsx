@@ -3,22 +3,29 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Sidebar from "@/components/Sidebar";
-import { detailText, loadEvidenceSnapshot, numberValue, type EvidenceSnapshot } from "@/lib/load-evidence";
+import { detailText, loadEvidenceSnapshot, loadFlowDriftObservations, numberValue, type EvidenceSnapshot } from "@/lib/load-evidence";
 import { dateTime } from "@/lib/format";
 import type { EvidenceRecord } from "@/lib/types";
 
 type LoadState = "loading" | "ready" | "error";
-type TelemetryRow = { record: EvidenceRecord; incidentId: string };
+type TelemetryRow = { record: EvidenceRecord; incidentId?: string };
 
 export default function TelemetryPage() {
   const [snapshot, setSnapshot] = useState<EvidenceSnapshot | null>(null);
+  const [driftRecords, setDriftRecords] = useState<EvidenceRecord[]>([]);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    loadEvidenceSnapshot()
-      .then((result) => { if (active) { setSnapshot(result); setState("ready"); } })
+    Promise.all([loadEvidenceSnapshot(), loadFlowDriftObservations()])
+      .then(([result, drift]) => {
+        if (active) {
+          setSnapshot(result);
+          setDriftRecords(drift);
+          setState("ready");
+        }
+      })
       .catch((cause) => {
         if (active) {
           setError(cause instanceof Error ? cause.message : "Unexpected SOC API error");
@@ -37,12 +44,13 @@ export default function TelemetryPage() {
   }, [snapshot]);
 
   const driftRows = useMemo<TelemetryRow[]>(() => {
-    if (!snapshot) return [];
-    return snapshot.details.flatMap((detail) => detail.records
-      .filter((record) => record.record_type === "flow_drift_observation")
-      .map((record) => ({ record, incidentId: detail.incident.incident_id }))
-    );
-  }, [snapshot]);
+    return driftRecords.map((record) => {
+      const incident = snapshot?.incidents.find((item) =>
+        (item.drift_observation_ids || []).includes(record.record_id)
+      );
+      return { record, incidentId: incident?.incident_id };
+    });
+  }, [driftRecords, snapshot]);
 
   const versions = Array.from(new Set(flowRows.map(({ record }) => detailText(record, "model_version")).filter((value) => value !== "—")));
   const adapted = flowRows.filter(({ record }) => detailText(record, "tta_adapted") === "true").length;
@@ -97,13 +105,13 @@ export default function TelemetryPage() {
             </section>
             <section className="panel incident-panel">
               <div className="panel-header"><div><div className="eyebrow">DRIFT MONITOR</div><h2>Distribution-shift observations <span className="count-chip">{driftRows.length}</span></h2></div></div>
-              {driftRows.length === 0 ? <div className="empty-state compact-empty"><strong>No drift observations are attached to the current incidents.</strong><span>The synthetic KSWIN wiring experiment is recorded separately in CI; its output is not silently represented as live telemetry.</span></div> : (
+              {driftRows.length === 0 ? <div className="empty-state compact-empty"><strong>No drift observations are attached to the current incidents.</strong><span>Drift-only records are listed through a separate bounded GET feed and do not need to belong to an incident.</span></div> : (
                 <div className="incident-table-wrap">
                   <table className="incident-table">
                     <thead><tr><th>SCENARIO</th><th>DETECTOR</th><th>WINDOW</th><th>DRIFT FEATURES</th><th>ALPHA</th><th>DATASET</th><th>INTERPRETATION</th></tr></thead>
                     <tbody>{driftRows.map(({ record, incidentId }) => (
                       <tr key={record.record_id}>
-                        <td><Link className="incident-id" href={"/incidents/" + encodeURIComponent(incidentId)}>{record.scenario_id}</Link></td>
+                        <td>{incidentId ? <Link className="incident-id" href={"/incidents/" + encodeURIComponent(incidentId)}>{record.scenario_id}</Link> : <span className="incident-id">{record.scenario_id}</span>}<small className="table-sub">{dateTime(record.timestamp)}</small></td>
                         <td>{detailText(record, "detector")}</td>
                         <td><span className="number-cell">{detailText(record, "sample_count")}</span><small className="table-sub">{detailText(record, "window_id")}</small></td>
                         <td>{detailText(record, "drift_features")}</td>
