@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="820" viewBox="0 0 1400 820" role="img" aria-labelledby="title desc">
+<title id="title">Chain2Wire-SOC cross-layer architecture</title>
+<desc id="desc">Original architecture diagram showing source provenance, code graphs, build and deterministic verification, encrypted flow context, explicit evidence correlation, deterministic triage, and a read-only dashboard with SARIF output.</desc>
+<defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#526579"/></marker>
+  <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#416b91"/></marker>
+  <style>
+    .heading{font:700 26px Arial,sans-serif;fill:#182b3b}
+    .sub{font:14px Arial,sans-serif;fill:#506273}
+    .box{fill:#f7fafc;stroke:#61798d;stroke-width:2;rx:14}
+    .blue{fill:#edf4fa;stroke:#416b91;stroke-width:2;rx:14}
+    .dark{fill:#eaf0f4;stroke:#2f485d;stroke-width:2.5;rx:14}
+    .optional{fill:#fff;stroke:#8a9aaa;stroke-width:1.8;stroke-dasharray:7 5;rx:12}
+    .title{font:700 17px Arial,sans-serif;fill:#193247}
+    .body{font:13px Arial,sans-serif;fill:#425668}
+    .small{font:12px Arial,sans-serif;fill:#596c7c}
+    .edge{stroke:#526579;stroke-width:2.4;fill:none;marker-end:url(#arrow)}
+    .edgeBlue{stroke:#416b91;stroke-width:2.4;fill:none;marker-end:url(#arrowBlue)}
+    .dash{stroke:#7e8fa0;stroke-width:1.8;fill:none;stroke-dasharray:6 5;marker-end:url(#arrow)}
+  </style>
+</defs>
+<rect width="1400" height="820" fill="#ffffff"/>
+<text x="48" y="52" class="heading">Chain2Wire-SOC: provenance-conditioned cross-layer evidence</text>
+<text x="48" y="80" class="sub">Research architecture • typed evidence • explicit identifiers • deterministic verification • human-review fallback</text>
+
+<!-- Main row -->
+<rect x="45" y="135" width="220" height="150" class="box"/>
+<text x="65" y="168" class="title">1. Source &amp; PR</text>
+<text x="65" y="196" class="body">Repository / pull request</text>
+<text x="65" y="219" class="body">Commit + dependency manifest</text>
+<text x="65" y="248" class="small">pr_id • commit_sha</text>
+
+<rect x="320" y="135" width="240" height="150" class="blue"/>
+<text x="340" y="168" class="title">2. Code analysis</text>
+<text x="340" y="196" class="body">Tree-sitter graph extraction</text>
+<text x="340" y="219" class="body">Hooks / sinks / source slices</text>
+<rect x="340" y="242" width="198" height="28" class="optional"/>
+<text x="352" y="261" class="small">Optional HeteroGNN score</text>
+
+<rect x="615" y="135" width="240" height="150" class="box"/>
+<text x="635" y="168" class="title">3. Build &amp; runtime</text>
+<text x="635" y="196" class="body">Build scenario + container</text>
+<text x="635" y="219" class="body">Synthetic verifier / strace</text>
+<text x="635" y="248" class="small">build_id • container_id</text>
+
+<rect x="910" y="135" width="225" height="150" class="blue"/>
+<text x="930" y="168" class="title">4. Network context</text>
+<text x="930" y="196" class="body">Payload-free flow features</text>
+<text x="930" y="219" class="body">Protocol / temporal signals</text>
+<rect x="930" y="242" width="185" height="28" class="optional"/>
+<text x="942" y="261" class="small">Optional graph / drift</text>
+
+<rect x="1190" y="135" width="165" height="150" class="box"/>
+<text x="1208" y="168" class="title">5. SOC</text>
+<text x="1208" y="196" class="body">Evidence</text>
+<text x="1208" y="218" class="body">correlation</text>
+<text x="1208" y="249" class="small">incident</text>
+
+<!-- arrows main -->
+<path d="M265 210 H320" class="edge"/>
+<path d="M560 210 H615" class="edge"/>
+<path d="M855 210 H910" class="edge"/>
+<path d="M1135 210 H1190" class="edge"/>
+
+<!-- lower pipeline -->
+<rect x="320" y="385" width="270" height="145" class="dark"/>
+<text x="342" y="420" class="title">Explicit provenance graph</text>
+<text x="342" y="449" class="body">PR / commit / build / container</text>
+<text x="342" y="472" class="body">Exact event / alert / evidence refs</text>
+<text x="342" y="505" class="small">No timestamp-only causal edges</text>
+
+<rect x="665" y="385" width="300" height="145" class="blue"/>
+<text x="687" y="420" class="title">Deterministic SOC policy</text>
+<text x="687" y="449" class="body">Investigator → Challenger → Judge</text>
+<text x="687" y="472" class="body">Verifier-linked escalation gates</text>
+<text x="687" y="505" class="small">Timeout / error / conflict → human</text>
+
+<rect x="1040" y="385" width="315" height="145" class="box"/>
+<text x="1062" y="420" class="title">Analyst interface &amp; outputs</text>
+<text x="1062" y="449" class="body">Read-only evidence dashboard</text>
+<text x="1062" y="472" class="body">Incident detail + SARIF 2.1.0</text>
+<text x="1062" y="505" class="small">Hosted demo contains synthetic records</text>
+
+<path d="M1272 285 V340 H455 V385" class="edgeBlue"/>
+<path d="M590 457 H665" class="edgeBlue"/>
+<path d="M965 457 H1040" class="edgeBlue"/>
+
+<!-- evidence connectors -->
+<path d="M440 285 V345 H420 V385" class="dash"/>
+<path d="M735 285 V345 H500 V385" class="dash"/>
+<path d="M1022 285 V345 H540 V385" class="dash"/>
+
+<rect x="45" y="610" width="1310" height="145" fill="#f8fafc" stroke="#a6b4c0" rx="12"/>
+<text x="70" y="648" class="title">Evidence and safety contract</text>
+<text x="70" y="680" class="body">• Alerts are candidates, not verdicts. KSWIN drift is distribution-change context, not maliciousness ground truth.</text>
+<text x="70" y="706" class="body">• Attempted syscall, successful connection, and independently measured sinkhole bytes are separate evidence levels.</text>
+<text x="70" y="732" class="body">• Public demo: synthetic-only, read-only. This architecture diagram is a design view, not a claim of production deployment.</text>
+</svg>
