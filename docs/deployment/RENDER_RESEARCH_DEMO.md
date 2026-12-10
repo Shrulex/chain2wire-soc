@@ -72,10 +72,12 @@ After Render confirms both services are live, run the safe read-only hosted veri
 ```bash
 python -m eval.verify_render_demo \
   --api-url https://<actual-api-host>.onrender.com \
-  --dashboard-url https://<actual-dashboard-host>.onrender.com
+  --dashboard-url https://<actual-dashboard-host>.onrender.com \
+  --timeout 120 \
+  --output artifacts/deployment/render-demo-verification.json
 ```
 
-The verifier uses GET requests plus POST probes that must return HTTP 405; it never submits a valid mutation. It checks API and dashboard health, all seven synthetic incidents, all three demo dispositions, incident detail, SARIF 2.1.0 export, and the four read-only mutation boundaries. Save its JSON output and SHA-256 as live-system evidence in the research evidence ledger.
+The verifier uses GET requests plus POST probes that must return HTTP 405; it never submits a valid mutation. It checks API and dashboard health, all seven synthetic incidents, all three demo dispositions, incident detail, SARIF 2.1.0 export, and the four read-only mutation boundaries. The verifier defaults to a 120-second per-request timeout to accommodate Free-tier spin-up. It writes the JSON report and prints the report's SHA-256. Preserve both the report and digest as live-system evidence in the research evidence ledger.
 
 Expected API health includes `read_only: true`, `demo_mode: true`, and a seed summary with 8 scenarios and 7 incidents. The dashboard should show seven synthetic incidents spanning `ESCALATE_BLOCK`, `NEEDS_HUMAN`, and `DISMISS_FP`.
 
