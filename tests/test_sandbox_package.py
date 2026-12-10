@@ -298,7 +298,17 @@ def test_sandbox_limits_reject_unsafe_values():
     __import__("os").environ.get("CHAIN2WIRE_DOCKER_INTEGRATION") != "1",
     reason="requires an ephemeral Linux runner with Docker; enabled in M4 integration workflow",
 )
-def test_real_docker_sandbox_smoke(tmp_path):
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        (PackageFixture.BENIGN, VerificationVerdict.NO_EXPLOIT),
+        (PackageFixture.EXTERNAL_CONNECT_ATTEMPT, VerificationVerdict.NO_EXPLOIT),
+        (PackageFixture.SINKHOLE_CONNECT_ONLY, VerificationVerdict.NO_EXPLOIT),
+        (PackageFixture.SINKHOLE_UPLOAD, VerificationVerdict.PASS_EXPLOIT),
+        (PackageFixture.TIMEOUT, VerificationVerdict.TIMEOUT),
+    ],
+)
+def test_real_docker_sandbox_smoke(tmp_path, fixture, expected):
     import os
 
     verifier = DockerPackageVerifier(
@@ -306,10 +316,24 @@ def test_real_docker_sandbox_smoke(tmp_path):
         evidence_dir=os.environ.get("CHAIN2WIRE_EVIDENCE_DIR", "artifacts/sandbox"),
     )
     result = verifier.verify(
-        event_id="ci-docker-event",
-        scenario_id="ci-docker-upload",
-        alert_id="ci-docker-alert",
-        fixture=PackageFixture.SINKHOLE_UPLOAD,
+        event_id=f"ci-docker-{fixture.value}",
+        scenario_id=f"ci-docker-{fixture.value}",
+        alert_id=f"ci-docker-{fixture.value}",
+        fixture=fixture,
     )
-    assert result.verdict == VerificationVerdict.PASS_EXPLOIT
-    assert result.transferred_bytes > 0
+    assert result.verdict == expected
+    assert result.evidence_refs
+    if fixture == PackageFixture.BENIGN:
+        assert result.attempted_connections == []
+        assert result.transferred_bytes == 0
+    elif fixture == PackageFixture.EXTERNAL_CONNECT_ATTEMPT:
+        assert result.attempted_connections == ["203.0.113.8:4444"]
+        assert result.successful_connections == []
+        assert result.transferred_bytes == 0
+    elif fixture == PackageFixture.SINKHOLE_CONNECT_ONLY:
+        assert result.successful_connections == ["172.19.0.2:8765"]
+        assert result.transferred_bytes == 0
+    elif fixture == PackageFixture.SINKHOLE_UPLOAD:
+        assert result.transferred_bytes > 0
+    elif fixture == PackageFixture.TIMEOUT:
+        assert result.timed_out is True
