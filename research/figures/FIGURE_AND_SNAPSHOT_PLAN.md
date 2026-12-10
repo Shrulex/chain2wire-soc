@@ -7,10 +7,10 @@ Only original Chain2Wire diagrams, dashboard screenshots, and generated plots sh
 | Figure | Content | Source / capture condition | Current status |
 |---|---|---|---|
 | Fig. 1 | Original end-to-end system architecture: PR/commit -> code graph -> build/container -> encrypted-flow context -> deterministic verifier -> provenance SOC -> dashboard/SARIF. | Redraw from docs/phase0/ARCHITECTURE_AND_API.md; show optional modules with dashed boundaries. | To create after implementation freeze. |
-| Fig. 2 | Provenance graph example with explicit edge keys and an orphan verifier that fails to link. | Use repository-owned synthetic M8 fixture only; anonymized/documentation IDs. | To generate from M8 evidence. |
+| Fig. 2 | Provenance graph example with explicit edge keys and an orphan verifier that fails to link. | Source: provenance_evidence_graph.mmd; use repository-owned synthetic M8 fixtures only. | Editable source created; final visual styling pending. |
 | Fig. 3 | Verification evidence ladder: attempted syscall, successful connection, independently recorded sinkhole bytes/digest, explicit PASS/NO_EXPLOIT/HARNESS_ERROR/TIMEOUT/INCONCLUSIVE. | Use M4 source and synthetic fixture trace; clearly label not a live integration capture until actual workflow succeeds. | Planned. |
 | Fig. 4 | Dashboard overview and incident detail. | Browser screenshot from successfully deployed demo; only synthetic records; include build SHA and date in caption. | Pending live deployment. |
-| Fig. 5 | Dataset governance and split diagram. | Original flow chart of provenance/license/label/hash/lineage gates before train/validation/test. | Planned. |
+| Fig. 5 | Dataset governance and split diagram. | Source: dataset_admission_and_split.mmd; provenance/license/label/hash/lineage gates before train/validation/test. | Editable source created; final visual styling pending. |
 | Fig. 6 | Ablation and error analysis figures. | Raw predictions and metrics from a reviewed benchmark, not hand-entered values. | Not available until data admission and experiments. |
 | Fig. 7 | Drift plots with chronological baseline/shift and per-feature detector signals. | Synthetic runner artifact first, later rights-cleared chronological capture. | Synthetic only for now. |
 
