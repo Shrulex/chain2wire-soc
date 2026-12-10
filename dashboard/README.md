@@ -37,3 +37,10 @@ The dashboard calls same-origin Next.js route handlers. Those handlers proxy to 
 This is an unauthenticated, single-user research interface. Keep both services bound to loopback. Do not publish the dashboard or SOC API to the internet without authentication, authorization, CSRF protection for POST actions, request limits, rate limiting, and a reviewed deployment configuration.
 
 The dashboard contains no hosted LLM integration, external analytics, remote font dependency, or paid service. CI builds it on an ephemeral GitHub-hosted runner.
+
+
+## Hosted research demo
+
+The public Render deployment is intentionally read-only and contains synthetic M8 fixture incidents. The browser calls same-origin Next.js route handlers, which proxy to the SOC API over Render's private network using `SOC_API_BASE_URL`. The backend is seeded at startup with deterministic synthetic data and blocks all write endpoints when `SOC_READ_ONLY=true`.
+
+For deployment, review the root `render.yaml` and [Render demo deployment guide](../docs/deployment/RENDER_RESEARCH_DEMO.md). The hosted SQLite file is ephemeral and the fixtures are re-seeded after a restart. This is not a production incident store.

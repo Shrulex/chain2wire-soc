@@ -1,0 +1,60 @@
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_render_blueprint_contains_only_two_free_services_and_no_paid_stateful_resources():
+    blueprint = yaml.safe_load((ROOT / "render.yaml").read_text(encoding="utf-8"))
+    services = blueprint["services"]
+
+    assert {service["name"] for service in services} == {
+        "chain2wire-soc-api",
+        "chain2wire-soc-dashboard",
+    }
+    assert all(service["type"] == "web" for service in services)
+    assert all(service["plan"] == "free" for service in services)
+    assert all(service["region"] == "singapore" for service in services)
+    assert all(service["autoDeployTrigger"] == "checksPass" for service in services)
+    assert "databases" not in blueprint
+    assert "envVarGroups" not in blueprint
+
+
+def test_render_blueprint_uses_internal_hostport_for_dashboard_to_soc_api():
+    blueprint = yaml.safe_load((ROOT / "render.yaml").read_text(encoding="utf-8"))
+    dashboard = next(
+        item for item in blueprint["services"]
+        if item["name"] == "chain2wire-soc-dashboard"
+    )
+    api_url = next(item for item in dashboard["envVars"] if item["key"] == "SOC_API_BASE_URL")
+
+    assert api_url["fromService"] == {
+        "type": "web",
+        "name": "chain2wire-soc-api",
+        "property": "hostport",
+    }
+    assert dashboard["healthCheckPath"] == "/api/health"
+
+
+def test_render_soc_api_forces_seeded_read_only_mode_and_ephemeral_sqlite():
+    blueprint = yaml.safe_load((ROOT / "render.yaml").read_text(encoding="utf-8"))
+    api = next(
+        item for item in blueprint["services"]
+        if item["name"] == "chain2wire-soc-api"
+    )
+    env = {item["key"]: item.get("value") for item in api["envVars"]}
+
+    assert env["SOC_READ_ONLY"] == "true"
+    assert env["SOC_DEMO_MODE"] == "true"
+    assert env["SOC_DATABASE_PATH"] == "/tmp/chain2wire-soc.sqlite3"
+    assert api["healthCheckPath"] == "/healthz"
+
+
+def test_render_blueprint_does_not_configure_secrets_or_dataset_acquisition():
+    text = (ROOT / "render.yaml").read_text(encoding="utf-8")
+    assert "sync: false" not in text
+    assert "generateValue" not in text
+    assert "DATABASE_URL" not in text
+    assert "ANTHROPIC_API_KEY" not in text

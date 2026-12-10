@@ -34,6 +34,18 @@ The project must remain buildable without purchasing cloud compute or software:
 - The multi-container lab is opt-in. It is not started automatically in CI and must not be installed on the current laptop while storage is constrained.
 - No paid VM, hosted database, managed queue, or paid GPU is a project dependency.
 
+## Public deployment target
+
+The repository now includes a Render Blueprint for a **free, read-only research demo**:
+- FastAPI SOC API seeded at startup with the eight deterministic M8 synthetic scenarios (seven correlated incidents).
+- Next.js dashboard connected over Render's private network.
+- Both services use free plans in Singapore and deploy only after GitHub checks pass.
+- All SOC write endpoints are disabled in hosted demo mode; no re-triage control is exposed in the dashboard.
+- SQLite lives on ephemeral `/tmp` storage and is re-seeded on restart. This is a presentation/demo deployment, not durable production monitoring.
+- No hosted database, message broker, model checkpoint, external LLM/API key, dataset acquisition, or paid resource is provisioned.
+
+Deployment instructions and the expected approval/verification steps are in [docs/deployment/RENDER_RESEARCH_DEMO.md](docs/deployment/RENDER_RESEARCH_DEMO.md). The Blueprint is designed to be reviewed in Render; no infrastructure has been created or charged by committing the file.
+
 ## Current development environment
 
 Researcher-provided system: Windows 11, 16 GB RAM, Intel Core i5-1135G7, Intel Iris Xe integrated graphics, and Docker Desktop not installed. Latest PowerShell reading supplied on 2026-12-09 showed approximately 11.83 GiB free on C:. The 14.97 GB hidden volume labelled Image is GPT type Recovery and is not project storage. Do not assign, format, resize, or use it; do not modify DELLSUPPORT or WINRETOOLS. Dedicated GPU VRAM/CUDA capability is not assumed.

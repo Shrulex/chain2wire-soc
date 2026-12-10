@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: chain2wire-soc-api
+    runtime: python
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    buildCommand: pip install -e ".[service]"
+    startCommand: uvicorn services.soc.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: SOC_READ_ONLY
+        value: "true"
+      - key: SOC_DEMO_MODE
+        value: "true"
+      - key: SOC_DATABASE_PATH
+        value: /tmp/chain2wire-soc.sqlite3
+
+  - type: web
+    name: chain2wire-soc-dashboard
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    buildCommand: cd dashboard && npm install && npm run build
+    startCommand: cd dashboard && npm run start -- --hostname 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SOC_API_BASE_URL
+        fromService:
+          type: web
+          name: chain2wire-soc-api
+          property: hostport
