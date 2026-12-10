@@ -66,7 +66,15 @@ class CorrelationEdge(BaseModel):
     target_record_id: str = Field(min_length=1)
     source_record_type: str = Field(min_length=1)
     target_record_type: str = Field(min_length=1)
+    # Retained for compatibility with clients that consume the original edge contract.
     relation: Literal["explicit_provenance_match"] = "explicit_provenance_match"
+    # More precise semantics; optional for old stored incidents created before this field.
+    relation_type: Literal[
+        "source_lineage",
+        "execution_lineage",
+        "evidence_reference",
+        "verifier_binding",
+    ] | None = None
     matched_keys: list[str] = Field(min_length=1)
     evidence_refs: list[str] = Field(default_factory=list)
 

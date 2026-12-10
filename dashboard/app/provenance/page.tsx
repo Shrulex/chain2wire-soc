@@ -97,7 +97,7 @@ export default function ProvenancePage() {
                       return <tr key={edge.edge_id}>
                         <td><span className="incident-id">{edge.scenario_id}</span></td>
                         <td><strong>{edge.source_record_type}</strong><small className="table-sub">{recordLabel(source)}</small><small className="table-sub">{shortId(edge.source_record_id, 16)}</small></td>
-                        <td><strong>{edge.relation}</strong><small className="table-sub">{edge.matched_keys.join(" · ") || "Explicit reference"}</small></td>
+                        <td><strong>{edge.relation_type ?? edge.relation}</strong><small className="table-sub">{edge.matched_keys.join(" · ") || "Explicit reference"}</small></td>
                         <td><strong>{edge.target_record_type}</strong><small className="table-sub">{recordLabel(target)}</small><small className="table-sub">{shortId(edge.target_record_id, 16)}</small></td>
                         <td><Link className="open-link" href={"/incidents/" + encodeURIComponent(detail.incident.incident_id)}>OPEN ↗</Link></td>
                       </tr>;

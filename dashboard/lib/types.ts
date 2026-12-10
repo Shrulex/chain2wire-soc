@@ -24,6 +24,7 @@ export type CorrelationEdge = {
   source_record_type: string;
   target_record_type: string;
   relation: string;
+  relation_type?: "source_lineage" | "execution_lineage" | "evidence_reference" | "verifier_binding" | null;
   matched_keys: string[];
   evidence_refs: string[];
 };
