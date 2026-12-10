@@ -5,7 +5,7 @@
 The Blueprint provisions exactly two **free** Render Web Services in Singapore:
 
 1. `chain2wire-soc-api` — FastAPI SOC API, seeded at process startup with the eight fixed M8 synthetic scenarios (seven incidents). It exposes GET evidence/detail/SARIF routes only in hosted mode; record ingestion, correlation, and triage POST routes return HTTP 405.
-2. `chain2wire-soc-dashboard` — the Next.js dashboard. It calls the API's Render-generated external HTTPS URL from a server-side Next.js route handler; the browser never receives the backend URL. This is deliberate: Render Free web services can initiate private-network requests but cannot receive them, so the API cannot accept a private-network request from the free dashboard service.
+2. `chain2wire-soc-dashboard` — the Next.js dashboard. It calls the API's Render-generated external HTTPS URL from a server-side Next.js route handler; the browser never receives the backend URL. This is deliberate: Render Free web services can initiate private-network requests but cannot receive them, so the API cannot accept a private-network request from the free dashboard service. See [Render's private-network limits](https://render.com/docs/private-network).
 
 It does **not** provision Postgres, Redis/Key Value, a queue, a worker, a model service, or the Docker/Foundry lab. No LLM, model checkpoint, external API key, dataset download, or paid resource is required.
 
@@ -90,7 +90,7 @@ The dashboard's own `POST /api/incidents/{incident_id}/triage` route also return
 
 ## Local validation
 
-The repository CI validates the Blueprint's critical shape, the read-only seed tests, the dashboard build, and the existing SOC/experiment suite. If Render CLI is available, also run:
+The repository CI validates the Blueprint's critical shape, the read-only seed tests, the dashboard production build, and a full HTTP smoke test that starts the production FastAPI and Next.js servers together, exercises the dashboard proxy, verifies all seven synthetic incidents and SARIF, and confirms every mutation route returns HTTP 405. The CI smoke test uses loopback services and does not create Render resources. If Render CLI is available, also run:
 
 ```bash
 render blueprints validate render.yaml
