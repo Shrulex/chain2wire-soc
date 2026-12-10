@@ -151,6 +151,15 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
         "dashboard_flow_drift_telemetry",
         f"{dashboard}/api/telemetry/flow-drift?limit=50",
     )
+    for name, path, heading in (
+        ("dashboard_provenance_page", "/provenance", "Provenance graph"),
+        ("dashboard_verification_page", "/verification", "Verification lab"),
+        ("dashboard_telemetry_page", "/telemetry", "Model telemetry"),
+    ):
+        page = check(name, f"{dashboard}{path}")
+        if not isinstance(page, str) or heading not in page:
+            raise RuntimeError(f"{name}: expected rendered page heading {heading!r}")
+
     if not isinstance(dashboard_drift, list):
         raise RuntimeError("dashboard_flow_drift_telemetry: expected a JSON list")
 
