@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
 import { useEffect, useMemo, useState } from "react";
 import { dateTime, shortId, verdictClass } from "@/lib/format";
 import type { Incident } from "@/lib/types";
@@ -55,22 +56,7 @@ export default function DashboardPage() {
 
   return (
     <main className="app-shell">
-      <aside className="sidebar">
-        <Link href="/" className="brand">
-          <span className="brand-mark"><i /><i /><i /></span>
-          <span><strong>CHAIN2WIRE</strong><small>SECURITY OPERATIONS</small></span>
-        </Link>
-        <div className="side-label">WORKSPACE</div>
-        <Link href="/" className="nav-item active"><span className="nav-glyph">▦</span> Incident overview</Link>
-        <div className="side-label">ANALYSIS</div>
-        <div className="nav-item muted"><span className="nav-glyph">⌘</span> Provenance graph <em>API</em></div>
-        <div className="nav-item muted"><span className="nav-glyph">◈</span> Verification lab <em>M4</em></div>
-        <div className="nav-item muted"><span className="nav-glyph">≋</span> Model telemetry <em>M3</em></div>
-        <div className="sidebar-footer">
-          <span className={state === "ready" ? "connection-dot" : state === "error" ? "connection-dot disconnected" : "connection-dot checking"} />
-          <span><strong>SYNTHETIC SOC DEMO</strong><small>{state === "ready" ? "Read-only · seeded fixtures" : state === "error" ? "Disconnected · retry required" : "Loading synthetic incidents…"}</small></span>
-        </div>
-      </aside>
+      <Sidebar active="overview" state={state} subtitle={state === "error" ? "Disconnected · retry required" : state === "loading" ? "Loading synthetic incidents…" : "Read-only · seeded fixtures"} />
 
       <section className="main-panel">
         <header className="topbar">
