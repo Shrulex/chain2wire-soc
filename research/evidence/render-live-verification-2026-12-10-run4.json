@@ -1,0 +1,83 @@
+{
+  "api_url": "https://chain2wire-soc-api-y299.onrender.com",
+  "check_count": 13,
+  "checks": [
+    {
+      "method": "GET",
+      "name": "api_health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "api_incidents",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "api_incident_detail",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "api_sarif",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "api_flow_drift_telemetry",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "dashboard_health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "dashboard_incidents",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "dashboard_incident_detail",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "name": "dashboard_flow_drift_telemetry",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "name": "api_record_write_blocked",
+      "status": 405
+    },
+    {
+      "method": "POST",
+      "name": "api_correlation_write_blocked",
+      "status": 405
+    },
+    {
+      "method": "POST",
+      "name": "api_triage_write_blocked",
+      "status": 405
+    },
+    {
+      "method": "POST",
+      "name": "dashboard_triage_write_blocked",
+      "status": 405
+    }
+  ],
+  "dashboard_url": "https://chain2wire-soc-dashboard-y299.onrender.com",
+  "dispositions": [
+    "DISMISS_FP",
+    "ESCALATE_BLOCK",
+    "NEEDS_HUMAN"
+  ],
+  "passed": true,
+  "seed": {
+    "incidents": 7,
+    "scenarios": 8
+  },
+  "verification": "render-read-only-demo"
+}
