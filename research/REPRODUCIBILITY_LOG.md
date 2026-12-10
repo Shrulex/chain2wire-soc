@@ -133,3 +133,32 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Evidence class:** S + R (synthetic oracle mechanism and repository/CI evidence). Not D (external dataset evidence), H (human-adjudicated labels), real-world detection performance, operational SOC precision, a calibrated probability or an analyst study.
 - **Production / cost boundary:** `services/soc/correlator.py`, APIs, dashboard, `main` and Render services were not changed. No external data or malware was downloaded/executed; no paid compute/API, billing change, new service or paid resource was used.
 - **Machine-readable evidence record:** `research/evidence/correlation-build-container-stress-2026-12-10-seed42.json`.
+
+
+## 2026-12-10 — Three-state provenance correlation stress (v0.3.0, seed 42)
+
+- **Branch:** `research/ieee-base-paper-and-study-plan`.
+- **Tested commit:** `b13b63804a2fe6894248c48983261e2259a9cfeb`.
+- **Workflow:** [Research Correlation Stress run #12](https://github.com/Shrulex/chain2wire-soc/actions/runs/48599525566), conclusion success.
+- **Tests:** 19 passed, 0 failed.
+- **Runner:** `correlation-stress-0.3.0`; seed 42; 100 groups; 24 conditions per group; 2,400 pairs; 1,200 oracle-linked and 1,200 unrelated.
+- **Tuple-time window:** 30 seconds, a synthetic comparator parameter, not a CrossHound setting reproduced from the source.
+- **Artifact:** ID `16431365855`, `synthetic-correlation-stress-seed42`, 166,496 bytes, SHA-256 `03afda33b40057b87813cc95c126751ba02364384a77b616d3552ee1dd13d64f`, expires `2027-01-09T16:59:12Z`. [Download from the CI run](https://github.com/Shrulex/chain2wire-soc/actions/runs/48599525566/artifacts/16431365855).
+- **Exact internal outputs:** `pairs.jsonl` 2,742,977 bytes / SHA-256 `f43b46630b7c4839db8e76c833ff19ffe70a96923dc7ee5eb6c153e950d4fa54`; `results.json` 2,087,182 bytes / SHA-256 `6e6da3ad0391e82d9d447f8212334127eeb1ddd5443af282b469ec5c6a53bc76`; `summary.md` 1,981 bytes / SHA-256 `c5fcd32350fd9afba26b78756efa5f564691211b78aaa042d246479f384b8a70`.
+ 
+| Comparator | TP | FP | FN | TN | Precision | Recall | F1 | False-link rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Current explicit OR rule | 1,100 | 600 | 100 | 600 | 0.647 | 0.917 | 0.759 | 0.500 |
+| Strict build/container conflict-aware | 900 | 0 | 300 | 1,200 | 1.000 | 0.750 | 0.857 | 0.000 |
+| Conflict-aware + weak PR/commit fallback | 1,100 | 200 | 100 | 1,000 | 0.846 | 0.917 | 0.880 | 0.167 |
+| Tuple only | 1,000 | 500 | 200 | 700 | 0.667 | 0.833 | 0.741 | 0.417 |
+| Tuple + 30-second window | 800 | 200 | 400 | 1,000 | 0.800 | 0.667 | 0.727 | 0.167 |
+| Scenario-only negative control | 1,200 | 1,200 | 0 | 0 | 0.500 | 1.000 | 0.667 | 1.000 |
+| Timestamp-only negative control | 1,000 | 900 | 200 | 300 | 0.526 | 0.833 | 0.645 | 0.750 |
+
+- **Three-state disposition:** `VERIFIED_LINK` 900 (900 linked / 0 unrelated); `NEEDS_HUMAN` 1,100 (300 linked / 800 unrelated); `NO_LINK` 400 (0 linked / 400 unrelated). Review candidates are not causal graph edges.
+- **Interpretation:** the strict comparator avoids false links in the designed matrix but loses commit-only/PR-only and missing-lineage positives (recall 0.75). Weak fallback restores recall to 0.9167 but produces 200 false links. The triage policy keeps weak-only and ambiguous candidates for review. These are synthetic mechanism metrics only.
+- **Production compatibility nuance:** main currently tests commit-only code-to-flow edges and the production event schema has optional build/container fields. A strict rule should not be substituted for the OR policy without introducing explicit edge semantics for source lineage versus execution lineage and validating authenticated producer guarantees.
+- **Evidence classification:** S + R (synthetic fixture/oracle and repository/CI). Not external-data D, human-adjudicated H, operational SOC precision, real-world detection, statistical significance or an analyst study.
+- **Scope/cost:** no change to `services/soc/correlator.py`, main, live Render services, billing or plans; no external datasets or malware acquired; no paid services or compute.
+- **Machine-readable evidence:** `research/evidence/correlation-triage-stress-2026-12-10-seed42.json`.

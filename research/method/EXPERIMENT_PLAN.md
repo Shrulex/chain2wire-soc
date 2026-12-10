@@ -1,6 +1,6 @@
 # Proposed experiment plan and baseline matrix
 
-**Status:** Stage 1 synthetic correlation stress and the Stage 1B build/container conflict-aware comparison are executable and have successful branch-scoped runs. Stages 2–5 remain protocol drafts. External-data experiments remain blocked until dataset and runtime rights are approved.
+**Status:** Stage 1 correlation stress v0.3.0 (24 conditions, three-state triage) is executable and has a successful branch-scoped run. Stages 2–5 remain protocol drafts. External-data experiments remain blocked until dataset and runtime rights are approved.
 
 ## Experimental stages
 
@@ -12,18 +12,13 @@
 - Test actual live Render health and user-facing interactions after the deployment plan is approved.
 - Keep a separate evidence log for GitHub Actions CI, Docker/Foundry runtime workflows, and hosted application checks; they prove different things.
 
-### Stage 1 — Correlation benchmark (synthetic oracle fixtures)
+### Stage 1 — Provenance correlation and triage benchmark (synthetic oracle fixtures)
 
-Compare the executable protocol in [CORRELATION_STRESS_PROTOCOL.md](CORRELATION_STRESS_PROTOCOL.md):
-1. current explicit identifier/evidence-reference matching (the production host/network comparator's any-one-key OR semantics);
-2. research-only build/container conflict-aware matching, which rejects contradictory strong IDs and otherwise requires a common build/container ID or non-conflicting exact evidence reference;
-3. exact tuple-only host/network matching;
-4. exact tuple plus configurable timestamp window (default 30 seconds; a synthetic parameter, not a reproduction of CrossHound's dataset-specific thresholds);
-5. scenario-only grouping and timestamp-only grouping as negative controls, never permitted as production causal rules.
+The executable protocol is [CORRELATION_STRESS_PROTOCOL.md](CORRELATION_STRESS_PROTOCOL.md). v0.3.0 compares the existing any-ID/evidence-reference OR rule, strict build/container conflict-aware matching, conflict-aware matching with weak PR/commit fallback, tuple-only, tuple-plus-time, and unsafe scenario/time negative controls. It also produces a separate three-state policy: VERIFIED_LINK, NEEDS_HUMAN, and NO_LINK. Review candidates are never converted into causal graph edges by the evaluation harness.
 
-The runner at `eval/run_correlation_stress.py` now generates 20 oracle-labelled conditions per group (ten linked and ten unrelated), including NAT rewrite, clock skew, delayed telemetry, true partial/missing fields, missing lineage, unavailable tuple metadata, build-only/container-only lineage, endpoint reuse, reused identifiers, and conflicting strong IDs/evidence references. The default run generates 2,000 pairs across 100 synthetic groups and stores the exact pair set as JSONL with SHA-256, aggregate metrics, pair predictions and per-condition confusion matrices. The scoped workflow `.github/workflows/research-correlation-stress.yml` validates the runner on this branch.
+The default run generates 2,400 pairs across 100 synthetic groups and 24 conditions (1,200 linked, 1,200 unrelated). Conditions include NAT, clock skew, delayed telemetry, partial and absent fields, build-only/container-only and weak-only lineage, evidence-reference conflicts, ID reuse and tuple reuse. The latest run passed 19 tests. The strict comparator's no-false-link result was accompanied by a 25% missed-link rate; the weak fallback recovered recall but produced false links. The three-state tiered policy left ambiguous cases for review. These numbers are synthetic mechanism evidence only.
 
-The v0.2.0 run passed 17 tests. On this deliberately balanced synthetic matrix, the conflict-aware variant recorded TP=900, FP=0, FN=100, TN=1,000 (precision 1.000, recall 0.900, F1 0.947); all remaining misses were the no-lineage positive condition. The current OR comparator recorded TP=900, FP=400, FN=100, TN=600. These are synthetic mechanism measurements only, not operational performance estimates. A common build/container ID is not automatically trustworthy: production proposal gates include producer authenticity, identifier scope, lifecycle/reuse, build fan-out and conflict semantics. Missing lineage must remain unresolved / human review; do not add scenario/time causal edges to recover recall.
+An important production constraint is preserved: main-branch tests expect commit-only code-to-flow association, and the typed schema supports optional execution identifiers. A strict build/container-only production rule could drop intended source-lineage edges. Before any change, distinguish source-lineage, execution-lineage and verifier-event edges and validate real event producer namespaces, identity lifecycle, and evidence-reference integrity.
 
 ### Stage 2 — SOC policy ablation (synthetic oracle fixtures)
 

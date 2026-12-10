@@ -1,0 +1,161 @@
+{
+  "schema_version": "1.0",
+  "experiment": "synthetic-cross-source-correlation-and-three-state-triage",
+  "protocol_version": "0.3.0",
+  "runner_version": "correlation-stress-0.3.0",
+  "execution_date": "2026-12-10",
+  "branch": "research/ieee-base-paper-and-study-plan",
+  "tested_commit": "b13b63804a2fe6894248c48983261e2259a9cfeb",
+  "workflow": {
+    "id": 48599525566,
+    "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/48599525566",
+    "run_number": 12,
+    "conclusion": "success"
+  },
+  "validation": {
+    "unit_tests_passed": 19,
+    "unit_tests_failed": 0,
+    "groups": 100,
+    "conditions_per_group": 24,
+    "pairs": 2400,
+    "positive_pairs": 1200,
+    "negative_pairs": 1200,
+    "seed": 42,
+    "tuple_time_window_seconds": 30
+  },
+  "artifact": {
+    "id": 16431365855,
+    "name": "synthetic-correlation-stress-seed42",
+    "bytes": 166496,
+    "sha256": "03afda33b40057b87813cc95c126751ba02364384a77b616d3552ee1dd13d64f",
+    "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/48599525566/artifacts/16431365855",
+    "expires_at": "2027-01-09T16:59:12Z"
+  },
+  "files": {
+    "pairs.jsonl": {
+      "bytes": 2742977,
+      "sha256": "f43b46630b7c4839db8e76c833ff19ffe70a96923dc7ee5eb6c153e950d4fa54"
+    },
+    "results.json": {
+      "bytes": 2087182,
+      "sha256": "6e6da3ad0391e82d9d447f8212334127eeb1ddd5443af282b469ec5c6a53bc76"
+    },
+    "summary.md": {
+      "bytes": 1981,
+      "sha256": "c5fcd32350fd9afba26b78756efa5f564691211b78aaa042d246479f384b8a70"
+    }
+  },
+  "metrics": {
+    "explicit_identifier": {
+      "tp": 1100,
+      "fp": 600,
+      "fn": 100,
+      "tn": 600,
+      "precision": 0.6470588235,
+      "recall": 0.9166666667,
+      "f1": 0.7586206897,
+      "false_link_rate": 0.5,
+      "missed_link_rate": 0.0833333333
+    },
+    "build_container_conflict_aware": {
+      "tp": 900,
+      "fp": 0,
+      "fn": 300,
+      "tn": 1200,
+      "precision": 1,
+      "recall": 0.75,
+      "f1": 0.8571428571,
+      "false_link_rate": 0,
+      "missed_link_rate": 0.25
+    },
+    "build_container_or_weak_fallback": {
+      "tp": 1100,
+      "fp": 200,
+      "fn": 100,
+      "tn": 1000,
+      "precision": 0.8461538462,
+      "recall": 0.9166666667,
+      "f1": 0.88,
+      "false_link_rate": 0.1666666667,
+      "missed_link_rate": 0.0833333333
+    },
+    "tuple_only": {
+      "tp": 1000,
+      "fp": 500,
+      "fn": 200,
+      "tn": 700,
+      "precision": 0.6666666667,
+      "recall": 0.8333333333,
+      "f1": 0.7407407407,
+      "false_link_rate": 0.4166666667,
+      "missed_link_rate": 0.1666666667
+    },
+    "tuple_time_window": {
+      "tp": 800,
+      "fp": 200,
+      "fn": 400,
+      "tn": 1000,
+      "precision": 0.8,
+      "recall": 0.6666666667,
+      "f1": 0.7272727273,
+      "false_link_rate": 0.1666666667,
+      "missed_link_rate": 0.3333333333
+    },
+    "scenario_only_negative_control": {
+      "tp": 1200,
+      "fp": 1200,
+      "fn": 0,
+      "tn": 0,
+      "precision": 0.5,
+      "recall": 1,
+      "f1": 0.6666666667,
+      "false_link_rate": 1,
+      "missed_link_rate": 0
+    },
+    "timestamp_only_negative_control": {
+      "tp": 1000,
+      "fp": 900,
+      "fn": 200,
+      "tn": 300,
+      "precision": 0.5263157895,
+      "recall": 0.8333333333,
+      "f1": 0.6451612903,
+      "false_link_rate": 0.75,
+      "missed_link_rate": 0.1666666667
+    }
+  },
+  "triage_disposition": {
+    "VERIFIED_LINK": {
+      "pairs": 900,
+      "oracle_linked": 900,
+      "oracle_unrelated": 0
+    },
+    "NEEDS_HUMAN": {
+      "pairs": 1100,
+      "oracle_linked": 300,
+      "oracle_unrelated": 800
+    },
+    "NO_LINK": {
+      "pairs": 400,
+      "oracle_linked": 0,
+      "oracle_unrelated": 400
+    }
+  },
+  "interpretation": [
+    "All events, identifiers, timestamps, tuples and labels are synthetic.",
+    "The strict comparator achieves zero false links only on this designed matrix, with 0.75 recall.",
+    "Weak PR/commit fallback increases recall to 0.9167 but produces 200 false links on this designed matrix.",
+    "The tiered triage policy sends weak-only and ambiguous matches to human review; review candidates are not graph edges.",
+    "Main currently tests commit-only code-to-flow edges and the production event schema has optional build/container fields. Do not replace the OR rule without a source-vs-execution edge taxonomy and authenticated producer validation.",
+    "No population confidence intervals or significance tests; no real SOC precision, malware detection, analyst benefit or generalization claims."
+  ],
+  "scope": {
+    "production_correlator_changed": false,
+    "main_branch_changed": false,
+    "render_changed": false,
+    "paid_resources_used": false,
+    "billing_changed": false,
+    "external_dataset_downloaded": false,
+    "malware_executed": false
+  }
+}
