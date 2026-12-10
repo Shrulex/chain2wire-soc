@@ -4,19 +4,23 @@ This branch is deliberately separate from the runnable application branch. It co
 
 ## Working base paper
 
-**PROFMAL: Detecting Malicious NPM Packages by the Synergy between Static and Dynamic Analysis** (Yiheng Huang et al., 40th IEEE/ACM International Conference on Automated Software Engineering, 2025; DOI: [10.1109/ASE63991.2025.00042](https://doi.org/10.1109/ASE63991.2025.00042)).
+**CrossHound: Multi-Source Provenance Correlation for Advanced Persistent Threat Detection and Investigation** (Jiaping Gui et al., IEEE Transactions on Information Forensics and Security, 2026; DOI: [10.1109/TIFS.2026.3734719](https://doi.org/10.1109/TIFS.2026.3734719)) is now the **overall architectural base paper**. It studies host/network provenance graphs, cross-source correlation and attack-path reconstruction.
 
-Reason: it is the closest methodological match to Chain2Wire-SOC's supply-chain side. It constructs unified package behavior graphs by combining static analysis with dynamic evidence, then applies graph learning. It is a strong starting point for the package-analysis strand.
+**PROFMAL** (Yiheng Huang et al., IEEE/ACM ASE 2025; DOI: [10.1109/ASE63991.2025.00042](https://doi.org/10.1109/ASE63991.2025.00042)) remains the closest method-specific base for the package/code graph subsystem.
 
-This is a **provisional base paper for method design**, not a claim that Chain2Wire-SOC reproduces PROFMAL or has already surpassed it. Its PDF is author-hosted at [the Fudan research page](https://chenbihuan.github.io/paper/ase25-huang-profmal.pdf). No reuse licence was confirmed in the PDF/source record, so this branch links it instead of re-hosting a copy.
+CrossHound uses IP five-tuples and temporal proximity for host/network linkage. Chain2Wire's charter requires explicit stable identifiers and disallows timestamp-only causal edges. That difference defines a testable comparison, not an assumption of superiority. CrossHound's IEEE record is [here](https://ieeexplore.ieee.org/document/11695229/); the publisher PDF may require IEEE/institutional access. The released code is [01WarpDrive/CROSSHOUND](https://github.com/01WarpDrive/CROSSHOUND); its inspected repository tree had no visible top-level licence, so code, datasets, weights and figures are not copied.
 
-## Five-paper reading set
+PROFMAL's author-hosted PDF remains available at [the Fudan research page](https://chenbihuan.github.io/paper/ase25-huang-profmal.pdf), but no reuse licence was confirmed; link it rather than re-hosting it.
 
-1. **PROFMAL (2025)** — static/dynamic evidence fusion and behavior graphs for malicious npm packages. Primary base paper.
-2. **MalPacDetector (2025)** — LLM-derived features and false-positive/false-negative evaluation for malicious npm packages. Useful comparator; its IEEE page marks a Creative Commons licence.
-3. **DySec (2026)** — eBPF install-time telemetry for PyPI packages, with system-call, network, filesystem, and resource features. Strong runtime-observability reference.
-4. **HyperVision (2024)** — graph-based detection of unknown encrypted malicious traffic using flow-interaction patterns. Main network-layer reference.
-5. **A Smart Contract Vulnerability Detection Mechanism Based on Deep Learning and Expert Rules (2023)** — graph learning plus staged expert-rule/EVM checking. Solidity and deterministic-verification reference.
+## Five primary IEEE options
+
+1. **CrossHound (2026)** — whole-system base for host/network provenance correlation and attack-path reconstruction.
+2. **PROFMAL (2025)** — static/dynamic package behavior graphs and heterogeneous graph learning.
+3. **DySec (2026)** — eBPF package install-time system-call and network telemetry.
+4. **HyperVision (2024)** — graph-based unknown encrypted-traffic detection.
+5. **A Smart Contract Vulnerability Detection Mechanism Based on Deep Learning and Expert Rules (2023)** — contract graph learning plus expert-rule/EVM checking.
+
+MalPacDetector is retained as an additional package detector comparator.
 
 Full citations, fit, limitations, and PDF-access notes are in the literature folder.
 
@@ -28,8 +32,8 @@ The central comparison must be tested, not presumed. A passing synthetic demo, a
 
 ## Work status
 
-- Literature metadata and abstract/method screening: started; five IEEE-published candidates recorded.
-- Full-text critical read: PROFMAL author-hosted 13-page PDF inspected; method, dataset selection, evaluation, ablations, overhead, and stated limitations recorded.
+- Literature metadata and abstract/method screening: initial five-paper IEEE shortlist recorded; CrossHound is the overall architectural base and PROFMAL the package-analysis base.
+- Full-text critical read: PROFMAL author-hosted 13-page PDF inspected. CrossHound abstract and released code/docs inspected; its host/network matching, temporal-window rule, STP approximation, dependency stack and lack of visible source licence recorded.
 - PDF mirroring: not done. Only copies with an explicit redistribution licence may be committed. Private repository access does not erase copyright restrictions.
 - Research hypotheses and preregistered experiment plan: drafted.
 - Dataset admission: unchanged; no public dataset is approved for primary training, and no data or model has been acquired/trained.
