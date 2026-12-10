@@ -36,6 +36,7 @@ def test_render_blueprint_uses_api_external_url_for_free_dashboard_service():
         "envVarKey": "RENDER_EXTERNAL_URL",
     }
     assert dashboard["healthCheckPath"] == "/api/health"
+    assert "npm install --include=dev" in dashboard["buildCommand"]
 
 
 def test_render_soc_api_forces_seeded_read_only_mode_and_ephemeral_sqlite():
