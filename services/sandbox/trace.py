@@ -44,11 +44,15 @@ def parse_connect_trace(trace_text: str) -> list[ConnectObservation]:
         result_match = _RESULT_RE.search(line)
         result = result_match.group("result") if result_match else "unknown"
         address_match = _IPV4_RE.search(line) or _IPV6_RE.search(line)
-        endpoint = "unknown"
-        if address_match:
-            ip = ipaddress.ip_address(address_match.group("ip"))
-            port = int(address_match.group("port"))
-            endpoint = f"[{ip.compressed}]:{port}" if ip.version == 6 else f"{ip.compressed}:{port}"
+        if not address_match:
+            # Ignore AF_UNIX IPC; this verifier measures network endpoints only.
+            continue
+        ip = ipaddress.ip_address(address_match.group("ip"))
+        port = int(address_match.group("port"))
+        endpoint = f"[{ip.compressed}]:{port}" if ip.version == 6 else f"{ip.compressed}:{port}"
+        if endpoint == "127.0.0.11:53":
+            # Docker's embedded DNS resolver is infrastructure, not an app destination.
+            continue
         observations.append(
             ConnectObservation(
                 endpoint=endpoint,
