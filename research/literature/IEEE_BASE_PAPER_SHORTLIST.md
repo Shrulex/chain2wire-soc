@@ -51,7 +51,7 @@ The correct research position is to use CrossHound to frame multi-source provena
 - **Publication date:** 14 January 2026.
 - **DOI:** [10.1109/TIFS.2026.3654388](https://doi.org/10.1109/TIFS.2026.3654388).
 - **IEEE record:** [IEEE Xplore document 11352995](https://ieeexplore.ieee.org/document/11352995/).
-- **PDF:** [arXiv author preprint PDF v1](https://arxiv.org/pdf/2503.00324); [arXiv record](https://arxiv.org/abs/2503.00324). The final IEEE version is listed on IEEE Xplore. The preprint reuse licence was not confirmed.
+- **PDF:** [arXiv author preprint PDF v1](https://arxiv.org/pdf/2503.00324); [arXiv record](https://arxiv.org/abs/2503.00324). The final IEEE version is listed on IEEE Xplore. The arXiv v1 page links its explicit CC BY 4.0 licence; this is an author preprint, not the final IEEE PDF.
 - **Method:** eBPF kernel/user-level probes observe install-time package behaviour. The paper describes 36 runtime features spanning system calls, network traffic, resource usage, directory access and installation patterns.
 - **Reported evidence:** the final IEEE abstract reports a 14,271-package dataset including 7,127 malicious traces, 96% accuracy and less than 0.5s ML inference latency after feature extraction.
 - **Fit:** informs runtime system-call and network instrumentation, especially the project's strace/controlled-sinkhole evidence semantics.
