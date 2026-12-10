@@ -41,6 +41,6 @@ The dashboard contains no hosted LLM integration, external analytics, remote fon
 
 ## Hosted research demo
 
-The public Render deployment is intentionally read-only and contains synthetic M8 fixture incidents. The browser calls same-origin Next.js route handlers, which proxy to the SOC API over Render's private network using `SOC_API_BASE_URL`. The backend is seeded at startup with deterministic synthetic data and blocks all write endpoints when `SOC_READ_ONLY=true`.
+The public Render deployment is intentionally read-only and contains synthetic M8 fixture incidents. The browser calls same-origin Next.js route handlers, which proxy to the SOC API using the API's Render-generated external HTTPS URL via `SOC_API_BASE_URL`. This server-to-server request is necessary because Free web services cannot receive private-network traffic. The backend is seeded at startup with deterministic synthetic data and blocks all write endpoints when `SOC_READ_ONLY=true`.
 
 For deployment, review the root `render.yaml` and [Render demo deployment guide](../docs/deployment/RENDER_RESEARCH_DEMO.md). The hosted SQLite file is ephemeral and the fixtures are re-seeded after a restart. This is not a production incident store.

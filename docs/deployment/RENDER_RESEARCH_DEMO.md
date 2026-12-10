@@ -5,11 +5,13 @@
 The Blueprint provisions exactly two **free** Render Web Services in Singapore:
 
 1. `chain2wire-soc-api` — FastAPI SOC API, seeded at process startup with the eight fixed M8 synthetic scenarios (seven incidents). It exposes GET evidence/detail/SARIF routes only in hosted mode; record ingestion, correlation, and triage POST routes return HTTP 405.
-2. `chain2wire-soc-dashboard` — the Next.js dashboard. It reaches the API over Render's private network using a Blueprint `fromService` host-port reference; the browser never receives the backend address.
+2. `chain2wire-soc-dashboard` — the Next.js dashboard. It calls the API's Render-generated external HTTPS URL from a server-side Next.js route handler; the browser never receives the backend URL. This is deliberate: Render Free web services can initiate private-network requests but cannot receive them, so the API cannot accept a private-network request from the free dashboard service.
 
 It does **not** provision Postgres, Redis/Key Value, a queue, a worker, a model service, or the Docker/Foundry lab. No LLM, model checkpoint, external API key, dataset download, or paid resource is required.
 
 ## Persistence and availability
+
+The two Free web services communicate through the API's generated public HTTPS URL. Only server-side Next.js route handlers use this URL; the browser calls same-origin dashboard endpoints. The API is intentionally public but read-only and serves fixed synthetic data only. Requests from the dashboard consume outbound bandwidth, so keep demo traffic within the workspace's included allowance.
 
 The API uses SQLite at `/tmp/chain2wire-soc.sqlite3`. This is intentionally ephemeral storage: a new instance/redeploy may clear it, after which the same deterministic synthetic fixtures are re-seeded on startup. This is suitable for an academic demonstration, not production incident retention. Do not ingest real alerts, personal data, customer logs, or sensitive source code.
 
@@ -22,6 +24,7 @@ Free web services may spin down when idle, so the first request after inactivity
 - The dashboard contains no triage mutation control. Its triage route also returns 405.
 - SARIF export remains read-only.
 - The service does not accept webhook traffic, packets, files, packages, credentials, or live detections in the hosted demo.
+- The API is reachable over its public HTTPS URL because Free web services cannot receive private-network traffic; all mutation routes remain blocked with HTTP 405.
 - Flow drift observations remain informational context and cannot create an incident or change disposition.
 - No model is trained or loaded, and synthetic M8 scenarios are not detection-performance evidence.
 
@@ -40,7 +43,7 @@ The Blueprint and read-only demo code are already merged into `main`.
    - API health: `https://chain2wire-soc-api.onrender.com/healthz`
    - API incidents: `https://chain2wire-soc-api.onrender.com/api/v1/incidents`
 
-The service URL slugs are illustrative until Render confirms the generated hostnames in the plan; use the actual URLs returned by Render.
+The service URL slugs are illustrative until Render confirms the generated hostnames in the plan; use the actual URLs returned by Render. The Dashboard's SOC_API_BASE_URL is dynamically sourced from the API service's RENDER_EXTERNAL_URL environment variable, avoiding hard-coded hostnames.
 
 ## Operational verification
 
