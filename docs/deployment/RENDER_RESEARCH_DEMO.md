@@ -48,9 +48,9 @@ The initial Blueprint sync has been approved and both services are live:
 
 - API: https://chain2wire-soc-api-y299.onrender.com
 - Dashboard: https://chain2wire-soc-dashboard-y299.onrender.com
-- API service ID: `srv-dcd9udbl550s73cnj040`; live deploy `dep-dcda18i9lscs738584d0`.
-- Dashboard service ID: `srv-dcd9ut3l550s73cnl4mg`; live deploy `dep-dcda18mifb1s73fl94v0`.
-- Deployed commit: `007975b46c478591d6e33b8515231f128243015b`; main CI run #156 passed.
+- API service ID: `srv-dcd9udbl550s73cnj040`; live deploy `dep-dcda5hdbedkc73cnnpvg`.
+- Dashboard service ID: `srv-dcd9ut3l550s73cnl4mg`; live deploy `dep-dcda5hdbedkc73cnnq3g`.
+- Deployed commit: `83cdba26b1d252cf9d9917121fff925ac438f98c`; main CI run #156 passed.
 - Both services are configured as Free web services in Singapore. The API is read-only and seeds fixed synthetic records at startup.
 
 PR #37 corrected the dashboard's Render build command to include TypeScript and type packages from `devDependencies`. The corrected production build and service startup succeeded. The Blueprint remains `autoSync=false`; review and approve future infrastructure changes manually. The services themselves auto-deploy from `main` after repository checks pass.
