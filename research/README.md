@@ -1,6 +1,6 @@
 # Chain2Wire-SOC research workspace
 
-This branch is deliberately separate from the runnable application branch. It contains the paper-planning record, IEEE literature shortlist, critical reading notes, proposed research gap, pre-registration plan, evidence ledger, bibliography, and figure plan. It does not change runtime services, dashboard code, APIs, deployment configuration, or CI.
+This branch is deliberately separate from the runnable application branch. It contains the paper-planning record, IEEE literature shortlist, critical reading notes, proposed research gap, pre-registration plan, evidence ledger, bibliography, and figure plan. It does not change runtime services, dashboard code, APIs, deployment configuration, or main-branch CI; its only workflow is scoped to this research branch.
 
 ## Working base paper
 
@@ -35,7 +35,7 @@ The central comparison must be tested, not presumed. A passing synthetic demo, a
 - Literature metadata and abstract/method screening: initial five-paper IEEE shortlist recorded; CrossHound is the overall architectural base and PROFMAL the package-analysis base.
 - Full-text critical read: PROFMAL author-hosted 13-page PDF inspected. CrossHound abstract and released code/docs inspected; its host/network matching, temporal-window rule, STP approximation, dependency stack and lack of visible source licence recorded.
 - PDF mirroring: not done. Only copies with an explicit redistribution licence may be committed. Private repository access does not erase copyright restrictions.
-- Research hypotheses and preregistered experiment plan: drafted.
+- Research hypotheses and experiment plan: drafted. The executable [synthetic correlation stress protocol](method/CORRELATION_STRESS_PROTOCOL.md) compares the current explicit-ID/evidence-reference rule with tuple-only and tuple-plus-time baselines, plus scenario/time negative controls. It includes 16 oracle-labelled perturbation conditions and a branch-scoped workflow; outputs remain synthetic mechanism evidence.
 - Dataset admission: no external corpus is admitted and no public data has been acquired or trained. The [dataset admission register](DATASET_ADMISSION_REGISTER.md) separates subsystem candidates from the synthetic end-to-end provenance/triage evaluation. DIVE is the lead Solidity candidate but remains blocked pending immutable record/checksum, source-rights, label and leakage-group review; Datadog is a separately gated package candidate; CESNET-QUIC22 remains rights-blocked.
 - Results: no real-world detection-performance result exists yet.
 - Application implementation: unchanged by this branch.
