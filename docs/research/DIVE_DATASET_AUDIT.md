@@ -79,3 +79,12 @@ Until those gates pass, keep `license_verified=false` and `labels_verified=false
 
 1. Alsunaidi, S. J., Aljamaan, H., & Hammoudeh, M. (2026). DIVE: A Multi-Label Smart Contract Vulnerability Dataset. *Scientific Data*, 13, 664. https://doi.org/10.1038/s41597-026-07025-5
 2. DIVE dataset record. Zenodo. https://doi.org/10.5281/zenodo.18519253
+
+## Metadata-only record preflight update — 2026-12-10
+
+- Publisher full text confirms the paper's Data Availability statement: the dataset is distributed under CC BY 4.0. The separate DIVE framework is under CC BY-NC 4.0; do not conflate those two grants.
+- The paper's file inventory includes `DIVE_Raw_Data.zip`, `DIVE_Preprocessed_Data.zip`, `DIVE_Labels.zip`, `Feature list.xlsx`, and `EDA_and_Profiling_Reports.zip`. This is a paper-described inventory, not a captured Zenodo file listing.
+- The publisher article confirms the labels include individual tool predictions and final aggregate labels produced by Power-based voting followed by verification/filtering. Tool-level labels should be retained for sensitivity analysis; the aggregate label is still tool-derived.
+- A secondary bibliographic index currently identifies the Zenodo record as Version 3 with metadata version 2026-07-20. The direct Zenodo record/API was not accessible in this metadata-only pass, so this is a discovery lead only—not an authoritative immutable version pin.
+- No exact Zenodo file names, byte sizes, publisher checksums or record version identifier were confirmed directly. No dataset file was downloaded; no local SHA-256 was created. Keep the acquisition gate closed until the record metadata can be independently captured.
+- Source reviewed: [publisher article](https://www.nature.com/articles/s41597-026-07025-5), [accessible full text](https://pmc.ncbi.nlm.nih.gov/articles/PMC13121623/), [Zenodo DOI](https://doi.org/10.5281/zenodo.18519253), and [secondary version index](https://dblp.org/rec/data/12/AlsunaidiAH26).
