@@ -316,6 +316,12 @@ class DockerPackageVerifier:
                     trace_text = trace_path.read_text(
                         encoding="utf-8", errors="replace"
                     )
+                else:
+                    detail = (copied.stderr or copied.stdout or "").strip()
+                    setup_error = (
+                        "strace evidence copy failed"
+                        + (f": {detail[-300:]}" if detail else f" (docker cp exit {copied.returncode})")
+                    )
 
                 worker_logs = self.runtime.run(
                     ["logs", worker_name],
