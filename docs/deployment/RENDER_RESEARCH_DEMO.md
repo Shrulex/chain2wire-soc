@@ -27,11 +27,13 @@ Free web services may spin down when idle, so the first request after inactivity
 
 ## Deploy after merge
 
-1. Merge this Blueprint and its read-only demo code to `main`.
-2. Open [Render Blueprint creation](https://dashboard.render.com/blueprint/new?repo=https://github.com/Shrulex/chain2wire-soc).
+The Blueprint and read-only demo code are already merged into `main`.
+
+1. **Grant Render GitHub App access to this private repository.** Render's first plan attempt returned HTTP 400 because Render could not access `Shrulex/chain2wire-soc`, even though GitHub Actions can read it. Open [Render's GitHub App installation settings](https://github.com/apps/render/installations/new), choose the GitHub account that owns the repository, and edit the existing Render app installation. Under repository access, grant access to **only** `Shrulex/chain2wire-soc` (do not select all repositories unless you independently prefer that). Save the installation. This is an account permission change; it does not create or deploy infrastructure.
+2. After the permission update, open [Render Blueprint creation](https://dashboard.render.com/blueprint/new?repo=https://github.com/Shrulex/chain2wire-soc), or ask the deployment agent to run the Blueprint plan again.
 3. Confirm the target workspace is **My Workspace** and the Blueprint proposes only the two free web services above, both in Singapore.
 4. Check that there are no databases, disks, secrets, paid plans, or unexpected existing-resource updates.
-5. Approve the initial sync only after reviewing the plan. No manual environment variables should be requested.
+5. Review and approve the initial sync only after the plan has been presented and checked. No manual environment variables should be requested.
 6. Wait for both deploys to become `live`, then test:
    - Dashboard: `https://chain2wire-soc-dashboard.onrender.com`
    - Dashboard health: `https://chain2wire-soc-dashboard.onrender.com/api/health`
