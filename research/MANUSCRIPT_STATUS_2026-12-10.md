@@ -2,13 +2,13 @@
 
 ## Deliverable
 
-A long-form Chain2Wire-SOC manuscript draft has been prepared as a 20-page, single-column Word master document with a corresponding Markdown source. It is intended to be reformatted and selectively compressed for a target IEEE conference, IEEE journal or Elsevier journal template after the venue is selected.
+A long-form Chain2Wire-SOC manuscript draft has been prepared as a 21-page, single-column Word master document with a corresponding Markdown source. It is intended to be reformatted and selectively compressed for a target IEEE conference, IEEE journal or Elsevier journal template after the venue is selected.
 
 ## Literature coverage
 
-The manuscript cites 26 scientific works: 22 IEEE / IEEE-ACM conference or journal publications and four additional scientific publications/preprints. The related-work review matrix maps the works to five themes: provenance/APT correlation; software-package and supply-chain analysis; encrypted traffic and concept drift; smart-contract analysis and dataset validity; and evidence-backed SOC triage.
+The current v0.2 manuscript master cites 29 peer-reviewed scientific works: 25 IEEE / IEEE-ACM publications, two ACM publications and two Elsevier journal articles. The expanded related-work matrix maps these works to five themes: provenance/APT correlation; software-package and supply-chain analysis; encrypted traffic and concept drift; smart-contract analysis and dataset validity; and evidence-backed SOC triage.
 
-The updated bibliographic records include publisher or author/institution metadata for HERCULE [4], ContractScanner [14], the dataset-overlap study [16], RDD [19], meta-learning IDS [22], FIRCE [23], and DeepLocator [24]. ContractScanner appears online on 27 June 2025 but is indexed in volume 13 (2026); the manuscript preserves both dates. Full-text critical reading of all 26 works and backward/forward citation chaining are still required before submission.
+The updated bibliographic records include publisher or author/institution metadata for HERCULE [4], ContractScanner [14], the dataset-overlap study [16], RDD [19], meta-learning IDS [22], FIRCE [23], and DeepLocator [24]. ContractScanner appears online on 27 June 2025 but is indexed in volume 13 (2026); the manuscript preserves both dates. The earlier 26-work focused review matrix remains a separate screening snapshot; the current master uses the expanded 29-entry matrix and matching BibTeX file. Full-text critical reading across all 29 sources and backward/forward citation chaining are still required before submission.
 
 ## Scientific claims and evidence boundary
 
@@ -23,7 +23,7 @@ The updated bibliographic records include publisher or author/institution metada
 
 1. Complete full-text reading and evidence extraction for every cited source; verify venue-specific citation metadata.
 2. Expand the related-work synthesis through backward/forward citation chaining and articulate the research gap against the most comparable works.
-3. Identify a target venue and apply its exact Word/LaTeX template, reference style, page limit and supplementary-material rules. The current 20-page count is not a guarantee that a particular venue will accept 20 pages.
+3. Identify a target venue and apply its exact Word/LaTeX template, reference style, page limit and supplementary-material rules. The current 21-page count is not a guarantee that a particular venue will accept 21 pages.
 4. Acquire only rights-cleared datasets, checksum immutable archives, audit licences and labels, and construct group-disjoint plus chronological splits.
 5. Train/freeze the planned subsystem models where needed and report baselines, ablations, calibration, coverage, exclusions, failed runs and negative outcomes.
 6. Complete the SOC decision ablation and evaluate the three-state policy on independently sourced event traces.
@@ -32,4 +32,4 @@ The updated bibliographic records include publisher or author/institution metada
 
 ## Publication formatting note
 
-A 20-page research master can be compressed into a short conference paper or retained as a longer journal-style paper, but the correct page count depends on the selected venue's current rules. A conference submission may require an 8–12-page target, while a full journal submission may permit a longer manuscript; no specific page limit is assumed here. The abstract, methodology, claims and reference list must be adapted to the final venue rather than simply scaling font or margins.
+A 21-page research master can be compressed into a short conference paper or retained as a longer journal-style paper, but the correct page count depends on the selected venue's current rules. A conference submission may require an 8–12-page target, while a full journal submission may permit a longer manuscript; no specific page limit is assumed here. The abstract, methodology, claims and reference list must be adapted to the final venue rather than simply scaling font or margins.
