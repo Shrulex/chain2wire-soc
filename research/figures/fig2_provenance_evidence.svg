@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="760" viewBox="0 0 1400 760" role="img" aria-labelledby="title desc">
+<title id="title">Explicit provenance evidence graph</title>
+<desc id="desc">Original diagram illustrating matched repository, commit, build, container, code, flow and verifier evidence; orphan verification is not linked and timestamps create no causal edge.</desc>
+<defs>
+ <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#51677b"/></marker>
+ <style>
+  .h{font:700 26px Arial,sans-serif;fill:#192e40}.s{font:14px Arial,sans-serif;fill:#526679}
+  .n{fill:#f6f9fb;stroke:#5d7488;stroke-width:2;rx:14}.alert{fill:#edf4fa;stroke:#416b91;stroke-width:2;rx:14}
+  .bad{fill:#fff8f6;stroke:#b56c5d;stroke-width:2;stroke-dasharray:7 5;rx:14}
+  .t{font:700 17px Arial,sans-serif;fill:#20384c}.b{font:13px Arial,sans-serif;fill:#4c6173}
+  .e{fill:none;stroke:#526b80;stroke-width:2.5;marker-end:url(#a)}
+  .d{fill:none;stroke:#b56c5d;stroke-width:2;stroke-dasharray:8 6;marker-end:url(#a)}
+  .l{font:12px Arial,sans-serif;fill:#536a7c}
+ </style>
+</defs>
+<rect width="1400" height="760" fill="#fff"/>
+<text x="48" y="52" class="h">Explicit provenance graph: what is linked — and what is not</text>
+<text x="48" y="80" class="s">Illustrative graph using synthetic evidence identifiers; temporal proximity does not create causality.</text>
+
+<rect x="60" y="150" width="220" height="100" class="n"/>
+<text x="82" y="187" class="t">Pull request</text>
+<text x="82" y="215" class="b">pr_id = PR-42</text>
+
+<rect x="360" y="150" width="220" height="100" class="n"/>
+<text x="382" y="187" class="t">Commit</text>
+<text x="382" y="215" class="b">commit_sha = abc…123</text>
+
+<rect x="660" y="150" width="220" height="100" class="n"/>
+<text x="682" y="187" class="t">Build scenario</text>
+<text x="682" y="215" class="b">build_id = build-17</text>
+
+<rect x="960" y="150" width="220" height="100" class="n"/>
+<text x="982" y="187" class="t">Container</text>
+<text x="982" y="215" class="b">container_id = ctr-09</text>
+
+<path d="M280 200 H360" class="e"/><text x="294" y="184" class="l">pr_id</text>
+<path d="M580 200 H660" class="e"/><text x="593" y="184" class="l">commit_sha</text>
+<path d="M880 200 H960" class="e"/><text x="893" y="184" class="l">build_id</text>
+
+<rect x="220" y="390" width="250" height="110" class="alert"/>
+<text x="244" y="430" class="t">Code alert</text>
+<text x="244" y="458" class="b">alert_id = code-7</text>
+<text x="244" y="480" class="b">linked to PR + commit</text>
+
+<rect x="590" y="390" width="250" height="110" class="alert"/>
+<text x="614" y="430" class="t">Flow alert</text>
+<text x="614" y="458" class="b">alert_id = flow-19</text>
+<text x="614" y="480" class="b">linked to build + container</text>
+
+<rect x="960" y="390" width="250" height="110" class="alert"/>
+<text x="984" y="430" class="t">Verifier verdict</text>
+<text x="984" y="458" class="b">event_id / alert_id matches</text>
+<text x="984" y="480" class="b">PASS / NO_EXPLOIT / unknown</text>
+
+<path d="M470 445 H590" class="e"/><text x="490" y="427" class="l">shared provenance</text>
+<path d="M840 445 H960" class="e"/><text x="860" y="427" class="l">verifier target ID</text>
+<path d="M465 250 V320 H345 V390" class="e"/>
+<path d="M770 250 V320 H715 V390" class="e"/>
+<path d="M1070 250 V320 H1085 V390" class="e"/>
+
+<rect x="60" y="565" width="320" height="95" class="bad"/>
+<text x="84" y="602" class="t">Orphan verifier result</text>
+<text x="84" y="630" class="b">No matching event_id / alert_id</text>
+<path d="M380 610 H480 V525 H1080 V500" class="d"/>
+<text x="540" y="548" class="l">Rejected as unrelated evidence</text>
+
+<rect x="510" y="565" width="700" height="95" fill="#f7fafc" stroke="#9eacb8" rx="12"/>
+<text x="536" y="602" class="t">Correlation rule</text>
+<text x="536" y="630" class="b">Only explicit identifiers or exact evidence_refs form edges; time proximity alone never links evidence.</text>
+</svg>
