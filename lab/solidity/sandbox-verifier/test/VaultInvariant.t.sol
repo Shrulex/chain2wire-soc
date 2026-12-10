@@ -47,10 +47,6 @@ contract VaultInvariantTest {
         try attacker.attack{value: 1 ether}() {} catch {}
         uint256 ownerBalanceAfterAttack = address(vault).balance;
 
-        console2.log(
-            "CHAIN2WIRE_INVARIANT:unauthorized_owner_balance",
-            ownerBalanceBeforeAttack,
-            ownerBalanceAfterAttack
-        );
+        _logInvariant(ownerBalanceBeforeAttack, ownerBalanceAfterAttack);
     }
 }
