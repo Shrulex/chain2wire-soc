@@ -57,10 +57,13 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
             return _Response(incidents)
         if url.endswith("/sarif"):
             return _Response({"version": "2.1.0", "runs": [{"results": []}]})
-        if url.endswith("/api/v1/telemetry/flow-drift?limit=50"):
-            return _Response([])
-        if url.endswith("/api/telemetry/flow-drift?limit=50"):
-            return _Response([])
+        if url.endswith("/api/v1/telemetry/flow-drift?limit=50") or url.endswith("/api/telemetry/flow-drift?limit=50"):
+            return _Response([{
+                "record_id": "drift-event",
+                "scenario_id": "m8-benign-no-alert",
+                "record_type": "flow_drift_observation",
+                "details": {"interpretation": "distribution change only; not an attack verdict"},
+            }])
         return _Response({"incident": {"incident_id": "incident-0"}})
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen) as mocked:
