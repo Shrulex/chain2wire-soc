@@ -1,0 +1,19 @@
+flowchart TD
+    START["Fixed repository-owned test fixture"]
+    EXEC["Instrumented execution"]
+    ATTEMPT["connect() attempted<br/>strace event"]
+    CONNECT["connect() succeeded<br/>socket return result"]
+    SINK["Controlled sinkhole observed bytes<br/>independent receiver record"]
+    CLASSIFY{"Is evidence complete and consistent?"}
+    EXPLOIT["PASS_EXPLOIT<br/>only when declared invariant is violated"]
+    SAFE["NO_EXPLOIT<br/>only after valid completed negative test"]
+    ERROR["HARNESS_ERROR / TIMEOUT / INCONCLUSIVE<br/>never treated as benign"]
+    POLICY["SOC verifier gate<br/>exact provenance linkage required"]
+
+    START --> EXEC --> ATTEMPT --> CONNECT --> SINK --> CLASSIFY
+    CLASSIFY -->|"exploit and invariant violation"| EXPLOIT
+    CLASSIFY -->|"valid negative control"| SAFE
+    CLASSIFY -->|"missing / contradictory / failed"| ERROR
+    EXPLOIT --> POLICY
+    SAFE --> POLICY
+    ERROR --> POLICY
