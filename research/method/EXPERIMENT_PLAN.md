@@ -1,6 +1,6 @@
 # Proposed experiment plan and baseline matrix
 
-**Status:** protocol draft, not an executed experiment. Use only synthetic fixtures and CI until dataset and runtime rights are approved.
+**Status:** Stage 1 synthetic correlation stress has an executable protocol and a first successful run; Stages 2–5 remain protocol drafts. External-data experiments remain blocked until dataset and runtime rights are approved.
 
 ## Experimental stages
 
