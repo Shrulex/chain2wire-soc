@@ -39,7 +39,7 @@ All records, detector scores, network metadata, and verifier outcomes are synthe
 
 The \`PASS_EXPLOIT\` fixture demonstrates that the SOC policy honors an explicitly linked positive verifier record; it is **not** evidence that an exploit was executed or independently verified. Similarly, \`NO_EXPLOIT\`, timeout, and orphan outcomes are policy fixtures, not M4 runtime test outcomes.
 
-Passing M8 proves the typed API/orchestration, stored-decision, and SARIF integration behaves as expected on these synthetic cases. It does not prove detector accuracy, cross-layer causal truth outside the explicit IDs, sandbox isolation, or production readiness. M4's Docker and Foundry integration workflows remain separate and manual-only. The unauthenticated dashboard and SOC API must remain loopback-only.
+Passing M8 proves the typed API/orchestration, stored-decision, and SARIF integration behaves as expected on these synthetic cases. It does not prove detector accuracy, cross-layer causal truth outside the explicit IDs, sandbox isolation, or production readiness. M4's Docker and Foundry fixed-fixture integration workflows are separate and have passed on ephemeral hosted runners; see [M4 integration results](../sandbox/M4_INTEGRATION_RESULTS.md). The local unauthenticated dashboard and SOC API must remain loopback-only. The hosted Render demo is a separate, deliberately read-only synthetic deployment with mutation routes blocked and ephemeral storage; see [the deployment runbook](../deployment/RENDER_RESEARCH_DEMO.md).
 
 
 ## 6. CI acceptance
