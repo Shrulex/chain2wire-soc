@@ -1,0 +1,26 @@
+flowchart TD
+    A["Candidate corpus / source release"]
+    B["Rights and source provenance audit"]
+    C["Label semantics and annotation audit"]
+    D["SHA-256 inventory and file/version checks"]
+    E["Duplicate and lineage-family grouping"]
+    F["Pre-registered task and split policy"]
+    G["Train groups"]
+    H["Validation groups"]
+    I["Held-out test groups"]
+    X["Quarantine / rejected with reason"]
+
+    A --> B
+    B -->|"rights verified"| C
+    B -->|"unresolved / incompatible"| X
+    C -->|"labels defensible for task"| D
+    C -->|"weak / unknown / ambiguous"| X
+    D --> E
+    E --> F
+    F --> G
+    F --> H
+    F --> I
+
+    G -. "no group overlap" .- H
+    H -. "no group overlap" .- I
+    G -. "no group overlap" .- I
