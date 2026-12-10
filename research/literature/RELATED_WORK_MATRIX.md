@@ -4,7 +4,7 @@
 |---|---|---|---|---|---|---|---|
 | CrossHound (TIFS 2026) | No package source graph | Yes — host provenance | Yes — network provenance | No | Yes — host/network graph correlation | No independent exploit-proof disposition gate | Overall multi-source provenance base |
 | PROFMAL (ASE 2025) | Yes — static behavior graph and HGT | Yes — dynamic package behavior augmentation | No | No | No cross-layer PR/build/container correlation | Dynamic behavior is fused for classification, not Chain2Wire's independent disposition gate | Package-analysis base |
-| MalPacDetector (TIFS 2025) | Package feature extraction; LLM/derived feature detector | Dynamic features | No | No | No | No independent exploit-proof gate | Package baseline and duplication/FPR context |
+| MalPacDetector (TIFS 2025) | Yes — LLM-assisted static code-feature generation and AST mapping | No independent package runtime instrumentation | No | No | No | No independent exploit-proof gate | Package feature-generation comparator; author-disclosed pre-split feature-generation leakage risk |
 | DySec (TIFS 2026) | Package metadata context | Yes — eBPF kernel/user probes and 36 runtime features | Network features, not the same as QUIC flow-interaction graph | No | Not the main contribution | No independent cross-layer verifier gate | Dynamic instrumentation reference |
 | HyperVision (ToN 2024) | No | Flow metadata | Yes — unsupervised flow-interaction graph | No | No software build provenance | No | Encrypted-traffic reference |
 | Liu et al. (IEEE Access 2023) | Contract graph/learning with expert patterns | EVM/runtime checking in staged method | No | Yes | No package/build/network provenance chain | Expert rule/EVM checking; not cross-layer SOC policy | Smart-contract verification reference |
