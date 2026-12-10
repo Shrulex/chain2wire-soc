@@ -26,6 +26,17 @@ def test_read_only_demo_seeds_synthetic_incidents_and_blocks_mutations():
         verdicts = {row["decision"]["final_verdict"] for row in incidents.json()}
         assert verdicts == {"NEEDS_HUMAN", "ESCALATE_BLOCK", "DISMISS_FP"}
 
+        drift_rows = client.get("/api/v1/telemetry/flow-drift?limit=50")
+        assert drift_rows.status_code == 200
+        assert len(drift_rows.json()) == 1
+        drift = drift_rows.json()[0]
+        assert drift["scenario_id"] == "m8-benign-no-alert"
+        assert drift["details"]["interpretation"] == "distribution change only; not an attack verdict"
+        incident_record_ids = {
+            record_id for row in incidents.json() for record_id in row["record_ids"]
+        }
+        assert drift["record_id"] not in incident_record_ids
+
         # All three SOC mutations are disabled in the hosted demo.
         assert client.post(
             "/api/v1/records",
