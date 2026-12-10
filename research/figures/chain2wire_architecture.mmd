@@ -1,0 +1,46 @@
+flowchart LR
+    subgraph PRE["Pre-deployment evidence"]
+        PR["PR / commit / package manifest"]
+        CG["Code graph extraction"]
+        CGN["Optional HeteroGNN score"]
+        PR --> CG --> CGN
+    end
+
+    subgraph BUILD["Build and runtime verification"]
+        B["Build scenario / container identity"]
+        SB["Synthetic verifier contract"]
+        ST["strace / syscall evidence"]
+        SK["Controlled sinkhole evidence"]
+        B --> SB
+        SB --> ST
+        SB --> SK
+    end
+
+    subgraph NET["Encrypted-flow context"]
+        PC["Payload-free flow metadata"]
+        FG["Optional flow interaction graph"]
+        DR["KSWIN distribution drift"]
+        PC --> FG
+        PC --> DR
+    end
+
+    subgraph SOC["Evidence-governed SOC"]
+        PG["Explicit provenance graph"]
+        I["Investigator"]
+        C["Challenger"]
+        J["Deterministic Judge"]
+        H["Human review / disposition"]
+        SARIF["SARIF + read-only dashboard"]
+        PG --> I --> C --> J --> H --> SARIF
+    end
+
+    PR -. "PR / commit identifiers" .-> B
+    B -. "build / container IDs" .-> NET
+    CGN -. "typed code alert" .-> PG
+    FG -. "typed flow alert" .-> PG
+    DR -. "informational observation only" .-> PG
+    ST -. "verifier evidence" .-> PG
+    SK -. "measured transfer evidence" .-> PG
+
+    classDef optional stroke-dasharray: 5 5
+    class CGN,FG,DR optional
