@@ -82,11 +82,11 @@ def test_read_only_flow_drift_feed_exposes_context_without_creating_incident():
         window_id="quic-window-001",
         detector="river_kswin",
         sample_count=120,
-        feature_names=["mean_packet_bytes"],
+        feature_names=["mean_packet_bytes", "p95_iat_ms"],
         drift_features=["mean_packet_bytes"],
-        feature_p_values={"mean_packet_bytes": 0.001},
+        feature_p_values={"mean_packet_bytes": 0.001, "p95_iat_ms": 0.002},
         family_alpha=0.01,
-        per_feature_alpha=0.01,
+        per_feature_alpha=0.005,
         dataset_id="synthetic-drift-test",
     )
     store.add_record(
