@@ -32,6 +32,7 @@ The central comparison must be tested, not presumed. A passing synthetic demo, a
 
 ## Work status
 
+- Literature review: an expanded related-work matrix now records 29 peer-reviewed publications (25 IEEE, two ACM and two Elsevier), with per-item methods, relevance, transfer limitations and screening depth. It is a scoped review, not a PRISMA systematic review. See [the expanded matrix](literature/EXPANDED_RELATED_WORK_MATRIX.md). A 20-page working manuscript master is prepared locally for IEEE/Elsevier adaptation; it is not submission-ready.
 - Literature metadata and abstract/method screening: initial five-paper IEEE shortlist recorded; CrossHound is the overall architectural base and PROFMAL the package-analysis base.
 - Full-text critical read: PROFMAL author-hosted 13-page PDF inspected. CrossHound abstract and released code/docs inspected; its host/network matching, temporal-window rule, STP approximation, dependency stack and lack of visible source licence recorded.
 - PDF mirroring: not done. Only copies with an explicit redistribution licence may be committed. Private repository access does not erase copyright restrictions.

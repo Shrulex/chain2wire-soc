@@ -162,3 +162,12 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Evidence classification:** S + R (synthetic fixture/oracle and repository/CI). Not external-data D, human-adjudicated H, operational SOC precision, real-world detection, statistical significance or an analyst study.
 - **Scope/cost:** no change to `services/soc/correlator.py`, main, live Render services, billing or plans; no external datasets or malware acquired; no paid services or compute.
 - **Machine-readable evidence:** `research/evidence/correlation-triage-stress-2026-12-10-seed42.json`.
+
+
+## 2026-12-10 — Repeat verification of v0.3.0 correlation study
+
+- **Repeat workflow:** [Research Correlation Stress run #15](https://github.com/Shrulex/chain2wire-soc/actions/runs/48615488024), run ID `48615488024`, completed successfully.
+- **Repeated commit:** `90c3f88f6a76b1b8eda9be7838cb8025bffe03e4` on `research/ieee-base-paper-and-study-plan`; this re-executed the same v0.3.0 seed-42 runner and 19-test suite.
+- **Result:** all 19 tests passed and the 2,400-pair experiment completed; the workflow uploaded the same three deterministic result files. The new ZIP has a different archive hash because it is a newly created archive; the pair/result/summary content hashes remain the v0.3.0 values recorded above.
+- **Repeat artifact:** ID `16438500590`, 166,496 bytes, ZIP SHA-256 `5dcab08cd730647ee95606da0560d10b03315d820f85ffc197052b39f2f0d70d`, retention through `2027-01-09T18:22:56Z`.
+- **Interpretation:** this is a repeat execution of the same synthetic mechanism code, not an independent sample, new seed, external dataset test or statistical replication. It improves execution reproducibility evidence only.
