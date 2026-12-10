@@ -1,0 +1,28 @@
+flowchart LR
+    PR["Pull request event"]
+    COM["Commit SHA"]
+    BUILD["Build scenario"]
+    CONT["Container identity"]
+    CODE["Code alert"]
+    FLOW["Encrypted-flow alert"]
+    VER["Sandbox verifier verdict"]
+    ORPH["Orphan verifier verdict"]
+    INC["Correlated incident"]
+
+    PR -->|"explicit pr_id"| CODE
+    COM -->|"exact commit_sha"| CODE
+    COM -->|"exact commit_sha"| BUILD
+    BUILD -->|"exact build_id"| CONT
+    CONT -->|"exact container_id"| FLOW
+    FLOW -->|"alert_id / event_id"| VER
+    CODE -->|"shared explicit provenance"| INC
+    FLOW -->|"shared explicit provenance"| INC
+    VER -->|"linked verifier evidence"| INC
+
+    ORPH -. "no matching event_id / alert_id" .-> INC
+
+    NOTE["No edge is created by timestamp proximity alone."]
+    INC --- NOTE
+
+    classDef rejected stroke-dasharray: 4 4
+    class ORPH rejected
