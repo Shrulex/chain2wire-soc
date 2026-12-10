@@ -68,14 +68,14 @@ export default function DashboardPage() {
         <div className="nav-item muted"><span className="nav-glyph">≋</span> Model telemetry <em>M3</em></div>
         <div className="sidebar-footer">
           <span className={state === "ready" ? "connection-dot" : state === "error" ? "connection-dot disconnected" : "connection-dot checking"} />
-          <span><strong>LOCAL SOC API</strong><small>{state === "ready" ? "Connected · SQLite" : state === "error" ? "Disconnected · retry required" : "Checking connection…"}</small></span>
+          <span><strong>SYNTHETIC SOC DEMO</strong><small>{state === "ready" ? "Read-only · seeded fixtures" : state === "error" ? "Disconnected · retry required" : "Loading synthetic incidents…"}</small></span>
         </div>
       </aside>
 
       <section className="main-panel">
         <header className="topbar">
           <div className="breadcrumb">WORKSPACE <span>/</span> INCIDENT OVERVIEW</div>
-          <div className="topbar-right"><span className={state === "ready" ? "live-indicator" : state === "error" ? "error-indicator" : "waiting-indicator"} /> {state === "ready" ? "API CONNECTED" : state === "error" ? "API UNAVAILABLE" : "CHECKING API"} <button className="icon-button" onClick={() => void loadIncidents()} aria-label="Refresh incidents">↻</button></div>
+          <div className="topbar-right"><span className={state === "ready" ? "live-indicator" : state === "error" ? "error-indicator" : "waiting-indicator"} /> {state === "ready" ? "DEMO DATA READY" : state === "error" ? "DEMO DATA UNAVAILABLE" : "CHECKING API"} <button className="icon-button" onClick={() => void loadIncidents()} aria-label="Refresh incidents">↻</button></div>
         </header>
 
         <div className="page-content">
@@ -111,7 +111,7 @@ export default function DashboardPage() {
             </div>
             {state === "loading" && <div className="empty-state"><span className="spinner" />Loading incident evidence…</div>}
             {state === "error" && <div className="empty-state error-state"><strong>Could not reach the SOC API</strong><span>{error}</span><button className="secondary-button" onClick={() => void loadIncidents()}>Retry connection</button></div>}
-            {state === "ready" && visible.length === 0 && <div className="empty-state"><div className="empty-icon">⌁</div><strong>No matching incidents</strong><span>Ingest and correlate evidence through the SOC API to populate this view.</span></div>}
+            {state === "ready" && visible.length === 0 && <div className="empty-state"><div className="empty-icon">⌁</div><strong>No matching incidents</strong><span>The hosted dashboard is preloaded with synthetic research scenarios. No real traffic or production alerts are present.</span></div>}
             {state === "ready" && visible.length > 0 && (
               <div className="incident-table-wrap">
                 <table className="incident-table">
@@ -138,7 +138,7 @@ export default function DashboardPage() {
             <section className="panel mini-panel"><div className="eyebrow">PIPELINE STATUS</div><h3>Evidence layers</h3><div className="layer-row"><span className="layer-dot code" /> Code graph <span className="layer-detail">M2 · optional checkpoint</span></div><div className="layer-row"><span className="layer-dot flow" /> Encrypted flow <span className="layer-detail">M3 · optional checkpoint</span></div><div className="layer-row"><span className="layer-dot sandbox" /> Deterministic verifier <span className="layer-detail">M4 · synthetic fixtures</span></div><div className="layer-row"><span className="layer-dot soc" /> Dialectical SOC <span className="layer-detail">M5 · active</span></div></section>
             <section className="panel mini-panel"><div className="eyebrow">DECISION POLICY</div><h3>Automatic disposition gates</h3><p className="policy-line"><b className="policy-danger">ESCALATE</b> Explicit code↔flow provenance plus linked positive verification.</p><p className="policy-line"><b className="policy-safe">DISMISS</b> Linked NO_EXPLOIT plus low detector scores and no unresolved challenge.</p><p className="policy-line"><b className="policy-review">HUMAN</b> Missing, orphaned, failed or contradictory evidence.</p></section>
           </div>
-          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>LOCAL / LOOPBACK ONLY · NO HOSTED LLM DEPENDENCY</span></footer>
+          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>PUBLIC READ-ONLY DEMO · SYNTHETIC EVIDENCE ONLY</span></footer>
         </div>
       </section>
     </main>
