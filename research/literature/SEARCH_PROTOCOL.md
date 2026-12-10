@@ -23,6 +23,9 @@ Search each concept separately and then combine terms. Record exact query, provi
 - ("encrypted traffic" OR QUIC OR TLS) AND ("flow interaction graph" OR graph neural network) AND detection
 - ("smart contract" OR Solidity) AND (graph neural network OR code property graph) AND vulnerability detection
 - ("security provenance" OR "attack provenance graph") AND (correlation OR cross-layer) AND detection
+- ("host network provenance" OR "multi-source provenance") AND ("attack path" OR APT) AND (correlation OR graph)
+- ("five tuple" OR "temporal proximity") AND provenance AND correlation AND host AND network
+- ("Steiner tree" OR "attack path reconstruction") AND provenance graph AND intrusion detection
 - ("security alert triage" OR "false positive reduction") AND evidence AND SOC
 - ("deterministic verification" OR "runtime verification") AND exploit AND security
 
