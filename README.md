@@ -38,7 +38,8 @@ The project must remain buildable without purchasing cloud compute or software:
 
 The repository includes a Render Blueprint for a **free, read-only research demo**, and both services are currently live:
 - **Dashboard:** [Chain2Wire-SOC](https://chain2wire-soc-dashboard-y299.onrender.com)
-- **API:** [Health check](https://chain2wire-soc-api-y299.onrender.com/healthz) · [Swagger UI](https://chain2wire-soc-api-y299.onrender.com/docs)
+- **API:** [Health check](https://chain2wire-soc-api-y299.onrender.com/healthz) · [Read-only incident feed](https://chain2wire-soc-api-y299.onrender.com/api/v1/incidents)
+- FastAPI Swagger/OpenAPI endpoints are intentionally disabled in hosted read-only mode; API reference and operational notes are maintained in the repository.
 - FastAPI SOC API is seeded at startup with the eight deterministic M8 synthetic scenarios (seven correlated incidents).
 - Next.js dashboard calls the API's public HTTPS URL server-side. Both services are Free in Singapore; Render Free web services cannot receive private-network traffic, so hostport-to-hostport routing is not used.
 - Services deploy after GitHub checks pass; the Blueprint has `autoSync=false`, so infrastructure changes require manual review. Keep usage within included Free quotas; do not add a payment method, paid add-on, or upgrade.
