@@ -14,8 +14,6 @@ export default function IncidentDetailPage() {
   const [data, setData] = useState<IncidentDetail | null>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
-  const [triaging, setTriaging] = useState(false);
-  const [message, setMessage] = useState("");
 
   async function loadDetail() {
     setState("loading");
@@ -32,21 +30,6 @@ export default function IncidentDetailPage() {
     }
   }
 
-  async function runTriage() {
-    setTriaging(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/incidents/${encodeURIComponent(incidentId)}/triage`, { method: "POST" });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.detail || "Triage failed");
-      setMessage(`Disposition updated: ${payload.final_verdict}`);
-      await loadDetail();
-    } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : "Triage failed");
-    } finally {
-      setTriaging(false);
-    }
-  }
 
   useEffect(() => { void loadDetail(); }, [incidentId]);
 
@@ -68,7 +51,7 @@ export default function IncidentDetailPage() {
         <Link href="/" className="nav-item"><span className="nav-glyph">▦</span> Incident overview</Link>
         <div className="side-label">CURRENT INCIDENT</div>
         <div className="nav-item active"><span className="nav-glyph">⌁</span> Evidence detail</div>
-        <div className="sidebar-footer"><span className="connection-dot" /><span><strong>LOCAL SOC API</strong><small>SQLite · CPU / mock mode</small></span></div>
+        <div className="sidebar-footer"><span className="connection-dot" /><span><strong>SYNTHETIC SOC DEMO</strong><small>Seeded fixtures · read only</small></span></div>
       </aside>
 
       <section className="main-panel">
@@ -79,11 +62,10 @@ export default function IncidentDetailPage() {
             <div><div className="eyebrow">CORRELATED INCIDENT</div><h1>{shortId(incident.incident_id, 30)}</h1><p>Scenario {incident.scenario_id} · {data.records.length} evidence records</p></div>
             <div className="detail-actions">
               {decision && <span className={`status-pill large-pill ${verdictClass(decision.final_verdict)}`}>{decision.final_verdict.replaceAll("_", " ")}</span>}
-              <button className="primary-button" onClick={() => void runTriage()} disabled={triaging}>{triaging ? "RUNNING TRIAGE…" : "↻ RE-RUN TRIAGE"}</button>
+              <span className="secondary-button" aria-label="Hosted dashboard is read only">READ-ONLY DEMO</span>
               <a className="secondary-button" href={`/api/incidents/${encodeURIComponent(incidentId)}/sarif`} target="_blank" rel="noreferrer">EXPORT SARIF ↗</a>
             </div>
           </div>
-          {message && <div className="inline-message">{message}</div>}
 
           <div className="detail-metric-grid">
             <DetailMetric label="CODE ALERTS" value={codeCount.toString().padStart(2, "0")} hint="Static / graph evidence" />
