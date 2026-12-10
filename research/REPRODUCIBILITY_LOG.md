@@ -171,3 +171,15 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Result:** all 19 tests passed and the 2,400-pair experiment completed; the workflow uploaded the same three deterministic result files. The new ZIP has a different archive hash because it is a newly created archive; the pair/result/summary content hashes remain the v0.3.0 values recorded above.
 - **Repeat artifact:** ID `16438500590`, 166,496 bytes, ZIP SHA-256 `5dcab08cd730647ee95606da0560d10b03315d820f85ffc197052b39f2f0d70d`, retention through `2027-01-09T18:22:56Z`.
 - **Interpretation:** this is a repeat execution of the same synthetic mechanism code, not an independent sample, new seed, external dataset test or statistical replication. It improves execution reproducibility evidence only.
+
+
+## 2026-12-10 — Typed provenance relation taxonomy merged and live
+
+- **Merged main commit:** `48c4aae0ec5a4b912c5671199841810593a0ea07`; original review: [PR #46](https://github.com/Shrulex/chain2wire-soc/pull/46).
+- **Main CI:** [run 48617580077](https://github.com/Shrulex/chain2wire-soc/actions/runs/48617580077), success; 277 tests passed, 11 skipped, one warning. Dashboard build and local full-stack read-only HTTP smoke steps passed.
+- **Implemented change:** optional `relation_type` on existing provenance edges with `source_lineage`, `execution_lineage`, `evidence_reference` and `verifier_binding`. Legacy `relation=explicit_provenance_match` and matching behavior are preserved. This is descriptive edge taxonomy, not producer authentication or a trust-aware disposition.
+- **Live Render deployment:** API and dashboard both report the merged commit as live on their existing Free plans. No new services, plans, database, disks, billing methods or paid resources were added.
+- **Post-merge public smoke:** [run 48618626651](https://github.com/Shrulex/chain2wire-soc/actions/runs/48618626651), success; **17/17 checks passed**. Thirteen GET routes returned HTTP 200, including the new API provenance relation taxonomy route; four negative POST probes returned HTTP 405. Seed remains eight synthetic scenarios and seven incidents.
+- **Artifact:** ID `16439184694`, 592-byte ZIP, SHA-256 `88b142562173e12c977ff1ca878d4a5ce818f5e37c4fbc8235752f40e4d77506`; report JSON 2,018 bytes, SHA-256 `9f46670ab8568e34d2e631dd54355fbe852f68d77c504795472486c239d80135`.
+- **Scope/limits:** the relation field labels existing explicit links but does not authenticate producer identities or establish trust/disposition. Live smoke uses synthetic data and is not a real-world detection result. The separate trust-aware classifier remains an unmerged prototype.
+- **Evidence classification:** R + L over fixed S demo records. No D (external dataset) or H (human-adjudicated analyst evidence).
