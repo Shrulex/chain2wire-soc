@@ -13,7 +13,7 @@ This log records exact software/CI evidence separately from research benchmark r
 - **HTTP verification:** API health, 8-scenario/7-incident seed summary, all three dispositions, incident list, incident detail, SARIF 2.1.0, dashboard health, dashboard incident list/detail, and four HTTP 405 mutation-boundary probes passed.
 - **Artifact:** `full-stack-read-only-smoke`, GitHub Actions artifact ID `16395383704`, 511 bytes. The verifier JSON was uploaded with the run.
 - **Evidence class:** R + S (repository and synthetic mechanism evidence). It is not L (live Render evidence), D (public dataset evidence), or H (human-adjudicated real incident evidence).
-- **Lifecycle follow-up:** PR #36 replaced deprecated FastAPI startup hooks with a lifespan context manager; its full CI run #152 passed before merge. The post-merge main validation is run #153.
+- **Lifecycle follow-up:** PR #36 replaced deprecated FastAPI startup hooks with a lifespan context manager; [PR CI run #152](https://github.com/Shrulex/chain2wire-soc/actions/runs/48529127430) and post-merge main run #153 both passed. The post-merge main validation [run #153](https://github.com/Shrulex/chain2wire-soc/actions/runs/48529363212) completed successfully on main commit `255dae7d339388be843e6f7b136bd56271ec685a`.
 - **Limits:** both processes ran on a GitHub-hosted runner over loopback; no external internet-facing deployment, persistence, authentication, production telemetry, or real attack detection was tested.
 
 ## Pending live Render evidence
