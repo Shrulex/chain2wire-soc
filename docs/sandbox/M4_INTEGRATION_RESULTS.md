@@ -5,7 +5,7 @@
 
 ## Docker + strace package verifier
 
-<badge color="success">20 tests passed</badge>
+**20 tests passed**
 
 - Workflow run: [M4 Docker sandbox smoke #21](https://github.com/Shrulex/chain2wire-soc/actions/runs/48554421499)
 - Result: `20 passed in 12.77s`.
@@ -34,7 +34,7 @@ The Docker-assigned private subnet is dynamic; the test asserts a private IP and
 
 ## Foundry local-EVM verifier
 
-<badge color="success">10 tests passed</badge>
+**10 tests passed**
 
 - Workflow run: [M4 Foundry verification #6](https://github.com/Shrulex/chain2wire-soc/actions/runs/48554343795)
 - Result: `10 passed in 0.67s`.
