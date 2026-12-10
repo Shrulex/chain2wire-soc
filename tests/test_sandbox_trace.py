@@ -15,18 +15,17 @@ connect(4, {sa_family=AF_INET, sin_port=htons(8765), sin_addr=inet_addr("172.19.
     assert observations[1].succeeded is True
 
 
-def test_trace_parser_handles_ipv6_and_unknown_unix_endpoints():
+def test_trace_parser_handles_ipv6_and_ignores_unix_and_docker_dns():
     trace = """
 connect(3, {sa_family=AF_INET6, sin6_port=htons(443), inet_pton(AF_INET6, "::1", &sin6_addr)}, 28) = 0
 connect(4, {sa_family=AF_UNIX, sun_path="/tmp/local.sock"}, 110) = -1 ECONNREFUSED (Connection refused)
+connect(5, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("127.0.0.11")}, 16) = 0
 """
     observations = parse_connect_trace(trace)
 
-    assert len(observations) == 2
+    assert len(observations) == 1
     assert observations[0].endpoint == "[::1]:443"
     assert observations[0].succeeded is True
-    assert observations[1].endpoint == "unknown"
-    assert observations[1].succeeded is False
 
 
 def test_trace_parser_does_not_infer_transfer_from_successful_connect():
