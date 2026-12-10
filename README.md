@@ -38,7 +38,7 @@ The project must remain buildable without purchasing cloud compute or software:
 
 The repository now includes a Render Blueprint for a **free, read-only research demo**:
 - FastAPI SOC API seeded at startup with the eight deterministic M8 synthetic scenarios (seven correlated incidents).
-- Next.js dashboard connected over Render's private network.
+- Next.js dashboard calls the API's generated public HTTPS URL server-side. Both services are free; Render Free web services cannot receive private-network traffic, so hostport-to-hostport routing is not used.
 - Both services use free plans in Singapore and deploy only after GitHub checks pass.
 - All SOC write endpoints are disabled in hosted demo mode; no re-triage control is exposed in the dashboard.
 - SQLite lives on ephemeral `/tmp` storage and is re-seeded on restart. This is a presentation/demo deployment, not durable production monitoring.
