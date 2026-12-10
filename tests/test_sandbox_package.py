@@ -20,7 +20,7 @@ SUCCESSFUL_TRACE = (
 PENDING_SINKHOLE_TRACE = (
     'connect(3, {sa_family=AF_INET, sin_port=htons(8765), '
     'sin_addr=inet_addr("172.19.0.2")}, 16) = -1 EINPROGRESS '
-    '(Operation now in progress)\\n'
+    '(Operation now in progress)\n'
 )
 DENIED_TRACE = (
     'connect(3, {sa_family=AF_INET, sin_port=htons(4444), '
@@ -76,6 +76,16 @@ class FakeDockerRuntime:
             if self.fail_sinkhole_capture and self.sinkhole_log_calls > 1:
                 return DockerCommandResult(1, "", "synthetic log failure")
             log = "SINKHOLE_READY\n"
+            if (
+                self.worker_started
+                and self.emit_sinkhole_connection
+                and self.fixture in {
+                    PackageFixture.SINKHOLE_CONNECT_ONLY,
+                    PackageFixture.SINKHOLE_UPLOAD,
+                }
+            ):
+                connection = {"peer_ip": "172.19.0.3", "peer_port": 43210}
+                log += "SINKHOLE_CONNECTION " + json.dumps(connection, sort_keys=True) + "\n"
             if self.emit_sinkhole_event:
                 event = {
                     "path": "/upload",
@@ -122,6 +132,7 @@ def run_fixture(
     emit_sinkhole_event: bool | None = None,
     sinkhole_digest: str = "a" * 64,
     sinkhole_bytes: int = 39,
+    emit_sinkhole_connection: bool = True,
 ):
     runtime = FakeDockerRuntime(
         fixture,
