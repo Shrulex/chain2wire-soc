@@ -51,3 +51,12 @@ M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTH
 - Found unresolved licensing constraints: no LICENSE file in the DSN companion repo; per-file GPL-3.0 headers inside the handcrafted dataset despite a root MIT license; and no SPDX header in the sampled ReentrancyStudy contract even though its repository root is Apache-2.0.
 - Corrected the earlier README-count interpretation after checking the final IEEE DSN 2026 publication: it reports 432 real-world contracts and 143 RSD examples, matching the pinned source-tree counts. The README's older 436/154/150 figures are stale documentation, not evidence of missing source files.
 - No source corpus was downloaded or imported; no license/label manifest was marked approved, and no training run or performance claim follows from this audit.
+
+
+## 2026-12-10 — Handcrafted Solidity corpus: full 0.8 source-header audit
+
+- Read all 125 `dataset/0_8/**/*.sol` files from pinned upstream commit `9225b59c7c11b9a6c9b7743a3e921048bb2eb129`; the upstream tree response was complete (not truncated).
+- All 125 files carried exactly one SPDX declaration: **15 MIT, 110 GPL-3.0**. No Solidity import statement was found in this 0.8 subset. Git blob IDs and the exact 15 MIT paths are recorded in `HANDCRAFTED_REENTRANCY_CORPUS_AUDIT.md`.
+- Filename suffixes identify 58 `_reeN` and 67 `_safeN` files, but these remain unverified labels. The MIT-only subset contains 8/7 by filename and is too small/curated to support a primary benchmark or credible generalisation claim.
+- Decision: retain as a controlled-mechanism/parser candidate only; keep GPL source out of the Chain2Wire repository. The root MIT licence is not a blanket grant for dataset contracts.
+- No source files were copied or executed, no archive was downloaded, no laptop storage used, no training or metric run occurred.
