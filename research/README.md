@@ -22,7 +22,7 @@ PROFMAL's author-hosted PDF remains available at [the Fudan research page](https
 
 MalPacDetector is retained as an additional package detector comparator.
 
-Full citations, fit, limitations, and PDF-access notes are in the literature folder. Engineering validation snapshots and the evidence-class boundaries are recorded in [the reproducibility log](REPRODUCIBILITY_LOG.md).
+Full citations, fit, limitations, and PDF-access notes are in the literature folder. The [MalPacDetector critical review](literature/MALPACDETECTOR_CRITICAL_REVIEW.md) records an author-disclosed feature-generation leakage risk. Engineering validation snapshots and the evidence-class boundaries are recorded in [the reproducibility log](REPRODUCIBILITY_LOG.md).
 
 ## Research question carried forward
 
