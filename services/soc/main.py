@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from services.soc.correlator import ProvenanceCorrelator
+from services.soc.demo_fixtures import seed_demo_store
 from services.soc.models import (
     CorrelateRequest, RecordInput, get_alert_id, get_record_id,
     get_record_type, get_scenario_id, parse_soc_record, summarize_record,
@@ -18,14 +19,61 @@ from services.soc.store import RecordConflictError, SQLiteSocStore
 from services.soc.triage import run_dialectical_triage
 
 
-def create_app(store: SQLiteSocStore | None = None, database_path: str | None = None) -> FastAPI:
+def _env_flag(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def create_app(
+    store: SQLiteSocStore | None = None,
+    database_path: str | None = None,
+    *,
+    read_only: bool | None = None,
+    seed_demo: bool | None = None,
+) -> FastAPI:
+    demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
+    readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
+    if demo_mode and not readonly_mode:
+        # A hosted seeded demo must never expose public mutation endpoints.
+        readonly_mode = True
+
     app = FastAPI(
         title="Chain2Wire-SOC Provenance and Dialectical SOC",
         version="0.1.0",
-        description="CPU/mock incident store, explicit provenance graph, deterministic triage, and SARIF export.",
+        description=(
+            "Evidence-gated SOC API. Hosted demo mode serves deterministic synthetic "
+            "evidence read-only; it is not a production monitoring service."
+        ),
+        docs_url=None if readonly_mode else "/docs",
+        redoc_url=None if readonly_mode else "/redoc",
+        openapi_url=None if readonly_mode else "/openapi.json",
     )
-    app.state.store = store or SQLiteSocStore(database_path or os.getenv("SOC_DATABASE_PATH", ":memory:"))
+    configured_database = database_path or os.getenv(
+        "SOC_DATABASE_PATH", ":memory:"
+    )
+    app.state.store = store or SQLiteSocStore(configured_database)
     app.state.correlator = ProvenanceCorrelator()
+    app.state.read_only = readonly_mode
+    app.state.demo_mode = demo_mode
+    app.state.demo_seed_summary = None
+
+    @app.on_event("startup")
+    def seed_read_only_demo() -> None:
+        if app.state.demo_mode:
+            app.state.demo_seed_summary = seed_demo_store(
+                app.state.store,
+                app.state.correlator,
+            )
+
+    def require_writable() -> None:
+        if app.state.read_only:
+            raise HTTPException(
+                status_code=405,
+                detail="This hosted SOC demo is read-only; mutation endpoints are disabled.",
+                headers={"Allow": "GET"},
+            )
 
     @app.get("/healthz")
     def health() -> dict[str, Any]:
@@ -34,10 +82,14 @@ def create_app(store: SQLiteSocStore | None = None, database_path: str | None = 
             "service": "soc-orchestrator",
             "backend": "sqlite",
             "langgraph_available": _langgraph_available(),
+            "read_only": app.state.read_only,
+            "demo_mode": app.state.demo_mode,
+            "seed_summary": app.state.demo_seed_summary,
         }
 
     @app.post("/api/v1/records")
     def ingest_record(request: RecordInput) -> dict[str, Any]:
+        require_writable()
         try:
             record = parse_soc_record(request.record_type, request.payload)
             inserted = app.state.store.add_record(
@@ -58,6 +110,7 @@ def create_app(store: SQLiteSocStore | None = None, database_path: str | None = 
 
     @app.post("/api/v1/incidents/correlate")
     def correlate(request: CorrelateRequest) -> dict[str, Any]:
+        require_writable()
         records = app.state.store.records_for_scenario(request.scenario_id)
         try:
             incident = app.state.correlator.correlate(records, request.scenario_id)
@@ -68,6 +121,7 @@ def create_app(store: SQLiteSocStore | None = None, database_path: str | None = 
 
     @app.post("/api/v1/incidents/{incident_id}/triage")
     def triage(incident_id: str) -> dict[str, Any]:
+        require_writable()
         incident = app.state.store.get_incident(incident_id)
         if incident is None:
             raise HTTPException(status_code=404, detail="incident not found")
