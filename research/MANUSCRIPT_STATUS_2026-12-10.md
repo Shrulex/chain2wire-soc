@@ -2,7 +2,7 @@
 
 ## Deliverable
 
-**Artifact status: not verified / not present in this branch snapshot.** A recursive audit of the research branch at commit `7e602058703396db02fc3524a87a149bbd14648d` found the outline, literature notes, methods, evidence and planning records, but no `.docx`, `.pdf`, `.tex`, or full manuscript Markdown source. The earlier statement that a 21-page Word master and matching Markdown source were prepared cannot be substantiated from the tracked repository and is superseded by this correction. A draft may exist outside the repository, but it has not been located or verified in this audit. Until the full source is added, the deliverable is a structured outline and research dossier—not a completed 21-page manuscript. The next manuscript task is to create and commit an evidence-bounded Markdown master on this branch, then render a Word copy from that source.
+**Artifact status: working manuscript v0.1 exists.** The research branch now tracks **research/MASTER_MANUSCRIPT_V0.1.md**, a 9,960-word Markdown master with 13 numbered sections and 29 numbered references. It was created after the earlier repository audit. It is an evidence-bounded systems draft: quantitative findings are restricted to the repository's synthetic mechanism tests, and no public model or external-dataset detection result is claimed. The earlier statement that a 21-page Word master v0.2 existed remains unverified and is superseded. No Word/PDF/LaTeX export or publisher-formatted version has been produced; the exact page count must be measured only after a target venue and its current template are selected.
 
 ## Literature coverage
 
@@ -32,4 +32,4 @@ The updated bibliographic records include publisher or author/institution metada
 
 ## Publication formatting note
 
-A 21-page research master can be compressed into a short conference paper or retained as a longer journal-style paper, but the correct page count depends on the selected venue's current rules. A conference submission may require an 8–12-page target, while a full journal submission may permit a longer manuscript; no specific page limit is assumed here. The abstract, methodology, claims and reference list must be adapted to the final venue rather than simply scaling font or margins.
+The current 9,960-word Markdown master is a content source, not a publisher layout. Its final page count is unknown until the venue and template are selected. The abstract, methodology, claims and reference list must be adapted to the final venue rather than scaling font or margins.

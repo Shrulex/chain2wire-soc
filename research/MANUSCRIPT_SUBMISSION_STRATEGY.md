@@ -1,11 +1,11 @@
 # Manuscript Submission and Venue Strategy
 
-**Status:** planning guidance; no complete manuscript artifact is currently verified in the research branch, no venue has been selected and no submission has been made.  
+**Status:** a working Markdown master v0.1 is now present; no publisher-formatted Word/PDF export exists, no venue has been selected and no submission has been made.  
 **Checked:** 11 December 2026.
 
 ## 1. Build a master manuscript before venue conversion
 
-The research branch currently contains a structured outline, 29-reference literature dossier, research questions, experiment plans, machine-readable synthetic evidence, claim/evidence ledger and submission-readiness records. A recursive branch-tree audit on 11 December 2026 did not locate a complete Word (`.docx`), LaTeX (`.tex`), PDF, or full Markdown manuscript source. A prior note describing a 21-page master draft is therefore not verified and must not be used as the current deliverable status.
+The research branch now contains a complete working Markdown master at **research/MASTER_MANUSCRIPT_V0.1.md** (9,960 words, 13 numbered sections, 29 numbered references), together with the literature dossier, experiment protocols, machine-readable synthetic evidence, and claim/evidence ledger. This is a research content draft, not a Word/PDF/LaTeX publisher-layout export. The earlier claim that a separate 21-page Word v0.2 master existed remains unverified and is not used as the status baseline.
 
 The next step is to create one editable Markdown master in this research branch, with every quantitative statement tied to the claim/evidence ledger and all synthetic results visibly separated from public-dataset/model performance. Export a Word copy only after the source draft is complete and validated. It must then be transferred to the selected venue's current template; margins, columns, font size and spacing must never be manipulated to meet a page cap.
 
@@ -66,7 +66,7 @@ No submission, author portal registration, APC, page charge, paid editing servic
 
 ## 6. Decision record
 
-- Current deliverable: outline, literature dossier and experimental evidence records; no complete manuscript file or page count is verified in the research branch. The bibliography contains 29 peer-reviewed references (25 IEEE/IEEE-ACM, two ACM, two Elsevier).
+- Current deliverable: 9,960-word Markdown master v0.1, plus outline/methodology/evidence records; no formatted Word/PDF/LaTeX output or final page count exists. The bibliography contains 29 peer-reviewed references (25 IEEE/IEEE-ACM, two ACM, two Elsevier).
 - Candidate short-paper target: venue-dependent; 8–12 pages is an illustrative editing target, not an assumed rule.
 - Candidate longer-paper target: a 20-page or longer journal/review format only where the venue explicitly fits.
 - Target venue: not selected.

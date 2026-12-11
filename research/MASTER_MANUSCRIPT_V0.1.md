@@ -319,7 +319,7 @@ For triage, metrics include disposition accuracy, false escalations, false dismi
 
 ### 8.1 Synthetic cross-source correlation stress
 
-The v0.3.0 experiment completed with 19/19 tests passing and produced 2,400 pairs, balanced between 1,200 oracle-linked and 1,200 unrelated pairs. Table 1 reports the observed result in this researcher-authored matrix.
+The v0.3.0 experiment completed with 19/19 tests passing and produced 2,400 pairs, balanced between 1,200 oracle-linked and 1,200 unrelated pairs. The machine-readable record is research/evidence/correlation-triage-stress-2026-12-10-seed42.json; [research workflow run #12](https://github.com/Shrulex/chain2wire-soc/actions/runs/48599525566) uploaded artifact 16431365855 (SHA-256 03afda33b40057b87813cc95c126751ba02364384a77b616d3552ee1dd13d64f). Table 1 reports the observed result in this researcher-authored matrix.
 
 **Table 1. Correlation policy results on the synthetic 2,400-pair matrix.**
 
@@ -351,7 +351,7 @@ The key failure modes are specific. The current OR rule false-links records when
 
 ### 8.2 Synthetic triage ablation
 
-The 16-scenario M6 fixture compares score-only, cross-layer scores without verifier, and the full deterministic policy. Table 3 reports the saved synthetic result.
+The 16-scenario M6 fixture compares score-only, cross-layer scores without verifier, and the full deterministic policy. The saved report is docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md; [workflow run #69](https://github.com/Shrulex/chain2wire-soc/actions/runs/47489680610) records fixture SHA-256 bb156146a07d443cb68ceaf2c299750c9a14582d5d1cf746242031c4b078c8de and artifact ZIP SHA-256 55e8f8ab09a72b9a171f0adb941ec55f70f1ccf70e269582530cf43d246b7db3. Table 3 reports the saved synthetic result.
 
 **Table 3. SOC disposition on the 16-scenario synthetic oracle fixture.**
 
@@ -371,7 +371,7 @@ M6-E3 tested a gated feature test-time-adaptation mechanism on an injected-shift
 
 ### 8.4 Fixed Docker/strace verification fixtures
 
-The Docker/strace workflow passed 20 tests and exercised five repository-owned fixtures. The observed cases were:
+The Docker/strace workflow [#21](https://github.com/Shrulex/chain2wire-soc/actions/runs/48554421499) passed 20 tests and exercised five repository-owned fixtures. The recorded artifact has SHA-256 587af40519850aa9a4add70db98fdf3a751d27689a711019b1c411e02cb75109. The observed cases were:
 
 | Fixture | Attempted connection | Accepted connection | Bytes transferred | Verdict |
 |---|---|---|---:|---|
@@ -385,11 +385,11 @@ The fixture differentiates an attempted connection from a successful connection 
 
 ### 8.5 Foundry local-EVM verification
 
-The Foundry workflow passed 10 tests across two controlled vault fixtures. The vulnerable reentrancy vault violated the selected unauthorized-owner-balance invariant and returned PASS_EXPLOIT. The patched vault preserved the tested invariant and returned NO_EXPLOIT. The measured execution times in the recorded run were 517 ms and 51 ms respectively. These timings depend on the hosted runner and test harness; they are not general performance measurements. The experiment covers one controlled reentrancy pattern, not all reentrancy variants or smart-contract vulnerability classes.
+The Foundry workflow [#6](https://github.com/Shrulex/chain2wire-soc/actions/runs/48554343795) passed 10 tests across two controlled vault fixtures; the recorded artifact ZIP SHA-256 is 72e0d57777eb5fd22959ea4c22e1ef8e4b55d989ed05dc6cfe482a25e4a695ea. The vulnerable reentrancy vault violated the selected unauthorized-owner-balance invariant and returned PASS_EXPLOIT. The patched vault preserved the tested invariant and returned NO_EXPLOIT. The measured execution times in the recorded run were 517 ms and 51 ms respectively. These timings depend on the hosted runner and test harness; they are not general performance measurements. The experiment covers one controlled reentrancy pattern, not all reentrancy variants or smart-contract vulnerability classes.
 
 ### 8.6 End-to-end software and deployment checks
 
-The post-merge main CI run on commit b3f4b76 passed 295 tests, with 11 optional tests skipped and one warning. The eight synthetic M8 cases passed, the Next.js production dashboard built, and CI started the real FastAPI and Next.js processes together to test the read-only route path over loopback HTTP. The hosted Render services were configured as Free web services and were both reported live on the same commit. Render logs show the API process starting and repeated /healthz responses returning HTTP 200, and the dashboard reporting Ready and live.
+The post-merge main CI [run #202](https://github.com/Shrulex/chain2wire-soc/actions/runs/48730504392) on commit b3f4b76 passed 295 tests, with 11 optional tests skipped and one warning. The eight synthetic M8 cases passed, the Next.js production dashboard built, and CI started the real FastAPI and Next.js processes together to test the read-only route path over loopback HTTP. The hosted Render services were configured as Free web services and were both reported live on the same commit. Render logs show the API process starting and repeated /healthz responses returning HTTP 200, and the dashboard reporting Ready and live.
 
 The latest recorded external public-route verifier before this deployment passed 16/16 checks on 10 December: public GET routes returned 200 and four mutation probes returned 405. It has not been rerun after the 11 December deployment. The hosted application continues to seed eight synthetic scenarios and seven incidents; it is not a live detector. These checks establish application and deployment behaviour, not real-world detection accuracy, multi-tenant security, or durable evidence retention.
 

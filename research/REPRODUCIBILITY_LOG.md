@@ -205,3 +205,12 @@ This log records exact software/CI evidence separately from research benchmark r
 - **External smoke distinction:** the latest recorded external verifier before this deployment passed 16/16 checks on 10 December. It was not rerun after PR #48; the 2026-12-11 deployment is confirmed by Render status/logs and CI, not by a new external 16-check run.
 - **Unverified integration:** the merged Kafka relay remains opt-in. No real Redpanda broker/relay runtime exercise has been completed.
 - **Cost/scope:** both hosted services remain Free. No payment method, billing plan, paid resource, external dataset, hosted Kafka, persistent store, or paid compute was added.
+
+
+## 2026-12-11 — Evidence-bounded master manuscript v0.1 created
+
+- **Source:** [research/MASTER_MANUSCRIPT_V0.1.md](https://github.com/Shrulex/chain2wire-soc/blob/research/ieee-base-paper-and-study-plan/research/MASTER_MANUSCRIPT_V0.1.md), 9,960 words, 13 numbered sections and 29 numbered references.
+- **Scope:** architecture, threat model, relation semantics, deterministic triage, package/contract verification, synthetic correlation and triage results, deployment status, limitations, ethics, and reproducibility.
+- **Evidence links in the manuscript:** correlation workflow #12 and JSON artifact SHA-256 03afda33b40057b87813cc95c126751ba02364384a77b616d3552ee1dd13d64f; M6 workflow #69 and fixture/artifact hashes; Docker workflow #21; Foundry workflow #6; main full-stack CI run #202.
+- **Claim boundary:** no external dataset admitted, no trained public model, no real-world detection result, no analyst study, and no arbitrary-code isolation proof. Synthetic results are explicitly identified as researcher-authored mechanism tests.
+- **Status:** working Markdown content source only. No Word/PDF/LaTeX export, final IEEE page count, chosen venue, author-contribution form or submission exists yet. Bibliographic metadata/full-text screening remain incomplete for part of the 29-reference dossier.
