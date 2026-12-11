@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import time
 from datetime import date, datetime
 from typing import Any
 from urllib.error import URLError
@@ -21,7 +20,7 @@ CISA_MIRROR_URL = "https://raw.githubusercontent.com/cisagov/kev-data/develop/kn
 CISA_CATALOG_URL = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
 MAX_KEV_BYTES = 5 * 1024 * 1024
 CVE_PATTERN = re.compile(r"^CVE-[0-9]{4}-[0-9]{4,19}$")
-CWE_PATTERN = re.compile(r"^CWE-[0-9]{1,6}$")
+CWE_PATTERN = re.compile(r"^CWE-[0-9]{1,19}$")
 REQUIRED_ENTRY_FIELDS = (
     "cveID", "vendorProject", "product", "vulnerabilityName",
     "dateAdded", "shortDescription", "requiredAction", "dueDate",
@@ -60,6 +59,8 @@ def _required_text(item: dict[str, Any], field: str, *, maximum: int) -> str:
 
 
 def _iso_date(value: str, field: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise KevFeedError(f"{field} must use YYYY-MM-DD format")
     try:
         parsed = date.fromisoformat(value)
     except (TypeError, ValueError) as exc:
