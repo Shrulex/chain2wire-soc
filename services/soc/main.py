@@ -217,6 +217,51 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return [summarize_record(record) for record in records]
 
+    @app.get("/api/v1/threat-intel/kev")
+    def search_cisa_kev(
+        q: str | None = None,
+        cve_id: str | None = None,
+        ransomware_campaign: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Search the last successfully imported CISA KEV snapshot; context only."""
+        try:
+            entries = app.state.store.search_kev(
+                query=q,
+                cve_id=cve_id,
+                ransomware_campaign=ransomware_campaign,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "catalog": app.state.store.kev_feed_status(),
+            "entries": entries,
+            "context_only": True,
+            "notice": (
+                "A KEV catalog entry documents known exploitation of a CVE. "
+                "It does not prove that a particular asset is affected or compromised."
+            ),
+        }
+
+    @app.get("/api/v1/threat-intel/kev/{cve_id}")
+    def get_cisa_kev_entry(cve_id: str) -> dict[str, Any]:
+        """Look up one CVE in the locally imported CISA catalog."""
+        normalized = cve_id.strip().upper()
+        if not __import__("re").fullmatch(r"CVE-[0-9]{4}-[0-9]{4,19}", normalized):
+            raise HTTPException(status_code=422, detail="cve_id must use CVE-YYYY-NNNN format")
+        entries = app.state.store.search_kev(cve_id=normalized, limit=1)
+        if not entries:
+            raise HTTPException(
+                status_code=404,
+                detail="CVE is not present in the imported CISA KEV snapshot",
+            )
+        return {
+            "catalog": app.state.store.kev_feed_status(),
+            "entry": entries[0],
+            "context_only": True,
+        }
+
     @app.get("/api/v1/telemetry/flow-drift")
     def list_flow_drift_observations(limit: int = 100) -> list[dict[str, Any]]:
         """Expose non-alert flow drift context without creating incidents."""
