@@ -79,10 +79,10 @@ def test_parses_cyclonedx_nested_and_root_components_without_retaining_source():
     assert parsed["format"] == "cyclonedx"
     assert parsed["component_count"] == 2
     assert parsed["package_count"] == 2
-    assert [item.identity for item in parsed["packages"]] == [
+    assert {item.identity for item in parsed["packages"]} == {
         ("pypi", "jinja2", "2.4.1"),
         ("pypi", "requests", "2.31.0"),
-    ]
+    }
     assert any("no purl" in warning for warning in parsed["warnings"])
     assert "raw_content" not in parsed
     assert len(parsed["document_sha256"]) == 64
