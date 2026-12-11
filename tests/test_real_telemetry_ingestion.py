@@ -126,7 +126,7 @@ def test_gzip_wrapped_zeek_record_is_supported_and_preserves_source_format():
 
 def test_gzip_corruption_and_decompression_bomb_fail_with_clear_error():
     with pytest.raises(TelemetryInputError, match="gzip input is corrupt or truncated"):
-        normalize_batch(b"\\x1f\\x8bcorrupt-data", file_format="auto")
+        normalize_batch(bytes.fromhex("1f8b") + b"corrupt-data", file_format="auto")
 
     expansion_bomb = gzip.compress(b"A" * (10 * 1024 * 1024 + 1))
     with pytest.raises(TelemetryInputError, match="decompressed limit"):
