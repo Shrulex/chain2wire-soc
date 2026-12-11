@@ -93,7 +93,7 @@ def test_cef_and_syslog_rfc5424_are_supported():
     cef = "CEF:0|Acme|Firewall|1.2|1001|Denied outbound|8|src=192.0.2.8 dst=203.0.113.9 spt=55000 dpt=443 msg=blocked"
     cef_result = normalize_batch(cef, file_format="cef")
     assert cef_result.events[0].severity == 8
-    assert cef_result.events[0].src_ip == "192.0.2.8"
+    assert str(cef_result.events[0].src_ip) == "192.0.2.8"
     syslog = "<34>1 2026-12-11T08:00:00Z fw-1 sshd 2483 ID47 - Failed password for invalid user"
     syslog_result = normalize_batch(syslog, file_format="syslog-rfc5424")
     assert syslog_result.events[0].host_name == "fw-1"
@@ -200,3 +200,19 @@ def test_reupload_without_source_timestamp_is_idempotent(tmp_path):
     assert replay.json()["inserted"] == 0
     assert replay.json()["duplicates"] == 1
     assert replay.json()["pending_outbox"] == 1
+
+
+
+def test_invalid_json_document_is_not_silently_reinterpreted_as_jsonl():
+    with pytest.raises(TelemetryInputError, match="invalid JSON document"):
+        normalize_batch('{"host": "edge-1",\n"broken": }', file_format="json")
+
+
+def test_out_of_range_syslog_priority_is_a_row_error():
+    result = normalize_batch(
+        "<999>1 2026-12-11T08:00:00Z fw-1 sshd 2483 ID47 - invalid priority\n"
+        "<34>1 2026-12-11T08:00:01Z fw-1 sshd 2484 ID48 - valid priority",
+        file_format="syslog-rfc5424",
+    )
+    assert len(result.events) == 1
+    assert len(result.errors) == 1
