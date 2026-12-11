@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-OUT_DIR="$1"
-if [[ -z "$OUT_DIR" ]]; then
-  OUT_DIR=".local-secrets/kafka"
+if [[ "$#" -gt 1 ]]; then
+  echo "Usage: $0 [output-directory]" >&2
+  exit 2
+fi
+OUT_DIR=".local-secrets/kafka"
+if [[ "$#" -eq 1 ]]; then
+  OUT_DIR="$1"
 fi
 if ! command -v openssl >/dev/null 2>&1; then
   echo "openssl is required to generate the local Redpanda mTLS PKI" >&2
