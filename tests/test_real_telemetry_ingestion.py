@@ -177,3 +177,26 @@ def test_auto_detects_semicolon_csv_and_zeek_tsv_keeps_good_rows_after_bad_row()
     parsed = normalize_batch(zeek_text, source_name="mixed-zeek.tsv")
     assert len(parsed.events) == 2
     assert len(parsed.errors) == 1
+
+
+
+def test_reupload_without_source_timestamp_is_idempotent(tmp_path):
+    app = create_app(tmp_path / "ingest.sqlite3")
+    payload = '{"host":{"name":"edge-7"},"event":{"category":"authentication","action":"failed"},"user":{"name":"alice"}}\n'
+    with TestClient(app) as client:
+        first = client.post(
+            "/api/v1/ingest",
+            content=payload,
+            headers={"X-Source-Format": "jsonl", "X-Source-Name": "auth-events.jsonl"},
+        )
+        replay = client.post(
+            "/api/v1/ingest",
+            content=payload,
+            headers={"X-Source-Format": "jsonl", "X-Source-Name": "auth-events.jsonl"},
+        )
+    assert first.status_code == 202
+    assert first.json()["inserted"] == 1
+    assert replay.status_code == 202
+    assert replay.json()["inserted"] == 0
+    assert replay.json()["duplicates"] == 1
+    assert replay.json()["pending_outbox"] == 1
