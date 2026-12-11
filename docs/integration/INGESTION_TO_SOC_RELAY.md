@@ -67,13 +67,17 @@ The opt-in `full-lab` profile now includes:
 
 The new services use the existing Python service image build, whose install extra already includes `kafka-python`. No paid service, hosted broker, API key, external model provider or Render resource is introduced.
 
-For an environment with Docker Compose already installed, the focused launch is:
+For an environment with Docker Compose already installed, the focused launch and runtime check are:
 
 ```bash
-docker compose --profile full-lab up --build redpanda ingestion-api soc-api soc-relay
+python -m pip install -e ".[dev,service]"
+docker compose --profile full-lab up --build --detach --wait --wait-timeout 360 redpanda ingestion-api soc-api soc-relay
+python -m eval.verify_relay_runtime
+docker compose --profile full-lab logs --no-color --tail 160 redpanda soc-api ingestion-api soc-relay
+docker compose --profile full-lab down --volumes --remove-orphans
 ```
 
-This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. A local environment should still be resource-checked before starting containers. The repository's CI validates the full Compose configuration but does not, by that check alone, prove that the broker and relay have run together.
+This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. The verifier publishes fixed synthetic events, checks SOC storage, duplicate replay, committed offsets, and metadata-only quarantine, then exits. It does not execute packages or contact external services. A local environment should still be resource-checked before starting containers. The same check is available through the dedicated GitHub Actions workflow's manual run or its verification-branch push trigger.
 
 Example typed PR event:
 
