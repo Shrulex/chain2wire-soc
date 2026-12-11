@@ -96,7 +96,7 @@ python -m lab.chain2wire_bench.validate
 Run the local ingestion API on loopback only:
 
 ```powershell
-uvicorn services.ingestion.main:app --host 127.0.0.1 --port 8001
+uvicorn services.ingestion.main:app --host 127.0.0.1 --port 8001 --no-access-log
 ```
 
 The API exposes `/healthz`, `/api/v1/events`, `/api/v1/ingest/formats`, `/api/v1/ingest`, `/api/v1/telemetry/events`, `/api/v1/events/{event_id}`, and outbox status/flush endpoints. Multi-format import accepts bounded UTF-8 request bodies with X-Source-Format, X-Source-Name and optional JSON X-Field-Mapping headers; the dashboard forwards raw file bytes through a same-origin streaming upload route. Non-loopback writes require INGEST_API_TOKEN; the SOC write API separately requires SOC_API_TOKEN and the relay sends it as a bearer credential. Local Compose defaults are explicitly development-only; override both token values with random secrets and keep the HTTP exception confined to the isolated Compose network. The relay refuses to send a SOC token over HTTP unless SOC_API_ALLOW_INSECURE_HTTP is explicitly enabled. GitHub webhook HMAC uses INGEST_WEBHOOK_SECRET. Local Compose injects a development-only token because container requests arrive from the Docker bridge; it must never be reused as a remote/production credential. GitHub webhook intake at `/webhooks/github` is disabled until an `INGEST_WEBHOOK_SECRET` is configured; it verifies GitHub's HMAC-SHA256 signature and does not store the raw webhook body.
