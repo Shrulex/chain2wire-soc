@@ -120,3 +120,44 @@ def test_incident_list_includes_triage_disposition_after_triage():
         assert listed.status_code == 200
         row = next(item for item in listed.json() if item["incident_id"] == incident_id)
         assert row["decision"]["final_verdict"] == "ESCALATE_BLOCK"
+
+
+def test_soc_write_api_requires_configured_bearer_token():
+    app = create_app(
+        store=SQLiteSocStore(),
+        read_only=False,
+        seed_demo=False,
+        api_token="soc-test-secret",
+    )
+    with TestClient(app) as client:
+        body = {"record_type": "code_alert", "payload": code_payload()}
+        missing = client.post("/api/v1/records", json=body)
+        wrong = client.post(
+            "/api/v1/records",
+            json=body,
+            headers={"Authorization": "Bearer wrong-secret"},
+        )
+        allowed = client.post(
+            "/api/v1/records",
+            json=body,
+            headers={"Authorization": "Bearer soc-test-secret"},
+        )
+    assert missing.status_code == 401
+    assert wrong.status_code == 401
+    assert allowed.status_code == 200
+
+
+def test_read_only_mode_rejects_writes_before_token_validation():
+    app = create_app(
+        store=SQLiteSocStore(),
+        read_only=True,
+        seed_demo=False,
+        api_token="soc-test-secret",
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/records",
+            json={"record_type": "code_alert", "payload": code_payload()},
+        )
+    assert response.status_code == 405
+

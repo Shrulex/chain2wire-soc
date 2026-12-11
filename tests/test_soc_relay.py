@@ -254,11 +254,19 @@ def test_post_record_to_soc_sends_only_typed_record_input(monkeypatch):
         observed["method"] = request.get_method()
         observed["body"] = json.loads(request.data)
         observed["timeout"] = timeout
+        observed["authorization"] = request.get_header("Authorization")
         return Response()
 
     monkeypatch.setattr(relay_module, "urlopen", fake_urlopen)
-    post_record_to_soc(payload, base_url="http://soc-api:8002", timeout_seconds=2.5)
+    post_record_to_soc(
+        payload,
+        base_url="http://soc-api:8002",
+        timeout_seconds=2.5,
+        api_token="relay-test-secret",
+        allow_insecure_http=True,
+    )
 
+    assert observed["authorization"] == "Bearer relay-test-secret"
     assert observed["url"] == "http://soc-api:8002/api/v1/records"
     assert observed["method"] == "POST"
     assert observed["body"] == payload
@@ -385,3 +393,14 @@ def test_commit_source_offset_does_not_advance_other_partitions():
     assert committed_offset.offset == 8
     if hasattr(committed_offset, "leader_epoch"):
         assert committed_offset.leader_epoch == -1
+
+
+def test_relay_refuses_to_send_soc_bearer_token_over_http_without_explicit_local_override(monkeypatch):
+    payload = {"record_type": "pull_request", "payload": _valid_events()[0][1]}
+    with pytest.raises(ValueError, match="requires HTTPS"):
+        post_record_to_soc(
+            payload,
+            base_url="http://soc-api:8002",
+            api_token="must-not-travel-in-cleartext",
+        )
+

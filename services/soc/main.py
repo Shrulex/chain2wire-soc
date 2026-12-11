@@ -1,11 +1,12 @@
 """FastAPI endpoints for CPU/mock provenance correlation and SOC triage."""
 from __future__ import annotations
 
+import hmac
 import os
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
@@ -33,9 +34,11 @@ def create_app(
     *,
     read_only: bool | None = None,
     seed_demo: bool | None = None,
+    api_token: str | None = None,
 ) -> FastAPI:
     demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
+    configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
     if demo_mode and not readonly_mode:
         # A hosted seeded demo must never expose public mutation endpoints.
         readonly_mode = True
@@ -70,12 +73,27 @@ def create_app(
     app.state.demo_mode = demo_mode
     app.state.demo_seed_summary = None
 
-    def require_writable() -> None:
+    def require_writable(request: Request, authorization: str | None) -> None:
         if app.state.read_only:
             raise HTTPException(
                 status_code=405,
                 detail="This hosted SOC demo is read-only; mutation endpoints are disabled.",
                 headers={"Allow": "GET"},
+            )
+        if configured_api_token:
+            supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+            if (
+                not authorization
+                or not authorization.startswith("Bearer ")
+                or not hmac.compare_digest(supplied, configured_api_token)
+            ):
+                raise HTTPException(status_code=401, detail="valid SOC API bearer token required")
+            return
+        peer = request.client.host if request.client else ""
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail="remote SOC writes are disabled until SOC_API_TOKEN is configured",
             )
 
     @app.get("/healthz")
@@ -91,14 +109,18 @@ def create_app(
         }
 
     @app.post("/api/v1/records")
-    def ingest_record(request: RecordInput) -> dict[str, Any]:
-        require_writable()
+    def ingest_record(
+        record_request: RecordInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_writable(request, authorization)
         try:
             record = parse_soc_record(request.record_type, request.payload)
             inserted = app.state.store.add_record(
-                request.record_type,
+                record_request.record_type,
                 record,
-                idempotency_payload=request.payload,
+                idempotency_payload=record_request.payload,
             )
         except RecordConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -112,19 +134,27 @@ def create_app(
         }
 
     @app.post("/api/v1/incidents/correlate")
-    def correlate(request: CorrelateRequest) -> dict[str, Any]:
-        require_writable()
-        records = app.state.store.records_for_scenario(request.scenario_id)
+    def correlate(
+        correlate_request: CorrelateRequest,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_writable(request, authorization)
+        records = app.state.store.records_for_scenario(correlate_request.scenario_id)
         try:
-            incident = app.state.correlator.correlate(records, request.scenario_id)
+            incident = app.state.correlator.correlate(records, correlate_request.scenario_id)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         app.state.store.save_incident(incident)
         return incident.model_dump(mode="json")
 
     @app.post("/api/v1/incidents/{incident_id}/triage")
-    def triage(incident_id: str) -> dict[str, Any]:
-        require_writable()
+    def triage(
+        incident_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_writable(request, authorization)
         incident = app.state.store.get_incident(incident_id)
         if incident is None:
             raise HTTPException(status_code=404, detail="incident not found")
