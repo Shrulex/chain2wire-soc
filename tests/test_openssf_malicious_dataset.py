@@ -82,3 +82,42 @@ def test_rejects_duplicate_json_keys(tmp_path):
     records, manifest = admit_dataset(active, repository_commit=SOURCE_COMMIT, license_path=license_path, withdrawn_root=withdrawn)
     assert "duplicate JSON key" in " ".join(manifest["excluded_reasons"])
     assert "MAL-2026-12" not in {item["report_id"] for item in records}
+
+
+def test_explicit_versions_are_used_without_expanding_broader_osv_ranges(tmp_path):
+    active, withdrawn, license_path = build_tree(tmp_path)
+    write_json(
+        active / "npm" / "range-mismatch" / "MAL-2026-13.json",
+        report(
+            "MAL-2026-13",
+            package="range-mismatch",
+            versions=["1.2.3"],
+            ranges=[{"type": "SEMVER", "events": [{"introduced": "0"}]}],
+        ),
+    )
+    records, _ = admit_dataset(
+        active,
+        repository_commit=SOURCE_COMMIT,
+        license_path=license_path,
+        withdrawn_root=withdrawn,
+    )
+    record = next(item for item in records if item["report_id"] == "MAL-2026-13")
+    assert record["affected_versions"] == ["1.2.3"]
+
+
+def test_json_suffixed_directories_are_not_mistaken_for_reports(tmp_path):
+    active, withdrawn, license_path = build_tree(tmp_path)
+    write_json(
+        active / "npm" / "eth.json" / "MAL-2026-14.json",
+        report("MAL-2026-14", package="nested-package"),
+    )
+    records, manifest = admit_dataset(
+        active,
+        repository_commit=SOURCE_COMMIT,
+        license_path=license_path,
+        withdrawn_root=withdrawn,
+    )
+    assert "MAL-2026-14" in {item["report_id"] for item in records}
+    assert manifest["counts"]["source_reports_seen"] == sum(
+        1 for item in active.rglob("*.json") if item.is_file()
+    )
