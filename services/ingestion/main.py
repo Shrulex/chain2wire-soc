@@ -13,12 +13,13 @@ import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Request, Response, status
+from fastapi import Body, FastAPI, Header, HTTPException, Request, Response, status
 
 from services.ingestion.publisher import EventPublisher, KafkaJsonPublisher
 from services.observability import install_http_metrics
 from services.ingestion.storage import EventConflictError, EventStore
-from shared.schemas import IngestionEvent, PullRequestEvent
+from services.ingestion.sigma import MAX_REPLAY_EVENTS, SigmaRuleValidationError, compile_sigma_rule, evaluate_sigma_rule
+from shared.schemas import IngestionEvent, PullRequestEvent, SecurityTelemetryEvent
 from services.ingestion.normalization import (
     MAX_BATCH_BYTES, SUPPORTED_FORMATS, ParseError, TelemetryInputError, normalize_batch,
 )
@@ -56,6 +57,36 @@ def _store_and_dispatch(
         else "not_configured"
     )
     return duplicate, delivery_status
+
+
+
+def _evaluate_sigma_event(event: IngestionEvent, store: EventStore) -> int:
+    if getattr(event, "event_type", None) != "security_telemetry":
+        return 0
+    created = 0
+    for stored_rule in store.enabled_detection_rules(limit=50):
+        rule = compile_sigma_rule(stored_rule["yaml_text"])
+        match = evaluate_sigma_rule(rule, event)
+        if match is not None and store.record_sigma_match(
+            event_id=event.event_id, rule_id=stored_rule["rule_id"],
+            rule_version=stored_rule["version"], match=match,
+        ):
+            created += 1
+    return created
+
+
+def _replay_sigma_rule(rule: Any, metadata: dict[str, Any], store: EventStore) -> tuple[int, int]:
+    records = store.events_by_type("security_telemetry", limit=MAX_REPLAY_EVENTS)
+    matched = 0
+    for payload in records:
+        event = SecurityTelemetryEvent.model_validate(payload)
+        result = evaluate_sigma_rule(rule, event)
+        if result is not None and store.record_sigma_match(
+            event_id=event.event_id, rule_id=metadata["rule_id"],
+            rule_version=metadata["version"], match=result,
+        ):
+            matched += 1
+    return len(records), matched
 
 
 def _github_signature_is_valid(secret: str, body: bytes, signature: str | None) -> bool:
@@ -177,10 +208,12 @@ def create_app(
         metrics.record_telemetry(parsed.detected_format, "parse_rejected", len(parsed.errors))
         for index, event in enumerate(parsed.events, 1):
             try:
-                if store.add_event(event):
+                is_duplicate = store.add_event(event)
+                if is_duplicate:
                     duplicates += 1
                 else:
                     inserted += 1
+                    _evaluate_sigma_event(event, store)
             except EventConflictError:
                 conflicts += 1
                 record_errors.append(ParseError(index, f"event identity conflict for {event.event_id}"))
@@ -219,6 +252,95 @@ def create_app(
             ),
         }
 
+
+    @app.get("/api/v1/rules")
+    def list_sigma_rules(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        require_local_or_token(request, authorization)
+        bounded = max(1, min(limit, 100))
+        rules = store.list_detection_rules(limit=bounded)
+        return {"rules": rules, "count": len(rules), "limit": bounded}
+
+    @app.get("/api/v1/rules/matches")
+    def list_sigma_matches(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        require_local_or_token(request, authorization)
+        bounded = max(1, min(limit, 500))
+        matches = store.list_sigma_matches(limit=bounded)
+        return {"matches": matches, "count": len(matches), "limit": bounded}
+
+    @app.post("/api/v1/rules/import")
+    async def import_sigma_rule(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_local_or_token(request, authorization)
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > 16 * 1024:
+                raise HTTPException(status_code=413, detail="Sigma rule exceeds the 16 KiB import limit")
+        if not body:
+            raise HTTPException(status_code=400, detail="Sigma rule upload is empty")
+        try:
+            rule_text = bytes(body).decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(status_code=422, detail="Sigma rule must be UTF-8 YAML text") from exc
+        try:
+            compiled = compile_sigma_rule(rule_text)
+        except SigmaRuleValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        try:
+            metadata = store.save_detection_rule(
+                rule_id=compiled.rule_id, title=compiled.title, level=compiled.level,
+                status=compiled.status, tags=list(compiled.tags),
+                yaml_text=compiled.yaml_text, sha256=compiled.sha256,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        scanned, matches_created = (0, 0)
+        if metadata["enabled"]:
+            scanned, matches_created = _replay_sigma_rule(compiled, metadata, store)
+        return {
+            "rule": metadata, "records_scanned": scanned,
+            "matches_created": matches_created, "evaluation": "context_only",
+        }
+
+    @app.post("/api/v1/rules/{rule_id}/enabled")
+    def set_sigma_rule_enabled(
+        rule_id: str,
+        request: Request,
+        enabled: bool = Body(embed=True),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_local_or_token(request, authorization)
+        try:
+            metadata = store.set_detection_rule_enabled(rule_id, enabled)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if metadata is None:
+            raise HTTPException(status_code=404, detail="Sigma rule not found")
+        scanned, matches_created = (0, 0)
+        if metadata["enabled"]:
+            stored = next(
+                (item for item in store.enabled_detection_rules(limit=50)
+                 if item["rule_id"] == rule_id),
+                None,
+            )
+            if stored is not None:
+                compiled = compile_sigma_rule(stored["yaml_text"])
+                scanned, matches_created = _replay_sigma_rule(compiled, metadata, store)
+        return {
+            "rule": metadata, "records_scanned": scanned,
+            "matches_created": matches_created, "evaluation": "context_only",
+        }
+
     @app.get("/api/v1/outbox/status")
     def outbox_status() -> dict[str, int]:
         pending = store.pending_count()
@@ -238,6 +360,8 @@ def create_app(
             duplicate, delivery_status = _store_and_dispatch(
                 event, store, configured_publisher
             )
+            if not duplicate:
+                _evaluate_sigma_event(event, store)
         except EventConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
