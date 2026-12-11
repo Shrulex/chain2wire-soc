@@ -137,6 +137,7 @@ The machine-readable verifier reported:
 | Invalid schema event | Quarantined with source topic/partition/offset, event ID, payload SHA-256, byte count and bounded reason |
 | Quarantine privacy | Raw sentinel payload not present in quarantine envelope |
 | Poison source offset | pr.events committed offset advanced to 3 only after quarantine publish succeeded |
+| SOC API outage | Source committed offset remained exactly unchanged while SOC API was stopped; after restart the event was persisted once and the offset advanced by one |
 
 The relay's offset commit path was corrected as part of this exercise. kafka-python 2.3.x requires leader_epoch as an integer; -1 is the protocol's unknown-epoch sentinel. Passing None caused a ValueError during offset serialization, so the relay could store an event while repeatedly failing to acknowledge its source offset. The runtime run passed after changing this to OffsetAndMetadata(next_offset, empty_metadata, -1). The two-field fallback remains for older supported client constructors.
 
@@ -144,11 +145,11 @@ The local broker configuration was also updated: Redpanda is pinned to v26.3.2, 
 
 ### Live SOC API outage/recovery verification
 
-The runtime verifier now deliberately stops the SOC API after a known Kafka source offset has committed, publishes one additional valid PR event, and waits for the relay to log a retry for that exact topic/partition/offset. It confirms the committed offset does not advance past the failed message while the SOC API is unavailable. It then starts the same SOC API container, waits for its health endpoint, verifies the event is persisted exactly once, and confirms the source offset advances only after persistence succeeds. The post-recovery incident list remains empty because the injected item is raw source context, not a detector/verifier-backed incident.
+The runtime verifier now deliberately stops the SOC API after a known Kafka source offset has committed, publishes one additional valid PR event, and waits for the relay to log a retry for that exact topic/partition/offset. It confirms the committed offset remains exactly equal to the pre-outage value while the SOC API is unavailable, and checks that the newly published message is exactly the next offset in the single-partition test topic. It then starts the same SOC API container, waits for its health endpoint, verifies the event is persisted exactly once, and confirms the source offset advances only after persistence succeeds. The post-recovery incident list remains empty because the injected item is raw source context, not a detector/verifier-backed incident.
 
 The retry log includes source topic, partition, offset and exception class only; it does not log the payload, authorization header, or exception detail/response body. The live workflow also verifies the duplicate replay and schema-invalid quarantine paths on the same ephemeral broker.
 
-This validates one controlled, single-node SOC API stop/start recovery case on an ephemeral GitHub Actions runner. It does not establish multi-replica failover, broker outage recovery, disk corruption recovery, multi-host failover, queue saturation/throughput guarantees, or a production availability SLA. Quarantine-publication failure remains unit/contract-tested rather than separately fault-injected in this live run.
+The verifier restarts SOC API in a finally path even when the fault-injection assertions fail. This validates one controlled, single-node SOC API stop/start recovery case on an ephemeral GitHub Actions runner. It does not establish multi-replica failover, broker outage recovery, disk corruption recovery, multi-host failover, queue saturation/throughput guarantees, or a production availability SLA. Quarantine-publication failure remains unit/contract-tested rather than separately fault-injected in this live run.
 
 ### Remaining runtime scope
 
