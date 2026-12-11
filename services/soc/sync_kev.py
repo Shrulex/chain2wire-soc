@@ -21,7 +21,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--database",
         default=os.getenv("SOC_DATABASE_PATH"),
-        help="SOC SQLite/SQLCipher database path (defaults to SOC_DATABASE_PATH or in-memory)",
+        help="SOC SQLite/SQLCipher database path (defaults to SOC_DATABASE_PATH; a persistent path is required)",
     )
     parser.add_argument("--timeout", type=float, default=15.0)
     parser.add_argument(
