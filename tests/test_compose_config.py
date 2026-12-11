@@ -16,6 +16,7 @@ def test_compose_file_parses_and_services_use_opt_in_profiles():
     services = compose["services"]
 
     assert set(services) == {
+        "redpanda-config-init",
         "redpanda",
         "kafka-acl-init",
         "neo4j",
@@ -25,8 +26,12 @@ def test_compose_file_parses_and_services_use_opt_in_profiles():
         "soc-relay",
         "zeek-sensor",
     }
-    for name in ("redpanda", "kafka-acl-init", "neo4j", "anvil", "ingestion-api", "soc-api", "soc-relay"):
+    for name in ("redpanda-config-init", "redpanda", "kafka-acl-init", "neo4j", "anvil", "ingestion-api", "soc-api", "soc-relay"):
         assert "full-lab" in services[name]["profiles"]
+    assert services["redpanda-config-init"]["network_mode"] == "none"
+    assert services["redpanda-config-init"]["user"] == "0:0"
+    assert services["redpanda-config-init"]["restart"] == "no"
+    assert services["redpanda"]["depends_on"]["redpanda-config-init"]["condition"] == "service_completed_successfully"
     assert services["kafka-acl-init"]["network_mode"] == "service:redpanda"
     assert services["kafka-acl-init"]["restart"] == "no"
     assert "zeek-offline" in services["zeek-sensor"]["profiles"]
@@ -102,6 +107,6 @@ def test_redpanda_requires_mtls_and_does_not_publish_admin_api():
     services = load_compose()["services"]
     broker = services["redpanda"]
     assert broker["ports"] == ["127.0.0.1:19092:19092"]
-    assert broker["cap_add"] == ["CHOWN"]
     assert broker["group_add"] == ["${KAFKA_CERT_GID:-1000}"]
+    assert "redpanda_config:/etc/redpanda" in broker["volumes"]
     assert "9644" not in " ".join(broker["ports"])
