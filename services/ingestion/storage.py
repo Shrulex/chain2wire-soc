@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3  # row type annotation; runtime connection may be SQLCipher
 import threading
 from pathlib import Path
 from typing import Any
