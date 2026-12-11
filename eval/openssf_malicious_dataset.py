@@ -186,7 +186,7 @@ def admit_dataset(
     license_text = license_file.read_text(encoding="utf-8", errors="strict")
     if "Apache License" not in license_text or "Version 2.0" not in license_text:
         raise DatasetAdmissionError("source LICENSE file does not identify Apache License 2.0")
-    reports = sorted(base.rglob("*.json"))
+    reports = sorted(path for path in base.rglob("*.json") if path.is_file())
     if len(reports) > MAX_TOTAL_REPORTS:
         raise DatasetAdmissionError(f"report count exceeds {MAX_TOTAL_REPORTS}")
     admitted: list[dict[str, Any]] = []
@@ -213,7 +213,7 @@ def admit_dataset(
         withdrawn_base = Path(withdrawn_root)
         if not withdrawn_base.is_dir():
             raise DatasetAdmissionError("withdrawn report directory does not exist")
-        for path in sorted(withdrawn_base.rglob("*.json")):
+        for path in sorted(path for path in withdrawn_base.rglob("*.json") if path.is_file()):
             raw = path.read_bytes()
             withdrawn_manifest.append({
                 "source_path": path.relative_to(withdrawn_base).as_posix(),
