@@ -57,3 +57,26 @@ External package code is never installed or executed. The dataset is a package-v
 - OpenSSF contributing guidance: https://github.com/ossf/malicious-packages/blob/main/CONTRIBUTING.md
 - OpenSSF dependency confusion policy: https://github.com/ossf/malicious-packages/blob/main/docs/dependency_confusion.md
 - OSV schema: https://ossf.github.io/osv-schema/
+
+## Local SOC snapshot import and SBOM use
+
+The admission workflow uploads three files as the openssf-malicious-packages-admitted GitHub Actions artifact: packages.jsonl, manifest.json and source-hashes.json. The artifact is retained for 30 days. Download those files from a successful run, or reproduce them from the exact pinned source checkout using the admission command above.
+
+Before changing a database, verify the downloaded files:
+
+    python -m services.soc.openssf_package_feed --dataset-jsonl build/openssf-malicious-packages/packages.jsonl --manifest build/openssf-malicious-packages/manifest.json --source-hashes build/openssf-malicious-packages/source-hashes.json --check-only
+
+To import the verified snapshot into a persistent local SOC database, configure a database path and the existing SQLCipher requirement/key policy through a protected runtime secret provider. Do not put a database key in a shell command, repository file, CI output, or the same directory as the database. The SQLCipher key must be retained out of band; loss of the key makes the database unrecoverable.
+
+PowerShell example (the encryption key is intentionally not set inline):
+
+    $env:SOC_DATABASE_PATH = "data\soc.sqlite3"
+    $env:SOC_DATABASE_ENCRYPTION_REQUIRED = "true"
+    # Supply SOC_DATABASE_ENCRYPTION_KEY from a protected local secret provider.
+    python -m services.soc.openssf_package_feed --dataset-jsonl build/openssf-malicious-packages/packages.jsonl --manifest build/openssf-malicious-packages/manifest.json --source-hashes build/openssf-malicious-packages/source-hashes.json
+
+The importer verifies the dataset ID, pinned source commit, Apache-2.0 license identifier, curated JSONL digest, complete source-hash-manifest digest, every admitted report's source-file SHA-256, report IDs, package identities and explicit versions before a single SQLite transaction replaces the prior snapshot. A failed verification or failed transaction leaves the last-known-good snapshot intact. It refuses an in-memory database for import.
+
+Once imported, the existing SOC SBOM analysis route automatically cross-checks every version-pinned CycloneDX/SPDX component against the local OpenSSF snapshot. No external request is made for this check. The independent OSV lookup remains disabled unless the operator separately opts in using X-Allow-External-OSV: true. The report records the source commit, report ID, source-file hash and references. A match is an analyst-review candidate only; an SBOM cannot establish whether a package was obtained from a public registry or a same-name private registry. No incident or automated response is created.
+
+The importer is local-only. The hosted Render demo remains read-only, uses ephemeral storage and is not an appropriate place to import real evidence or this corpus. No package archives, install scripts or executable content are fetched, installed, built or executed by this feature.
