@@ -76,6 +76,7 @@ services:
       KAFKA_BOOTSTRAP: redpanda:9092
       EVENT_DB_PATH: /app/data/events.sqlite3
       INGEST_WEBHOOK_SECRET: "${INGEST_WEBHOOK_SECRET:-}"
+      INGEST_API_TOKEN: "${INGEST_API_TOKEN:-chain2wire-local-development-only}"
     ports:
       - "127.0.0.1:8001:8001"
     volumes:

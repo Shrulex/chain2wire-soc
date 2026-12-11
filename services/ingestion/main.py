@@ -18,6 +18,9 @@ from fastapi import FastAPI, Header, HTTPException, Request, Response, status
 from services.ingestion.publisher import EventPublisher, KafkaJsonPublisher
 from services.ingestion.storage import EventConflictError, EventStore
 from shared.schemas import IngestionEvent, PullRequestEvent
+from services.ingestion.normalization import (
+    MAX_BATCH_BYTES, SUPPORTED_FORMATS, ParseError, TelemetryInputError, normalize_batch,
+)
 
 
 SUPPORTED_GITHUB_PR_ACTIONS = {"opened", "synchronize", "reopened", "closed"}
@@ -66,6 +69,7 @@ def create_app(
     database_path: str | Path | None = None,
     publisher: EventPublisher | None = None,
     webhook_secret: str | None = None,
+    api_token: str | None = None,
 ) -> FastAPI:
     db_path = database_path or os.getenv(
         "EVENT_DB_PATH", str(Path("data") / "events.sqlite3")
@@ -86,6 +90,8 @@ def create_app(
     app.state.event_store = store
     app.state.publisher = configured_publisher
     app.state.webhook_secret = secret
+    ingest_token = api_token if api_token is not None else os.getenv("INGEST_API_TOKEN")
+    app.state.ingest_api_token = ingest_token
 
     @app.get("/healthz")
     def health() -> dict[str, Any]:
@@ -97,6 +103,109 @@ def create_app(
             "pending_outbox": store.pending_count(),
         }
 
+
+    def require_local_or_token(request: Request, authorization: str | None) -> None:
+        if ingest_token:
+            supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+            if not authorization or not authorization.startswith("Bearer ") or not hmac.compare_digest(supplied, ingest_token):
+                raise HTTPException(status_code=401, detail="valid ingestion bearer token required")
+            return
+        peer = request.client.host if request.client else ""
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail="remote ingestion is disabled until INGEST_API_TOKEN is configured",
+            )
+
+    @app.get("/api/v1/ingest/formats")
+    def ingest_formats() -> dict[str, Any]:
+        return {
+            "formats": list(SUPPORTED_FORMATS),
+            "maximum_batch_bytes": MAX_BATCH_BYTES,
+            "maximum_records": 5000,
+            "maximum_record_bytes": 262144,
+            "privacy": "Raw source lines are not persisted; a SHA-256 digest and redacted bounded metadata are stored.",
+        }
+
+    @app.post("/api/v1/ingest")
+    async def ingest_telemetry(
+        request: Request,
+        response: Response,
+        x_source_format: str = Header(default="auto"),
+        x_source_name: str = Header(default="uploaded-telemetry"),
+        x_scenario_id: str | None = Header(default=None),
+        x_field_mapping: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_local_or_token(request, authorization)
+        if not x_source_name.strip() or len(x_source_name) > 256:
+            raise HTTPException(status_code=400, detail="X-Source-Name must contain 1 to 256 characters")
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > MAX_BATCH_BYTES:
+                raise HTTPException(status_code=413, detail="upload exceeds the 10 MiB limit")
+        try:
+            mapping = json.loads(x_field_mapping) if x_field_mapping else {}
+            if not isinstance(mapping, dict) or any(
+                not isinstance(key, str) or not isinstance(value, str)
+                for key, value in mapping.items()
+            ):
+                raise ValueError("field mapping must be a JSON object of canonical field names to source paths")
+            parsed = normalize_batch(
+                bytes(body),
+                file_format=x_source_format,
+                source_name=x_source_name,
+                scenario_id=x_scenario_id,
+                field_mapping=mapping,
+            )
+        except (TelemetryInputError, ValueError, json.JSONDecodeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        inserted = 0
+        duplicates = 0
+        conflicts = 0
+        record_errors = list(parsed.errors)
+        for index, event in enumerate(parsed.events, 1):
+            try:
+                if store.add_event(event):
+                    duplicates += 1
+                else:
+                    inserted += 1
+            except EventConflictError:
+                conflicts += 1
+                record_errors.append(ParseError(index, f"event identity conflict for {event.event_id}"))
+
+        published = _dispatch_pending(store, configured_publisher)
+        pending = store.pending_count()
+        if record_errors and (inserted or duplicates):
+            response.status_code = 207
+        elif record_errors and not inserted and not duplicates:
+            response.status_code = 422
+        else:
+            response.status_code = 202
+        return {
+            "source_name": x_source_name,
+            "detected_format": parsed.detected_format,
+            "records_seen": parsed.records_seen,
+            "accepted": inserted + duplicates,
+            "inserted": inserted,
+            "duplicates": duplicates,
+            "conflicts": conflicts,
+            "published_now": published,
+            "pending_outbox": pending,
+            "record_errors": [
+                {"record_number": item.record_number, "message": item.message}
+                for item in record_errors[:100]
+            ],
+            "errors_truncated": len(record_errors) > 100,
+            "delivery_status": (
+                "published" if configured_publisher is not None and pending == 0
+                else "pending" if configured_publisher is not None
+                else "not_configured"
+            ),
+        }
+
     @app.get("/api/v1/outbox/status")
     def outbox_status() -> dict[str, int]:
         return {"pending": store.pending_count()}
@@ -104,11 +213,11 @@ def create_app(
     @app.post("/api/v1/events", response_model=dict, status_code=status.HTTP_202_ACCEPTED)
     def ingest_event(
         event: IngestionEvent,
+        request: Request,
         response: Response,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        if secret and authorization != f"Bearer {secret}":
-            raise HTTPException(status_code=401, detail="invalid webhook credential")
+        require_local_or_token(request, authorization)
 
         try:
             duplicate, delivery_status = _store_and_dispatch(
@@ -230,7 +339,11 @@ def create_app(
         return item
 
     @app.post("/api/v1/outbox/flush")
-    def flush_outbox() -> dict[str, int]:
+    def flush_outbox(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, int]:
+        require_local_or_token(request, authorization)
         published = _dispatch_pending(store, configured_publisher)
         return {"published": published, "pending": store.pending_count()}
 

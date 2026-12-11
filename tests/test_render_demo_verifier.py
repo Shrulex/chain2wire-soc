@@ -22,23 +22,7 @@ class _Response:
         return json.dumps(self.payload).encode("utf-8")
 
 
-def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
-    incidents = [
-        {
-            "incident_id": f"incident-{index}",
-            "decision": {"final_verdict": verdict},
-        }
-        for index, verdict in enumerate([
-            "ESCALATE_BLOCK",
-            "NEEDS_HUMAN",
-            "DISMISS_FP",
-            "NEEDS_HUMAN",
-            "ESCALATE_BLOCK",
-            "NEEDS_HUMAN",
-            "DISMISS_FP",
-        ])
-    ]
-
+def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
     def fake_urlopen(request, timeout):
         assert timeout == 12
         url = request.full_url
@@ -46,31 +30,30 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
             raise urllib.error.HTTPError(url, 405, "Method Not Allowed", {}, None)
         if url.endswith("/healthz"):
             return _Response({
-                "status": "ok",
-                "read_only": True,
-                "demo_mode": True,
-                "seed_summary": {"scenario_count": 8, "incident_count": 7},
+                "status": "ok", "read_only": True, "demo_mode": False,
+                "seed_summary": None,
             })
         if url.endswith("/api/health"):
             return _Response({"status": "ok", "mode": "read-only-research-demo"})
-        if url.endswith("/api/v1/incidents?limit=50") or url.endswith("/api/incidents?limit=50"):
-            return _Response(incidents)
-        if url.endswith("/sarif"):
-            return _Response({"version": "2.1.0", "runs": [{"results": []}]})
-        if url.endswith("/api/v1/telemetry/flow-drift?limit=50") or url.endswith("/api/telemetry/flow-drift?limit=50"):
-            return _Response([{
-                "record_id": "drift-event",
-                "scenario_id": "m8-benign-no-alert",
-                "record_type": "flow_drift_observation",
-                "details": {"interpretation": "distribution change only; not an attack verdict"},
-            }])
+        if url.endswith("/api/v1/incidents?limit=50"):
+            return _Response([])
+        if url.endswith("/api/v1/telemetry/events?limit=50"):
+            return _Response([])
+        if url.endswith("/api/v1/telemetry/flow-drift?limit=50"):
+            return _Response([])
+        if url.endswith("/api/incidents?limit=50"):
+            return _Response([])
+        if url.endswith("/api/telemetry/flow-drift?limit=50"):
+            return _Response([])
+        if url.endswith("/"):
+            return _Response("<html><h1>Chain2Wire</h1></html>")
         if url.endswith("/provenance"):
             return _Response("<html><h1>Provenance graph</h1></html>")
         if url.endswith("/verification"):
             return _Response("<html><h1>Verification lab</h1></html>")
         if url.endswith("/telemetry"):
             return _Response("<html><h1>Model telemetry</h1></html>")
-        return _Response({"incident": {"incident_id": "incident-0"}})
+        return _Response({"detail": "not found"})
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen) as mocked:
         report = verify(
@@ -80,45 +63,33 @@ def test_hosted_demo_verifier_checks_read_paths_and_all_mutations_are_blocked():
         )
 
     assert report["passed"] is True
-    assert report["seed"] == {"scenarios": 8, "incidents": 7}
-    assert report["check_count"] == 16
-    assert {
-        check["name"] for check in report["checks"]
-        if check["name"].startswith("dashboard_") and check["name"].endswith("_page")
-    } == {
-        "dashboard_provenance_page",
-        "dashboard_verification_page",
-        "dashboard_telemetry_page",
-    }
+    assert report["data_mode"] == "empty_no_synthetic_seed"
+    assert report["check_count"] == 15
     assert report["checks"][-4:] == [
         {"name": "api_record_write_blocked", "method": "POST", "status": 405},
         {"name": "api_correlation_write_blocked", "method": "POST", "status": 405},
         {"name": "api_triage_write_blocked", "method": "POST", "status": 405},
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
-    assert mocked.call_count == 16
+    assert mocked.call_count == 15
 
 
-def test_hosted_demo_verifier_fails_when_api_is_not_read_only():
+def test_hosted_verifier_fails_if_synthetic_seeding_is_enabled():
     def fake_urlopen(request, timeout):
         return _Response({
-            "status": "ok",
-            "read_only": False,
-            "demo_mode": True,
+            "status": "ok", "read_only": True, "demo_mode": True,
             "seed_summary": {"scenario_count": 8, "incident_count": 7},
         })
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen):
-        with pytest.raises(RuntimeError, match="read_only is not true"):
+        with pytest.raises(RuntimeError, match="synthetic demo mode is still enabled"):
             verify("https://api.example.test", "https://dashboard.example.test")
 
 
-def test_hosted_demo_verifier_rejects_credentials_in_base_url():
+def test_hosted_verifier_rejects_credentials_in_base_url():
     with pytest.raises(ValueError, match="must not embed credentials"):
-        verify(
-            "https://user:password@api.example.test",
-            "https://dashboard.example.test",
-        )
+        verify("https://user:password@api.example.test", "https://dashboard.example.test")
+
 
 def test_verifier_cli_writes_newline_terminated_json_and_sha256(
     tmp_path, monkeypatch, capsys
@@ -134,7 +105,7 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
             "dashboard_url": dashboard_url,
             "timeout": timeout,
         })
-        return {"passed": True, "check_count": 13}
+        return {"passed": True, "check_count": 15}
 
     monkeypatch.setattr(verify_render_demo, "verify", fake_verify)
     monkeypatch.setattr(
@@ -153,8 +124,6 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
     assert raw.endswith(b"\n")
     assert json.loads(raw)["passed"] is True
     assert calls["timeout"] == 120.0
-
     printed = json.loads(capsys.readouterr().out)
     assert printed["passed"] is True
     assert printed["sha256"] == __import__("hashlib").sha256(raw).hexdigest()
-

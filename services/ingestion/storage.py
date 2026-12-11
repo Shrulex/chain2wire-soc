@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 from pathlib import Path
@@ -16,6 +17,7 @@ TOPICS = {
     "build_scenario": "build.events",
     "zeek_connection": "zeek.flows",
     "flow_drift_observation": "wire.drift",
+    "security_telemetry": "security.telemetry",
 }
 
 
@@ -32,11 +34,17 @@ class EventStore:
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._connection = sqlite3.connect(
-            self.database_path, check_same_thread=False, isolation_level=None
+            self.database_path, timeout=5.0, check_same_thread=False, isolation_level=None
         )
+        if self.database_path != ":memory:" and os.name == "posix":
+            try:
+                os.chmod(self.database_path, 0o600)
+            except OSError:
+                pass
         self._connection.row_factory = sqlite3.Row
         with self._lock:
             self._connection.execute("PRAGMA foreign_keys=ON")
+            self._connection.execute("PRAGMA busy_timeout=5000")
             self._connection.execute("PRAGMA journal_mode=WAL")
             self._connection.execute("PRAGMA synchronous=FULL")
             self._connection.executescript(
@@ -76,6 +84,8 @@ class EventStore:
         # the caller did not explicitly provide a timestamp.
         identity_payload = dict(event_payload)
         timestamp_was_supplied = "timestamp" in event.model_fields_set
+        if getattr(event, "timestamp_quality", None) == "ingest_time":
+            timestamp_was_supplied = False
         if not timestamp_was_supplied:
             identity_payload.pop("timestamp", None)
         identity_json = json.dumps(

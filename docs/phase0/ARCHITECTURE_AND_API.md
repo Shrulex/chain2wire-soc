@@ -7,7 +7,7 @@
 
 The system is an event-driven pipeline with six logical modules:
 
-A. **Ingestion, telemetry, and lab plane** — GitHub PR metadata, controlled build scenarios, Zeek connection metadata, Redpanda-compatible event transport, and reproducible benchmark fixtures.
+A. **Ingestion, telemetry, and lab plane** — GitHub PR metadata, controlled build scenarios, Zeek and normalized external security telemetry, Redpanda-compatible event transport, and reproducible regression fixtures.
 
 B. **Code-graph slicing** — Tree-sitter and Slither extraction; AST/CFG/DFG and install-hook relations; heterogeneous graph scoring (R-GCN/GATv2); evidence-bearing code slices.
 
@@ -47,8 +47,8 @@ These models are carried by a Pydantic discriminated union named `IngestionEvent
 
 The FastAPI service exposes:
 - `GET /healthz` — process and SQLite health plus outbox depth.
-- `POST /api/v1/events` — typed internal ingestion endpoint; optional bearer token when `INGEST_WEBHOOK_SECRET` is configured.
-- `POST /webhooks/github` — GitHub pull-request webhook; disabled unless a webhook secret is configured; validates `X-Hub-Signature-256` with HMAC-SHA256 before parsing only PR metadata.
+- `POST /api/v1/events` — typed internal ingestion endpoint; non-loopback writes require `INGEST_API_TOKEN` (separate from webhook HMAC).
+- `POST /webhooks/github` — GitHub pull-request webhook; disabled unless `INGEST_WEBHOOK_SECRET` is configured; validates `X-Hub-Signature-256` with HMAC-SHA256 before parsing only PR metadata.
 - `GET /api/v1/events/{event_id}` — retrieve the canonical stored JSON event.
 - `GET /api/v1/outbox/status` and `POST /api/v1/outbox/flush` — inspect and retry pending event delivery.
 
@@ -75,7 +75,7 @@ The `zeek-offline` Compose profile analyses an explicit PCAP. It does not perfor
 
 ## 6. M1 lab and execution modes
 
-- **CPU/mock path:** FastAPI + SQLite event store/outbox, fake publisher tests, synthetic event fixtures, Zeek parser unit tests. It needs no Docker, CUDA, Redpanda, Neo4j, Anvil, or paid service.
+- **Local CPU path:** FastAPI + SQLite event store/outbox and bounded real-telemetry normalizers. Synthetic fixtures remain only for regression/ablation tests. It needs no Docker, CUDA, Redpanda, Neo4j, Anvil, or paid service.
 - **Optional full-lab profile:** Redpanda, Neo4j, Anvil, and ingestion API. Services bind host ports to loopback and do not mount the Docker socket.
 - **Optional Zeek offline profile:** pinned Zeek image reads a supplied PCAP read-only and writes JSON logs to the ignored artefact directory.
 
@@ -160,7 +160,7 @@ These container fixtures are not a VM boundary and are not approved for arbitrar
 
 The M5 CPU/mock implementation stores validated typed records in SQLite and builds incident edges only from explicit shared identifiers or exact evidence references. Supported match keys are `pr_id`, `commit_sha`, `build_id`, `container_id`, exact shared evidence references, and SandboxVerdict links through matching `event_id` / `alert_id`. `scenario_id` scopes records but never creates an edge by itself. Temporal proximity is never used as a causal link.
 
-The SOC API accepts `pull_request`, `build_scenario`, `zeek_connection`, `code_alert`, `flow_alert`, and `sandbox_verdict` records. It exposes record ingestion, scenario correlation, incident retrieval, triage, and SARIF 2.1.0 export. Identical record IDs/content are idempotent; reuse of the same ID with different content returns a conflict.
+The SOC API accepts `pull_request`, `build_scenario`, `zeek_connection`, `security_telemetry`, `code_alert`, `flow_alert`, `flow_drift_observation`, and `sandbox_verdict` records. It exposes record ingestion, scenario correlation, incident retrieval, triage, and SARIF 2.1.0 export. Identical record IDs/content are idempotent; reuse of the same ID with different content returns a conflict.
 
 The triage graph consists of deterministic structured-evidence Investigator, Challenger, and Judge nodes. The optional LangGraph StateGraph invokes the same functions; no LLM provider or key is required. The judge emits `ESCALATE_BLOCK` only when explicit cross-layer provenance and positive deterministic verification agree; `DISMISS_FP` requires only `NO_EXPLOIT` results and all present detector scores below the provisional threshold; all ambiguity routes to `NEEDS_HUMAN`. Confidence constants are policy weights, not calibrated probabilities.
 
@@ -174,3 +174,57 @@ The SOC dashboard defaults to a loopback backend `http://127.0.0.1:8004` and mus
 
 The CPU-only ablation entry point is `python -m eval.run_ablations --seed 42`. It records fixture version/hash, seed, runner version, raw scenario decisions and metrics for explicit provenance correlation, dialectical triage, and trusted-benign gated feature adaptation.
 
+
+
+## 9. External security telemetry normalization and ingestion
+
+The local ingestion API now exposes GET /api/v1/ingest/formats and POST
+/api/v1/ingest. Supported input types are:
+
+- JSON document (object or array) and JSONL.
+- CSV (comma or detected semicolon delimiter) and TSV with headers.
+- Zeek JSONL and Zeek TSV, including #separator, #fields, #types and the
+  Zeek unset-field marker.
+- Common Event Format (CEF) with bounded key/value extension parsing.
+- RFC5424 syslog. RFC3164/BSD syslog is not currently accepted.
+
+The auto mode detects formats by content signature/header. A caller may
+supply X-Source-Format, X-Source-Name, and optional JSON X-Field-Mapping.
+Mapping keys must be canonical field names; values are source-field paths
+(including dotted paths). The canonical record covers timestamp,
+category/action, severity/outcome, host/user/process, executable, command
+line, network endpoints/protocol and bounded message/attributes.
+
+Limits: 10 MiB per upload, 256 KiB per record, 5,000 records, 40 unknown
+attributes and 12 KiB of serialized attributes. Binary formats, XML, PCAP,
+arbitrary documents, compressed archives, Windows EVTX, cloud vendor APIs,
+and live syslog sockets are not accepted by this HTTP importer. PCAP must be
+converted offline to Zeek logs before ingestion. CSV requires a header row.
+
+Missing timestamps are assigned ingestion time and marked ingest_time;
+timezone-naive values are interpreted as UTC and marked assumed_utc. Invalid
+rows are returned as record-level errors while valid rows in the same batch
+are kept; mixed batches return HTTP 207. Repeated upload of the same source
+name and bytes has stable batch/event identity. Identical records within a
+batch receive distinct deterministic event IDs by row ordinal.
+
+The normalizer stores canonical metadata, a canonical-record SHA-256 and
+bounded redacted attributes. It does not persist raw input lines. Nested
+sensitive-key attributes are omitted and common inline bearer/password/token
+patterns are redacted. This is minimization, not a guarantee of complete secret
+or PII discovery; users must avoid uploading credentials and legally
+restricted data. Source IPs, hostnames, usernames and command lines may still
+be personal or sensitive data and require access controls and retention
+governance.
+
+The security_telemetry event is routed to security.telemetry, accepted by
+the typed SOC record registry, and exposed via
+GET /api/v1/telemetry/events. General security telemetry is context only:
+the correlator still requires explicit linked code or flow alerts before it
+can create an incident. Raw logs, a drift signal or an unfamiliar event type
+must not automatically become an attack verdict.
+
+The importer requires INGEST_API_TOKEN for non-loopback requests. If it is
+not configured, only loopback callers are allowed. GitHub webhook HMAC
+credentials remain separate. The Render Blueprint does not deploy this
+ingestion service; public hosted writes remain blocked.

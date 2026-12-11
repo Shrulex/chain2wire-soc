@@ -12,6 +12,7 @@ from shared.schemas import (
     FlowDriftObservation,
     PullRequestEvent,
     SandboxVerdict,
+    SecurityTelemetryEvent,
     ZeekConnectionEvent,
 )
 
@@ -23,6 +24,7 @@ RECORD_MODELS = {
     "code_alert": CodeSliceAlert,
     "flow_alert": EncryptedFlowAlert,
     "flow_drift_observation": FlowDriftObservation,
+    "security_telemetry": SecurityTelemetryEvent,
     "sandbox_verdict": SandboxVerdict,
 }
 
@@ -33,6 +35,7 @@ SocRecord = Union[
     CodeSliceAlert,
     EncryptedFlowAlert,
     FlowDriftObservation,
+    SecurityTelemetryEvent,
     SandboxVerdict,
 ]
 
@@ -47,6 +50,7 @@ class RecordInput(BaseModel):
         "code_alert",
         "flow_alert",
         "flow_drift_observation",
+        "security_telemetry",
         "sandbox_verdict",
     ]
     payload: dict[str, Any]
@@ -191,6 +195,31 @@ def summarize_record(record: SocRecord) -> dict[str, Any]:
             "attack_labels_present": record.attack_labels_present,
             "online_model_adaptation": record.online_model_adaptation,
             "interpretation": "distribution change only; not an attack verdict",
+        }
+    elif isinstance(record, SecurityTelemetryEvent):
+        result["details"] = {
+            "source_name": record.source_name,
+            "source_format": record.source_format,
+            "category": record.category,
+            "action": record.action,
+            "severity": record.severity,
+            "outcome": record.outcome,
+            "host_name": record.host_name,
+            "user_name": record.user_name,
+            "process_name": record.process_name,
+            "process_id": record.process_id,
+            "parent_process_id": record.parent_process_id,
+            "executable": record.executable,
+            "command_line": record.command_line,
+            "source_ip": str(record.src_ip) if record.src_ip is not None else None,
+            "destination_ip": str(record.dst_ip) if record.dst_ip is not None else None,
+            "source_port": record.src_port,
+            "destination_port": record.dst_port,
+            "protocol": record.protocol,
+            "message": record.message,
+            "timestamp_quality": record.timestamp_quality,
+            "canonical_record_sha256": record.canonical_record_sha256,
+            "attributes": record.attributes,
         }
     elif isinstance(record, SandboxVerdict):
         result["alert_id"] = record.alert_id

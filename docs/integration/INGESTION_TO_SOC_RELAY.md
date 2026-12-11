@@ -8,7 +8,7 @@
 The ingestion API already persists typed source events in SQLite and can publish them to Redpanda/Kafka topics. The SOC API accepts corresponding typed records. The relay closes that specific broker-to-SOC storage gap.
 
 ```text
-GitHub PR webhook / typed event / Zeek adapter
+GitHub PR webhook / typed event / normalized telemetry
                   |
                   v
         Ingestion API + SQLite outbox
@@ -18,7 +18,7 @@ GitHub PR webhook / typed event / Zeek adapter
                   v
               Redpanda
        pr.events / build.events
-          zeek.flows / wire.drift
+          zeek.flows / wire.drift / security.telemetry
                   |
              SOC relay
          strict schema validation
@@ -39,6 +39,7 @@ This path transfers source context into the SOC evidence store. It does **not** 
 | `build.events` | `build_scenario` | Build/container metadata and controlled scenario kind |
 | `zeek.flows` | `zeek_connection` | Connection metadata from Zeek `conn.log`; not packet sequence features |
 | `wire.drift` | `flow_drift_observation` | Distribution-change context only; not an alert or maliciousness label |
+| `security.telemetry` | `security_telemetry` | Normalized external network/auth/endpoint context; not inherently an alert |
 
 The topic determines the expected record type. The relay validates the payload using the shared Pydantic model before forwarding a normalized representation. Unknown topics, invalid JSON, oversized messages and schema mismatches are not forwarded.
 
@@ -60,7 +61,7 @@ The relay gives **at-least-once delivery**, not exactly-once processing. Operato
 The Redpanda image is pinned to the supported v26.3.2 release for local and CI runtime verification. The broker runs only inside the ephemeral local/CI Compose network; it is not a hosted service.
 
 The opt-in `full-lab` profile now includes:
-- `ingestion-api` on host loopback port 8001;
+- `ingestion-api` on host loopback port 8001; it uses a local-development-only default bearer token (override with `INGEST_API_TOKEN`), not a production credential;
 - `soc-api` on host loopback port 8002, with its SQLite database in a named local volume;
 - `soc-relay`, which has no published host port and connects to Redpanda and the SOC API over the Compose network;
 - the existing Redpanda broker and optional lab services.
@@ -77,7 +78,7 @@ docker compose --profile full-lab logs --no-color --tail 160 redpanda soc-api in
 docker compose --profile full-lab down --volumes --remove-orphans
 ```
 
-This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. The verifier publishes fixed synthetic events, checks SOC storage, duplicate replay, committed offsets, and metadata-only quarantine, then exits. It does not execute packages or contact external services. A local environment should still be resource-checked before starting containers. The same check is available through the dedicated GitHub Actions workflow's manual run or its verification-branch push trigger.
+This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. The verifier publishes four typed regression messages for relay reliability, then imports one trace-derived Zeek record from the official Zeek documentation through the real multi-format upload endpoint. It verifies the new `security.telemetry` topic, stored normalized context, repeat-upload idempotency, source offsets, and metadata-only quarantine. The four fixed records remain protocol regression inputs, not detection evidence. It does not execute packages or contact external services. A local environment should still be resource-checked before starting containers. The same check is available through the dedicated GitHub Actions workflow's manual run or its verification-branch push trigger.
 
 Example typed PR event:
 
@@ -117,8 +118,10 @@ The machine-readable verifier reported:
 
 | Check | Observed result |
 |---|---|
-| Typed source events | Four records published and stored: pull request, build scenario, Zeek connection, flow-drift observation |
-| SOC evidence store | Four matching typed records persisted |
+| Typed relay regression records | Four records published and stored: pull request, build scenario, Zeek connection, flow-drift observation |
+| Trace-derived real telemetry | One Zeek conn.log record from the official tmi1.pcap-derived documentation example imported via `POST /api/v1/ingest`, published to `security.telemetry`, relayed, and read back with source IP/destination IP/port/protocol intact |
+| Telemetry repeat upload | Same file and source name replayed; one insert followed by one duplicate, with no extra outbox record |
+| SOC evidence store | Five matching typed records persisted (four protocol regression records plus one trace-derived telemetry record) |
 | Drift semantics | Flow-drift record is visible as context only |
 | Incident side effect | Zero incidents created from source records alone |
 | Duplicate replay | Same PR event delivered twice; one SOC record retained |
@@ -135,4 +138,4 @@ The local broker configuration was also updated: Redpanda is pinned to v26.3.2, 
 
 Contract tests still cover retryable SOC outages and quarantine-publication failure. Those failure modes have not yet been exercised as live broker outage/recovery scenarios in this runtime workflow. Live Neo4j/Zeek sensor integration, production authentication, durable production storage and enterprise broker operation remain unverified.
 
-The passing runtime smoke proves only the tested synthetic topic-to-SOC delivery, idempotent replay, offset-commit and poison-message quarantine contract. It does not prove real attack detection, code/flow model fusion, incident triage from raw source events, production throughput, multi-node broker resilience, or arbitrary-code isolation.
+The passing runtime smoke proves the one trace-derived telemetry record can traverse the current local ingestion/outbox/Redpanda/relay/SOC context path, plus the tested regression-message delivery, idempotent replay, offset-commit and poison-message quarantine contract. It does not prove real attack detection, code/flow model fusion, incident triage from raw source events, production throughput, multi-node broker resilience, or arbitrary-code isolation.

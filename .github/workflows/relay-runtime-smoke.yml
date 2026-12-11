@@ -5,12 +5,18 @@ on:
   push:
     branches:
       - verification/relay-runtime-smoke
+      - verification/p0-real-telemetry-runtime
     paths:
       - .github/workflows/relay-runtime-smoke.yml
       - docker-compose.yml
       - services/ingestion/Dockerfile
       - eval/verify_relay_runtime.py
       - services/soc/relay.py
+      - services/soc/models.py
+      - services/soc/main.py
+      - services/ingestion/main.py
+      - services/ingestion/normalization.py
+      - shared/schemas.py
 
 permissions:
   contents: read

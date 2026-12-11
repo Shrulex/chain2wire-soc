@@ -1,0 +1,473 @@
+"""Bounded, privacy-aware adapters for common security telemetry formats.
+
+Raw source lines are not persisted. Each normalized record retains source
+identity, a hash, redacted bounded attributes and explicit timestamp quality.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any
+
+from shared.schemas import SecurityTelemetryEvent
+
+MAX_BATCH_BYTES = 10 * 1024 * 1024
+MAX_RECORD_BYTES = 256 * 1024
+MAX_RECORDS = 5_000
+MAX_ATTRIBUTES = 40
+MAX_ATTRIBUTE_CHARS = 512
+SUPPORTED_FORMATS = (
+    "auto", "json", "jsonl", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
+    "cef", "syslog-rfc5424",
+)
+CANONICAL_FIELDS = {
+    "timestamp", "category", "action", "severity", "outcome", "host_name",
+    "user_name", "process_name", "process_id", "parent_process_id",
+    "executable", "command_line", "src_ip", "dst_ip", "src_port", "dst_port",
+    "protocol", "message",
+}
+ALIASES: dict[str, tuple[str, ...]] = {
+    "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "ts", "time", "datetime", "date", "rt"),
+    "category": ("event.category", "category", "event_type", "eventtype", "type", "sourcetype"),
+    "action": ("event.action", "action", "act", "activity", "signature", "name", "event_name"),
+    "severity": ("event.severity", "severity", "priority", "level", "risk_score"),
+    "outcome": ("event.outcome", "outcome", "result", "status", "action_result"),
+    "host_name": ("host_name", "host.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
+    "user_name": ("user.name", "user", "username", "account", "subject"),
+    "process_name": ("process.name", "process", "process_name", "Image", "ParentImage"),
+    "process_id": ("process.pid", "pid", "proc", "process_id"),
+    "parent_process_id": ("process.parent.pid", "ppid", "parent_pid"),
+    "executable": ("process.executable", "exe", "image_path", "file.path"),
+    "command_line": ("process.command_line", "command_line", "cmdline", "CommandLine"),
+    "src_ip": ("source.ip", "src_ip", "src", "id.orig_h"),
+    "dst_ip": ("destination.ip", "dest_ip", "dst_ip", "dst", "id.resp_h"),
+    "src_port": ("source.port", "src_port", "id.orig_p", "spt"),
+    "dst_port": ("destination.port", "dest_port", "id.resp_p"),
+    "protocol": ("network.transport", "transport_protocol", "proto", "protocol", "network.protocol"),
+    "message": ("message", "msg", "event.original", "description", "reason"),
+}
+SECRET_KEY = re.compile(
+    r"(password|passwd|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|credential)",
+    re.IGNORECASE,
+)
+SECRET_VALUE = re.compile(
+    r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*|((?:--)?(?:password|passwd|token|secret|api[_-]?key)\b\s*(?:=|:)\s*)[^\s,;]+"
+)
+CEF_PAIR = re.compile(r"(?:^|\s)([A-Za-z][A-Za-z0-9_.-]*)=")
+RFC5424 = re.compile(
+    r"^<(?P<pri>\d{1,3})>1\s+(?P<ts>\S+)\s+(?P<host>\S+)\s+"
+    r"(?P<app>\S+)\s+(?P<proc>\S+)\s+(?P<msgid>\S+)\s+(?P<sd>\S+)(?:\s(?P<msg>.*))?$"
+)
+
+
+@dataclass
+class ParseError:
+    record_number: int
+    message: str
+
+
+@dataclass
+class ParseResult:
+    events: list[SecurityTelemetryEvent] = field(default_factory=list)
+    errors: list[ParseError] = field(default_factory=list)
+    detected_format: str = "unknown"
+    records_seen: int = 0
+
+
+class TelemetryInputError(ValueError):
+    """The uploaded batch cannot be parsed safely."""
+
+
+def _safe_value(value: Any, limit: int = MAX_ATTRIBUTE_CHARS, depth: int = 0) -> Any:
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if depth > 4:
+        return "[MAX_NESTING]"
+    if isinstance(value, dict):
+        clean: dict[str, Any] = {}
+        for key, nested in list(value.items())[:MAX_ATTRIBUTES]:
+            if not SECRET_KEY.search(str(key)):
+                clean[str(key)[:80]] = _safe_value(nested, limit, depth + 1)
+        return clean
+    if isinstance(value, (list, tuple)):
+        return [_safe_value(item, limit, depth + 1) for item in list(value)[:MAX_ATTRIBUTES]]
+    text = SECRET_VALUE.sub(lambda m: (m.group(1) or m.group(2) or "") + "[REDACTED]", str(value))
+    return text[:limit]
+
+
+def _field(mapping: dict[str, Any], path: str) -> Any:
+    # Zeek field names themselves contain dots (for example id.orig_h).
+    if path in mapping:
+        return mapping[path]
+    current: Any = mapping
+    for part in path.split("."):
+        if not isinstance(current, dict):
+            return None
+        if part in current:
+            current = current[part]
+            continue
+        keys = {str(key).casefold(): key for key in current}
+        key = keys.get(part.casefold())
+        if key is None:
+            return None
+        current = current[key]
+    return current
+
+
+def _pick(record: dict[str, Any], target: str, custom: dict[str, str]) -> Any:
+    if target in custom:
+        return _field(record, custom[target])
+    for name in ALIASES.get(target, (target,)):
+        value = _field(record, name)
+        if value not in (None, "", "-", "(empty)"):
+            return value
+    return None
+
+
+def _timestamp(value: Any) -> tuple[datetime, str]:
+    if value in (None, "", "-", "(empty)"):
+        return datetime.now(timezone.utc), "ingest_time"
+    if isinstance(value, bool):
+        raise ValueError("timestamp must not be a boolean")
+    if isinstance(value, (int, float)) or (isinstance(value, str) and re.fullmatch(r"-?\d+(?:\.\d+)?", value.strip())):
+        number = float(value)
+        if abs(number) > 100_000_000_000:
+            number /= 1000.0
+        return datetime.fromtimestamp(number, tz=timezone.utc), "source"
+    text = str(value).strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    parsed = datetime.fromisoformat(text)
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return parsed.replace(tzinfo=timezone.utc), "assumed_utc"
+    return parsed.astimezone(timezone.utc), "source"
+
+
+def _severity(value: Any) -> int | None:
+    if value in (None, "", "-", "(empty)"):
+        return None
+    names = {"low": 2, "medium": 5, "moderate": 5, "high": 8, "critical": 10, "info": 1, "informational": 1}
+    try:
+        if isinstance(value, str) and value.strip().lower() in names:
+            return names[value.strip().lower()]
+        return max(0, min(10, int(float(value))))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _outcome(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    if text in {"success", "succeeded", "allowed", "accepted", "ok", "true"}:
+        return "success"
+    if text in {"failure", "failed", "denied", "blocked", "error", "false"}:
+        return "failure"
+    return "unknown"
+
+
+def _int_or_none(value: Any) -> int | None:
+    if value in (None, "", "-", "(empty)") or isinstance(value, bool):
+        return None
+    try:
+        result = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return result if 0 <= result <= 2_147_483_647 else None
+
+
+def _port_or_none(value: Any) -> int | None:
+    number = _int_or_none(value)
+    return number if number is not None and 1 <= number <= 65535 else None
+
+
+def _ip_or_none(value: Any) -> str | None:
+    if value in (None, "", "-", "(empty)"):
+        return None
+    text = str(value).strip()
+    if len(text) > 64:
+        return None
+    try:
+        from ipaddress import ip_address
+        return str(ip_address(text))
+    except ValueError:
+        return None
+
+
+def _cef_record(line: str) -> dict[str, Any]:
+    if not line.startswith("CEF:"):
+        raise ValueError("CEF line must begin with CEF:")
+    parts = line.split("|", 7)
+    if len(parts) < 7:
+        raise ValueError("CEF header must contain version, vendor, product, device version, signature, name and severity")
+    result: dict[str, Any] = {
+        "cef_version": parts[0].removeprefix("CEF:"),
+        "device_vendor": parts[1], "device_product": parts[2],
+        "device_version": parts[3], "signature_id": parts[4],
+        "name": parts[5], "severity": parts[6],
+    }
+    extension = parts[7] if len(parts) == 8 else ""
+    matches = list(CEF_PAIR.finditer(extension))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(extension)
+        result[match.group(1)] = extension[match.end():end].strip()
+    result["message"] = result.get("msg") or result.get("message") or result.get("name")
+    result["category"] = "network" if any(key in result for key in ("src", "dst", "spt", "dpt")) else "unknown"
+    return result
+
+
+def _syslog_record(line: str) -> dict[str, Any]:
+    match = RFC5424.match(line.strip())
+    if not match:
+        raise ValueError("only RFC5424 syslog records are supported; expected '<PRI>1 ...'")
+    item = match.groupdict()
+    priority = int(item["pri"])
+    if not 0 <= priority <= 191:
+        raise ValueError("RFC5424 priority must be between 0 and 191")
+    facility, severity = divmod(priority, 8)
+    return {
+        "timestamp": item["ts"], "host_name": item["host"],
+        "process_name": item["app"],
+        "process_id": item["proc"] if item["proc"] != "-" else None,
+        "severity": 7 - severity, "category": "syslog",
+        "action": item["msgid"], "message": item["msg"],
+        "syslog_facility": facility, "structured_data_present": item["sd"] != "-",
+    }
+
+
+def _zeek_tsv(text: str) -> tuple[list[dict[str, Any]], list[ParseError]]:
+    fields: list[str] | None = None
+    separator = "\t"
+    rows: list[dict[str, Any]] = []
+    errors: list[ParseError] = []
+    record_number = 0
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if not line:
+            continue
+        if line.startswith("#separator"):
+            marker = line.partition(" ")[2].strip()
+            if marker:
+                decoded = bytes(marker, "utf-8").decode("unicode_escape")
+                if len(decoded) != 1:
+                    raise TelemetryInputError(f"Zeek separator at line {line_number} is invalid")
+                separator = decoded
+            continue
+        if line.startswith("#fields"):
+            fields = line.split(separator)[1:]
+            continue
+        if line.startswith("#") or fields is None:
+            continue
+        record_number += 1
+        if len(line.encode("utf-8")) > MAX_RECORD_BYTES:
+            errors.append(ParseError(record_number, "record exceeds the 256 KiB limit"))
+            continue
+        try:
+            values = next(csv.reader([line], delimiter=separator, escapechar="\\"))
+            if len(values) != len(fields):
+                raise ValueError(f"expected {len(fields)} fields but found {len(values)}")
+            rows.append(dict(zip(fields, values)))
+        except (csv.Error, ValueError):
+            errors.append(ParseError(record_number, "malformed Zeek TSV row; field count or escaping is invalid"))
+    if fields is None:
+        raise TelemetryInputError("Zeek TSV is missing its #fields header")
+    return rows, errors
+
+def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str, Any]], list[ParseError]]:
+    records: list[dict[str, Any]] = []
+    errors: list[ParseError] = []
+    detected = file_format
+    csv_delimiter = "\t" if file_format == "tsv" else ","
+
+    if file_format == "auto":
+        first = next((line.lstrip() for line in text.splitlines() if line.strip()), "")
+        if first.startswith("#separator") or first.startswith("#fields"):
+            detected = "zeek-tsv"
+        elif first.startswith("CEF:"):
+            detected = "cef"
+        elif first.startswith("<") and RFC5424.match(first):
+            detected = "syslog-rfc5424"
+        elif first.startswith("{") or first.startswith("["):
+            detected = "jsonl"
+            try:
+                sample = json.loads(text)
+                if isinstance(sample, (dict, list)):
+                    detected = "json"
+                    if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
+                        detected = "zeek-jsonl"
+            except json.JSONDecodeError:
+                try:
+                    sample = json.loads(first)
+                    if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
+                        detected = "zeek-jsonl"
+                except json.JSONDecodeError:
+                    pass
+        else:
+            try:
+                dialect = csv.Sniffer().sniff(text[:8192], delimiters=",\t;")
+                csv_delimiter = dialect.delimiter
+                detected = "tsv" if dialect.delimiter == "\t" else "csv"
+            except csv.Error:
+                detected = "jsonl"
+
+    if detected == "zeek-tsv":
+        zeek_rows, zeek_errors = _zeek_tsv(text)
+        return detected, zeek_rows, zeek_errors
+    if detected in {"json", "jsonl", "zeek-jsonl"}:
+        if detected == "json":
+            try:
+                parsed = json.loads(text)
+                items = parsed if isinstance(parsed, list) else [parsed]
+                for item in items:
+                    if isinstance(item, dict):
+                        records.append(item)
+                    else:
+                        errors.append(ParseError(len(records) + len(errors) + 1, "JSON array entries must be objects"))
+                return detected, records, errors
+            except json.JSONDecodeError as exc:
+                raise TelemetryInputError("invalid JSON document; use JSONL for one-object-per-line input") from exc
+        for line_number, line in enumerate(text.splitlines(), 1):
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if len(line.encode("utf-8")) > MAX_RECORD_BYTES:
+                errors.append(ParseError(line_number, "record exceeds the 256 KiB limit"))
+                continue
+            try:
+                item = json.loads(line)
+                if not isinstance(item, dict):
+                    raise ValueError("JSON record must be an object")
+                records.append(item)
+            except (json.JSONDecodeError, ValueError):
+                errors.append(ParseError(line_number, "invalid JSON object"))
+        return detected, records, errors
+    if detected in {"csv", "tsv"}:
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=csv_delimiter)
+        if not reader.fieldnames or not any(name and name.strip() for name in reader.fieldnames):
+            raise TelemetryInputError(f"{detected.upper()} input requires a header row")
+        for row in reader:
+            if row and any(value not in (None, "") for value in row.values()):
+                records.append({key.strip(): value for key, value in row.items() if key and value is not None})
+        return detected, records, errors
+    if detected in {"cef", "syslog-rfc5424"}:
+        parser = _cef_record if detected == "cef" else _syslog_record
+        for line_number, line in enumerate(text.splitlines(), 1):
+            if line.strip():
+                try:
+                    records.append(parser(line))
+                except ValueError as exc:
+                    errors.append(ParseError(line_number, str(exc)))
+        return detected, records, errors
+    raise TelemetryInputError(f"unsupported format: {detected}")
+
+
+def _normalize_record(
+    raw: dict[str, Any], *, raw_bytes: bytes, source_name: str,
+    source_format: str, scenario_id: str, mapping: dict[str, str], record_ordinal: int,
+) -> SecurityTelemetryEvent:
+    timestamp, timestamp_quality = _timestamp(_pick(raw, "timestamp", mapping))
+    category = str(_pick(raw, "category", mapping) or "unknown").strip().lower()[:64] or "unknown"
+    action = _pick(raw, "action", mapping)
+    message_value = _pick(raw, "message", mapping)
+    src_value, dst_value = _pick(raw, "src_ip", mapping), _pick(raw, "dst_ip", mapping)
+    src_ip, dst_ip = _ip_or_none(src_value), _ip_or_none(dst_value)
+
+    attributes: dict[str, Any] = {}
+    aliases = {alias.casefold() for values in ALIASES.values() for alias in values}
+    for key, value in raw.items():
+        if len(attributes) >= MAX_ATTRIBUTES:
+            break
+        if SECRET_KEY.search(str(key)) or value is None:
+            continue
+        if str(key).casefold() in aliases or key in mapping.values():
+            continue
+        attributes[str(key)[:80]] = _safe_value(value)
+    if src_value is not None and src_ip is None:
+        attributes["source_ip_unparsed"] = _safe_value(src_value)
+    if dst_value is not None and dst_ip is None:
+        attributes["destination_ip_unparsed"] = _safe_value(dst_value)
+
+    digest = hashlib.sha256(raw_bytes).hexdigest()
+    identity = hashlib.sha256((source_name + "\0" + scenario_id + "\0" + digest + "\0" + str(record_ordinal)).encode("utf-8")).hexdigest()[:32]
+    host, user = _pick(raw, "host_name", mapping), _pick(raw, "user_name", mapping)
+    process, protocol = _pick(raw, "process_name", mapping), _pick(raw, "protocol", mapping)
+    executable, command = _pick(raw, "executable", mapping), _pick(raw, "command_line", mapping)
+    return SecurityTelemetryEvent(
+        event_id="telemetry-" + identity,
+        scenario_id=scenario_id,
+        timestamp=timestamp,
+        evidence_refs=[f"sha256:{digest}"],
+        source_name=source_name[:256],
+        source_format=source_format,
+        canonical_record_sha256=digest,
+        timestamp_quality=timestamp_quality,
+        category=category,
+        action=str(action)[:256] if action is not None else None,
+        severity=_severity(_pick(raw, "severity", mapping)),
+        outcome=_outcome(_pick(raw, "outcome", mapping)),
+        host_name=str(host)[:256] if host is not None else None,
+        user_name=str(user)[:256] if user is not None else None,
+        process_name=str(process)[:256] if process is not None else None,
+        process_id=_int_or_none(_pick(raw, "process_id", mapping)),
+        parent_process_id=_int_or_none(_pick(raw, "parent_process_id", mapping)),
+        executable=str(executable)[:1024] if executable is not None else None,
+        command_line=_safe_value(command, 2000) if command is not None else None,
+        src_ip=src_ip, dst_ip=dst_ip,
+        src_port=_port_or_none(_pick(raw, "src_port", mapping)),
+        dst_port=_port_or_none(_pick(raw, "dst_port", mapping)),
+        protocol=str(protocol)[:64].lower() if protocol is not None else None,
+        message=_safe_value(message_value, 4000) if message_value is not None else None,
+        attributes=attributes,
+    )
+
+
+def normalize_batch(
+    content: bytes | str, *, file_format: str = "auto",
+    source_name: str = "uploaded-telemetry", scenario_id: str | None = None,
+    field_mapping: dict[str, str] | None = None,
+) -> ParseResult:
+    """Parse a bounded upload and normalize each usable record independently."""
+    raw_content = content.encode("utf-8") if isinstance(content, str) else bytes(content)
+    if not raw_content:
+        raise TelemetryInputError("upload is empty")
+    if len(raw_content) > MAX_BATCH_BYTES:
+        raise TelemetryInputError("upload exceeds the 10 MiB limit")
+    try:
+        text = raw_content.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise TelemetryInputError("input must be UTF-8 text; binary files are not supported") from exc
+
+    normalized_format = file_format.strip().lower()
+    if normalized_format not in SUPPORTED_FORMATS:
+        raise TelemetryInputError(f"unsupported format '{file_format}'; supported formats: {', '.join(SUPPORTED_FORMATS)}")
+    mapping = field_mapping or {}
+    invalid_targets = sorted(set(mapping) - CANONICAL_FIELDS)
+    if invalid_targets:
+        raise TelemetryInputError("unsupported field mapping targets: " + ", ".join(invalid_targets))
+    for target, path in mapping.items():
+        if not isinstance(path, str) or not path.strip() or len(path) > 256:
+            raise TelemetryInputError(f"field mapping for {target} must be a non-empty source field path")
+
+    detected, rows, errors = _records_from_text(text, normalized_format)
+    if len(rows) > MAX_RECORDS:
+        raise TelemetryInputError(f"upload contains more than {MAX_RECORDS} records")
+    safe_source_name = re.sub(r"[\r\n\t]", "_", source_name).strip()[:256] or "uploaded-telemetry"
+    batch_fingerprint = hashlib.sha256(raw_content).hexdigest()
+    batch_id = scenario_id or "ingest-" + hashlib.sha256((safe_source_name + "|" + detected + "|" + batch_fingerprint).encode("utf-8")).hexdigest()[:20]
+    result = ParseResult(detected_format=detected, errors=errors, records_seen=len(rows) + len(errors))
+    for index, row in enumerate(rows, 1):
+        try:
+            encoded = json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            if len(encoded) > MAX_RECORD_BYTES:
+                raise ValueError("record exceeds the 256 KiB limit")
+            result.events.append(_normalize_record(
+                row, raw_bytes=encoded, source_name=safe_source_name,
+                source_format=detected, scenario_id=batch_id, mapping=mapping,
+                record_ordinal=index,
+            ))
+        except (ValueError, TypeError, OverflowError) as exc:
+            result.errors.append(ParseError(index, str(exc)[:240]))
+    if not result.events and not result.errors:
+        raise TelemetryInputError("no telemetry records were found")
+    return result

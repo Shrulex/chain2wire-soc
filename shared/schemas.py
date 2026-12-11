@@ -6,6 +6,7 @@ explicit. Event types are stable JSON contracts shared by every service.
 from __future__ import annotations
 
 import math
+import json
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Annotated, Any, Literal, Union
@@ -34,6 +35,7 @@ class LayerSource(str, Enum):
     INGESTION = "ingestion"
     SANDBOX = "sandbox"
     SOC = "soc"
+    TELEMETRY = "telemetry"
 
 
 class TransportProtocol(str, Enum):
@@ -212,12 +214,62 @@ class FlowDriftObservation(EventEnvelope):
         return self
 
 
+class SecurityTelemetryEvent(EventEnvelope):
+    """Normalized, payload-minimized security telemetry from external sources."""
+
+    event_type: Literal["security_telemetry"] = "security_telemetry"
+    source: LayerSource = LayerSource.TELEMETRY
+    source_name: str = Field(min_length=1, max_length=256)
+    source_format: Literal[
+        "json", "jsonl", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
+        "cef", "syslog-rfc5424"
+    ]
+    canonical_record_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    timestamp_quality: Literal["source", "assumed_utc", "ingest_time"] = "source"
+    category: str = Field(default="unknown", min_length=1, max_length=64)
+    action: str | None = Field(default=None, max_length=256)
+    severity: int | None = Field(default=None, ge=0, le=10)
+    outcome: Literal["success", "failure", "unknown"] = "unknown"
+    host_name: str | None = Field(default=None, max_length=256)
+    user_name: str | None = Field(default=None, max_length=256)
+    process_name: str | None = Field(default=None, max_length=256)
+    process_id: int | None = Field(default=None, ge=0)
+    parent_process_id: int | None = Field(default=None, ge=0)
+    executable: str | None = Field(default=None, max_length=1024)
+    command_line: str | None = Field(default=None, max_length=2000)
+    src_ip: IPvAnyAddress | None = None
+    dst_ip: IPvAnyAddress | None = None
+    src_port: int | None = Field(default=None, ge=1, le=65535)
+    dst_port: int | None = Field(default=None, ge=1, le=65535)
+    protocol: str | None = Field(default=None, max_length=64)
+    message: str | None = Field(default=None, max_length=4000)
+    attributes: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("attributes")
+    @classmethod
+    def bound_attributes(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(value) > 40:
+            raise ValueError("attributes may contain at most 40 fields")
+        encoded = json.dumps(value, ensure_ascii=False, default=str)
+        if len(encoded.encode("utf-8")) > 12_000:
+            raise ValueError("attributes exceed the 12 KiB limit")
+        return value
+
+    @field_validator("src_port", "dst_port", "process_id", "parent_process_id", mode="before")
+    @classmethod
+    def reject_boolean_integers(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("integer telemetry fields must not be booleans")
+        return value
+
+
 IngestionEvent = Annotated[
     Union[
         PullRequestEvent,
         BuildScenarioEvent,
         ZeekConnectionEvent,
         FlowDriftObservation,
+        SecurityTelemetryEvent,
     ],
     Field(discriminator="event_type"),
 ]
