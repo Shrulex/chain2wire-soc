@@ -77,6 +77,8 @@ class EventStore:
         # the caller did not explicitly provide a timestamp.
         identity_payload = dict(event_payload)
         timestamp_was_supplied = "timestamp" in event.model_fields_set
+        if getattr(event, "timestamp_quality", None) == "ingest_time":
+            timestamp_was_supplied = False
         if not timestamp_was_supplied:
             identity_payload.pop("timestamp", None)
         identity_json = json.dumps(
