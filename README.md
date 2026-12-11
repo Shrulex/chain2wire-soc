@@ -55,6 +55,9 @@ Deployment and verification details are in [docs/deployment/RENDER_RESEARCH_DEMO
 
 A constrained Sigma YAML subset can be imported, versioned, enabled or disabled, and evaluated against normalized Windows security telemetry. Matches are context-only and do not create incidents or trigger response. The pinned public SigmaHQ reference workflow checks real rule syntax compatibility; it is not a labeled attack corpus or detection benchmark. See docs/detection/SIGMA_RULES.md for supported syntax and limits.
 
+## Threat intelligence
+
+The local SOC can sync the live public CISA Known Exploited Vulnerabilities (KEV) JSON catalog with `python -m services.soc.sync_kev`. The catalog has no API key requirement and its data is CC0 1.0; the synchronizer validates the full feed and SHA-256 before atomically replacing the last-known-good snapshot in the SOC SQLite/SQLCipher store. Search it in the dashboard under **Threat intelligence**. KEV matches are vulnerability context only, not IOCs, proof of an affected asset, incidents, or detector ground truth. See [threat-intelligence source handling](docs/security/THREAT_INTEL_SOURCES.md).
 ## Service observability
 
 Both APIs expose bounded-cardinality Prometheus metrics at `/metrics` for local development. See [the metrics runbook](docs/operations/SERVICE_METRICS.md); non-loopback scraping requires a separate bearer token and the hosted read-only SOC demo disables metrics by default.
