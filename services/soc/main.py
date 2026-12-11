@@ -21,6 +21,10 @@ from services.soc.models import (
 from services.soc.sarif import build_sarif
 from services.soc.store import RecordConflictError, SQLiteSocStore
 from services.soc.triage import run_dialectical_triage
+from services.soc.sbom import (
+    OsvLookupError, SbomError, build_unscanned_report, match_kev_context,
+    parse_sbom, query_osv,
+)
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -261,6 +265,73 @@ def create_app(
             "catalog": app.state.store.kev_feed_status(),
             "entry": entries[0],
             "context_only": True,
+        }
+
+    @app.post("/api/v1/sbom/analyze")
+    async def analyze_sbom(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_sbom_format: str = Header(default="auto"),
+        x_allow_external_osv: str = Header(default="false"),
+    ) -> dict[str, Any]:
+        """Parse an SBOM in memory; contact OSV only after explicit opt-in."""
+        require_writable(request, authorization)
+        body = bytearray()
+        from services.soc.sbom import MAX_SBOM_BYTES
+
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > MAX_SBOM_BYTES:
+                raise HTTPException(status_code=413, detail="SBOM upload exceeds the 2 MiB limit")
+        try:
+            parsed = parse_sbom(bytes(body), source_format=x_sbom_format)
+        except SbomError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        allow_external = x_allow_external_osv.strip().casefold() == "true"
+        if x_allow_external_osv.strip().casefold() not in {"true", "false"}:
+            raise HTTPException(
+                status_code=400,
+                detail="X-Allow-External-OSV must be explicitly true or false",
+            )
+        if not allow_external:
+            return build_unscanned_report(parsed)
+
+        try:
+            result = query_osv(parsed["packages"])
+        except OsvLookupError as exc:
+            # Fail closed: an incomplete external lookup must not look like a clean SBOM.
+            raise HTTPException(
+                status_code=502,
+                detail="Public OSV lookup failed; no clean assessment was produced. " + str(exc),
+            ) from exc
+
+        catalog_status = app.state.store.kev_feed_status()
+        def lookup_kev(cve_id: str) -> dict[str, Any] | None:
+            matches = app.state.store.search_kev(cve_id=cve_id, limit=1)
+            return matches[0] if matches else None
+
+        result = match_kev_context(
+            result,
+            lookup_kev,
+            kev_available=bool(catalog_status.get("imported")),
+        )
+        return {
+            "format": parsed["format"],
+            "document_sha256": parsed["document_sha256"],
+            "component_count": parsed["component_count"],
+            "package_count": parsed["package_count"],
+            "warnings": parsed["warnings"],
+            "warnings_truncated": parsed["warnings_truncated"],
+            "external_lookup": "osv_completed",
+            "source": result["source"],
+            "query_count": result["query_count"],
+            "vulnerability_count": result["vulnerability_count"],
+            "kev_match_count": result["kev_match_count"],
+            "kev_catalog_checked": result["kev_catalog_checked"],
+            "packages": result["packages"],
+            "context_only": True,
+            "persistence": "not_stored",
         }
 
     @app.get("/api/v1/telemetry/flow-drift")
