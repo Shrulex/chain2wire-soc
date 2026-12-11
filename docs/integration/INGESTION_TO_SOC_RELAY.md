@@ -142,8 +142,16 @@ The relay's offset commit path was corrected as part of this exercise. kafka-pyt
 
 The local broker configuration was also updated: Redpanda is pinned to v26.3.2, uses dev-container mode, has explicit Kafka/RPC advertised addresses, and its health check points to the Admin API. The shared Python service Dockerfile now copies all Python packages declared in pyproject.toml (shared, services, lab, and eval).
 
+### Live SOC API outage/recovery verification
+
+The runtime verifier now deliberately stops the SOC API after a known Kafka source offset has committed, publishes one additional valid PR event, and waits for the relay to log a retry for that exact topic/partition/offset. It confirms the committed offset does not advance past the failed message while the SOC API is unavailable. It then starts the same SOC API container, waits for its health endpoint, verifies the event is persisted exactly once, and confirms the source offset advances only after persistence succeeds. The post-recovery incident list remains empty because the injected item is raw source context, not a detector/verifier-backed incident.
+
+The retry log includes source topic, partition, offset and exception class only; it does not log the payload, authorization header, or exception detail/response body. The live workflow also verifies the duplicate replay and schema-invalid quarantine paths on the same ephemeral broker.
+
+This validates one controlled, single-node SOC API stop/start recovery case on an ephemeral GitHub Actions runner. It does not establish multi-replica failover, broker outage recovery, disk corruption recovery, multi-host failover, queue saturation/throughput guarantees, or a production availability SLA. Quarantine-publication failure remains unit/contract-tested rather than separately fault-injected in this live run.
+
 ### Remaining runtime scope
 
-Contract tests still cover retryable SOC outages and quarantine-publication failure. Those failure modes have not yet been exercised as live broker outage/recovery scenarios in this runtime workflow. Live Neo4j/Zeek sensor integration, production authentication, durable production storage and enterprise broker operation remain unverified.
+Live Neo4j/Zeek sensor integration, production identity lifecycle, durable production storage, automated backup scheduling, and enterprise broker operation remain unverified. Render is still read-only and its database ephemeral.
 
-The passing runtime smoke proves the one trace-derived telemetry record can traverse the current local ingestion/outbox/Redpanda/relay/SOC context path, plus the tested regression-message delivery, idempotent replay, offset-commit and poison-message quarantine contract. It does not prove real attack detection, code/flow model fusion, incident triage from raw source events, production throughput, multi-node broker resilience, or arbitrary-code isolation.
+The passing runtime smoke proves one trace-derived telemetry record can traverse the current local ingestion/outbox/Redpanda/relay/SOC context path, typed event delivery, idempotent replay, offset-commit, one controlled SOC API outage/recovery, and poison-message quarantine. It does not prove real attack detection, code/flow model fusion, incident triage from raw source events, production throughput, multi-node broker resilience, or arbitrary-code isolation.
