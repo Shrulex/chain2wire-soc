@@ -27,6 +27,15 @@ type RuleMatch = {
     level?: string;
     status?: string;
     matched_selections?: string[];
+    attack_tactics?: string[];
+    attack_techniques?: Array<{
+      tag: string;
+      technique_id: string;
+      url: string;
+      source: string;
+    }>;
+    attack_mapping_source?: string;
+    attack_mapping_note?: string;
     source_name?: string | null;
     source_format?: string | null;
     timestamp?: string | null;
@@ -247,6 +256,22 @@ export default function RulesPage() {
                         <span className="field-help">{item.match.source_name || "Unknown source"} · {item.match.source_format || "unknown format"} · rule v{item.rule_version}</span>
                         <span className="field-help">Host: {item.match.host_name || "unknown"} · User: {item.match.user_name || "unknown"} · Action: {item.match.action || "unknown"}</span>
                         <span className="field-help">Matched selections: {(item.match.matched_selections || []).join(", ") || "not reported"}</span>
+                        {(item.match.attack_tactics?.length ?? 0) > 0 && (
+                          <span className="field-help">ATT&CK tactic tags supplied by rule: {item.match.attack_tactics?.join(", ")}</span>
+                        )}
+                        {(item.match.attack_techniques?.length ?? 0) > 0 && (
+                          <div className="field-help">
+                            ATT&CK technique references supplied by rule:{" "}
+                            {item.match.attack_techniques?.map((technique) => (
+                              <a key={technique.technique_id} href={technique.url} target="_blank" rel="noreferrer">
+                                {technique.technique_id}
+                              </a>
+                            )).reduce((previous, current) => previous ? <>{previous}, {current}</> : current, null)}
+                          </div>
+                        )}
+                        {item.match.attack_mapping_note && (
+                          <span className="field-help">{item.match.attack_mapping_note}</span>
+                        )}
                         <span className="field-help">Source time: {dateText(item.match.timestamp)} · Match saved: {dateText(item.matched_at)}</span>
                       </div>
                     </article>
