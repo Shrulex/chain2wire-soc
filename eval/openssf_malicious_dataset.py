@@ -296,7 +296,7 @@ def write_dataset(
             sort_keys=True,
             ensure_ascii=False,
             indent=2,
-        ) + "\\n",
+        ) + "\n",
         encoding="utf-8",
     )
     manifest_without_hash["source_hash_manifest_sha256"] = hashlib.sha256(files_path.read_bytes()).hexdigest()
