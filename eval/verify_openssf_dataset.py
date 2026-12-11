@@ -18,10 +18,12 @@ def main() -> int:
         raise SystemExit("admitted corpus source identity does not match pinned OpenSSF repository")
     dataset_path = Path(args.dataset_jsonl)
     source_hashes_path = Path(args.source_hashes)
-    dataset_digest = hashlib.file_digest(dataset_path.open("rb"), "sha256").hexdigest()
+    with dataset_path.open("rb") as handle:
+        dataset_digest = hashlib.file_digest(handle, "sha256").hexdigest()
     if dataset_digest != manifest.get("curated_records_sha256"):
         raise SystemExit("curated JSONL SHA-256 does not match manifest")
-    source_hashes_digest = hashlib.file_digest(source_hashes_path.open("rb"), "sha256").hexdigest()
+    with source_hashes_path.open("rb") as handle:
+        source_hashes_digest = hashlib.file_digest(handle, "sha256").hexdigest()
     if source_hashes_digest != manifest.get("source_hash_manifest_sha256"):
         raise SystemExit("source hash manifest SHA-256 does not match manifest")
     try:
