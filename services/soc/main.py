@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from services.soc.correlator import ProvenanceCorrelator
+from services.soc.evidence_graph import build_evidence_graph
 from services.observability import install_http_metrics
 from services.soc.demo_fixtures import seed_demo_store
 from services.soc.models import (
@@ -333,6 +334,36 @@ def create_app(
             "context_only": True,
             "persistence": "not_stored",
         }
+
+    @app.get("/api/v1/provenance/graph")
+    def get_provenance_graph(
+        limit: int = 1000,
+        scenario_id: str | None = None,
+        record_type: str | None = None,
+    ) -> dict[str, Any]:
+        """Return a bounded bipartite graph across all stored records."""
+        if scenario_id is not None and (
+            not scenario_id.strip() or len(scenario_id) > 128
+            or any(ord(character) < 32 or ord(character) == 127 for character in scenario_id)
+        ):
+            raise HTTPException(status_code=422, detail="scenario_id must be 1–128 printable characters")
+        if record_type is not None and record_type not in {
+            "pull_request", "build_scenario", "zeek_connection", "code_alert",
+            "flow_alert", "flow_drift_observation", "security_telemetry", "sandbox_verdict",
+        }:
+            raise HTTPException(status_code=422, detail="unsupported record_type filter")
+        try:
+            records, truncated = app.state.store.records_for_graph(limit=limit)
+            if scenario_id is not None:
+                records = [record for record in records if record.scenario_id == scenario_id.strip()]
+            if record_type is not None:
+                records = [
+                    record for record in records
+                    if app.state.store._record_type_for_graph(record) == record_type
+                ]
+            return build_evidence_graph(records, truncated=truncated)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/v1/telemetry/search")
     def search_security_telemetry(
