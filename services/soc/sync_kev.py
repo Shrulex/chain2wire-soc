@@ -32,6 +32,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if not args.check_only and (not args.database or args.database == ":memory:"):
+            raise ValueError(
+                "set SOC_DATABASE_PATH or pass a persistent --database path; "
+                "use --check-only to validate without importing"
+            )
         catalog = fetch_kev_catalog(timeout=args.timeout)
         if args.check_only:
             result = {
@@ -44,8 +49,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "fetched_at": catalog["fetched_at"],
             }
         else:
-            if not args.database:
-                raise ValueError("set SOC_DATABASE_PATH or pass --database to persist the catalog")
             store = SQLiteSocStore(args.database)
             try:
                 result = sync_kev_catalog(store, catalog)
