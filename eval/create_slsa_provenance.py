@@ -53,7 +53,14 @@ def create_statement(
         raise ValueError("invalid GitHub Actions run identity")
     parsed_run = urlparse(run_url)
     expected_path = f"/{repository}/actions/runs/{run_id}"
-    if parsed_run.scheme != "https" or parsed_run.netloc != "github.com" or not parsed_run.path.startswith(expected_path):
+    valid_path = parsed_run.path == expected_path or parsed_run.path.startswith(expected_path + "/attempts/")
+    if (
+        parsed_run.scheme != "https"
+        or parsed_run.netloc != "github.com"
+        or not valid_path
+        or parsed_run.query
+        or parsed_run.fragment
+    ):
         raise ValueError("run_url must be the matching HTTPS GitHub Actions run URL")
 
     started = _aware_timestamp(started_on, "started_on")
