@@ -186,6 +186,11 @@ class _ConditionParser:
             pattern = self._take()
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.*-]{0,80}|\*", pattern):
                 raise SigmaRuleValidationError("invalid selection wildcard in Sigma condition")
+            matching = [name for name in self.selection_names if fnmatch.fnmatchcase(name, pattern)]
+            if not matching:
+                raise SigmaRuleValidationError(
+                    f"Sigma condition wildcard '{pattern}' does not match any declared selection"
+                )
             count = None if token.casefold() == "all" else int(token)
             if count is not None and (count < 1 or count > MAX_SELECTIONS):
                 raise SigmaRuleValidationError("quantified Sigma condition count must be between 1 and 20")
