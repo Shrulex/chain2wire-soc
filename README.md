@@ -211,6 +211,9 @@ See:
 - [SmartBugs source and label audit](docs/research/SMARTBUGS_CURATED_PROTOCOL.md)
 - [M7 research log](docs/research/M7_RESEARCH_LOG.md)
 - [Dataset manifest](docs/research/DATASET_MANIFEST.md)
+- [Engineering and research evidence ledger](docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-11.md)
+- [Experiment log](docs/research/EXPERIMENT_LOG.md)
+- [Failure and contradiction register](docs/research/FAILURE_ANALYSIS.md)
 
 No public dataset has been acquired, no model has been trained, and no public benchmark metric is available yet. M7 tooling is not complete until the CI suite passes and a license-reviewed, independently audited dataset is admitted.
 
@@ -253,3 +256,8 @@ The ingestion event/outbox store and SOC evidence store use explicit SQLite writ
 Sigma rule matches also preserve rule-author-supplied MITRE ATT&CK tactic tags and parse attack.t#### / attack.t####.### technique tags into official technique links. The dashboard explicitly marks them as rule metadata, not event-inferred or confirmed adversary behavior. See docs/detection/SIGMA_RULES.md.
 
 The live Redpanda relay runtime verifier also fault-injects a single SOC API stop/start: it verifies the relay retries the exact Kafka message while the committed source offset remains exactly unchanged, then persists the message exactly once and advances the offset only after the API returns. This is a single-node controlled recovery test, not HA or an availability SLA. See the outage/recovery section in docs/integration/INGESTION_TO_SOC_RELAY.md.
+
+
+## Evidence-store backup and restore
+
+Both evidence stores have separate local backup/verification/restore commands because they use different SQLCipher keys and schemas. The SOC database uses its SOC backup CLI; the ingestion event/outbox database uses python -m services.ingestion.backup and the separate EVENT_DATABASE_ENCRYPTION_KEY. Both paths have integrity and restore tests. Backups remain manually triggered; scheduling, off-site replication, retention/rotation, alerts and managed key custody are not provided. Never use the Render demo's ephemeral storage as a backup or evidence destination. See docs/operations/SQLITE_BACKUP_RESTORE.md.
