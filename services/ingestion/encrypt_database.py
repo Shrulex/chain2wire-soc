@@ -72,7 +72,7 @@ def encrypt_event_database(
         target_connection = None
 
         with temporary_path.open("rb") as handle:
-            if handle.read(16) == b"SQLite format 3\\x00":
+            if handle.read(16).startswith(b"SQLite format 3"):
                 raise ValueError("encrypted output retained a plaintext SQLite header")
         try:
             os.chmod(temporary_path, stat.S_IRUSR | stat.S_IWUSR)
