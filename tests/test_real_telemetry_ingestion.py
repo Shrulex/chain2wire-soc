@@ -377,3 +377,44 @@ def test_provenance_identifiers_with_control_characters_or_oversized_values_are_
     assert len(parsed.errors) == 2
     assert "control characters" in parsed.errors[0].message
     assert "exceeds 256 characters" in parsed.errors[1].message
+
+
+
+def test_ingestion_api_preserves_explicit_scenario_scope_and_provenance_ids(tmp_path):
+    app = create_app(tmp_path / "ingest.sqlite3")
+    record = {
+        "github": {"pull_request": {"id": "PR-417"}},
+        "git": {"commit": {"id": "d" * 40}},
+        "build": {"id": "build-417"},
+        "container": {"id": "container-417"},
+        "event": {"category": "process", "action": "start"},
+    }
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ingest",
+            content=json.dumps(record),
+            headers={
+                "X-Source-Format": "json",
+                "X-Source-Name": "runner-event.json",
+                "X-Scenario-ID": "investigation-417",
+            },
+        )
+        invalid_scope = client.post(
+            "/api/v1/ingest",
+            content=json.dumps(record),
+            headers={
+                "X-Source-Format": "json",
+                "X-Source-Name": "runner-event.json",
+                "X-Scenario-ID": "x" * 129,
+            },
+        )
+    assert response.status_code == 202
+    assert invalid_scope.status_code == 422
+    pending = app.state.event_store.pending_events()
+    assert len(pending) == 1
+    stored = json.loads(pending[0]["payload_json"])
+    assert stored["scenario_id"] == "investigation-417"
+    assert stored["pr_id"] == "PR-417"
+    assert stored["commit_sha"] == "d" * 40
+    assert stored["build_id"] == "build-417"
+    assert stored["container_id"] == "container-417"
