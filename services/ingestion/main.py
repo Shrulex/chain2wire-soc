@@ -115,7 +115,11 @@ def create_app(
         version="0.1.0",
         description="Versioned PR, build-scenario, and Zeek connection event ingestion.",
     )
-    store = EventStore(db_path)
+    store = EventStore(
+        db_path,
+        encryption_key=os.getenv("EVENT_DATABASE_ENCRYPTION_KEY"),
+        require_encryption=os.getenv("EVENT_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true",
+    )
     secret = webhook_secret if webhook_secret is not None else os.getenv(
         "INGEST_WEBHOOK_SECRET"
     )
