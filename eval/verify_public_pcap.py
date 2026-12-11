@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import gzip
 from pathlib import Path
 from typing import Any
 
@@ -36,10 +37,12 @@ def verify_capture(path: str | Path) -> dict[str, Any]:
             "downloaded PCAP does not match the pinned upstream Git object; "
             f"expected {UPSTREAM_GIT_BLOB_SHA1}, received {actual_object_id}"
         )
+    # Exercise the compressed upload path with the genuine pinned PCAP bytes.
+    compressed_capture = gzip.compress(data, compresslevel=6, mtime=0)
     batch = normalize_batch(
-        data,
-        file_format="pcap",
-        source_name="zeek-dns-tm1t.pcap",
+        compressed_capture,
+        file_format="auto",
+        source_name="zeek-dns-tm1t.pcap.gz",
     )
     if not batch.events:
         raise ValueError("the public reference capture produced no network flow summaries")
@@ -60,6 +63,8 @@ def verify_capture(path: str | Path) -> dict[str, Any]:
         "source_path": UPSTREAM_PATH,
         "git_blob_sha1": actual_object_id,
         "input_bytes": len(data),
+        "upload_bytes_gzip": len(compressed_capture),
+        "transport_encoding": "gzip",
         "normalized_flow_count": len(batch.events),
         "parsed_packet_count": packet_count,
         "protocols": protocols,

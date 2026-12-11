@@ -170,7 +170,7 @@ export default function IngestPage() {
                 id="telemetry-file"
                 className="file-input"
                 type="file"
-                accept=".json,.jsonl,.ndjson,.csv,.tsv,.log,.txt,.cef,.xml,.pcap,.pcapng"
+                accept=".json,.jsonl,.ndjson,.csv,.tsv,.log,.txt,.cef,.xml,.pcap,.pcapng,.gz"
                 onChange={(event) => {
                   setFile(event.target.files?.[0] || null);
                   setResult(null);
@@ -178,7 +178,7 @@ export default function IngestPage() {
                   if (!sourceName.trim()) setSourceName(event.target.files?.[0]?.name || "");
                 }}
               />
-              <p className="field-help">Supported inputs: JSON/JSONL, OCSF JSON, GELF JSON, CSV/TSV, Zeek JSONL/TSV, CEF, RFC5424 syslog, Windows Event/generic XML and payload-free PCAP/PCAPNG IPv4/IPv6 flow summaries. PCAP payloads are never stored. Binary EVTX, compressed archives and non-IP protocol decoding are not supported.</p>
+              <p className="field-help">Supported inputs: JSON/JSONL, OCSF JSON, GELF JSON, CSV/TSV, Zeek JSONL/TSV, CEF, RFC5424 syslog, Windows Event/generic XML and payload-free PCAP/PCAPNG IPv4/IPv6 flow summaries. PCAP payloads are never stored. Binary EVTX, ZIP/tar or nested archives, and non-IP protocol decoding are not supported. A single gzip (.gz) wrapper is supported when the uncompressed content is within the 10 MiB cap.</p>
 
               <div className="form-grid">
                 <div>

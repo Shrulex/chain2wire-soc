@@ -14,7 +14,7 @@ This document describes the local ingestion boundary. It does not claim that eve
 | CEF | One CEF record per line | Extension parsing is limited to key/value fields; vendor-specific escaping should be verified against source exports. |
 | RFC5424 syslog | One RFC5424 message per line | RFC3164/BSD syslog is not supported by this adapter. |
 | XML | Windows Event XML (Event/System/EventData) and generic XML field mappings | Uses defusedxml; DTDs and entity declarations are rejected. Binary .evtx files are not supported. |
-| PCAP / PCAPNG | Streaming extraction of bidirectional IPv4/IPv6 flow summaries over TCP/UDP and other IP protocols | The 10 MiB upload cap, 50,000-packet cap and 5,000 unique-flow cap apply. Packet payloads, application content, TLS keys, DNS names and reassembled sessions are not retained. Non-IP link-layer frames are skipped. |
+| Gzip-wrapped text or PCAP | One `.gz` wrapper around any supported text input or PCAP/PCAPNG file | Decompressed output is capped at 10 MiB; corrupt/truncated streams and expansion beyond the cap are rejected. ZIP, tar, nested archives and multi-file archives are not accepted. |\n| PCAP / PCAPNG | Streaming extraction of bidirectional IPv4/IPv6 flow summaries over TCP/UDP and other IP protocols | The 10 MiB upload cap, 50,000-packet cap and 5,000 unique-flow cap apply. Packet payloads, application content, TLS keys, DNS names and reassembled sessions are not retained. Non-IP link-layer frames are skipped. |
 
 ## Common processing and privacy rules
 
@@ -25,7 +25,7 @@ This document describes the local ingestion boundary. It does not claim that eve
 - IP addresses and host/user/process metadata may still be sensitive personal or operational information. Operators must obtain authorization and apply their own retention/access policy before importing.
 - Missing source timestamps are marked ingest_time; naive timestamps are marked assumed_utc. These must not be treated as accurate source event times.
 - Imported records are context only. They do not independently create incidents or provenance graph edges. Incident correlation still requires explicit identifiers or evidence references.
-- Partial batches retain accepted rows and return row-level errors. Malformed document framing, unsupported binary formats, over-limit uploads and unsafe XML fail with clear validation messages.
+- Partial batches retain accepted rows and return row-level errors. Malformed document framing, unsupported binary formats, corrupt/truncated gzip streams, over-limit uploads and unsafe XML fail with clear validation messages.
 
 ## Examples
 
@@ -45,7 +45,7 @@ Upload a Windows Event XML export:
       -H "X-Source-Name: Security-event-export.xml" \
       --data-binary @Security.xml
 
-Upload a PCAP/PCAPNG capture:
+Upload a PCAP/PCAPNG capture (a single gzip wrapper such as `capture.pcap.gz` is also accepted):
 
     curl -X POST http://127.0.0.1:8001/api/v1/ingest \
       -H "X-Source-Format: auto" \
