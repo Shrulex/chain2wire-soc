@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/relay-runtime-smoke.yml
       - docker-compose.yml
+      - services/ingestion/Dockerfile
       - eval/verify_relay_runtime.py
       - services/soc/relay.py
 
