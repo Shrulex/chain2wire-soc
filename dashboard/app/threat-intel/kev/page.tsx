@@ -121,6 +121,10 @@ export default function KevThreatIntelPage() {
                 <div className="metric-card"><span className="eyebrow">CISA RELEASED</span><strong>{dateText(catalog.date_released)}</strong><small>Source publication time</small></div>
                 <div className="metric-card"><span className="eyebrow">LAST FETCHED</span><strong>{dateText(catalog.fetched_at)}</strong><small>Local synchronization time</small></div>
               </div>
+              <div className="field-help">
+                Source: <a href={catalog.catalog_url || "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"} target="_blank" rel="noreferrer">CISA KEV catalog</a>
+                {" · "}Retrieved from: {catalog.source_url || "not recorded"}
+              </div>
             ) : (
               <div className="empty-state">
                 {state === "loading" ? "Loading catalog state…" : "No CISA KEV snapshot has been imported into this SOC database yet."}
@@ -137,7 +141,7 @@ export default function KevThreatIntelPage() {
             <form className="ingest-form" onSubmit={submitSearch}>
               <label className="field-label" htmlFor="kev-query">Search CVE, vendor, product or description</label>
               <div className="table-actions">
-                <input id="kev-query" className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="e.g. CVE-2026-136858, Microsoft, TeamCity…" maxLength={128} />
+                <input id="kev-query" className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="e.g. CVE-2026-1234, Microsoft, TeamCity…" maxLength={128} />
                 <select className="filter-select" value={ransomware} onChange={(event) => changeCampaign(event.target.value)} aria-label="Filter by known ransomware campaign use">
                   <option value="all">All ransomware status</option>
                   <option value="Known">Known ransomware use</option>
