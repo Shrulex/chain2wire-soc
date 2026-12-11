@@ -342,7 +342,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                 errors.append(ParseError(line_number, "invalid JSON object"))
         return detected, records, errors
     if detected in {"csv", "tsv"}:
-        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter="\t" if detected == "tsv" else ",")
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=csv_delimiter)
         if not reader.fieldnames or not any(name and name.strip() for name in reader.fieldnames):
             raise TelemetryInputError(f"{detected.upper()} input requires a header row")
         for row in reader:
