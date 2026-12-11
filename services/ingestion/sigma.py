@@ -587,6 +587,44 @@ def _evaluate_condition(ast: Any, selection_results: dict[str, bool]) -> bool:
     return False
 
 
+def _attack_tag_context(tags: tuple[str, ...]) -> dict[str, Any]:
+    """Expose rule-authored ATT&CK tags as references, never as inferred behavior."""
+    tactics: set[str] = set()
+    techniques: dict[str, dict[str, str]] = {}
+    for raw_tag in tags:
+        tag = str(raw_tag).strip().casefold()
+        technique_match = re.fullmatch(r"attack\\.(t\\d{4}(?:\\.\\d{3})?)", tag)
+        if technique_match:
+            technique_id = technique_match.group(1).upper()
+            base_id, _, sub_id = technique_id.partition(".")
+            url = (
+                f"https://attack.mitre.org/techniques/{base_id}/{sub_id}/"
+                if sub_id else f"https://attack.mitre.org/techniques/{base_id}/"
+            )
+            techniques[technique_id] = {
+                "tag": tag,
+                "technique_id": technique_id,
+                "url": url,
+                "source": "sigma_rule_tag",
+            }
+            continue
+        tactic_match = re.fullmatch(r"attack\\.([a-z][a-z0-9_-]*)", tag)
+        if tactic_match:
+            tactics.add(tag)
+
+    return {
+        "attack_tactics": sorted(tactics),
+        "attack_techniques": [
+            techniques[key] for key in sorted(techniques)
+        ],
+        "attack_mapping_source": "sigma_rule_tags",
+        "attack_mapping_note": (
+            "ATT&CK references are supplied by the Sigma rule author. They are not "
+            "inferred from this event and do not confirm adversary behavior."
+        ),
+    }
+
+
 def evaluate_sigma_rule(rule: CompiledSigmaRule, event: Any) -> dict[str, Any] | None:
     """Return a bounded evidence-backed match summary, or None."""
     fields = _field_map(event)
@@ -600,12 +638,14 @@ def evaluate_sigma_rule(rule: CompiledSigmaRule, event: Any) -> dict[str, Any] |
         return None
     matched = [name for name, is_match in results.items() if is_match]
     payload = event.model_dump(mode="json") if hasattr(event, "model_dump") else dict(event)
+    attack_context = _attack_tag_context(rule.tags)
     return {
         "rule_id": rule.rule_id,
         "title": rule.title,
         "level": rule.level,
         "status": rule.status,
         "tags": list(rule.tags),
+        **attack_context,
         "matched_selections": matched,
         "event_id": payload.get("event_id"),
         "source_name": payload.get("source_name"),
