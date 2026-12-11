@@ -76,7 +76,7 @@ def open_database(
         target = Path(path).expanduser().resolve()
         if not target.is_file():
             raise DatabaseSecurityError(f"database file does not exist: {target}")
-        uri = "file:" + target.as_posix() + "?mode=ro"
+        uri = target.as_uri() + "?mode=ro"
         connection = sqlcipher.connect(
             uri, uri=True, timeout=timeout, check_same_thread=check_same_thread,
             isolation_level=isolation_level,
