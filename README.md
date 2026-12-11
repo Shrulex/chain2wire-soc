@@ -11,7 +11,7 @@ Does cross-layer provenance correlation combined with deterministic security ver
 ## Project status
 
 - **Phase 0:** architecture, threat model, schemas, dataset protocol, and CPU CI baseline established.
-- **M1 — Lab & Telemetry:** ingestion, SQLite outbox, typed events, webhook validation, Zeek adapter, and Compose profiles merged. Live Redpanda/Neo4j/Zeek integration remains unverified.
+- **M1 — Lab & Telemetry:** typed ingestion, SQLite outbox, webhook validation, Zeek adapter and optional Redpanda publication are implemented. The Kafka-to-SOC relay is under review in PR #48; its live Redpanda runtime test remains pending. Live Neo4j/Zeek sensor integration also remains unverified.
 - **M2 — Code Graph & QLoRA:** Tree-sitter heterogeneous graph extraction, static analysis adapters, graph model and QLoRA training foundations merged. No audited training corpus or trained checkpoint exists.
 - **M3 — Encrypted Flow & TTA:** metadata-only PCAP extraction, flow features, TCN/session-context GraphSAGE training path, KSWIN integration and guarded TTA merged. No approved traffic corpus or trained checkpoint exists.
 - **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier are now exercised on ephemeral GitHub-hosted Linux runners. The latest Docker integration run passed 20 tests across benign, denied-egress, sinkhole connect-only, sinkhole upload and timeout fixtures; the latest Foundry run passed 10 tests, including the vulnerable-vault `PASS_EXPLOIT` and patched-vault `NO_EXPLOIT` cases. See [M4 integration evidence](docs/sandbox/M4_INTEGRATION_RESULTS.md). This validates fixed fixtures, not arbitrary hostile-code isolation.
@@ -83,7 +83,7 @@ The API exposes `/healthz`, `/api/v1/events`, `/api/v1/events/{event_id}`, and o
 ## M1 lab options
 
 The Compose profiles are opt-in:
-- `full-lab`: Redpanda, Neo4j, Anvil, and the ingestion API.
+- `full-lab`: Redpanda, Neo4j, Anvil, ingestion API, SOC API and the new internal SOC relay. To start only the relay path, name `redpanda ingestion-api soc-api soc-relay` explicitly in `docker compose up`; the optional heavy lab services will then stay stopped.
 - `zeek-offline`: Zeek reads an explicitly supplied PCAP file; this is offline analysis, not live host capture.
 
 To generate the tiny synthetic DNS PCAP, install the optional Scapy dependency with `python -m pip install -e ".[lab]"` and run `python -m lab.chain2wire_bench.generate_pcap`. The generated PCAP is ignored by Git. All example IPs are documentation ranges; no real traffic is sent.
@@ -103,6 +103,8 @@ See [M1 implementation notes](docs/m1/IMPLEMENTATION.md) and [local/cloud execut
 - `docs/phase0/DECISIONS.md` — architecture decision records.
 - `docs/research/` — append-only research and experiment records.
 - `docs/m8/IMPLEMENTATION.md` — reproducible SOC demonstration and interpretation boundaries.
+- `docs/review/CRITICAL_REVIEW_AND_ACCEPTANCE_GATES.md` — traceability for all 250 engineering/research examiner questions and project acceptance gates.
+- `docs/integration/INGESTION_TO_SOC_RELAY.md` — local broker-to-SOC relay contract, retry/quarantine semantics and limitations.
 
 ## M2 code graph work
 

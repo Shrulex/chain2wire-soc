@@ -20,9 +20,11 @@ def test_compose_file_parses_and_services_use_opt_in_profiles():
         "neo4j",
         "anvil",
         "ingestion-api",
+        "soc-api",
+        "soc-relay",
         "zeek-sensor",
     }
-    for name in ("redpanda", "neo4j", "anvil", "ingestion-api"):
+    for name in ("redpanda", "neo4j", "anvil", "ingestion-api", "soc-api", "soc-relay"):
         assert "full-lab" in services[name]["profiles"]
     assert "zeek-offline" in services["zeek-sensor"]["profiles"]
 
@@ -61,3 +63,22 @@ def test_zeek_uses_an_explicit_offline_pcap_and_pinned_image():
 def test_compose_does_not_mount_the_host_docker_socket():
     compose_text = COMPOSE_PATH.read_text(encoding="utf-8")
     assert "/var/run/docker.sock" not in compose_text
+
+
+def test_soc_api_and_relay_are_opt_in_and_loopback_only():
+    services = load_compose()["services"]
+    soc_api = services["soc-api"]
+    relay = services["soc-relay"]
+
+    assert soc_api["profiles"] == ["full-lab"]
+    assert soc_api["ports"] == ["127.0.0.1:8002:8002"]
+    assert soc_api["environment"]["SOC_DATABASE_PATH"] == "/app/data/soc.sqlite3"
+    assert "soc_data:/app/data" in soc_api["volumes"]
+    assert soc_api["healthcheck"]["test"][-1].endswith("/healthz', timeout=2)")
+
+    assert relay["profiles"] == ["full-lab"]
+    assert "ports" not in relay
+    assert relay["environment"]["KAFKA_BOOTSTRAP"] == "redpanda:9092"
+    assert relay["environment"]["SOC_API_URL"] == "http://soc-api:8002"
+    assert relay["depends_on"]["redpanda"]["condition"] == "service_healthy"
+    assert relay["depends_on"]["soc-api"]["condition"] == "service_healthy"
