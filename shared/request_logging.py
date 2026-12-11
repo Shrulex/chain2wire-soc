@@ -36,11 +36,13 @@ class SafeRequestLoggingMiddleware:
         started = time.perf_counter()
         status_code = 500
         exception_type: str | None = None
+        response_started = False
 
         async def send_with_request_id(message: Message) -> None:
-            nonlocal status_code
+            nonlocal status_code, response_started
             if message["type"] == "http.response.start":
                 status_code = int(message["status"])
+                response_started = True
                 headers = [
                     (key, value)
                     for key, value in message.get("headers", [])
@@ -53,11 +55,28 @@ class SafeRequestLoggingMiddleware:
         try:
             await self.app(scope, receive, send_with_request_id)
         except Exception as exc:
-            # Exception messages often include user-controlled input. Log only
-            # the class name and re-raise so the framework keeps its normal
-            # error handling semantics.
+            # Exception messages often include user-controlled input. Do not
+            # re-raise an unhandled exception into Uvicorn's error logger; it
+            # could log the message or a traceback containing private values.
+            # Emit a generic 500 with the same request ID instead. If streaming
+            # already started, a replacement response is no longer possible.
             exception_type = type(exc).__name__
-            raise
+            if response_started:
+                raise
+            body = b'{"detail":"Internal Server Error"}'
+            await send_with_request_id({
+                "type": "http.response.start",
+                "status": 500,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            })
+            await send_with_request_id({
+                "type": "http.response.body",
+                "body": body,
+                "more_body": False,
+            })
         finally:
             route = scope.get("route")
             route_template = getattr(route, "path", None)
