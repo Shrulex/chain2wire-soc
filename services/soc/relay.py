@@ -195,6 +195,17 @@ def relay_message(
     return "delivered"
 
 
+def _commit_source_offset(consumer: Any, topic_partition: Any, offset: int) -> None:
+    """Commit only the message just handled, never other buffered partitions."""
+    try:
+        from kafka.structs import OffsetAndMetadata
+    except ImportError as exc:
+        raise RuntimeError("kafka-python is required to commit relay offsets") from exc
+    consumer.commit({
+        topic_partition: OffsetAndMetadata(int(offset) + 1, ""),
+    })
+
+
 def run_relay(
     consumer: Any,
     producer: Any,
@@ -235,7 +246,9 @@ def run_relay(
                         message,
                         deliver=deliver,
                         quarantine=quarantine,
-                        commit=consumer.commit,
+                        commit=lambda: _commit_source_offset(
+                            consumer, topic_partition, message.offset
+                        ),
                     )
                     logger.info(
                         "relay message handled",
