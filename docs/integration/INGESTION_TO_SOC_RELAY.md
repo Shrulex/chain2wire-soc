@@ -1,0 +1,110 @@
+# Local Ingestion-to-SOC Relay
+
+**Status:** implementation added; contract tests run in CI; live Redpanda runtime validation remains pending.  
+**Scope:** local/CI research environment only. This is not deployed to Render.
+
+## Purpose
+
+The ingestion API already persists typed source events in SQLite and can publish them to Redpanda/Kafka topics. The SOC API accepts corresponding typed records. The relay closes that specific broker-to-SOC storage gap.
+
+```text
+GitHub PR webhook / typed event / Zeek adapter
+                  |
+                  v
+        Ingestion API + SQLite outbox
+                  |
+            Kafka producer
+                  |
+                  v
+              Redpanda
+       pr.events / build.events
+          zeek.flows / wire.drift
+                  |
+             SOC relay
+         strict schema validation
+                  |
+           HTTP POST /api/v1/records
+                  |
+                  v
+          SOC API + SQLite store
+```
+
+This path transfers source context into the SOC evidence store. It does **not** claim to run code-graph inference, train/score a flow model, execute a package/contract verifier, correlate an incident, or triage automatically. Those remain separate stages.
+
+## Topic-to-record contract
+
+| Topic | SOC record type | Meaning |
+|---|---|---|
+| `pr.events` | `pull_request` | PR identity, action, repository and commit references |
+| `build.events` | `build_scenario` | Build/container metadata and controlled scenario kind |
+| `zeek.flows` | `zeek_connection` | Connection metadata from Zeek `conn.log`; not packet sequence features |
+| `wire.drift` | `flow_drift_observation` | Distribution-change context only; not an alert or maliciousness label |
+
+The topic determines the expected record type. The relay validates the payload using the shared Pydantic model before forwarding a normalized representation. Unknown topics, invalid JSON, oversized messages and schema mismatches are not forwarded.
+
+## Delivery and failure semantics
+
+- Kafka auto-commit is disabled; the relay handles one message at a time.
+- The source offset is committed only after the SOC API accepts/persists the record, or after a permanent rejection has been successfully written to the quarantine topic.
+- If the SOC API is temporarily unavailable, times out, or returns a retryable status, the relay leaves the source offset uncommitted and seeks back to the same offset before retrying.
+- If a valid message receives a permanent HTTP 4xx rejection (except timeout/rate-limit statuses), it is quarantined.
+- Invalid or oversized messages are quarantined without being sent to the SOC API.
+- The quarantine topic is `chain2wire.soc.quarantine` by default. It stores topic, partition, offset, best-effort event ID, payload SHA-256, byte count and a bounded reason. It deliberately does not duplicate the raw message or unknown fields.
+- If quarantine publication fails, the source offset is not committed.
+- If the SOC write succeeds but the offset commit fails, Kafka may redeliver the event. SOC's event-ID idempotency check makes the repeated write safe; conflicting payload reuse remains a conflict.
+
+The relay gives **at-least-once delivery**, not exactly-once processing. Operators must monitor the source-topic lag and quarantine topic. A quarantined event remains identifiable by its original topic/partition/offset for controlled investigation while source retention permits.
+
+## Local Compose topology
+
+The opt-in `full-lab` profile now includes:
+- `ingestion-api` on host loopback port 8001;
+- `soc-api` on host loopback port 8002, with its SQLite database in a named local volume;
+- `soc-relay`, which has no published host port and connects to Redpanda and the SOC API over the Compose network;
+- the existing Redpanda broker and optional lab services.
+
+The new services use the existing Python service image build, whose install extra already includes `kafka-python`. No paid service, hosted broker, API key, external model provider or Render resource is introduced.
+
+For an environment with Docker Compose already installed, the focused launch is:
+
+```bash
+docker compose --profile full-lab up --build redpanda ingestion-api soc-api soc-relay
+```
+
+This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. A local environment should still be resource-checked before starting containers. The repository's CI validates the full Compose configuration but does not, by that check alone, prove that the broker and relay have run together.
+
+Example typed PR event:
+
+```bash
+curl -sS -X POST http://127.0.0.1:8001/api/v1/events \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "event_type": "pull_request",
+    "event_id": "relay-demo-pr-001",
+    "scenario_id": "relay-demo-001",
+    "pr_id": "example/repo#pr-1",
+    "repository": "example/repo",
+    "pr_number": 1,
+    "action": "opened",
+    "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "base_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }'
+```
+
+After publication and relay delivery, the record can be retrieved from the SOC API's record-backed views. A PR-only record is not sufficient to create a SOC incident: the correlator requires at least one code or encrypted-flow alert. No detector score or security verdict is inferred from a PR event.
+
+## Security boundaries
+
+- Keep the SOC API private to the Compose network and loopback host binding. Do not expose this writable SOC API to the public internet.
+- Do not put credentials or raw log bodies into event fields. The relay logs offsets and error types, not raw messages or response bodies.
+- The 1 MiB message cap is a relay boundary, not a substitute for broker-side quotas.
+- Strict Pydantic validation prevents unknown fields from being forwarded to SOC.
+- The relay does not execute payloads, shell commands, package scripts or contracts.
+- The relay must not turn drift into an alert or treat missing detector output as benign.
+- This component is not a hostile-code sandbox and does not improve the M4 isolation boundary.
+
+## Current validation and remaining integration tests
+
+Contract tests cover all four topics, topic/schema mismatch, invalid JSON, oversize messages, commit ordering, permanent rejection, retryable SOC outage, quarantine failure and URL validation. CI also validates the Compose file and tests the rest of the application.
+
+The next runtime test should start the focused Compose services, publish a synthetic PR/build/Zeek/drift message, verify the matching typed SOC record is stored, force a replay to confirm idempotency, and simulate SOC outage plus quarantine handling. It must record broker offsets and SOC record IDs. It must not claim code/flow detector fusion or incident triage from raw source events alone.
