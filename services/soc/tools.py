@@ -201,6 +201,11 @@ def investigator_tool(
 
 
 def challenger_tool(investigator: dict[str, Any]) -> dict[str, Any]:
+    if (
+        not 0.0 <= code_dismiss_score_max <= 1.0
+        or not 0.0 <= flow_dismiss_score_max <= 1.0
+    ):
+        raise ValueError("triage dismissal thresholds must be within [0, 1]")
     inventory = investigator["inventory"]
     verification = investigator["verification"]
     challenges: list[str] = []
@@ -274,6 +279,9 @@ def judge_tool(
     incident: CorrelatedIncident,
     investigator: dict[str, Any],
     challenger: dict[str, Any],
+    *,
+    code_dismiss_score_max: float = 0.5,
+    flow_dismiss_score_max: float = 0.5,
 ) -> dict[str, Any]:
     inventory = investigator["inventory"]
     verification = investigator["verification"]
@@ -312,10 +320,10 @@ def judge_tool(
         and no_orphan_verdicts
         and alerts
         and all(
-            alert.gnn_score < 0.5 for alert in inventory["code_alerts"]
+            alert.gnn_score < code_dismiss_score_max for alert in inventory["code_alerts"]
         )
         and all(
-            alert.anomaly_score < 0.5 for alert in inventory["flow_alerts"]
+            alert.anomaly_score < flow_dismiss_score_max for alert in inventory["flow_alerts"]
         )
         and not contradiction
         and not challenger["challenges"]
