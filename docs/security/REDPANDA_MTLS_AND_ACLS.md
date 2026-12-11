@@ -26,6 +26,8 @@ These self-signed local credentials are generated for reproducible development/C
 
 ## Kafka listener and identity configuration
 
+Before the broker starts, the isolated redpanda-config-init service copies redpanda.yaml and .bootstrap.yaml into a dedicated named volume, then assigns the volume to the runtime redpanda UID/GID. The broker therefore does not bind-mount a host-owned node configuration file; this avoids rpk's temporary-config ownership failure without adding capabilities to the broker or running it as root. The config initializer has no network access and receives no certificates.
+
 config/redpanda.yaml declares two Kafka listeners using:
 - authentication_method: mtls_identity
 - kafka_api_tls.enabled: true
@@ -44,7 +46,7 @@ The shared client helper shared/kafka_security.py sets security_protocol=SSL, th
 
 ## ACL policy
 
-The one-shot kafka-acl-init service shares the Redpanda network namespace solely for initial cluster setup. It:
+The redpanda-config-init service is a network-isolated, one-shot root helper that only prepares the named configuration volume; it does not have broker credentials or network access. The one-shot kafka-acl-init service shares the Redpanda network namespace solely for initial cluster setup. It:
 1. Sets CN=chain2wire-admin as the Redpanda Kafka superuser.
 2. Enables Kafka authorization.
 3. Creates the five source topics and the quarantine topic.
