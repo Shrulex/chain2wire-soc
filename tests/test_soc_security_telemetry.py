@@ -21,6 +21,10 @@ def make_telemetry(**overrides):
         "severity": None,
         "outcome": "unknown",
         "host_name": "sensor-1",
+        "pr_id": "PR-417",
+        "commit_sha": "a" * 40,
+        "build_id": "build-42",
+        "container_id": "container-42",
         "src_ip": "192.168.4.76",
         "dst_ip": "31.3.245.133",
         "src_port": 46378,
@@ -43,6 +47,10 @@ def test_telemetry_event_round_trips_through_soc_store_and_summary():
     assert summary["record_type"] == "security_telemetry"
     assert summary["details"]["destination_ip"] == "31.3.245.133"
     assert summary["details"]["timestamp_quality"] == "source"
+    assert summary["provenance"] == {
+        "pr_id": "PR-417", "commit_sha": "a" * 40,
+        "build_id": "build-42", "container_id": "container-42",
+    }
 
 
 def test_raw_telemetry_alone_does_not_create_a_security_incident():
@@ -71,4 +79,5 @@ def test_soc_api_accepts_and_lists_normalized_security_telemetry():
     assert listed.status_code == 200
     assert len(listed.json()) == 1
     assert listed.json()[0]["record_type"] == "security_telemetry"
+    assert listed.json()[0]["provenance"]["build_id"] == "build-42"
     assert incidents.json() == []
