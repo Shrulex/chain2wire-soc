@@ -14,6 +14,10 @@ status: test
 description: Detect uncommon failed Windows logon reasons.
 tags:
   - attack.initial-access
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1059.001
+  - attack.custom-framework-label
 logsource:
   product: windows
   service: security
@@ -72,6 +76,15 @@ def test_sigma_subset_matches_windows_event_and_respects_filter():
     assert match is not None
     assert match["rule_id"] == "9eb99343-d336-4020-a3cd-67f3819e68ee"
     assert set(match["matched_selections"]) == {"selection_eid", "selection_status"}
+    assert match["attack_tactics"] == ["attack.execution", "attack.initial-access"]
+    assert match["attack_mapping_source"] == "sigma_rule_tags"
+    assert match["attack_techniques"] == [{
+        "tag": "attack.t1059.001",
+        "technique_id": "T1059.001",
+        "url": "https://attack.mitre.org/techniques/T1059/001/",
+        "source": "sigma_rule_tag",
+    }]
+    assert "not inferred from this event" in match["attack_mapping_note"]
 
     filtered = normalize_batch(
         _windows_event_xml(status="0xC0000072", subject_sid="S-1-0-0"),
@@ -137,6 +150,9 @@ def test_sigma_versions_rules_and_keeps_historical_matches(tmp_path):
         assert matches.status_code == 200
         assert matches.json()["count"] == 1
         assert matches.json()["matches"][0]["match"]["title"] == metadata["title"]
+        stored_match = matches.json()["matches"][0]["match"]
+        assert stored_match["attack_tactics"] == ["attack.initial-access", "attack.execution"] or stored_match["attack_tactics"] == ["attack.execution", "attack.initial-access"]
+        assert stored_match["attack_techniques"][0]["technique_id"] == "T1059.001"
 
         updated_rule = RULE.replace(
             "Detect uncommon failed Windows logon reasons.",
@@ -177,3 +193,19 @@ def test_sigma_rule_import_is_size_bounded_and_remote_api_is_authenticated(tmp_p
             headers={"Authorization": "Bearer sigma-secret"},
         )
         assert allowed.status_code == 200
+
+
+def test_attack_mapping_ignores_unknown_attack_labels_and_deduplicates_rule_tags():
+    from services.ingestion.sigma import _attack_tag_context
+
+    context = _attack_tag_context((
+        "attack.execution",
+        "attack.execution",
+        "attack.t1059.001",
+        "attack.t1059.001",
+        "attack.custom-framework-label",
+        "car.2016-04-005",
+    ))
+    assert context["attack_tactics"] == ["attack.execution"]
+    assert [item["technique_id"] for item in context["attack_techniques"]] == ["T1059.001"]
+    assert context["attack_mapping_source"] == "sigma_rule_tags"
