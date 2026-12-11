@@ -66,7 +66,7 @@ No submission, author portal registration, APC, page charge, paid editing servic
 
 ## 6. Decision record
 
-- Current deliverable: 10,011-word Markdown master v0.1, plus outline/methodology/evidence records; no formatted Word/PDF/LaTeX output or final page count exists. The bibliography contains 29 peer-reviewed references (25 IEEE/IEEE-ACM, two ACM, two Elsevier).
+- Current deliverable: 10,589-word Markdown master v0.1, plus outline/methodology/evidence records; no formatted Word/PDF/LaTeX output or final page count exists. The bibliography contains 29 peer-reviewed references (25 IEEE/IEEE-ACM, two ACM, two Elsevier).
 - Candidate short-paper target: venue-dependent; 8–12 pages is an illustrative editing target, not an assumed rule.
 - Candidate longer-paper target: a 20-page or longer journal/review format only where the venue explicitly fits.
 - Target venue: not selected.

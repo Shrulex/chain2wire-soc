@@ -226,3 +226,16 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Deployment:** Render API deploy `dep-dcdq8gvf3r2c738vmevg` and dashboard deploy `dep-dcdq8gvf3r2c738vmf30` are live on the merge commit; both remain on Free plans.
 - **Cost:** no paid scanner, SaaS account, hosted broker, paid API, card, or billing change was introduced.
 - **Runtime follow-up:** live broker-to-SOC relay runtime validation is being attempted in a dedicated one-off branch using ephemeral containers; it is not yet a passed result.
+
+
+## 2026-12-11 — Redpanda-to-SOC relay runtime verified and PR #63 merged
+
+- **PR:** [#63](https://github.com/Shrulex/chain2wire-soc/pull/63), merged as main commit `9f5f38fdac0f5377b4d427fb0bc915ee768adcbb`.
+- **Runtime evidence:** dedicated [run #10](https://github.com/Shrulex/chain2wire-soc/actions/runs/48737032703) and final repeat [run #11](https://github.com/Shrulex/chain2wire-soc/actions/runs/48737386128) passed using Redpanda v26.3.2 plus actual ingestion API, SOC API and relay containers.
+- **Observed:** four typed events persisted (PR, build, Zeek flow, drift); drift remained context only; zero incidents were created from raw source events alone; duplicate PR delivery retained one SOC record; PR-topic committed offset advanced to 2; schema-invalid poison message was quarantined with event ID, source coordinates, payload SHA-256, byte count and bounded reason but without raw payload; source offset advanced to 3 only after quarantine succeeded.
+- **Defect fixed:** kafka-python 2.3.x OffsetAndMetadata requires integer leader_epoch. The previous None value raised ValueError during offset serialization despite successful SOC writes. The relay now uses the -1 unknown-epoch sentinel; unit tests were updated.
+- **Container/broker fixes:** Redpanda v26.3.2, dev-container mode, explicit Kafka/RPC addresses, Admin API health check, and service Dockerfile package copies for all pyproject packages.
+- **Main CI:** [run #223](https://github.com/Shrulex/chain2wire-soc/actions/runs/48737828424) passed on the merged commit. **Dependency security:** [run #19](https://github.com/Shrulex/chain2wire-soc/actions/runs/48737828309) also passed.
+- **Render:** API deploy `dep-dcdqgvc9v7es73ade3j0` and dashboard deploy `dep-dcdqgvc9v7es73ade3ng` live on the same main commit. Both services remain on Free plans. API `/healthz` returned HTTP 200 in Render logs.
+- **Limits:** live broker outage/recovery, multi-node resilience, production-scale throughput, producer authentication and real-world detection remain unverified. Redpanda remains local/CI only; no hosted broker was added.
+- **Cost:** no paid resource, card, subscription, or billing change.

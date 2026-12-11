@@ -209,7 +209,7 @@ The optional broker/relay is local and opt-in. The current Render deployment doe
 
 The API accepts typed records through Pydantic-backed request models. Records are stored idempotently in SQLite and conflicting duplicate identities are surfaced rather than silently overwritten. The Zeek and flow adapters preserve metadata needed for later association. The Kafka-to-SOC relay, merged in PR #48, validates messages against the corresponding record schema and forwards accepted records to the SOC evidence API. It commits a source offset only after durable API handling or successful bounded metadata-only quarantine. It does not create an incident or make a triage decision itself.
 
-The relay is designed for at-least-once delivery. Duplicate delivery is therefore expected and must be handled by the idempotent store. Poison messages are quarantined with metadata rather than raw payload content. The current relay has passed contract tests and main CI, but a live Redpanda broker-to-relay runtime exercise remains pending. This is an explicit integration gap.
+The relay is designed for at-least-once delivery. Duplicate delivery is therefore expected and must be handled by the idempotent store. Poison messages are quarantined with metadata rather than raw payload content. A live Redpanda v26.3.2 runtime smoke passed in dedicated ephemeral CI runs #10 and #11. Four typed events were persisted; duplicate replay was idempotent; source offsets advanced after durable handling and metadata-only quarantine; raw source records created no incident. This verifies the synthetic local broker-to-relay contract only; production-scale throughput, multi-node resilience, and live SOC outage/recovery remain untested.
 
 ### 5.3 Evidence store and provenance graph
 
@@ -395,13 +395,23 @@ The fixture differentiates an attempted connection from a successful connection 
 
 The Foundry workflow [#6](https://github.com/Shrulex/chain2wire-soc/actions/runs/48554343795) passed 10 tests across two controlled vault fixtures; the recorded artifact ZIP SHA-256 is 72e0d57777eb5fd22959ea4c22e1ef8e4b55d989ed05dc6cfe482a25e4a695ea. The vulnerable reentrancy vault violated the selected unauthorized-owner-balance invariant and returned PASS_EXPLOIT. The patched vault preserved the tested invariant and returned NO_EXPLOIT. The measured execution times in the recorded run were 517 ms and 51 ms respectively. These timings depend on the hosted runner and test harness; they are not general performance measurements. The experiment covers one controlled reentrancy pattern, not all reentrancy variants or smart-contract vulnerability classes.
 
-### 8.6 End-to-end software and deployment checks
+### 8.6 Live synthetic Kafka-to-SOC runtime verification
+
+The dedicated runtime workflow [run #10](https://github.com/Shrulex/chain2wire-soc/actions/runs/48737032703) and its final repeat [run #11](https://github.com/Shrulex/chain2wire-soc/actions/runs/48737386128) passed using Redpanda v26.3.2, the actual ingestion API, SOC API and relay containers, and fixed synthetic messages. The verifier observed four typed records stored in the SOC evidence database: a pull request, build scenario, Zeek connection and flow-drift observation. The drift observation remained context only, and the API reported zero incidents from those raw source records alone.
+
+The test then re-published the same PR event directly to the broker. The SOC database retained exactly one record for that ID and the relay consumer group's committed offset advanced to 2 on the PR topic. A schema-invalid poison message was then published. The relay wrote a quarantine envelope containing the event ID, source topic/partition/offset, payload SHA-256, payload byte count and bounded failure reason, without copying the raw sentinel payload. Only after quarantine publication succeeded did the PR-topic offset advance to 3. The local test removed all containers and volumes after completion.
+
+The runtime test exposed and fixed a real offset-commit defect: kafka-python 2.3.x requires an integer leader_epoch; passing None raised ValueError during OffsetCommit serialization. The relay now uses -1, Kafka's unknown-epoch sentinel, while retaining a two-field fallback for older supported versions. The same integration work updated the local Redpanda image from the end-of-life 24.2 line to v26.3.2, used dev-container mode and explicit Kafka/RPC addresses, corrected the Admin API health check, and fixed the shared service Dockerfile to copy all declared Python packages.
+
+These results support the tested synthetic at-least-once delivery, duplicate idempotency, offset-commit and poison-message quarantine contract. They do not establish real incident detection, production-scale throughput, multi-node resilience, producer authentication, live SOC outage/recovery, or production broker operation. The broker remains local/CI only and is not deployed on Render.
+
+### 8.7 End-to-end software and deployment checks
 
 The post-merge main CI [run #202](https://github.com/Shrulex/chain2wire-soc/actions/runs/48730504392) on commit b3f4b76 passed 295 tests, with 11 optional tests skipped and one warning. The eight synthetic M8 cases passed, the Next.js production dashboard built, and CI started the real FastAPI and Next.js processes together to test the read-only route path over loopback HTTP. The hosted Render services were configured as Free web services and were both reported live on the same commit. Render logs show the API process starting and repeated /healthz responses returning HTTP 200, and the dashboard reporting Ready and live.
 
 The latest recorded external public-route verifier before this deployment passed 16/16 checks on 10 December: public GET routes returned 200 and four mutation probes returned 405. It has not been rerun after the 11 December deployment. The hosted application continues to seed eight synthetic scenarios and seven incidents; it is not a live detector. These checks establish application and deployment behaviour, not real-world detection accuracy, multi-tenant security, or durable evidence retention.
 
-### 8.7 No external-data model results
+### 8.8 No external-data model results
 
 No external dataset is admitted, no public checkpoint is trained, and no end-to-end detector result is available. The code-graph GNN, encrypted-flow model, and TTA machinery are implementation foundations only. No PR-AUC, macro-F1, low-FPR recall, cross-dataset generalisation, calibration, concept-drift detection delay, or real attack recall can be reported for Chain2Wire-SOC at this stage. These metrics must remain blank rather than be inferred from synthetic mechanism tests or paper-reported results.
 
@@ -429,7 +439,7 @@ A simple and strong baseline must be attempted before complex graph models. If a
 
 The current Free hosted demonstration trades durable storage and continuous availability for a zero-purchase deployment. Render Free services may spin down when idle, and the API uses ephemeral SQLite storage that can reset on restart or redeploy. No production telemetry should be sent to this environment. A production SOC would require authentication, authorisation, durable storage, retention policy, backups, audit logging, multi-tenant isolation where appropriate, monitoring, rate limiting, and an incident-response plan.
 
-The broker relay is not deployed to Render. It is an opt-in local/CI integration and still needs a real Redpanda runtime test. A successful API deployment does not close that integration gap. Similarly, the current public route check is read-only and synthetic; it does not validate the entire live ingestion path.
+The broker relay is not deployed to Render. It is an opt-in local/CI integration; its synthetic Redpanda v26.3.2 topic-to-SOC path has passed runtime smoke runs #10 and #11, including duplicate replay, committed offsets and metadata-only quarantine. A successful local broker test does not establish production broker availability or production telemetry ingestion. Similarly, the current public route check is read-only and synthetic; it does not validate the entire live production ingestion path.
 
 ### 9.5 What would change the conclusion
 
@@ -455,7 +465,7 @@ Candidate datasets may have weak labels, selection bias, clone leakage, unclear 
 
 ### 10.5 Implementation and operational validity
 
-The Kafka relay has passed contract tests and CI but has not been exercised against a live Redpanda broker. Producer identity is not cryptographically authenticated by the current relation taxonomy. The sandbox fixtures do not establish arbitrary hostile-code isolation. The public demo is unauthenticated but read-only and synthetic; it is not suitable for production telemetry. The hosted services have ephemeral storage and free-tier availability constraints.
+The Kafka relay has passed contract tests and a synthetic live Redpanda v26.3.2 broker runtime smoke (four topic types, idempotent replay, committed offsets and metadata-only quarantine) in an ephemeral runner. Live SOC outage/recovery, multi-node resilience, production-scale throughput and producer authentication remain unverified. Producer identity is not cryptographically authenticated by the current relation taxonomy. The sandbox fixtures do not establish arbitrary hostile-code isolation. The public demo is unauthenticated but read-only and synthetic; it is not suitable for production telemetry. The hosted services have ephemeral storage and free-tier availability constraints.
 
 ### 10.6 Conclusion validity
 
@@ -492,7 +502,7 @@ GitHub artifact retention is time-bounded; permanent replication should rely on 
 
 Chain2Wire-SOC implements a modular evidence pipeline for associating source, build, encrypted-flow, and verifier observations and for applying a conservative deterministic SOC disposition policy. The prototype separates source lineage from execution and verifier relations, preserves inconclusive outcomes, prevents drift-only observations from becoming attack alerts, and provides a read-only dashboard with SARIF export. Controlled Docker/strace and Foundry fixtures demonstrate narrow verifier semantics. A synthetic correlation stress study exposes a clear precision/recall trade-off between broad identifier matching, strict conflict-aware matching, and weak fallback; a separate synthetic triage fixture exercises the full deterministic policy and its human-review outcome.
 
-The evidence is not sufficient to conclude that cross-layer fusion improves real-world detection or reduces operational false positives. No external corpus is admitted, no public model is trained, producer identity is not yet authenticated, live Redpanda integration remains pending, and arbitrary-code isolation is not certified. The immediate research path is therefore to complete the producer trust contract, exercise the broker relay, admit one rights-cleared dataset for a narrowly scoped subsystem task, run leakage-aware baselines and ablations, and report failures and uncertainty. The central hypothesis remains open to confirmation or refutation.
+The evidence is not sufficient to conclude that cross-layer fusion improves real-world detection or reduces operational false positives. No external corpus is admitted, no public model is trained, producer identity is not yet authenticated, the broker runtime result is limited to synthetic local delivery/quarantine tests, and arbitrary-code isolation is not certified. The immediate research path is therefore to complete the producer trust contract, exercise the broker relay, admit one rights-cleared dataset for a narrowly scoped subsystem task, run leakage-aware baselines and ablations, and report failures and uncertainty. The central hypothesis remains open to confirmation or refutation.
 
 ---
 
