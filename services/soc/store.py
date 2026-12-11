@@ -12,6 +12,10 @@ from typing import Any, Iterable
 
 from shared.schemas import DialecticalDecision
 from shared.sqlite_security import open_database
+from services.soc.policy import (
+    TriagePolicySettings,
+    default_triage_policy,
+)
 from services.soc.models import (
     CorrelatedIncident,
     SocRecord,
@@ -166,12 +170,165 @@ class SQLiteSocStore:
                     package_version_count INTEGER NOT NULL,
                     fetched_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS triage_policy_versions (
+                    version INTEGER PRIMARY KEY CHECK(version >= 1),
+                    settings_json TEXT NOT NULL,
+                    sha256 TEXT NOT NULL UNIQUE,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS triage_policy_state (
+                    singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
+                    active_version INTEGER NOT NULL,
+                    FOREIGN KEY(active_version) REFERENCES triage_policy_versions(version)
+                );
                 """
             )
+            self._ensure_default_triage_policy()
 
     @staticmethod
     def _canonical_json(value: dict[str, Any]) -> str:
         return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+    def _ensure_default_triage_policy(self) -> None:
+        """Create the initial immutable v1 policy when the database is first opened."""
+        default = default_triage_policy()
+        settings_json = self._canonical_json(
+            default.settings.model_dump(mode="json")
+        )
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                state = self._connection.execute(
+                    "SELECT active_version FROM triage_policy_state WHERE singleton_id = 1"
+                ).fetchone()
+                if state is None:
+                    self._connection.execute(
+                        """
+                        INSERT OR IGNORE INTO triage_policy_versions (
+                            version, settings_json, sha256, created_at
+                        ) VALUES (?, ?, ?, ?)
+                        """,
+                        (1, settings_json, default.sha256, default.created_at.isoformat()),
+                    )
+                    self._connection.execute(
+                        "INSERT INTO triage_policy_state (singleton_id, active_version) VALUES (1, 1)"
+                    )
+                self._connection.execute("COMMIT")
+            except Exception:
+                self._connection.execute("ROLLBACK")
+                raise
+
+    def get_active_triage_policy(self) -> dict[str, Any]:
+        """Return the immutable active policy snapshot."""
+        with self._lock:
+            row = self._connection.execute(
+                """
+                SELECT v.version, v.settings_json, v.sha256, v.created_at
+                FROM triage_policy_state AS s
+                JOIN triage_policy_versions AS v ON v.version = s.active_version
+                WHERE s.singleton_id = 1
+                """
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("triage policy state is missing after store initialization")
+        settings = TriagePolicySettings.model_validate(json.loads(row["settings_json"]))
+        return {
+            "version": int(row["version"]),
+            "settings": settings.model_dump(mode="json"),
+            "sha256": row["sha256"],
+            "created_at": row["created_at"],
+        }
+
+    def set_active_triage_policy(
+        self,
+        settings: TriagePolicySettings | dict[str, Any],
+    ) -> dict[str, Any]:
+        """Create an immutable version and atomically activate it.
+
+        An identical settings digest is idempotent and does not create another
+        history entry. Version numbers are monotonically increasing.
+        """
+        parsed = (
+            settings
+            if isinstance(settings, TriagePolicySettings)
+            else TriagePolicySettings.model_validate(settings)
+        )
+        settings_json = self._canonical_json(parsed.model_dump(mode="json"))
+        digest = hashlib.sha256(settings_json.encode("utf-8")).hexdigest()
+        created_at = datetime.now(timezone.utc).isoformat()
+
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                active = self._connection.execute(
+                    """
+                    SELECT v.version, v.sha256
+                    FROM triage_policy_state AS s
+                    JOIN triage_policy_versions AS v ON v.version = s.active_version
+                    WHERE s.singleton_id = 1
+                    """
+                ).fetchone()
+                if active is None:
+                    raise RuntimeError("triage policy state is not initialized")
+                if active["sha256"] == digest:
+                    self._connection.execute("COMMIT")
+                    return self.get_active_triage_policy()
+
+                next_version = int(
+                    self._connection.execute(
+                        "SELECT COALESCE(MAX(version), 0) + 1 FROM triage_policy_versions"
+                    ).fetchone()[0]
+                )
+                self._connection.execute(
+                    """
+                    INSERT INTO triage_policy_versions (
+                        version, settings_json, sha256, created_at
+                    ) VALUES (?, ?, ?, ?)
+                    """,
+                    (next_version, settings_json, digest, created_at),
+                )
+                self._connection.execute(
+                    """
+                    UPDATE triage_policy_state
+                    SET active_version = ?
+                    WHERE singleton_id = 1
+                    """,
+                    (next_version,),
+                )
+                self._connection.execute("COMMIT")
+            except Exception:
+                self._connection.execute("ROLLBACK")
+                raise
+        return self.get_active_triage_policy()
+
+    def list_triage_policy_versions(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        """Return a bounded immutable history, newest version first."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("policy history limit must be between 1 and 100")
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT v.version, v.settings_json, v.sha256, v.created_at,
+                       CASE WHEN v.version = s.active_version THEN 1 ELSE 0 END AS active
+                FROM triage_policy_versions AS v
+                JOIN triage_policy_state AS s ON s.singleton_id = 1
+                ORDER BY v.version DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "version": int(row["version"]),
+                "settings": TriagePolicySettings.model_validate(
+                    json.loads(row["settings_json"])
+                ).model_dump(mode="json"),
+                "sha256": row["sha256"],
+                "created_at": row["created_at"],
+                "active": bool(row["active"]),
+            }
+            for row in rows
+        ]
 
     def add_record(
         self,
