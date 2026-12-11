@@ -105,6 +105,6 @@ After publication and relay delivery, the record can be retrieved from the SOC A
 
 ## Current validation and remaining integration tests
 
-Contract tests cover all four topics, topic/schema mismatch, invalid JSON, oversize messages, commit ordering, permanent rejection, retryable SOC outage, quarantine failure and URL validation. CI also validates the Compose file and tests the rest of the application.
+Contract tests cover all four topics, topic/schema mismatch, invalid JSON, oversize messages, commit ordering, permanent rejection, retryable SOC outage, quarantine failure and URL validation. They also exercise the actual in-process SOC API/store path, prove duplicate relay delivery is idempotent, and verify that a relayed drift-only observation cannot create an incident. CI also validates the Compose file and tests the rest of the application.
 
 The next runtime test should start the focused Compose services, publish a synthetic PR/build/Zeek/drift message, verify the matching typed SOC record is stored, force a replay to confirm idempotency, and simulate SOC outage plus quarantine handling. It must record broker offsets and SOC record IDs. It must not claim code/flow detector fusion or incident triage from raw source events alone.
