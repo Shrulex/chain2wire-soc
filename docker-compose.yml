@@ -75,6 +75,8 @@ services:
     environment:
       KAFKA_BOOTSTRAP: redpanda:9092
       EVENT_DB_PATH: /app/data/events.sqlite3
+      EVENT_DATABASE_ENCRYPTION_KEY: "${EVENT_DATABASE_ENCRYPTION_KEY:-}"
+      EVENT_DATABASE_ENCRYPTION_REQUIRED: "true"
       INGEST_WEBHOOK_SECRET: "${INGEST_WEBHOOK_SECRET:-}"
       INGEST_API_TOKEN: "${INGEST_API_TOKEN:-chain2wire-local-development-only}"
     ports:
@@ -104,6 +106,8 @@ services:
     command: ["uvicorn", "services.soc.main:app", "--host", "0.0.0.0", "--port", "8002"]
     environment:
       SOC_DATABASE_PATH: /app/data/soc.sqlite3
+      SOC_DATABASE_ENCRYPTION_KEY: "${SOC_DATABASE_ENCRYPTION_KEY:-}"
+      SOC_DATABASE_ENCRYPTION_REQUIRED: "true"
       SOC_API_TOKEN: "${SOC_API_TOKEN:-chain2wire-local-development-only}"
     ports:
       - "127.0.0.1:8002:8002"

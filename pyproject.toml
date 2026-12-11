@@ -16,6 +16,9 @@ dependencies = [
 soc = [
   "langgraph>=1.2,<2",
 ]
+encrypted-storage = [
+  "sqlcipher3>=0.6.5,<0.7",
+]
 service = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

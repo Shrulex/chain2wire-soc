@@ -92,9 +92,13 @@ def _wait_http(url: str, timeout: float = 60.0) -> None:
 def _soc_rows(record_ids: list[str]) -> list[tuple[str, str, str]]:
     ids_json = json.dumps(record_ids)
     sql = (
-        "import json,sqlite3; "
+        "import json,os; from sqlcipher3 import dbapi2 as sqlite3; "
         f"ids=json.loads({ids_json!r}); "
         "db=sqlite3.connect('/app/data/soc.sqlite3'); "
+        "key=os.environ['SOC_DATABASE_ENCRYPTION_KEY']; "
+        "db.execute(\"PRAGMA key = \\\"x'\" + key + \"'\\\"\"); "
+        "db.execute('PRAGMA cipher_memory_security=ON'); "
+        "db.execute('SELECT count(*) FROM sqlite_master').fetchone(); "
         "marks=','.join('?' for _ in ids); "
         "rows=db.execute('SELECT record_id,record_type,scenario_id FROM records "
         "WHERE record_id IN ('+marks+')', ids).fetchall(); "

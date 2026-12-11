@@ -13,7 +13,7 @@ COPY services ./services
 COPY lab ./lab
 COPY eval ./eval
 
-RUN pip install --no-cache-dir ".[service]" \
+RUN pip install --no-cache-dir ".[service,encrypted-storage]" \
     && mkdir -p /app/data \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin app \
     && chown -R app:app /app

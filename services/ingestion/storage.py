@@ -4,12 +4,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sqlite3
+import sqlite3  # row type annotation; runtime connection may be SQLCipher
 import threading
 from pathlib import Path
 from typing import Any
 
 from shared.schemas import IngestionEvent
+from shared.sqlite_security import open_database
 
 
 TOPICS = {
@@ -28,20 +29,34 @@ class EventConflictError(Exception):
 class EventStore:
     """Small durable store; SQLite keeps CPU/mock development dependency-light."""
 
-    def __init__(self, database_path: str | Path):
+    def __init__(
+        self,
+        database_path: str | Path,
+        *,
+        encryption_key: str | None = None,
+        require_encryption: bool | None = None,
+    ):
         self.database_path = str(database_path)
+        if encryption_key is None:
+            encryption_key = os.getenv("EVENT_DATABASE_ENCRYPTION_KEY")
+        if require_encryption is None:
+            require_encryption = os.getenv("EVENT_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true"
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._connection = sqlite3.connect(
-            self.database_path, timeout=5.0, check_same_thread=False, isolation_level=None
+        self._connection = open_database(
+            self.database_path,
+            encryption_key=encryption_key,
+            require_encryption=require_encryption,
+            timeout=5.0,
+            check_same_thread=False,
+            isolation_level=None,
         )
         if self.database_path != ":memory:" and os.name == "posix":
             try:
                 os.chmod(self.database_path, 0o600)
             except OSError:
                 pass
-        self._connection.row_factory = sqlite3.Row
         with self._lock:
             self._connection.execute("PRAGMA foreign_keys=ON")
             self._connection.execute("PRAGMA busy_timeout=5000")

@@ -4,12 +4,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sqlite3
 from pathlib import Path
 from threading import RLock
 from typing import Any, Iterable
 
 from shared.schemas import DialecticalDecision
+from shared.sqlite_security import open_database
 from services.soc.models import (
     CorrelatedIncident,
     SocRecord,
@@ -28,15 +28,27 @@ class RecordConflictError(ValueError):
 class SQLiteSocStore:
     """Idempotent typed record store suitable for CPU/mock execution."""
 
-    def __init__(self, database_path: str | Path = ":memory:") -> None:
+    def __init__(
+        self,
+        database_path: str | Path = ":memory:",
+        *,
+        encryption_key: str | None = None,
+        require_encryption: bool | None = None,
+    ) -> None:
         self.database_path = str(database_path)
+        if encryption_key is None:
+            encryption_key = os.getenv("SOC_DATABASE_ENCRYPTION_KEY")
+        if require_encryption is None:
+            require_encryption = os.getenv("SOC_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true"
         if self.database_path != ":memory:":
             Path(self.database_path).expanduser().resolve().parent.mkdir(
                 parents=True, exist_ok=True
             )
         self._lock = RLock()
-        self._connection = sqlite3.connect(
+        self._connection = open_database(
             self.database_path,
+            encryption_key=encryption_key,
+            require_encryption=require_encryption,
             timeout=5.0,
             check_same_thread=False,
             isolation_level=None,
@@ -46,7 +58,6 @@ class SQLiteSocStore:
                 os.chmod(self.database_path, 0o600)
             except OSError:
                 pass
-        self._connection.row_factory = sqlite3.Row
         with self._lock:
             self._connection.execute("PRAGMA busy_timeout=5000")
             self._connection.execute("PRAGMA journal_mode=WAL")
