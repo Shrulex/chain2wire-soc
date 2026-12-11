@@ -220,3 +220,8 @@ No public data, graph artifacts, or model checkpoints are committed. Source cont
 ## P2 — Version-aware SBOM vulnerability context
 
 A local SBOM assessment route and dashboard page accept CycloneDX JSON 1.4–1.6 and SPDX JSON 2.2–2.3 with versioned Package URLs. The uploaded inventory is parsed in memory and is not stored. A separate operator consent checkbox is required before package identities/versions are sent to the free public OSV API; OSV version matching is used rather than locally approximated semver rules. Matching CVE aliases are compared against the already-imported local CISA KEV snapshot. Results are analyst context only and do not create incidents or trigger response. See [SBOM assessment boundaries](docs/security/SBOM_VULNERABILITY_CONTEXT.md).
+
+
+## P2 — Global evidence reference graph
+
+The provenance workspace now reads a bounded snapshot of all stored typed evidence records, including imported security telemetry that is not part of an incident. It creates record-to-reference edges only for exact shared PR, commit, build, container and evidence-reference values. Scenario IDs, timestamps, shared hosts and IPs are not treated as causal links. The graph is an inspectable lineage view, not a trained graph-anomaly detector. See docs/architecture/GLOBAL_EVIDENCE_REFERENCE_GRAPH.md.
