@@ -107,7 +107,7 @@ class TelemetryInputError(ValueError):
 
 def _decompress_gzip_bounded(content: bytes) -> bytes:
     """Expand a gzip wrapper without allowing decompression beyond the batch cap."""
-    if not content.startswith(b"\\x1f\\x8b"):
+    if not content.startswith(bytes.fromhex("1f8b")):
         return content
     try:
         with gzip.GzipFile(fileobj=io.BytesIO(content), mode="rb") as stream:
