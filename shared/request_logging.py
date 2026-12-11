@@ -38,6 +38,7 @@ class SafeRequestLoggingMiddleware:
         exception_type: str | None = None
         response_started = False
         response_completed = False
+        response_truncated = False
 
         async def send_with_request_id(message: Message) -> None:
             nonlocal status_code, response_started, response_completed
@@ -52,7 +53,9 @@ class SafeRequestLoggingMiddleware:
                 headers.append((b"x-request-id", request_id.encode("ascii")))
                 message = {**message, "headers": headers}
             elif message["type"] == "http.response.body" and not message.get("more_body", False):
+                await send(message)
                 response_completed = True
+                return
             await send(message)
 
         try:
@@ -62,7 +65,7 @@ class SafeRequestLoggingMiddleware:
             # send them to clients or re-raise them into Uvicorn's error logger.
             # Before headers are sent, return a generic 500 with the request ID.
             # For an already-started stream, the status cannot be changed; close
-            # the stream cleanly and record the exception class only.
+            # the stream cleanly and mark the access record as truncated.
             exception_type = type(exc).__name__
             if not response_started:
                 body = b'{"detail":"Internal Server Error"}'
@@ -80,6 +83,7 @@ class SafeRequestLoggingMiddleware:
                     "more_body": False,
                 })
             elif not response_completed:
+                response_truncated = True
                 await send_with_request_id({
                     "type": "http.response.body",
                     "body": b"",
@@ -101,5 +105,7 @@ class SafeRequestLoggingMiddleware:
             }
             if exception_type is not None:
                 record["exception_type"] = exception_type
+            if response_truncated:
+                record["response_truncated"] = True
 
             self.logger.info(json.dumps(record, sort_keys=True, separators=(",", ":")))
