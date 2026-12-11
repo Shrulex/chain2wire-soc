@@ -11,6 +11,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
+from shared.http_security import WriteRateLimitMiddleware
 from services.soc.correlator import ProvenanceCorrelator
 from services.soc.evidence_graph import build_evidence_graph
 from services.observability import install_http_metrics
@@ -74,10 +75,17 @@ def create_app(
     read_only: bool | None = None,
     seed_demo: bool | None = None,
     api_token: str | None = None,
+    read_api_token: str | None = None,
 ) -> FastAPI:
     demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
     configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
+    configured_read_token = (
+        read_api_token
+        if read_api_token is not None
+        else (os.getenv("SOC_API_READ_TOKEN") or configured_api_token)
+    )
+    public_read_only = _env_flag("SOC_PUBLIC_READ_ONLY", False)
     if demo_mode and not readonly_mode:
         # A hosted seeded demo must never expose public mutation endpoints.
         readonly_mode = True
@@ -103,6 +111,7 @@ def create_app(
         openapi_url=None if readonly_mode else "/openapi.json",
         lifespan=lifespan,
     )
+    app.add_middleware(WriteRateLimitMiddleware)
     configured_database = database_path or os.getenv(
         "SOC_DATABASE_PATH", ":memory:"
     )
@@ -142,6 +151,27 @@ def create_app(
             raise HTTPException(
                 status_code=503,
                 detail="remote SOC writes are disabled until SOC_API_TOKEN is configured",
+            )
+
+    def require_readable(request: Request, authorization: str | None) -> None:
+        # Public reads are allowed only for the explicitly configured read-only
+        # demonstration. Any non-demo deployment must authenticate private data.
+        if app.state.read_only and public_read_only:
+            return
+        if configured_read_token:
+            supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+            if (
+                not authorization
+                or not authorization.startswith("Bearer ")
+                or not hmac.compare_digest(supplied, configured_read_token)
+            ):
+                raise HTTPException(status_code=401, detail="valid SOC read bearer token required")
+            return
+        peer = request.client.host if request.client else ""
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail="remote SOC reads are disabled until SOC_API_READ_TOKEN is configured",
             )
 
     @app.get("/healthz")
@@ -221,7 +251,12 @@ def create_app(
         return decision.model_dump(mode="json")
 
     @app.get("/api/v1/incidents")
-    def list_incidents(limit: int = 100) -> list[dict[str, Any]]:
+    def list_incidents(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        require_readable(request, authorization)
         try:
             incidents = app.state.store.list_incidents(limit=limit)
         except ValueError as exc:
@@ -235,7 +270,12 @@ def create_app(
         return result
 
     @app.get("/api/v1/incidents/{incident_id}")
-    def get_incident(incident_id: str) -> dict[str, Any]:
+    def get_incident(
+        incident_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_readable(request, authorization)
         incident = app.state.store.get_incident(incident_id)
         if incident is None:
             raise HTTPException(status_code=404, detail="incident not found")
@@ -248,7 +288,12 @@ def create_app(
         }
 
     @app.get("/api/v1/telemetry/events")
-    def list_security_telemetry(limit: int = 100) -> list[dict[str, Any]]:
+    def list_security_telemetry(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        require_readable(request, authorization)
         try:
             records = app.state.store.records_by_type("security_telemetry", limit=limit)
         except ValueError as exc:
@@ -257,12 +302,15 @@ def create_app(
 
     @app.get("/api/v1/threat-intel/kev")
     def search_cisa_kev(
+        request: Request,
+        authorization: str | None = Header(default=None),
         q: str | None = None,
         cve_id: str | None = None,
         ransomware_campaign: str | None = None,
         limit: int = 50,
     ) -> dict[str, Any]:
         """Search the last successfully imported CISA KEV snapshot; context only."""
+        require_readable(request, authorization)
         try:
             entries = app.state.store.search_kev(
                 query=q,
@@ -283,8 +331,13 @@ def create_app(
         }
 
     @app.get("/api/v1/threat-intel/kev/{cve_id}")
-    def get_cisa_kev_entry(cve_id: str) -> dict[str, Any]:
+    def get_cisa_kev_entry(
+        cve_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
         """Look up one CVE in the locally imported CISA catalog."""
+        require_readable(request, authorization)
         normalized = cve_id.strip().upper()
         if not re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,19}", normalized):
             raise HTTPException(status_code=422, detail="cve_id must use CVE-YYYY-NNNN format")
@@ -373,11 +426,14 @@ def create_app(
 
     @app.get("/api/v1/provenance/graph")
     def get_provenance_graph(
+        request: Request,
+        authorization: str | None = Header(default=None),
         limit: int = 1000,
         scenario_id: str | None = None,
         record_type: str | None = None,
     ) -> dict[str, Any]:
         """Return a bounded bipartite graph across all stored records."""
+        require_readable(request, authorization)
         if scenario_id is not None and (
             not scenario_id.strip() or len(scenario_id) > 128
             or any(ord(character) < 32 or ord(character) == 127 for character in scenario_id)
@@ -400,6 +456,8 @@ def create_app(
 
     @app.get("/api/v1/telemetry/search")
     def search_security_telemetry(
+        request: Request,
+        authorization: str | None = Header(default=None),
         q: str | None = None,
         category: str | None = None,
         outcome: str | None = None,
@@ -411,6 +469,7 @@ def create_app(
         offset: int = 0,
     ) -> dict[str, Any]:
         """Search persisted normalized telemetry with filters applied in SQLite."""
+        require_readable(request, authorization)
         try:
             records, total = app.state.store.search_security_telemetry(
                 query=q,
@@ -444,8 +503,13 @@ def create_app(
         }
 
     @app.get("/api/v1/telemetry/flow-drift")
-    def list_flow_drift_observations(limit: int = 100) -> list[dict[str, Any]]:
+    def list_flow_drift_observations(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
         """Expose non-alert flow drift context without creating incidents."""
+        require_readable(request, authorization)
         try:
             records = app.state.store.records_by_type(
                 "flow_drift_observation",
@@ -456,7 +520,12 @@ def create_app(
         return [summarize_record(record) for record in records]
 
     @app.get("/api/v1/incidents/{incident_id}/sarif")
-    def get_sarif(incident_id: str) -> JSONResponse:
+    def get_sarif(
+        incident_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> JSONResponse:
+        require_readable(request, authorization)
         incident = app.state.store.get_incident(incident_id)
         decision = app.state.store.get_decision(incident_id)
         if incident is None:
