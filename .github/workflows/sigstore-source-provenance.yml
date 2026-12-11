@@ -46,7 +46,7 @@ jobs:
           STARTED_ON: ${{ steps.start.outputs.started_on }}
           WORKFLOW_PATH: .github/workflows/sigstore-source-provenance.yml
         run: |
-          python eval/create_slsa_provenance.py \
+          python -m eval.create_slsa_provenance \
             --archive chain2wire-source.tar.gz \
             --output chain2wire-source.intoto.jsonl \
             --repository "$REPOSITORY" \
@@ -63,7 +63,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          python eval/verify_slsa_provenance.py \
+          python -m eval.verify_slsa_provenance \
             --statement chain2wire-source.intoto.jsonl \
             --archive chain2wire-source.tar.gz \
             --repository "$REPOSITORY" \
