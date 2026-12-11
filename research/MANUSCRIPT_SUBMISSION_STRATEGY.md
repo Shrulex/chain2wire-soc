@@ -1,7 +1,7 @@
 # Manuscript Submission and Venue Strategy
 
 **Status:** planning guidance; no complete manuscript artifact is currently verified in the research branch, no venue has been selected and no submission has been made.  
-**Checked:** 10 December 2026.
+**Checked:** 11 December 2026.
 
 ## 1. Build a master manuscript before venue conversion
 

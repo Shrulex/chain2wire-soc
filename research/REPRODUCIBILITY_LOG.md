@@ -194,3 +194,14 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Boundary:** live Redpanda runtime validation remains pending; contract tests and Compose configuration tests do not prove a broker/relay deployment has run. The relay is opt-in and local/CI only; it is not deployed to Render.
 - **Post-merge status at record time:** main CI run [#202](https://github.com/Shrulex/chain2wire-soc/actions/runs/48730504392) was still in progress. Render service configs were reconfirmed as `plan: free`; the latest inspected live deploy still referenced the preceding main commit. Do not claim the merged commit is live until deployment metadata and an external smoke test confirm it.
 - **Cost/scope:** no Render resources, service plans, billing settings, payment methods, external datasets or paid services were changed.
+
+
+## 2026-12-11 — Post-merge main CI and Render deployment verified
+
+- **Main commit:** `b3f4b76c0c818b3bffb3f6502baa2555c19225dd`, PR #48 squash merge.
+- **Post-merge CI:** [main run #202](https://github.com/Shrulex/chain2wire-soc/actions/runs/48730504392) completed successfully: **295 passed, 11 skipped, 1 warning**. The eight synthetic M8 scenarios passed, the Next.js production build succeeded, and the actual API+dashboard processes passed the loopback HTTP read-only smoke test. The optional skips require PyTorch, LangGraph, Foundry or Docker environments and are not counted as passed tests.
+- **Render API:** service `srv-dcd9udbl550s73cnj040`, Free plan, live deploy `dep-dcdpnejtqb8s739i2jdg`, commit `b3f4b76c0c818b3bffb3f6502baa2555c19225dd`. Logs at 2026-12-11 06:45 UTC show successful application startup and repeated Render health-check `GET /healthz` responses with HTTP 200.
+- **Render dashboard:** service `srv-dcd9ut3l550s73cnl4mg`, Free plan, live deploy `dep-dcdpnejtqb8s739i2jag`, same commit. Logs show Next.js 16.5.0 Ready and Render's live confirmation.
+- **External smoke distinction:** the latest recorded external verifier before this deployment passed 16/16 checks on 10 December. It was not rerun after PR #48; the 2026-12-11 deployment is confirmed by Render status/logs and CI, not by a new external 16-check run.
+- **Unverified integration:** the merged Kafka relay remains opt-in. No real Redpanda broker/relay runtime exercise has been completed.
+- **Cost/scope:** both hosted services remain Free. No payment method, billing plan, paid resource, external dataset, hosted Kafka, persistent store, or paid compute was added.
