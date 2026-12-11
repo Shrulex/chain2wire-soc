@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 from pathlib import Path
@@ -33,11 +34,17 @@ class EventStore:
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._connection = sqlite3.connect(
-            self.database_path, check_same_thread=False, isolation_level=None
+            self.database_path, timeout=5.0, check_same_thread=False, isolation_level=None
         )
+        if self.database_path != ":memory:" and os.name == "posix":
+            try:
+                os.chmod(self.database_path, 0o600)
+            except OSError:
+                pass
         self._connection.row_factory = sqlite3.Row
         with self._lock:
             self._connection.execute("PRAGMA foreign_keys=ON")
+            self._connection.execute("PRAGMA busy_timeout=5000")
             self._connection.execute("PRAGMA journal_mode=WAL")
             self._connection.execute("PRAGMA synchronous=FULL")
             self._connection.executescript(
