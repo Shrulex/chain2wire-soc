@@ -94,6 +94,49 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  soc-api:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["full-lab"]
+    command: ["uvicorn", "services.soc.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      SOC_DATABASE_PATH: /app/data/soc.sqlite3
+    ports:
+      - "127.0.0.1:8002:8002"
+    volumes:
+      - soc_data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/healthz', timeout=2)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  soc-relay:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["full-lab"]
+    command: ["python", "-m", "services.soc.relay"]
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      SOC_API_URL: http://soc-api:8002
+      SOC_RELAY_OFFSET_RESET: earliest
+      SOC_RELAY_GROUP_ID: chain2wire-soc-relay-v1
+      SOC_RELAY_DLQ_TOPIC: chain2wire.soc.quarantine
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      soc-api:
+        condition: service_healthy
+    restart: unless-stopped
+
   zeek-sensor:
     image: zeek/zeek:8.0.12
     profiles: ["zeek-offline"]
