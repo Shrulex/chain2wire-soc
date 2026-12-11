@@ -97,6 +97,9 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
         raise RuntimeError("dashboard_health: invalid health payload")
     dashboard_incidents = check("dashboard_incidents", f"{dashboard}/api/incidents?limit=50")
     dashboard_drift = check("dashboard_flow_drift", f"{dashboard}/api/telemetry/flow-drift?limit=50")
+    import_disabled = check("dashboard_ingest_disabled", f"{dashboard}/api/ingest/formats", expected=503)
+    if not isinstance(import_disabled, dict) or "disabled" not in str(import_disabled.get("detail", "")).lower():
+        raise RuntimeError("dashboard_ingest_disabled: hosted upload route must explain that ingestion is disabled")
     if dashboard_incidents != []:
         raise RuntimeError("dashboard_incidents: expected no seeded incidents")
     if dashboard_drift != []:
@@ -106,7 +109,8 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
         ("dashboard_home_page", "/", "Chain2Wire"),
         ("dashboard_provenance_page", "/provenance", "Provenance graph"),
         ("dashboard_verification_page", "/verification", "Verification lab"),
-        ("dashboard_telemetry_page", "/telemetry", "Model telemetry"),
+        ("dashboard_telemetry_page", "/telemetry", "Telemetry records"),
+        ("dashboard_import_page", "/ingest", "Import telemetry"),
     ):
         page = check(name, f"{dashboard}{path}")
         if not isinstance(page, str) or heading.lower() not in page.lower():

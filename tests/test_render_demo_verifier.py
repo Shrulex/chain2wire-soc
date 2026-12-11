@@ -1,3 +1,4 @@
+import io
 import json
 import urllib.error
 from unittest.mock import patch
@@ -45,6 +46,11 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             return _Response([])
         if url.endswith("/api/telemetry/flow-drift?limit=50"):
             return _Response([])
+        if url.endswith("/api/ingest/formats"):
+            raise urllib.error.HTTPError(
+                url, 503, "Service Unavailable", {},
+                io.BytesIO(b'{"detail":"Telemetry import is disabled in this hosted read-only deployment."}'),
+            )
         if url.endswith("/"):
             return _Response("<html><h1>Chain2Wire</h1></html>")
         if url.endswith("/provenance"):
@@ -52,7 +58,9 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
         if url.endswith("/verification"):
             return _Response("<html><h1>Verification lab</h1></html>")
         if url.endswith("/telemetry"):
-            return _Response("<html><h1>Model telemetry</h1></html>")
+            return _Response("<html><h1>Telemetry records</h1></html>")
+        if url.endswith("/ingest"):
+            return _Response("<html><h1>Import telemetry</h1></html>")
         return _Response({"detail": "not found"})
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen) as mocked:
@@ -64,14 +72,14 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
 
     assert report["passed"] is True
     assert report["data_mode"] == "empty_no_synthetic_seed"
-    assert report["check_count"] == 15
+    assert report["check_count"] == 17
     assert report["checks"][-4:] == [
         {"name": "api_record_write_blocked", "method": "POST", "status": 405},
         {"name": "api_correlation_write_blocked", "method": "POST", "status": 405},
         {"name": "api_triage_write_blocked", "method": "POST", "status": 405},
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
-    assert mocked.call_count == 15
+    assert mocked.call_count == 17
 
 
 def test_hosted_verifier_fails_if_synthetic_seeding_is_enabled():
@@ -105,7 +113,7 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
             "dashboard_url": dashboard_url,
             "timeout": timeout,
         })
-        return {"passed": True, "check_count": 15}
+        return {"passed": True, "check_count": 17}
 
     monkeypatch.setattr(verify_render_demo, "verify", fake_verify)
     monkeypatch.setattr(

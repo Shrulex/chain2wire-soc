@@ -22,7 +22,7 @@ MAX_RECORDS = 5_000
 MAX_ATTRIBUTES = 40
 MAX_ATTRIBUTE_CHARS = 512
 SUPPORTED_FORMATS = (
-    "auto", "json", "jsonl", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
+    "auto", "json", "jsonl", "ocsf-json", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
     "cef", "syslog-rfc5424",
 )
 CANONICAL_FIELDS = {
@@ -32,27 +32,27 @@ CANONICAL_FIELDS = {
     "protocol", "message",
 }
 ALIASES: dict[str, tuple[str, ...]] = {
-    "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "ts", "time", "datetime", "date", "rt"),
-    "category": ("event.category", "category", "event_type", "eventtype", "type", "sourcetype"),
-    "action": ("event.action", "action", "act", "activity", "signature", "name", "event_name"),
-    "severity": ("event.severity", "severity", "priority", "level", "risk_score"),
+    "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "metadata.event_time", "time", "ts", "datetime", "date", "rt"),
+    "category": ("event.category", "category_name", "class_name", "category", "event_type", "eventtype", "type", "sourcetype"),
+    "action": ("event.action", "activity_name", "type_name", "action", "act", "activity", "signature", "name", "event_name"),
+    "severity": ("event.severity", "severity", "severity_id", "priority", "level", "risk_score"),
     "outcome": ("event.outcome", "outcome", "result", "status", "action_result"),
-    "host_name": ("host_name", "host.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
-    "user_name": ("user.name", "user", "username", "account", "subject"),
-    "process_name": ("process.name", "process", "process_name", "Image", "ParentImage"),
+    "host_name": ("host_name", "host.name", "device.hostname", "device.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
+    "user_name": ("actor.user.name", "user.name", "user", "username", "account", "subject"),
+    "process_name": ("process.name", "actor.process.name", "process", "process_name", "Image", "ParentImage"),
     "process_id": ("process.pid", "pid", "proc", "process_id"),
     "parent_process_id": ("process.parent.pid", "ppid", "parent_pid"),
     "executable": ("process.executable", "exe", "image_path", "file.path"),
     "command_line": ("process.command_line", "command_line", "cmdline", "CommandLine"),
-    "src_ip": ("source.ip", "src_ip", "src", "id.orig_h"),
-    "dst_ip": ("destination.ip", "dest_ip", "dst_ip", "dst", "id.resp_h"),
-    "src_port": ("source.port", "src_port", "id.orig_p", "spt"),
-    "dst_port": ("destination.port", "dest_port", "id.resp_p"),
-    "protocol": ("network.transport", "transport_protocol", "proto", "protocol", "network.protocol"),
+    "src_ip": ("source.ip", "src_endpoint.ip", "src_endpoint.ipv4", "src_ip", "src", "id.orig_h"),
+    "dst_ip": ("destination.ip", "dst_endpoint.ip", "dst_endpoint.ipv4", "dest_ip", "dst_ip", "dst", "id.resp_h"),
+    "src_port": ("source.port", "src_endpoint.port", "src_port", "id.orig_p", "spt"),
+    "dst_port": ("destination.port", "dst_endpoint.port", "dest_port", "id.resp_p", "dpt"),
+    "protocol": ("network.transport", "connection_info.protocol_name", "protocol_name", "transport_protocol", "proto", "protocol", "network.protocol"),
     "message": ("message", "msg", "event.original", "description", "reason"),
 }
 SECRET_KEY = re.compile(
-    r"(password|passwd|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|credential)",
+    r"(password|passwd|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|credential|raw_data)",
     re.IGNORECASE,
 )
 SECRET_VALUE = re.compile(
@@ -84,8 +84,10 @@ class TelemetryInputError(ValueError):
 
 
 def _safe_value(value: Any, limit: int = MAX_ATTRIBUTE_CHARS, depth: int = 0) -> Any:
-    if value is None or isinstance(value, (bool, int, float)):
+    if value is None or isinstance(value, (bool, int)):
         return value
+    if isinstance(value, float):
+        return value if __import__("math").isfinite(value) else "[NON_FINITE_NUMBER]"
     if depth > 4:
         return "[MAX_NESTING]"
     if isinstance(value, dict):
@@ -297,6 +299,10 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                     detected = "json"
                     if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
                         detected = "zeek-jsonl"
+                    elif (isinstance(sample, dict) and "class_uid" in sample) or (
+                        isinstance(sample, list) and any(isinstance(item, dict) and "class_uid" in item for item in sample)
+                    ):
+                        detected = "ocsf-json"
             except json.JSONDecodeError:
                 try:
                     sample = json.loads(first)
@@ -315,8 +321,8 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     if detected == "zeek-tsv":
         zeek_rows, zeek_errors = _zeek_tsv(text)
         return detected, zeek_rows, zeek_errors
-    if detected in {"json", "jsonl", "zeek-jsonl"}:
-        if detected == "json":
+    if detected in {"json", "jsonl", "ocsf-json", "zeek-jsonl"}:
+        if detected in {"json", "ocsf-json"}:
             try:
                 parsed = json.loads(text)
                 items = parsed if isinstance(parsed, list) else [parsed]
@@ -346,9 +352,20 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
         reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=csv_delimiter)
         if not reader.fieldnames or not any(name and name.strip() for name in reader.fieldnames):
             raise TelemetryInputError(f"{detected.upper()} input requires a header row")
-        for row in reader:
-            if row and any(value not in (None, "") for value in row.values()):
-                records.append({key.strip(): value for key, value in row.items() if key and value is not None})
+        headers = [name.strip() for name in reader.fieldnames if name is not None]
+        folded_headers = [name.casefold() for name in headers]
+        if len(headers) != len(reader.fieldnames) or len(set(folded_headers)) != len(folded_headers):
+            raise TelemetryInputError("CSV/TSV header names must be non-empty and unique")
+        for record_number, row in enumerate(reader, 1):
+            if not row or not any(value not in (None, "") for value in row.values()):
+                continue
+            if None in row:
+                errors.append(ParseError(record_number, "row contains more values than the header; extra columns were rejected"))
+                continue
+            missing = [key for key, value in row.items() if value is None]
+            if missing:
+                errors.append(ParseError(record_number, "row contains missing trailing values; missing fields were treated as absent"))
+            records.append({key.strip(): value for key, value in row.items() if key and value is not None})
         return detected, records, errors
     if detected in {"cef", "syslog-rfc5424"}:
         parser = _cef_record if detected == "cef" else _syslog_record
@@ -362,10 +379,36 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     raise TelemetryInputError(f"unsupported format: {detected}")
 
 
+def _validate_ocsf_base(record: dict[str, Any]) -> None:
+    """Validate required OCSF Base Event attributes (not class-specific conformance)."""
+    for field_name in ("class_uid", "category_uid", "activity_id", "severity_id"):
+        value = record.get(field_name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"OCSF requires a non-negative integer '{field_name}'")
+    if record.get("time") in (None, ""):
+        raise ValueError("OCSF requires the source event 'time' field")
+    if not isinstance(record.get("metadata"), dict):
+        raise ValueError("OCSF requires 'metadata' to be an object")
+
+
+def _ocsf_severity(record: dict[str, Any]) -> int | None:
+    label = record.get("severity")
+    if label not in (None, ""):
+        parsed = _severity(label)
+        if parsed is not None:
+            return parsed
+    severity_id = record.get("severity_id")
+    if isinstance(severity_id, bool):
+        return None
+    return {0: None, 1: 1, 2: 2, 3: 5, 4: 8, 5: 9, 6: 10, 99: None}.get(severity_id)
+
+
 def _normalize_record(
     raw: dict[str, Any], *, raw_bytes: bytes, source_name: str,
     source_format: str, scenario_id: str, mapping: dict[str, str], record_ordinal: int,
 ) -> SecurityTelemetryEvent:
+    if source_format == "ocsf-json":
+        _validate_ocsf_base(raw)
     timestamp, timestamp_quality = _timestamp(_pick(raw, "timestamp", mapping))
     category = str(_pick(raw, "category", mapping) or "unknown").strip().lower()[:64] or "unknown"
     action = _pick(raw, "action", mapping)
@@ -404,7 +447,11 @@ def _normalize_record(
         timestamp_quality=timestamp_quality,
         category=category,
         action=str(action)[:256] if action is not None else None,
-        severity=_severity(_pick(raw, "severity", mapping)),
+        severity=(
+            _severity(_pick(raw, "severity", mapping))
+            if "severity" in mapping or source_format != "ocsf-json"
+            else _ocsf_severity(raw)
+        ),
         outcome=_outcome(_pick(raw, "outcome", mapping)),
         host_name=str(host)[:256] if host is not None else None,
         user_name=str(user)[:256] if user is not None else None,

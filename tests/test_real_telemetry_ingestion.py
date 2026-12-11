@@ -216,3 +216,90 @@ def test_out_of_range_syslog_priority_is_a_row_error():
     )
     assert len(result.events) == 1
     assert len(result.errors) == 1
+
+
+
+def test_ocsf_json_maps_common_security_event_fields():
+    record = {
+        "class_uid": 3002,
+        "class_name": "Authentication",
+        "category_uid": 3,
+        "category_name": "Identity & Access Management",
+        "activity_id": 2,
+        "activity_name": "Logon",
+        "time": 1796976000000,
+        "severity_id": 4,
+        "severity": "High",
+        "status": "Failure",
+        "actor": {"user": {"name": "alice"}},
+        "device": {"hostname": "ad-server-01"},
+        "src_endpoint": {"ip": "192.0.2.10", "port": 54512},
+        "dst_endpoint": {"ip": "192.0.2.20", "port": 636},
+        "connection_info": {"protocol_name": "tcp"},
+        "message": "Authentication failed",
+        "raw_data": "raw secret payload must not be retained",
+        "metadata": {"version": "1.4.0", "product": {"name": "Example IAM"}, "raw_data": "nested raw payload must not be retained"},
+    }
+    parsed = normalize_batch(json.dumps(record), file_format="auto", source_name="ocsf-authentication.json")
+    assert parsed.detected_format == "ocsf-json"
+    event = parsed.events[0]
+    assert event.source_format == "ocsf-json"
+    assert event.category == "identity & access management"
+    assert event.user_name == "alice"
+    assert event.host_name == "ad-server-01"
+    assert str(event.src_ip) == "192.0.2.10"
+    assert str(event.dst_ip) == "192.0.2.20"
+    assert event.dst_port == 636
+    assert event.protocol == "tcp"
+    assert event.severity == 8
+    assert "raw secret payload" not in json.dumps(event.model_dump(mode="json"))
+    assert "nested raw payload" not in json.dumps(event.model_dump(mode="json"))
+
+
+
+def test_explicit_ocsf_rejects_missing_required_base_attributes_per_row():
+    valid = {
+        "class_uid": 3002, "category_uid": 3, "activity_id": 1, "severity_id": 1,
+        "time": 1796976000000, "metadata": {"version": "1.4.0"},
+        "category_name": "Identity & Access Management", "activity_name": "Logon",
+        "severity": "Informational"
+    }
+    invalid = {"class_uid": 3002, "time": 1796976000000, "metadata": {}}
+    parsed = normalize_batch(
+        json.dumps([valid, invalid]),
+        file_format="ocsf-json",
+        source_name="identity-events.ocsf.json",
+    )
+    assert len(parsed.events) == 1
+    assert len(parsed.errors) == 1
+    assert "category_uid" in parsed.errors[0].message
+
+
+
+def test_csv_short_rows_are_reported_and_extra_columns_are_rejected():
+    text = (
+        "host,event_type,src,dst\n"
+        "fw-good,auth_failure,192.0.2.1,198.51.100.2\n"
+        "fw-short,auth_failure,192.0.2.3\n"
+        "fw-long,auth_failure,192.0.2.4,198.51.100.4,unexpected\n"
+    )
+    result = normalize_batch(text, file_format="csv", source_name="mixed-firewall.csv")
+    assert len(result.events) == 2
+    assert len(result.errors) == 2
+    assert "missing trailing values" in result.errors[0].message
+    assert "extra columns were rejected" in result.errors[1].message
+
+
+def test_csv_duplicate_headers_are_rejected():
+    with pytest.raises(TelemetryInputError, match="unique"):
+        normalize_batch("host,Host,ip\nedge-1,edge-1,192.0.2.1", file_format="csv")
+
+
+def test_non_finite_json_numbers_are_not_persisted_as_floats():
+    parsed = normalize_batch(
+        '{"host":"edge-1","odd":{"measurement":NaN}}',
+        file_format="json",
+        source_name="sensor-json.json",
+    )
+    assert len(parsed.events) == 1
+    assert parsed.events[0].attributes["odd"]["measurement"] == "[NON_FINITE_NUMBER]"

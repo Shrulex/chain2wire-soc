@@ -1,138 +1,145 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "@/components/Sidebar";
-import { detailText, loadEvidenceSnapshot, loadFlowDriftObservations, numberValue, type EvidenceSnapshot } from "@/lib/load-evidence";
 import { dateTime } from "@/lib/format";
-import type { EvidenceRecord } from "@/lib/types";
+
+type SecurityTelemetryRecord = {
+  record_id: string;
+  record_type: string;
+  scenario_id: string;
+  timestamp: string;
+  details: {
+    source_name?: string | null;
+    source_format?: string | null;
+    category?: string | null;
+    action?: string | null;
+    severity?: number | null;
+    outcome?: string | null;
+    host_name?: string | null;
+    user_name?: string | null;
+    process_name?: string | null;
+    source_ip?: string | null;
+    destination_ip?: string | null;
+    source_port?: number | null;
+    destination_port?: number | null;
+    protocol?: string | null;
+    message?: string | null;
+    timestamp_quality?: string | null;
+    canonical_record_sha256?: string | null;
+    attributes?: Record<string, unknown>;
+  };
+};
 
 type LoadState = "loading" | "ready" | "error";
-type FlowTelemetryRow = { record: EvidenceRecord; incidentId: string };
-type DriftTelemetryRow = { record: EvidenceRecord; incidentId?: string };
 
 export default function TelemetryPage() {
-  const [snapshot, setSnapshot] = useState<EvidenceSnapshot | null>(null);
-  const [driftRecords, setDriftRecords] = useState<EvidenceRecord[]>([]);
+  const [records, setRecords] = useState<SecurityTelemetryRecord[]>([]);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+
+  async function loadRecords() {
+    setState("loading");
+    setError("");
+    try {
+      const response = await fetch("/api/telemetry/events?limit=200", { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not load normalized telemetry.");
+      setRecords(Array.isArray(payload) ? payload : []);
+      setState("ready");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unexpected SOC API error.");
+      setState("error");
+    }
+  }
 
   useEffect(() => {
-    let active = true;
-    Promise.all([loadEvidenceSnapshot(), loadFlowDriftObservations()])
-      .then(([result, drift]) => {
-        if (active) {
-          setSnapshot(result);
-          setDriftRecords(drift);
-          setState("ready");
-        }
-      })
-      .catch((cause) => {
-        if (active) {
-          setError(cause instanceof Error ? cause.message : "Unexpected SOC API error");
-          setState("error");
-        }
-      });
-    return () => { active = false; };
+    void loadRecords();
   }, []);
 
-  const flowRows = useMemo<FlowTelemetryRow[]>(() => {
-    if (!snapshot) return [];
-    return snapshot.details.flatMap((detail) => detail.records
-      .filter((record) => record.record_type === "flow_alert")
-      .map((record) => ({ record, incidentId: detail.incident.incident_id }))
-    );
-  }, [snapshot]);
-
-  const driftRows = useMemo<DriftTelemetryRow[]>(() => {
-    return driftRecords.map((record) => {
-      const incident = snapshot?.incidents.find((item) =>
-        (item.drift_observation_ids || []).includes(record.record_id)
-      );
-      return { record, incidentId: incident?.incident_id };
-    });
-  }, [driftRecords, snapshot]);
-
-  const versions = Array.from(new Set(flowRows.map(({ record }) => detailText(record, "model_version")).filter((value) => value !== "—")));
-  const adapted = flowRows.filter(({ record }) => detailText(record, "tta_adapted") === "true").length;
+  const categories = Array.from(new Set(records.map((record) => record.details.category || "unknown"))).sort();
+  const needle = query.trim().toLowerCase();
+  const visible = records.filter((record) => {
+    const d = record.details;
+    const categoryMatches = category === "all" || (d.category || "unknown") === category;
+    const queryMatches = !needle || [
+      record.record_id, record.scenario_id, d.source_name, d.category, d.action,
+      d.host_name, d.user_name, d.process_name, d.source_ip, d.destination_ip,
+      d.message, d.canonical_record_sha256
+    ].some((value) => String(value || "").toLowerCase().includes(needle));
+    return categoryMatches && queryMatches;
+  });
 
   return (
     <main className="app-shell">
-      <Sidebar active="telemetry" state={state} />
+      <Sidebar active="telemetry" state={state === "error" ? "error" : state === "loading" ? "loading" : "ready"} subtitle="Imported telemetry · context only" />
       <section className="main-panel">
         <header className="topbar">
-          <div className="breadcrumb"><Link href="/">WORKSPACE</Link> <span>/</span> MODEL TELEMETRY</div>
-          <div className="topbar-right"><span className={state === "ready" ? "live-indicator" : state === "error" ? "error-indicator" : "waiting-indicator"} /> {state === "ready" ? "FLOW CONTEXT LOADED" : state === "error" ? "API UNAVAILABLE" : "LOADING TELEMETRY"}</div>
+          <div className="breadcrumb"><Link href="/">WORKSPACE</Link> <span>/</span> TELEMETRY RECORDS</div>
+          <div className="topbar-right"><span className={state === "ready" ? "live-indicator" : state === "error" ? "error-indicator" : "waiting-indicator"} /> {state === "ready" ? "TELEMETRY FEED READY" : state === "error" ? "API UNAVAILABLE" : "LOADING TELEMETRY"}</div>
         </header>
         <div className="page-content">
           <div className="page-heading">
-            <div><div className="eyebrow">ENCRYPTED-FLOW CONTEXT</div><h1>Model telemetry</h1><p>Payload-free flow metadata, anomaly context and drift observations.</p></div>
-            <div className="heading-meta">CONTEXT ONLY · NOT A MALICIOUSNESS LABEL</div>
+            <div><div className="eyebrow">NORMALIZED SECURITY EVENTS</div><h1>Telemetry records</h1><p>Search imported security context independently of incident decisions.</p></div>
+            <Link className="primary-button" href="/ingest">IMPORT TELEMETRY</Link>
           </div>
-          {state === "loading" && <div className="panel empty-state"><span className="spinner" />Loading flow telemetry…</div>}
-          {state === "error" && <div className="panel empty-state error-state"><strong>Could not load flow telemetry</strong><span>{error}</span></div>}
-          {state === "ready" && <>
-            <section className="analysis-notice">
-              <strong>Checkpoint status: no trained flow model is loaded in this hosted demo.</strong>
-              <span>Displayed flow-alert values are synthetic fixture metadata. The anomaly score is not a probability and cannot establish malicious activity. Drift observations describe distribution change only; they never independently escalate or dismiss an incident.</span>
-            </section>
-            <div className="metric-grid">
-              <Metric label="FLOW ALERTS" value={flowRows.length} hint="Associated with synthetic incidents" />
-              <Metric label="DRIFT OBSERVATIONS" value={driftRows.length} hint="Separate informational context" />
-              <Metric label="MODEL VERSIONS" value={versions.length} hint="Versions referenced by flow records" />
-              <Metric label="TTA ADAPTED" value={adapted} hint="Records marked as adapted" />
+          <section className="analysis-notice">
+            <strong>Raw telemetry is context, not an incident verdict.</strong>
+            <span>Only explicitly linked security alerts and deterministic verification evidence can enter the incident decision path. Missing source timestamps and timezone-naive timestamps are visibly marked so they are not mistaken for precise event time.</span>
+          </section>
+
+          <section className="panel incident-panel">
+            <div className="panel-header">
+              <div><div className="eyebrow">SEARCH & FILTER</div><h2>Imported events <span className="count-chip">{visible.length}</span></h2></div>
+              <div className="table-actions">
+                <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search source, host, user, IP…" aria-label="Search telemetry records" />
+                <select className="filter-select" value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter by event category">
+                  <option value="all">All categories</option>
+                  {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                <button className="secondary-button" onClick={() => void loadRecords()} disabled={state === "loading"}>REFRESH</button>
+              </div>
             </div>
-            <section className="panel incident-panel">
-              <div className="panel-header"><div><div className="eyebrow">FLOW SUMMARY</div><h2>Encrypted-flow observations <span className="count-chip">{flowRows.length}</span></h2></div></div>
-              {flowRows.length === 0 ? <div className="empty-state"><strong>No flow alerts available</strong><span>There are no flow-alert records in the current incident set.</span></div> : (
-                <div className="incident-table-wrap">
-                  <table className="incident-table">
-                    <thead><tr><th>SCENARIO</th><th>APPLICATION</th><th>DESTINATION</th><th>ANOMALY SCORE*</th><th>DRIFT P-VALUE</th><th>MODEL</th><th>TTA</th></tr></thead>
-                    <tbody>{flowRows.map(({ record, incidentId }) => (
-                      <tr key={record.record_id}>
-                        <td><Link className="incident-id" href={"/incidents/" + encodeURIComponent(incidentId)}>{record.scenario_id}</Link><small className="table-sub">{dateTime(record.timestamp)}</small></td>
-                        <td><strong>{detailText(record, "application_protocol").toUpperCase()}</strong><small className="table-sub">{detailText(record, "transport_protocol").toUpperCase()}</small></td>
-                        <td><span className="number-cell">{detailText(record, "destination_ip")}:{detailText(record, "destination_port")}</span></td>
-                        <td><span className="number-cell">{numberValue(record, "anomaly_score")?.toFixed(3) || "—"}</span></td>
-                        <td><span className="number-cell">{numberValue(record, "ks_drift_pvalue")?.toExponential(2) || "—"}</span></td>
-                        <td><small>{detailText(record, "model_version")}</small></td>
-                        <td>{detailText(record, "tta_adapted")}</td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                </div>
-              )}
-              <div className="panel-foot"><span>*SYNTHETIC FIXTURE SCORES IN THIS DEPLOYMENT</span><span>NO PAYLOAD CONTENT IS DISPLAYED</span></div>
-            </section>
-            <section className="panel incident-panel">
-              <div className="panel-header"><div><div className="eyebrow">DRIFT MONITOR</div><h2>Distribution-shift observations <span className="count-chip">{driftRows.length}</span></h2></div></div>
-              {driftRows.length === 0 ? <div className="empty-state compact-empty"><strong>No flow-drift observations are stored in the current demo.</strong><span>Drift-only records are listed through a separate bounded GET feed and do not need to belong to an incident.</span></div> : (
-                <div className="incident-table-wrap">
-                  <table className="incident-table">
-                    <thead><tr><th>SCENARIO</th><th>DETECTOR</th><th>WINDOW</th><th>DRIFT FEATURES</th><th>ALPHA</th><th>DATASET</th><th>INTERPRETATION</th></tr></thead>
-                    <tbody>{driftRows.map(({ record, incidentId }) => (
-                      <tr key={record.record_id}>
-                        <td>{incidentId ? <Link className="incident-id" href={"/incidents/" + encodeURIComponent(incidentId)}>{record.scenario_id}</Link> : <span className="incident-id">{record.scenario_id}</span>}<small className="table-sub">{dateTime(record.timestamp)}</small></td>
-                        <td>{detailText(record, "detector")}</td>
-                        <td><span className="number-cell">{detailText(record, "sample_count")}</span><small className="table-sub">{detailText(record, "window_id")}</small></td>
-                        <td>{detailText(record, "drift_features")}</td>
-                        <td>{detailText(record, "per_feature_alpha")}</td>
-                        <td>{detailText(record, "dataset_id")}</td>
-                        <td>{detailText(record, "interpretation")}</td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </>}
-          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>READ-ONLY · PAYLOAD-FREE FLOW CONTEXT</span></footer>
+            {state === "loading" && <div className="empty-state"><span className="spinner" />Loading imported telemetry…</div>}
+            {state === "error" && <div className="empty-state error-state"><strong>Could not load telemetry records</strong><span>{error}</span><button className="secondary-button" onClick={() => void loadRecords()}>Retry</button></div>}
+            {state === "ready" && visible.length === 0 && (
+              <div className="empty-state">
+                <strong>No matching telemetry records</strong>
+                <span>Import a supported local file to populate this view. The hosted Render workspace is deliberately empty and does not accept uploads.</span>
+                <Link href="/ingest" className="incident-id">Open telemetry import</Link>
+              </div>
+            )}
+            {state === "ready" && visible.length > 0 && (
+              <div className="incident-table-wrap">
+                <table className="incident-table">
+                  <thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>CATEGORY / ACTION</th><th>HOST / USER</th><th>NETWORK</th><th>SEVERITY</th><th>OUTCOME</th></tr></thead>
+                  <tbody>
+                    {visible.map((record) => {
+                      const d = record.details;
+                      return (
+                        <tr key={record.record_id}>
+                          <td><span className="incident-id">{record.record_id.slice(0, 25)}</span><small className="table-sub">{dateTime(record.timestamp)} · {d.timestamp_quality || "unknown time quality"}</small></td>
+                          <td><strong>{d.source_name || "—"}</strong><small className="table-sub">{d.source_format || "unknown format"}</small></td>
+                          <td><strong>{d.category || "unknown"}</strong><small className="table-sub">{d.action || d.message || "—"}</small></td>
+                          <td>{d.host_name || "—"}<small className="table-sub">{d.user_name || "—"}</small></td>
+                          <td><span className="number-cell">{d.source_ip || "—"}{d.source_port ? ":" + d.source_port : ""}</span><small className="table-sub">to {d.destination_ip || "—"}{d.destination_port ? ":" + d.destination_port : ""}</small></td>
+                          <td><span className="number-cell">{d.severity ?? "—"}</span></td>
+                          <td>{d.outcome || "unknown"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="panel-foot"><span>SHOWING {visible.length} OF {records.length} NORMALIZED EVENTS</span><span>CONTEXT ONLY · NO PAYLOAD STORAGE</span></div>
+          </section>
+          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>REAL USER IMPORTS ONLY · SYNTHETIC FIXTURES EXCLUDED</span></footer>
         </div>
       </section>
     </main>
   );
-}
-
-function Metric({ label, value, hint }: { label: string; value: number; hint: string }) {
-  return <div className="metric-card"><div className="metric-label">{label}</div><div className="metric-value">{value.toString().padStart(2, "0")}</div><div className="metric-hint">{hint}</div></div>;
 }

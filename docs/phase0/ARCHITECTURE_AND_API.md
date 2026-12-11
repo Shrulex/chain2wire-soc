@@ -181,14 +181,14 @@ The CPU-only ablation entry point is `python -m eval.run_ablations --seed 42`. I
 The local ingestion API now exposes GET /api/v1/ingest/formats and POST
 /api/v1/ingest. Supported input types are:
 
-- JSON document (object or array) and JSONL.
+- JSON document (object or array), JSONL and OCSF JSON.
 - CSV (comma or detected semicolon delimiter) and TSV with headers.
 - Zeek JSONL and Zeek TSV, including #separator, #fields, #types and the
   Zeek unset-field marker.
 - Common Event Format (CEF) with bounded key/value extension parsing.
 - RFC5424 syslog. RFC3164/BSD syslog is not currently accepted.
 
-The auto mode detects formats by content signature/header. A caller may
+The auto mode detects formats by content signature/header, including OCSF class_uid envelopes and JSON arrays containing OCSF events. OCSF input validates required Base Event fields class_uid, category_uid, activity_id, severity_id, time and metadata; it does not claim full event-class-specific schema validation. OCSF time is treated as UTC epoch milliseconds according to the current base-event schema. OCSF severity labels are mapped to the project's 0-10 display scale, with an explicit ordinal mapping for severity_id when the text label is absent. A caller may
 supply X-Source-Format, X-Source-Name, and optional JSON X-Field-Mapping.
 Mapping keys must be canonical field names; values are source-field paths
 (including dotted paths). The canonical record covers timestamp,
@@ -210,7 +210,7 @@ batch receive distinct deterministic event IDs by row ordinal.
 
 The normalizer stores canonical metadata, a canonical-record SHA-256 and
 bounded redacted attributes. It does not persist raw input lines. Nested
-sensitive-key attributes are omitted and common inline bearer/password/token
+sensitive-key attributes, including OCSF raw_data, are omitted and common inline bearer/password/token
 patterns are redacted. This is minimization, not a guarantee of complete secret
 or PII discovery; users must avoid uploading credentials and legally
 restricted data. Source IPs, hostnames, usernames and command lines may still
@@ -228,3 +228,10 @@ The importer requires INGEST_API_TOKEN for non-loopback requests. If it is
 not configured, only loopback callers are allowed. GitHub webhook HMAC
 credentials remain separate. The Render Blueprint does not deploy this
 ingestion service; public hosted writes remain blocked.
+
+
+## 10. Dashboard import and telemetry search
+
+The dashboard provides an /ingest workspace and a searchable /telemetry feed. The browser sends raw file bytes to a same-origin Next.js route; that route streams and caps the request at 10 MiB before forwarding it to the local ingestion API. It validates format/mapping headers and sanitizes source labels. The bearer token is read from server-only INGEST_API_TOKEN, never from a NEXT_PUBLIC_* variable. The local development path uses the loopback ingestion service and the existing development-only Compose token.
+
+The public Render services remain read-only and empty. Render does not receive an ingestion base URL or token, so /ingest returns HTTP 503 with a clear message there. Do not expose the local importer remotely without separate authentication, authorization, CSRF/rate-limit and deployment review.
