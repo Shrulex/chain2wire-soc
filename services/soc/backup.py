@@ -10,7 +10,7 @@ import sys
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from urllib.parse import quote
+from shared.sqlite_security import DatabaseSecurityError, open_database, validate_encryption_key
 
 
 REQUIRED_TABLES = {"records", "incidents", "decisions"}
@@ -37,17 +37,19 @@ def _database_path(value: str | Path) -> Path:
     return Path(raw).expanduser().resolve()
 
 
-def _connect_readonly(path: Path) -> sqlite3.Connection:
+def _connect_readonly(
+    path: Path, encryption_key: str | None = None
+) -> sqlite3.Connection:
     if not path.is_file():
         raise DatabaseBackupError(f"database file does not exist: {path}")
-    uri = "file:" + quote(str(path), safe="/:\\") + "?mode=ro"
     try:
-        connection = sqlite3.connect(uri, uri=True, timeout=10.0)
-        connection.row_factory = sqlite3.Row
+        connection = open_database(
+            path, encryption_key=encryption_key, read_only=True, timeout=10.0
+        )
         connection.execute("PRAGMA busy_timeout=10000")
         return connection
-    except sqlite3.Error as exc:
-        raise DatabaseBackupError("could not open SQLite database read-only") from exc
+    except Exception as exc:
+        raise DatabaseBackupError("could not open database read-only") from exc
 
 
 def _inspect_connection(connection: sqlite3.Connection, path: Path) -> DatabaseReport:
@@ -80,14 +82,18 @@ def _inspect_connection(connection: sqlite3.Connection, path: Path) -> DatabaseR
             decision_count=counts["decisions"],
             integrity="ok",
         )
-    except sqlite3.Error as exc:
-        raise DatabaseBackupError("SQLite integrity inspection failed") from exc
+    except DatabaseBackupError:
+        raise
+    except Exception as exc:
+        raise DatabaseBackupError("database integrity inspection failed") from exc
 
 
-def verify_database(database_path: str | Path) -> DatabaseReport:
+def verify_database(
+    database_path: str | Path, *, encryption_key: str | None = None
+) -> DatabaseReport:
     """Verify a file-backed SOC database without changing it."""
     path = _database_path(database_path)
-    connection = _connect_readonly(path)
+    connection = _connect_readonly(path, encryption_key)
     try:
         return _inspect_connection(connection, path)
     finally:
@@ -99,6 +105,7 @@ def backup_database(
     destination_path: str | Path,
     *,
     overwrite: bool = False,
+    encryption_key: str | None = None,
 ) -> DatabaseReport:
     """Take an online consistent backup and atomically publish the verified file."""
     source = _database_path(source_path)
@@ -109,7 +116,7 @@ def backup_database(
         raise FileExistsError(f"backup destination already exists: {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
 
-    source_connection = _connect_readonly(source)
+    source_connection = _connect_readonly(source, encryption_key)
     temporary_path: Path | None = None
     target_connection: sqlite3.Connection | None = None
     try:
@@ -122,7 +129,9 @@ def backup_database(
         ) as handle:
             temporary_path = Path(handle.name)
 
-        target_connection = sqlite3.connect(str(temporary_path), timeout=10.0)
+        target_connection = open_database(
+            temporary_path, encryption_key=encryption_key, timeout=10.0
+        )
         source_connection.backup(target_connection, pages=256, sleep=0.05)
         report = _inspect_connection(target_connection, temporary_path)
         target_connection.close()
@@ -162,9 +171,11 @@ def backup_database(
             decision_count=report.decision_count,
             integrity="ok",
         )
-    except (sqlite3.Error, OSError) as exc:
+    except (DatabaseSecurityError, OSError, Exception) as exc:
+        if isinstance(exc, DatabaseBackupError):
+            raise
         raise DatabaseBackupError(
-            "SQLite online backup failed; destination was not published"
+            "database online backup failed; destination was not published"
         ) from exc
     finally:
         source_connection.close()
@@ -189,9 +200,13 @@ def restore_database(
     destination_path: str | Path,
     *,
     overwrite: bool = False,
+    encryption_key: str | None = None,
 ) -> DatabaseReport:
     """Restore only a verified backup; preserve the destination until atomic publish."""
-    return backup_database(backup_path, destination_path, overwrite=overwrite)
+    return backup_database(
+        backup_path, destination_path, overwrite=overwrite,
+        encryption_key=encryption_key,
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
