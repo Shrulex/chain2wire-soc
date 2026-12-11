@@ -11,6 +11,7 @@ from services.soc.kev_feed import (
     sync_kev_catalog,
 )
 from services.soc.store import SQLiteSocStore
+from services.soc import sync_kev
 
 
 def sample_document(**overrides):
@@ -150,3 +151,15 @@ def test_store_rejects_empty_catalog_and_invalid_search_bounds():
         store.search_kev(limit=0)
     with pytest.raises(ValueError, match="128 characters"):
         store.search_kev(query="x" * 129)
+
+
+def test_sync_cli_requires_persistent_database_without_fetching(monkeypatch, capsys):
+    def unexpected_fetch(**kwargs):
+        raise AssertionError("CLI must validate the target before any network request")
+
+    monkeypatch.setattr(sync_kev, "fetch_kev_catalog", unexpected_fetch)
+    assert sync_kev.main([]) == 2
+    captured = capsys.readouterr()
+    assert '"status": "error"' in captured.err
+    assert "persistent --database path" in captured.err
+
