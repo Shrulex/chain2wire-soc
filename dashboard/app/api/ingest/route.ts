@@ -4,6 +4,10 @@ import { MAX_UPLOAD_BYTES, proxyIngestion } from "@/lib/proxy-ingestion";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + 64 * 1024) {
+    return NextResponse.json({ detail: "The multipart upload exceeds the 10 MiB file limit." }, { status: 413 });
+  }
   let form: FormData;
   try {
     form = await request.formData();
@@ -37,8 +41,8 @@ export async function POST(request: Request) {
 
   const sourceValue = form.get("sourceName");
   const sourceName = typeof sourceValue === "string" && sourceValue.trim()
-    ? sourceValue.trim().slice(0, 256)
-    : file.name.slice(0, 256);
+    ? sourceValue.trim().replace(/[\\r\\n\\t]/g, "_").slice(0, 256)
+    : file.name.replace(/[\\r\\n\\t]/g, "_").slice(0, 256);
 
   const mappingValue = form.get("fieldMapping");
   let fieldMapping: Record<string, string> = {};
