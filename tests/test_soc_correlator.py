@@ -258,7 +258,7 @@ def test_drift_observation_links_only_with_explicit_provenance():
 
 def imported_build_telemetry(**overrides):
     values = {
-        "github": {"pull_request": {"number": 12}},
+        "github": {"pull_request": {"id": "PR-12", "number": 12}},
         "git": {"commit": {"id": "a" * 40}},
         "build": {"id": "build-42"},
         "container": {"id": "container-42"},
