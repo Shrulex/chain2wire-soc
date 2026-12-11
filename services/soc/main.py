@@ -76,6 +76,7 @@ def create_app(
     seed_demo: bool | None = None,
     api_token: str | None = None,
     read_api_token: str | None = None,
+    enable_write_rate_limit: bool = True,
 ) -> FastAPI:
     demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
@@ -111,7 +112,8 @@ def create_app(
         openapi_url=None if readonly_mode else "/openapi.json",
         lifespan=lifespan,
     )
-    app.add_middleware(WriteRateLimitMiddleware)
+    if enable_write_rate_limit:
+        app.add_middleware(WriteRateLimitMiddleware)
     configured_database = database_path or os.getenv(
         "SOC_DATABASE_PATH", ":memory:"
     )
