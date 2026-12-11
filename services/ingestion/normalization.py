@@ -35,7 +35,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "metadata.event_time", "time", "ts", "datetime", "date", "rt"),
     "category": ("event.category", "category_name", "class_name", "category", "event_type", "eventtype", "type", "sourcetype"),
     "action": ("event.action", "activity_name", "type_name", "action", "act", "activity", "signature", "name", "event_name"),
-    "severity": ("event.severity", "severity_id", "severity", "priority", "level", "risk_score"),
+    "severity": ("event.severity", "severity", "severity_id", "priority", "level", "risk_score"),
     "outcome": ("event.outcome", "outcome", "result", "status", "action_result"),
     "host_name": ("host_name", "host.name", "device.hostname", "device.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
     "user_name": ("actor.user.name", "user.name", "user", "username", "account", "subject"),
@@ -52,7 +52,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "message": ("message", "msg", "event.original", "description", "reason"),
 }
 SECRET_KEY = re.compile(
-    r"(password|passwd|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|credential)",
+    r"(password|passwd|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|credential|raw_data)",
     re.IGNORECASE,
 )
 SECRET_VALUE = re.compile(
@@ -84,8 +84,10 @@ class TelemetryInputError(ValueError):
 
 
 def _safe_value(value: Any, limit: int = MAX_ATTRIBUTE_CHARS, depth: int = 0) -> Any:
-    if value is None or isinstance(value, (bool, int, float)):
+    if value is None or isinstance(value, (bool, int)):
         return value
+    if isinstance(value, float):
+        return value if __import__("math").isfinite(value) else "[NON_FINITE_NUMBER]"
     if depth > 4:
         return "[MAX_NESTING]"
     if isinstance(value, dict):
@@ -297,9 +299,9 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                     detected = "json"
                     if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
                         detected = "zeek-jsonl"
-                    elif isinstance(sample, dict) and "class_uid" in sample:
-                        detected = "ocsf-json"
-                    elif isinstance(sample, dict) and ("class_uid" in sample or ("metadata" in sample and "class_uid" in sample)):
+                    elif (isinstance(sample, dict) and "class_uid" in sample) or (
+                        isinstance(sample, list) and any(isinstance(item, dict) and "class_uid" in item for item in sample)
+                    ):
                         detected = "ocsf-json"
             except json.JSONDecodeError:
                 try:
@@ -366,10 +368,36 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     raise TelemetryInputError(f"unsupported format: {detected}")
 
 
+def _validate_ocsf_base(record: dict[str, Any]) -> None:
+    """Validate required OCSF Base Event attributes (not class-specific conformance)."""
+    for field_name in ("class_uid", "category_uid", "activity_id", "severity_id"):
+        value = record.get(field_name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"OCSF requires a non-negative integer '{field_name}'")
+    if record.get("time") in (None, ""):
+        raise ValueError("OCSF requires the source event 'time' field")
+    if not isinstance(record.get("metadata"), dict):
+        raise ValueError("OCSF requires 'metadata' to be an object")
+
+
+def _ocsf_severity(record: dict[str, Any]) -> int | None:
+    label = record.get("severity")
+    if label not in (None, ""):
+        parsed = _severity(label)
+        if parsed is not None:
+            return parsed
+    severity_id = record.get("severity_id")
+    if isinstance(severity_id, bool):
+        return None
+    return {0: None, 1: 1, 2: 2, 3: 5, 4: 8, 5: 9, 6: 10, 99: None}.get(severity_id)
+
+
 def _normalize_record(
     raw: dict[str, Any], *, raw_bytes: bytes, source_name: str,
     source_format: str, scenario_id: str, mapping: dict[str, str], record_ordinal: int,
 ) -> SecurityTelemetryEvent:
+    if source_format == "ocsf-json":
+        _validate_ocsf_base(raw)
     timestamp, timestamp_quality = _timestamp(_pick(raw, "timestamp", mapping))
     category = str(_pick(raw, "category", mapping) or "unknown").strip().lower()[:64] or "unknown"
     action = _pick(raw, "action", mapping)
@@ -408,7 +436,11 @@ def _normalize_record(
         timestamp_quality=timestamp_quality,
         category=category,
         action=str(action)[:256] if action is not None else None,
-        severity=_severity(_pick(raw, "severity", mapping)),
+        severity=(
+            _severity(_pick(raw, "severity", mapping))
+            if "severity" in mapping or source_format != "ocsf-json"
+            else _ocsf_severity(raw)
+        ),
         outcome=_outcome(_pick(raw, "outcome", mapping)),
         host_name=str(host)[:256] if host is not None else None,
         user_name=str(user)[:256] if user is not None else None,
