@@ -1,0 +1,53 @@
+name: Real public telemetry input smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/ingestion/**"
+      - "shared/schemas.py"
+      - "eval/verify_public_pcap.py"
+      - ".github/workflows/real-public-telemetry-smoke.yml"
+  pull_request:
+    paths:
+      - "services/ingestion/**"
+      - "shared/schemas.py"
+      - "tests/test_real_telemetry_ingestion.py"
+      - "eval/verify_public_pcap.py"
+      - ".github/workflows/real-public-telemetry-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reference-inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Install ingestion parser dependencies
+        run: python -m pip install -e ".[service]"
+      - name: Download pinned Zeek reference PCAP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/reference-inputs
+          curl --fail --location --silent --show-error \
+            --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 90 \
+            --output "$RUNNER_TEMP/zeek-dns-tm1t.pcap" \
+            "https://raw.githubusercontent.com/zeek/zeek/4e17f0215c79029b28318e5f56f12630d4170fdf/testing/btest/Traces/dns/tm1t.pcap"
+      - name: Parse real Zeek reference capture through production normalizer
+        run: |
+          python -m eval.verify_public_pcap "$RUNNER_TEMP/zeek-dns-tm1t.pcap" \
+            --report artifacts/reference-inputs/zeek-dns-tm1t-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-public-input-parser-report
+          path: artifacts/reference-inputs/
+          if-no-files-found: error
+          retention-days: 30
