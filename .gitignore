@@ -8,6 +8,9 @@ venv/
 .env.*
 !.env.example
 
+# Local secrets and generated local certificates (never commit private keys)
+.local-secrets/
+
 # Local datasets, PCAPs, model weights, and experiment outputs
 data/
 datasets/
