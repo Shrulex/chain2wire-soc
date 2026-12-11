@@ -20,10 +20,14 @@ def match_packages(parsed_sbom: dict[str, Any], dataset_records: list[dict[str, 
             continue
         for version in versions:
             if isinstance(version, str):
-                index.setdefault((ecosystem.casefold(), name.casefold(), version), []).append(record)
+                # Ecosystem labels are case-insensitive, but package names are
+                # compared exactly to avoid false positives for case-sensitive
+                # ecosystems such as Maven and Go module paths.
+                index.setdefault((ecosystem.casefold(), name, version), []).append(record)
     matches = []
     for package in parsed_sbom["packages"]:
-        for record in index.get(package.identity, []):
+        identity = (package.ecosystem.casefold(), package.name, package.version)
+        for record in index.get(identity, []):
             matches.append({
                 "package": package.to_dict(),
                 "upstream_report_id": record["report_id"],
