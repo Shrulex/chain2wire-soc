@@ -286,3 +286,78 @@ def test_post_record_to_soc_classifies_permanent_and_retryable_http_errors(monke
     monkeypatch.setattr(relay_module, "urlopen", retryable_error)
     with pytest.raises(RetryableDeliveryError, match="HTTP 503"):
         post_record_to_soc(payload, base_url="http://soc-api:8002")
+
+
+def test_relay_to_soc_api_is_idempotent_on_at_least_once_replay():
+    from fastapi.testclient import TestClient
+
+    from services.soc.main import create_app
+    from services.soc.store import SQLiteSocStore
+
+    store = SQLiteSocStore()
+    app = create_app(store=store)
+    topic, payload, _ = _valid_events()[0]
+    message = _message(topic, payload)
+    commits = []
+    responses = []
+
+    with TestClient(app) as client:
+        def deliver(record_input):
+            response = client.post("/api/v1/records", json=record_input)
+            if response.status_code == 409:
+                raise NonRetryableDeliveryError(409)
+            if 400 <= response.status_code < 500:
+                raise NonRetryableDeliveryError(response.status_code)
+            if not 200 <= response.status_code < 300:
+                raise RetryableDeliveryError(
+                    f"SOC API returned HTTP {response.status_code}"
+                )
+            responses.append(response.json())
+
+        for _ in range(2):
+            assert relay_message(
+                message,
+                deliver=deliver,
+                quarantine=lambda envelope: pytest.fail("valid replay must not be quarantined"),
+                commit=lambda: commits.append("committed"),
+            ) == "delivered"
+
+    stored = store.records_for_scenario("relay-scenario-001")
+    assert len(stored) == 1
+    assert stored[0].event_id == "relay-pr-001"
+    assert responses[0]["duplicate"] is False
+    assert responses[1]["duplicate"] is True
+    assert commits == ["committed", "committed"]
+
+
+def test_relayed_drift_context_alone_cannot_create_an_incident():
+    from fastapi.testclient import TestClient
+
+    from services.soc.main import create_app
+    from services.soc.store import SQLiteSocStore
+
+    store = SQLiteSocStore()
+    app = create_app(store=store)
+    topic, payload, _ = _valid_events()[3]
+    message = _message(topic, payload)
+
+    with TestClient(app) as client:
+        result = relay_message(
+            message,
+            deliver=lambda record_input: _assert_soc_record_accepted(client, record_input),
+            quarantine=lambda envelope: pytest.fail("valid drift context must not be quarantined"),
+            commit=lambda: None,
+        )
+        correlation = client.post(
+            "/api/v1/incidents/correlate",
+            json={"scenario_id": "relay-scenario-001"},
+        )
+
+    assert result == "delivered"
+    assert correlation.status_code == 422
+    assert "at least one code or encrypted-flow alert" in correlation.json()["detail"]
+
+
+def _assert_soc_record_accepted(client, record_input):
+    response = client.post("/api/v1/records", json=record_input)
+    assert response.status_code == 200
