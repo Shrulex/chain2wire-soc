@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export type SidebarPage = "overview" | "provenance" | "verification" | "telemetry" | "ingest" | "rules" | "intel" | "detail";
+export type SidebarPage = "overview" | "provenance" | "verification" | "telemetry" | "ingest" | "rules" | "intel" | "sbom" | "detail";
 type SidebarState = "ready" | "loading" | "error";
 
 export default function Sidebar({
@@ -46,6 +46,9 @@ export default function Sidebar({
       </Link>
       <Link href="/threat-intel/kev" className={active === "intel" ? "nav-item active" : "nav-item"} aria-current={active === "intel" ? "page" : undefined}>
         <span className="nav-glyph">⌖</span> Threat intelligence
+      </Link>
+      <Link href="/sbom" className={active === "sbom" ? "nav-item active" : "nav-item"} aria-current={active === "sbom" ? "page" : undefined}>
+        <span className="nav-glyph">▧</span> SBOM assessment
       </Link>
       {active === "detail" ? (
         <>

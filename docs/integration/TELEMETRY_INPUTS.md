@@ -14,7 +14,8 @@ This document describes the local ingestion boundary. It does not claim that eve
 | CEF | One CEF record per line | Extension parsing is limited to key/value fields; vendor-specific escaping should be verified against source exports. |
 | RFC5424 syslog | One RFC5424 message per line | RFC3164/BSD syslog is not supported by this adapter. |
 | XML | Windows Event XML (Event/System/EventData) and generic XML field mappings | Uses defusedxml; DTDs and entity declarations are rejected. Binary .evtx files are not supported. |
-| Gzip-wrapped text or PCAP | One `.gz` wrapper around any supported text input or PCAP/PCAPNG file | Decompressed output is capped at 10 MiB; corrupt/truncated streams and expansion beyond the cap are rejected. ZIP, tar, nested archives and multi-file archives are not accepted. |\n| PCAP / PCAPNG | Streaming extraction of bidirectional IPv4/IPv6 flow summaries over TCP/UDP and other IP protocols | The 10 MiB upload cap, 50,000-packet cap and 5,000 unique-flow cap apply. Packet payloads, application content, TLS keys, DNS names and reassembled sessions are not retained. Non-IP link-layer frames are skipped. |
+| Gzip-wrapped text or PCAP | One `.gz` wrapper around any supported text input or PCAP/PCAPNG file | Decompressed output is capped at 10 MiB; corrupt/truncated streams and expansion beyond the cap are rejected. ZIP, tar, nested archives and multi-file archives are not accepted. |
+| PCAP / PCAPNG | Streaming extraction of bidirectional IPv4/IPv6 flow summaries over TCP/UDP and other IP protocols | The 10 MiB upload cap, 50,000-packet cap and 5,000 unique-flow cap apply. Packet payloads, application content, TLS keys, DNS names and reassembled sessions are not retained. Non-IP link-layer frames are skipped. |
 
 ## Common processing and privacy rules
 
