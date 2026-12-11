@@ -300,7 +300,7 @@ def write_dataset(
             ensure_ascii=False,
             separators=(",", ":"),
         )
-        handle.write("\\n")
+        handle.write("\n")
     manifest_without_hash["source_hash_manifest_sha256"] = hashlib.sha256(files_path.read_bytes()).hexdigest()
     manifest_path.write_text(
         json.dumps(manifest_without_hash, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
