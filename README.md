@@ -29,7 +29,7 @@ Does cross-layer provenance correlation combined with deterministic security ver
 
 The project must remain buildable without purchasing cloud compute or software:
 - GitHub Actions runs short CPU tests and static Compose validation.
-- SQLite and a transactional outbox provide local ingestion persistence; Redpanda is an optional local broker. Synthetic fixtures remain only for regression/ablation tests.
+- SQLite and a transactional outbox provide local ingestion persistence; Redpanda is an optional local broker. An operator-invoked online SQLite backup/restore CLI is available; it does not add automatic or off-host backup. Synthetic fixtures remain only for regression/ablation tests.
 - Colab/Kaggle free notebook sessions may be used for bounded model experiments when free resources are available. No continuous service is hosted there.
 - The multi-container lab is opt-in. It is not started automatically in CI and must not be installed on the current laptop while storage is constrained.
 - No paid VM, hosted database, managed queue, or paid GPU is a project dependency.
@@ -50,6 +50,10 @@ The repository includes a Render Blueprint for a **free, read-only research demo
 - The hosted verifier confirmed 7 GET endpoints with HTTP 200 and 4 negative write probes with HTTP 405. The report is archived at `research/evidence/render-live-verification-2026-12-10.json`.
 
 Deployment and verification details are in [docs/deployment/RENDER_RESEARCH_DEMO.md](docs/deployment/RENDER_RESEARCH_DEMO.md).
+
+## SQLite backup and recovery
+
+See [the SQLite backup/restore runbook](docs/operations/SQLITE_BACKUP_RESTORE.md) for consistent snapshots, integrity checks, restore commands, and storage limitations. The Render `/tmp` database remains ephemeral.
 
 ## Current development environment
 
