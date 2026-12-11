@@ -352,9 +352,20 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
         reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=csv_delimiter)
         if not reader.fieldnames or not any(name and name.strip() for name in reader.fieldnames):
             raise TelemetryInputError(f"{detected.upper()} input requires a header row")
-        for row in reader:
-            if row and any(value not in (None, "") for value in row.values()):
-                records.append({key.strip(): value for key, value in row.items() if key and value is not None})
+        headers = [name.strip() for name in reader.fieldnames if name is not None]
+        folded_headers = [name.casefold() for name in headers]
+        if len(headers) != len(reader.fieldnames) or len(set(folded_headers)) != len(folded_headers):
+            raise TelemetryInputError("CSV/TSV header names must be non-empty and unique")
+        for record_number, row in enumerate(reader, 1):
+            if not row or not any(value not in (None, "") for value in row.values()):
+                continue
+            if None in row:
+                errors.append(ParseError(record_number, "row contains more values than the header; extra columns were rejected"))
+                continue
+            missing = [key for key, value in row.items() if value is None]
+            if missing:
+                errors.append(ParseError(record_number, "row contains missing trailing values; missing fields were treated as absent"))
+            records.append({key.strip(): value for key, value in row.items() if key and value is not None})
         return detected, records, errors
     if detected in {"cef", "syslog-rfc5424"}:
         parser = _cef_record if detected == "cef" else _syslog_record
