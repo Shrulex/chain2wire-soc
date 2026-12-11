@@ -13,7 +13,6 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
-from uuid import uuid4
 
 from shared.schemas import SecurityTelemetryEvent
 
@@ -33,21 +32,21 @@ CANONICAL_FIELDS = {
     "protocol", "message",
 }
 ALIASES: dict[str, tuple[str, ...]] = {
-    "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "ts", "time", "datetime", "date"),
+    "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "ts", "time", "datetime", "date", "rt"),
     "category": ("event.category", "category", "event_type", "eventtype", "type", "sourcetype"),
-    "action": ("event.action", "action", "activity", "signature", "name", "event_name"),
+    "action": ("event.action", "action", "act", "activity", "signature", "name", "event_name"),
     "severity": ("event.severity", "severity", "priority", "level", "risk_score"),
     "outcome": ("event.outcome", "outcome", "result", "status", "action_result"),
-    "host_name": ("host.name", "host", "hostname", "computer", "computer_name", "agent.name"),
+    "host_name": ("host.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
     "user_name": ("user.name", "user", "username", "account", "subject"),
     "process_name": ("process.name", "process", "process_name", "Image", "ParentImage"),
-    "process_id": ("process.pid", "pid", "process_id"),
+    "process_id": ("process.pid", "pid", "proc", "process_id"),
     "parent_process_id": ("process.parent.pid", "ppid", "parent_pid"),
     "executable": ("process.executable", "exe", "image_path", "file.path"),
     "command_line": ("process.command_line", "command_line", "cmdline", "CommandLine"),
     "src_ip": ("source.ip", "src_ip", "src", "id.orig_h"),
     "dst_ip": ("destination.ip", "dest_ip", "dst_ip", "dst", "id.resp_h"),
-    "src_port": ("source.port", "src_port", "id.orig_p"),
+    "src_port": ("source.port", "src_port", "id.orig_p", "spt"),
     "dst_port": ("destination.port", "dest_port", "id.resp_p"),
     "protocol": ("network.transport", "transport_protocol", "proto", "protocol", "network.protocol"),
     "message": ("message", "msg", "event.original", "description", "reason"),
@@ -57,7 +56,7 @@ SECRET_KEY = re.compile(
     re.IGNORECASE,
 )
 SECRET_VALUE = re.compile(
-    r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*|((?:password|passwd|token|secret|api[_-]?key)\s*[=:]\s*)[^\s,;]+"
+    r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*|((?:--)?(?:password|passwd|token|secret|api[_-]?key)\b\s*(?:=|:)\s*)[^\s,;]+"
 )
 CEF_PAIR = re.compile(r"(?:^|\s)([A-Za-z][A-Za-z0-9_.-]*)=")
 RFC5424 = re.compile(
@@ -84,11 +83,20 @@ class TelemetryInputError(ValueError):
     """The uploaded batch cannot be parsed safely."""
 
 
-def _safe_value(value: Any, limit: int = MAX_ATTRIBUTE_CHARS) -> Any:
+def _safe_value(value: Any, limit: int = MAX_ATTRIBUTE_CHARS, depth: int = 0) -> Any:
     if value is None or isinstance(value, (bool, int, float)):
         return value
-    text = json.dumps(value, ensure_ascii=False, default=str) if isinstance(value, (dict, list, tuple)) else str(value)
-    text = SECRET_VALUE.sub(lambda m: (m.group(1) or m.group(2) or "") + "[REDACTED]", text)
+    if depth > 4:
+        return "[MAX_NESTING]"
+    if isinstance(value, dict):
+        clean: dict[str, Any] = {}
+        for key, nested in list(value.items())[:MAX_ATTRIBUTES]:
+            if not SECRET_KEY.search(str(key)):
+                clean[str(key)[:80]] = _safe_value(nested, limit, depth + 1)
+        return clean
+    if isinstance(value, (list, tuple)):
+        return [_safe_value(item, limit, depth + 1) for item in list(value)[:MAX_ATTRIBUTES]]
+    text = SECRET_VALUE.sub(lambda m: (m.group(1) or m.group(2) or "") + "[REDACTED]", str(value))
     return text[:limit]
 
 
@@ -271,8 +279,14 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
         elif first.startswith("<") and RFC5424.match(first):
             detected = "syslog-rfc5424"
         elif first.startswith("{") or first.startswith("["):
-            detected = "json" if first.startswith("[") else "jsonl"
-            if first.startswith("{"):
+            detected = "jsonl"
+            try:
+                sample = json.loads(text)
+                if isinstance(sample, (dict, list)):
+                    detected = "json"
+                    if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
+                        detected = "zeek-jsonl"
+            except json.JSONDecodeError:
                 try:
                     sample = json.loads(first)
                     if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
@@ -374,7 +388,7 @@ def _normalize_record(
         evidence_refs=[f"sha256:{digest}"],
         source_name=source_name[:256],
         source_format=source_format,
-        raw_event_sha256=digest,
+        canonical_record_sha256=digest,
         timestamp_quality=timestamp_quality,
         category=category,
         action=str(action)[:256] if action is not None else None,
@@ -426,7 +440,8 @@ def normalize_batch(
     detected, rows, errors = _records_from_text(text, normalized_format)
     if len(rows) > MAX_RECORDS:
         raise TelemetryInputError(f"upload contains more than {MAX_RECORDS} records")
-    batch_id = scenario_id or "ingest-" + uuid4().hex
+    safe_source_name = re.sub(r"[\\r\\n\\t]", "_", source_name).strip()[:256] or "uploaded-telemetry"
+    batch_id = scenario_id or "ingest-" + hashlib.sha256((safe_source_name + "|" + detected).encode("utf-8")).hexdigest()[:20]
     result = ParseResult(detected_format=detected, errors=errors, records_seen=len(rows) + len(errors))
     for index, row in enumerate(rows, 1):
         try:
@@ -434,7 +449,7 @@ def normalize_batch(
             if len(encoded) > MAX_RECORD_BYTES:
                 raise ValueError("record exceeds the 256 KiB limit")
             result.events.append(_normalize_record(
-                row, raw_bytes=encoded, source_name=source_name,
+                row, raw_bytes=encoded, source_name=safe_source_name,
                 source_format=detected, scenario_id=batch_id, mapping=mapping,
             ))
         except (ValueError, TypeError, OverflowError) as exc:
