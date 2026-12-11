@@ -171,6 +171,7 @@ def admit_dataset(
     *,
     repository_commit: str,
     license_path: str | Path,
+    withdrawn_root: str | Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     if repository_commit != SOURCE_COMMIT:
         raise DatasetAdmissionError(
@@ -207,6 +208,20 @@ def admit_dataset(
         duplicate_ids.add(record["report_id"])
         admitted.append(record)
 
+    withdrawn_manifest: list[dict[str, Any]] = []
+    if withdrawn_root is not None:
+        withdrawn_base = Path(withdrawn_root)
+        if not withdrawn_base.is_dir():
+            raise DatasetAdmissionError("withdrawn report directory does not exist")
+        for path in sorted(withdrawn_base.rglob("*.json")):
+            raw = path.read_bytes()
+            withdrawn_manifest.append({
+                "source_path": path.relative_to(withdrawn_base).as_posix(),
+                "source_sha256": hashlib.sha256(raw).hexdigest(),
+                "source_bytes": len(raw),
+                "status": "excluded",
+                "reason": "source is under upstream osv/withdrawn directory",
+            })
     admitted.sort(key=lambda item: (item["package"]["ecosystem"].casefold(), item["package"]["name"].casefold(), item["report_id"]))
     positives = sum(len(item["affected_versions"]) for item in admitted)
     package_ids = {
@@ -235,11 +250,13 @@ def admit_dataset(
             "source_reports_seen": len(reports),
             "reports_admitted": len(admitted),
             "reports_excluded": sum(excluded.values()),
+            "withdrawn_reports_excluded": len(withdrawn_manifest),
             "distinct_packages": len(package_ids),
             "package_version_positive_observations": positives,
         },
         "excluded_reasons": dict(sorted(excluded.items())),
         "file_manifest": file_manifest,
+        "withdrawn_file_manifest": withdrawn_manifest,
         "limitations": [
             "Positive-only corpus; it contains no validated benign examples.",
             "An OpenSSF report is an upstream label, not an independently re-adjudicated ground truth for this project.",
@@ -291,6 +308,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", required=True, help="Path to the pinned checkout's osv/malicious directory")
     parser.add_argument("--license", required=True, help="Path to the pinned checkout's LICENSE file")
+    parser.add_argument("--withdrawn-root", help="Optional path to the pinned checkout's osv/withdrawn directory")
     parser.add_argument("--commit", required=True, help="Exact upstream git commit")
     parser.add_argument("--output-dir", required=True)
     args = parser.parse_args()
@@ -298,6 +316,7 @@ def main() -> int:
         args.source_root,
         repository_commit=args.commit,
         license_path=args.license,
+        withdrawn_root=args.withdrawn_root,
     )
     result = write_dataset(records, manifest, args.output_dir)
     print(json.dumps({
