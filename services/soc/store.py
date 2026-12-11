@@ -37,11 +37,20 @@ class SQLiteSocStore:
         self._lock = RLock()
         self._connection = sqlite3.connect(
             self.database_path,
+            timeout=5.0,
             check_same_thread=False,
             isolation_level=None,
         )
+        if self.database_path != ":memory:" and os.name == "posix":
+            try:
+                os.chmod(self.database_path, 0o600)
+            except OSError:
+                pass
         self._connection.row_factory = sqlite3.Row
         with self._lock:
+            self._connection.execute("PRAGMA busy_timeout=5000")
+            self._connection.execute("PRAGMA journal_mode=WAL")
+            self._connection.execute("PRAGMA synchronous=FULL")
             self._connection.executescript(
                 """
                 PRAGMA foreign_keys = ON;
