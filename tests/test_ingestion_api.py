@@ -221,3 +221,26 @@ def test_flow_drift_context_is_published_to_non_alert_wire_topic(tmp_path):
     assert publisher.messages[0][0] == "wire.drift"
     assert publisher.messages[0][1] == "evt-drift-context-001"
 
+
+
+def test_event_detail_and_outbox_status_require_ingestion_token(tmp_path):
+    app = create_app(
+        tmp_path / "events.sqlite3",
+        publisher=RecordingPublisher(),
+        api_token="ingestion-read-write-secret",
+    )
+    headers = {"Authorization": "Bearer ingestion-read-write-secret"}
+    with TestClient(app) as client:
+        created = client.post("/api/v1/events", json=pr_event(), headers=headers)
+        event_id = created.json()["event_id"]
+
+        denied_event = client.get(f"/api/v1/events/{event_id}")
+        allowed_event = client.get(f"/api/v1/events/{event_id}", headers=headers)
+        denied_outbox = client.get("/api/v1/outbox/status")
+        allowed_outbox = client.get("/api/v1/outbox/status", headers=headers)
+
+    assert created.status_code == 202
+    assert denied_event.status_code == 401
+    assert allowed_event.status_code == 200
+    assert denied_outbox.status_code == 401
+    assert allowed_outbox.status_code == 200
