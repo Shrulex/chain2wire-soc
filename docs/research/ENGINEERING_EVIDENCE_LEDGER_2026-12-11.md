@@ -1,0 +1,61 @@
+# Chain2Wire-SOC engineering and research evidence ledger
+
+Snapshot: 2026-12-11  
+Repository: Shrulex/chain2wire-soc  
+Main commit at snapshot: acaa820cdd399b3de76a43b3e394d778663408af
+
+This ledger separates implemented behavior, verified runtime behavior, synthetic experiment outputs, and unresolved research hypotheses. A passing CI job is evidence only for the paths and inputs that job exercised. It is not automatically evidence of operational detection performance.
+
+## Verified engineering claims
+
+| ID | Claim | Evidence | Supported interpretation | Explicitly not proved |
+|---|---|---|---|---|
+| ENG-01 | OpenSSF malicious-package records can be admitted from a pinned upstream snapshot and checked against version-pinned SBOM components. | PR #83 merged as ab5ddcac; PR #84 merged as 1d57be83; source commit b7738a9544e02a354cbd39309daf27e27903f38c; real admission and artifact-to-SOC-API check passed. | Hash-verified exact ecosystem/name/version local analyst context is implemented. | Independent ground truth, benign negatives, public registry origin, package-code safety or ML metrics. |
+| ENG-02 | Redpanda Kafka listeners authenticate clients and apply service-specific topic/group ACLs in the local lab. | PR #85 merged as 71b47fdb; live Redpanda mTLS/ACL relay workflow passed. | Separate short-lived local identities and ACL policy work for the tested single-node topology. | Enterprise PKI, revocation/rotation automation, multi-broker availability or independently authenticated Admin API. |
+| ENG-03 | SOC record-ID duplicate/conflict semantics are atomic across independent same-host SQLite connections. | PR #86 merged as c61b8c88; 12-connection tests cover identical/conflicting writes in ingestion and SOC stores. | SQLite write reservation prevents the tested SELECT/INSERT race. | Multi-host distributed writes, throughput SLA, database replication or HA. |
+| ENG-04 | Sigma matches preserve rule-authored ATT&CK tactic/technique references through the API and dashboard. | PR #87 merged as 25be0241; evaluator/API/dashboard tests and public Sigma compatibility smoke passed. | Strict rule-tag parsing and source labeling are implemented. | Event-inferred technique classification or proof an adversary performed the mapped technique. |
+| ENG-05 | SOC reads and writes have separated token paths, with bounded mutation rate limiting. | PR #89 merged as d992e711; PR checks 48850864988, 48850865044, 48850865252, 48850865898 and 48850865526 succeeded; docs/security/API_ACCESS_AND_RATE_LIMITS.md describes defaults and limitations. | Separate read/write tokens and per-process IP token bucket are available. | Distributed quotas, RBAC, WAF, DDoS protection, token rotation or secret management. |
+| ENG-06 | A relay message is not committed while the SOC API is unavailable; after the API restarts the message is persisted once before the source offset advances. | PR #90 merged as e35049d2; live run 48850803133 reported offset 2 before outage, 2 during outage, 3 after recovery; exact retry log for pr.events[0] offset 2; one SOC row; zero incidents. | One controlled single-node API outage/recovery sequence works on the ephemeral runner. | Broker outage recovery, multi-replica failover, disk/host loss or production availability SLA. |
+| ENG-07 | The ingestion event/outbox database can be backed up and restored using an encrypted online snapshot. | PR #92 merged as acaa820c; full CI run 48851453207 reported 468 passed, 11 skipped, one warning. | SQLCipher/plaintext backup, integrity checks, no-clobber publication and restore-to-path are tested. | Scheduled backup, off-site replication, retention, alerting, managed key custody or host disaster recovery. |
+| ENG-08 | Source-build provenance can be generated and prepared for optional Sigstore keyless signing. | PR #80/#82 merged; current-main workflow run 48851796285 completed its private preparation artifact successfully; public Rekor signing was skipped because the opt-in input remained false. | A private source-provenance artifact can be generated; public publication is explicitly opt-in. | SLSA Build L3, independent builder isolation, immutable release image, signed deployment or source safety. |
+| ENG-09 | The M4 harness can run the current fixed synthetic package and Solidity fixtures and produce corroborated evidence. | Docker/strace: 20 tests, workflow 48554421499. Foundry: 10 tests, workflow 48554343795. Report: docs/sandbox/M4_INTEGRATION_RESULTS.md. | The named fixtures exercised expected typed outcomes, including an independent sinkhole byte record. | Arbitrary hostile-code isolation, kernel escape resistance, full syscall visibility, general exploit coverage or real-world detection. |
+
+## Verified synthetic experiment results
+
+M6-E1/E2/E3 results are in docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md. They are deterministic, repository-owned, oracle-labeled synthetic mechanism tests with 16 scenarios. They test selected policy branches and reproducibility; they are not public-data evaluation or production SOC performance.
+
+No operational integration result above changes the synthetic metrics, and none should be pooled into a detection-performance table.
+
+## Dataset admission and research gates
+
+| Candidate / source | Current state | Allowed use | Gate still open |
+|---|---|---|---|
+| OpenSSF Malicious Packages | Pinned, admitted and locally integrated. | Positive-only SBOM analyst context. | Independent label audit and a benign sample would be needed before classifier use; not selected for M7. |
+| Datadog malicious package manifests | Pinned and integrated as local context. | npm/PyPI analyst context. | Positive-only/selection bias and lack of a representative benign comparison prevent performance evaluation. |
+| SmartBugs Curated | Importer and weak-label mapping tests exist; corpus not fully imported for a benchmark. | Weakly supervised vulnerable-line localization. | Full source-license audit, annotation audit, source hash grouping and group-disjoint evaluation. |
+| CGT eThor reentrancy/SWC-107 | Rejected for primary training after upstream paper reported 166 problematic/incorrect classifications. | Label-noise review only. | Any corrected labels require independent adjudication and immutable audit. |
+| CESNET-QUIC22 | Not acquired. Dataset rights/License field unresolved. | Potential payload-free service-distribution/drift observations only after rights clearance. | Rights review and paired separately labeled attack corpus. |
+| ReentrancyStudy-Data / DSN 2026 reentrancy benchmark / SCRUBD | Candidate audits only; not admitted. | Further read-only label/source/license review. | Per-file rights, label semantics, duplicate grouping and feasible sampling. |
+
+M7 status: no approved public smart-contract graph benchmark, no approved encrypted-flow attack dataset, no trained public checkpoint and no public ML performance result.
+
+## Security and operational boundaries
+
+- Local full-lab broker: ephemeral self-signed mTLS credentials and ACLs; Admin API is loopback-bound/protected-mode but not an independently authenticated production Admin API.
+- Public Render deployment: read-only research demo with ephemeral storage. Do not import real telemetry, real evidence or secrets.
+- Sandbox worker: fixed project-owned fixtures with process/resource/network restrictions; not a VM-grade arbitrary-malware execution boundary.
+- SQLite: local embedded evidence store with same-host concurrency correctness; not distributed multi-writer infrastructure.
+- Backups: manual local encrypted backup/restore paths for SOC and ingestion stores; off-site copy, retention schedule, alerting and key custody are operator responsibilities.
+- No paid service, hosted broker, paid compute, hardware purchase or new billing requirement is introduced by the entries above.
+
+## Main validation after PR #92
+
+Main commit acaa820cdd399b3de76a43b3e394d778663408af completed these post-merge workflows on 2026-12-11:
+- Full application CI: 48851796192 — success.
+- Dependency audit: 48851796274 — success.
+- Live Redpanda relay runtime: 48851796293 — success.
+- Public telemetry compatibility: 48851796384 — success.
+- CISA KEV compatibility: 48851796491 — success.
+- Sigstore provenance preparation: 48851796285 — success; signing job skipped because public Rekor publication was not explicitly enabled.
+
+The public signing skip is intentional and does not indicate a failed provenance-preparation job.
