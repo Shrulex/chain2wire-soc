@@ -60,13 +60,13 @@ export default function VerificationPage() {
           {state === "error" && <div className="panel empty-state error-state"><strong>Could not load verification records</strong><span>{error}</span></div>}
           {state === "ready" && <>
             <section className="analysis-notice">
-              <strong>Synthetic demo data</strong>
-              <span>Rows shown here are seeded metadata fixtures for the hosted read-only dashboard. They are not live sandbox executions. M4 Docker/strace and Foundry fixture results are recorded separately in the repository's verification evidence.</span>
+              <strong>Stored verification evidence · not a live execution console</strong>
+              <span>This page displays verifier records already stored by the SOC API; it never starts Docker, strace or Foundry jobs. The current public Render store starts empty. Local test-fixture verdicts are labelled in CI evidence and must not be interpreted as live executions.</span>
             </section>
             <div className="metric-grid">
-              <Metric label="VERDICT RECORDS" value={rows.length} hint="Linked to seeded synthetic incidents" />
-              <Metric label="PASS EXPLOIT" value={counts.exploit} hint="Synthetic positive fixture" tone="danger" />
-              <Metric label="NO EXPLOIT" value={counts.noExploit} hint="Synthetic negative fixture" tone="safe" />
+              <Metric label="VERDICT RECORDS" value={rows.length} hint="Linked to stored incidents" />
+              <Metric label="PASS EXPLOIT" value={counts.exploit} hint="Stored PASS_EXPLOIT verdicts" tone="danger" />
+              <Metric label="NO EXPLOIT" value={counts.noExploit} hint="Stored NO_EXPLOIT verdicts" tone="safe" />
               <Metric label="UNRESOLVED" value={counts.unresolved} hint="Timeout, harness error or inconclusive" tone="review" />
             </div>
             <section className="panel incident-panel">
@@ -94,7 +94,7 @@ export default function VerificationPage() {
               <div className="panel-foot"><span>FIXTURE-REPORTED TRANSFER TOTAL: {counts.bytes} BYTES</span><span>DO NOT INTERPRET AS REAL NETWORK ACTIVITY</span></div>
             </section>
           </>}
-          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>READ-ONLY · SYNTHETIC VERIFICATION FIXTURES</span></footer>
+          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>READ-ONLY · STORED VERIFIER OUTPUTS</span></footer>
         </div>
       </section>
     </main>
