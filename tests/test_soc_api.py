@@ -269,3 +269,85 @@ def test_cisa_kev_lookup_is_read_only_context_not_an_incident():
         # A vulnerability lookup is reference context only. It cannot create
         # an incident or change triage state as a side effect.
         assert client.get("/api/v1/incidents").json() == []
+
+def test_versioned_triage_policy_api_requires_write_auth_and_preserves_history():
+    store = SQLiteSocStore()
+    app = soc_main.create_app(store=store, read_only=False, api_token="triage-policy-test-token")
+    with TestClient(app) as client:
+        current = client.get("/api/v1/policy/triage")
+        assert current.status_code == 200
+        assert current.json()["version"] == 1
+        assert current.json()["settings"] == {
+            "code_dismiss_score_max": 0.5,
+            "flow_dismiss_score_max": 0.5,
+        }
+
+        payload = {
+            "code_dismiss_score_max": 0.72,
+            "flow_dismiss_score_max": 0.66,
+        }
+        unauthenticated = client.put("/api/v1/policy/triage", json=payload)
+        wrong_token = client.put(
+            "/api/v1/policy/triage",
+            json=payload,
+            headers={"Authorization": "Bearer wrong-token"},
+        )
+        assert unauthenticated.status_code == 401
+        assert wrong_token.status_code == 401
+
+        updated = client.put(
+            "/api/v1/policy/triage",
+            json=payload,
+            headers={"Authorization": "Bearer triage-policy-test-token"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["version"] == 2
+        assert updated.json()["settings"] == payload
+        assert len(updated.json()["sha256"]) == 64
+
+        repeated = client.put(
+            "/api/v1/policy/triage",
+            json=payload,
+            headers={"Authorization": "Bearer triage-policy-test-token"},
+        )
+        assert repeated.status_code == 200
+        assert repeated.json()["version"] == 2
+
+        history = client.get("/api/v1/policy/triage/history?limit=10")
+        assert history.status_code == 200
+        assert [entry["version"] for entry in history.json()] == [2, 1]
+        assert [entry["active"] for entry in history.json()] == [True, False]
+    store.close()
+
+
+def test_triage_policy_api_rejects_invalid_settings_and_read_only_updates():
+    store = SQLiteSocStore()
+    app = soc_main.create_app(store=store, read_only=False, api_token="triage-policy-test-token")
+    with TestClient(app) as client:
+        invalid_range = client.put(
+            "/api/v1/policy/triage",
+            json={"code_dismiss_score_max": 1.2, "flow_dismiss_score_max": 0.5},
+            headers={"Authorization": "Bearer triage-policy-test-token"},
+        )
+        unexpected_setting = client.put(
+            "/api/v1/policy/triage",
+            json={
+                "code_dismiss_score_max": 0.5,
+                "flow_dismiss_score_max": 0.5,
+                "escalation_confidence": 0.01,
+            },
+            headers={"Authorization": "Bearer triage-policy-test-token"},
+        )
+        assert invalid_range.status_code == 422
+        assert unexpected_setting.status_code == 422
+    store.close()
+
+    readonly_store = SQLiteSocStore()
+    readonly_app = soc_main.create_app(store=readonly_store, read_only=True)
+    with TestClient(readonly_app) as client:
+        response = client.put(
+            "/api/v1/policy/triage",
+            json={"code_dismiss_score_max": 0.5, "flow_dismiss_score_max": 0.5},
+        )
+        assert response.status_code == 405
+    readonly_store.close()
