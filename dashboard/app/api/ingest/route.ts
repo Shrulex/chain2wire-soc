@@ -3,62 +3,45 @@ import { MAX_UPLOAD_BYTES, proxyIngestion } from "@/lib/proxy-ingestion";
 
 export const runtime = "nodejs";
 
+const FORMATS = new Set([
+  "auto", "json", "jsonl", "ocsf-json", "csv", "tsv",
+  "zeek-jsonl", "zeek-tsv", "cef", "syslog-rfc5424"
+]);
+
 export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + 64 * 1024) {
-    return NextResponse.json({ detail: "The multipart upload exceeds the 10 MiB file limit." }, { status: 413 });
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_UPLOAD_BYTES) {
+    return NextResponse.json({ detail: "The file exceeds the 10 MiB upload limit." }, { status: 413 });
   }
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return NextResponse.json(
-      { detail: "The upload form could not be read. Select a supported telemetry file and try again." },
-      { status: 400 }
-    );
+  if (!request.body) {
+    return NextResponse.json({ detail: "Upload body is empty. Choose a telemetry file and try again." }, { status: 400 });
   }
 
-  const file = form.get("file");
-  if (!(file instanceof File)) {
-    return NextResponse.json({ detail: "Choose a telemetry file before importing." }, { status: 400 });
-  }
-  if (file.size === 0) {
-    return NextResponse.json({ detail: "The selected file is empty." }, { status: 400 });
-  }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return NextResponse.json({ detail: "The selected file exceeds the 10 MiB upload limit." }, { status: 413 });
-  }
-
-  const formatValue = form.get("format");
-  const fileFormat = typeof formatValue === "string" ? formatValue : "auto";
-  const supported = new Set([
-    "auto", "json", "jsonl", "ocsf-json", "csv", "tsv",
-    "zeek-jsonl", "zeek-tsv", "cef", "syslog-rfc5424"
-  ]);
-  if (!supported.has(fileFormat)) {
+  const format = request.headers.get("x-source-format") || "auto";
+  if (!FORMATS.has(format)) {
     return NextResponse.json({ detail: "Choose one of the supported input formats." }, { status: 422 });
   }
+  const sourceName = (request.headers.get("x-source-name") || "uploaded-telemetry")
+    .replace(/[\r\n\t]/g, "_").trim().slice(0, 256);
+  if (!sourceName) {
+    return NextResponse.json({ detail: "Source label must contain at least one character." }, { status: 400 });
+  }
 
-  const sourceValue = form.get("sourceName");
-  const sourceName = typeof sourceValue === "string" && sourceValue.trim()
-    ? sourceValue.trim().replace(/[\\r\\n\\t]/g, "_").slice(0, 256)
-    : file.name.replace(/[\\r\\n\\t]/g, "_").slice(0, 256);
-
-  const mappingValue = form.get("fieldMapping");
-  let fieldMapping: Record<string, string> = {};
-  if (typeof mappingValue === "string" && mappingValue.trim()) {
-    if (mappingValue.length > 8192) {
-      return NextResponse.json({ detail: "Field mapping exceeds the 8 KiB limit." }, { status: 413 });
-    }
+  const mappingHeader = request.headers.get("x-field-mapping") || "";
+  if (mappingHeader.length > 8192) {
+    return NextResponse.json({ detail: "Field mapping exceeds the 8 KiB limit." }, { status: 413 });
+  }
+  let mapping: Record<string, string> = {};
+  if (mappingHeader) {
     try {
-      const parsed: unknown = JSON.parse(mappingValue);
+      const parsed: unknown = JSON.parse(mappingHeader);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         throw new Error("mapping must be a JSON object");
       }
       if (Object.entries(parsed).some((entry) => typeof entry[1] !== "string")) {
         throw new Error("all mapping values must be strings");
       }
-      fieldMapping = parsed as Record<string, string>;
+      mapping = parsed as Record<string, string>;
     } catch (cause) {
       return NextResponse.json(
         { detail: cause instanceof Error ? "Invalid field mapping: " + cause.message : "Invalid field mapping JSON." },
@@ -67,18 +50,46 @@ export async function POST(request: Request) {
     }
   }
 
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > MAX_UPLOAD_BYTES) {
+        await reader.cancel();
+        return NextResponse.json({ detail: "The file exceeds the 10 MiB upload limit." }, { status: 413 });
+      }
+      chunks.push(part.value);
+    }
+  } catch {
+    return NextResponse.json({ detail: "The upload stream ended unexpectedly. Try the file again." }, { status: 400 });
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (total === 0) {
+    return NextResponse.json({ detail: "The selected file is empty." }, { status: 400 });
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
   const headers = new Headers({
     "content-type": "application/octet-stream",
-    "x-source-format": fileFormat,
+    "x-source-format": format,
     "x-source-name": sourceName
   });
-  if (Object.keys(fieldMapping).length) {
-    headers.set("x-field-mapping", JSON.stringify(fieldMapping));
-  }
+  if (Object.keys(mapping).length) headers.set("x-field-mapping", JSON.stringify(mapping));
 
   return proxyIngestion("/api/v1/ingest", {
     method: "POST",
     headers,
-    body: new Uint8Array(await file.arrayBuffer())
+    body
   });
 }
