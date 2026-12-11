@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Sidebar from "@/components/Sidebar";
 
 type LoadState = "checking" | "ready" | "offline";
@@ -67,7 +67,7 @@ export default function IngestPage() {
     void checkFormats();
   }, []);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setResult(null);
@@ -99,11 +99,14 @@ export default function IngestPage() {
     try {
       const response = await fetch("/api/ingest", { method: "POST", body: form });
       const payload = await response.json();
-      if (!response.ok && response.status !== 207) {
+      const hasRowResults = Array.isArray(payload.record_errors) && typeof payload.records_seen === "number";
+      if (!response.ok && response.status !== 207 && !(response.status === 422 && hasRowResults)) {
         throw new Error(payload.detail || "Telemetry import failed.");
       }
       setResult(payload as ImportResult);
-      if (response.status === 207) {
+      if (response.status === 422 && hasRowResults) {
+        setError("No rows were accepted. The file was parsed, but every row failed validation. Review the rejected rows below.");
+      } else if (response.status === 207) {
         setError("Import completed with record-level errors. Accepted rows are preserved; review the rejected rows below.");
       }
     } catch (cause) {
@@ -218,6 +221,7 @@ export default function IngestPage() {
                 <Metric label="INSERTED" value={result.inserted} />
                 <Metric label="DUPLICATES" value={result.duplicates} />
                 <Metric label="ROW ERRORS" value={result.record_errors.length} />
+                <Metric label="IDENTITY CONFLICTS" value={result.conflicts} />
               </div>
               <div className="result-line"><span>Outbox published now: <strong>{result.published_now}</strong></span><span>Pending: <strong>{result.pending_outbox}</strong></span><span>Delivery: <strong>{result.delivery_status}</strong></span></div>
               {result.record_errors.length > 0 && (
