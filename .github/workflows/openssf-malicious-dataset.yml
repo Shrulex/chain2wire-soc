@@ -1,0 +1,71 @@
+name: OpenSSF malicious package dataset admission
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "eval/openssf_malicious_dataset.py"
+      - "eval/match_sbom_openssf.py"
+      - "tests/test_openssf_malicious_dataset.py"
+      - "tests/test_match_sbom_openssf.py"
+      - ".github/workflows/openssf-malicious-dataset.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "eval/openssf_malicious_dataset.py"
+      - "eval/match_sbom_openssf.py"
+      - "tests/test_openssf_malicious_dataset.py"
+      - "tests/test_match_sbom_openssf.py"
+      - ".github/workflows/openssf-malicious-dataset.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  admit-pinned-openssf-dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Chain2Wire-SOC
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout pinned OpenSSF Malicious Packages dataset
+        uses: actions/checkout@v4
+        with:
+          repository: ossf/malicious-packages
+          ref: b7738a9544e02a354cbd39309daf27e27903f38c
+          path: .external/ossf-malicious-packages
+          persist-credentials: false
+          sparse-checkout: |
+            LICENSE
+            osv/malicious
+            osv/withdrawn
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Validate real upstream dataset and build hash manifest
+        run: |
+          python -m eval.openssf_malicious_dataset \
+            --source-root .external/ossf-malicious-packages/osv/malicious \
+            --withdrawn-root .external/ossf-malicious-packages/osv/withdrawn \
+            --license .external/ossf-malicious-packages/LICENSE \
+            --commit b7738a9544e02a354cbd39309daf27e27903f38c \
+            --output-dir build/openssf-malicious-packages
+      - name: Run exact-version SBOM dataset matching tests
+        run: |
+          python -m pytest -q \
+            tests/test_openssf_malicious_dataset.py \
+            tests/test_match_sbom_openssf.py
+      - name: Upload admitted package-version corpus and provenance manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: openssf-malicious-packages-admitted
+          path: |
+            build/openssf-malicious-packages/packages.jsonl
+            build/openssf-malicious-packages/manifest.json
+            build/openssf-malicious-packages/source-hashes.json
+          if-no-files-found: error
+          retention-days: 30
