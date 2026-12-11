@@ -1,0 +1,40 @@
+name: Live CISA KEV feed compatibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/soc/kev_feed.py"
+      - "services/soc/store.py"
+      - "eval/verify_kev_feed.py"
+      - "tests/test_kev_feed.py"
+      - ".github/workflows/cisa-kev-live-smoke.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/soc/kev_feed.py"
+      - "services/soc/store.py"
+      - "eval/verify_kev_feed.py"
+      - "tests/test_kev_feed.py"
+      - ".github/workflows/cisa-kev-live-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Install lightweight service dependencies
+        run: python -m pip install -e ".[dev,service]"
+      - name: Validate and import the real current CISA KEV feed
+        run: python -m eval.verify_kev_feed
