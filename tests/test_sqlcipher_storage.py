@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from services.ingestion.storage import EventStore
+from services.ingestion.encrypt_database import encrypt_event_database
 from services.soc.backup import (
     DatabaseBackupError,
     backup_database,
@@ -127,6 +128,27 @@ def test_plaintext_soc_database_can_be_migrated_without_overwriting_source(tmp_p
         verify_database(encrypted)
     with pytest.raises(DatabaseSecurityError):
         open_database(encrypted, encryption_key=WRONG_KEY, read_only=True)
+
+
+def test_plaintext_event_store_can_be_migrated_without_overwriting_source(tmp_path: Path):
+    source = tmp_path / "events-plaintext.sqlite3"
+    encrypted = tmp_path / "events-encrypted.sqlite3"
+    store = EventStore(source)
+    event = _pr_event()
+    store.add_event(event)
+    store.close()
+
+    report = encrypt_event_database(source, encrypted, EVENT_KEY)
+    assert report["integrity"] == "ok"
+    assert report["event_count"] == 1
+    assert source.read_bytes()[:16].startswith(b"SQLite format 3")
+    _assert_not_plaintext_sqlite(encrypted)
+
+    reopened = EventStore(encrypted, encryption_key=EVENT_KEY, require_encryption=True)
+    try:
+        assert reopened.get_event(event.event_id)["event_id"] == event.event_id
+    finally:
+        reopened.close()
 
 
 def test_encrypted_backup_restore_keeps_ciphertext_and_records(tmp_path: Path):
