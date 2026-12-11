@@ -28,8 +28,6 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/redpanda/certs/ca.crt:ro
       - ./.local-secrets/kafka/broker.crt:/etc/redpanda/certs/broker.crt:ro
       - ./.local-secrets/kafka/broker.key:/etc/redpanda/certs/broker.key:ro
-      - ./.local-secrets/kafka/chain2wire-admin.crt:/etc/redpanda/certs/admin.crt:ro
-      - ./.local-secrets/kafka/chain2wire-admin.key:/etc/redpanda/certs/admin.key:ro
       - ./.local-secrets/kafka/chain2wire-runtime-test.crt:/etc/redpanda/certs/test.crt:ro
       - ./.local-secrets/kafka/chain2wire-runtime-test.key:/etc/redpanda/certs/test.key:ro
     healthcheck:
