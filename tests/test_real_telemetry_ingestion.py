@@ -273,3 +273,33 @@ def test_explicit_ocsf_rejects_missing_required_base_attributes_per_row():
     assert len(parsed.events) == 1
     assert len(parsed.errors) == 1
     assert "category_uid" in parsed.errors[0].message
+
+
+
+def test_csv_short_rows_are_reported_and_extra_columns_are_rejected():
+    text = (
+        "host,event_type,src,dst\n"
+        "fw-good,auth_failure,192.0.2.1,198.51.100.2\n"
+        "fw-short,auth_failure,192.0.2.3\n"
+        "fw-long,auth_failure,192.0.2.4,198.51.100.4,unexpected\n"
+    )
+    result = normalize_batch(text, file_format="csv", source_name="mixed-firewall.csv")
+    assert len(result.events) == 2
+    assert len(result.errors) == 2
+    assert "missing trailing values" in result.errors[0].message
+    assert "extra columns were rejected" in result.errors[1].message
+
+
+def test_csv_duplicate_headers_are_rejected():
+    with pytest.raises(TelemetryInputError, match="unique"):
+        normalize_batch("host,Host,ip\nedge-1,edge-1,192.0.2.1", file_format="csv")
+
+
+def test_non_finite_json_numbers_are_not_persisted_as_floats():
+    parsed = normalize_batch(
+        '{"host":"edge-1","odd":{"measurement":NaN}}',
+        file_format="json",
+        source_name="sensor-json.json",
+    )
+    assert len(parsed.events) == 1
+    assert parsed.events[0].attributes["odd"]["measurement"] == "[NON_FINITE_NUMBER]"
