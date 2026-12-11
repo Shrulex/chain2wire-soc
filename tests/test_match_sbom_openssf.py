@@ -1,5 +1,8 @@
+import hashlib
+import pytest
 from services.soc.sbom import SbomPackage
-from eval.match_sbom_openssf import match_packages
+from eval.match_sbom_openssf import load_verified_records, match_packages
+from pathlib import Path
 
 def test_exact_version_malicious_package_match_is_candidate_only_without_registry_proof():
     package = SbomPackage("pecko", "1.0.1", "npm", "pkg:npm/pecko@1.0.1", "pkg-pecko")
@@ -59,3 +62,24 @@ def test_case_sensitive_maven_package_name_is_not_casefolded():
     }
     result = match_packages(parsed, [report], operator_confirms_public_registry=False)
     assert result["candidate_match_count"] == 0
+
+
+def test_matcher_loads_only_digest_verified_jsonl(tmp_path):
+    raw = b'{"report_id":"MAL-2024-88"}\\n'
+    dataset_path = tmp_path / "packages.jsonl"
+    dataset_path.write_bytes(raw)
+    manifest = {"curated_records_sha256": hashlib.sha256(raw).hexdigest()}
+    assert load_verified_records(dataset_path, manifest) == [
+        {"report_id": "MAL-2024-88"}
+    ]
+
+    dataset_path.write_bytes(raw + b" ")
+    with pytest.raises(ValueError, match="digest"):
+        load_verified_records(dataset_path, manifest)
+
+
+def test_matcher_rejects_missing_dataset_digest(tmp_path):
+    dataset_path = tmp_path / "packages.jsonl"
+    dataset_path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing a valid"):
+        load_verified_records(dataset_path, {})
