@@ -277,7 +277,7 @@ The scope is intentionally explicit. The security workflow does not install the 
 
 The application and dashboard are deployed as two Render Free web services in Singapore. The API uses read-only mode, demo mode, and an ephemeral SQLite path. The dashboard server-side route handlers call the API through its Render external HTTPS URL. The user confirmed that no payment method is attached to the Render workspace. No paid resources, databases, persistent disks, LLM services, or paid compute were added.
 
-The API and dashboard were live on commit b3f4b76 after PR #48; Render logs confirmed API startup and repeated HTTP 200 health checks, while the dashboard reported Ready and live. The latest recorded independent public-route verifier passed 16/16 checks on 10 December, before the relay merge; it has not been rerun after the 11 December deployment. Both services may spin down when idle and the API's ephemeral database may reset on restart or redeploy. This is a cost-constrained demonstration, not production hosting.
+The API and dashboard are live on main commit 9f5f38fdac0f5377b4d427fb0bc915ee768adcbb. Render reports both services live on Free plans; API deploy dep-dcdqgvc9v7es73ade3j0 and dashboard deploy dep-dcdqgvc9v7es73ade3ng. Render logs show API /healthz responses returning HTTP 200. The last independent public-route verification remains the earlier 16/16 check from 10 December and has not been repeated after this deployment. The latest recorded independent public-route verifier passed 16/16 checks on 10 December, before the relay merge; it has not been rerun after the 11 December deployment. Both services may spin down when idle and the API's ephemeral database may reset on restart or redeploy. This is a cost-constrained demonstration, not production hosting.
 
 ## 7. Experimental Methodology
 
@@ -579,7 +579,7 @@ The numeric order below matches the scoped bibliography in the 29-reference BibT
 5. Admit one rights-cleared dataset for a narrow subsystem task. Record release, hashes, licence, label policy, group IDs, exclusions, and chronological split rules.
 6. Train and evaluate strong simple baselines before graph models; freeze thresholds on validation and report per-class performance, calibration, uncertainty, and resource cost.
 7. Perform a separate adversarial isolation assessment before executing arbitrary third-party packages or claiming sandbox security.
-8. Run a live Redpanda integration test and a fresh post-deployment public smoke test after the latest deployment.
+8. Extend the passed local Redpanda runtime test with outage/recovery and multi-node resilience; repeat the public-route smoke after the latest deployment.
 9. Select a target venue only after the result set and scientific contribution are stable. Verify the current template, page limit, fees, ethics requirements, AI-use disclosure, and data/code policy.
 10. Obtain author, affiliation, contribution, conflict-of-interest, funding, and copyright approvals. No submission or fee is authorised by this draft.
 
