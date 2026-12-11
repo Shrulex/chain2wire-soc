@@ -14,10 +14,10 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
-from uuid import uuid4
 
 from kafka import KafkaConsumer, KafkaProducer
 
+from shared.kafka_security import kafka_client_security_options
 from shared.schemas import (
     BuildScenarioEvent,
     FlowDriftObservation,
@@ -136,6 +136,11 @@ def _group_committed_offset(topic: str, partition: int) -> int | None:
         [
             "docker", "compose", "--profile", "full-lab",
             "exec", "-T", "redpanda", "rpk", "group", "describe", RELAY_GROUP,
+            "-X", "brokers=127.0.0.1:9092",
+            "-X", "tls.enabled=true",
+            "-X", "tls.ca=/etc/redpanda/certs/ca.crt",
+            "-X", "tls.cert=/etc/redpanda/certs/test.crt",
+            "-X", "tls.key=/etc/redpanda/certs/test.key",
         ],
         check=True,
         capture_output=True,
@@ -386,6 +391,7 @@ def run() -> None:
 
     producer = KafkaProducer(
         bootstrap_servers=[KAFKA_BOOTSTRAP],
+        **kafka_client_security_options([KAFKA_BOOTSTRAP]),
         acks="all",
         retries=3,
         max_in_flight_requests_per_connection=1,
@@ -431,6 +437,7 @@ def run() -> None:
     ).encode("utf-8")
     producer = KafkaProducer(
         bootstrap_servers=[KAFKA_BOOTSTRAP],
+        **kafka_client_security_options([KAFKA_BOOTSTRAP]),
         acks="all",
         retries=3,
         max_in_flight_requests_per_connection=1,
@@ -452,7 +459,8 @@ def run() -> None:
 
     quarantine_consumer = KafkaConsumer(
         bootstrap_servers=[KAFKA_BOOTSTRAP],
-        group_id="chain2wire-relay-runtime-smoke-" + uuid4().hex,
+        **kafka_client_security_options([KAFKA_BOOTSTRAP]),
+        group_id="chain2wire-relay-runtime-smoke",
         auto_offset_reset="earliest",
         enable_auto_commit=False,
         consumer_timeout_ms=1000,
