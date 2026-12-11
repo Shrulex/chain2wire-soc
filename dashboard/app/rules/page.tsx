@@ -48,6 +48,18 @@ type RuleMatch = {
   };
 };
 
+type TriagePolicy = {
+  version: number;
+  settings: {
+    code_dismiss_score_max: number;
+    flow_dismiss_score_max: number;
+  };
+  sha256: string;
+  created_at: string;
+};
+
+type TriagePolicyHistoryEntry = TriagePolicy & { active: boolean };
+
 type LoadState = "loading" | "ready" | "offline";
 
 function dateText(value: string | null | undefined): string {
@@ -64,21 +76,40 @@ export default function RulesPage() {
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [triagePolicy, setTriagePolicy] = useState<TriagePolicy | null>(null);
+  const [policyHistory, setPolicyHistory] = useState<TriagePolicyHistoryEntry[]>([]);
+  const [codeDismissMax, setCodeDismissMax] = useState("0.5");
+  const [flowDismissMax, setFlowDismissMax] = useState("0.5");
+  const [policyBusy, setPolicyBusy] = useState(false);
+  const [policyMessage, setPolicyMessage] = useState("");
 
   async function load() {
     setState("loading");
     setError("");
     try {
-      const [ruleResponse, matchResponse] = await Promise.all([
+      const [ruleResponse, matchResponse, policyResponse, historyResponse] = await Promise.all([
         fetch("/api/rules", { cache: "no-store" }),
-        fetch("/api/rules/matches?limit=200", { cache: "no-store" })
+        fetch("/api/rules/matches?limit=200", { cache: "no-store" }),
+        fetch("/api/policy/triage", { cache: "no-store" }),
+        fetch("/api/policy/triage/history?limit=20", { cache: "no-store" })
       ]);
-      const rulePayload = await ruleResponse.json();
-      const matchPayload = await matchResponse.json();
+      const [rulePayload, matchPayload, policyPayload, historyPayload] = await Promise.all([
+        ruleResponse.json(),
+        matchResponse.json(),
+        policyResponse.json(),
+        historyResponse.json()
+      ]);
       if (!ruleResponse.ok) throw new Error(rulePayload.detail || "Rule API is unavailable.");
       if (!matchResponse.ok) throw new Error(matchPayload.detail || "Rule match API is unavailable.");
+      if (!policyResponse.ok) throw new Error(policyPayload.detail || "Triage policy API is unavailable.");
+      if (!historyResponse.ok) throw new Error(historyPayload.detail || "Triage policy history is unavailable.");
       setRules(Array.isArray(rulePayload.rules) ? rulePayload.rules : []);
       setMatches(Array.isArray(matchPayload.matches) ? matchPayload.matches : []);
+      const policy = policyPayload as TriagePolicy;
+      setTriagePolicy(policy);
+      setCodeDismissMax(String(policy.settings.code_dismiss_score_max));
+      setFlowDismissMax(String(policy.settings.flow_dismiss_score_max));
+      setPolicyHistory(Array.isArray(historyPayload) ? historyPayload : []);
       setState("ready");
     } catch (cause) {
       setState("offline");
@@ -133,6 +164,51 @@ export default function RulesPage() {
       setError(cause instanceof Error ? cause.message : "Unexpected rule import error.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveTriagePolicy() {
+    setPolicyBusy(true);
+    setPolicyMessage("");
+    setError("");
+    const codeValue = Number(codeDismissMax);
+    const flowValue = Number(flowDismissMax);
+    if (
+      !Number.isFinite(codeValue) || !Number.isFinite(flowValue) ||
+      codeValue < 0 || codeValue > 1 || flowValue < 0 || flowValue > 1
+    ) {
+      setError("Both dismissal thresholds must be finite numbers between 0 and 1.");
+      setPolicyBusy(false);
+      return;
+    }
+    try {
+      const response = await fetch("/api/policy/triage", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          code_dismiss_score_max: codeValue,
+          flow_dismiss_score_max: flowValue
+        })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Triage policy update failed.");
+      const policy = payload as TriagePolicy;
+      setTriagePolicy(policy);
+      setCodeDismissMax(String(policy.settings.code_dismiss_score_max));
+      setFlowDismissMax(String(policy.settings.flow_dismiss_score_max));
+      setPolicyMessage(
+        "Activated triage policy v" + String(policy.version) +
+        " · SHA-256 " + policy.sha256.slice(0, 16) + "…"
+      );
+      const historyResponse = await fetch("/api/policy/triage/history?limit=20", { cache: "no-store" });
+      const historyPayload = await historyResponse.json();
+      if (historyResponse.ok && Array.isArray(historyPayload)) {
+        setPolicyHistory(historyPayload as TriagePolicyHistoryEntry[]);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unexpected triage policy update error.");
+    } finally {
+      setPolicyBusy(false);
     }
   }
 
@@ -195,6 +271,62 @@ export default function RulesPage() {
           )}
 
           {state === "ready" && <>
+            <section className="panel incident-panel">
+              <div className="panel-header">
+                <div><div className="eyebrow">VERSIONED POLICY GOVERNANCE</div><h2>Deterministic triage thresholds</h2></div>
+                <span className="count-chip">{triagePolicy ? "POLICY v" + String(triagePolicy.version) : "POLICY UNAVAILABLE"}</span>
+              </div>
+              <div className="analysis-notice">
+                <strong>Only the automatic-dismissal score cutoffs are configurable.</strong>
+                <span>Escalation still requires linked code-to-flow provenance and positive deterministic verification. Dismissal still requires linked NO_EXPLOIT verification, no orphan verdicts, no contradiction and no challenger objections, plus both detector scores below these cutoffs. Unknown or incomplete evidence still goes to human review. These score values are uncalibrated policy cutoffs, not probabilities or measured risk.</span>
+              </div>
+              <div className="metric-grid">
+                <div className="ingest-form">
+                  <label className="field-label" htmlFor="code-dismiss-max">Code score dismissal maximum</label>
+                  <input id="code-dismiss-max" type="number" min="0" max="1" step="0.01" value={codeDismissMax} onChange={(event) => setCodeDismissMax(event.target.value)} disabled={policyBusy} />
+                  <span className="field-help">Code alert score must be strictly lower than this value.</span>
+                </div>
+                <div className="ingest-form">
+                  <label className="field-label" htmlFor="flow-dismiss-max">Encrypted-flow score dismissal maximum</label>
+                  <input id="flow-dismiss-max" type="number" min="0" max="1" step="0.01" value={flowDismissMax} onChange={(event) => setFlowDismissMax(event.target.value)} disabled={policyBusy} />
+                  <span className="field-help">Flow anomaly score must be strictly lower than this value.</span>
+                </div>
+              </div>
+              <div className="table-actions">
+                <button className="primary-button" onClick={() => void saveTriagePolicy()} disabled={policyBusy || !triagePolicy}>
+                  {policyBusy ? "SAVING POLICY…" : "SAVE NEW POLICY VERSION"}
+                </button>
+                <span className="field-help">Default v1 preserves the original 0.5 / 0.5 cutoffs. An identical update does not create a new version.</span>
+              </div>
+              {triagePolicy && (
+                <div className="field-help">
+                  Active policy SHA-256: {triagePolicy.sha256} · Created: {dateText(triagePolicy.created_at)}
+                </div>
+              )}
+              {policyMessage && <div className="empty-state" role="status">{policyMessage}</div>}
+              <div className="panel-header">
+                <div><div className="eyebrow">IMMUTABLE HISTORY</div><h3>Recent policy versions</h3></div>
+                <span className="field-help">{policyHistory.length} versions</span>
+              </div>
+              {policyHistory.length === 0 ? (
+                <div className="empty-state">No policy history available.</div>
+              ) : (
+                <div className="incident-list">
+                  {policyHistory.map((item) => (
+                    <article className="incident-row" key={item.version}>
+                      <div className="incident-main">
+                        <strong>Policy v{item.version} {item.active ? "· ACTIVE" : ""}</strong>
+                        <span className="incident-meta">
+                          Code max {item.settings.code_dismiss_score_max} · Flow max {item.settings.flow_dismiss_score_max}
+                        </span>
+                        <span className="field-help">SHA-256 {item.sha256} · {dateText(item.created_at)}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
             <section className="panel incident-panel">
               <div className="panel-header">
                 <div><div className="eyebrow">RULE IMPORT</div><h2>Import Sigma YAML</h2></div>
