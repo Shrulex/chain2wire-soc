@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import re
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -248,7 +249,7 @@ def create_app(
     def get_cisa_kev_entry(cve_id: str) -> dict[str, Any]:
         """Look up one CVE in the locally imported CISA catalog."""
         normalized = cve_id.strip().upper()
-        if not __import__("re").fullmatch(r"CVE-[0-9]{4}-[0-9]{4,19}", normalized):
+        if not re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,19}", normalized):
             raise HTTPException(status_code=422, detail="cve_id must use CVE-YYYY-NNNN format")
         entries = app.state.store.search_kev(cve_id=normalized, limit=1)
         if not entries:
