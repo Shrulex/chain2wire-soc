@@ -12,7 +12,8 @@ Each access record contains only:
 - FastAPI route template (for example, `/api/v1/incidents/{incident_id}`);
 - response status;
 - elapsed milliseconds;
-- exception class, only when an unhandled error escapes.
+- exception class, when application processing fails;
+- response_truncated=true when a streaming response fails after its headers are already sent.
 
 The middleware deliberately does **not** log raw URLs, query parameters, route parameter values, request/response bodies, headers, cookies, authorization tokens, client IP addresses, usernames, event IDs or exception messages. For an unhandled exception before response headers are sent, it returns a generic JSON 500 carrying the request ID and logs only the exception class. If an exception occurs after a streaming response has started, it closes the stream, marks the record `response_truncated=true`, and logs only the exception class; the already-sent status cannot be changed. Unmatched routes use the fixed label `unmatched`. Uvicorn's raw access logger is disabled in the Render SOC service, the full-lab SOC container, the ingestion image, CI's SOC API smoke command, and the documented Makefile/README local ingestion commands. Custom Uvicorn invocations for either instrumented API must also pass `--no-access-log`; otherwise Uvicorn's own request-line logger can bypass this middleware's redaction.
 
