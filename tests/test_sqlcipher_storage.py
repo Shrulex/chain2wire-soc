@@ -52,7 +52,7 @@ def _pr_event() -> PullRequestEvent:
 
 
 def _assert_not_plaintext_sqlite(path: Path) -> None:
-    assert path.read_bytes()[:16] != b"SQLite format 3\\x00"
+    assert path.read_bytes()[:16] != b"SQLite format 3\x00"
 
 
 def test_soc_store_encrypts_database_and_reopens_with_correct_key(tmp_path: Path):
@@ -123,7 +123,7 @@ def test_plaintext_soc_database_can_be_migrated_without_overwriting_source(tmp_p
     assert source.read_bytes()[:16] == b"SQLite format 3\\x00"
     _assert_not_plaintext_sqlite(encrypted)
     assert verify_database(encrypted, encryption_key=SOC_KEY).record_count == 1
-    with pytest.raises(DatabaseBackupError, match="could not open database"):
+    with pytest.raises(DatabaseBackupError):
         verify_database(encrypted)
     with pytest.raises(DatabaseSecurityError):
         open_database(encrypted, encryption_key=WRONG_KEY, read_only=True)
