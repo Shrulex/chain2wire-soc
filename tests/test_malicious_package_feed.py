@@ -140,7 +140,6 @@ def test_failed_catalog_replacement_preserves_last_known_good_snapshot():
         }
         with pytest.raises(MaliciousPackageFeedError):
             # Validation rejects the incomplete catalog before the store transaction.
-            from services.soc.malicious_package_feed import sync_datadog_manifests
             sync_datadog_manifests(store, invalid)
         after = store.lookup_malicious_package(
             ecosystem="npm", name="dangerous-lib", version="1.0.0"
