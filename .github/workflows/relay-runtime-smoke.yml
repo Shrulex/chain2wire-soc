@@ -1,0 +1,41 @@
+name: Chain2Wire-SOC Live Relay Runtime Smoke
+
+on:
+  push:
+    branches:
+      - verification/relay-runtime-smoke
+    paths:
+      - .github/workflows/relay-runtime-smoke.yml
+      - docker-compose.yml
+      - eval/verify_relay_runtime.py
+      - services/soc/relay.py
+
+permissions:
+  contents: read
+
+jobs:
+  redpanda-relay-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the project service dependencies
+        run: python -m pip install -e ".[dev,service]"
+      - name: Start the local Redpanda and SOC relay topology
+        run: >-
+          docker compose --profile full-lab up
+          --build --detach --wait --wait-timeout 360
+          redpanda ingestion-api soc-api soc-relay
+      - name: Exercise broker delivery, replay, and quarantine
+        run: python -m eval.verify_relay_runtime
+      - name: Capture relay logs
+        if: always()
+        run: docker compose --profile full-lab logs --no-color --tail 120 soc-relay
+      - name: Stop local containers and remove test volumes
+        if: always()
+        run: docker compose --profile full-lab down --volumes --remove-orphans
