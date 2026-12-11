@@ -3,6 +3,19 @@ name: chain2wire-soc
 # Full infrastructure is opt-in. Default Compose starts no containers.
 # Never mount the Docker daemon socket into an application or sandbox service.
 services:
+  redpanda-config-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    profiles: ["full-lab"]
+    user: "0:0"
+    network_mode: "none"
+    entrypoint: ["/bin/sh", "/scripts/prepare_redpanda_config.sh"]
+    volumes:
+      - ./scripts/prepare_redpanda_config.sh:/scripts/prepare_redpanda_config.sh:ro
+      - ./config/redpanda.yaml:/source/redpanda.yaml:ro
+      - ./config/redpanda.bootstrap.yaml:/source/.bootstrap.yaml:ro
+      - redpanda_config:/etc/redpanda
+    restart: "no"
+
   redpanda:
     image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
     profiles: ["full-lab"]
@@ -22,12 +35,9 @@ services:
       - --default-log-level=info
     ports:
       - "127.0.0.1:19092:19092"
-    # rpk chowns its generated config; grant only that capability, not root.
-    cap_add: ["CHOWN"]
     group_add: ["${KAFKA_CERT_GID:-1000}"]
     volumes:
-      - ./config/redpanda.yaml:/etc/redpanda/redpanda.yaml:ro
-      - ./config/redpanda.bootstrap.yaml:/etc/redpanda/.bootstrap.yaml:ro
+      - redpanda_config:/etc/redpanda
       - ./.local-secrets/kafka/ca.crt:/etc/redpanda/certs/ca.crt:ro
       - ./.local-secrets/kafka/broker.crt:/etc/redpanda/certs/broker.crt:ro
       - ./.local-secrets/kafka/broker.key:/etc/redpanda/certs/broker.key:ro
@@ -39,6 +49,9 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+    depends_on:
+      redpanda-config-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   kafka-acl-init:
@@ -206,6 +219,7 @@ services:
       - ./artifacts/zeek:/logs
 
 volumes:
+  redpanda_config:
   neo4j_data:
   ingestion_data:
   soc_data:
