@@ -51,6 +51,10 @@ The repository includes a Render Blueprint for a **free, read-only research demo
 
 Deployment and verification details are in [docs/deployment/RENDER_RESEARCH_DEMO.md](docs/deployment/RENDER_RESEARCH_DEMO.md).
 
+## Configurable detection rules
+
+A constrained Sigma YAML subset can be imported, versioned, enabled or disabled, and evaluated against normalized Windows security telemetry. Matches are context-only and do not create incidents or trigger response. See docs/detection/SIGMA_RULES.md for supported syntax and limits.
+
 ## Service observability
 
 Both APIs expose bounded-cardinality Prometheus metrics at `/metrics` for local development. See [the metrics runbook](docs/operations/SERVICE_METRICS.md); non-loopback scraping requires a separate bearer token and the hosted read-only SOC demo disables metrics by default.

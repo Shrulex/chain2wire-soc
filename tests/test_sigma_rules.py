@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from services.ingestion.main import create_app
+from services.ingestion.normalization import normalize_batch
+from services.ingestion.sigma import SigmaRuleValidationError, compile_sigma_rule, evaluate_sigma_rule
+
+
+RULE = """title: Account Tampering - Suspicious Failed Logon Reasons
+id: 9eb99343-d336-4020-a3cd-67f3819e68ee
+status: test
+description: Detect uncommon failed Windows logon reasons.
+tags:
+  - attack.initial-access
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_eid:
+    EventID:
+      - 4625
+      - 4776
+  selection_status:
+    - Status:
+        - "0xC0000072"
+        - "0xC000006F"
+        - "0xC0000070"
+    - SubStatus:
+        - "0xC0000072"
+        - "0xC000006F"
+        - "0xC0000070"
+  filter:
+    SubjectUserSid: "S-1-0-0"
+  condition: all of selection_* and not filter
+level: medium
+"""
+
+
+def _windows_event_xml(*, status: str, subject_sid: str = "S-1-5-18") -> str:
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" />
+    <EventID>4625</EventID>
+    <Level>0</Level>
+    <TimeCreated SystemTime="2026-12-11T08:00:00.000Z" />
+    <EventRecordID>918273</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>DC-01.example.test</Computer>
+  </System>
+  <EventData>
+    <Data Name="SubjectUserSid">{subject_sid}</Data>
+    <Data Name="TargetUserName">analyst</Data>
+    <Data Name="Status">{status}</Data>
+    <Data Name="LogonType">3</Data>
+    <Data Name="IpAddress">192.0.2.44</Data>
+  </EventData>
+</Event>"""
+
+
+def test_sigma_subset_matches_windows_event_and_respects_filter():
+    compiled = compile_sigma_rule(RULE)
+    parsed = normalize_batch(
+        _windows_event_xml(status="0xC0000072"),
+        file_format="xml",
+        source_name="security-export.xml",
+    )
+    assert len(parsed.events) == 1
+    match = evaluate_sigma_rule(compiled, parsed.events[0])
+    assert match is not None
+    assert match["rule_id"] == "9eb99343-d336-4020-a3cd-67f3819e68ee"
+    assert set(match["matched_selections"]) == {"selection_eid", "selection_status"}
+
+    filtered = normalize_batch(
+        _windows_event_xml(status="0xC0000072", subject_sid="S-1-0-0"),
+        file_format="xml",
+        source_name="security-export.xml",
+    )
+    assert evaluate_sigma_rule(compiled, filtered.events[0]) is None
+
+
+def test_sigma_subset_rejects_unknown_modifiers_products_and_condition_references():
+    invalid_rules = [
+        RULE.replace("EventID:", "EventID|re:"),
+        RULE.replace("product: windows", "product: linux"),
+        RULE.replace("all of selection_*", "all of missing_*"),
+    ]
+    for value in invalid_rules:
+        with pytest.raises(SigmaRuleValidationError):
+            compile_sigma_rule(value)
+
+
+def test_sigma_safe_yaml_rejects_duplicate_keys_python_tags_and_recursive_aliases():
+    duplicate = RULE.replace("status: test\n", "status: test\nstatus: stable\n")
+    python_tag = "!!python/object/apply:os.system ['echo unsafe']"
+    recursive = (
+        "title: recursive\n"
+        "id: 9eb99343-d336-4020-a3cd-67f3819e68ee\n"
+        "detection: &loop\n  selection: *loop\n  condition: selection\n"
+    )
+    for value in (duplicate, python_tag, recursive):
+        with pytest.raises(SigmaRuleValidationError):
+            compile_sigma_rule(value)
+
+
+def test_sigma_versions_rules_and_keeps_historical_matches(tmp_path):
+    app = create_app(tmp_path / "sigma.sqlite3")
+    with TestClient(app) as client:
+        imported = client.post(
+            "/api/v1/rules/import",
+            content=RULE,
+            headers={"content-type": "application/yaml"},
+        )
+        assert imported.status_code == 200, imported.text
+        metadata = imported.json()["rule"]
+        assert metadata["enabled"] is True
+        assert metadata["version"] == 1
+
+        upload_headers = {
+            "content-type": "application/octet-stream",
+            "x-source-format": "xml",
+            "x-source-name": "security-export.xml",
+        }
+        xml = _windows_event_xml(status="0xC0000072")
+        upload = client.post("/api/v1/ingest", content=xml, headers=upload_headers)
+        assert upload.status_code == 202, upload.text
+        assert upload.json()["rule_matches_created"] == 1
+
+        duplicate = client.post("/api/v1/ingest", content=xml, headers=upload_headers)
+        assert duplicate.status_code == 202, duplicate.text
+        assert duplicate.json()["duplicates"] == 1
+        assert duplicate.json()["rule_matches_created"] == 0
+
+        matches = client.get("/api/v1/rules/matches?limit=20")
+        assert matches.status_code == 200
+        assert matches.json()["count"] == 1
+        assert matches.json()["matches"][0]["match"]["title"] == metadata["title"]
+
+        updated_rule = RULE.replace(
+            "Detect uncommon failed Windows logon reasons.",
+            "Detect uncommon failed Windows logon reasons. Rule revision two.",
+        )
+        updated = client.post(
+            "/api/v1/rules/import",
+            content=updated_rule,
+            headers={"content-type": "application/yaml"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["rule"]["version"] == 2
+        assert updated.json()["matches_created"] == 1
+        assert client.get("/api/v1/rules/matches").json()["count"] == 2
+
+        disabled = client.post(
+            f"/api/v1/rules/{metadata['rule_id']}/enabled",
+            json={"enabled": False},
+        )
+        assert disabled.status_code == 200
+        assert disabled.json()["rule"]["enabled"] is False
+        assert client.get("/api/v1/rules/matches").json()["count"] == 2
+
+
+def test_sigma_rule_import_is_size_bounded_and_remote_api_is_authenticated(tmp_path):
+    app = create_app(tmp_path / "sigma-auth.sqlite3", api_token="sigma-secret")
+    with TestClient(app) as client:
+        denied = client.get("/api/v1/rules")
+        assert denied.status_code == 401
+        too_large = client.post(
+            "/api/v1/rules/import",
+            content=" " * (16 * 1024 + 1),
+            headers={"Authorization": "Bearer sigma-secret"},
+        )
+        assert too_large.status_code == 413
+        allowed = client.get(
+            "/api/v1/rules",
+            headers={"Authorization": "Bearer sigma-secret"},
+        )
+        assert allowed.status_code == 200
