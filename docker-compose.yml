@@ -3,6 +3,19 @@ name: chain2wire-soc
 # Full infrastructure is opt-in. Default Compose starts no containers.
 # Never mount the Docker daemon socket into an application or sandbox service.
 services:
+  redpanda-config-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    profiles: ["full-lab"]
+    user: "0:0"
+    network_mode: "none"
+    entrypoint: ["/bin/sh", "/scripts/prepare_redpanda_config.sh"]
+    volumes:
+      - ./scripts/prepare_redpanda_config.sh:/scripts/prepare_redpanda_config.sh:ro
+      - ./config/redpanda.yaml:/source/redpanda.yaml:ro
+      - ./config/redpanda.bootstrap.yaml:/source/.bootstrap.yaml:ro
+      - redpanda_config:/etc/redpanda
+    restart: "no"
+
   redpanda:
     image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
     profiles: ["full-lab"]
@@ -15,10 +28,6 @@ services:
       - "1"
       - --node-id
       - "0"
-      - --kafka-addr
-      - internal://0.0.0.0:9092,external://0.0.0.0:19092
-      - --advertise-kafka-addr
-      - internal://redpanda:9092,external://localhost:19092
       - --rpc-addr
       - redpanda:33145
       - --advertise-rpc-addr
@@ -26,13 +35,40 @@ services:
       - --default-log-level=info
     ports:
       - "127.0.0.1:19092:19092"
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
+    volumes:
+      - redpanda_config:/etc/redpanda
+      - ./.local-secrets/kafka/ca.crt:/etc/redpanda/certs/ca.crt:ro
+      - ./.local-secrets/kafka/broker.crt:/etc/redpanda/certs/broker.crt:ro
+      - ./.local-secrets/kafka/broker.key:/etc/redpanda/certs/broker.key:ro
+      - ./.local-secrets/kafka/chain2wire-runtime-test.crt:/etc/redpanda/certs/test.crt:ro
+      - ./.local-secrets/kafka/chain2wire-runtime-test.key:/etc/redpanda/certs/test.key:ro
     healthcheck:
       test: ["CMD", "rpk", "cluster", "health", "--api-urls", "localhost:9644"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 20s
+    depends_on:
+      redpanda-config-init:
+        condition: service_completed_successfully
     restart: unless-stopped
+
+  kafka-acl-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    profiles: ["full-lab"]
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
+    network_mode: "service:redpanda"
+    entrypoint: ["/bin/sh", "/scripts/configure_local_kafka_acls.sh"]
+    volumes:
+      - ./scripts/configure_local_kafka_acls.sh:/scripts/configure_local_kafka_acls.sh:ro
+      - ./.local-secrets/kafka/ca.crt:/etc/redpanda/certs/ca.crt:ro
+      - ./.local-secrets/kafka/chain2wire-admin.crt:/etc/redpanda/certs/admin.crt:ro
+      - ./.local-secrets/kafka/chain2wire-admin.key:/etc/redpanda/certs/admin.key:ro
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: "no"
 
   neo4j:
     image: neo4j:5.24-community
@@ -72,8 +108,13 @@ services:
       context: .
       dockerfile: services/ingestion/Dockerfile
     profiles: ["full-lab"]
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
     environment:
       KAFKA_BOOTSTRAP: redpanda:9092
+      KAFKA_SECURITY_PROTOCOL: SSL
+      KAFKA_SSL_CAFILE: /etc/chain2wire/kafka/ca.crt
+      KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/ingestion.crt
+      KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/ingestion.key
       EVENT_DB_PATH: /app/data/events.sqlite3
       EVENT_DATABASE_ENCRYPTION_KEY: "${EVENT_DATABASE_ENCRYPTION_KEY:-}"
       EVENT_DATABASE_ENCRYPTION_REQUIRED: "true"
@@ -83,9 +124,14 @@ services:
       - "127.0.0.1:8001:8001"
     volumes:
       - ingestion_data:/app/data
+      - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
+      - ./.local-secrets/kafka/chain2wire-ingestion.crt:/etc/chain2wire/kafka/ingestion.crt:ro
+      - ./.local-secrets/kafka/chain2wire-ingestion.key:/etc/chain2wire/kafka/ingestion.key:ro
     depends_on:
       redpanda:
         condition: service_healthy
+      kafka-acl-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -130,18 +176,29 @@ services:
       context: .
       dockerfile: services/ingestion/Dockerfile
     profiles: ["full-lab"]
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
     command: ["python", "-m", "services.soc.relay"]
     environment:
       KAFKA_BOOTSTRAP: redpanda:9092
+      KAFKA_SECURITY_PROTOCOL: SSL
+      KAFKA_SSL_CAFILE: /etc/chain2wire/kafka/ca.crt
+      KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/relay.crt
+      KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/relay.key
       SOC_API_URL: http://soc-api:8002
       SOC_API_TOKEN: "${SOC_API_TOKEN:-chain2wire-local-development-only}"
       SOC_API_ALLOW_INSECURE_HTTP: "true"
       SOC_RELAY_OFFSET_RESET: earliest
       SOC_RELAY_GROUP_ID: chain2wire-soc-relay-v1
       SOC_RELAY_DLQ_TOPIC: chain2wire.soc.quarantine
+    volumes:
+      - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
+      - ./.local-secrets/kafka/chain2wire-relay.crt:/etc/chain2wire/kafka/relay.crt:ro
+      - ./.local-secrets/kafka/chain2wire-relay.key:/etc/chain2wire/kafka/relay.key:ro
     depends_on:
       redpanda:
         condition: service_healthy
+      kafka-acl-init:
+        condition: service_completed_successfully
       soc-api:
         condition: service_healthy
     restart: unless-stopped
@@ -162,6 +219,7 @@ services:
       - ./artifacts/zeek:/logs
 
 volumes:
+  redpanda_config:
   neo4j_data:
   ingestion_data:
   soc_data:

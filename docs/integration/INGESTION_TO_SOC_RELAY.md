@@ -71,10 +71,12 @@ The new services use the existing Python service image build, whose install extr
 For an environment with Docker Compose already installed, the focused launch and runtime check are:
 
 ```bash
-python -m pip install -e ".[dev,service]"
+export KAFKA_CERT_GID="$(id -g)"
+python -m pip install -e ".[dev,service,encrypted-storage]"
+bash scripts/generate_local_kafka_pki.sh
 docker compose --profile full-lab up --build --detach --wait --wait-timeout 360 redpanda ingestion-api soc-api soc-relay
-python -m eval.verify_relay_runtime
-docker compose --profile full-lab logs --no-color --tail 160 redpanda soc-api ingestion-api soc-relay
+KAFKA_SECURITY_PROTOCOL=SSL KAFKA_SSL_CAFILE=.local-secrets/kafka/ca.crt KAFKA_SSL_CERTFILE=.local-secrets/kafka/chain2wire-runtime-test.crt KAFKA_SSL_KEYFILE=.local-secrets/kafka/chain2wire-runtime-test.key python -m eval.verify_relay_runtime
+docker compose --profile full-lab logs --no-color --tail 160 redpanda kafka-acl-init soc-api ingestion-api soc-relay
 docker compose --profile full-lab down --volumes --remove-orphans
 ```
 
@@ -101,6 +103,10 @@ curl -sS -X POST http://127.0.0.1:8001/api/v1/events \
 After publication and relay delivery, the record can be retrieved from the SOC API's record-backed views. A PR-only record is not sufficient to create a SOC incident: the correlator requires at least one code or encrypted-flow alert. No detector score or security verdict is inferred from a PR event.
 
 ## Security boundaries
+
+The full-lab broker uses a short-lived, self-signed local mTLS PKI and separate ingestion, relay, admin and runtime-test certificates. Export KAFKA_CERT_GID=$(id -g) and run the PKI generator before Compose startup. Private keys are 0640 and readable only by their owner and the host's primary group; Compose adds that group to the relevant non-root services. The CA private key stays on the host and is never mounted into containers; .local-secrets is git-ignored. The Redpanda Kafka listeners require client certificates and the ACL initializer creates least-privilege topic/group permissions. Remote plaintext Kafka connections are rejected by the shared client helper. See [the Redpanda mTLS and ACL runbook](../security/REDPANDA_MTLS_AND_ACLS.md) for identity scopes, renewal and reproducible setup.
+
+The Admin API is intentionally bound to loopback inside the Redpanda network namespace, with protected_mode enabled. It is not separately authenticated in this disposable local lab: any process able to execute inside the broker or the ACL initializer's shared namespace remains trusted. Do not publish port 9644 or share the namespace with untrusted services. This is not a production Admin API security configuration.
 
 - Keep the SOC API private to the Compose network and loopback host binding. Do not expose this writable SOC API to the public internet.
 - Configure SOC_API_TOKEN independently from INGEST_API_TOKEN. When the relay sends that credential over HTTP, SOC_API_ALLOW_INSECURE_HTTP must be deliberately enabled only for the isolated local Compose network. Remote deployments must use HTTPS.

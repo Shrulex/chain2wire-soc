@@ -1,0 +1,34 @@
+redpanda:
+  data_directory: /var/lib/redpanda/data
+  kafka_api:
+    - address: 0.0.0.0
+      port: 9092
+      name: internal-mtls
+      authentication_method: mtls_identity
+    - address: 0.0.0.0
+      port: 19092
+      name: external-mtls
+      authentication_method: mtls_identity
+  advertised_kafka_api:
+    - address: redpanda
+      port: 9092
+      name: internal-mtls
+    - address: localhost
+      port: 19092
+      name: external-mtls
+  kafka_api_tls:
+    - name: internal-mtls
+      key_file: /etc/redpanda/certs/broker.key
+      cert_file: /etc/redpanda/certs/broker.crt
+      truststore_file: /etc/redpanda/certs/ca.crt
+      enabled: true
+      require_client_auth: true
+    - name: external-mtls
+      key_file: /etc/redpanda/certs/broker.key
+      cert_file: /etc/redpanda/certs/broker.crt
+      truststore_file: /etc/redpanda/certs/ca.crt
+      enabled: true
+      require_client_auth: true
+  admin:
+    - address: 127.0.0.1
+      port: 9644

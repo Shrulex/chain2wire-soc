@@ -25,6 +25,13 @@ on:
       - shared/schemas.py
       - pyproject.toml
       - tests/test_sqlcipher_storage.py
+      - scripts/generate_local_kafka_pki.sh
+      - scripts/configure_local_kafka_acls.sh
+      - config/redpanda.yaml
+      - config/redpanda.bootstrap.yaml
+      - scripts/prepare_redpanda_config.sh
+      - shared/kafka_security.py
+      - tests/test_kafka_security.py
 
 permissions:
   contents: read
@@ -36,6 +43,10 @@ jobs:
     env:
       EVENT_DATABASE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
       SOC_DATABASE_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+      KAFKA_SECURITY_PROTOCOL: SSL
+      KAFKA_SSL_CAFILE: .local-secrets/kafka/ca.crt
+      KAFKA_SSL_CERTFILE: .local-secrets/kafka/chain2wire-runtime-test.crt
+      KAFKA_SSL_KEYFILE: .local-secrets/kafka/chain2wire-runtime-test.key
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,6 +70,10 @@ jobs:
             fi
             sleep "$((attempt * 10))"
           done
+      - name: Generate ephemeral local Redpanda mTLS identities
+        run: |
+          bash scripts/generate_local_kafka_pki.sh .local-secrets/kafka
+          echo "KAFKA_CERT_GID=$(id -g)" >> "$GITHUB_ENV"
       - name: Start the local Redpanda and SOC relay topology
         run: >-
           docker compose --profile full-lab up
@@ -68,7 +83,7 @@ jobs:
         run: python -m eval.verify_relay_runtime
       - name: Capture relay logs
         if: always()
-        run: docker compose --profile full-lab logs --no-color --tail 160 redpanda soc-api ingestion-api soc-relay
+        run: docker compose --profile full-lab logs --no-color --tail 160 redpanda kafka-acl-init soc-api ingestion-api soc-relay
       - name: Stop local containers and remove test volumes
         if: always()
         run: docker compose --profile full-lab down --volumes --remove-orphans
