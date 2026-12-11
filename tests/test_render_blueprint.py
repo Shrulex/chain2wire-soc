@@ -59,3 +59,10 @@ def test_render_blueprint_does_not_configure_secrets_or_dataset_acquisition():
     assert "generateValue" not in text
     assert "DATABASE_URL" not in text
     assert "ANTHROPIC_API_KEY" not in text
+
+
+def test_full_stack_ci_smoke_uses_the_same_empty_non_seeded_api_mode():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert 'SOC_READ_ONLY: "true"' in workflow
+    assert 'SOC_DEMO_MODE: "false"' in workflow
+    assert "d['demo_mode'] is False and d['seed_summary'] is None" in workflow
