@@ -28,8 +28,10 @@ jobs:
         run: python -m pip install -e ".[dev,graph,drift,service]"
       - name: Install pip-audit
         run: python -m pip install pip-audit
+      - name: Upgrade vulnerable build and test tooling
+        run: python -m pip install --upgrade "setuptools>=84.1.0,<85" "pytest>=9.0.3,<10"
       - name: Audit installed Python dependencies
-        run: pip-audit --local --progress-spinner off
+        run: pip-audit --local --skip-editable --progress-spinner off
 
   dashboard-dependencies:
     name: Dashboard dependency audit
