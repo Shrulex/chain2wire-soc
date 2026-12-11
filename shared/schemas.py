@@ -224,7 +224,7 @@ class SecurityTelemetryEvent(EventEnvelope):
         "json", "jsonl", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
         "cef", "syslog-rfc5424"
     ]
-    raw_event_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    canonical_record_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     timestamp_quality: Literal["source", "assumed_utc", "ingest_time"] = "source"
     category: str = Field(default="unknown", min_length=1, max_length=64)
     action: str | None = Field(default=None, max_length=256)
