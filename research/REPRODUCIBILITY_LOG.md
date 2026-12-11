@@ -183,3 +183,14 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Artifact:** ID `16439184694`, 592-byte ZIP, SHA-256 `88b142562173e12c977ff1ca878d4a5ce818f5e37c4fbc8235752f40e4d77506`; report JSON 2,018 bytes, SHA-256 `9f46670ab8568e34d2e631dd54355fbe852f68d77c504795472486c239d80135`.
 - **Scope/limits:** the relation field labels existing explicit links but does not authenticate producer identities or establish trust/disposition. Live smoke uses synthetic data and is not a real-world detection result. The separate trust-aware classifier remains an unmerged prototype.
 - **Evidence classification:** R + L over fixed S demo records. No D (external dataset) or H (human-adjudicated analyst evidence).
+
+
+## 2026-12-11 — Kafka-to-SOC relay merged; post-merge verification pending
+
+- **PR:** [#48 — typed Kafka-to-SOC relay](https://github.com/Shrulex/chain2wire-soc/pull/48), squash-merged to main as `b3f4b76c0c818b3bffb3f6502baa2555c19225dd`.
+- **PR validation:** [GitHub Actions run #201](https://github.com/Shrulex/chain2wire-soc/actions/runs/48730327213) passed **295 tests, 11 optional skips, zero failures**. The eight synthetic M8 scenarios passed; the production dashboard build and full-stack read-only CI smoke also passed.
+- **Change:** schema-validating Kafka relay from `pr.events`, `build.events`, `zeek.flows` and `wire.drift` into the SOC evidence API. It commits offsets only after durable API handling or successful metadata-only quarantine, and does not create incidents or triage raw source records.
+- **Compatibility fix:** `OffsetAndMetadata` construction now handles Kafka client versions with and without the required `leader_epoch` positional field.
+- **Boundary:** live Redpanda runtime validation remains pending; contract tests and Compose configuration tests do not prove a broker/relay deployment has run. The relay is opt-in and local/CI only; it is not deployed to Render.
+- **Post-merge status at record time:** main CI run [#202](https://github.com/Shrulex/chain2wire-soc/actions/runs/48730504392) was still in progress. Render service configs were reconfirmed as `plan: free`; the latest inspected live deploy still referenced the preceding main commit. Do not claim the merged commit is live until deployment metadata and an external smoke test confirm it.
+- **Cost/scope:** no Render resources, service plans, billing settings, payment methods, external datasets or paid services were changed.
