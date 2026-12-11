@@ -216,3 +216,37 @@ def test_out_of_range_syslog_priority_is_a_row_error():
     )
     assert len(result.events) == 1
     assert len(result.errors) == 1
+
+
+
+def test_ocsf_json_maps_common_security_event_fields():
+    record = {
+        "class_uid": 3002,
+        "class_name": "Authentication",
+        "category_uid": 3,
+        "category_name": "Identity & Access Management",
+        "activity_id": 2,
+        "activity_name": "Logon",
+        "time": "2026-12-11T08:00:00Z",
+        "severity_id": 4,
+        "status": "Failure",
+        "actor": {"user": {"name": "alice"}},
+        "device": {"hostname": "ad-server-01"},
+        "src_endpoint": {"ip": "192.0.2.10", "port": 54512},
+        "dst_endpoint": {"ip": "192.0.2.20", "port": 636},
+        "connection_info": {"protocol_name": "tcp"},
+        "message": "Authentication failed",
+        "metadata": {"version": "1.4.0", "product": {"name": "Example IAM"}},
+    }
+    parsed = normalize_batch(json.dumps(record), file_format="auto", source_name="ocsf-authentication.json")
+    assert parsed.detected_format == "ocsf-json"
+    event = parsed.events[0]
+    assert event.source_format == "ocsf-json"
+    assert event.category == "identity & access management"
+    assert event.user_name == "alice"
+    assert event.host_name == "ad-server-01"
+    assert str(event.src_ip) == "192.0.2.10"
+    assert str(event.dst_ip) == "192.0.2.20"
+    assert event.dst_port == 636
+    assert event.protocol == "tcp"
+    assert event.severity == 4
