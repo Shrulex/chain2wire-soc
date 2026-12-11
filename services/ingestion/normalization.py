@@ -236,10 +236,12 @@ def _syslog_record(line: str) -> dict[str, Any]:
     }
 
 
-def _zeek_tsv(text: str) -> list[dict[str, Any]]:
+def _zeek_tsv(text: str) -> tuple[list[dict[str, Any]], list[ParseError]]:
     fields: list[str] | None = None
     separator = "\t"
     rows: list[dict[str, Any]] = []
+    errors: list[ParseError] = []
+    record_number = 0
     for line_number, line in enumerate(text.splitlines(), 1):
         if not line:
             continue
@@ -256,19 +258,26 @@ def _zeek_tsv(text: str) -> list[dict[str, Any]]:
             continue
         if line.startswith("#") or fields is None:
             continue
-        values = next(csv.reader([line], delimiter=separator, escapechar="\\"))
-        if len(values) != len(fields):
-            raise ValueError(f"Zeek row has {len(values)} values but {len(fields)} fields")
-        rows.append(dict(zip(fields, values)))
+        record_number += 1
+        if len(line.encode("utf-8")) > MAX_RECORD_BYTES:
+            errors.append(ParseError(record_number, "record exceeds the 256 KiB limit"))
+            continue
+        try:
+            values = next(csv.reader([line], delimiter=separator, escapechar="\\"))
+            if len(values) != len(fields):
+                raise ValueError(f"expected {len(fields)} fields but found {len(values)}")
+            rows.append(dict(zip(fields, values)))
+        except (csv.Error, ValueError):
+            errors.append(ParseError(record_number, "malformed Zeek TSV row; field count or escaping is invalid"))
     if fields is None:
         raise TelemetryInputError("Zeek TSV is missing its #fields header")
-    return rows
-
+    return rows, errors
 
 def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str, Any]], list[ParseError]]:
     records: list[dict[str, Any]] = []
     errors: list[ParseError] = []
     detected = file_format
+    csv_delimiter = "\\t" if file_format == "tsv" else ","
 
     if file_format == "auto":
         first = next((line.lstrip() for line in text.splitlines() if line.strip()), "")
@@ -301,7 +310,8 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                 detected = "jsonl"
 
     if detected == "zeek-tsv":
-        return detected, _zeek_tsv(text), errors
+        zeek_rows, zeek_errors = _zeek_tsv(text)
+        return detected, zeek_rows, zeek_errors
     if detected in {"json", "jsonl", "zeek-jsonl"}:
         if detected == "json":
             try:
@@ -352,7 +362,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
 
 def _normalize_record(
     raw: dict[str, Any], *, raw_bytes: bytes, source_name: str,
-    source_format: str, scenario_id: str, mapping: dict[str, str],
+    source_format: str, scenario_id: str, mapping: dict[str, str], record_ordinal: int,
 ) -> SecurityTelemetryEvent:
     timestamp, timestamp_quality = _timestamp(_pick(raw, "timestamp", mapping))
     category = str(_pick(raw, "category", mapping) or "unknown").strip().lower()[:64] or "unknown"
@@ -377,7 +387,7 @@ def _normalize_record(
         attributes["destination_ip_unparsed"] = _safe_value(dst_value)
 
     digest = hashlib.sha256(raw_bytes).hexdigest()
-    identity = hashlib.sha256((source_name + "\0" + digest).encode("utf-8")).hexdigest()[:32]
+    identity = hashlib.sha256((source_name + "\0" + digest + "\0" + str(record_ordinal)).encode("utf-8")).hexdigest()[:32]
     host, user = _pick(raw, "host_name", mapping), _pick(raw, "user_name", mapping)
     process, protocol = _pick(raw, "process_name", mapping), _pick(raw, "protocol", mapping)
     executable, command = _pick(raw, "executable", mapping), _pick(raw, "command_line", mapping)
@@ -441,7 +451,8 @@ def normalize_batch(
     if len(rows) > MAX_RECORDS:
         raise TelemetryInputError(f"upload contains more than {MAX_RECORDS} records")
     safe_source_name = re.sub(r"[\\r\\n\\t]", "_", source_name).strip()[:256] or "uploaded-telemetry"
-    batch_id = scenario_id or "ingest-" + hashlib.sha256((safe_source_name + "|" + detected).encode("utf-8")).hexdigest()[:20]
+    batch_fingerprint = hashlib.sha256(raw_content).hexdigest()
+    batch_id = scenario_id or "ingest-" + hashlib.sha256((safe_source_name + "|" + detected + "|" + batch_fingerprint).encode("utf-8")).hexdigest()[:20]
     result = ParseResult(detected_format=detected, errors=errors, records_seen=len(rows) + len(errors))
     for index, row in enumerate(rows, 1):
         try:
@@ -451,6 +462,7 @@ def normalize_batch(
             result.events.append(_normalize_record(
                 row, raw_bytes=encoded, source_name=safe_source_name,
                 source_format=detected, scenario_id=batch_id, mapping=mapping,
+                record_ordinal=index,
             ))
         except (ValueError, TypeError, OverflowError) as exc:
             result.errors.append(ParseError(index, str(exc)[:240]))
