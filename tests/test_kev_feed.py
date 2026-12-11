@@ -85,7 +85,7 @@ def test_rejects_duplicate_cve_ids_and_duplicate_json_object_keys():
     ("entry_update", "message"),
     [
         ({"cveID": "not-a-cve"}, "valid CVE"),
-        ({"dateAdded": "2026-99-99"}, "YYYY-MM-DD"),
+        ({"dateAdded": "2026-99-99"}, "ISO-8601 calendar date"),
         ({"dueDate": "next week"}, "YYYY-MM-DD"),
         ({"knownRansomwareCampaignUse": "Maybe"}, "Known.*Unknown"),
         ({"forensicTriage": "Sometimes"}, "Yes.*No"),
