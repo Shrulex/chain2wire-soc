@@ -232,3 +232,57 @@ def test_soc_base_url_rejects_credentials_query_and_non_http_schemes():
         post_record_to_soc(payload, base_url="https://user:pass@example.invalid")
     with pytest.raises(ValueError, match="base URL"):
         post_record_to_soc(payload, base_url="https://example.invalid?token=x")
+
+
+def test_post_record_to_soc_sends_only_typed_record_input(monkeypatch):
+    import services.soc.relay as relay_module
+
+    payload = {"record_type": "pull_request", "payload": _valid_events()[0][1]}
+    observed = {}
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+    def fake_urlopen(request, timeout):
+        observed["url"] = request.full_url
+        observed["method"] = request.get_method()
+        observed["body"] = json.loads(request.data)
+        observed["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(relay_module, "urlopen", fake_urlopen)
+    post_record_to_soc(payload, base_url="http://soc-api:8002", timeout_seconds=2.5)
+
+    assert observed["url"] == "http://soc-api:8002/api/v1/records"
+    assert observed["method"] == "POST"
+    assert observed["body"] == payload
+    assert observed["timeout"] == 2.5
+
+
+def test_post_record_to_soc_classifies_permanent_and_retryable_http_errors(monkeypatch):
+    from urllib.error import HTTPError
+
+    import services.soc.relay as relay_module
+
+    payload = {"record_type": "pull_request", "payload": _valid_events()[0][1]}
+
+    def permanent_error(request, timeout):
+        raise HTTPError(request.full_url, 422, "invalid record", {}, None)
+
+    monkeypatch.setattr(relay_module, "urlopen", permanent_error)
+    with pytest.raises(NonRetryableDeliveryError) as permanent:
+        post_record_to_soc(payload, base_url="http://soc-api:8002")
+    assert permanent.value.status_code == 422
+
+    def retryable_error(request, timeout):
+        raise HTTPError(request.full_url, 503, "service unavailable", {}, None)
+
+    monkeypatch.setattr(relay_module, "urlopen", retryable_error)
+    with pytest.raises(RetryableDeliveryError, match="HTTP 503"):
+        post_record_to_soc(payload, base_url="http://soc-api:8002")
