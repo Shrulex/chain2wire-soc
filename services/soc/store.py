@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from pathlib import Path
 from threading import RLock
@@ -53,6 +54,8 @@ class SQLiteSocStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_records_scenario
                     ON records(scenario_id, record_type);
+                CREATE INDEX IF NOT EXISTS idx_records_type_id
+                    ON records(record_type, record_id);
                 CREATE TABLE IF NOT EXISTS incidents (
                     incident_id TEXT PRIMARY KEY,
                     scenario_id TEXT NOT NULL,
