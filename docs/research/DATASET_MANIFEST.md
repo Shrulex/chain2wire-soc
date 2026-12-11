@@ -112,3 +112,12 @@ No candidate below is admitted for training. This review inspected public reposi
 - Labels: none. It is not labelled benign/malicious for Chain2Wire and cannot support detection metrics.
 - Rights: underlying trace redistribution rights have not been separately established. Keep the exact upstream attribution and do not redistribute the original PCAP or expand this sample into a dataset.
 - Status: parser contract verification only; not admitted for model training, calibration, benchmark reporting or research performance claims.
+
+
+## OCSF parser contract sample (not a detection dataset)
+
+- Purpose: verify normalization of an OCSF Base Event envelope; not training or evaluation.
+- Specification: current OCSF base_event.json requires base classification fields (class_uid, category_uid, activity_id), severity_id, time and metadata. The schema defines time as UTC epoch milliseconds. See https://github.com/ocsf/ocsf-schema/blob/main/events/base_event.json and https://github.com/ocsf/ocsf-docs/blob/main/overview/understanding-ocsf.md.
+- Test: tests/test_real_telemetry_ingestion.py::test_ocsf_json_maps_common_security_event_fields exercises OCSF Authentication fields and nested actor/device/endpoints; test_explicit_ocsf_rejects_missing_required_base_attributes_per_row checks per-record rejection.
+- Privacy: OCSF raw_data is explicitly excluded from attributes, including when nested under metadata; only normalized metadata and a source-record hash are retained.
+- Labels: no benign/malicious labels are supplied by this mapping test; it is not a benchmark dataset.
