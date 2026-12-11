@@ -63,10 +63,7 @@ def kafka_client_security_options(
     protocol = str(env.get("KAFKA_SECURITY_PROTOCOL", "PLAINTEXT")).strip().upper()
 
     if protocol == "PLAINTEXT":
-        allow_remote = str(env.get("KAFKA_ALLOW_INSECURE_REMOTE", "")).strip().lower() in {
-            "1", "true", "yes", "on"
-        }
-        if not all(_is_loopback(host) for host in hosts) and not allow_remote:
+        if not all(_is_loopback(host) for host in hosts):
             raise KafkaSecurityConfigurationError(
                 "refusing plaintext Kafka to a non-loopback broker; configure "
                 "KAFKA_SECURITY_PROTOCOL=SSL and CA/client certificate/key paths"
