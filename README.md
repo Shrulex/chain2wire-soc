@@ -78,7 +78,7 @@ Run the local ingestion API on loopback only:
 uvicorn services.ingestion.main:app --host 127.0.0.1 --port 8001
 ```
 
-The API exposes `/healthz`, `/api/v1/events`, `/api/v1/ingest/formats`, `/api/v1/ingest`, `/api/v1/events/{event_id}`, and outbox status/flush endpoints. Multi-format import accepts bounded UTF-8 request bodies with X-Source-Format, X-Source-Name and optional JSON X-Field-Mapping headers. Non-loopback writes require a separate INGEST_API_TOKEN; GitHub webhook HMAC uses INGEST_WEBHOOK_SECRET. GitHub webhook intake at `/webhooks/github` is disabled until an `INGEST_WEBHOOK_SECRET` is configured; it verifies GitHub's HMAC-SHA256 signature and does not store the raw webhook body.
+The API exposes `/healthz`, `/api/v1/events`, `/api/v1/ingest/formats`, `/api/v1/ingest`, `/api/v1/events/{event_id}`, and outbox status/flush endpoints. Multi-format import accepts bounded UTF-8 request bodies with X-Source-Format, X-Source-Name and optional JSON X-Field-Mapping headers. Non-loopback writes require a separate INGEST_API_TOKEN; GitHub webhook HMAC uses INGEST_WEBHOOK_SECRET. Local Compose injects a development-only token because container requests arrive from the Docker bridge; it must never be reused as a remote/production credential. GitHub webhook intake at `/webhooks/github` is disabled until an `INGEST_WEBHOOK_SECRET` is configured; it verifies GitHub's HMAC-SHA256 signature and does not store the raw webhook body.
 
 ## M1 lab options
 
