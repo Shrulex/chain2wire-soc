@@ -4,7 +4,7 @@ name: chain2wire-soc
 # Never mount the Docker daemon socket into an application or sandbox service.
 services:
   redpanda:
-    image: docker.redpanda.com/redpandadata/redpanda:v24.2.4
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
     profiles: ["full-lab"]
     command:
       - redpanda
