@@ -104,6 +104,8 @@ def build_evidence_graph(
             if (kind, value) in seen:
                 continue
             seen.add((kind, value))
+            if len(edges) >= MAX_GRAPH_EDGES:
+                raise ValueError(f"graph input creates more than {MAX_GRAPH_EDGES} reference edges")
             reference_id = _reference_node_id(kind, value)
             if reference_id not in nodes:
                 nodes[reference_id] = {
