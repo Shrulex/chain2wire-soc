@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
             encrypt_event_database(args.source, args.destination, key), sort_keys=True
         ))
         return 0
-    except (DatabaseSecurityError, ValueError, FileExistsError, FileNotFoundError, OSError) as exc:
+    except (DatabaseSecurityError, sqlite3.Error, ValueError, FileExistsError, FileNotFoundError, OSError) as exc:
         print(json.dumps({
             "status": "error", "error_type": type(exc).__name__, "detail": str(exc)
         }), file=sys.stderr)
