@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Sidebar from "@/components/Sidebar";
 import { dateTime } from "@/lib/format";
 
@@ -34,27 +34,66 @@ type SecurityTelemetryRecord = {
     message?: string | null;
     timestamp_quality?: string | null;
     canonical_record_sha256?: string | null;
-    attributes?: Record<string, unknown>;
   };
 };
 
+type SearchResponse = {
+  items: SecurityTelemetryRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+};
+
 type LoadState = "loading" | "ready" | "error";
+const PAGE_SIZE = 100;
+
+function localDateStart(value: string): string {
+  return new Date(value + "T00:00:00").toISOString();
+}
+function localDateEnd(value: string): string {
+  return new Date(value + "T23:59:59").toISOString();
+}
 
 export default function TelemetryPage() {
   const [records, setRecords] = useState<SecurityTelemetryRecord[]>([]);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
+  const [category, setCategory] = useState("");
+  const [outcome, setOutcome] = useState("all");
+  const [severityMin, setSeverityMin] = useState("");
+  const [severityMax, setSeverityMax] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
-  async function loadRecords() {
+  async function loadRecords(nextOffset = 0) {
     setState("loading");
     setError("");
     try {
-      const response = await fetch("/api/telemetry/events?limit=200", { cache: "no-store" });
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String(nextOffset)
+      });
+      if (query.trim()) params.set("q", query.trim());
+      if (category.trim()) params.set("category", category.trim());
+      if (outcome !== "all") params.set("outcome", outcome);
+      if (severityMin !== "") params.set("severity_min", severityMin);
+      if (severityMax !== "") params.set("severity_max", severityMax);
+      if (startDate) params.set("start_time", localDateStart(startDate));
+      if (endDate) params.set("end_time", localDateEnd(endDate));
+
+      const response = await fetch("/api/telemetry/events?" + params.toString(), { cache: "no-store" });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.detail || "Could not load normalized telemetry.");
-      setRecords(Array.isArray(payload) ? payload : []);
+      if (!response.ok) throw new Error(payload.detail || "Could not search normalized telemetry.");
+      const result = payload as SearchResponse;
+      setRecords(Array.isArray(result.items) ? result.items : []);
+      setTotal(Number.isFinite(result.total) ? result.total : 0);
+      setOffset(result.offset || 0);
+      setHasMore(Boolean(result.has_more));
       setState("ready");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unexpected SOC API error.");
@@ -63,23 +102,18 @@ export default function TelemetryPage() {
   }
 
   useEffect(() => {
-    void loadRecords();
+    void loadRecords(0);
+    // Load the first page once; filters are applied only when the analyst submits the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const categories = Array.from(new Set(records.map((record) => record.details.category || "unknown"))).sort();
-  const needle = query.trim().toLowerCase();
-  const visible = records.filter((record) => {
-    const d = record.details;
-    const categoryMatches = category === "all" || (d.category || "unknown") === category;
-    const queryMatches = !needle || [
-      record.record_id, record.scenario_id, d.source_name, d.category, d.action,
-      d.host_name, d.user_name, d.process_name, d.source_ip, d.destination_ip,
-      d.message, d.canonical_record_sha256,
-      record.provenance?.pr_id, record.provenance?.commit_sha,
-      record.provenance?.build_id, record.provenance?.container_id
-    ].some((value) => String(value || "").toLowerCase().includes(needle));
-    return categoryMatches && queryMatches;
-  });
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void loadRecords(0);
+  }
+
+  const currentStart = total === 0 ? 0 : offset + 1;
+  const currentEnd = Math.min(offset + records.length, total);
 
   return (
     <main className="app-shell">
@@ -87,45 +121,55 @@ export default function TelemetryPage() {
       <section className="main-panel">
         <header className="topbar">
           <div className="breadcrumb"><Link href="/">WORKSPACE</Link> <span>/</span> TELEMETRY RECORDS</div>
-          <div className="topbar-right"><span className={state === "ready" ? "live-indicator" : state === "error" ? "error-indicator" : "waiting-indicator"} /> {state === "ready" ? "TELEMETRY FEED READY" : state === "error" ? "API UNAVAILABLE" : "LOADING TELEMETRY"}</div>
+          <div className="topbar-right"><span className={state === "ready" ? "live-indicator" : state === "error" ? "error-indicator" : "waiting-indicator"} /> {state === "ready" ? "TELEMETRY FEED READY" : state === "error" ? "API UNAVAILABLE" : "SEARCHING TELEMETRY"}</div>
         </header>
         <div className="page-content">
           <div className="page-heading">
-            <div><div className="eyebrow">NORMALIZED SECURITY EVENTS</div><h1>Telemetry records</h1><p>Search imported security context independently of incident decisions.</p></div>
+            <div><div className="eyebrow">NORMALIZED SECURITY EVENTS</div><h1>Telemetry records</h1><p>Search all imported SOC telemetry, with filtering and pagination performed by the evidence store.</p></div>
             <Link className="primary-button" href="/ingest">IMPORT TELEMETRY</Link>
           </div>
           <section className="analysis-notice">
             <strong>Raw telemetry is context, not an incident verdict.</strong>
-            <span>Only explicitly linked security alerts and deterministic verification evidence can enter the incident decision path. Missing source timestamps and timezone-naive timestamps are visibly marked so they are not mistaken for precise event time.</span>
+            <span>Only explicitly linked security alerts and deterministic verification evidence can enter the incident decision path. Missing source timestamps and timezone-naive timestamps are marked so they are not mistaken for precise event time.</span>
           </section>
 
           <section className="panel incident-panel">
             <div className="panel-header">
-              <div><div className="eyebrow">SEARCH & FILTER</div><h2>Imported events <span className="count-chip">{visible.length}</span></h2></div>
-              <div className="table-actions">
-                <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search source, host, user, IP…" aria-label="Search telemetry records" />
-                <select className="filter-select" value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter by event category">
-                  <option value="all">All categories</option>
-                  {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-                <button className="secondary-button" onClick={() => void loadRecords()} disabled={state === "loading"}>REFRESH</button>
-              </div>
+              <div><div className="eyebrow">SERVER-SIDE SEARCH & FILTER</div><h2>Imported events <span className="count-chip">{total.toLocaleString()}</span></h2></div>
+              <span className="field-help">100 records per page</span>
             </div>
-            {state === "loading" && <div className="empty-state"><span className="spinner" />Loading imported telemetry…</div>}
-            {state === "error" && <div className="empty-state error-state"><strong>Could not load telemetry records</strong><span>{error}</span><button className="secondary-button" onClick={() => void loadRecords()}>Retry</button></div>}
-            {state === "ready" && visible.length === 0 && (
+            <form className="ingest-form" onSubmit={applyFilters}>
+              <label className="field-label" htmlFor="telemetry-query">Search source, host, user, process, IP, message or provenance ID</label>
+              <input id="telemetry-query" className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="hostname, username, IP, commit SHA…" maxLength={128} />
+              <div className="table-actions">
+                <label className="field-help">Category<input className="filter-input" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="e.g. authentication" maxLength={64} /></label>
+                <label className="field-help">Outcome<select className="filter-select" value={outcome} onChange={(event) => setOutcome(event.target.value)}><option value="all">All outcomes</option><option value="success">Success</option><option value="failure">Failure</option><option value="unknown">Unknown</option></select></label>
+                <label className="field-help">Severity min<input className="filter-input" type="number" min="0" max="10" value={severityMin} onChange={(event) => setSeverityMin(event.target.value)} /></label>
+                <label className="field-help">Severity max<input className="filter-input" type="number" min="0" max="10" value={severityMax} onChange={(event) => setSeverityMax(event.target.value)} /></label>
+                <label className="field-help">From (local date)<input className="filter-input" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
+                <label className="field-help">To (local date)<input className="filter-input" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+                <button className="primary-button" type="submit" disabled={state === "loading"}>SEARCH</button>
+                <button className="secondary-button" type="button" disabled={state === "loading"} onClick={() => {
+                  setQuery(""); setCategory(""); setOutcome("all"); setSeverityMin(""); setSeverityMax(""); setStartDate(""); setEndDate("");
+                  window.setTimeout(() => void loadRecords(0), 0);
+                }}>CLEAR</button>
+              </div>
+            </form>
+            {state === "loading" && <div className="empty-state"><span className="spinner" />Searching normalized telemetry…</div>}
+            {state === "error" && <div className="empty-state error-state"><strong>Could not load telemetry records</strong><span>{error}</span><button className="secondary-button" onClick={() => void loadRecords(offset)}>Retry</button></div>}
+            {state === "ready" && records.length === 0 && (
               <div className="empty-state">
                 <strong>No matching telemetry records</strong>
-                <span>Import a supported local file to populate this view. The hosted Render workspace is deliberately empty and does not accept uploads.</span>
+                <span>Try a wider time window or fewer filters. Import a supported local file to populate this view; the hosted Render workspace remains read-only.</span>
                 <Link href="/ingest" className="incident-id">Open telemetry import</Link>
               </div>
             )}
-            {state === "ready" && visible.length > 0 && (
+            {state === "ready" && records.length > 0 && (
               <div className="incident-table-wrap">
                 <table className="incident-table">
                   <thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>CATEGORY / ACTION</th><th>HOST / USER</th><th>NETWORK</th><th>PROVENANCE</th><th>SEVERITY</th><th>OUTCOME</th></tr></thead>
                   <tbody>
-                    {visible.map((record) => {
+                    {records.map((record) => {
                       const d = record.details;
                       return (
                         <tr key={record.record_id}>
@@ -149,7 +193,14 @@ export default function TelemetryPage() {
                 </table>
               </div>
             )}
-            <div className="panel-foot"><span>SHOWING {visible.length} OF {records.length} NORMALIZED EVENTS</span><span>CONTEXT ONLY · NO PAYLOAD STORAGE</span></div>
+            <div className="panel-foot">
+              <span>SHOWING {currentStart}–{currentEnd} OF {total.toLocaleString()} EVENTS</span>
+              <div className="table-actions">
+                <button className="secondary-button" disabled={state === "loading" || offset === 0} onClick={() => void loadRecords(Math.max(0, offset - PAGE_SIZE))}>PREVIOUS</button>
+                <button className="secondary-button" disabled={state === "loading" || !hasMore} onClick={() => void loadRecords(offset + PAGE_SIZE)}>NEXT</button>
+              </div>
+              <span>CONTEXT ONLY · NO PAYLOAD STORAGE</span>
+            </div>
           </section>
           <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>REAL USER IMPORTS ONLY · SYNTHETIC FIXTURES EXCLUDED</span></footer>
         </div>
