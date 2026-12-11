@@ -40,20 +40,30 @@ def _attach_local_malicious_package_context(
     store: SQLiteSocStore,
 ) -> dict[str, Any]:
     """Attach local, version-aware package intelligence without external disclosure."""
-    catalog = store.malicious_package_feed_status()
-    matches = 0
+    datadog_catalog = store.malicious_package_feed_status()
+    openssf_catalog = store.openssf_malicious_package_feed_status()
+    datadog_matches = 0
+    openssf_matches = 0
     for item in report.get("packages", []):
         package = item.get("package", {})
-        result = store.lookup_malicious_package(
-            ecosystem=str(package.get("ecosystem", "")),
-            name=str(package.get("name", "")),
-            version=str(package.get("version", "")),
-        )
-        item["malicious_package_intel"] = result
-        matches += int(bool(result.get("matched")))
-    report["malicious_package_catalog"] = catalog
-    report["malicious_package_catalog_checked"] = bool(catalog.get("imported"))
-    report["malicious_package_match_count"] = matches
+        identity = {
+            "ecosystem": str(package.get("ecosystem", "")),
+            "name": str(package.get("name", "")),
+            "version": str(package.get("version", "")),
+        }
+        datadog_result = store.lookup_malicious_package(**identity)
+        openssf_result = store.lookup_openssf_malicious_package(**identity)
+        item["malicious_package_intel"] = datadog_result
+        item["openssf_malicious_package_intel"] = openssf_result
+        datadog_matches += int(bool(datadog_result.get("matched")))
+        openssf_matches += int(bool(openssf_result.get("matched")))
+    report["malicious_package_catalog"] = datadog_catalog
+    report["malicious_package_catalog_checked"] = bool(datadog_catalog.get("imported"))
+    report["malicious_package_match_count"] = datadog_matches
+    report["openssf_malicious_package_catalog"] = openssf_catalog
+    report["openssf_malicious_package_catalog_checked"] = bool(openssf_catalog.get("imported"))
+    report["openssf_malicious_package_match_count"] = openssf_matches
+    report["all_source_malicious_package_match_count"] = datadog_matches + openssf_matches
     return report
 
 
