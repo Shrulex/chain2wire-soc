@@ -180,6 +180,39 @@ These are the work items that most improve both project quality and the ability 
 2. Prepare one failure walkthrough: a missing or conflicting provenance link, an inconclusive verifier, a drift-only observation or a malformed event.
 3. Prepare a concise explanation of each architecture and ML choice, including alternatives rejected, limitations, code ownership and exact evidence.
 
+## 7A. Explicit end-to-end integration audit (11 December 2026)
+
+This section was added after inspecting the actual main-branch modules and searching the repository for Kafka consumer code. It is the most important concrete integration finding from the examiner review.
+
+| Pipeline segment | What exists on main | Reality/status |
+|---|---|---|
+| PR/build/Zeek event intake | `services/ingestion/main.py` accepts typed events; GitHub PR webhook uses HMAC validation and a 1 MiB body limit. `services/ingestion/storage.py` commits event + outbox transactionally and supports idempotency/conflict detection. | **IMPLEMENTED / TESTED** for the ingestion API contract and test publishers. |
+| Event publication | `services/ingestion/publisher.py` provides an optional Kafka-compatible producer; ingestion maps PR/build/Zeek/drift events to topics and retains failed publications in its SQLite outbox. | **IMPLEMENTED / TESTED** with mocks and configured publisher paths. A broker outage leaves events pending for retry. |
+| Broker consumption and SOC relay | No `KafkaConsumer` implementation or consumer/relay service was found in the current repository tree/code search. The Compose full-lab profile starts Redpanda and the ingestion API, but no topic consumer service. | **MISSING — P0.** Published messages are not automatically delivered from Redpanda into the SOC record API by a repository-owned consumer. |
+| Raw event → code/flow/sandbox detectors | The graph, flow and sandbox subsystems have separate modules/APIs and fixture/evaluation paths. There is no demonstrated worker that automatically takes an ingested PR/build/Zeek event, runs the full relevant detector chain and emits linked alerts. | **PARTIALLY IMPLEMENTED / NOT WIRED.** Be explicit about manual/fixture paths. |
+| Flow model → SOC alert | `services/wire_ml/main.py` exposes `/analyze/window` and `/score/window(s)`; scoring fails closed when no trained checkpoint is loaded. `_to_alert` constructs an `EncryptedFlowAlert`. | **IMPLEMENTED API / NOT INTEGRATED.** No automatic POST/relay from the returned alert into SOC ingestion was found. |
+| Drift observation → SOC | `services/wire_ml/soc_adapter.py` converts a drift signal into `FlowDriftObservation`, deliberately not an `EncryptedFlowAlert`; the typed event can be ingested and stored as context. | **ADAPTER EXISTS.** Drift is not an attack verdict and cannot create an incident by itself. |
+| SOC record storage → correlation → triage → SARIF | `services/soc/main.py` accepts typed records, exposes explicit correlation and triage routes, and returns read-only incident/detail/SARIF routes in hosted demo mode. `services/soc/correlator.py` links only explicit identifiers/evidence refs. | **IMPLEMENTED / TESTED** on direct API and synthetic fixture records. Correlation/triage are explicit steps, not evidence of a consumer-driven automatic chain. |
+| SOC → dashboard | Dashboard server-side proxy reads the SOC API; full-stack CI starts the real FastAPI and Next.js processes together and verifies the read-only HTTP path. | **VERIFIED** for the read-only synthetic demonstration. |
+
+### What this means for a viva answer
+
+Do not say “raw events automatically flow through Kafka, graph/flow models, sandbox verification and SOC triage” yet. The accurate answer is:
+
+> Chain2Wire currently has separately tested typed ingestion/outbox publication, graph/flow/sandbox analysis components, and a working evidence-backed SOC API/dashboard path. The deployed dashboard is seeded with deterministic synthetic incidents. The broker consumer/relay and automatic detector-to-SOC orchestration are not yet complete, and the flow scorer has no approved trained checkpoint. Therefore the complete raw-input-to-incident pipeline remains an engineering integration milestone rather than a verified end-to-end capability.
+
+### Integration implementation order
+
+1. Define and version the event-to-record contract. Preserve original event ID, schema version, source, timestamps, scenario, PR/commit/build/container keys and evidence refs; never invent missing provenance.
+2. Implement an independently testable Kafka consumer/relay for the current PR/build/Zeek/drift topics. Validate payloads against shared schemas, persist to the SOC store before acknowledging offsets, and make duplicate delivery idempotent. Unknown schema, poison message and validation failure must be observable and quarantined rather than silently dropped.
+3. Add bounded retry/backoff and an explicit dead-letter/quarantine record with reason, source topic, partition/offset, event ID and payload hash. Do not log secrets or unrestricted payload contents.
+4. Add producer adapters for graph/flow/sandbox outputs. Keep each detector's own evidence, model/version and verifier status. A model score must not be fabricated when no checkpoint is available; a missing detector is “unavailable”, not “benign”.
+5. Trigger correlation and triage only after all records for a bounded replay/batch have been persisted, with idempotent incident creation. Do not infer causal edges from a shared scenario ID or timestamp alone.
+6. Add contract, retry, outage, duplicate, poison-message, restart/offset, partial-batch, missing-provenance and full-stack tests. Produce a machine-readable run report with commit, versions, event IDs, record IDs, edges, decision, SARIF hash and failures.
+7. Run the first integration only in local CI/opt-in Compose using synthetic fixtures. Do not add a Render Kafka service, persistent database, worker, paid host or live telemetry endpoint under the zero-purchase constraint.
+
+**Go/no-go:** the E46–E60 and R52–R60 full-pipeline claims remain partial until a repeatable test demonstrates at least one supported input through the actual producer/consumer and detector/record adapters to a stored incident, with negative cases and evidence IDs. A successful Compose config check is not sufficient.
+
 ## 8. Release and publication gates
 
 A release or paper result must not pass the following gates by implication:
