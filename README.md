@@ -211,6 +211,9 @@ See:
 - [SmartBugs source and label audit](docs/research/SMARTBUGS_CURATED_PROTOCOL.md)
 - [M7 research log](docs/research/M7_RESEARCH_LOG.md)
 - [Dataset manifest](docs/research/DATASET_MANIFEST.md)
+- [Engineering and research evidence ledger](docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-11.md)
+- [Experiment log](docs/research/EXPERIMENT_LOG.md)
+- [Failure and contradiction register](docs/research/FAILURE_ANALYSIS.md)
 
 No public dataset has been acquired, no model has been trained, and no public benchmark metric is available yet. M7 tooling is not complete until the CI suite passes and a license-reviewed, independently audited dataset is admitted.
 
@@ -254,4 +257,7 @@ Sigma rule matches also preserve rule-author-supplied MITRE ATT&CK tactic tags a
 
 The live Redpanda relay runtime verifier also fault-injects a single SOC API stop/start: it verifies the relay retries the exact Kafka message while the committed source offset remains exactly unchanged, then persists the message exactly once and advances the offset only after the API returns. This is a single-node controlled recovery test, not HA or an availability SLA. See the outage/recovery section in docs/integration/INGESTION_TO_SOC_RELAY.md.
 
-The ingestion event/outbox database now has its own encrypted online backup/restore CLI (python -m services.ingestion.backup), using the separate EVENT_DATABASE_ENCRYPTION_KEY. It snapshots WAL-committed pages, validates integrity and foreign keys, refuses destination overwrite by default, and supports restoring to a separate path. The SOC and ingestion evidence stores therefore have independent verified backup paths; off-site replication, scheduling, retention and alerting remain operator-managed. See docs/operations/SQLITE_BACKUP_RESTORE.md.
+
+## Evidence-store backup and restore
+
+Both evidence stores have separate local backup/verification/restore commands because they use different SQLCipher keys and schemas. The SOC database uses its SOC backup CLI; the ingestion event/outbox database uses python -m services.ingestion.backup and the separate EVENT_DATABASE_ENCRYPTION_KEY. Both paths have integrity and restore tests. Backups remain manually triggered; scheduling, off-site replication, retention/rotation, alerts and managed key custody are not provided. Never use the Render demo's ephemeral storage as a backup or evidence destination. See docs/operations/SQLITE_BACKUP_RESTORE.md.
