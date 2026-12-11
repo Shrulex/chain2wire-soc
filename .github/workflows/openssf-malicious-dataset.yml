@@ -60,7 +60,7 @@ jobs:
         run: |
           python -m eval.verify_openssf_dataset \
             --manifest build/openssf-malicious-packages/manifest.json \
-            --dataset-jsonl build/openssf-malicious-packages/packages.jsonl
+            --dataset-jsonl build/openssf-malicious-packages/packages.jsonl \
             --source-hashes build/openssf-malicious-packages/source-hashes.json
       - name: Run exact-version SBOM dataset matching tests
         run: |
