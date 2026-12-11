@@ -195,6 +195,86 @@ def backup_database(
                     pass
 
 
+def encrypt_database(
+    source_path: str | Path,
+    destination_path: str | Path,
+    encryption_key: str,
+) -> DatabaseReport:
+    """Create a new SQLCipher copy from a plaintext SOC database; never overwrite source."""
+    key = validate_encryption_key(encryption_key)
+    if key is None:
+        raise DatabaseBackupError("a 256-bit SQLCipher encryption key is required")
+    source = _database_path(source_path)
+    destination = Path(destination_path).expanduser().resolve()
+    if source == destination:
+        raise DatabaseBackupError("encrypted destination must differ from the plaintext source")
+    if destination.exists():
+        raise FileExistsError(f"encrypted destination already exists: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    source_connection = _connect_readonly(source)
+    temporary_path: Path | None = None
+    target_connection: sqlite3.Connection | None = None
+    try:
+        _inspect_connection(source_connection, source)
+        with tempfile.NamedTemporaryFile(
+            prefix="." + destination.name + ".",
+            suffix=".tmp",
+            dir=destination.parent,
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+        target_connection = open_database(
+            temporary_path, encryption_key=key, require_encryption=True, timeout=10.0
+        )
+        source_connection.backup(target_connection, pages=256, sleep=0.05)
+        report = _inspect_connection(target_connection, temporary_path)
+        target_connection.close()
+        target_connection = None
+
+        with temporary_path.open("rb") as handle:
+            if handle.read(16) == b"SQLite format 3\\x00":
+                raise DatabaseBackupError("encrypted output retained a plaintext SQLite header")
+        try:
+            os.chmod(temporary_path, stat.S_IRUSR | stat.S_IWUSR)
+        except OSError:
+            pass
+        descriptor = os.open(temporary_path, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        os.replace(temporary_path, destination)
+        temporary_path = None
+        try:
+            os.chmod(destination, stat.S_IRUSR | stat.S_IWUSR)
+        except OSError:
+            pass
+        return verify_database(destination, encryption_key=key)
+    except DatabaseBackupError:
+        raise
+    except Exception as exc:
+        raise DatabaseBackupError(
+            "database encryption migration failed; plaintext source was not modified"
+        ) from exc
+    finally:
+        source_connection.close()
+        if target_connection is not None:
+            target_connection.close()
+        if temporary_path is not None:
+            for candidate in (
+                temporary_path,
+                Path(str(temporary_path) + "-wal"),
+                Path(str(temporary_path) + "-shm"),
+            ):
+                try:
+                    candidate.unlink()
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    pass
+
+
 def restore_database(
     backup_path: str | Path,
     destination_path: str | Path,
@@ -220,6 +300,9 @@ def _parser() -> argparse.ArgumentParser:
     backup.add_argument("--overwrite", action="store_true")
     verify = commands.add_parser("verify", help="run SQLite and SOC schema integrity checks")
     verify.add_argument("database")
+    encrypt = commands.add_parser("encrypt", help="create an encrypted SQLCipher copy; source is preserved")
+    encrypt.add_argument("source")
+    encrypt.add_argument("destination")
     restore = commands.add_parser("restore", help="restore a verified backup to a new database path")
     restore.add_argument("source")
     restore.add_argument("destination")
@@ -230,12 +313,25 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        encryption_key = os.getenv("SOC_DATABASE_ENCRYPTION_KEY")
         if args.command == "backup":
-            report = backup_database(args.source, args.destination, overwrite=args.overwrite)
+            report = backup_database(
+                args.source, args.destination, overwrite=args.overwrite,
+                encryption_key=encryption_key,
+            )
         elif args.command == "restore":
-            report = restore_database(args.source, args.destination, overwrite=args.overwrite)
+            report = restore_database(
+                args.source, args.destination, overwrite=args.overwrite,
+                encryption_key=encryption_key,
+            )
+        elif args.command == "encrypt":
+            if not encryption_key:
+                raise DatabaseBackupError(
+                    "set SOC_DATABASE_ENCRYPTION_KEY to a 64-character hexadecimal key before migration"
+                )
+            report = encrypt_database(args.source, args.destination, encryption_key)
         else:
-            report = verify_database(args.database)
+            report = verify_database(args.database, encryption_key=encryption_key)
         print(json.dumps(asdict(report), sort_keys=True))
         return 0
     except (DatabaseBackupError, FileExistsError, OSError) as exc:
