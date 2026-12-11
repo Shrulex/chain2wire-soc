@@ -1,0 +1,48 @@
+redpanda:
+  data_directory: /var/lib/redpanda/data
+  kafka_api:
+    - name: internal
+      address: 0.0.0.0
+      port: 9092
+      authentication_method: sasl
+    - name: external
+      address: 0.0.0.0
+      port: 19092
+      authentication_method: sasl
+  advertised_kafka_api:
+    - name: internal
+      address: redpanda
+      port: 9092
+    - name: external
+      address: localhost
+      port: 19092
+  kafka_api_tls:
+    - name: internal
+      enabled: true
+      key_file: /etc/redpanda/certs/broker.key
+      cert_file: /etc/redpanda/certs/broker.crt
+      truststore_file: /etc/redpanda/certs/ca.crt
+      require_client_auth: false
+    - name: external
+      enabled: true
+      key_file: /etc/redpanda/certs/broker.key
+      cert_file: /etc/redpanda/certs/broker.crt
+      truststore_file: /etc/redpanda/certs/ca.crt
+      require_client_auth: false
+  rpc_server:
+    address: 0.0.0.0
+    port: 33145
+  advertised_rpc_api:
+    address: redpanda
+    port: 33145
+  admin:
+    - name: admin
+      address: 0.0.0.0
+      port: 9644
+  admin_api_tls:
+    - name: admin
+      enabled: true
+      key_file: /etc/redpanda/certs/broker.key
+      cert_file: /etc/redpanda/certs/broker.crt
+      truststore_file: /etc/redpanda/certs/ca.crt
+      require_client_auth: false
