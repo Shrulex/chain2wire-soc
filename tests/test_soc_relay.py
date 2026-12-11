@@ -404,3 +404,75 @@ def test_relay_refuses_to_send_soc_bearer_token_over_http_without_explicit_local
             api_token="must-not-travel-in-cleartext",
         )
 
+
+def test_relay_retry_log_includes_safe_source_offset_metadata(monkeypatch, caplog):
+    import logging
+
+    import services.soc.relay as relay_module
+
+    message = _message(
+        "pr.events",
+        _valid_events()[0][1],
+        partition=3,
+        offset=29,
+    )
+
+    class StopAfterRetry:
+        stopped = False
+
+        def is_set(self):
+            return self.stopped
+
+        def wait(self, timeout):
+            self.stopped = True
+
+    class Consumer:
+        def __init__(self):
+            self.delivered = False
+            self.seek_calls = []
+            self.commit_calls = []
+
+        def poll(self, timeout_ms, max_records):
+            assert timeout_ms == 1000
+            assert max_records == 1
+            if self.delivered:
+                return {}
+            self.delivered = True
+            from kafka.structs import TopicPartition
+
+            partition = TopicPartition("pr.events", 3)
+            return {partition: [message]}
+
+        def seek(self, topic_partition, offset):
+            self.seek_calls.append((topic_partition.topic, topic_partition.partition, offset))
+
+        def commit(self, offsets):
+            self.commit_calls.append(offsets)
+
+    class Producer:
+        pass
+
+    monkeypatch.setattr(
+        relay_module,
+        "post_record_to_soc",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            RetryableDeliveryError("SOC temporarily unavailable")
+        ),
+    )
+    consumer = Consumer()
+    stop = StopAfterRetry()
+
+    with caplog.at_level(logging.WARNING, logger="chain2wire.soc.relay"):
+        relay_module.run_relay(
+            consumer,
+            Producer(),
+            soc_api_url="http://soc-api:8002",
+            retry_delay_seconds=0,
+            stop_event=stop,
+        )
+
+    assert consumer.seek_calls == [("pr.events", 3, 29)]
+    assert consumer.commit_calls == []
+    assert "topic=pr.events partition=3 offset=29" in caplog.text
+    assert "RetryableDeliveryError" in caplog.text
+    assert "SOC temporarily unavailable" not in caplog.text

@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
@@ -128,6 +129,68 @@ def _wait_records(expected: dict[str, str], timeout: float = 45.0) -> list[tuple
             return last_rows
         time.sleep(1)
     raise RuntimeError(f"relay did not persist all expected records; found={last_rows!r}")
+
+
+def _wait_service_unavailable(url: str, timeout: float = 20.0) -> None:
+    """Confirm a stopped API no longer answers its health endpoint."""
+    deadline = time.monotonic() + timeout
+    last_status: int | None = None
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2) as response:
+                last_status = int(response.status)
+        except urllib.error.HTTPError as exc:
+            last_status = int(exc.code)
+            if last_status >= 500:
+                return
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return
+        time.sleep(0.5)
+    raise RuntimeError(
+        f"service remained reachable after stop: {url} (HTTP {last_status})"
+    )
+
+
+def _wait_relay_retry_log(
+    topic: str,
+    partition: int,
+    offset: int,
+    timeout: float = 25.0,
+) -> str:
+    """Wait for the relay to log retry of this exact source offset."""
+    expected = f"topic={topic} partition={partition} offset={offset}"
+    deadline = time.monotonic() + timeout
+    last_logs = ""
+    while time.monotonic() < deadline:
+        result = subprocess.run(
+            [
+                "docker", "compose", "--profile", "full-lab",
+                "logs", "--no-color", "--since", "90s", "soc-relay",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        last_logs = result.stdout
+        if expected in last_logs and "not acknowledged; retrying" in last_logs:
+            return expected
+        time.sleep(0.5)
+    raise RuntimeError(
+        f"relay did not log retry of {expected}; recent log tail={last_logs[-1200:]!r}"
+    )
+
+
+def _compose_service(action: str, service: str) -> None:
+    if action not in {"start", "stop"} or service not in {"soc-api"}:
+        raise ValueError("unsupported runtime service lifecycle operation")
+    subprocess.run(
+        ["docker", "compose", "--profile", "full-lab", action, service],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
 
 
 def _group_committed_offset(topic: str, partition: int) -> int | None:
@@ -418,6 +481,85 @@ def run() -> None:
     finally:
         producer.close(timeout=10)
 
+    # Fault-inject a real SOC API outage after a known source offset has
+    # committed. Publish one valid message while the SOC API is stopped.
+    # The relay must consume it, log a retry for its exact offset, and leave
+    # that offset uncommitted until the SOC API is restored.
+    outage_id = "relay-runtime-soc-outage-recovery-001"
+    committed_before_outage = _group_committed_offset("pr.events", 0)
+    if committed_before_outage is None:
+        raise AssertionError("relay consumer group has no committed pr.events offset before outage")
+
+    _compose_service("stop", "soc-api")
+    _wait_service_unavailable(SOC_URL + "/healthz")
+
+    outage_event = PullRequestEvent(
+        event_id=outage_id,
+        schema_version="0.1.0",
+        scenario_id=SCENARIO,
+        timestamp=FIXED_TIME,
+        evidence_refs=["runtime-smoke:soc-outage-recovery"],
+        pr_id="chain2wire/runtime-smoke#912",
+        repository="chain2wire/runtime-smoke",
+        pr_number=912,
+        action="opened",
+        head_sha="e" * 40,
+        base_sha="f" * 40,
+    )
+    outage_producer = KafkaProducer(
+        bootstrap_servers=[KAFKA_BOOTSTRAP],
+        **kafka_client_security_options([KAFKA_BOOTSTRAP]),
+        acks="all",
+        retries=3,
+        max_in_flight_requests_per_connection=1,
+    )
+    try:
+        outage_meta = outage_producer.send(
+            "pr.events",
+            key=outage_id.encode("utf-8"),
+            value=json.dumps(
+                outage_event.model_dump(mode="json"),
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8"),
+        ).get(timeout=15)
+    finally:
+        outage_producer.close(timeout=10)
+
+    retry_log_evidence = _wait_relay_retry_log(
+        "pr.events", outage_meta.partition, outage_meta.offset
+    )
+    committed_during_outage = _group_committed_offset(
+        "pr.events", outage_meta.partition
+    )
+    if committed_during_outage is None or committed_during_outage > outage_meta.offset:
+        raise AssertionError(
+            "relay advanced the source offset while SOC API was unavailable: "
+            f"before={committed_before_outage} during={committed_during_outage} "
+            f"message_offset={outage_meta.offset}"
+        )
+
+    _compose_service("start", "soc-api")
+    _wait_http(SOC_URL + "/healthz", timeout=90.0)
+    recovered_rows = _wait_records({outage_id: "pull_request"}, timeout=60.0)
+    outage_committed_offset = _wait_group_offset(
+        "pr.events", outage_meta.partition, outage_meta.offset + 1, timeout=45.0
+    )
+    recovered_matches = [row for row in recovered_rows if row[0] == outage_id]
+    if len(recovered_matches) != 1:
+        raise AssertionError(
+            f"recovered SOC API persisted outage event more than once: {recovered_matches!r}"
+        )
+    outage_duplicate_check = _soc_rows([outage_id])
+    if len([row for row in outage_duplicate_check if row[0] == outage_id]) != 1:
+        raise AssertionError("outage recovery did not leave exactly one SOC evidence record")
+
+    incidents_after_recovery = _http_json(SOC_URL + "/api/v1/incidents")
+    if incidents_after_recovery != []:
+        raise AssertionError(
+            "source-only recovery event unexpectedly created a SOC incident"
+        )
+
     poison_id = "relay-runtime-poison-001"
     sentinel = "RAW_PAYLOAD_MUST_NOT_ENTER_QUARANTINE"
     poison_payload = {
@@ -522,6 +664,18 @@ def run() -> None:
                 "duplicate_topic": topic,
                 "duplicate_record_id": "relay-runtime-pr-001",
                 "duplicate_committed_offset": duplicate_offset,
+                "soc_api_outage_recovery": {
+                    "event_id": outage_id,
+                    "source_topic": "pr.events",
+                    "source_partition": outage_meta.partition,
+                    "source_offset": outage_meta.offset,
+                    "committed_before_outage": committed_before_outage,
+                    "committed_during_outage": committed_during_outage,
+                    "committed_after_recovery": outage_committed_offset,
+                    "retry_log_verified": retry_log_evidence,
+                    "soc_record_persisted_exactly_once": len(recovered_matches) == 1,
+                    "incidents_after_recovery": len(incidents_after_recovery),
+                },
                 "poison_event_id": poison_id,
                 "poison_committed_offset": poison_offset,
                 "quarantine_payload_redacted": True,
