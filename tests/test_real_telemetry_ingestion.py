@@ -309,7 +309,8 @@ def test_non_finite_json_numbers_are_not_persisted_as_floats():
 def test_nested_supply_chain_ids_are_normalized_as_explicit_provenance():
     source = {
         "event": {"category": "package_execution", "action": "process_start"},
-        "github": {"pull_request": {"number": 417}},
+        "repository": {"full_name": "owner/repo"},
+        "github": {"pull_request": {"number": 417, "id": 12345678}},
         "git": {"commit": {"id": "a" * 40}},
         "build": {"id": "jenkins-build-2026-12-11-42"},
         "container": {"id": "sha256:" + "b" * 64},
@@ -324,10 +325,11 @@ def test_nested_supply_chain_ids_are_normalized_as_explicit_provenance():
     )
     event = parsed.events[0]
     assert event.scenario_id == "supply-chain-incident-417"
-    assert event.pr_id == "417"
+    assert event.pr_id == "owner/repo#pr-417"
     assert event.commit_sha == "a" * 40
     assert event.build_id == "jenkins-build-2026-12-11-42"
     assert event.container_id == "sha256:" + "b" * 64
+    assert not {"repository", "github", "git", "build", "container"}.intersection(event.attributes)
 
 
 def test_csv_custom_mapping_can_supply_provenance_linkage_keys():
@@ -383,7 +385,8 @@ def test_provenance_identifiers_with_control_characters_or_oversized_values_are_
 def test_ingestion_api_preserves_explicit_scenario_scope_and_provenance_ids(tmp_path):
     app = create_app(tmp_path / "ingest.sqlite3")
     record = {
-        "github": {"pull_request": {"id": "PR-417"}},
+        "repository": {"full_name": "owner/repo"},
+        "github": {"pull_request": {"number": 417, "id": 12345678}},
         "git": {"commit": {"id": "d" * 40}},
         "build": {"id": "build-417"},
         "container": {"id": "container-417"},
@@ -414,7 +417,7 @@ def test_ingestion_api_preserves_explicit_scenario_scope_and_provenance_ids(tmp_
     assert len(pending) == 1
     stored = json.loads(pending[0]["payload_json"])
     assert stored["scenario_id"] == "investigation-417"
-    assert stored["pr_id"] == "PR-417"
+    assert stored["pr_id"] == "owner/repo#pr-417"
     assert stored["commit_sha"] == "d" * 40
     assert stored["build_id"] == "build-417"
     assert stored["container_id"] == "container-417"
