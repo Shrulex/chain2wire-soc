@@ -322,3 +322,22 @@ def test_public_read_exception_requires_read_only_and_explicit_opt_in(monkeypatc
 
     assert reads.status_code == 200
     assert writes.status_code == 405
+
+
+def test_soc_app_factory_enforces_default_write_burst():
+    app = create_app(store=SQLiteSocStore())
+    statuses = []
+    with TestClient(app) as client:
+        for index in range(31):
+            payload = code_payload()
+            payload["event_id"] = f"rate-limited-event-{index}"
+            payload["alert_id"] = f"rate-limited-alert-{index}"
+            response = client.post(
+                "/api/v1/records",
+                json={"record_type": "code_alert", "payload": payload},
+            )
+            statuses.append(response.status_code)
+
+    assert statuses[:30] == [200] * 30
+    assert statuses[30] == 429
+
