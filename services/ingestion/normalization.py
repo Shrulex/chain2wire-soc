@@ -387,7 +387,7 @@ def _normalize_record(
         attributes["destination_ip_unparsed"] = _safe_value(dst_value)
 
     digest = hashlib.sha256(raw_bytes).hexdigest()
-    identity = hashlib.sha256((source_name + "\0" + digest + "\0" + str(record_ordinal)).encode("utf-8")).hexdigest()[:32]
+    identity = hashlib.sha256((source_name + "\0" + scenario_id + "\0" + digest + "\0" + str(record_ordinal)).encode("utf-8")).hexdigest()[:32]
     host, user = _pick(raw, "host_name", mapping), _pick(raw, "user_name", mapping)
     process, protocol = _pick(raw, "process_name", mapping), _pick(raw, "protocol", mapping)
     executable, command = _pick(raw, "executable", mapping), _pick(raw, "command_line", mapping)
