@@ -91,3 +91,6 @@ The Blueprint does not cause a deployment until its initial sync is explicitly a
 ## Local real-telemetry ingestion boundary (not hosted)
 
 The optional full-lab Compose profile includes the ingestion API. It accepts bounded UTF-8 JSON, JSONL, CSV, TSV, Zeek JSONL/TSV, CEF and RFC5424 syslog, with optional canonical field-to-source-path mapping. The API is bound to loopback in Compose. If remote access is explicitly introduced in a separately reviewed deployment, INGEST_API_TOKEN must be set; it is distinct from the GitHub webhook HMAC secret INGEST_WEBHOOK_SECRET. No new Render service or external collector is provisioned by this change. The hosted dashboard/API remains an empty read-only research view because adding a remotely reachable ingestion service would require a separate security design and secret provision step.
+
+
+The local Compose profile uses the fixed development-only value `chain2wire-local-development-only` solely because host-loopback-published traffic is source-address-translated to a Docker bridge address inside the container. It is not a production credential, is never configured in Render, and must be replaced with a long random secret before any independently designed remote deployment. The ingestion service remains unpublished by the Render Blueprint.
