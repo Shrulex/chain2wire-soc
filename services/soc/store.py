@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 from datetime import datetime, timezone
 from threading import RLock
@@ -116,6 +117,26 @@ class SQLiteSocStore:
                     sha256 TEXT NOT NULL,
                     source_url TEXT NOT NULL,
                     catalog_url TEXT NOT NULL,
+                    fetched_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS malicious_package_entries (
+                    ecosystem TEXT NOT NULL,
+                    normalized_name TEXT NOT NULL,
+                    package_name TEXT NOT NULL,
+                    all_versions INTEGER NOT NULL CHECK(all_versions IN (0, 1)),
+                    versions_json TEXT NOT NULL,
+                    PRIMARY KEY(ecosystem, normalized_name)
+                );
+                CREATE INDEX IF NOT EXISTS idx_malicious_package_name
+                    ON malicious_package_entries(ecosystem, normalized_name);
+                CREATE TABLE IF NOT EXISTS malicious_package_feed_state (
+                    singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
+                    source_repo TEXT NOT NULL,
+                    source_commit TEXT NOT NULL,
+                    npm_sha256 TEXT NOT NULL,
+                    pypi_sha256 TEXT NOT NULL,
+                    npm_entry_count INTEGER NOT NULL,
+                    pypi_entry_count INTEGER NOT NULL,
                     fetched_at TEXT NOT NULL
                 );
                 """
@@ -612,6 +633,224 @@ class SQLiteSocStore:
             }
             for row in rows
         ]
+
+    def replace_datadog_malicious_package_catalog(
+        self,
+        manifests: dict[str, dict[str, Any]],
+        *,
+        source_repo: str,
+        source_commit: str,
+        fetched_at: str,
+    ) -> dict[str, Any]:
+        """Atomically replace both validated npm/PyPI metadata snapshots."""
+        ecosystems = ("npm", "PyPI")
+        values: list[tuple[str, str, str, int, str]] = []
+        counts: dict[str, int] = {}
+        hashes: dict[str, str] = {}
+        for ecosystem in ecosystems:
+            manifest = manifests.get(ecosystem)
+            entries = manifest.get("entries") if isinstance(manifest, dict) else None
+            digest = manifest.get("sha256") if isinstance(manifest, dict) else None
+            if not isinstance(entries, list) or not entries:
+                raise ValueError(f"refusing to import an empty {ecosystem} manifest")
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError(f"{ecosystem} manifest must include a SHA-256 digest")
+            counts[ecosystem] = len(entries)
+            hashes[ecosystem] = digest
+            seen: set[str] = set()
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    raise ValueError(f"{ecosystem} manifest contains a malformed entry")
+                normalized_name = entry.get("normalized_name")
+                package_name = entry.get("package_name")
+                all_versions = entry.get("all_versions")
+                versions = entry.get("versions")
+                if (
+                    not isinstance(normalized_name, str) or not normalized_name
+                    or not isinstance(package_name, str) or not package_name
+                    or not isinstance(all_versions, bool)
+                    or not isinstance(versions, list)
+                    or (all_versions and versions)
+                    or (not all_versions and not versions)
+                ):
+                    raise ValueError(f"{ecosystem} manifest contains an invalid package identity")
+                if normalized_name in seen:
+                    raise ValueError(f"{ecosystem} manifest contains duplicate normalized package names")
+                seen.add(normalized_name)
+                if any(not isinstance(version, str) or not version for version in versions):
+                    raise ValueError(f"{ecosystem} manifest contains an invalid version")
+                values.append((
+                    ecosystem,
+                    normalized_name,
+                    package_name,
+                    int(all_versions),
+                    json.dumps(sorted(versions), separators=(",", ":")),
+                ))
+
+        if not isinstance(source_repo, str) or not source_repo or not isinstance(source_commit, str) or not source_commit:
+            raise ValueError("malicious-package source repository and commit are required")
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                self._connection.execute("DELETE FROM malicious_package_entries")
+                self._connection.executemany(
+                    """
+                    INSERT INTO malicious_package_entries (
+                        ecosystem, normalized_name, package_name, all_versions, versions_json
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    values,
+                )
+                self._connection.execute(
+                    """
+                    INSERT INTO malicious_package_feed_state (
+                        singleton_id, source_repo, source_commit, npm_sha256,
+                        pypi_sha256, npm_entry_count, pypi_entry_count, fetched_at
+                    ) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(singleton_id) DO UPDATE SET
+                        source_repo=excluded.source_repo,
+                        source_commit=excluded.source_commit,
+                        npm_sha256=excluded.npm_sha256,
+                        pypi_sha256=excluded.pypi_sha256,
+                        npm_entry_count=excluded.npm_entry_count,
+                        pypi_entry_count=excluded.pypi_entry_count,
+                        fetched_at=excluded.fetched_at
+                    """,
+                    (
+                        source_repo, source_commit, hashes["npm"], hashes["PyPI"],
+                        counts["npm"], counts["PyPI"], fetched_at,
+                    ),
+                )
+                self._connection.commit()
+            except Exception:
+                self._connection.rollback()
+                raise
+        return self.malicious_package_feed_status()
+
+    def malicious_package_feed_status(self) -> dict[str, Any]:
+        """Return the immutable source revision and per-manifest integrity metadata."""
+        with self._lock:
+            row = self._connection.execute(
+                """
+                SELECT source_repo, source_commit, npm_sha256, pypi_sha256,
+                       npm_entry_count, pypi_entry_count, fetched_at
+                FROM malicious_package_feed_state WHERE singleton_id = 1
+                """
+            ).fetchone()
+        if row is None:
+            return {
+                "imported": False,
+                "source_repo": None,
+                "source_commit": None,
+                "npm_sha256": None,
+                "pypi_sha256": None,
+                "npm_entry_count": 0,
+                "pypi_entry_count": 0,
+                "fetched_at": None,
+            }
+        return {
+            "imported": True,
+            "source_repo": row["source_repo"],
+            "source_commit": row["source_commit"],
+            "npm_sha256": row["npm_sha256"],
+            "pypi_sha256": row["pypi_sha256"],
+            "npm_entry_count": row["npm_entry_count"],
+            "pypi_entry_count": row["pypi_entry_count"],
+            "fetched_at": row["fetched_at"],
+        }
+
+    def lookup_malicious_package(
+        self,
+        *,
+        ecosystem: str,
+        name: str,
+        version: str,
+    ) -> dict[str, Any]:
+        """Look up one exact npm/PyPI package identity; absence is never a benign verdict."""
+        status = self.malicious_package_feed_status()
+        if not status["imported"]:
+            return {
+                "available": False,
+                "matched": False,
+                "status": "not_imported",
+                "note": "No local malicious-package manifest snapshot has been imported.",
+                "source_repo": None,
+                "source_commit": None,
+            }
+
+        if ecosystem == "npm":
+            source_ecosystem = "npm"
+            normalized_name = name.casefold()
+        elif ecosystem.casefold() in {"pypi", "python"}:
+            source_ecosystem = "PyPI"
+            normalized_name = re.sub(r"[-_.]+", "-", name).casefold()
+        else:
+            return {
+                "available": True,
+                "matched": False,
+                "status": "unsupported_ecosystem",
+                "note": "The imported malicious-package source covers npm and PyPI only.",
+                "source_repo": status["source_repo"],
+                "source_commit": status["source_commit"],
+            }
+
+        if not isinstance(version, str) or not version:
+            return {
+                "available": True,
+                "matched": False,
+                "status": "version_required",
+                "note": "An exact package version is required for source matching.",
+                "source_repo": status["source_repo"],
+                "source_commit": status["source_commit"],
+            }
+        with self._lock:
+            row = self._connection.execute(
+                """
+                SELECT package_name, all_versions, versions_json
+                FROM malicious_package_entries
+                WHERE ecosystem = ? AND normalized_name = ?
+                """,
+                (source_ecosystem, normalized_name),
+            ).fetchone()
+
+        base = {
+            "available": True,
+            "source_repo": status["source_repo"],
+            "source_commit": status["source_commit"],
+        }
+        if row is None:
+            return {
+                **base,
+                "matched": False,
+                "status": "not_listed_in_source",
+                "note": "No package entry was found; absence from this source is inconclusive, not proof of benignness.",
+            }
+
+        if bool(row["all_versions"]):
+            return {
+                **base,
+                "matched": True,
+                "status": "malicious_intent_all_versions",
+                "package_name": row["package_name"],
+                "note": "The source marks this package as published with malicious intent across versions.",
+            }
+
+        affected_versions = json.loads(row["versions_json"])
+        if version in affected_versions:
+            return {
+                **base,
+                "matched": True,
+                "status": "compromised_version",
+                "package_name": row["package_name"],
+                "note": "The exact installed version is listed among the source's affected versions.",
+            }
+        return {
+            **base,
+            "matched": False,
+            "status": "version_not_listed",
+            "package_name": row["package_name"],
+            "note": "The package is listed as compromised only for specified versions; this exact version is not listed. This is not a clean bill of health.",
+        }
 
     def close(self) -> None:
         with self._lock:

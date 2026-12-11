@@ -1,0 +1,52 @@
+name: Live malicious package manifest compatibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/soc/malicious_package_feed.py"
+      - "services/soc/store.py"
+      - "services/soc/main.py"
+      - "services/soc/sbom.py"
+      - "eval/verify_public_malicious_package_manifest.py"
+      - "tests/test_malicious_package_feed.py"
+      - "tests/test_sbom_api.py"
+      - "dashboard/app/sbom/page.tsx"
+      - "docs/security/MALICIOUS_PACKAGE_INTEL.md"
+      - ".github/workflows/malicious-package-manifest-smoke.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/soc/malicious_package_feed.py"
+      - "services/soc/store.py"
+      - "services/soc/main.py"
+      - "services/soc/sbom.py"
+      - "eval/verify_public_malicious_package_manifest.py"
+      - "tests/test_malicious_package_feed.py"
+      - "tests/test_sbom_api.py"
+      - "dashboard/app/sbom/page.tsx"
+      - "docs/security/MALICIOUS_PACKAGE_INTEL.md"
+      - ".github/workflows/malicious-package-manifest-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Install service and test dependencies
+        run: python -m pip install -e ".[dev,service,encrypted-storage]"
+      - name: Run malicious package manifest parser and persistence tests
+        run: python -m pytest -q tests/test_malicious_package_feed.py tests/test_sbom_api.py tests/test_sbom_analysis.py
+      - name: Validate current pinned public npm and PyPI manifests
+        run: python -m eval.verify_public_malicious_package_manifest

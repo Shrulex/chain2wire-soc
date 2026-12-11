@@ -35,6 +35,28 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _attach_local_malicious_package_context(
+    report: dict[str, Any],
+    store: SQLiteSocStore,
+) -> dict[str, Any]:
+    """Attach local, version-aware package intelligence without external disclosure."""
+    catalog = store.malicious_package_feed_status()
+    matches = 0
+    for item in report.get("packages", []):
+        package = item.get("package", {})
+        result = store.lookup_malicious_package(
+            ecosystem=str(package.get("ecosystem", "")),
+            name=str(package.get("name", "")),
+            version=str(package.get("version", "")),
+        )
+        item["malicious_package_intel"] = result
+        matches += int(bool(result.get("matched")))
+    report["malicious_package_catalog"] = catalog
+    report["malicious_package_catalog_checked"] = bool(catalog.get("imported"))
+    report["malicious_package_match_count"] = matches
+    return report
+
+
 def create_app(
     store: SQLiteSocStore | None = None,
     database_path: str | None = None,
@@ -296,7 +318,10 @@ def create_app(
                 detail="X-Allow-External-OSV must be explicitly true or false",
             )
         if not allow_external:
-            return build_unscanned_report(parsed)
+            return _attach_local_malicious_package_context(
+                build_unscanned_report(parsed),
+                app.state.store,
+            )
 
         try:
             result = query_osv(parsed["packages"])
@@ -317,7 +342,7 @@ def create_app(
             lookup_kev,
             kev_available=bool(catalog_status.get("imported")),
         )
-        return {
+        report = {
             "format": parsed["format"],
             "document_sha256": parsed["document_sha256"],
             "component_count": parsed["component_count"],
@@ -334,6 +359,7 @@ def create_app(
             "context_only": True,
             "persistence": "not_stored",
         }
+        return _attach_local_malicious_package_context(report, app.state.store)
 
     @app.get("/api/v1/provenance/graph")
     def get_provenance_graph(

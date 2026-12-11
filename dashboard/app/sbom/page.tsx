@@ -21,9 +21,31 @@ type Vulnerability = {
   } | null;
 };
 
+type MaliciousPackageIntel = {
+  available: boolean;
+  matched: boolean;
+  status: string;
+  note: string;
+  package_name?: string;
+  source_repo?: string | null;
+  source_commit?: string | null;
+};
+
 type PackageResult = {
   package: { name: string; version: string; ecosystem: string; purl?: string | null; source_ref?: string | null };
   vulnerabilities: Vulnerability[];
+  malicious_package_intel?: MaliciousPackageIntel;
+};
+
+type MaliciousPackageCatalog = {
+  imported: boolean;
+  source_repo: string | null;
+  source_commit: string | null;
+  npm_sha256: string | null;
+  pypi_sha256: string | null;
+  npm_entry_count: number;
+  pypi_entry_count: number;
+  fetched_at: string | null;
 };
 
 type SbomReport = {
@@ -38,6 +60,9 @@ type SbomReport = {
   vulnerability_count: number;
   kev_match_count: number;
   kev_catalog_checked: boolean;
+  malicious_package_catalog: MaliciousPackageCatalog;
+  malicious_package_catalog_checked: boolean;
+  malicious_package_match_count: number;
   packages: PackageResult[];
   context_only: boolean;
   persistence: string;
@@ -136,7 +161,14 @@ export default function SbomAssessmentPage() {
                 <div className="metric-card"><span className="eyebrow">SCANNABLE PACKAGES</span><strong>{report.package_count}</strong><small>{report.component_count} extracted components</small></div>
                 <div className="metric-card"><span className="eyebrow">VULNERABILITIES</span><strong>{report.vulnerability_count}</strong><small>{report.external_lookup === "osv_completed" ? "OSV version lookup completed" : "External lookup not requested"}</small></div>
                 <div className="metric-card"><span className="eyebrow">CISA KEV MATCHES</span><strong>{report.kev_match_count}</strong><small>{report.kev_catalog_checked ? "Compared with local CISA snapshot" : "No local KEV snapshot checked"}</small></div>
+                <div className="metric-card"><span className="eyebrow">SOURCE-LISTED PACKAGES</span><strong>{report.malicious_package_match_count}</strong><small>{report.malicious_package_catalog_checked ? "Pinned Datadog snapshot checked" : "Local package feed not imported"}</small></div>
               </div>
+              <section className="analysis-notice">
+                <strong>Local malicious-package manifest cross-check.</strong>
+                <span>{report.malicious_package_catalog_checked
+                  ? `Checked against ${report.malicious_package_catalog.source_repo} at commit ${report.malicious_package_catalog.source_commit}. This is positive threat-intelligence context only; entries absent from the manifest are inconclusive, not benign. Package archives were not fetched.`
+                  : "No local Datadog package manifest has been imported. No external package lookup was performed for this cross-check."}</span>
+              </section>
               <section className="panel incident-panel">
                 <div className="panel-header">
                   <div><div className="eyebrow">PACKAGE REVIEW</div><h2>Versioned components</h2></div>
@@ -148,6 +180,16 @@ export default function SbomAssessmentPage() {
                       <strong>{item.package.name} · {item.package.version}</strong>
                       <span className="incident-meta">{item.package.ecosystem} · {item.package.purl || "PURL unavailable"}</span>
                       {item.vulnerabilities.length === 0 && <span className="field-help">No OSV records returned for this exact package/version.</span>}
+                      {item.malicious_package_intel && (
+                        <div className="analysis-notice">
+                          <strong>{item.malicious_package_intel.matched
+                            ? item.malicious_package_intel.status === "compromised_version"
+                              ? "SOURCE-LISTED COMPROMISED VERSION"
+                              : "SOURCE-LISTED MALICIOUS-INTENT PACKAGE"
+                            : item.malicious_package_intel.status.replaceAll("_", " ").toUpperCase()}</strong>
+                          <span>{item.malicious_package_intel.note}</span>
+                        </div>
+                      )}
                       {item.vulnerabilities.map((vulnerability) => (
                         <div key={vulnerability.id} className="analysis-notice">
                           <strong>{vulnerability.id}{vulnerability.aliases.length ? " · " + vulnerability.aliases.join(", ") : ""}</strong>
