@@ -36,7 +36,7 @@ jobs:
         run: python -m eval.verify_relay_runtime
       - name: Capture relay logs
         if: always()
-        run: docker compose --profile full-lab logs --no-color --tail 120 soc-relay
+        run: docker compose --profile full-lab logs --no-color --tail 160 redpanda soc-api ingestion-api soc-relay
       - name: Stop local containers and remove test volumes
         if: always()
         run: docker compose --profile full-lab down --volumes --remove-orphans
