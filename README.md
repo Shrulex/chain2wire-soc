@@ -261,3 +261,5 @@ The live Redpanda relay runtime verifier also fault-injects a single SOC API sto
 ## Evidence-store backup and restore
 
 Both evidence stores have separate local backup/verification/restore commands because they use different SQLCipher keys and schemas. The SOC database uses its SOC backup CLI; the ingestion event/outbox database uses python -m services.ingestion.backup and the separate EVENT_DATABASE_ENCRYPTION_KEY. Both paths have integrity and restore tests. Backups remain manually triggered; scheduling, off-site replication, retention/rotation, alerts and managed key custody are not provided. Never use the Render demo's ephemeral storage as a backup or evidence destination. See docs/operations/SQLITE_BACKUP_RESTORE.md.
+
+The same request ID is returned through the Next.js SOC and ingestion API proxies only when it is a valid backend-minted 32-character hexadecimal value; browser-supplied request IDs are discarded before either upstream request.
