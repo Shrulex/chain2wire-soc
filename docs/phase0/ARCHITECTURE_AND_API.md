@@ -7,7 +7,7 @@
 
 The system is an event-driven pipeline with six logical modules:
 
-A. **Ingestion, telemetry, and lab plane** — GitHub PR metadata, controlled build scenarios, Zeek connection metadata, Redpanda-compatible event transport, and reproducible benchmark fixtures.
+A. **Ingestion, telemetry, and lab plane** — GitHub PR metadata, controlled build scenarios, Zeek and normalized external security telemetry, Redpanda-compatible event transport, and reproducible regression fixtures.
 
 B. **Code-graph slicing** — Tree-sitter and Slither extraction; AST/CFG/DFG and install-hook relations; heterogeneous graph scoring (R-GCN/GATv2); evidence-bearing code slices.
 
@@ -160,7 +160,7 @@ These container fixtures are not a VM boundary and are not approved for arbitrar
 
 The M5 CPU/mock implementation stores validated typed records in SQLite and builds incident edges only from explicit shared identifiers or exact evidence references. Supported match keys are `pr_id`, `commit_sha`, `build_id`, `container_id`, exact shared evidence references, and SandboxVerdict links through matching `event_id` / `alert_id`. `scenario_id` scopes records but never creates an edge by itself. Temporal proximity is never used as a causal link.
 
-The SOC API accepts `pull_request`, `build_scenario`, `zeek_connection`, `code_alert`, `flow_alert`, and `sandbox_verdict` records. It exposes record ingestion, scenario correlation, incident retrieval, triage, and SARIF 2.1.0 export. Identical record IDs/content are idempotent; reuse of the same ID with different content returns a conflict.
+The SOC API accepts `pull_request`, `build_scenario`, `zeek_connection`, `security_telemetry`, `code_alert`, `flow_alert`, `flow_drift_observation`, and `sandbox_verdict` records. It exposes record ingestion, scenario correlation, incident retrieval, triage, and SARIF 2.1.0 export. Identical record IDs/content are idempotent; reuse of the same ID with different content returns a conflict.
 
 The triage graph consists of deterministic structured-evidence Investigator, Challenger, and Judge nodes. The optional LangGraph StateGraph invokes the same functions; no LLM provider or key is required. The judge emits `ESCALATE_BLOCK` only when explicit cross-layer provenance and positive deterministic verification agree; `DISMISS_FP` requires only `NO_EXPLOIT` results and all present detector scores below the provisional threshold; all ambiguity routes to `NEEDS_HUMAN`. Confidence constants are policy weights, not calibrated probabilities.
 
