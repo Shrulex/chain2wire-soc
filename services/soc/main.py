@@ -353,14 +353,11 @@ def create_app(
         }:
             raise HTTPException(status_code=422, detail="unsupported record_type filter")
         try:
-            records, truncated = app.state.store.records_for_graph(limit=limit)
-            if scenario_id is not None:
-                records = [record for record in records if record.scenario_id == scenario_id.strip()]
-            if record_type is not None:
-                records = [
-                    record for record in records
-                    if get_record_type(record) == record_type
-                ]
+            records, truncated = app.state.store.records_for_graph(
+                limit=limit,
+                scenario_id=scenario_id,
+                record_type=record_type,
+            )
             return build_evidence_graph(records, truncated=truncated)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
