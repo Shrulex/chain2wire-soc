@@ -57,6 +57,8 @@ The relay gives **at-least-once delivery**, not exactly-once processing. Operato
 
 ## Local Compose topology
 
+The Redpanda image is pinned to the supported v26.3.2 release for local and CI runtime verification. The broker runs only inside the ephemeral local/CI Compose network; it is not a hosted service.
+
 The opt-in `full-lab` profile now includes:
 - `ingestion-api` on host loopback port 8001;
 - `soc-api` on host loopback port 8002, with its SQLite database in a named local volume;
