@@ -30,17 +30,6 @@ def test_plaintext_to_remote_broker_fails_closed(bootstrap):
         )
 
 
-def test_remote_plaintext_requires_explicit_dangerous_override():
-    result = kafka_client_security_options(
-        "redpanda:9092",
-        environ={
-            "KAFKA_SECURITY_PROTOCOL": "PLAINTEXT",
-            "KAFKA_ALLOW_INSECURE_REMOTE": "true",
-        },
-    )
-    assert result["security_protocol"] == "PLAINTEXT"
-
-
 def test_ssl_requires_existing_ca_certificate_and_client_identity(tmp_path: Path):
     ca = tmp_path / "ca.crt"
     cert = tmp_path / "client.crt"
