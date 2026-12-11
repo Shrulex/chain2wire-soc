@@ -4,6 +4,8 @@ from shared.schemas import SecurityTelemetryEvent
 from services.soc.correlator import ProvenanceCorrelator
 from services.soc.models import get_record_type, summarize_record
 from services.soc.store import SQLiteSocStore
+from services.soc.main import create_app
+from fastapi.testclient import TestClient
 
 
 def make_telemetry(**overrides):
@@ -51,3 +53,22 @@ def test_raw_telemetry_alone_does_not_create_a_security_incident():
         assert "alert" in str(exc).lower() or "correlat" in str(exc).lower()
     else:
         raise AssertionError("raw telemetry must not be promoted to an incident")
+
+
+
+def test_soc_api_accepts_and_lists_normalized_security_telemetry():
+    store = SQLiteSocStore()
+    app = create_app(store=store, read_only=False, seed_demo=False)
+    record = make_telemetry()
+    with TestClient(app) as client:
+        written = client.post(
+            "/api/v1/records",
+            json={"record_type": "security_telemetry", "payload": record.model_dump(mode="json")},
+        )
+        listed = client.get("/api/v1/telemetry/events?limit=50")
+        incidents = client.get("/api/v1/incidents?limit=50")
+    assert written.status_code == 200
+    assert listed.status_code == 200
+    assert len(listed.json()) == 1
+    assert listed.json()[0]["record_type"] == "security_telemetry"
+    assert incidents.json() == []
