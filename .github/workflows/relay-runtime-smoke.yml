@@ -70,7 +70,9 @@ jobs:
             sleep "$((attempt * 10))"
           done
       - name: Generate ephemeral local Redpanda mTLS identities
-        run: bash scripts/generate_local_kafka_pki.sh .local-secrets/kafka
+        run: |
+          bash scripts/generate_local_kafka_pki.sh .local-secrets/kafka
+          echo "KAFKA_CERT_GID=$(id -g)" >> "$GITHUB_ENV"
       - name: Start the local Redpanda and SOC relay topology
         run: >-
           docker compose --profile full-lab up
