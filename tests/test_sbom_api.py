@@ -46,7 +46,9 @@ def test_sbom_endpoint_parses_locally_without_external_lookup_or_persistence(tmp
     assert payload["packages"][0]["package"]["name"] == "jinja2"
     assert payload["packages"][0]["vulnerabilities"] == []
     assert payload["packages"][0]["malicious_package_intel"]["status"] == "not_imported"
+    assert payload["packages"][0]["openssf_malicious_package_intel"]["status"] == "not_imported"
     assert payload["malicious_package_catalog_checked"] is False
+    assert payload["openssf_malicious_package_catalog_checked"] is False
     assert app.state.store.list_incidents() == []
     app.state.store.close()
 
@@ -166,5 +168,63 @@ def test_sbom_local_mode_cross_checks_imported_datadog_manifest_without_external
     assert intel["matched"] is True
     assert intel["status"] == "compromised_version"
     assert intel["source_commit"] == DATASET_COMMIT
+    assert app.state.store.list_incidents() == []
+    app.state.store.close()
+
+
+def test_sbom_local_mode_cross_checks_imported_openssf_exact_version_without_creating_incident(tmp_path):
+    app = soc_main.create_app(database_path=str(tmp_path / "soc.sqlite3"))
+    app.state.store.replace_openssf_malicious_package_catalog(
+        [{
+            "report_id": "MAL-2024-88",
+            "ecosystem": "npm",
+            "package_name": "pecko",
+            "affected_versions": ["1.0.1"],
+            "summary": "Malicious package report for pecko",
+            "details": "Upstream report details",
+            "references": ["https://example.org/report"],
+            "source_path": "npm/pecko/MAL-2024-88.json",
+            "source_sha256": "a" * 64,
+        }],
+        dataset_id="openssf-malicious-packages-pinned-2026-12",
+        source_repo="https://github.com/ossf/malicious-packages",
+        source_commit="b7738a9544e02a354cbd39309daf27e27903f38c",
+        source_license="Apache-2.0",
+        curated_records_sha256="b" * 64,
+        source_hash_manifest_sha256="c" * 64,
+        report_count=1,
+        package_version_count=1,
+        fetched_at="2026-12-11T00:00:00+00:00",
+    )
+    bom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "components": [{
+            "type": "library",
+            "name": "pecko",
+            "version": "1.0.1",
+            "purl": "pkg:npm/pecko@1.0.1",
+            "bom-ref": "pkg-pecko",
+        }],
+    }
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/sbom/analyze",
+            content=json.dumps(bom).encode(),
+            headers={"X-SBOM-Format": "auto", "X-Allow-External-OSV": "false"},
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["external_lookup"] == "not_requested"
+    assert payload["openssf_malicious_package_catalog_checked"] is True
+    assert payload["openssf_malicious_package_match_count"] == 1
+    assert payload["malicious_package_match_count"] == 0
+    intel = payload["packages"][0]["openssf_malicious_package_intel"]
+    assert intel["matched"] is True
+    assert intel["status"] == "source_listed_exact_version"
+    assert intel["reports"][0]["report_id"] == "MAL-2024-88"
+    assert intel["registry_provenance"] == "unknown_not_proven_by_sbom"
+    assert intel["analyst_review_required"] is True
     assert app.state.store.list_incidents() == []
     app.state.store.close()

@@ -139,6 +139,33 @@ class SQLiteSocStore:
                     pypi_entry_count INTEGER NOT NULL,
                     fetched_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS openssf_malicious_package_versions (
+                    report_id TEXT NOT NULL,
+                    ecosystem_key TEXT NOT NULL,
+                    ecosystem TEXT NOT NULL,
+                    package_name TEXT NOT NULL,
+                    affected_version TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    details TEXT NOT NULL,
+                    references_json TEXT NOT NULL,
+                    source_path TEXT NOT NULL,
+                    source_sha256 TEXT NOT NULL,
+                    PRIMARY KEY(report_id, ecosystem_key, package_name, affected_version)
+                );
+                CREATE INDEX IF NOT EXISTS idx_openssf_package_version
+                    ON openssf_malicious_package_versions(ecosystem_key, package_name, affected_version);
+                CREATE TABLE IF NOT EXISTS openssf_malicious_package_feed_state (
+                    singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
+                    dataset_id TEXT NOT NULL,
+                    source_repo TEXT NOT NULL,
+                    source_commit TEXT NOT NULL,
+                    source_license TEXT NOT NULL,
+                    curated_records_sha256 TEXT NOT NULL,
+                    source_hash_manifest_sha256 TEXT NOT NULL,
+                    report_count INTEGER NOT NULL,
+                    package_version_count INTEGER NOT NULL,
+                    fetched_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -850,6 +877,292 @@ class SQLiteSocStore:
             "status": "version_not_listed",
             "package_name": row["package_name"],
             "note": "The package is listed as compromised only for specified versions; this exact version is not listed. This is not a clean bill of health.",
+        }
+
+    def replace_openssf_malicious_package_catalog(
+        self,
+        records: list[dict[str, Any]],
+        *,
+        dataset_id: str,
+        source_repo: str,
+        source_commit: str,
+        source_license: str,
+        curated_records_sha256: str,
+        source_hash_manifest_sha256: str,
+        report_count: int,
+        package_version_count: int,
+        fetched_at: str,
+    ) -> dict[str, Any]:
+        """Atomically replace the verified positive-only OpenSSF package-version snapshot."""
+        if not isinstance(records, list) or not records:
+            raise ValueError("refusing to import an empty OpenSSF package report set")
+        if len(records) > 100_000:
+            raise ValueError("OpenSSF package report count exceeds 100000")
+        for name, value in (
+            ("dataset ID", dataset_id),
+            ("source repository", source_repo),
+            ("source commit", source_commit),
+            ("source license", source_license),
+            ("fetched_at", fetched_at),
+        ):
+            if not isinstance(value, str) or not value or len(value) > 256:
+                raise ValueError(f"OpenSSF {name} is required")
+        for name, digest in (
+            ("curated JSONL", curated_records_sha256),
+            ("source hash manifest", source_hash_manifest_sha256),
+        ):
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError(f"OpenSSF {name} SHA-256 is invalid")
+        if not isinstance(report_count, int) or report_count != len(records):
+            raise ValueError("OpenSSF report count does not match the imported records")
+        if not isinstance(package_version_count, int) or not 0 < package_version_count <= 300_000:
+            raise ValueError("OpenSSF package-version count is outside the supported limit")
+
+        values: list[tuple[str, str, str, str, str, str, str, str, str, str]] = []
+        seen_report_ids: set[str] = set()
+        seen_version_rows: set[tuple[str, str, str, str]] = set()
+        for record in records:
+            if not isinstance(record, dict):
+                raise ValueError("OpenSSF package corpus contains a malformed record")
+            report_id = record.get("report_id")
+            ecosystem = record.get("ecosystem")
+            package_name = record.get("package_name")
+            versions = record.get("affected_versions")
+            source_path = record.get("source_path")
+            source_sha256 = record.get("source_sha256")
+            summary = record.get("summary", "")
+            details = record.get("details", "")
+            references = record.get("references", [])
+            if (
+                not isinstance(report_id, str) or not re.fullmatch(r"MAL-[A-Za-z0-9.-]{1,64}", report_id)
+                or not isinstance(ecosystem, str) or not ecosystem or len(ecosystem) > 64
+                or not isinstance(package_name, str) or not package_name or len(package_name) > 512
+                or not isinstance(versions, list) or not versions or len(versions) > 10000
+                or not isinstance(source_path, str) or not source_path or len(source_path) > 1024
+                or not isinstance(source_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", source_sha256)
+                or not isinstance(summary, str) or len(summary) > 512
+                or not isinstance(details, str) or len(details) > 4000
+                or not isinstance(references, list) or len(references) > 50
+            ):
+                raise ValueError(f"OpenSSF report {report_id!r} has invalid fields")
+            if report_id in seen_report_ids:
+                raise ValueError(f"duplicate OpenSSF report ID: {report_id}")
+            seen_report_ids.add(report_id)
+            for reference in references:
+                if not isinstance(reference, str) or len(reference) > 1024 or not reference.startswith("https://"):
+                    raise ValueError(f"OpenSSF report {report_id} contains an invalid reference")
+            for version in versions:
+                if not isinstance(version, str) or not version or len(version) > 256:
+                    raise ValueError(f"OpenSSF report {report_id} contains an invalid affected version")
+                identity = (report_id, ecosystem.casefold(), package_name, version)
+                if identity in seen_version_rows:
+                    raise ValueError(f"duplicate OpenSSF package-version row: {report_id}")
+                seen_version_rows.add(identity)
+                values.append((
+                    report_id,
+                    ecosystem.casefold(),
+                    ecosystem,
+                    package_name,
+                    version,
+                    summary,
+                    details,
+                    json.dumps(references, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
+                    source_path,
+                    source_sha256,
+                ))
+                if len(values) > 300_000:
+                    raise ValueError("OpenSSF package-version rows exceed 300000")
+        if len(values) != package_version_count:
+            raise ValueError("OpenSSF package-version count does not match expanded rows")
+
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                self._connection.execute("DELETE FROM openssf_malicious_package_versions")
+                self._connection.executemany(
+                    """
+                    INSERT INTO openssf_malicious_package_versions (
+                        report_id, ecosystem_key, ecosystem, package_name, affected_version,
+                        summary, details, references_json, source_path, source_sha256
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    values,
+                )
+                self._connection.execute(
+                    """
+                    INSERT INTO openssf_malicious_package_feed_state (
+                        singleton_id, dataset_id, source_repo, source_commit, source_license,
+                        curated_records_sha256, source_hash_manifest_sha256, report_count,
+                        package_version_count, fetched_at
+                    ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(singleton_id) DO UPDATE SET
+                        dataset_id=excluded.dataset_id,
+                        source_repo=excluded.source_repo,
+                        source_commit=excluded.source_commit,
+                        source_license=excluded.source_license,
+                        curated_records_sha256=excluded.curated_records_sha256,
+                        source_hash_manifest_sha256=excluded.source_hash_manifest_sha256,
+                        report_count=excluded.report_count,
+                        package_version_count=excluded.package_version_count,
+                        fetched_at=excluded.fetched_at
+                    """,
+                    (
+                        dataset_id, source_repo, source_commit, source_license,
+                        curated_records_sha256, source_hash_manifest_sha256, report_count,
+                        package_version_count, fetched_at,
+                    ),
+                )
+                self._connection.commit()
+            except Exception:
+                self._connection.rollback()
+                raise
+        return self.openssf_malicious_package_feed_status()
+
+    def openssf_malicious_package_feed_status(self) -> dict[str, Any]:
+        """Return the pinned corpus identity and integrity metadata."""
+        with self._lock:
+            row = self._connection.execute(
+                """
+                SELECT dataset_id, source_repo, source_commit, source_license,
+                       curated_records_sha256, source_hash_manifest_sha256,
+                       report_count, package_version_count, fetched_at
+                FROM openssf_malicious_package_feed_state WHERE singleton_id = 1
+                """
+            ).fetchone()
+        if row is None:
+            return {
+                "imported": False,
+                "dataset_id": None,
+                "source_repo": None,
+                "source_commit": None,
+                "source_license": None,
+                "curated_records_sha256": None,
+                "source_hash_manifest_sha256": None,
+                "report_count": 0,
+                "package_version_count": 0,
+                "fetched_at": None,
+            }
+        return {
+            "imported": True,
+            "dataset_id": row["dataset_id"],
+            "source_repo": row["source_repo"],
+            "source_commit": row["source_commit"],
+            "source_license": row["source_license"],
+            "curated_records_sha256": row["curated_records_sha256"],
+            "source_hash_manifest_sha256": row["source_hash_manifest_sha256"],
+            "report_count": row["report_count"],
+            "package_version_count": row["package_version_count"],
+            "fetched_at": row["fetched_at"],
+        }
+
+    def lookup_openssf_malicious_package(
+        self,
+        *,
+        ecosystem: str,
+        name: str,
+        version: str,
+    ) -> dict[str, Any]:
+        """Exact ecosystem/name/version lookup; source absence is never benign."""
+        status = self.openssf_malicious_package_feed_status()
+        if not status["imported"]:
+            return {
+                "available": False,
+                "matched": False,
+                "status": "not_imported",
+                "note": "No local OpenSSF malicious-package corpus has been imported.",
+                "source_repo": None,
+                "source_commit": None,
+            }
+        if (
+            not isinstance(ecosystem, str) or not ecosystem
+            or not isinstance(name, str) or not name
+            or not isinstance(version, str) or not version
+        ):
+            return {
+                "available": True,
+                "matched": False,
+                "status": "exact_identity_required",
+                "note": "An exact package ecosystem, name and pinned version are required.",
+                "source_repo": status["source_repo"],
+                "source_commit": status["source_commit"],
+            }
+
+        ecosystem_key = ecosystem.casefold()
+        with self._lock:
+            exact_rows = self._connection.execute(
+                """
+                SELECT report_id, ecosystem, package_name, affected_version,
+                       summary, details, references_json, source_path, source_sha256
+                FROM openssf_malicious_package_versions
+                WHERE ecosystem_key = ? AND package_name = ? AND affected_version = ?
+                ORDER BY report_id LIMIT 20
+                """,
+                (ecosystem_key, name, version),
+            ).fetchall()
+            package_row = self._connection.execute(
+                """
+                SELECT COUNT(DISTINCT affected_version) AS version_count
+                FROM openssf_malicious_package_versions
+                WHERE ecosystem_key = ? AND package_name = ?
+                """,
+                (ecosystem_key, name),
+            ).fetchone()
+
+        base = {
+            "available": True,
+            "source_repo": status["source_repo"],
+            "source_commit": status["source_commit"],
+            "dataset_id": status["dataset_id"],
+            "label": "reported_malicious_by_openssf",
+            "label_semantics": "upstream report; analyst interpretation required",
+            "registry_provenance": "unknown_not_proven_by_sbom",
+            "analyst_review_required": True,
+        }
+        if exact_rows:
+            reports = [
+                {
+                    "report_id": row["report_id"],
+                    "ecosystem": row["ecosystem"],
+                    "package_name": row["package_name"],
+                    "affected_version": row["affected_version"],
+                    "summary": row["summary"],
+                    "details": row["details"][:1200],
+                    "references": json.loads(row["references_json"]),
+                    "source_path": row["source_path"],
+                    "source_sha256": row["source_sha256"],
+                }
+                for row in exact_rows
+            ]
+            return {
+                **base,
+                "matched": True,
+                "status": "source_listed_exact_version",
+                "reports": reports,
+                "reports_truncated": len(exact_rows) == 20,
+                "note": (
+                    "The exact package version appears in an active OpenSSF malicious-package report. "
+                    "This is an upstream report label, not independently re-adjudicated ground truth. "
+                    "Verify resolved registry, lockfile integrity and build provenance before disposition."
+                ),
+            }
+        if package_row and int(package_row["version_count"]) > 0:
+            return {
+                **base,
+                "matched": False,
+                "status": "package_listed_other_versions",
+                "note": (
+                    "This package appears in the source, but the exact supplied version is not among "
+                    "its explicit affected-version observations. This is not a clean bill of health."
+                ),
+            }
+        return {
+            **base,
+            "matched": False,
+            "status": "not_listed_in_source",
+            "note": (
+                "No exact package identity was found in this positive-only source. "
+                "Absence is inconclusive and is not a benign label."
+            ),
         }
 
     def close(self) -> None:
