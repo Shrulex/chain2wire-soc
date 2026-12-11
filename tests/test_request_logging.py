@@ -28,6 +28,7 @@ def test_request_id_and_structured_log_use_route_template_and_omit_sensitive_inp
 
     caplog.set_level(logging.INFO, logger="chain2wire.access")
     with TestClient(app) as client:
+        client.cookies.set("session", "cookie-secret-marker")
         response = client.get(
             "/records/private-record-marker?api_key=query-secret-marker",
             headers={
@@ -35,7 +36,6 @@ def test_request_id_and_structured_log_use_route_template_and_omit_sensitive_inp
                 "x-request-id": "caller-controlled-request-id",
                 "x-forwarded-for": "192.0.2.99",
             },
-            cookies={"session": "cookie-secret-marker"},
         )
 
     assert response.status_code == 200
