@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import urllib.error
 import urllib.request
@@ -27,7 +28,7 @@ def _base_url(value: str, name: str) -> str:
 
 
 def _request(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None,
-             timeout: float = 120.0) -> tuple[int, Any]:
+             timeout: float = 120.0) -> tuple[int, Any, str | None]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
         url, data=body, method=method,
@@ -36,17 +37,19 @@ def _request(url: str, *, method: str = "GET", payload: dict[str, Any] | None = 
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             raw, status = response.read(), response.status
+            request_id = response.headers.get("X-Request-ID")
     except urllib.error.HTTPError as exc:
         raw, status = exc.read(), exc.code
+        request_id = exc.headers.get("X-Request-ID") if exc.headers else None
     except urllib.error.URLError as exc:
         raise RuntimeError(f"request failed for {url}: {exc.reason}") from exc
 
     if not raw:
-        return status, None
+        return status, None, request_id
     try:
-        return status, json.loads(raw.decode("utf-8"))
+        return status, json.loads(raw.decode("utf-8")), request_id
     except (UnicodeDecodeError, json.JSONDecodeError):
-        return status, raw.decode("utf-8", errors="replace")
+        return status, raw.decode("utf-8", errors="replace"), request_id
 
 
 def _expect_status(name: str, actual: int, expected: int, body: Any) -> None:
@@ -68,13 +71,19 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
     }
 
     def check(name: str, url: str, *, method: str = "GET",
-              payload: dict[str, Any] | None = None, expected: int = 200) -> Any:
-        status, body = _request(url, method=method, payload=payload, timeout=timeout)
+              payload: dict[str, Any] | None = None, expected: int = 200,
+              require_request_id: bool = False) -> Any:
+        status, body, request_id = _request(url, method=method, payload=payload, timeout=timeout)
         _expect_status(name, status, expected, body)
-        report["checks"].append({"name": name, "method": method, "status": status})
+        check_record: dict[str, Any] = {"name": name, "method": method, "status": status}
+        if require_request_id:
+            if not isinstance(request_id, str) or not re.fullmatch(r"[0-9a-f]{32}", request_id):
+                raise RuntimeError(f"{name}: expected server-generated 32-character hexadecimal X-Request-ID")
+            check_record["request_id"] = request_id
+        report["checks"].append(check_record)
         return body
 
-    health = check("api_health", f"{api}/healthz")
+    health = check("api_health", f"{api}/healthz", require_request_id=True)
     if not isinstance(health, dict) or health.get("status") != "ok":
         raise RuntimeError("api_health: expected status=ok")
     if health.get("read_only") is not True:
@@ -84,9 +93,9 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
     if health.get("seed_summary") is not None:
         raise RuntimeError("api_health: seed summary should be null when demo mode is disabled")
 
-    incidents = check("api_incidents", f"{api}/api/v1/incidents?limit=50")
-    telemetry = check("api_security_telemetry", f"{api}/api/v1/telemetry/events?limit=50")
-    drift = check("api_flow_drift", f"{api}/api/v1/telemetry/flow-drift?limit=50")
+    incidents = check("api_incidents", f"{api}/api/v1/incidents?limit=50", require_request_id=True)
+    telemetry = check("api_security_telemetry", f"{api}/api/v1/telemetry/events?limit=50", require_request_id=True)
+    drift = check("api_flow_drift", f"{api}/api/v1/telemetry/flow-drift?limit=50", require_request_id=True)
     for name, value in (("api_incidents", incidents), ("api_security_telemetry", telemetry),
                         ("api_flow_drift", drift)):
         if value != []:
@@ -95,8 +104,8 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
     dashboard_health = check("dashboard_health", f"{dashboard}/api/health")
     if not isinstance(dashboard_health, dict) or dashboard_health.get("status") != "ok":
         raise RuntimeError("dashboard_health: invalid health payload")
-    dashboard_incidents = check("dashboard_incidents", f"{dashboard}/api/incidents?limit=50")
-    dashboard_drift = check("dashboard_flow_drift", f"{dashboard}/api/telemetry/flow-drift?limit=50")
+    dashboard_incidents = check("dashboard_incidents", f"{dashboard}/api/incidents?limit=50", require_request_id=True)
+    dashboard_drift = check("dashboard_flow_drift", f"{dashboard}/api/telemetry/flow-drift?limit=50", require_request_id=True)
     import_disabled = check("dashboard_ingest_disabled", f"{dashboard}/api/ingest/formats", expected=503)
     if not isinstance(import_disabled, dict) or "disabled" not in str(import_disabled.get("detail", "")).lower():
         raise RuntimeError("dashboard_ingest_disabled: hosted upload route must explain that ingestion is disabled")
@@ -125,7 +134,7 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
         ("api_triage_write_blocked", f"{api}/api/v1/incidents/readonly-probe/triage", {}),
         ("dashboard_triage_write_blocked", f"{dashboard}/api/incidents/readonly-probe/triage", {}),
     ):
-        check(name, url, method="POST", payload=payload, expected=405)
+        check(name, url, method="POST", payload=payload, expected=405, require_request_id=True)
 
     report["check_count"] = len(report["checks"])
     report["passed"] = True
