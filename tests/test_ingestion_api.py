@@ -82,23 +82,40 @@ def test_cpu_mock_mode_keeps_event_in_durable_outbox(tmp_path):
     assert outbox.json()["pending"] == 1
 
 
-def test_optional_webhook_secret_is_enforced(tmp_path):
+def test_api_token_is_separate_from_github_webhook_hmac_secret(tmp_path):
     app = create_app(
         tmp_path / "events.sqlite3",
         publisher=RecordingPublisher(),
-        webhook_secret="dev-only-secret",
+        webhook_secret="github-hmac-secret",
+        api_token="separate-ingest-token",
     )
 
     with TestClient(app) as client:
         denied = client.post("/api/v1/events", json=pr_event())
+        wrong = client.post(
+            "/api/v1/events",
+            json=pr_event("evt-wrong-token"),
+            headers={"Authorization": "Bearer github-hmac-secret"},
+        )
         allowed = client.post(
             "/api/v1/events",
             json=pr_event("evt-api-secret"),
-            headers={"Authorization": "Bearer dev-only-secret"},
+            headers={"Authorization": "Bearer separate-ingest-token"},
         )
 
     assert denied.status_code == 401
+    assert wrong.status_code == 401
     assert allowed.status_code == 202
+
+
+def test_remote_ingestion_is_disabled_without_api_token(tmp_path):
+    app = create_app(
+        tmp_path / "events.sqlite3",
+        publisher=RecordingPublisher(),
+    )
+    client = TestClient(app, client=("198.51.100.20", 12345))
+    response = client.post("/api/v1/events", json=pr_event())
+    assert response.status_code == 503
 
 
 def test_explicit_timestamp_is_part_of_event_identity(tmp_path):
