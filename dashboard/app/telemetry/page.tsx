@@ -70,7 +70,7 @@ export default function TelemetryPage() {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
 
-  async function loadRecords(nextOffset = 0) {
+  async function loadRecords(nextOffset = 0, ignoreFilters = false) {
     setState("loading");
     setError("");
     try {
@@ -78,13 +78,13 @@ export default function TelemetryPage() {
         limit: String(PAGE_SIZE),
         offset: String(nextOffset)
       });
-      if (query.trim()) params.set("q", query.trim());
-      if (category.trim()) params.set("category", category.trim());
-      if (outcome !== "all") params.set("outcome", outcome);
-      if (severityMin !== "") params.set("severity_min", severityMin);
-      if (severityMax !== "") params.set("severity_max", severityMax);
-      if (startDate) params.set("start_time", localDateStart(startDate));
-      if (endDate) params.set("end_time", localDateEnd(endDate));
+      if (!ignoreFilters && query.trim()) params.set("q", query.trim());
+      if (!ignoreFilters && category.trim()) params.set("category", category.trim());
+      if (!ignoreFilters && outcome !== "all") params.set("outcome", outcome);
+      if (!ignoreFilters && severityMin !== "") params.set("severity_min", severityMin);
+      if (!ignoreFilters && severityMax !== "") params.set("severity_max", severityMax);
+      if (!ignoreFilters && startDate) params.set("start_time", localDateStart(startDate));
+      if (!ignoreFilters && endDate) params.set("end_time", localDateEnd(endDate));
 
       const response = await fetch("/api/telemetry/events?" + params.toString(), { cache: "no-store" });
       const payload = await response.json();
@@ -142,7 +142,7 @@ export default function TelemetryPage() {
               <label className="field-label" htmlFor="telemetry-query">Search source, host, user, process, IP, message or provenance ID</label>
               <input id="telemetry-query" className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="hostname, username, IP, commit SHA…" maxLength={128} />
               <div className="table-actions">
-                <label className="field-help">Category<input className="filter-input" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="e.g. authentication" maxLength={64} /></label>
+                <label className="field-help">Category<input className="search-input" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="e.g. authentication" maxLength={64} /></label>
                 <label className="field-help">Outcome<select className="filter-select" value={outcome} onChange={(event) => setOutcome(event.target.value)}><option value="all">All outcomes</option><option value="success">Success</option><option value="failure">Failure</option><option value="unknown">Unknown</option></select></label>
                 <label className="field-help">Severity min<input className="filter-input" type="number" min="0" max="10" value={severityMin} onChange={(event) => setSeverityMin(event.target.value)} /></label>
                 <label className="field-help">Severity max<input className="filter-input" type="number" min="0" max="10" value={severityMax} onChange={(event) => setSeverityMax(event.target.value)} /></label>
@@ -151,7 +151,7 @@ export default function TelemetryPage() {
                 <button className="primary-button" type="submit" disabled={state === "loading"}>SEARCH</button>
                 <button className="secondary-button" type="button" disabled={state === "loading"} onClick={() => {
                   setQuery(""); setCategory(""); setOutcome("all"); setSeverityMin(""); setSeverityMax(""); setStartDate(""); setEndDate("");
-                  window.setTimeout(() => void loadRecords(0), 0);
+                  void loadRecords(0, true);
                 }}>CLEAR</button>
               </div>
             </form>
