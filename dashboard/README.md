@@ -4,7 +4,7 @@ Next.js incident overview and evidence detail UI for the local SOC API.
 
 ## Requirements
 
-- Node.js 22 (Node 20.9 or newer is supported by the pinned Next.js release).
+- Node.js 24.22.1 (pinned in the repository root .node-version).
 - The Chain2Wire SOC FastAPI service running on loopback at port 8004.
 
 ## Start the API
