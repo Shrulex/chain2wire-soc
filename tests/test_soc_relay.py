@@ -361,3 +361,25 @@ def test_relayed_drift_context_alone_cannot_create_an_incident():
 def _assert_soc_record_accepted(client, record_input):
     response = client.post("/api/v1/records", json=record_input)
     assert response.status_code == 200
+
+
+def test_commit_source_offset_does_not_advance_other_partitions():
+    from kafka.structs import OffsetAndMetadata
+
+    from services.soc.relay import _commit_source_offset
+
+    topic_partition = object()
+
+    class Consumer:
+        committed = None
+
+        def commit(self, offsets):
+            self.committed = offsets
+
+    consumer = Consumer()
+    _commit_source_offset(consumer, topic_partition, 7)
+
+    assert list(consumer.committed) == [topic_partition]
+    committed_offset = consumer.committed[topic_partition]
+    assert isinstance(committed_offset, OffsetAndMetadata)
+    assert committed_offset.offset == 8
