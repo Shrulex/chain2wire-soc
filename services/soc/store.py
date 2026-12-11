@@ -203,25 +203,36 @@ class SQLiteSocStore:
         digest = hashlib.sha256(digest_json.encode("utf-8")).hexdigest()
 
         with self._lock:
-            existing = self._connection.execute(
-                "SELECT payload_sha256 FROM records WHERE record_id = ?",
-                (record_id,),
-            ).fetchone()
-            if existing:
-                if existing["payload_sha256"] != digest:
-                    raise RecordConflictError(
-                        f"record_id {record_id!r} already exists with different content"
-                    )
-                return False
-            self._connection.execute(
-                """
-                INSERT INTO records (
-                    record_id, record_type, scenario_id, payload_json, payload_sha256
-                ) VALUES (?, ?, ?, ?, ?)
-                """,
-                (record_id, record_type, scenario_id, payload_json, digest),
-            )
-        return True
+            cursor = self._connection.cursor()
+            cursor.execute("BEGIN IMMEDIATE")
+            try:
+                # Acquire the SQLite write reservation before checking the key.
+                # Independent API processes can therefore replay the same record
+                # without racing between SELECT and INSERT.
+                existing = cursor.execute(
+                    "SELECT payload_sha256 FROM records WHERE record_id = ?",
+                    (record_id,),
+                ).fetchone()
+                if existing:
+                    if existing["payload_sha256"] != digest:
+                        raise RecordConflictError(
+                            f"record_id {record_id!r} already exists with different content"
+                        )
+                    cursor.execute("COMMIT")
+                    return False
+                cursor.execute(
+                    """
+                    INSERT INTO records (
+                        record_id, record_type, scenario_id, payload_json, payload_sha256
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (record_id, record_type, scenario_id, payload_json, digest),
+                )
+                cursor.execute("COMMIT")
+                return True
+            except Exception:
+                cursor.execute("ROLLBACK")
+                raise
 
     def records_for_scenario(self, scenario_id: str) -> list[SocRecord]:
         with self._lock:
