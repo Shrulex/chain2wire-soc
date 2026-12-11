@@ -37,7 +37,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "action": ("event.action", "action", "act", "activity", "signature", "name", "event_name"),
     "severity": ("event.severity", "severity", "priority", "level", "risk_score"),
     "outcome": ("event.outcome", "outcome", "result", "status", "action_result"),
-    "host_name": ("host.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
+    "host_name": ("host_name", "host.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
     "user_name": ("user.name", "user", "username", "account", "subject"),
     "process_name": ("process.name", "process", "process_name", "Image", "ParentImage"),
     "process_id": ("process.pid", "pid", "proc", "process_id"),
@@ -307,6 +307,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
         else:
             try:
                 dialect = csv.Sniffer().sniff(text[:8192], delimiters=",\t;")
+                csv_delimiter = dialect.delimiter
                 detected = "tsv" if dialect.delimiter == "\t" else "csv"
             except csv.Error:
                 detected = "jsonl"
