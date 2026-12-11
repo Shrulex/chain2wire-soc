@@ -32,3 +32,17 @@ Unknown products, modifiers and condition syntax are rejected at import. The eva
 4. Review matches together with source and event metadata.
 
 The hosted Render demo is read-only and does not expose rule uploads or mutations. A rule match is not a confirmed incident; analyst review and corroborating evidence remain required.
+
+## MITRE ATT&CK rule-tag references
+
+Sigma rule matches preserve the original rule tags and additionally expose a constrained ATT&CK context object:
+- recognized Enterprise tactic tags are surfaced as rule-authored tactic labels;
+- tags matching attack.t#### or attack.t####.### are surfaced as technique references with links to the corresponding MITRE ATT&CK technique page;
+- duplicate tags are deduplicated in the derived context; unknown attack.* and non-ATT&CK tags remain in the original Sigma tags and are not re-labelled as tactics or techniques.
+
+The dashboard labels these as ATT&CK references supplied by the rule author. The event itself is not independently classified into a technique, and a match does not prove that an adversary performed the behavior. An imported rule can be incorrect, stale, over-broad or mis-tagged; analysts must review the rule text and underlying event evidence.
+
+References:
+- Sigma rule-tag conventions: https://github.com/SigmaHQ/sigma-specification
+- MITRE ATT&CK technique catalog: https://attack.mitre.org/techniques/
+- Example technique reference: https://attack.mitre.org/techniques/T1059/001/
