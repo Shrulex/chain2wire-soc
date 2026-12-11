@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
@@ -133,15 +134,21 @@ def _wait_records(expected: dict[str, str], timeout: float = 45.0) -> list[tuple
 def _wait_service_unavailable(url: str, timeout: float = 20.0) -> None:
     """Confirm a stopped API no longer answers its health endpoint."""
     deadline = time.monotonic() + timeout
+    last_status: int | None = None
     while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
-                if 200 <= int(response.status) < 500:
-                    time.sleep(0.5)
-                    continue
-        except Exception:
+                last_status = int(response.status)
+        except urllib.error.HTTPError as exc:
+            last_status = int(exc.code)
+            if last_status >= 500:
+                return
+        except (urllib.error.URLError, TimeoutError, OSError):
             return
-    raise RuntimeError(f"service remained reachable after stop: {url}")
+        time.sleep(0.5)
+    raise RuntimeError(
+        f"service remained reachable after stop: {url} (HTTP {last_status})"
+    )
 
 
 def _wait_relay_retry_log(
@@ -547,6 +554,12 @@ def run() -> None:
     if len([row for row in outage_duplicate_check if row[0] == outage_id]) != 1:
         raise AssertionError("outage recovery did not leave exactly one SOC evidence record")
 
+    incidents_after_recovery = _http_json(SOC_URL + "/api/v1/incidents")
+    if incidents_after_recovery != []:
+        raise AssertionError(
+            "source-only recovery event unexpectedly created a SOC incident"
+        )
+
     poison_id = "relay-runtime-poison-001"
     sentinel = "RAW_PAYLOAD_MUST_NOT_ENTER_QUARANTINE"
     poison_payload = {
@@ -661,6 +674,7 @@ def run() -> None:
                     "committed_after_recovery": outage_committed_offset,
                     "retry_log_verified": retry_log_evidence,
                     "soc_record_persisted_exactly_once": len(recovered_matches) == 1,
+                    "incidents_after_recovery": len(incidents_after_recovery),
                 },
                 "poison_event_id": poison_id,
                 "poison_committed_offset": poison_offset,
