@@ -51,7 +51,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "protocol": ("network.transport", "connection_info.protocol_name", "protocol_name", "transport_protocol", "proto", "protocol", "network.protocol"),
     "message": ("message", "msg", "event.original", "description", "reason"),
     "pr_id": ("github.pull_request.id", "github.pull_request.number", "pull_request.id", "pull_request.number", "pr.id", "pr_id", "pr_number"),
-    "commit_sha": ("git.commit.id", "commit.sha", "commit_sha", "vcs.commit.id", "head_sha", "revision.sha", "sha"),
+    "commit_sha": ("git.commit.id", "commit.sha", "commit_sha", "vcs.commit.id", "head_sha", "revision.sha"),
     "build_id": ("build.id", "build_id", "ci.build.id", "pipeline.id", "run_id", "buildkite.build_id", "github.run_id"),
     "container_id": ("container.id", "container_id", "docker.container.id", "k8s.container.id", "kubernetes.container.id"),
 }
