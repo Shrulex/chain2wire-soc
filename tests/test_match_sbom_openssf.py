@@ -37,3 +37,25 @@ def test_wrong_version_does_not_match():
     parsed = {"format": "spdx", "document_sha256": "b" * 64, "package_count": 1, "packages": [package]}
     result = match_packages(parsed, [report], operator_confirms_public_registry=False)
     assert result["candidate_match_count"] == 0
+
+
+def test_case_sensitive_maven_package_name_is_not_casefolded():
+    package = SbomPackage(
+        "org.example:Widget", "1.0.0", "Maven",
+        "pkg:maven/org.example/Widget@1.0.0", None,
+    )
+    report = {
+        "report_id": "MAL-2026-20",
+        "label": "reported_malicious_by_openssf",
+        "label_semantics": "upstream report; analyst interpretation required",
+        "package": {"ecosystem": "Maven", "name": "org.example:widget"},
+        "affected_versions": ["1.0.0"],
+        "source_path": "maven/org.example/widget/MAL-2026-20.json",
+        "source_sha256": "a" * 64,
+    }
+    parsed = {
+        "format": "cyclonedx", "document_sha256": "b" * 64,
+        "package_count": 1, "packages": [package],
+    }
+    result = match_packages(parsed, [report], operator_confirms_public_registry=False)
+    assert result["candidate_match_count"] == 0
