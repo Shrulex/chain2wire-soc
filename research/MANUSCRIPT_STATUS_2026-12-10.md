@@ -2,7 +2,7 @@
 
 ## Deliverable
 
-**Artifact status: working manuscript v0.1 exists.** The research branch now tracks **research/MASTER_MANUSCRIPT_V0.1.md**, a 10,007-word Markdown master with 13 numbered sections and 29 numbered references. It was created after the earlier repository audit. It is an evidence-bounded systems draft: quantitative findings are restricted to the repository's synthetic mechanism tests, and no public model or external-dataset detection result is claimed. The earlier statement that a 21-page Word master v0.2 existed remains unverified and is superseded. No Word/PDF/LaTeX export or publisher-formatted version has been produced; the exact page count must be measured only after a target venue and its current template are selected.
+**Artifact status: working manuscript v0.1 exists.** The research branch now tracks **research/MASTER_MANUSCRIPT_V0.1.md**, a 10,011-word Markdown master with 13 numbered sections and 29 numbered references. It was created after the earlier repository audit. It is an evidence-bounded systems draft: quantitative findings are restricted to the repository's synthetic mechanism tests, and no public model or external-dataset detection result is claimed. The earlier statement that a 21-page Word master v0.2 existed remains unverified and is superseded. No Word/PDF/LaTeX export or publisher-formatted version has been produced; the exact page count must be measured only after a target venue and its current template are selected.
 
 ## Literature coverage
 
@@ -23,7 +23,7 @@ The updated bibliographic records include publisher or author/institution metada
 
 1. Complete full-text reading and evidence extraction for every cited source; verify venue-specific citation metadata.
 2. Expand the related-work synthesis through backward/forward citation chaining and articulate the research gap against the most comparable works.
-3. Complete full-text appraisal and publisher-metadata checks for all references; expand component-wise ablations; admit a rights-cleared dataset; then select a venue and apply its exact Word/LaTeX template. The current Markdown master has no final page count.
+3. Complete full-text appraisal and publisher-metadata checks for all references; expand component-wise ablations; admit a rights-cleared dataset; then select a venue and apply its exact Word/LaTeX template. The current Markdown master has no final page count. Continue the broker-to-relay runtime validation before marking the M1 integration fully verified.
 4. Acquire only rights-cleared datasets, checksum immutable archives, audit licences and labels, and construct group-disjoint plus chronological splits.
 5. Train/freeze the planned subsystem models where needed and report baselines, ablations, calibration, coverage, exclusions, failed runs and negative outcomes.
 6. Complete the SOC decision ablation and evaluate the three-state policy on independently sourced event traces.

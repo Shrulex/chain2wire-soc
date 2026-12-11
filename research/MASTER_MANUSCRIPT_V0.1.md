@@ -265,7 +265,15 @@ Dependencies are separated so CPU contract tests can run without installing heav
 
 The project distinguishes unit and contract tests; synthetic mechanism experiments; Docker/strace fixture execution; Foundry local-EVM fixture execution; local full-stack HTTP tests; live Render deployment/health logs; external public-route smoke tests; and external-dataset or human-reviewed results. These classes are not interchangeable. A passing unit test does not demonstrate a live broker connection; a live health check does not demonstrate model accuracy; a seeded demo does not demonstrate real incident detection.
 
-### 6.3 Hosted research demo
+### 6.3 Dependency security and maintenance
+
+PR #50 added a repository-native, no-subscription security baseline. The main-branch dependency-security workflow installs the project runtime/test set (`[dev,graph,drift,service]`), runs `pip-audit --local --skip-editable`, runs Bandit over first-party Python directories at high severity and high confidence, and resolves the dashboard npm dependency tree before running `npm audit --audit-level=high`. Weekly Dependabot updates are configured for pip, npm, and GitHub Actions.
+
+The merged security change upgraded the test dependency floor to `pytest>=9.0.3,<10` and the build-system setuptools floor to `setuptools>=84.1.0,<85`, following advisories found by the first audit attempt. On main commit `3dd3c8b4fbead6bbe6986f995eb08102e94102c5`, the main CI [run #209](https://github.com/Shrulex/chain2wire-soc/actions/runs/48735272434) passed and the dependency-security [run #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/48735272279) passed. The final Python audit reported no known vulnerabilities in the installed set; the Bandit scan passed; and npm audit reported zero high/critical vulnerabilities.
+
+The scope is intentionally explicit. The security workflow does not install the optional heavyweight `gnn`, `llm`, `solidity`, or `soc` extras, so those optional dependency trees need separate installation and audit before a full environment-wide security claim. The dashboard still has no committed `package-lock.json`; the audit resolves a temporary lockfile in the runner. Dependabot PRs are reviewed individually and are not automatically merged. No paid scanner, subscription, external security SaaS, or billing-enabled service is used.
+
+### 6.4 Hosted research demo
 
 The application and dashboard are deployed as two Render Free web services in Singapore. The API uses read-only mode, demo mode, and an ephemeral SQLite path. The dashboard server-side route handlers call the API through its Render external HTTPS URL. The user confirmed that no payment method is attached to the Render workspace. No paid resources, databases, persistent disks, LLM services, or paid compute were added.
 

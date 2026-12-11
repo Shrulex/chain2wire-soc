@@ -214,3 +214,15 @@ This log records exact software/CI evidence separately from research benchmark r
 - **Evidence links in the manuscript:** correlation workflow #12 and JSON artifact SHA-256 03afda33b40057b87813cc95c126751ba02364384a77b616d3552ee1dd13d64f; M6 workflow #69 and fixture/artifact hashes; Docker workflow #21; Foundry workflow #6; main full-stack CI run #202.
 - **Claim boundary:** no external dataset admitted, no trained public model, no real-world detection result, no analyst study, and no arbitrary-code isolation proof. Synthetic results are explicitly identified as researcher-authored mechanism tests.
 - **Status:** working Markdown content source only. No Word/PDF/LaTeX export, final IEEE page count, chosen venue, author-contribution form or submission exists yet. Bibliographic metadata/full-text screening remain incomplete for part of the 29-reference dossier.
+
+
+## 2026-12-11 — Dependency security baseline merged
+
+- **PR:** [#50](https://github.com/Shrulex/chain2wire-soc/pull/50), squash merge commit `3dd3c8b4fbead6bbe6986f995eb08102e94102c5`.
+- **Main CI:** [run #209](https://github.com/Shrulex/chain2wire-soc/actions/runs/48735272434) passed on the merge commit after the pytest 9 / setuptools 84.2 upgrades.
+- **Security workflow:** [run #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/48735272279) passed. pip-audit reported no known vulnerabilities in installed `[dev,graph,drift,service]`; Bandit completed at `-lll -iii` for `services shared lab eval`; npm audit reported 0 high/critical vulnerabilities.
+- **Automation:** Dependabot weekly update configuration added for Python, npm, and GitHub Actions. Update PRs are reviewed individually; no auto-merge enabled. Several open Dependabot PRs are not considered accepted until their own CI and review complete.
+- **Known scan gap:** optional heavyweight extras `gnn`, `llm`, `solidity`, and `soc` are not installed by the security job. Dashboard npm audit generates a temporary lockfile because no committed lockfile exists.
+- **Deployment:** Render API deploy `dep-dcdq8gvf3r2c738vmevg` and dashboard deploy `dep-dcdq8gvf3r2c738vmf30` are live on the merge commit; both remain on Free plans.
+- **Cost:** no paid scanner, SaaS account, hosted broker, paid API, card, or billing change was introduced.
+- **Runtime follow-up:** live broker-to-SOC relay runtime validation is being attempted in a dedicated one-off branch using ephemeral containers; it is not yet a passed result.
