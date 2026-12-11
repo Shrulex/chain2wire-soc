@@ -93,17 +93,6 @@ export default function ProvenancePage() {
     );
   }, [snapshot]);
 
-  const linkedIds = useMemo(() => {
-    const ids = new Set<string>();
-    rows.forEach(({ edge }) => {
-      ids.add(edge.source_record_id);
-      ids.add(edge.target_record_id);
-    });
-    return ids;
-  }, [rows]);
-
-  const nodeCount = snapshot?.records.length || 0;
-  const unlinkedCount = Math.max(0, nodeCount - linkedIds.size);
 
   return (
     <main className="app-shell">
