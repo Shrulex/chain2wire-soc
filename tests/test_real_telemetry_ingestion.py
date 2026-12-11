@@ -107,7 +107,7 @@ def test_rejects_binary_oversized_bad_mappings_and_unsupported_xml():
     with pytest.raises(TelemetryInputError, match="10 MiB"):
         normalize_batch(b"x" * (10 * 1024 * 1024 + 1))
     with pytest.raises(TelemetryInputError, match="unsupported format"):
-        normalize_batch("x", file_format="xml")
+        normalize_batch("x", file_format="sysmon-evtx")
     with pytest.raises(TelemetryInputError, match="mapping targets"):
         normalize_batch("a,b\n1,2", file_format="csv", field_mapping={"evil": "b"})
 
@@ -502,9 +502,11 @@ def test_pcap_flow_import_summarizes_metadata_without_payload():
     second = IP(src="198.51.100.20", dst="192.0.2.10") / TCP(sport=443, dport=45000, flags="SA") / b"RESPONSE-PAYLOAD"
     writer.write(first)
     writer.write(second)
+    writer.flush()
+    pcap_bytes = capture.getvalue()
     writer.close()
 
-    result = normalize_batch(capture.getvalue(), source_name="edge-capture.pcap")
+    result = normalize_batch(pcap_bytes, source_name="edge-capture.pcap")
     assert result.detected_format == "pcap"
     assert len(result.events) == 1
     event = result.events[0]

@@ -284,7 +284,7 @@ def _gelf_record(record: dict[str, Any]) -> dict[str, Any]:
         "severity": level,
         "category": record.get("_category") or "application",
         "action": record.get("_action") or record.get("_facility"),
-        "user_name": record.get("_user_name") or record.get("_user"),
+        "user": record.get("_user_name") or record.get("_user"),
         "process_name": record.get("_process_name") or record.get("_application"),
         "src_ip": record.get("_src_ip") or record.get("_source_ip"),
         "dst_ip": record.get("_dst_ip") or record.get("_destination_ip"),
@@ -398,13 +398,14 @@ def _records_from_xml(text: str) -> tuple[list[dict[str, Any]], list[ParseError]
         raise TelemetryInputError(
             "XML could not be parsed safely; DTDs, entities and malformed documents are rejected"
         ) from exc
-    elements = list(root.iter())
-    if len(elements) > MAX_XML_ELEMENTS:
-        raise TelemetryInputError(f"XML contains more than {MAX_XML_ELEMENTS} elements")
-    events = [
-        item for item in elements
-        if _xml_local_name(item.tag).casefold() == "event"
-    ]
+    events: list[Any] = []
+    element_count = 0
+    for item in root.iter():
+        element_count += 1
+        if element_count > MAX_XML_ELEMENTS:
+            raise TelemetryInputError(f"XML contains more than {MAX_XML_ELEMENTS} elements")
+        if _xml_local_name(item.tag).casefold() == "event":
+            events.append(item)
     if not events:
         return [_xml_element_value(root)], []
     rows: list[dict[str, Any]] = []
