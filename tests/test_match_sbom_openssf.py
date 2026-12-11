@@ -65,7 +65,7 @@ def test_case_sensitive_maven_package_name_is_not_casefolded():
 
 
 def test_matcher_loads_only_digest_verified_jsonl(tmp_path):
-    raw = b'{"report_id":"MAL-2024-88"}\\n'
+    raw = b'{"report_id":"MAL-2024-88"}\n'
     dataset_path = tmp_path / "packages.jsonl"
     dataset_path.write_bytes(raw)
     manifest = {"curated_records_sha256": hashlib.sha256(raw).hexdigest()}
