@@ -84,7 +84,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
     checks_with_ids = [check for check in report["checks"] if "request_id" in check]
-    assert len(checks_with_ids) == 10
+    assert len(checks_with_ids) == 11
     assert all(
         len(check["request_id"]) == 32
         and all(character in "0123456789abcdef" for character in check["request_id"])
@@ -164,3 +164,23 @@ def test_hosted_verifier_rejects_missing_or_malformed_request_ids(headers):
     with patch("urllib.request.urlopen", side_effect=fake_urlopen):
         with pytest.raises(RuntimeError, match="server-generated 32-character hexadecimal X-Request-ID"):
             verify("https://api.example.test", "https://dashboard.example.test")
+
+def test_render_dashboard_triage_blocker_mints_request_id_without_proxying():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    route = (
+        root
+        / "dashboard"
+        / "app"
+        / "api"
+        / "incidents"
+        / "[incidentId]"
+        / "triage"
+        / "route.ts"
+    ).read_text(encoding="utf-8")
+    assert 'import { randomUUID } from "node:crypto"' in route
+    assert 'const requestId = randomUUID().replace(/-/g, "")' in route
+    assert '"X-Request-ID": requestId' in route
+    assert "proxySoc" not in route
+    assert "405" in route
