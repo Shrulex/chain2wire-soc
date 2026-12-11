@@ -5,23 +5,33 @@ on:
     branches: [main]
     paths:
       - "services/soc/kev_feed.py"
-      - "services/soc/main.py"
-      - "services/soc/sync_kev.py"
-      - "tests/test_soc_api.py"
-      - "services/soc/main.py"
-      - "services/soc/sync_kev.py"
-      - "tests/test_soc_api.py"
       - "services/soc/store.py"
-      - "eval/verify_kev_feed.py"
+      - "services/soc/main.py"
+      - "services/soc/sync_kev.py"
       - "tests/test_kev_feed.py"
+      - "tests/test_soc_api.py"
+      - "eval/verify_kev_feed.py"
+      - "dashboard/app/api/threat-intel/kev/route.ts"
+      - "dashboard/app/threat-intel/kev/page.tsx"
+      - "dashboard/components/Sidebar.tsx"
+      - "docs/security/THREAT_INTEL_SOURCES.md"
+      - "README.md"
       - ".github/workflows/cisa-kev-live-smoke.yml"
   pull_request:
     branches: [main]
     paths:
       - "services/soc/kev_feed.py"
       - "services/soc/store.py"
-      - "eval/verify_kev_feed.py"
+      - "services/soc/main.py"
+      - "services/soc/sync_kev.py"
       - "tests/test_kev_feed.py"
+      - "tests/test_soc_api.py"
+      - "eval/verify_kev_feed.py"
+      - "dashboard/app/api/threat-intel/kev/route.ts"
+      - "dashboard/app/threat-intel/kev/page.tsx"
+      - "dashboard/components/Sidebar.tsx"
+      - "docs/security/THREAT_INTEL_SOURCES.md"
+      - "README.md"
       - ".github/workflows/cisa-kev-live-smoke.yml"
   workflow_dispatch:
 
