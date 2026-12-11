@@ -365,8 +365,6 @@ def create_app(
             )
             if not duplicate:
                 rule_matches_created = _evaluate_sigma_event(event, store)
-            if not duplicate:
-                _evaluate_sigma_event(event, store)
         except EventConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
