@@ -21,6 +21,7 @@ class SafeRequestLoggingMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
         self.logger = logging.getLogger("chain2wire.access")
+        self.logger.setLevel(logging.INFO)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope.get("type") != "http":
