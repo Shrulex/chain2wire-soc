@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (scenarioId.length > 128) {
     return NextResponse.json({ detail: "Investigation scope ID must not exceed 128 characters." }, { status: 422 });
   }
-  if (/[\\x00-\\x1f\\x7f]/.test(scenarioId)) {
+  if (/[\x00-\x1f\x7f]/.test(scenarioId)) {
     return NextResponse.json({ detail: "Investigation scope ID must not contain control characters." }, { status: 422 });
   }
 
