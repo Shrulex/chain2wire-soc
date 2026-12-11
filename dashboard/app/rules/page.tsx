@@ -262,11 +262,14 @@ export default function RulesPage() {
                         {(item.match.attack_techniques?.length ?? 0) > 0 && (
                           <div className="field-help">
                             ATT&CK technique references supplied by rule:{" "}
-                            {item.match.attack_techniques?.map((technique) => (
-                              <a key={technique.technique_id} href={technique.url} target="_blank" rel="noreferrer">
-                                {technique.technique_id}
-                              </a>
-                            )).reduce((previous, current) => previous ? <>{previous}, {current}</> : current, null)}
+                            {item.match.attack_techniques?.map((technique, index, all) => (
+                              <span key={technique.technique_id}>
+                                <a href={technique.url} target="_blank" rel="noreferrer">
+                                  {technique.technique_id}
+                                </a>
+                                {index < all.length - 1 ? ", " : ""}
+                              </span>
+                            ))}
                           </div>
                         )}
                         {item.match.attack_mapping_note && (
