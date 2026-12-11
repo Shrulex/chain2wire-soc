@@ -16,6 +16,7 @@ TOPICS = {
     "build_scenario": "build.events",
     "zeek_connection": "zeek.flows",
     "flow_drift_observation": "wire.drift",
+    "security_telemetry": "security.telemetry",
 }
 
 
