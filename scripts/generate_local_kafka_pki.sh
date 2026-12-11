@@ -52,10 +52,10 @@ issue_cert "chain2wire-relay" "clientAuth" ""
 issue_cert "chain2wire-admin" "clientAuth" ""
 issue_cert "chain2wire-runtime-test" "clientAuth" ""
 
-install -m 600 "$WORK_DIR/ca.key" "$OUT_DIR/ca.key"
+install -m 640 "$WORK_DIR/ca.key" "$OUT_DIR/ca.key"
 install -m 644 "$WORK_DIR/ca.crt" "$OUT_DIR/ca.crt"
 for identity in broker chain2wire-ingestion chain2wire-relay chain2wire-admin chain2wire-runtime-test; do
-  install -m 600 "$WORK_DIR/$identity.key" "$OUT_DIR/$identity.key"
+  install -m 640 "$WORK_DIR/$identity.key" "$OUT_DIR/$identity.key"
   install -m 644 "$WORK_DIR/$identity.crt" "$OUT_DIR/$identity.crt"
 done
 rm -f "$OUT_DIR/ca.srl"
