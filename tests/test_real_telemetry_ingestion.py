@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import io
+import gzip
 
 import pytest
 from fastapi.testclient import TestClient
@@ -99,6 +100,37 @@ def test_cef_and_syslog_rfc5424_are_supported():
     syslog_result = normalize_batch(syslog, file_format="syslog-rfc5424")
     assert syslog_result.events[0].host_name == "fw-1"
     assert syslog_result.events[0].category == "syslog"
+
+
+def test_gzip_wrapped_jsonl_is_decompressed_with_the_same_normalizer():
+    original = (
+        '{"host":{"name":"edge-gzip-1"},"event":{"category":"authentication","action":"failed"}}\\n'
+    ).encode("utf-8")
+    parsed = normalize_batch(
+        gzip.compress(original),
+        file_format="auto",
+        source_name="security-events.jsonl.gz",
+    )
+    assert parsed.detected_format == "jsonl"
+    assert len(parsed.events) == 1
+    assert parsed.events[0].host_name == "edge-gzip-1"
+
+
+def test_gzip_wrapped_zeek_record_is_supported_and_preserves_source_format():
+    compressed = gzip.compress(json.dumps(REAL_ZEEK_CONN).encode("utf-8"))
+    parsed = normalize_batch(compressed, file_format="auto", source_name="conn.json.gz")
+    assert parsed.detected_format == "zeek-jsonl"
+    assert len(parsed.events) == 1
+    assert str(parsed.events[0].dst_ip) == "31.3.245.133"
+
+
+def test_gzip_corruption_and_decompression_bomb_fail_with_clear_error():
+    with pytest.raises(TelemetryInputError, match="gzip input is corrupt or truncated"):
+        normalize_batch(b"\\x1f\\x8bcorrupt-data", file_format="auto")
+
+    expansion_bomb = gzip.compress(b"A" * (10 * 1024 * 1024 + 1))
+    with pytest.raises(TelemetryInputError, match="decompressed limit"):
+        normalize_batch(expansion_bomb, file_format="auto")
 
 
 def test_rejects_binary_oversized_bad_mappings_and_unsupported_xml():
