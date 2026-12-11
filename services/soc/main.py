@@ -68,7 +68,11 @@ def create_app(
     configured_database = database_path or os.getenv(
         "SOC_DATABASE_PATH", ":memory:"
     )
-    app.state.store = store or SQLiteSocStore(configured_database)
+    app.state.store = store or SQLiteSocStore(
+        configured_database,
+        encryption_key=os.getenv("SOC_DATABASE_ENCRYPTION_KEY"),
+        require_encryption=os.getenv("SOC_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true",
+    )
     app.state.correlator = ProvenanceCorrelator()
     app.state.read_only = readonly_mode
     app.state.demo_mode = demo_mode
