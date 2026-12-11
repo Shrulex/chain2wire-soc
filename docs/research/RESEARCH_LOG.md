@@ -329,3 +329,55 @@
 - Reviewed `LICENSE.md`, `LICENSE-DATA.md`, `LICENSE-CODE`, and `THIRD_PARTY_NOTICES.md`: CC BY 4.0 covers repository-authored dataset/research content, MIT covers repository software, but third-party Solidity source, CVE records, explorer responses, bytecode and evidence retain their own terms. No blanket source-code reuse permission is asserted.
 - Decision: not admitted as the primary Reentrancy benchmark because one positive case cannot support group-disjoint class coverage; supplementary taxonomy/function-localization work is possible only after per-file source-rights review and claim adjudication. No files were fetched into the Chain2Wire workspace, no graph extraction was run, and no training was started.
 - Cross-checked `data/index.csv` and `validation/validation.csv` by CVE ID: among 542 contract rows, 491 non-refuted rows are matches, 43 non-refuted rows are non-matches, six refuted rows are still classified as correspondence matches, and two refuted rows are non-matches. The 26 library rows are outside contract validation. This reconciles the 497/45 validation totals with the 491-record selected `cve.json` catalogue.
+
+## 2026-12-10 — M4 deterministic verification harness, fixed fixtures only
+
+- The hosted Docker/strace integration run executed 20 tests successfully on an ephemeral GitHub Linux runner. The five baked-in fixture outcomes were: benign NO_EXPLOIT; external connection attempt NO_EXPLOIT; sinkhole connect-only NO_EXPLOIT with zero bytes; sinkhole upload PASS_EXPLOIT with 39 bytes recorded by the independent sinkhole; and timeout TIMEOUT.
+- A separate Foundry local-EVM run executed 10 tests successfully. The vulnerable synthetic vault fixture changed the owner-controlled balance from 2 ETH to 1 ETH and returned PASS_EXPLOIT; the patched fixture retained 2 ETH and returned NO_EXPLOIT.
+- The worker image builds strace into the image rather than installing it at runtime. The Docker controller runs outside the worker; the Docker socket is not mounted into worker or sinkhole containers. The worker and sinkhole use non-root identities, read-only roots, dropped capabilities, bounded resources and an internal-only sinkhole network where needed.
+- The verifier distinguishes attempted connect, successful connection, and independently recorded sinkhole-side byte transfer. Typed outcomes include PASS_EXPLOIT, NO_EXPLOIT, HARNESS_ERROR, TIMEOUT and INCONCLUSIVE.
+- These results validate only the fixed repository-owned fixtures on ephemeral runners. They do not prove safe execution of arbitrary hostile packages/contracts, container-escape resistance, complete syscall observation, real-world exploit coverage or production detection performance. See docs/sandbox/M4_INTEGRATION_RESULTS.md.
+
+## 2026-12-11 — OpenSSF package-intelligence dataset admission and SOC integration
+
+- PR #83 merged as ab5ddcac3aa4dfef69cdd54708f0290c888396e2; source snapshot is pinned to OpenSSF Malicious Packages commit b7738a9544e02a354cbd39309daf27e27903f38c. Admission hashes source report files, excludes withdrawn/range-only/ambiguous records, and records source identity, licence metadata, hashes, admission counts and exclusions.
+- PR #84 merged as 1d57be832f73fbce6940c27d2be05767e6642922; the real CI-produced corpus was imported into a local SOC database and an exact ecosystem/name/version SBOM candidate was sent through the SOC SBOM API. The integration verified report ID/hash provenance, source revision, local-only lookup, unknown registry provenance, analyst-review status and no incident side effect.
+- The local importer verifies both outer artifacts and each admitted report's source hash before an atomic snapshot replacement. The SOC API does not send SBOM contents to OpenSSF for this lookup. Independent OSV requests remain separately opt-in.
+- Interpretation: this is a positive-only upstream report corpus, not independently adjudicated ground truth, not a balanced benign/malicious sample, and not a valid standalone precision/recall/F1/FPR/AUC benchmark. Exact matches are analyst-review candidates; a missing match is inconclusive. The corpus does not establish which registry supplied an SBOM component.
+- No package archive, install script, dependency source or executable payload was downloaded, installed or run. No model was trained on this corpus.
+
+## 2026-12-11 — Redpanda mTLS, service identities and ACL enforcement
+
+- PR #85 merged as 71b47fdb6564925083051c812abc72bcb17ebf01. The disposable Redpanda v26.3.2 topology now requires client-certificate authentication on both Kafka listeners, uses distinct ingestion/relay/admin/runtime-test identities, and configures topic/group ACLs.
+- The local runtime run generated ephemeral certificates for each run. The CA private key remains on the host; generated secrets are git-ignored; the broker uses a staged configuration volume and does not receive extra capabilities or run as root. Remote/non-loopback plaintext Kafka bootstrap is rejected by the client helper.
+- The live relay runtime passed with real broker startup, ACL bootstrap, typed event delivery, trace-derived Zeek parser integration, duplicate replay, source-offset commits and schema-invalid quarantine. This is a single-node local/CI test, not multi-broker availability or production PKI proof.
+- The Redpanda Admin API is loopback-bound and protected-mode constrained, but is not independently authenticated in this lab. Processes able to execute in the broker/ACL initializer network namespace remain trusted. This is explicitly not a production Admin API security design.
+
+## 2026-12-11 — API read/write access separation and rate limiting
+
+- PR #89 merged as d992e71137e126cc61585060b406cadaa682f56f. SOC reads use SOC_API_READ_TOKEN (falling back to the write token); writes retain a separate SOC_API_TOKEN; ingestion event details/outbox endpoints use INGEST_API_TOKEN; GitHub webhook HMAC remains independent.
+- Both APIs apply an in-process token-bucket limit to mutation methods, default 120 requests/minute with burst 30 and a 4,096-client bound. Forwarded-IP headers are ignored.
+- The limiter is process-local/IP-based. It is not a distributed quota, WAF, DDoS defence, tenant RBAC or a substitute for an upstream gateway. The hosted public read-only demo must contain no real customer telemetry or evidence.
+
+## 2026-12-11 — Same-host multi-connection idempotency
+
+- PR #86 merged as c61b8c88658e0c331c8ebb884007abed3085d5ee. The SOC record store now obtains a SQLite write reservation with BEGIN IMMEDIATE before the record-ID lookup and insert, making duplicate/conflict outcomes deterministic across independent connections.
+- The new 12-connection suite covers identical and conflicting event-ID writes in the ingestion event/outbox store and identical and conflicting record-ID writes in the SOC store. It verifies one stored row and one outbox item for the winning ingestion event.
+- Scope: same-host independent SQLite connections. This is not a throughput benchmark, multi-host distributed write design, replication or HA evidence.
+
+## 2026-12-11 — Sigma rule-authored ATT&CK references
+
+- PR #87 merged as 25be02416e4b258efea532a490a0882f5cbe47c4. Sigma matches expose tactic and technique references parsed from the rule's own tags; the dashboard links technique IDs to MITRE ATT&CK.
+- The derived context retains provenance as rule-authored metadata. It is not inferred from event behavior, not independently validated against a versioned ATT&CK STIX catalogue, and not proof that a technique occurred. Rule matches remain context-only and do not create incidents or trigger automated response.
+
+## 2026-12-11 — Live SOC API outage/recovery fault injection
+
+- PR #90 merged as e35049d296f7f9a9fd59f98005530c731aacbc42. The live Redpanda verifier stopped the SOC API after the relay had committed a known source offset, published a valid next message, waited for a retryable delivery-error log for that exact Kafka offset, and checked the committed offset before restoring the API.
+- Observed run output: pr.events[0] source offset 2; committed offset 2 before outage, 2 during outage, and 3 after recovery. The event was persisted exactly once and the incident list remained empty. The verifier restores the SOC API in a finally path.
+- This proves one controlled single-node API stop/start recovery case in ephemeral CI. It does not prove broker failure recovery, multi-replica failover, disk recovery, multi-host resilience or an availability SLA. Quarantine-publication failure remains contract-tested only.
+
+## 2026-12-11 — Ingestion event/outbox backup and restore
+
+- PR #92 merged as acaa820cdd399b3de76a43b3e394d778663408af. The ingestion store now has an online SQLite/SQLCipher backup, verify and restore CLI using its separate EVENT_DATABASE_ENCRYPTION_KEY.
+- The backup includes WAL-committed pages, validates integrity/foreign keys and required event/outbox tables, reports pending-outbox and optional Sigma counts, writes to a temporary file and atomically publishes a verified snapshot. Default publication refuses to replace an existing destination; restore targets a separate path unless overwrite is explicitly requested.
+- The PR full CI test step reported 468 passed, 11 skipped and one warning. The new encrypted/plaintext backup and restore tests were included. This does not add scheduled backups, off-site replication, retention, alerting or a managed key vault. Those remain operator-managed.
