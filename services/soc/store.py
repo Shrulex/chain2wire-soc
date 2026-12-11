@@ -329,6 +329,52 @@ class SQLiteSocStore:
         ]
         return records, int(total_row["total"])
 
+    def records_for_graph(
+        self,
+        limit: int = 1000,
+        *,
+        scenario_id: str | None = None,
+        record_type: str | None = None,
+    ) -> tuple[list[SocRecord], bool]:
+        """Return a bounded newest-first evidence snapshot for graph inspection."""
+        if not 1 <= limit <= 2000:
+            raise ValueError("graph record limit must be between 1 and 2000")
+        if scenario_id is not None and (
+            not scenario_id.strip() or len(scenario_id) > 128
+            or any(ord(character) < 32 or ord(character) == 127 for character in scenario_id)
+        ):
+            raise ValueError("scenario_id must be 1–128 printable characters")
+        supported_types = {
+            "pull_request", "build_scenario", "zeek_connection", "code_alert",
+            "flow_alert", "flow_drift_observation", "security_telemetry", "sandbox_verdict",
+        }
+        if record_type is not None and record_type not in supported_types:
+            raise ValueError("unsupported record_type filter")
+        clauses: list[str] = []
+        parameters: list[Any] = []
+        if scenario_id is not None:
+            clauses.append("scenario_id = ?")
+            parameters.append(scenario_id.strip())
+        if record_type is not None:
+            clauses.append("record_type = ?")
+            parameters.append(record_type)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT record_type, payload_json FROM records
+                """ + where + """
+                ORDER BY rowid DESC LIMIT ?
+                """,
+                (*parameters, limit + 1),
+            ).fetchall()
+        truncated = len(rows) > limit
+        records = [
+            parse_soc_record(row["record_type"], json.loads(row["payload_json"]))
+            for row in rows[:limit]
+        ]
+        return records, truncated
+
     def records_by_ids(self, record_ids: Iterable[str]) -> list[SocRecord]:
         ids = sorted(set(record_ids))
         if not ids:
