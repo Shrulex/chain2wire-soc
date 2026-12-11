@@ -424,38 +424,65 @@ def test_ingestion_api_preserves_explicit_scenario_scope_and_provenance_ids(tmp_
     assert stored["container_id"] == "container-417"
 
 
-def test_windows_event_xml_maps_eventdata_and_reports_authentication_failure():
+def test_microsoft_documented_windows_event_4625_xml_maps_realistic_event_fields():
+    # This is the published Microsoft Learn Event 4625 XML example, retained
+    # only as a parser contract test; it is not an incident dataset.
     xml = """<?xml version="1.0" encoding="utf-8"?>
 <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
   <System>
-    <Provider Name="Microsoft-Windows-Security-Auditing" />
+    <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-A5BA-3E3B0328C30D}" />
     <EventID>4625</EventID>
+    <Version>0</Version>
     <Level>0</Level>
-    <TimeCreated SystemTime="2026-12-11T08:00:00.000Z" />
-    <EventRecordID>918273</EventRecordID>
+    <Task>12546</Task>
+    <Opcode>0</Opcode>
+    <Keywords>0x8010000000000000</Keywords>
+    <TimeCreated SystemTime="2015-09-08T22:54:54.962511700Z" />
+    <EventRecordID>229977</EventRecordID>
+    <Correlation />
+    <Execution ProcessID="516" ThreadID="3240" />
     <Channel>Security</Channel>
-    <Computer>DC-01.example.test</Computer>
-    <Execution ProcessID="900" ThreadID="901" />
+    <Computer>DC01.contoso.local</Computer>
+    <Security />
   </System>
   <EventData>
-    <Data Name="TargetUserName">analyst</Data>
-    <Data Name="IpAddress">192.0.2.44</Data>
-    <Data Name="LogonType">3</Data>
+    <Data Name="SubjectUserSid">S-1-5-18</Data>
+    <Data Name="SubjectUserName">DC01$</Data>
+    <Data Name="SubjectDomainName">CONTOSO</Data>
+    <Data Name="SubjectLogonId">0x3e7</Data>
+    <Data Name="TargetUserSid">S-1-0-0</Data>
+    <Data Name="TargetUserName">Auditor</Data>
+    <Data Name="TargetDomainName">CONTOSO</Data>
+    <Data Name="Status">0xc0000234</Data>
+    <Data Name="FailureReason">%%2307</Data>
+    <Data Name="SubStatus">0x0</Data>
+    <Data Name="LogonType">2</Data>
+    <Data Name="LogonProcessName">User32</Data>
+    <Data Name="AuthenticationPackageName">Negotiate</Data>
+    <Data Name="WorkstationName">DC01</Data>
+    <Data Name="TransmittedServices">-</Data>
+    <Data Name="LmPackageName">-</Data>
+    <Data Name="KeyLength">0</Data>
+    <Data Name="ProcessId">0x1bc</Data>
+    <Data Name="ProcessName">C:\\Windows\\System32\\winlogon.exe</Data>
+    <Data Name="IpAddress">127.0.0.1</Data>
+    <Data Name="IpPort">0</Data>
   </EventData>
 </Event>"""
-    result = normalize_batch(xml, source_name="Security-4625.xml")
+    result = normalize_batch(xml, source_name="Microsoft-Learn-Event-4625.xml")
     assert result.detected_format == "xml"
     assert len(result.events) == 1
     event = result.events[0]
     assert event.category == "authentication"
     assert event.action == "4625"
     assert event.outcome == "failure"
-    assert event.host_name == "DC-01.example.test"
-    assert event.user_name == "analyst"
-    assert str(event.src_ip) == "192.0.2.44"
-    assert event.process_id == 900
+    assert event.host_name == "DC01.contoso.local"
+    assert event.user_name == "Auditor"
+    assert str(event.src_ip) == "127.0.0.1"
+    assert event.process_id == 516
     assert event.attributes["windows_event_id"] == "4625"
     assert event.attributes["log_channel"] == "Security"
+    assert event.attributes["provider_name"] == "Microsoft-Windows-Security-Auditing"
 
 
 def test_xml_import_rejects_dtd_and_entity_expansion():
