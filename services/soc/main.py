@@ -116,7 +116,7 @@ def create_app(
     ) -> dict[str, Any]:
         require_writable(request, authorization)
         try:
-            record = parse_soc_record(request.record_type, request.payload)
+            record = parse_soc_record(record_request.record_type, record_request.payload)
             inserted = app.state.store.add_record(
                 record_request.record_type,
                 record,

@@ -137,6 +137,11 @@ def test_soc_write_api_requires_configured_bearer_token():
             json=body,
             headers={"Authorization": "Bearer wrong-secret"},
         )
+        missing_correlate = client.post(
+            "/api/v1/incidents/correlate",
+            json={"scenario_id": "dash-scenario"},
+        )
+        missing_triage = client.post("/api/v1/incidents/not-an-incident/triage")
         allowed = client.post(
             "/api/v1/records",
             json=body,
@@ -144,6 +149,8 @@ def test_soc_write_api_requires_configured_bearer_token():
         )
     assert missing.status_code == 401
     assert wrong.status_code == 401
+    assert missing_correlate.status_code == 401
+    assert missing_triage.status_code == 401
     assert allowed.status_code == 200
 
 
