@@ -15,7 +15,6 @@ from typing import Any
 from uuid import uuid4
 
 from kafka import KafkaConsumer, KafkaProducer
-from kafka.structs import TopicPartition
 
 from shared.schemas import (
     BuildScenarioEvent,
@@ -100,26 +99,43 @@ def _wait_records(expected: dict[str, str], timeout: float = 45.0) -> list[tuple
     raise RuntimeError(f"relay did not persist all expected records; found={last_rows!r}")
 
 
-def _wait_group_offset(partition: TopicPartition, minimum: int, timeout: float = 25.0) -> int:
+def _group_committed_offset(topic: str, partition: int) -> int | None:
+    """Read the relay group's committed offset without joining/rebalancing it."""
+    result = subprocess.run(
+        [
+            "docker", "compose", "--profile", "full-lab",
+            "exec", "-T", "redpanda", "rpk", "group", "describe", RELAY_GROUP,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    for line in result.stdout.splitlines():
+        columns = line.split()
+        if (
+            len(columns) >= 3
+            and columns[0] == topic
+            and columns[1].isdigit()
+            and int(columns[1]) == partition
+        ):
+            try:
+                return int(columns[2])
+            except ValueError:
+                return None
+    return None
+
+
+def _wait_group_offset(topic: str, partition: int, minimum: int, timeout: float = 30.0) -> int:
     deadline = time.monotonic() + timeout
     last_offset: int | None = None
     while time.monotonic() < deadline:
-        observer = KafkaConsumer(
-            bootstrap_servers=[KAFKA_BOOTSTRAP],
-            group_id=RELAY_GROUP,
-            enable_auto_commit=False,
-            request_timeout_ms=5000,
-            api_version_auto_timeout_ms=5000,
-        )
-        try:
-            last_offset = observer.committed(partition)
-        finally:
-            observer.close()
+        last_offset = _group_committed_offset(topic, partition)
         if last_offset is not None and last_offset >= minimum:
             return last_offset
         time.sleep(0.5)
     raise RuntimeError(
-        f"relay consumer group did not commit offset >= {minimum}; last={last_offset}"
+        f"relay consumer group did not commit {topic}[{partition}] offset >= {minimum}; last={last_offset}"
     )
 
 
@@ -269,7 +285,8 @@ def run() -> None:
             value=duplicate_value,
         ).get(timeout=15)
         duplicate_offset = _wait_group_offset(
-            TopicPartition(topic, duplicate_meta.partition),
+            topic,
+            duplicate_meta.partition,
             duplicate_meta.offset + 1,
         )
         rows_after_replay = _soc_rows(list(expected))
@@ -312,7 +329,8 @@ def run() -> None:
         producer.close(timeout=10)
 
     poison_offset = _wait_group_offset(
-        TopicPartition("pr.events", poison_meta.partition),
+        "pr.events",
+        poison_meta.partition,
         poison_meta.offset + 1,
     )
 
