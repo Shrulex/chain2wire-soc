@@ -36,7 +36,7 @@ The full policy classified all 16 oracle-labelled fixture scenarios correctly: f
 | Benign false-positive rate | 1.000 (40/40) | 0.000 (0/40) |
 | Attack recall | 1.000 (10/10) | 1.000 (10/10) |
 
-The adapter accepted 40 analyst-confirmed benign updates and rejected all 10 untrusted attack updates. The drift signal was injected by the test; River KSWIN was not used to detect the shift.
+The adapter accepted 40 trusted fixture updates (the test harness set the benign-confirmation flag) and rejected all 10 untrusted attack updates. These are synthetic input labels, not independent human analyst confirmations. The drift signal was injected by the test; River KSWIN was not used to detect the shift.
 
 ## Interpretation limits
 
