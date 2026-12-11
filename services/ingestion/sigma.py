@@ -593,7 +593,7 @@ def _attack_tag_context(tags: tuple[str, ...]) -> dict[str, Any]:
     techniques: dict[str, dict[str, str]] = {}
     for raw_tag in tags:
         tag = str(raw_tag).strip().casefold()
-        technique_match = re.fullmatch(r"attack\\.(t\\d{4}(?:\\.\\d{3})?)", tag)
+        technique_match = re.fullmatch(r"attack\.(t\d{4}(?:\.\d{3})?)", tag)
         if technique_match:
             technique_id = technique_match.group(1).upper()
             base_id, _, sub_id = technique_id.partition(".")
@@ -608,7 +608,7 @@ def _attack_tag_context(tags: tuple[str, ...]) -> dict[str, Any]:
                 "source": "sigma_rule_tag",
             }
             continue
-        tactic_match = re.fullmatch(r"attack\\.([a-z][a-z0-9_-]*)", tag)
+        tactic_match = re.fullmatch(r"attack\.([a-z][a-z0-9_-]*)", tag)
         if tactic_match:
             tactics.add(tag)
 
