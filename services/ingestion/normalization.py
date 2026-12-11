@@ -911,6 +911,15 @@ def normalize_batch(
             raise TelemetryInputError(f"field mapping for {target} must be a non-empty source field path")
 
     parse_content = _decompress_gzip_bounded(raw_content)
+    # Preserve the underlying text format hint in names such as events.jsonl.gz.
+    # JSON plus a trailing newline is valid JSON too, so content-only detection
+    # cannot distinguish a one-record JSONL file from a JSON document.
+    source_hint = source_name.strip().casefold()
+    if source_hint.endswith(".gz"):
+        source_hint = source_hint[:-3]
+    if normalized_format == "auto" and source_hint.endswith((".jsonl", ".ndjson")):
+        normalized_format = "jsonl"
+
     is_pcap = parse_content[:4] in PCAP_MAGIC
     if normalized_format == "pcap" or (normalized_format == "auto" and is_pcap):
         detected = "pcap"
