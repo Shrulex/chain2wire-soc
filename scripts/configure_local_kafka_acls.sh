@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eu
 
 rpk_admin() {
   rpk -X brokers=127.0.0.1:9092 -X tls.enabled=true -X tls.ca=/etc/redpanda/certs/ca.crt -X tls.cert=/etc/redpanda/certs/admin.crt -X tls.key=/etc/redpanda/certs/admin.key -X admin.hosts=127.0.0.1:9644 "$@"
@@ -13,17 +13,11 @@ for topic in pr.events build.events zeek.flows wire.drift security.telemetry cha
 done
 
 acl_topic() {
-  local principal="$1"
-  local operations="$2"
-  local topic="$3"
-  rpk_admin security acl create --allow-principal "$principal" --operation "$operations" --topic "$topic"
+  rpk_admin security acl create --allow-principal "$1" --operation "$2" --topic "$3"
 }
 
 acl_group() {
-  local principal="$1"
-  local operations="$2"
-  local group="$3"
-  rpk_admin security acl create --allow-principal "$principal" --operation "$operations" --group "$group"
+  rpk_admin security acl create --allow-principal "$1" --operation "$2" --group "$3"
 }
 
 for topic in pr.events build.events zeek.flows wire.drift security.telemetry; do
