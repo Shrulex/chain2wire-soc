@@ -215,3 +215,8 @@ The generic benchmark evaluator is `eval/benchmark.py`. It binds predictions to 
 The CGT eThor reentrancy/SWC-107 subset was quarantined after its own paper reported 166 problematic/incorrect classifications for this weakness category; it is not an approved training set. Its label audit is documented in [CGT Evaluation Protocol](docs/research/CGT_EVALUATION_PROTOCOL.md). ReentrancyStudy-Data is under investigation but not approved. SmartBugs Curated remains a separate weakly supervised localization candidate. See [M7 Evaluation Protocol](docs/research/M7_EVALUATION_PROTOCOL.md) and [M7 Research Log](docs/research/M7_RESEARCH_LOG.md).
 
 No public data, graph artifacts, or model checkpoints are committed. Source contracts retain original per-file licenses. No public benchmark result is claimed.
+
+
+## P2 — Version-aware SBOM vulnerability context
+
+A local SBOM assessment route and dashboard page accept CycloneDX JSON 1.4–1.6 and SPDX JSON 2.2–2.3 with versioned Package URLs. The uploaded inventory is parsed in memory and is not stored. A separate operator consent checkbox is required before package identities/versions are sent to the free public OSV API; OSV version matching is used rather than locally approximated semver rules. Matching CVE aliases are compared against the already-imported local CISA KEV snapshot. Results are analyst context only and do not create incidents or trigger response. See [SBOM assessment boundaries](docs/security/SBOM_VULNERABILITY_CONTEXT.md).
