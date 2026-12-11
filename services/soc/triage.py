@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, TypedDict
 
 from shared.schemas import DialecticalDecision
+from services.soc.policy import TriagePolicySnapshot, default_triage_policy
 from services.soc.models import CorrelatedIncident, SocRecord
 from services.soc.tools import challenger_tool, investigator_tool, judge_tool
 
@@ -14,6 +15,7 @@ class TriageState(TypedDict, total=False):
     investigator: dict[str, Any]
     challenger: dict[str, Any]
     judge: dict[str, Any]
+    policy_snapshot: dict[str, Any]
 
 
 def _investigator_node(state: TriageState) -> dict[str, Any]:
@@ -25,7 +27,16 @@ def _challenger_node(state: TriageState) -> dict[str, Any]:
 
 
 def _judge_node(state: TriageState) -> dict[str, Any]:
-    return {"judge": judge_tool(state["incident"], state["investigator"], state["challenger"])}
+    policy = TriagePolicySnapshot.model_validate(state["policy_snapshot"])
+    return {
+        "judge": judge_tool(
+            state["incident"],
+            state["investigator"],
+            state["challenger"],
+            code_dismiss_score_max=policy.settings.code_dismiss_score_max,
+            flow_dismiss_score_max=policy.settings.flow_dismiss_score_max,
+        )
+    }
 
 
 def build_langgraph():
@@ -50,8 +61,20 @@ def run_dialectical_triage(
     records: list[SocRecord],
     *,
     use_langgraph: bool | None = None,
+    policy_snapshot: dict[str, Any] | TriagePolicySnapshot | None = None,
 ) -> DialecticalDecision:
-    state: TriageState = {"incident": incident, "records": records}
+    active_policy = (
+        policy_snapshot
+        if isinstance(policy_snapshot, TriagePolicySnapshot)
+        else TriagePolicySnapshot.model_validate(policy_snapshot)
+        if policy_snapshot is not None
+        else default_triage_policy()
+    )
+    state: TriageState = {
+        "incident": incident,
+        "records": records,
+        "policy_snapshot": active_policy.model_dump(mode="json"),
+    }
     if use_langgraph is not False:
         try:
             graph = build_langgraph()
@@ -78,4 +101,6 @@ def run_dialectical_triage(
         confidence=result["confidence"],
         evidence_refs=result["evidence_refs"],
         sarif_artifact_ref=result["sarif_artifact_ref"],
+        triage_policy_version=active_policy.version,
+        triage_policy_sha256=active_policy.sha256,
     )
