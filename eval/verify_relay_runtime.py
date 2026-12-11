@@ -242,7 +242,7 @@ def run() -> None:
         raise AssertionError(f"unexpected SOC record count: {rows!r}")
 
     drift = _http_json(SOC_URL + "/api/v1/telemetry/flow-drift")
-    drift_ids = {item.get("event_id") for item in drift if isinstance(item, dict)}
+    drift_ids = {item.get("record_id") for item in drift if isinstance(item, dict)}
     if "relay-runtime-drift-001" not in drift_ids:
         raise AssertionError("relayed drift context is not visible through the drift endpoint")
 
