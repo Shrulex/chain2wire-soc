@@ -1,6 +1,7 @@
 name: Chain2Wire-SOC Live Relay Runtime Smoke
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - verification/relay-runtime-smoke
