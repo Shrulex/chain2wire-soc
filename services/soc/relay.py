@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 from pydantic import ValidationError
 
 from services.soc.models import parse_soc_record
+from shared.kafka_security import kafka_client_security_options
 
 
 TOPIC_RECORD_TYPES = {
@@ -325,6 +326,7 @@ def main() -> None:
     consumer = KafkaConsumer(
         *configured_topics,
         bootstrap_servers=[item.strip() for item in bootstrap.split(",")],
+        **kafka_client_security_options(bootstrap),
         group_id=os.getenv("SOC_RELAY_GROUP_ID", "chain2wire-soc-relay-v1"),
         enable_auto_commit=False,
         auto_offset_reset=os.getenv("SOC_RELAY_OFFSET_RESET", "earliest"),
@@ -332,6 +334,7 @@ def main() -> None:
     )
     producer = KafkaProducer(
         bootstrap_servers=[item.strip() for item in bootstrap.split(",")],
+        **kafka_client_security_options(bootstrap),
         acks="all",
         retries=3,
         max_in_flight_requests_per_connection=1,
