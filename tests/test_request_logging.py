@@ -183,3 +183,14 @@ def test_documented_and_deployed_uvicorn_launches_disable_raw_access_logging():
                 assert "--no-access-log" in line, (
                     f"raw Uvicorn access logging enabled in {relative}: {line}"
                 )
+
+
+def test_dashboard_proxies_replace_client_request_id_and_forward_backend_id():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for relative in ("dashboard/lib/proxy.ts", "dashboard/lib/proxy-ingestion.ts"):
+        source = (root / relative).read_text(encoding="utf-8")
+        assert 'headers.delete("x-request-id")' in source
+        assert 'responseHeaders.set("x-request-id", upstreamRequestId)' in source
+        assert '/^[0-9a-f]{32}$/i.test(upstreamRequestId)' in source
