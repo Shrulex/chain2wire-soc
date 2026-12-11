@@ -225,3 +225,8 @@ A local SBOM assessment route and dashboard page accept CycloneDX JSON 1.4–1.6
 ## P2 — Global evidence reference graph
 
 The provenance workspace now reads a bounded snapshot of all stored typed evidence records, including imported security telemetry that is not part of an incident. It creates record-to-reference edges only for exact shared PR, commit, build, container and evidence-reference values. Scenario IDs, timestamps, shared hosts and IPs are not treated as causal links. The graph is an inspectable lineage view, not a trained graph-anomaly detector. See docs/architecture/GLOBAL_EVIDENCE_REFERENCE_GRAPH.md.
+
+
+## P2 — Signed source provenance
+
+The Sigstore source-provenance workflow creates a reproducible archive of a main-branch commit and an in-toto Statement v1 with the SLSA provenance v1 predicate. It checks that the statement binds the exact archive SHA-256 and Git commit. A keyless Cosign signing job is available through a manual workflow dispatch and is gated by explicit consent because publishing to public Sigstore Rekor exposes repository, commit and workflow metadata. Normal main pushes create only a private preparation artifact. See docs/security/SIGSTORE_SOURCE_PROVENANCE.md.

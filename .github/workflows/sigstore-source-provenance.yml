@@ -1,0 +1,140 @@
+name: Sigstore source provenance
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_to_public_rekor:
+        description: "Publish signer identity, private repository name, commit and workflow metadata to the public Sigstore transparency log."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the exact source commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Record build start time
+        id: start
+        run: echo "started_on=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+      - name: Create source archive from the checked-out commit
+        run: |
+          git archive --format=tar "$GITHUB_SHA" | gzip -n > chain2wire-source.tar.gz
+          test -s chain2wire-source.tar.gz
+      - name: Generate SLSA provenance v1 statement
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STARTED_ON: ${{ steps.start.outputs.started_on }}
+          WORKFLOW_PATH: .github/workflows/sigstore-source-provenance.yml
+        run: |
+          python eval/create_slsa_provenance.py \
+            --archive chain2wire-source.tar.gz \
+            --output chain2wire-source.intoto.jsonl \
+            --repository "$REPOSITORY" \
+            --commit "$COMMIT" \
+            --ref "$REF" \
+            --workflow-path "$WORKFLOW_PATH" \
+            --event-name "$EVENT_NAME" \
+            --run-id "$RUN_ID" \
+            --run-attempt "$RUN_ATTEMPT" \
+            --run-url "$RUN_URL" \
+            --started-on "$STARTED_ON"
+      - name: Verify the statement binds the archive and main commit
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          python eval/verify_slsa_provenance.py \
+            --statement chain2wire-source.intoto.jsonl \
+            --archive chain2wire-source.tar.gz \
+            --repository "$REPOSITORY" \
+            --commit "$COMMIT" \
+            --workflow-path .github/workflows/sigstore-source-provenance.yml
+      - name: Record archive and statement digests
+        run: |
+          sha256sum chain2wire-source.tar.gz chain2wire-source.intoto.jsonl | tee SHA256SUMS
+      - name: Upload private provenance preparation bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: chain2wire-source-provenance-unsigned
+          path: |
+            chain2wire-source.tar.gz
+            chain2wire-source.intoto.jsonl
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+  sign:
+    needs: prepare
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_to_public_rekor == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the prepared source and statement from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: chain2wire-source-provenance-unsigned
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify the statement before public signing
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          archive = Path("chain2wire-source.tar.gz")
+          statement = json.loads(Path("chain2wire-source.intoto.jsonl").read_text())
+          subject = statement["subject"][0]
+          actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert subject["name"] == archive.name
+          assert subject["digest"]["sha256"] == actual
+          assert statement["predicate"]["buildDefinition"]["externalParameters"]["workflow"]["repository"] == os.environ["REPOSITORY"]
+          assert statement["predicate"]["buildDefinition"]["resolvedDependencies"][0]["digest"]["gitCommit"] == os.environ["COMMIT"]
+          PY
+      - name: Sign the in-toto statement with GitHub Actions OIDC
+        run: cosign sign-blob --yes --bundle chain2wire-source.intoto.sigstore.json chain2wire-source.intoto.jsonl
+      - name: Verify the signature against this exact workflow identity
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          IDENTITY="https://github.com/$REPOSITORY/.github/workflows/sigstore-source-provenance.yml@refs/heads/main"
+          cosign verify-blob \
+            --bundle chain2wire-source.intoto.sigstore.json \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            chain2wire-source.intoto.jsonl
+      - name: Upload the Sigstore-signed provenance bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: chain2wire-source-provenance-sigstore
+          path: |
+            chain2wire-source.tar.gz
+            chain2wire-source.intoto.jsonl
+            chain2wire-source.intoto.sigstore.json
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
