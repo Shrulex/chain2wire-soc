@@ -10,6 +10,7 @@ This is a single-node local/CI security configuration. It demonstrates authentic
 
 Run this once from the repository root before starting the full lab:
 
+    export KAFKA_CERT_GID="$(id -g)"
     bash scripts/generate_local_kafka_pki.sh
 
 The script creates .local-secrets/kafka/ with:
@@ -17,7 +18,7 @@ The script creates .local-secrets/kafka/ with:
 - A broker certificate with SANs for redpanda, localhost, and 127.0.0.1 (30-day validity).
 - Separate 30-day client certificates for chain2wire-ingestion, chain2wire-relay, chain2wire-admin, and chain2wire-runtime-test.
 
-The script refuses to overwrite existing private keys. To rotate the local test PKI, stop the lab, back up anything needed, remove .local-secrets/kafka/, and regenerate all identities. A new CA requires all leaves to be regenerated together. The script sets private-key permissions to owner-only where supported.
+The script refuses to overwrite existing private keys. To rotate the local test PKI, stop the lab, back up anything needed, remove .local-secrets/kafka/, and regenerate all identities. A new CA requires all leaves to be regenerated together. The script sets private-key permissions to 0640. They remain unreadable by other users; the host's primary group is granted read access so non-root containers can read the mounted keys. Compose adds that group as a supplementary group to only the broker, one-shot ACL initializer, ingestion API and relay. The GitHub workflow exports KAFKA_CERT_GID from id -g before Compose starts. The CA key stays on the host.
 
 .local-secrets/ is git-ignored. Never commit or share these private keys. The CA private key is retained only on the host and is not mounted into a container. The broker key is mounted read-only into Redpanda; service client keys are mounted read-only only into their respective service. The admin client key is mounted only into the one-shot ACL initializer. The runtime-test key is mounted into the broker container only because the verifier runs rpk group describe there using that restricted test identity.
 
@@ -70,6 +71,7 @@ The GitHub Actions workflow generates a fresh PKI for every ephemeral run, start
 
 Local command sequence (requires Docker Compose and the existing local SQLCipher keys):
 
+    export KAFKA_CERT_GID="$(id -g)"
     python -m pip install -e ".[dev,service,encrypted-storage]"
     bash scripts/generate_local_kafka_pki.sh
     docker compose --profile full-lab up --build --detach --wait --wait-timeout 360 redpanda ingestion-api soc-api soc-relay
