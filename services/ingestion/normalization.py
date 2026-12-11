@@ -487,9 +487,11 @@ def _normalize_record(
             break
         if SECRET_KEY.search(str(key)) or value is None:
             continue
+        mapped_roots = {source_path.split(".", 1)[0].casefold() for source_path in mapping.values()}
         if (
             str(key).casefold() in aliases
             or str(key).casefold() in PROVENANCE_PARENT_KEYS
+            or str(key).casefold() in mapped_roots
             or key in mapping.values()
         ):
             continue
