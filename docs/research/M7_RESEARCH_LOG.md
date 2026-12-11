@@ -60,3 +60,13 @@ M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTH
 - Filename suffixes identify 58 `_reeN` and 67 `_safeN` files, but these remain unverified labels. The MIT-only subset contains 8/7 by filename and is too small/curated to support a primary benchmark or credible generalisation claim.
 - Decision: retain as a controlled-mechanism/parser candidate only; keep GPL source out of the Chain2Wire repository. The root MIT licence is not a blanket grant for dataset contracts.
 - No source files were copied or executed, no archive was downloaded, no laptop storage used, no training or metric run occurred.
+
+
+## 2026-12-12 — OpenSSF malicious-package metadata admission and SOC SBOM integration
+
+- Admitted a reproducible metadata-only snapshot of the OpenSSF Malicious Packages repository at pinned commit `b7738a9544e02a354cbd39309daf27e27903f38c`, whose pinned `LICENSE` identifies Apache License 2.0.
+- Admission examined 243,043 source reports; 36,452 active reports were admitted across 36,451 distinct package identities and 77,857 explicit package-version observations. 206,591 reports were excluded, including 362 reports in the withdrawn source tree. The curated JSONL SHA-256 is `192ce6509f18611a34c5c8b9b7453ed91cc22f181be559a64e9847bbd2088916`.
+- The real-source verifier checked the expected upstream identities for `npm:pecko@1.0.1` (MAL-2024-88), `npm:ycs` versions 3.9.9 / 4.1.0 / 4.1.1 (MAL-2024-1063), and `npm:yazxz` versions 3.0.0 / 5.0.0 (MAL-2026-19041), and confirmed withdrawn MAL-2024-2904 remained excluded.
+- Exact ecosystem/name/version matching was exercised through the SOC SBOM API. The real `npm:pecko@1.0.1` case returned one candidate match, retained `unknown_not_proven_by_sbom` registry provenance, remained context-only and created no incident.
+- Implementation and live-source verification: PR #83; admission workflow run [#48850864855](https://github.com/Shrulex/chain2wire-soc/actions/runs/48850864855) passed on the PR head, including import through the local SOC SBOM API. The main-branch admission workflow [#48851432421](https://github.com/Shrulex/chain2wire-soc/actions/runs/48851432421) also passed after merge.
+- This is a positive-only, upstream-reported malicious-package reference corpus, not independently re-adjudicated ground truth. It contains no validated benign controls; no classifier training, calibration, precision/recall/F1/FPR/AUC estimate, malware execution or package-source acquisition was performed. The corpus is approved only for local analyst context and exact-version matching.
