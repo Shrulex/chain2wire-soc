@@ -244,3 +244,19 @@ def test_event_detail_and_outbox_status_require_ingestion_token(tmp_path):
     assert allowed_event.status_code == 200
     assert denied_outbox.status_code == 401
     assert allowed_outbox.status_code == 200
+
+
+def test_ingestion_app_factory_enforces_default_write_burst(tmp_path):
+    app = create_app(tmp_path / "rate-limited.sqlite3", publisher=RecordingPublisher())
+    statuses = []
+    with TestClient(app) as client:
+        for index in range(31):
+            response = client.post(
+                "/api/v1/events",
+                json=pr_event(f"rate-limited-event-{index}"),
+            )
+            statuses.append(response.status_code)
+
+    assert statuses[:30] == [202] * 30
+    assert statuses[30] == 429
+
