@@ -6,11 +6,13 @@ identity, a hash, redacted bounded attributes and explicit timestamp quality.
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import io
 import json
 import math
 import re
+import zlib
 from dataclasses import dataclass, field
 from defusedxml import ElementTree as SafeET
 from datetime import datetime, timezone
@@ -101,6 +103,26 @@ class ParseResult:
 
 class TelemetryInputError(ValueError):
     """The uploaded batch cannot be parsed safely."""
+
+
+def _decompress_gzip_bounded(content: bytes) -> bytes:
+    """Expand a gzip wrapper without allowing decompression beyond the batch cap."""
+    if not content.startswith(b"\\x1f\\x8b"):
+        return content
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(content), mode="rb") as stream:
+            expanded = stream.read(MAX_BATCH_BYTES + 1)
+    except (OSError, EOFError, zlib.error) as exc:
+        raise TelemetryInputError(
+            "gzip input is corrupt or truncated; provide a complete gzip stream"
+        ) from exc
+    if len(expanded) > MAX_BATCH_BYTES:
+        raise TelemetryInputError(
+            "gzip input expands beyond the 10 MiB decompressed limit"
+        )
+    if not expanded:
+        raise TelemetryInputError("gzip input expands to an empty upload")
+    return expanded
 
 
 def _safe_value(value: Any, limit: int = MAX_ATTRIBUTE_CHARS, depth: int = 0) -> Any:
@@ -888,15 +910,16 @@ def normalize_batch(
         if not isinstance(path, str) or not path.strip() or len(path) > 256:
             raise TelemetryInputError(f"field mapping for {target} must be a non-empty source field path")
 
-    is_pcap = raw_content[:4] in PCAP_MAGIC
+    parse_content = _decompress_gzip_bounded(raw_content)
+    is_pcap = parse_content[:4] in PCAP_MAGIC
     if normalized_format == "pcap" or (normalized_format == "auto" and is_pcap):
         detected = "pcap"
-        rows, errors = _records_from_pcap(raw_content)
+        rows, errors = _records_from_pcap(parse_content)
     else:
         if normalized_format == "pcap":
             raise TelemetryInputError("PCAP/PCAPNG header is missing, truncated or unrecognized")
         try:
-            text = raw_content.decode("utf-8-sig")
+            text = parse_content.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
             raise TelemetryInputError(
                 "input must be UTF-8 text or a supported PCAP/PCAPNG capture"
