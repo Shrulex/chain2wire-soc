@@ -18,7 +18,6 @@ from uuid import uuid4
 from kafka import KafkaConsumer, KafkaProducer
 
 from shared.schemas import (
-    SecurityTelemetryEvent,
     BuildScenarioEvent,
     FlowDriftObservation,
     PullRequestEvent,
@@ -29,6 +28,7 @@ INGESTION_URL = "http://127.0.0.1:8001"
 SOC_URL = "http://127.0.0.1:8002"
 KAFKA_BOOTSTRAP = "127.0.0.1:19092"
 RELAY_GROUP = "chain2wire-soc-relay-v1"
+LOCAL_COMPOSE_INGEST_TOKEN = "chain2wire-local-development-only"
 DLQ_TOPIC = "chain2wire.soc.quarantine"
 SCENARIO = "relay-live-runtime-smoke"
 FIXED_TIME = datetime(2026, 12, 11, 7, 0, 0, tzinfo=timezone.utc)
@@ -41,7 +41,11 @@ def _http_json(url: str, payload: dict[str, Any] | None = None) -> Any:
     request = urllib.request.Request(
         url,
         data=data,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": "Bearer " + (os.getenv("INGEST_API_TOKEN") or LOCAL_COMPOSE_INGEST_TOKEN),
+        },
         method="GET" if data is None else "POST",
     )
     with urllib.request.urlopen(request, timeout=10) as response:
@@ -54,6 +58,7 @@ def _http_bytes(url: str, body: bytes, headers: dict[str, str]) -> Any:
     request_headers = {
         "Content-Type": "application/x-ndjson",
         "Accept": "application/json",
+        "Authorization": "Bearer " + (os.getenv("INGEST_API_TOKEN") or LOCAL_COMPOSE_INGEST_TOKEN),
         **headers,
     }
     request = urllib.request.Request(
