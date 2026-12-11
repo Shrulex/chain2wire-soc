@@ -334,6 +334,51 @@ def create_app(
             "persistence": "not_stored",
         }
 
+    @app.get("/api/v1/telemetry/search")
+    def search_security_telemetry(
+        q: str | None = None,
+        category: str | None = None,
+        outcome: str | None = None,
+        severity_min: int | None = None,
+        severity_max: int | None = None,
+        start_time: str | None = None,
+        end_time: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """Search persisted normalized telemetry with filters applied in SQLite."""
+        try:
+            records, total = app.state.store.search_security_telemetry(
+                query=q,
+                category=category,
+                outcome=outcome,
+                severity_min=severity_min,
+                severity_max=severity_max,
+                start_time=start_time,
+                end_time=end_time,
+                limit=limit,
+                offset=offset,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        items = [summarize_record(record) for record in records]
+        return {
+            "items": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "has_more": offset + len(items) < total,
+            "filters_applied": {
+                "q": q,
+                "category": category,
+                "outcome": outcome,
+                "severity_min": severity_min,
+                "severity_max": severity_max,
+                "start_time": start_time,
+                "end_time": end_time,
+            },
+        }
+
     @app.get("/api/v1/telemetry/flow-drift")
     def list_flow_drift_observations(limit: int = 100) -> list[dict[str, Any]]:
         """Expose non-alert flow drift context without creating incidents."""

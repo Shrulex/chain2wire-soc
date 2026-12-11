@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from datetime import datetime, timezone
 from threading import RLock
 from typing import Any, Iterable
 
@@ -210,6 +211,123 @@ class SQLiteSocStore:
             parse_soc_record(row["record_type"], json.loads(row["payload_json"]))
             for row in rows
         ]
+
+    def search_security_telemetry(
+        self,
+        *,
+        query: str | None = None,
+        category: str | None = None,
+        outcome: str | None = None,
+        severity_min: int | None = None,
+        severity_max: int | None = None,
+        start_time: str | None = None,
+        end_time: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> tuple[list[SocRecord], int]:
+        """Search normalized telemetry in SQLite with bounded filters and paging."""
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be between 1 and 500")
+        if not 0 <= offset <= 100_000:
+            raise ValueError("offset must be between 0 and 100000")
+        if query is not None and len(query) > 128:
+            raise ValueError("query must be no more than 128 characters")
+        if category is not None and (not category.strip() or len(category) > 64):
+            raise ValueError("category must contain 1–64 characters")
+        if outcome is not None and outcome not in {"success", "failure", "unknown"}:
+            raise ValueError("outcome must be success, failure or unknown")
+        for name, value in (("severity_min", severity_min), ("severity_max", severity_max)):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10):
+                raise ValueError(f"{name} must be an integer between 0 and 10")
+        if severity_min is not None and severity_max is not None and severity_min > severity_max:
+            raise ValueError("severity_min must not exceed severity_max")
+
+        def normalized_time(value: str | None, field: str) -> str | None:
+            if value is None or not value.strip():
+                return None
+            try:
+                parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError(f"{field} must be an ISO 8601 timestamp") from exc
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError(f"{field} must include a timezone offset")
+            return parsed.astimezone(timezone.utc).isoformat()
+
+        start = normalized_time(start_time, "start_time")
+        end = normalized_time(end_time, "end_time")
+        if start and end and datetime.fromisoformat(start) > datetime.fromisoformat(end):
+            raise ValueError("start_time must not be later than end_time")
+
+        clauses = ["record_type = 'security_telemetry'"]
+        parameters: list[Any] = []
+        if query and query.strip():
+            needle = "%" + query.strip().casefold() + "%"
+            fields = (
+                "record_id",
+                "scenario_id",
+                "source_name",
+                "source_format",
+                "category",
+                "action",
+                "host_name",
+                "user_name",
+                "process_name",
+                "executable",
+                "command_line",
+                "src_ip",
+                "dst_ip",
+                "message",
+                "canonical_record_sha256",
+                "pr_id",
+                "commit_sha",
+                "build_id",
+                "container_id",
+            )
+            matches = ["lower(record_id) LIKE ?", "lower(scenario_id) LIKE ?"]
+            parameters.extend([needle, needle])
+            for field in fields[2:]:
+                matches.append(f"lower(coalesce(json_extract(payload_json, '$.{field}'), '')) LIKE ?")
+                parameters.append(needle)
+            clauses.append("(" + " OR ".join(matches) + ")")
+        if category is not None:
+            clauses.append("lower(json_extract(payload_json, '$.category')) = lower(?)")
+            parameters.append(category.strip())
+        if outcome is not None:
+            clauses.append("json_extract(payload_json, '$.outcome') = ?")
+            parameters.append(outcome)
+        if severity_min is not None:
+            clauses.append("CAST(json_extract(payload_json, '$.severity') AS INTEGER) >= ?")
+            parameters.append(severity_min)
+        if severity_max is not None:
+            clauses.append("CAST(json_extract(payload_json, '$.severity') AS INTEGER) <= ?")
+            parameters.append(severity_max)
+        if start is not None:
+            clauses.append("julianday(json_extract(payload_json, '$.timestamp')) >= julianday(?)")
+            parameters.append(start)
+        if end is not None:
+            clauses.append("julianday(json_extract(payload_json, '$.timestamp')) <= julianday(?)")
+            parameters.append(end)
+        where = " AND ".join(clauses)
+
+        with self._lock:
+            total_row = self._connection.execute(
+                "SELECT COUNT(*) AS total FROM records WHERE " + where,
+                parameters,
+            ).fetchone()
+            rows = self._connection.execute(
+                """
+                SELECT record_type, payload_json FROM records
+                WHERE """ + where + """
+                ORDER BY julianday(json_extract(payload_json, '$.timestamp')) DESC, rowid DESC
+                LIMIT ? OFFSET ?
+                """,
+                (*parameters, limit, offset),
+            ).fetchall()
+        records = [
+            parse_soc_record(row["record_type"], json.loads(row["payload_json"]))
+            for row in rows
+        ]
+        return records, int(total_row["total"])
 
     def records_by_ids(self, record_ids: Iterable[str]) -> list[SocRecord]:
         ids = sorted(set(record_ids))
