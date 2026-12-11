@@ -13,8 +13,12 @@ export async function proxySoc(
   const headers = new Headers(init?.headers);
   headers.set("accept", "application/json");
   if (init?.body && !headers.has("content-type")) headers.set("content-type", "application/json");
-  // Keep the SOC service credential on the server side; it is never exposed to the browser.
-  const socToken = process.env.SOC_API_TOKEN;
+  // Keep SOC service credentials on the server side. Read routes may use a
+  // separate token; mutating routes always use the write token.
+  const method = (init?.method || "GET").toUpperCase();
+  const socToken = method === "GET" || method === "HEAD"
+    ? (process.env.SOC_API_READ_TOKEN || process.env.SOC_API_TOKEN)
+    : process.env.SOC_API_TOKEN;
   if (socToken && !headers.has("authorization")) {
     headers.set("authorization", "Bearer " + socToken);
   }
