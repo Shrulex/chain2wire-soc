@@ -20,7 +20,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--database",
-        default=os.getenv("SOC_DATABASE_PATH", ":memory:"),
+        default=os.getenv("SOC_DATABASE_PATH"),
         help="SOC SQLite/SQLCipher database path (defaults to SOC_DATABASE_PATH or in-memory)",
     )
     parser.add_argument("--timeout", type=float, default=15.0)
@@ -44,6 +44,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "fetched_at": catalog["fetched_at"],
             }
         else:
+            if not args.database:
+                raise ValueError("set SOC_DATABASE_PATH or pass --database to persist the catalog")
             store = SQLiteSocStore(args.database)
             try:
                 result = sync_kev_catalog(store, catalog)
