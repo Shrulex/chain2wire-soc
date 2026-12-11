@@ -209,7 +209,7 @@ This log records exact software/CI evidence separately from research benchmark r
 
 ## 2026-12-11 — Evidence-bounded master manuscript v0.1 created
 
-- **Source:** [research/MASTER_MANUSCRIPT_V0.1.md](https://github.com/Shrulex/chain2wire-soc/blob/research/ieee-base-paper-and-study-plan/research/MASTER_MANUSCRIPT_V0.1.md), 9,960 words, 13 numbered sections and 29 numbered references.
+- **Source:** [research/MASTER_MANUSCRIPT_V0.1.md](https://github.com/Shrulex/chain2wire-soc/blob/research/ieee-base-paper-and-study-plan/research/MASTER_MANUSCRIPT_V0.1.md), 10,007 words, 13 numbered sections and 29 numbered references.
 - **Scope:** architecture, threat model, relation semantics, deterministic triage, package/contract verification, synthetic correlation and triage results, deployment status, limitations, ethics, and reproducibility.
 - **Evidence links in the manuscript:** correlation workflow #12 and JSON artifact SHA-256 03afda33b40057b87813cc95c126751ba02364384a77b616d3552ee1dd13d64f; M6 workflow #69 and fixture/artifact hashes; Docker workflow #21; Foundry workflow #6; main full-stack CI run #202.
 - **Claim boundary:** no external dataset admitted, no trained public model, no real-world detection result, no analyst study, and no arbitrary-code isolation proof. Synthetic results are explicitly identified as researcher-authored mechanism tests.
