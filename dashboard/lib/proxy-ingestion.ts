@@ -27,7 +27,10 @@ function upstreamConfiguration() {
 
 export async function proxyIngestion(path: string, init?: RequestInit): Promise<NextResponse> {
   const config = upstreamConfiguration();
-  if ("error" in config) return config.error;
+  if ("error" in config && config.error) return config.error;
+  if (!("base" in config)) {
+    return NextResponse.json({ detail: "Ingestion proxy configuration is incomplete." }, { status: 500 });
+  }
   const headers = new Headers(init?.headers);
   headers.set("accept", "application/json");
   if (config.token) headers.set("authorization", "Bearer " + config.token);
