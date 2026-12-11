@@ -37,9 +37,10 @@ class SafeRequestLoggingMiddleware:
         status_code = 500
         exception_type: str | None = None
         response_started = False
+        response_completed = False
 
         async def send_with_request_id(message: Message) -> None:
-            nonlocal status_code, response_started
+            nonlocal status_code, response_started, response_completed
             if message["type"] == "http.response.start":
                 status_code = int(message["status"])
                 response_started = True
@@ -50,33 +51,40 @@ class SafeRequestLoggingMiddleware:
                 ]
                 headers.append((b"x-request-id", request_id.encode("ascii")))
                 message = {**message, "headers": headers}
+            elif message["type"] == "http.response.body" and not message.get("more_body", False):
+                response_completed = True
             await send(message)
 
         try:
             await self.app(scope, receive, send_with_request_id)
         except Exception as exc:
-            # Exception messages often include user-controlled input. Do not
-            # re-raise an unhandled exception into Uvicorn's error logger; it
-            # could log the message or a traceback containing private values.
-            # Emit a generic 500 with the same request ID instead. If streaming
-            # already started, a replacement response is no longer possible.
+            # Exception messages often include user-controlled input. Never
+            # send them to clients or re-raise them into Uvicorn's error logger.
+            # Before headers are sent, return a generic 500 with the request ID.
+            # For an already-started stream, the status cannot be changed; close
+            # the stream cleanly and record the exception class only.
             exception_type = type(exc).__name__
-            if response_started:
-                raise
-            body = b'{"detail":"Internal Server Error"}'
-            await send_with_request_id({
-                "type": "http.response.start",
-                "status": 500,
-                "headers": [
-                    (b"content-type", b"application/json"),
-                    (b"content-length", str(len(body)).encode("ascii")),
-                ],
-            })
-            await send_with_request_id({
-                "type": "http.response.body",
-                "body": body,
-                "more_body": False,
-            })
+            if not response_started:
+                body = b'{"detail":"Internal Server Error"}'
+                await send_with_request_id({
+                    "type": "http.response.start",
+                    "status": 500,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                    ],
+                })
+                await send_with_request_id({
+                    "type": "http.response.body",
+                    "body": body,
+                    "more_body": False,
+                })
+            elif not response_completed:
+                await send_with_request_id({
+                    "type": "http.response.body",
+                    "body": b"",
+                    "more_body": False,
+                })
         finally:
             route = scope.get("route")
             route_template = getattr(route, "path", None)
