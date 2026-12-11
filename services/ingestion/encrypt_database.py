@@ -60,7 +60,16 @@ def encrypt_event_database(
         target_connection = open_database(
             temporary_path, encryption_key=key, require_encryption=True, timeout=10.0
         )
-        source_connection.backup(target_connection, pages=256, sleep=0.05)
+        # The stdlib sqlite3 backup API only accepts stdlib connections.
+        # Use SQLCipher's documented attached-database export into encrypted main.
+        target_connection.execute(
+            "ATTACH DATABASE ? AS plaintext_source KEY ''",
+            (str(source),),
+        )
+        target_connection.execute(
+            "SELECT sqlcipher_export('main', 'plaintext_source')"
+        ).fetchone()
+        target_connection.execute("DETACH DATABASE plaintext_source")
         integrity = [str(row[0]) for row in target_connection.execute("PRAGMA integrity_check")]
         if integrity != ["ok"]:
             raise ValueError("encrypted destination failed integrity_check")
