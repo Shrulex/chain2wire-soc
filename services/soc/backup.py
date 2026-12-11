@@ -132,7 +132,16 @@ def backup_database(
         target_connection = open_database(
             temporary_path, encryption_key=encryption_key, timeout=10.0
         )
-        source_connection.backup(target_connection, pages=256, sleep=0.05)
+        # sqlite3.Connection.backup rejects a SQLCipher target connection.
+        # SQLCipher documents sqlcipher_export for plaintext -> encrypted migration.
+        target_connection.execute(
+            "ATTACH DATABASE ? AS plaintext_source KEY ''",
+            (str(source),),
+        )
+        target_connection.execute(
+            "SELECT sqlcipher_export('main', 'plaintext_source')"
+        ).fetchone()
+        target_connection.execute("DETACH DATABASE plaintext_source")
         report = _inspect_connection(target_connection, temporary_path)
         target_connection.close()
         target_connection = None
