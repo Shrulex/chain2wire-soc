@@ -42,7 +42,10 @@ def test_sbom_endpoint_parses_locally_without_external_lookup_or_persistence(tmp
     assert payload["external_lookup"] == "not_requested"
     assert payload["package_count"] == 1
     assert payload["persistence"] == "not_stored"
-    assert payload["packages"][0]["name"] == "jinja2"
+    assert payload["packages"][0]["package"]["name"] == "jinja2"
+    assert payload["packages"][0]["vulnerabilities"] == []
+    assert payload["packages"][0]["malicious_package_intel"]["status"] == "not_imported"
+    assert payload["malicious_package_catalog_checked"] is False
     assert app.state.store.list_incidents() == []
     app.state.store.close()
 
