@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException, Request, Response, status
 
 from services.ingestion.publisher import EventPublisher, KafkaJsonPublisher
+from services.observability import install_http_metrics
 from services.ingestion.storage import EventConflictError, EventStore
 from shared.schemas import IngestionEvent, PullRequestEvent
 from services.ingestion.normalization import (
@@ -92,9 +93,16 @@ def create_app(
     app.state.webhook_secret = secret
     ingest_token = api_token if api_token is not None else os.getenv("INGEST_API_TOKEN")
     app.state.ingest_api_token = ingest_token
+    metrics = install_http_metrics(
+        app,
+        service="ingestion",
+        default_enabled=True,
+    )
+    metrics.set_outbox_pending(store.pending_count())
 
     @app.get("/healthz")
     def health() -> dict[str, Any]:
+        metrics.set_outbox_pending(store.pending_count())
         return {
             "status": "ok" if store.check() else "degraded",
             "service": "ingestion-api",
@@ -166,6 +174,7 @@ def create_app(
         duplicates = 0
         conflicts = 0
         record_errors = list(parsed.errors)
+        metrics.record_telemetry(parsed.detected_format, "parse_rejected", len(parsed.errors))
         for index, event in enumerate(parsed.events, 1):
             try:
                 if store.add_event(event):
@@ -178,6 +187,10 @@ def create_app(
 
         published = _dispatch_pending(store, configured_publisher)
         pending = store.pending_count()
+        metrics.record_telemetry(parsed.detected_format, "inserted", inserted)
+        metrics.record_telemetry(parsed.detected_format, "duplicate", duplicates)
+        metrics.record_telemetry(parsed.detected_format, "conflict", conflicts)
+        metrics.set_outbox_pending(pending)
         if record_errors and (inserted or duplicates):
             response.status_code = 207
         elif record_errors and not inserted and not duplicates:
@@ -208,7 +221,9 @@ def create_app(
 
     @app.get("/api/v1/outbox/status")
     def outbox_status() -> dict[str, int]:
-        return {"pending": store.pending_count()}
+        pending = store.pending_count()
+        metrics.set_outbox_pending(pending)
+        return {"pending": pending}
 
     @app.post("/api/v1/events", response_model=dict, status_code=status.HTTP_202_ACCEPTED)
     def ingest_event(
@@ -345,7 +360,9 @@ def create_app(
     ) -> dict[str, int]:
         require_local_or_token(request, authorization)
         published = _dispatch_pending(store, configured_publisher)
-        return {"published": published, "pending": store.pending_count()}
+        pending = store.pending_count()
+        metrics.set_outbox_pending(pending)
+        return {"published": published, "pending": pending}
 
     return app
 
