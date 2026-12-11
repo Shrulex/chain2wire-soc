@@ -220,3 +220,52 @@ def test_drift_observation_is_incident_context_and_sarif_note_only():
         assert len(drift_results) == 1
         assert drift_results[0]["level"] == "note"
 
+
+
+def test_cisa_kev_lookup_is_read_only_context_not_an_incident():
+    store = SQLiteSocStore()
+    store.replace_kev_catalog(
+        [{
+            "cve_id": "CVE-2026-12345",
+            "vendor_project": "Example Vendor",
+            "product": "Example Product",
+            "vulnerability_name": "Example authorization bypass",
+            "date_added": "2026-12-01",
+            "short_description": "An example vulnerability.",
+            "required_action": "Apply the vendor security update.",
+            "due_date": "2026-12-15",
+            "ransomware_campaign": "Unknown",
+            "forensic_triage": "No",
+            "notes": "",
+            "cwes": ["CWE-287"],
+        }],
+        catalog_version="2026.12.01",
+        date_released="2026-12-01T12:00:00+00:00",
+        sha256="a" * 64,
+        source_url="https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+        catalog_url="https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        fetched_at="2026-12-11T12:00:00+00:00",
+    )
+    app = create_app(store=store)
+    with TestClient(app) as client:
+        result = client.get("/api/v1/threat-intel/kev?q=Example")
+        assert result.status_code == 200
+        assert result.json()["context_only"] is True
+        assert result.json()["catalog"]["entry_count"] == 1
+        assert result.json()["entries"][0]["cve_id"] == "CVE-2026-12345"
+
+        exact = client.get("/api/v1/threat-intel/kev/CVE-2026-12345")
+        assert exact.status_code == 200
+        assert exact.json()["entry"]["product"] == "Example Product"
+        assert exact.json()["context_only"] is True
+
+        invalid = client.get("/api/v1/threat-intel/kev/not-a-cve")
+        missing = client.get("/api/v1/threat-intel/kev/CVE-2026-99999")
+        too_many = client.get("/api/v1/threat-intel/kev?limit=101")
+        assert invalid.status_code == 422
+        assert missing.status_code == 404
+        assert too_many.status_code == 422
+
+        # A vulnerability lookup is reference context only. It cannot create
+        # an incident or change triage state as a side effect.
+        assert client.get("/api/v1/incidents").json() == []

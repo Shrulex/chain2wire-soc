@@ -89,6 +89,34 @@ class SQLiteSocStore:
                     FOREIGN KEY(incident_id) REFERENCES incidents(incident_id)
                         ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS kev_entries (
+                    cve_id TEXT PRIMARY KEY,
+                    vendor_project TEXT NOT NULL,
+                    product TEXT NOT NULL,
+                    vulnerability_name TEXT NOT NULL,
+                    date_added TEXT NOT NULL,
+                    short_description TEXT NOT NULL,
+                    required_action TEXT NOT NULL,
+                    due_date TEXT NOT NULL,
+                    ransomware_campaign TEXT NOT NULL,
+                    forensic_triage TEXT,
+                    notes TEXT NOT NULL,
+                    cwes_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_kev_vendor_product
+                    ON kev_entries(vendor_project, product);
+                CREATE INDEX IF NOT EXISTS idx_kev_due_date
+                    ON kev_entries(due_date);
+                CREATE TABLE IF NOT EXISTS kev_feed_state (
+                    singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
+                    catalog_version TEXT NOT NULL,
+                    date_released TEXT NOT NULL,
+                    entry_count INTEGER NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    source_url TEXT NOT NULL,
+                    catalog_url TEXT NOT NULL,
+                    fetched_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -259,6 +287,165 @@ class SQLiteSocStore:
             ).fetchall()
         return [
             CorrelatedIncident.model_validate(json.loads(row["payload_json"]))
+            for row in rows
+        ]
+
+    def replace_kev_catalog(
+        self,
+        entries: list[dict[str, Any]],
+        *,
+        catalog_version: str,
+        date_released: str,
+        sha256: str,
+        source_url: str,
+        catalog_url: str,
+        fetched_at: str,
+    ) -> dict[str, Any]:
+        """Atomically replace the full CISA KEV snapshot after upstream validation."""
+        if not entries:
+            raise ValueError("refusing to replace KEV catalog with an empty snapshot")
+        if len({item["cve_id"] for item in entries}) != len(entries):
+            raise ValueError("KEV snapshot contains duplicate CVE IDs")
+        values = [
+            (
+                item["cve_id"], item["vendor_project"], item["product"],
+                item["vulnerability_name"], item["date_added"],
+                item["short_description"], item["required_action"],
+                item["due_date"], item["ransomware_campaign"],
+                item["forensic_triage"], item["notes"],
+                json.dumps(item["cwes"], separators=(",", ":")),
+            )
+            for item in entries
+        ]
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                self._connection.execute("DELETE FROM kev_entries")
+                self._connection.executemany(
+                    """
+                    INSERT INTO kev_entries (
+                        cve_id, vendor_project, product, vulnerability_name,
+                        date_added, short_description, required_action, due_date,
+                        ransomware_campaign, forensic_triage, notes, cwes_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    values,
+                )
+                self._connection.execute(
+                    """
+                    INSERT INTO kev_feed_state (
+                        singleton_id, catalog_version, date_released, entry_count,
+                        sha256, source_url, catalog_url, fetched_at
+                    ) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(singleton_id) DO UPDATE SET
+                        catalog_version=excluded.catalog_version,
+                        date_released=excluded.date_released,
+                        entry_count=excluded.entry_count,
+                        sha256=excluded.sha256,
+                        source_url=excluded.source_url,
+                        catalog_url=excluded.catalog_url,
+                        fetched_at=excluded.fetched_at
+                    """,
+                    (
+                        catalog_version, date_released, len(entries), sha256,
+                        source_url, catalog_url, fetched_at,
+                    ),
+                )
+                self._connection.commit()
+            except Exception:
+                self._connection.rollback()
+                raise
+        return self.kev_feed_status()
+
+    def kev_feed_status(self) -> dict[str, Any]:
+        with self._lock:
+            row = self._connection.execute(
+                """
+                SELECT catalog_version, date_released, entry_count, sha256,
+                       source_url, catalog_url, fetched_at
+                FROM kev_feed_state WHERE singleton_id = 1
+                """
+            ).fetchone()
+        if row is None:
+            return {
+                "imported": False,
+                "catalog_version": None,
+                "date_released": None,
+                "entry_count": 0,
+                "sha256": None,
+                "source_url": None,
+                "catalog_url": None,
+                "fetched_at": None,
+            }
+        return {
+            "imported": True,
+            "catalog_version": row["catalog_version"],
+            "date_released": row["date_released"],
+            "entry_count": row["entry_count"],
+            "sha256": row["sha256"],
+            "source_url": row["source_url"],
+            "catalog_url": row["catalog_url"],
+            "fetched_at": row["fetched_at"],
+        }
+
+    def search_kev(
+        self,
+        *,
+        query: str | None = None,
+        cve_id: str | None = None,
+        ransomware_campaign: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Search a bounded local CISA snapshot. This lookup never creates alerts."""
+        if not 1 <= limit <= 100:
+            raise ValueError("KEV search limit must be between 1 and 100")
+        if query is not None and len(query) > 128:
+            raise ValueError("KEV query must be no more than 128 characters")
+        if cve_id is not None and len(cve_id) > 32:
+            raise ValueError("CVE identifier must be no more than 32 characters")
+        if ransomware_campaign not in {None, "Known", "Unknown"}:
+            raise ValueError("ransomware_campaign must be Known or Unknown")
+        clauses: list[str] = []
+        parameters: list[Any] = []
+        if cve_id:
+            clauses.append("cve_id = ?")
+            parameters.append(cve_id.upper())
+        elif query:
+            clauses.append(
+                "(cve_id LIKE ? OR vendor_project LIKE ? OR product LIKE ? "
+                "OR vulnerability_name LIKE ? OR short_description LIKE ?)"
+            )
+            pattern = "%" + query.strip() + "%"
+            parameters.extend([pattern] * 5)
+        if ransomware_campaign:
+            clauses.append("ransomware_campaign = ?")
+            parameters.append(ransomware_campaign)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT cve_id, vendor_project, product, vulnerability_name,
+                       date_added, short_description, required_action, due_date,
+                       ransomware_campaign, forensic_triage, notes, cwes_json
+                FROM kev_entries
+                """ + where + " ORDER BY date_added DESC, cve_id LIMIT ?",
+                (*parameters, limit),
+            ).fetchall()
+        return [
+            {
+                "cve_id": row["cve_id"],
+                "vendor_project": row["vendor_project"],
+                "product": row["product"],
+                "vulnerability_name": row["vulnerability_name"],
+                "date_added": row["date_added"],
+                "short_description": row["short_description"],
+                "required_action": row["required_action"],
+                "due_date": row["due_date"],
+                "ransomware_campaign": row["ransomware_campaign"],
+                "forensic_triage": row["forensic_triage"],
+                "notes": row["notes"],
+                "cwes": json.loads(row["cwes_json"]),
+            }
             for row in rows
         ]
 
