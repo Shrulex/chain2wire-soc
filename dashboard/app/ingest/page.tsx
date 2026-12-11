@@ -40,6 +40,7 @@ export default function IngestPage() {
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState("auto");
   const [sourceName, setSourceName] = useState("");
+  const [scenarioId, setScenarioId] = useState("");
   const [mapping, setMapping] = useState("{}");
   const [mappingOpen, setMappingOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,6 +100,9 @@ export default function IngestPage() {
       });
       if (Object.keys(parsedMapping as Record<string, unknown>).length) {
         headers.set("x-field-mapping", JSON.stringify(parsedMapping));
+      }
+      if (scenarioId.trim()) {
+        headers.set("x-scenario-id", scenarioId.trim());
       }
       const response = await fetch("/api/ingest", { method: "POST", headers, body: file });
       const payload = await response.json();
@@ -183,6 +187,21 @@ export default function IngestPage() {
                 <div>
                   <label className="field-label" htmlFor="source-name">Source label</label>
                   <input id="source-name" className="search-input full-width" value={sourceName} onChange={(event) => setSourceName(event.target.value)} maxLength={256} placeholder="e.g. firewall-east-2026-12-11.jsonl" />
+                </div>
+              </div>
+
+              <div className="form-grid">
+                <div>
+                  <label className="field-label" htmlFor="scenario-id">Investigation scope ID (optional)</label>
+                  <input
+                    id="scenario-id"
+                    className="search-input full-width"
+                    value={scenarioId}
+                    onChange={(event) => setScenarioId(event.target.value)}
+                    maxLength={128}
+                    placeholder="e.g. incident-2026-0417"
+                  />
+                  <p className="field-help">Scopes imported records into an existing investigation. It does not create a provenance edge by itself.</p>
                 </div>
               </div>
 
