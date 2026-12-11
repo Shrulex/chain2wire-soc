@@ -44,11 +44,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout Chain2Wire-SOC
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Checkout pinned OpenSSF Malicious Packages dataset
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ossf/malicious-packages
           ref: b7738a9544e02a354cbd39309daf27e27903f38c
