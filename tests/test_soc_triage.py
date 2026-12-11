@@ -254,3 +254,88 @@ def test_sarif_exports_drift_as_note_with_explicit_context_only_flags():
     assert drift_results[0]["properties"]["maliciousnessVerdict"] is False
     assert "not an attack or benign verdict" in drift_results[0]["message"]["text"]
 
+
+
+def test_versioned_policy_thresholds_are_recorded_and_used_by_challenger_and_judge():
+    from services.soc.policy import TriagePolicySnapshot
+
+    records = [
+        code_alert(0.65),
+        flow_alert(0.60),
+        verifier(VerificationVerdict.NO_EXPLOIT),
+    ]
+    incident = ProvenanceCorrelator().correlate(records, "scenario")
+
+    _, default_decision = run(records)
+    assert default_decision.final_verdict == "NEEDS_HUMAN"
+    assert default_decision.triage_policy_version == 1
+    assert default_decision.triage_policy_sha256 is not None
+
+    custom_policy = TriagePolicySnapshot.build(
+        version=2,
+        settings={
+            "code_dismiss_score_max": 0.8,
+            "flow_dismiss_score_max": 0.8,
+        },
+        created_at="2026-12-11T12:00:00+00:00",
+    )
+    custom_decision = run_dialectical_triage(
+        incident,
+        records,
+        use_langgraph=False,
+        policy_snapshot=custom_policy.model_dump(mode="json"),
+    )
+    assert custom_decision.final_verdict == "DISMISS_FP"
+    assert custom_decision.confidence == 0.90
+    assert custom_decision.triage_policy_version == 2
+    assert custom_decision.triage_policy_sha256 == custom_policy.sha256
+
+
+def test_wider_score_thresholds_do_not_bypass_verification_or_provenance_gates():
+    from services.soc.policy import TriagePolicySnapshot
+
+    policy = TriagePolicySnapshot.build(
+        version=3,
+        settings={
+            "code_dismiss_score_max": 1.0,
+            "flow_dismiss_score_max": 1.0,
+        },
+        created_at="2026-12-11T12:00:00+00:00",
+    )
+    records_without_verification = [code_alert(0.1), flow_alert(0.1)]
+    incident = ProvenanceCorrelator().correlate(records_without_verification, "scenario")
+    decision = run_dialectical_triage(
+        incident,
+        records_without_verification,
+        use_langgraph=False,
+        policy_snapshot=policy.model_dump(mode="json"),
+    )
+    assert decision.final_verdict == "NEEDS_HUMAN"
+    assert decision.triage_policy_version == 3
+    assert decision.triage_policy_sha256 == policy.sha256
+
+
+def test_detector_score_equal_to_configured_cutoff_is_not_eligible_for_dismissal():
+    from services.soc.policy import TriagePolicySnapshot
+
+    records = [
+        code_alert(0.8),
+        flow_alert(0.6),
+        verifier(VerificationVerdict.NO_EXPLOIT),
+    ]
+    incident = ProvenanceCorrelator().correlate(records, "scenario")
+    policy = TriagePolicySnapshot.build(
+        version=4,
+        settings={
+            "code_dismiss_score_max": 0.8,
+            "flow_dismiss_score_max": 0.8,
+        },
+        created_at="2026-12-11T12:00:00+00:00",
+    )
+    decision = run_dialectical_triage(
+        incident,
+        records,
+        use_langgraph=False,
+        policy_snapshot=policy.model_dump(mode="json"),
+    )
+    assert decision.final_verdict == "NEEDS_HUMAN"
