@@ -12,7 +12,7 @@ def make_telemetry(**overrides):
         "scenario_id": "batch-1",
         "source_name": "zeek-conn.log",
         "source_format": "zeek-jsonl",
-        "raw_event_sha256": "a" * 64,
+        "canonical_record_sha256": "a" * 64,
         "timestamp_quality": "source",
         "category": "network",
         "action": "connection",
