@@ -1,0 +1,184 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type ChangeEvent } from "react";
+import Sidebar from "@/components/Sidebar";
+
+type Vulnerability = {
+  id: string;
+  aliases: string[];
+  summary: string;
+  details?: string;
+  modified?: string | null;
+  references: string[];
+  cisa_kev?: {
+    cve_id: string;
+    vendor_project: string;
+    product: string;
+    date_added: string;
+    due_date: string;
+    required_action: string;
+  } | null;
+};
+
+type PackageResult = {
+  package: { name: string; version: string; ecosystem: string; purl?: string | null; source_ref?: string | null };
+  vulnerabilities: Vulnerability[];
+};
+
+type SbomReport = {
+  format: string;
+  document_sha256: string;
+  component_count: number;
+  package_count: number;
+  warnings: string[];
+  warnings_truncated: boolean;
+  external_lookup: string;
+  source?: string;
+  vulnerability_count: number;
+  kev_match_count: number;
+  kev_catalog_checked: boolean;
+  packages: PackageResult[];
+  context_only: boolean;
+  persistence: string;
+};
+
+export default function SbomAssessmentPage() {
+  const [file, setFile] = useState<File | null>(null);
+  const [lookup, setLookup] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [report, setReport] = useState<SbomReport | null>(null);
+
+  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    setFile(event.target.files?.[0] || null);
+    setReport(null);
+    setError("");
+  }
+
+  async function analyze() {
+    if (!file) {
+      setError("Choose a CycloneDX or SPDX JSON SBOM first.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setReport(null);
+    try {
+      const response = await fetch("/api/sbom/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/octet-stream",
+          "x-sbom-format": "auto",
+          "x-allow-external-osv": lookup ? "true" : "false"
+        },
+        body: file
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "SBOM assessment failed.");
+      setReport(payload as SbomReport);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unexpected SBOM assessment error.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="app-shell">
+      <Sidebar active="sbom" state={busy ? "loading" : error ? "error" : "ready"} subtitle="SBOM · OSV · CISA KEV" />
+      <section className="main-panel">
+        <header className="topbar">
+          <div className="breadcrumb"><Link href="/">WORKSPACE</Link> <span>/</span> SBOM ASSESSMENT</div>
+          <div className="topbar-right"><span className={busy ? "waiting-indicator" : "live-indicator"} /> {busy ? "ANALYZING INVENTORY" : "LOCAL ASSESSMENT READY"}</div>
+        </header>
+        <div className="page-content">
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">SOFTWARE SUPPLY-CHAIN VISIBILITY</div>
+              <h1>SBOM vulnerability assessment</h1>
+              <p>Inspect version-pinned software components against public vulnerability records.</p>
+            </div>
+            <div className="heading-meta">CYCLONEDX · SPDX · OSV · CISA KEV</div>
+          </div>
+
+          <section className="analysis-notice">
+            <strong>Inventory privacy and decision boundary.</strong>
+            <span>The uploaded SBOM is parsed in memory and is not stored. External OSV lookup is off by default. Turning it on discloses package ecosystem, name and version/PURL to OSV.dev. Results are context only: they do not prove a deployed asset is affected, create an incident, or trigger response. The hosted Render demo is read-only; use a locally configured SOC API for analysis.</span>
+          </section>
+
+          <section className="panel incident-panel">
+            <div className="panel-header">
+              <div><div className="eyebrow">LOCAL FILE IMPORT</div><h2>Inventory document</h2></div>
+              <span className="field-help">Maximum 2 MiB · JSON only</span>
+            </div>
+            <div className="ingest-form">
+              <label className="field-label" htmlFor="sbom-file">CycloneDX 1.4–1.6 or SPDX 2.2–2.3 JSON</label>
+              <input id="sbom-file" type="file" accept=".json,application/json" onChange={chooseFile} />
+              {file && <span className="field-help">Selected: {file.name} · {(file.size / 1024).toFixed(1)} KiB</span>}
+              <label className="field-help" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <input type="checkbox" checked={lookup} onChange={(event) => setLookup(event.target.checked)} />
+                Send package names and versions to public OSV for version-aware vulnerability lookup
+              </label>
+              <div className="table-actions">
+                <button className="primary-button" onClick={() => void analyze()} disabled={busy || !file}>
+                  {busy ? "ANALYZING…" : lookup ? "ASSESS WITH OSV" : "PARSE LOCALLY"}
+                </button>
+                <span className="field-help">No API key required · no SBOM persistence</span>
+              </div>
+            </div>
+            {error && <div className="empty-state error-state"><strong>Assessment failed</strong><span>{error}</span></div>}
+          </section>
+
+          {report && (
+            <>
+              <div className="metric-grid">
+                <div className="metric-card"><span className="eyebrow">SCANNABLE PACKAGES</span><strong>{report.package_count}</strong><small>{report.component_count} extracted components</small></div>
+                <div className="metric-card"><span className="eyebrow">VULNERABILITIES</span><strong>{report.vulnerability_count}</strong><small>{report.external_lookup === "osv_completed" ? "OSV version lookup completed" : "External lookup not requested"}</small></div>
+                <div className="metric-card"><span className="eyebrow">CISA KEV MATCHES</span><strong>{report.kev_match_count}</strong><small>{report.kev_catalog_checked ? "Compared with local CISA snapshot" : "No local KEV snapshot checked"}</small></div>
+              </div>
+              <section className="panel incident-panel">
+                <div className="panel-header">
+                  <div><div className="eyebrow">PACKAGE REVIEW</div><h2>Versioned components</h2></div>
+                  <span className="count-chip">{report.package_count} packages</span>
+                </div>
+                {report.packages.map((item) => (
+                  <article className="incident-row" key={item.package.ecosystem + ":" + item.package.name + "@" + item.package.version}>
+                    <div className="incident-main">
+                      <strong>{item.package.name} · {item.package.version}</strong>
+                      <span className="incident-meta">{item.package.ecosystem} · {item.package.purl || "PURL unavailable"}</span>
+                      {item.vulnerabilities.length === 0 && <span className="field-help">No OSV records returned for this exact package/version.</span>}
+                      {item.vulnerabilities.map((vulnerability) => (
+                        <div key={vulnerability.id} className="analysis-notice">
+                          <strong>{vulnerability.id}{vulnerability.aliases.length ? " · " + vulnerability.aliases.join(", ") : ""}</strong>
+                          <span>{vulnerability.summary || "No short summary provided by OSV."}</span>
+                          {vulnerability.cisa_kev ? (
+                            <span><strong>CISA KEV:</strong> {vulnerability.cisa_kev.cve_id} · {vulnerability.cisa_kev.vendor_project} / {vulnerability.cisa_kev.product}. Required action: {vulnerability.cisa_kev.required_action}</span>
+                          ) : null}
+                          {vulnerability.references.map((reference) => <a key={reference} href={reference} target="_blank" rel="noreferrer">{reference}</a>)}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="table-actions"><span className="count-chip">{item.vulnerabilities.length} OSV records</span></div>
+                  </article>
+                ))}
+              </section>
+              {report.warnings.length > 0 && (
+                <section className="panel incident-panel">
+                  <div className="eyebrow">UNSCANNED COMPONENTS / INPUT WARNINGS</div>
+                  {report.warnings.map((warning, index) => <div className="field-help" key={index}>{warning}</div>)}
+                  {report.warnings_truncated && <div className="field-help">Additional warnings were truncated.</div>}
+                </section>
+              )}
+              <section className="analysis-notice">
+                <strong>Assessment provenance</strong>
+                <span>Source format: {report.format} · SHA-256: {report.document_sha256} · Persistence: {report.persistence} · Context only: {String(report.context_only)}</span>
+              </section>
+            </>
+          )}
+          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>NO AUTOMATED RESPONSE · INVENTORY NOT STORED</span></footer>
+        </div>
+      </section>
+    </main>
+  );
+}
