@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from shared.kafka_security import kafka_client_security_options
+
 
 class EventPublisher(Protocol):
     def publish(self, topic: str, event_id: str, payload_json: str) -> None: ...
@@ -19,6 +21,7 @@ class KafkaJsonPublisher:
 
         self._producer = KafkaProducer(
             bootstrap_servers=bootstrap_servers.split(","),
+            **kafka_client_security_options(bootstrap_servers),
             acks="all",
             retries=3,
             max_in_flight_requests_per_connection=1,
