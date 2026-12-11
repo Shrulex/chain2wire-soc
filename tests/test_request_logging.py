@@ -100,3 +100,21 @@ def test_unmatched_route_logs_constant_without_raw_path():
         response = client.get("/missing/secret-path-marker?token=secret-query-marker")
 
     assert response.status_code == 404
+
+
+def test_soc_and_ingestion_app_factories_return_request_ids(tmp_path):
+    from services.ingestion.main import create_app as create_ingestion_app
+    from services.soc.main import create_app as create_soc_app
+    from services.soc.store import SQLiteSocStore
+
+    soc_app = create_soc_app(store=SQLiteSocStore())
+    ingestion_app = create_ingestion_app(tmp_path / "events.sqlite3")
+
+    with TestClient(soc_app) as soc_client:
+        soc_response = soc_client.get("/healthz")
+    with TestClient(ingestion_app) as ingestion_client:
+        ingestion_response = ingestion_client.get("/healthz")
+
+    for response in (soc_response, ingestion_response):
+        assert response.status_code == 200
+        assert len(response.headers["x-request-id"]) == 32
