@@ -332,6 +332,11 @@ class DialecticalDecision(StrictModel):
     confidence: float = Field(ge=0.0, le=1.0)
     evidence_refs: list[str] = Field(default_factory=list)
     sarif_artifact_ref: str | None = None
+    triage_policy_version: int = Field(default=1, ge=1)
+    triage_policy_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+    )
     created_at: datetime = Field(default_factory=utc_now)
 
     @field_validator("created_at")
