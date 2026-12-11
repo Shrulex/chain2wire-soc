@@ -284,3 +284,9 @@ The new tests/test_sqlite_concurrency.py uses 12 independent store instances con
 - exactly one persisted record and one outbox row for each ingestion event ID.
 
 These tests demonstrate same-host multi-connection idempotency behavior only. They are not a throughput benchmark, multi-host write test, HA/replication validation, or evidence of distributed multi-writer SQLite support. SQLite remains a single-node embedded store; Render's ephemeral deployment database is not suitable for genuine evidence.
+
+## 12 December 2026 — Evidence-led claim reconciliation
+
+The current engineering and research claims are indexed in docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-11.md. It separates verified engineering paths, fixed-fixture M4 checks, synthetic M6 mechanism metrics, positive-only threat-intelligence context and still-unapproved M7 research datasets. A merged feature or green CI run proves only the exact paths exercised by its tests; it must not be promoted into an ML performance, production detection, high-availability or arbitrary-malware-safety claim.
+
+Use the ledger together with docs/research/FAILURE_ANALYSIS.md, docs/research/EXPERIMENT_LOG.md and docs/research/DATASET_MANIFEST.md when preparing the examiner response. The M7 public ML benchmark remains blocked by dataset license/label admission and the absence of a reviewed balanced attack corpus; the OpenSSF/Datadog positive-only package feeds are analyst context only.
