@@ -17,6 +17,7 @@ from fastapi import Body, FastAPI, Header, HTTPException, Request, Response, sta
 
 from services.ingestion.publisher import EventPublisher, KafkaJsonPublisher
 from shared.http_security import WriteRateLimitMiddleware
+from shared.request_logging import SafeRequestLoggingMiddleware
 from services.observability import install_http_metrics
 from services.ingestion.storage import EventConflictError, EventStore
 from services.ingestion.sigma import MAX_REPLAY_EVENTS, SigmaRuleValidationError, compile_sigma_rule, evaluate_sigma_rule
@@ -117,6 +118,7 @@ def create_app(
         description="Versioned PR, build-scenario, and Zeek connection event ingestion.",
     )
     app.add_middleware(WriteRateLimitMiddleware)
+    app.add_middleware(SafeRequestLoggingMiddleware)
     store = EventStore(
         db_path,
         encryption_key=os.getenv("EVENT_DATABASE_ENCRYPTION_KEY"),
