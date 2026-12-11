@@ -63,7 +63,7 @@ The Redpanda image is pinned to the supported v26.3.2 release for local and CI r
 The opt-in `full-lab` profile now includes:
 - `ingestion-api` on host loopback port 8001; it uses a local-development-only default bearer token (override with `INGEST_API_TOKEN`), not a production credential;
 - `soc-api` on host loopback port 8002, with its SQLite database in a named local volume;
-- `soc-relay`, which has no published host port and connects to Redpanda and the SOC API over the Compose network;
+- `soc-relay`, which has no published host port, sends a separate SOC_API_TOKEN bearer credential, and connects to Redpanda and the SOC API over the Compose network;
 - the existing Redpanda broker and optional lab services.
 
 The new services use the existing Python service image build, whose install extra already includes `kafka-python`. No paid service, hosted broker, API key, external model provider or Render resource is introduced.
@@ -103,6 +103,8 @@ After publication and relay delivery, the record can be retrieved from the SOC A
 ## Security boundaries
 
 - Keep the SOC API private to the Compose network and loopback host binding. Do not expose this writable SOC API to the public internet.
+- Configure SOC_API_TOKEN independently from INGEST_API_TOKEN. When the relay sends that credential over HTTP, SOC_API_ALLOW_INSECURE_HTTP must be deliberately enabled only for the isolated local Compose network. Remote deployments must use HTTPS.
+- The Compose fallback token string is a local development convenience only. Replace it with a high-entropy secret before any shared environment; never reuse the fallback value.
 - Do not put credentials or raw log bodies into event fields. The relay logs offsets and error types, not raw messages or response bodies.
 - The 1 MiB message cap is a relay boundary, not a substitute for broker-side quotas.
 - Strict Pydantic validation prevents unknown fields from being forwarded to SOC.

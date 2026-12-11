@@ -130,18 +130,21 @@ def post_record_to_soc(
     *,
     base_url: str,
     timeout_seconds: float = 5.0,
+    api_token: str | None = None,
+    allow_insecure_http: bool = False,
 ) -> None:
     """POST one validated record; classify 4xx as permanent and other errors as retryable."""
-    url = _validate_soc_base_url(base_url) + "/api/v1/records"
+    validated_base = _validate_soc_base_url(base_url)
+    if api_token and urlsplit(validated_base).scheme != "https" and not allow_insecure_http:
+        raise ValueError("SOC_API_TOKEN requires HTTPS unless SOC_API_ALLOW_INSECURE_HTTP is explicitly enabled")
+    url = validated_base + "/api/v1/records"
     body = json.dumps(
         record_input, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode("utf-8")
-    request = Request(
-        url,
-        data=body,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
-        method="POST",
-    )
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if api_token:
+        headers["Authorization"] = "Bearer " + api_token
+    request = Request(url, data=body, headers=headers, method="POST")
     try:
         with urlopen(request, timeout=timeout_seconds) as response:
             status_code = int(response.status)
@@ -222,6 +225,8 @@ def run_relay(
     request_timeout_seconds: float = 5.0,
     retry_delay_seconds: float = 3.0,
     stop_event: Any | None = None,
+    soc_api_token: str | None = None,
+    allow_insecure_http: bool = False,
 ) -> None:
     """Consume with one in-flight message and at-least-once delivery semantics."""
     base_url = _validate_soc_base_url(soc_api_url)
@@ -231,6 +236,8 @@ def run_relay(
             record_input,
             base_url=base_url,
             timeout_seconds=request_timeout_seconds,
+            api_token=soc_api_token,
+            allow_insecure_http=allow_insecure_http,
         )
 
     def quarantine(envelope: dict[str, Any]) -> None:
@@ -341,6 +348,9 @@ def main() -> None:
             retry_delay_seconds=float(
                 os.getenv("SOC_RELAY_RETRY_DELAY_SECONDS", "3")
             ),
+            soc_api_token=os.getenv("SOC_API_TOKEN", "").strip() or None,
+            allow_insecure_http=os.getenv("SOC_API_ALLOW_INSECURE_HTTP", "").strip().lower()
+            in {"1", "true", "yes", "on"},
         )
     except KeyboardInterrupt:
         logger.info("SOC relay shutdown requested")
