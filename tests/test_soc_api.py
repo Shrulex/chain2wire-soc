@@ -269,3 +269,56 @@ def test_cisa_kev_lookup_is_read_only_context_not_an_incident():
         # A vulnerability lookup is reference context only. It cannot create
         # an incident or change triage state as a side effect.
         assert client.get("/api/v1/incidents").json() == []
+
+
+def test_soc_reads_use_separate_read_credential_from_write_credential():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="soc-write-secret",
+        read_api_token="soc-read-secret",
+    )
+    with TestClient(app) as client:
+        missing = client.get("/api/v1/incidents")
+        wrong = client.get(
+            "/api/v1/incidents",
+            headers={"Authorization": "Bearer soc-write-secret"},
+        )
+        allowed = client.get(
+            "/api/v1/incidents",
+            headers={"Authorization": "Bearer soc-read-secret"},
+        )
+        read_cannot_write = client.post(
+            "/api/v1/records",
+            json={"record_type": "code_alert", "payload": code_payload()},
+            headers={"Authorization": "Bearer soc-read-secret"},
+        )
+        write_allowed = client.post(
+            "/api/v1/records",
+            json={"record_type": "code_alert", "payload": code_payload()},
+            headers={"Authorization": "Bearer soc-write-secret"},
+        )
+
+    assert missing.status_code == 401
+    assert wrong.status_code == 401
+    assert allowed.status_code == 200
+    assert read_cannot_write.status_code == 401
+    assert write_allowed.status_code == 200
+
+
+def test_public_read_exception_requires_read_only_and_explicit_opt_in(monkeypatch):
+    monkeypatch.setenv("SOC_PUBLIC_READ_ONLY", "true")
+    app = create_app(
+        store=SQLiteSocStore(),
+        read_only=True,
+        seed_demo=False,
+        api_token="unused-write-token",
+    )
+    with TestClient(app, client=("198.51.100.20", 12345)) as client:
+        reads = client.get("/api/v1/incidents")
+        writes = client.post(
+            "/api/v1/records",
+            json={"record_type": "code_alert", "payload": code_payload()},
+        )
+
+    assert reads.status_code == 200
+    assert writes.status_code == 405
