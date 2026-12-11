@@ -29,6 +29,7 @@ on:
       - scripts/configure_local_kafka_acls.sh
       - config/redpanda.yaml
       - config/redpanda.bootstrap.yaml
+      - scripts/prepare_redpanda_config.sh
       - shared/kafka_security.py
       - tests/test_kafka_security.py
 
