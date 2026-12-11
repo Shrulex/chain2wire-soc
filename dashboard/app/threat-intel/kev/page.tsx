@@ -116,6 +116,7 @@ export default function KevThreatIntelPage() {
               <button className="secondary-button" onClick={() => void load()} disabled={state === "loading"}>REFRESH LOOKUP</button>
             </div>
             {catalog?.imported ? (
+              <>
               <div className="metric-grid">
                 <div className="metric-card"><span className="eyebrow">CATALOG VERSION</span><strong>{catalog.catalog_version}</strong><small>{catalog.entry_count.toLocaleString()} entries</small></div>
                 <div className="metric-card"><span className="eyebrow">CISA RELEASED</span><strong>{dateText(catalog.date_released)}</strong><small>Source publication time</small></div>
@@ -125,6 +126,7 @@ export default function KevThreatIntelPage() {
                 Source: <a href={catalog.catalog_url || "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"} target="_blank" rel="noreferrer">CISA KEV catalog</a>
                 {" · "}Retrieved from: {catalog.source_url || "not recorded"}
               </div>
+              </>
             ) : (
               <div className="empty-state">
                 {state === "loading" ? "Loading catalog state…" : "No CISA KEV snapshot has been imported into this SOC database yet."}
