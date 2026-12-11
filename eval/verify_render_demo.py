@@ -125,16 +125,20 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
         if not isinstance(page, str) or heading.lower() not in page.lower():
             raise RuntimeError(f"{name}: expected rendered heading/content {heading!r}")
 
-    # Mutation routes must stay blocked even when the resource ID is fictional.
-    for name, url, payload in (
+    # Backend API probes and dashboard API proxies must preserve the SOC request ID.
+    # The dashboard triage route blocks locally before making any upstream request.
+    for name, url, payload, backend_proxy in (
         ("api_record_write_blocked", f"{api}/api/v1/records",
-         {"record_type": "code_alert", "payload": {}}),
+         {"record_type": "code_alert", "payload": {}}, True),
         ("api_correlation_write_blocked", f"{api}/api/v1/incidents/correlate",
-         {"scenario_id": "readonly-verification-probe"}),
-        ("api_triage_write_blocked", f"{api}/api/v1/incidents/readonly-probe/triage", {}),
-        ("dashboard_triage_write_blocked", f"{dashboard}/api/incidents/readonly-probe/triage", {}),
+         {"scenario_id": "readonly-verification-probe"}, True),
+        ("api_triage_write_blocked", f"{api}/api/v1/incidents/readonly-probe/triage", {}, True),
+        ("dashboard_triage_write_blocked", f"{dashboard}/api/incidents/readonly-probe/triage", {}, False),
     ):
-        check(name, url, method="POST", payload=payload, expected=405, require_request_id=True)
+        check(
+            name, url, method="POST", payload=payload, expected=405,
+            require_request_id=backend_proxy,
+        )
 
     report["check_count"] = len(report["checks"])
     report["passed"] = True
