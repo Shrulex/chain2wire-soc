@@ -36,6 +36,7 @@ acl_topic "CN=chain2wire-relay" "write,describe" "chain2wire.soc.quarantine"
 acl_topic "CN=chain2wire-runtime-test" "read,write,describe" "chain2wire.soc.quarantine"
 acl_group "CN=chain2wire-relay" "read" "chain2wire-soc-relay-v1"
 acl_group "CN=chain2wire-runtime-test" "read" "chain2wire-relay-runtime-smoke"
+acl_group "CN=chain2wire-runtime-test" "read,describe" "chain2wire-soc-relay-v1"
 
 rpk_admin security acl list --allow-principal "CN=chain2wire-ingestion"
 rpk_admin security acl list --allow-principal "CN=chain2wire-relay"
