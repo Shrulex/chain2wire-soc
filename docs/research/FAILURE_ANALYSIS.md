@@ -27,7 +27,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter Compose maps `/var/run/docker.sock` into `sandbox-runner`.
 - **Impact:** A compromised sandbox service can gain broad control over the Docker host.
 - **Mitigation:** Remove socket mount from any untrusted execution boundary; use isolated rootless worker/VM or remote sandbox controller with narrow authenticated API.
-- **Status:** Design correction required before M4.
+- **Status:** Resolved for the fixed-fixture harness; arbitrary-code isolation remains unapproved.
 
 ## FA-004 — strace installed at runtime while network disabled
 
@@ -36,7 +36,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter runner runs `apk add strace` in a `--network=none` container.
 - **Impact:** Package installation cannot fetch dependencies when network is disabled; instrumentation may not be available.
 - **Mitigation:** Build and pin worker image with strace preinstalled; test image hash and tool version.
-- **Status:** Design correction required before M4.
+- **Status:** Resolved for the tested pre-provisioned worker image.
 
 ## FA-005 — Connection attempt incorrectly equated with exfiltration
 
@@ -45,7 +45,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter code treats any `connect()` call as exploitable.
 - **Impact:** Overstates malicious behavior and produces false positives.
 - **Mitigation:** Separate attempted connection, successful connection, and observed transfer to controlled sinkhole; use typed evidence.
-- **Status:** Design correction required before M4.
+- **Status:** Resolved for the fixed-fixture verifier; not a real-world exfiltration claim.
 
 ## FA-006 — Incomplete verification verdict semantics
 
@@ -54,7 +54,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter schema uses a boolean `exploitable`; timeout and harness failures are not first-class.
 - **Impact:** Tool failure can be misreported as benign or exploit-confirmed.
 - **Mitigation:** Typed verdicts PASS_EXPLOIT, NO_EXPLOIT, HARNESS_ERROR, TIMEOUT, INCONCLUSIVE.
-- **Status:** Phase 0 schema freeze.
+- **Status:** Resolved in the typed verification schema and fixed-fixture verifier.
 
 ## FA-007 — Heterogeneous graph claim exceeds starter implementation
 
@@ -63,7 +63,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter GNN passes one feature matrix and edge_index into homogeneous RGCN/GAT modules; AST/CFG/DFG node and edge types are not represented as PyG HeteroData relations.
 - **Impact:** Implementation would not substantiate the heterogeneous graph architecture described in the charter.
 - **Mitigation:** Implement typed HeteroData with relation-specific message passing or revise the claim before evaluation.
-- **Status:** Design correction required before M2.
+- **Status:** Implementation correction made; public-data evaluation remains open.
 
 ## FA-008 — Drift detector import/API mismatch
 
@@ -72,7 +72,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter imports `KSWin`; expected River detector name is `KSWIN` and API/version must be pinned and tested.
 - **Impact:** Wire detector may fail at import/runtime.
 - **Mitigation:** Pin River version and add import/API unit test.
-- **Status:** Design correction required before M3.
+- **Status:** Resolved at import/API level; real-data detector evaluation remains open.
 
 ## FA-009 — Ablation runner is a placeholder, not an experiment
 
@@ -81,7 +81,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter runner writes an `ablations_ready` manifest without loading predictions or computing experiment outputs.
 - **Impact:** False impression that paper ablations have been executed.
 - **Mitigation:** Implement data-driven runner that validates input files, computes metrics, stores raw predictions/configuration, and fails if evidence is missing.
-- **Status:** Design correction required before M6.
+- **Status:** Resolved for synthetic M6 mechanism tests; public-data experiments remain open.
 
 ## FA-010 — Compose/Makefile destructive cleanup and host assumptions
 
@@ -90,7 +90,7 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - **Evidence:** Starter `make down` runs `docker compose down -v`; Zeek command assumes Linux `docker0`; Ollama Compose reserves NVIDIA GPU.
 - **Impact:** Accidental data loss, Windows portability issues, and startup failure on CPU-only hardware.
 - **Mitigation:** Separate non-destructive stop from explicit volume deletion; configurable capture interface; CPU profile without GPU reservation.
-- **Status:** Phase 0 infrastructure design.
+- **Status:** Partially resolved; destructive cleanup is explicit, but host capture interface/permissions remain deployment-specific.
 
 ## 2026-12-09 — Public label admission failure: CGT eThor
 
@@ -99,3 +99,18 @@ Record issues as they are discovered. Include severity, impact, evidence, resolu
 - The raw source labels are quarantined; do not use them as primary ground truth or train a model against them.
 - See \`docs/research/CGT_EVALUATION_PROTOCOL.md\` and \`docs/research/DECISION_RECORDS/ADR-012-dataset-label-admission.md\`.
 - This is a dataset-admission failure before training, not a model failure. No model results were generated.
+
+## 2026-12-11 — Verified resolutions and residual boundaries
+
+The original entries above are retained; the following status updates reflect the current code and the dedicated hosted tests.
+
+- FA-003 — Resolved for the fixed-fixture harness; arbitrary-code execution remains unapproved. The Docker controller is host-side and is not mounted into worker/sinkhole containers. Worker inputs are a fixed enum of repository-owned fixtures; callers cannot supply images, commands, mount paths or package archives. The worker and sinkhole are separate non-root containers with read-only roots, dropped capabilities, bounded resources and an internal-only network where needed. This is not VM-grade isolation and does not prove resistance to container/kernel escapes.
+- FA-004 — Resolved for the tested worker image. strace is installed during the worker-image build in lab/sandbox/Dockerfile.worker; the network-disabled worker does not run a package manager at execution time. The M4 CI workflow builds that image and ran the 20-test fixture suite.
+- FA-005 — Resolved in the current fixed-fixture verifier. connect attempts are parsed separately from successful connects; a sinkhole-side connection record independently confirms accept; actual transfer requires sinkhole-side byte count and SHA-256 evidence. The connect-only fixture returned NO_EXPLOIT with zero bytes; the upload fixture returned PASS_EXPLOIT with 39 controlled synthetic bytes. Do not generalize these fixtures to real exfiltration detection.
+- FA-006 — Resolved in the schema and fixed-fixture implementation. VerificationVerdict includes PASS_EXPLOIT, NO_EXPLOIT, HARNESS_ERROR, TIMEOUT and INCONCLUSIVE. Missing invariant output and harness/runtime failures are not silently mapped to benign.
+- FA-007 — Implementation correction made; evaluation remains open. services/graph_ml/model.py consumes typed HeteroData metadata with explicit node_types and edge_types and applies relation-aware R-GCN/GATv2 blocks. No admitted public contract graph dataset, trained public checkpoint or performance result exists, so the architecture is not yet empirically validated for the research hypothesis.
+- FA-008 — Resolved at the import/API level. The detector adapter imports River's KSWIN spelling; the optional drift extra and the adapter are covered by CPU/API tests. Synthetic drift results do not establish detector performance on a real encrypted-flow dataset.
+- FA-009 — Resolved for synthetic M6 mechanism tests. eval/run_ablations.py builds fixtures, executes the real correlator/triage/TTA code and computes metrics; M6 outputs and fixture hash are recorded in docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md. This does not turn the synthetic fixtures into a public benchmark or production result.
+- FA-010 — Partially resolved. Makefile down is non-destructive and clean-volumes is the explicit destructive command; the Compose/CI path does not reserve a GPU. The offline Zeek capture interface and host packet permissions remain deployment-specific and must be validated on the target host.
+
+FA-001 and FA-002 remain open constraints for local laptop capacity and integrated-GPU compute. The latest resource reading recorded in the root README (2026-12-09) showed about 11.83 GiB free on C:, which is still insufficient justification for downloading the large candidate corpora or assuming a GPU training environment. The project therefore uses bounded ephemeral CI for supported integration tests and does not add paid compute or hardware assumptions.
