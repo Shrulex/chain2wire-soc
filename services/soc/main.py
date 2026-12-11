@@ -20,6 +20,7 @@ from services.soc.models import (
     get_record_type, get_scenario_id, parse_soc_record, summarize_record,
 )
 from services.soc.sarif import build_sarif
+from services.soc.policy import TriagePolicySettings
 from services.soc.store import RecordConflictError, SQLiteSocStore
 from services.soc.triage import run_dialectical_triage
 from services.soc.sbom import (
@@ -213,12 +214,40 @@ def create_app(
         records = app.state.store.records_by_ids(incident.record_ids)
         if not records:
             raise HTTPException(status_code=409, detail="incident evidence is unavailable")
+        active_policy = app.state.store.get_active_triage_policy()
         try:
-            decision = run_dialectical_triage(incident, records)
+            decision = run_dialectical_triage(
+                incident,
+                records,
+                policy_snapshot=active_policy,
+            )
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         app.state.store.save_decision(decision)
         return decision.model_dump(mode="json")
+
+    @app.get("/api/v1/policy/triage")
+    def get_triage_policy() -> dict[str, Any]:
+        return app.state.store.get_active_triage_policy()
+
+    @app.get("/api/v1/policy/triage/history")
+    def get_triage_policy_history(limit: int = 50) -> list[dict[str, Any]]:
+        try:
+            return app.state.store.list_triage_policy_versions(limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.put("/api/v1/policy/triage")
+    def update_triage_policy(
+        settings: TriagePolicySettings,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_writable(request, authorization)
+        try:
+            return app.state.store.set_active_triage_policy(settings)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/v1/incidents")
     def list_incidents(limit: int = 100) -> list[dict[str, Any]]:
