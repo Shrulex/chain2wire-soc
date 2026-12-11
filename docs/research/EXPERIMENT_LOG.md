@@ -132,3 +132,20 @@ Run #69 / ID `47489680610`, source SHA `bb77d1cd464841fe29c287897fe17d6628a6c0c3
 
 ### M7-E1 admission failure record
 The CGT eThor reentrancy/SWC-107 source was rejected after the paper's manual audit reported 166 problematic/incorrect classifications. No model training or metric calculation is permitted on the uncorrected source labels. This failure occurred before any training and is recorded as a dataset-admission failure, not an experimental result.
+
+## 2026-12-11 — Operational integration verification (not ML experiments)
+
+These records test data handling, transport, persistence and recovery. They must not be reported as model/detector performance results.
+
+| Area | Verified behavior | Evidence | Claim boundary |
+|---|---|---|---|
+| M4 fixed-fixture verification | Docker/strace worker: 20 tests; Foundry local-EVM verifier: 10 tests; five typed package fixtures and vulnerable/patched vault pair | docs/sandbox/M4_INTEGRATION_RESULTS.md; workflow runs 48554421499 and 48554343795 | Fixed repository-owned fixtures only; not arbitrary-malware safety or real-world detection |
+| OpenSSF package intelligence | Pinned report admission, per-file hashes, local import and exact-version SBOM API candidate | PR #83/#84; merged commits ab5ddca / 1d57be8; real admission and real-artifact-to-SOC check passed | Positive-only upstream reports; no benign negatives; analyst review only; no model training |
+| Redpanda transport | mTLS broker listeners, distinct service principals, topic/group ACLs, real typed relay and quarantine | PR #85; merged 71b47fdb; live Redpanda runtime passed | Single-node disposable broker; not production PKI or multi-broker HA |
+| SQLite idempotency | Four concurrent duplicate/conflict race cases using 12 independent store instances | PR #86; merged c61b8c88; full CPU suite passed | Same-host multi-connection correctness only |
+| Sigma ATT&CK context | Rule-authored tactic/technique tags retained through match API and dashboard | PR #87; merged 25be0241; full CI/public Sigma smoke passed | Rule metadata, not event-inferred technique detection |
+| API read/write controls | Separate read/write tokens and bounded in-process write token bucket | PR #89; merged d992e711; security tests passed | Not distributed throttling, WAF or RBAC |
+| SOC API failure recovery | Stop API; retry exact message without advancing offset; restart and persist once | PR #90; merged e35049d2; live run reported offset 2 → 2 → 3 | One single-node API outage; no HA/production SLA |
+| Ingestion backup/restore | Encrypted/plaintext online snapshot, integrity checks, restore to new path | PR #92; merged acaa820c; full test run 468 passed / 11 skipped | Manual local backups only; no off-site or scheduled retention |
+
+No result in this table changes the M6 synthetic metrics or constitutes a public-data model benchmark. The M7 public training/evaluation gate remains closed until a license-reviewed, label-adjudicated, group-disjoint dataset is imported and predictions are evaluated.
