@@ -1,0 +1,3 @@
+admin_api_require_auth: true
+superusers:
+  - chain2wire-admin
