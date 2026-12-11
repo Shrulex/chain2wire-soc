@@ -51,13 +51,13 @@ The initial Blueprint sync has been approved and both services are live:
 - API service ID: `srv-dcd9udbl550s73cnj040`; live deploy `dep-dcdaftff3r2c7399l9i0`.
 - Dashboard service ID: `srv-dcd9ut3l550s73cnl4mg`; live deploy `dep-dcdaftff3r2c7399l9f0`.
 - Deployed commit: `ecb462acafa66265745c5d4bce71d81b29b36b6d`; main CI run #162 passed.
-- Both services are configured as Free web services in Singapore. The API is read-only; this document describes the previous seeded-demo configuration and the new non-seeded mode must be verified after deployment.
+- Both services are configured as Free web services in Singapore. Until PR #65 is merged and its automatic deployment is verified, the currently running public deployment may still serve the previous seeded build. The acceptance check is the non-seeded verifier below; do not assume a code change has already reached Render.
 
 PR #37 corrected the dashboard's Render build command to include TypeScript and type packages from `devDependencies`. The corrected production build and service startup succeeded. The Blueprint remains `autoSync=false`; review and approve future infrastructure changes manually. The services themselves auto-deploy from `main` after repository checks pass.
 
 ## Operational verification
 
-The previous public hosted verifier passed against the historical seeded demo. Its results are retained only as historical routing evidence; the current non-seeded verifier below is the acceptance gate for this change:
+The historical public verifier passed against the seeded demo, not the new non-seeded configuration. Its results are retained only as historical routing evidence; after the PR deploys, the non-seeded verifier below is the acceptance gate:
 
 - **Latest workflow:** [Render live read-only smoke run #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/48567316812).
 - **Result:** **16/16 checks passed** against the actual public Render API and dashboard.
