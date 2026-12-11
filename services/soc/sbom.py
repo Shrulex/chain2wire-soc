@@ -165,7 +165,10 @@ def _text(value: Any, field: str, maximum: int) -> str:
 
 def _package_from_purl(purl: Any, version_field: Any, source_ref: Any) -> SbomPackage:
     ecosystem, name, purl_version = _parse_purl(purl)
-    version = _text(version_field, "component version", 256) if version_field is not None else purl_version
+    version_value = version_field
+    if isinstance(version_value, str) and version_value.strip().upper() in {"NOASSERTION", "NONE", "UNKNOWN"}:
+        version_value = None
+    version = _text(version_value, "component version", 256) if version_value is not None else purl_version
     if not version:
         raise SbomError(f"package {name!r} has no pinned version; version-range analysis is not supported")
     if purl_version and version_field and version != purl_version:
@@ -476,8 +479,17 @@ def query_osv(packages: list[SbomPackage], *, timeout: float = 12.0) -> dict[str
 def match_kev_context(
     osv_result: dict[str, Any],
     kev_lookup: Any,
+    *,
+    kev_available: bool,
 ) -> dict[str, Any]:
     """Attach exact CVE-to-CISA KEV matches without inferring installed applicability."""
+    if not kev_available:
+        for package_result in osv_result.get("packages", []):
+            for vulnerability in package_result.get("vulnerabilities", []):
+                vulnerability["cisa_kev"] = None
+        osv_result["kev_match_count"] = 0
+        osv_result["kev_catalog_checked"] = False
+        return osv_result
     matches: dict[str, dict[str, Any]] = {}
     for package_result in osv_result.get("packages", []):
         for vulnerability in package_result.get("vulnerabilities", []):
