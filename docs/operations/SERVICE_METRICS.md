@@ -14,7 +14,7 @@ Each access record contains only:
 - elapsed milliseconds;
 - exception class, only when an unhandled error escapes.
 
-The middleware deliberately does **not** log raw URLs, query parameters, route parameter values, request/response bodies, headers, cookies, authorization tokens, client IP addresses, usernames, event IDs or exception messages. Unmatched routes use the fixed label `unmatched`. Uvicorn's raw access logger is disabled for the SOC Render service and local SOC/ingestion container commands so it does not duplicate raw request lines.
+The middleware deliberately does **not** log raw URLs, query parameters, route parameter values, request/response bodies, headers, cookies, authorization tokens, client IP addresses, usernames, event IDs or exception messages. For an unhandled exception before response headers are sent, it returns a generic JSON 500 carrying the request ID and logs only the exception class. If an exception occurs after a streaming response has started, the status cannot be replaced; that exception is re-raised after the redacted access record is written. Unmatched routes use the fixed label `unmatched`. Uvicorn's raw access logger is disabled in the Render SOC service, the full-lab SOC container, the ingestion image, CI's SOC API smoke command, and the documented Makefile/README local ingestion commands. Custom Uvicorn invocations for either instrumented API must also pass `--no-access-log`; otherwise Uvicorn's own request-line logger can bypass this middleware's redaction.
 
 This is operational correlation, not a durable audit trail: logs are subject to the hosting platform's retention/availability, contain no immutable evidence, and are not shipped to a separate SIEM or archive. Do not treat them as a customer audit log.
 
