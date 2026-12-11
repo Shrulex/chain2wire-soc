@@ -79,7 +79,7 @@ def test_request_log_uses_exception_type_without_exception_message(caplog):
         raise RuntimeError("sensitive-exception-message-marker")
 
     caplog.set_level(logging.INFO, logger="chain2wire.access")
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app) as client:
         response = client.get("/failure/secret-item-marker")
 
     assert response.status_code == 500
@@ -94,6 +94,38 @@ def test_request_log_uses_exception_type_without_exception_message(caplog):
     assert records[0]["request_id"] == request_id
     assert "sensitive-exception-message-marker" not in caplog.text
     assert "secret-item-marker" not in caplog.text
+
+
+def test_streaming_exception_closes_body_without_leaking_exception(caplog):
+    from starlette.responses import StreamingResponse
+
+    app = FastAPI()
+    app.add_middleware(SafeRequestLoggingMiddleware)
+
+    async def stream():
+        yield b"partial-safe-response"
+        raise RuntimeError("sensitive-stream-error-marker")
+
+    @app.get("/stream/{stream_id}")
+    def streaming(stream_id: str):
+        return StreamingResponse(stream())
+
+    caplog.set_level(logging.INFO, logger="chain2wire.access")
+    with TestClient(app) as client:
+        response = client.get("/stream/secret-stream-id")
+
+    assert response.status_code == 200
+    request_id = response.headers["x-request-id"]
+    assert len(request_id) == 32
+    assert response.content == b"partial-safe-response"
+    records = _access_records(caplog)
+    assert len(records) == 1
+    assert records[0]["route"] == "/stream/{stream_id}"
+    assert records[0]["exception_type"] == "RuntimeError"
+    assert records[0]["status"] == 200
+    assert records[0]["request_id"] == request_id
+    assert "sensitive-stream-error-marker" not in caplog.text
+    assert "secret-stream-id" not in caplog.text
 
 
 def test_unmatched_route_logs_constant_without_raw_path(caplog):
