@@ -105,7 +105,7 @@ def test_exact_shared_evidence_reference_can_create_edge():
 
 
 def test_sandbox_verdict_links_only_to_its_explicit_event_or_alert():
-    code = code_alert()
+    code = code_alert(pr_id="owner/repo#pr-12")
     flow = flow_alert()
     verdict = sandbox_verdict()
 
@@ -258,7 +258,8 @@ def test_drift_observation_links_only_with_explicit_provenance():
 
 def imported_build_telemetry(**overrides):
     values = {
-        "github": {"pull_request": {"id": "PR-12", "number": 12}},
+        "repository": {"full_name": "owner/repo"},
+        "github": {"pull_request": {"number": 12, "id": 987654321}},
         "git": {"commit": {"id": "a" * 40}},
         "build": {"id": "build-42"},
         "container": {"id": "container-42"},
@@ -278,7 +279,7 @@ def imported_build_telemetry(**overrides):
 
 def test_real_format_telemetry_joins_incident_only_through_exact_provenance():
     telemetry = imported_build_telemetry()
-    code = code_alert(build_id="build-42", container_id="container-42")
+    code = code_alert(pr_id="owner/repo#pr-12", build_id="build-42", container_id="container-42")
     flow = flow_alert(build_id="build-42", container_id="container-42")
 
     incident = ProvenanceCorrelator().correlate(
