@@ -60,3 +60,9 @@ M6 synthetic mechanism ablations are recorded in `docs/research/results/M6_SYNTH
 - Filename suffixes identify 58 `_reeN` and 67 `_safeN` files, but these remain unverified labels. The MIT-only subset contains 8/7 by filename and is too small/curated to support a primary benchmark or credible generalisation claim.
 - Decision: retain as a controlled-mechanism/parser candidate only; keep GPL source out of the Chain2Wire repository. The root MIT licence is not a blanket grant for dataset contracts.
 - No source files were copied or executed, no archive was downloaded, no laptop storage used, no training or metric run occurred.
+
+## 2026-12-11 — OpenSSF package-intelligence corpus is not M7 ML data
+
+The pinned OpenSSF Malicious Packages corpus (commit b7738a9544e02a354cbd39309daf27e27903f38c, Apache-2.0 repository metadata) is now admitted and integrated as positive-only local SBOM analyst context (PR #83/#84). Its labels mean “reported malicious by upstream”; they have not been independently re-adjudicated by this project, there are no benign negatives, and SBOM metadata does not prove public registry origin. It must not be used as a balanced ML training/test set or to calculate detector precision, recall, F1, FPR or AUC.
+
+This does not change the M7 status: no approved public smart-contract graph corpus, no approved encrypted-flow attack corpus, no model checkpoint or public ML performance result. CGT eThor remains rejected; SmartBugs remains weakly supervised localization only; CESNET-QUIC22 remains unacquired because dataset rights are unresolved.
