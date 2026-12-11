@@ -201,9 +201,16 @@ def _commit_source_offset(consumer: Any, topic_partition: Any, offset: int) -> N
         from kafka.structs import OffsetAndMetadata
     except ImportError as exc:
         raise RuntimeError("kafka-python is required to commit relay offsets") from exc
-    consumer.commit({
-        topic_partition: OffsetAndMetadata(int(offset) + 1, ""),
-    })
+    next_offset = int(offset) + 1
+    # kafka-python releases differ in whether OffsetAndMetadata exposes
+    # leader_epoch as a required constructor argument. Use the newer
+    # three-field form when available and retain compatibility with older
+    # supported 2.x releases.
+    try:
+        committed_offset = OffsetAndMetadata(next_offset, "", None)
+    except TypeError:
+        committed_offset = OffsetAndMetadata(next_offset, "")
+    consumer.commit({topic_partition: committed_offset})
 
 
 def run_relay(
