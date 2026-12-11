@@ -108,7 +108,7 @@ def test_build_record_request_validates_all_source_topics(topic, payload, expect
 def test_build_record_request_rejects_topic_schema_mismatch():
     payload = _valid_events()[0][1]
 
-    with pytest.raises(InvalidRelayMessage, match="SOC schema"):
+    with pytest.raises(InvalidRelayMessage, match="schema validation"):
         build_record_request("build.events", json.dumps(payload).encode("utf-8"))
 
 
