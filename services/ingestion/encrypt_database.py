@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from shared.sqlite_security import DatabaseSecurityError, open_database, validate_encryption_key
+from shared.sqlite_migration import copy_sqlite_database
 
 
 REQUIRED_TABLES = {"events", "outbox"}
@@ -60,16 +61,8 @@ def encrypt_event_database(
         target_connection = open_database(
             temporary_path, encryption_key=key, require_encryption=True, timeout=10.0
         )
-        # The stdlib sqlite3 backup API only accepts stdlib connections.
-        # Use SQLCipher's documented attached-database export into encrypted main.
-        target_connection.execute(
-            "ATTACH DATABASE ? AS plaintext_source KEY ''",
-            (str(source),),
-        )
-        target_connection.execute(
-            "SELECT sqlcipher_export('main', 'plaintext_source')"
-        ).fetchone()
-        target_connection.execute("DETACH DATABASE plaintext_source")
+        # One-time plaintext -> SQLCipher migration, streamed from the source.
+        copy_sqlite_database(source_connection, target_connection)
         integrity = [str(row[0]) for row in target_connection.execute("PRAGMA integrity_check")]
         if integrity != ["ok"]:
             raise ValueError("encrypted destination failed integrity_check")
