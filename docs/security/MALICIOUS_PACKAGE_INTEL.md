@@ -69,16 +69,13 @@ Check the pinned upstream manifests without touching a database:
 python -m services.soc.malicious_package_feed --check-only
 ```
 
-Import the validated metadata into a persistent local SOC database:
+Import the validated metadata into a persistent local SOC database after configuring `SOC_DATABASE_PATH`, `SOC_DATABASE_ENCRYPTION_REQUIRED=true`, and `SOC_DATABASE_ENCRYPTION_KEY` through a protected OS secret store or runtime environment:
 
 ```bash
-SOC_DATABASE_PATH=/secure/path/chain2wire-soc.sqlite3 \
-SOC_DATABASE_ENCRYPTION_REQUIRED=true \
-SOC_DATABASE_ENCRYPTION_KEY='<out-of-band-32-byte-key>' \
 python -m services.soc.malicious_package_feed
 ```
 
-The key must be generated and stored separately from the database, not committed to the repository, shell history, CI output, or project configuration. The command refuses to import into an in-memory database. The imported snapshot is used by local SBOM analysis; no public API is exposed to replace it remotely.
+The key must be generated and stored separately from the database, not committed to the repository, shell history, CI output, or project configuration. Do not place the key literal in a command or documentation. The command refuses to import into an in-memory database. The imported snapshot is used by local SBOM analysis; no public API is exposed to replace it remotely.
 
 The live compatibility workflow runs the parser tests and checks two pinned upstream examples: one npm package marked as malicious intent for all versions and one PyPI package with two exact affected versions. Passing this workflow verifies source-format compatibility and label semantics only; it is not a security-performance benchmark.
 
