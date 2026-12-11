@@ -288,7 +288,15 @@ def write_dataset(
     manifest_without_hash["curated_records_sha256"] = hashlib.sha256(records_bytes).hexdigest()
     manifest_without_hash["manifest_file"] = "source-hashes.json"
     files_path.write_text(
-        json.dumps(manifest["file_manifest"], sort_keys=True, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(
+            {
+                "active_report_files": manifest["file_manifest"],
+                "withdrawn_report_files": manifest.get("withdrawn_file_manifest", []),
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+            indent=2,
+        ) + "\\n",
         encoding="utf-8",
     )
     manifest_without_hash["source_hash_manifest_sha256"] = hashlib.sha256(files_path.read_bytes()).hexdigest()
