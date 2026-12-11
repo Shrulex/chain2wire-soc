@@ -4,8 +4,8 @@ import { MAX_UPLOAD_BYTES, proxyIngestion } from "@/lib/proxy-ingestion";
 export const runtime = "nodejs";
 
 const FORMATS = new Set([
-  "auto", "json", "jsonl", "ocsf-json", "csv", "tsv",
-  "zeek-jsonl", "zeek-tsv", "cef", "syslog-rfc5424"
+  "auto", "json", "jsonl", "ocsf-json", "gelf-json", "csv", "tsv",
+  "zeek-jsonl", "zeek-tsv", "cef", "syslog-rfc5424", "xml", "pcap"
 ]);
 
 export async function POST(request: Request) {

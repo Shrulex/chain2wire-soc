@@ -9,8 +9,10 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 from dataclasses import dataclass, field
+from defusedxml import ElementTree as SafeET
 from datetime import datetime, timezone
 from typing import Any
 
@@ -22,9 +24,16 @@ MAX_RECORDS = 5_000
 MAX_ATTRIBUTES = 40
 MAX_ATTRIBUTE_CHARS = 512
 SUPPORTED_FORMATS = (
-    "auto", "json", "jsonl", "ocsf-json", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
-    "cef", "syslog-rfc5424",
+    "auto", "json", "jsonl", "ocsf-json", "gelf-json", "csv", "tsv",
+    "zeek-jsonl", "zeek-tsv", "cef", "syslog-rfc5424", "xml", "pcap",
 )
+PCAP_MAGIC = {
+    bytes.fromhex("a1b2c3d4"), bytes.fromhex("d4c3b2a1"),
+    bytes.fromhex("a1b23c4d"), bytes.fromhex("4d3cb2a1"),
+    bytes.fromhex("0a0d0d0a"),
+}
+MAX_PCAP_PACKETS = 50_000
+MAX_XML_ELEMENTS = 25_000
 CANONICAL_FIELDS = {
     "timestamp", "category", "action", "severity", "outcome", "host_name",
     "user_name", "process_name", "process_id", "parent_process_id",
@@ -38,13 +47,13 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "severity": ("event.severity", "severity", "severity_id", "priority", "level", "risk_score"),
     "outcome": ("event.outcome", "outcome", "result", "status", "action_result"),
     "host_name": ("host_name", "host.name", "device.hostname", "device.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
-    "user_name": ("actor.user.name", "user.name", "user", "username", "account", "subject"),
+    "user_name": ("actor.user.name", "user.name", "user", "username", "account", "subject", "TargetUserName", "SubjectUserName", "AccountName"),
     "process_name": ("process.name", "actor.process.name", "process", "process_name", "Image", "ParentImage"),
-    "process_id": ("process.pid", "pid", "proc", "process_id"),
+    "process_id": ("process.pid", "pid", "proc", "process_id", "ProcessID", "ProcessId"),
     "parent_process_id": ("process.parent.pid", "ppid", "parent_pid"),
     "executable": ("process.executable", "exe", "image_path", "file.path"),
     "command_line": ("process.command_line", "command_line", "cmdline", "CommandLine"),
-    "src_ip": ("source.ip", "src_endpoint.ip", "src_endpoint.ipv4", "src_ip", "src", "id.orig_h"),
+    "src_ip": ("source.ip", "src_endpoint.ip", "src_endpoint.ipv4", "src_ip", "src", "id.orig_h", "IpAddress", "SourceAddress"),
     "dst_ip": ("destination.ip", "dst_endpoint.ip", "dst_endpoint.ipv4", "dest_ip", "dst_ip", "dst", "id.resp_h"),
     "src_port": ("source.port", "src_endpoint.port", "src_port", "id.orig_p", "spt"),
     "dst_port": ("destination.port", "dst_endpoint.port", "dest_port", "id.resp_p", "dpt"),
@@ -251,6 +260,282 @@ def _syslog_record(line: str) -> dict[str, Any]:
     }
 
 
+def _gelf_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Map one GELF 1.0/1.1 JSON message to the normalized event vocabulary."""
+    if str(record.get("version", "")) not in {"1.0", "1.1"}:
+        raise ValueError("GELF version must be 1.0 or 1.1")
+    if not isinstance(record.get("host"), str) or not record["host"].strip():
+        raise ValueError("GELF host must be a non-empty string")
+    if not isinstance(record.get("short_message"), str) or not record["short_message"].strip():
+        raise ValueError("GELF short_message must be a non-empty string")
+    level_map = {0: 10, 1: 9, 2: 10, 3: 8, 4: 6, 5: 4, 6: 2, 7: 1}
+    try:
+        level = level_map.get(int(record.get("level"))) if record.get("level") is not None else None
+    except (TypeError, ValueError, OverflowError):
+        level = None
+    extra = {
+        str(key)[1:]: value for key, value in record.items()
+        if str(key).startswith("_") and len(str(key)) > 1
+    }
+    return {
+        "timestamp": record.get("timestamp"),
+        "host_name": record.get("host"),
+        "message": record.get("short_message") or record.get("full_message"),
+        "severity": level,
+        "category": record.get("_category") or "application",
+        "action": record.get("_action") or record.get("_facility"),
+        "user_name": record.get("_user_name") or record.get("_user"),
+        "process_name": record.get("_process_name") or record.get("_application"),
+        "src_ip": record.get("_src_ip") or record.get("_source_ip"),
+        "dst_ip": record.get("_dst_ip") or record.get("_destination_ip"),
+        "src_port": record.get("_src_port"),
+        "dst_port": record.get("_dst_port"),
+        "protocol": record.get("_protocol"),
+        "gelf_fields": extra,
+    }
+
+
+def _xml_local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _xml_child(element: Any, name: str) -> Any | None:
+    for child in list(element):
+        if _xml_local_name(child.tag).casefold() == name.casefold():
+            return child
+    return None
+
+
+def _xml_child_text(element: Any, name: str) -> str | None:
+    child = _xml_child(element, name)
+    if child is None or child.text is None:
+        return None
+    value = child.text.strip()
+    return value or None
+
+
+def _xml_element_value(element: Any, depth: int = 0) -> Any:
+    """Create a bounded mapping for a generic XML element without entity expansion."""
+    if depth > 12:
+        raise ValueError("XML nesting exceeds the 12-level import limit")
+    result: dict[str, Any] = {
+        "@" + str(key): str(value)[:MAX_ATTRIBUTE_CHARS]
+        for key, value in list(element.attrib.items())[:MAX_ATTRIBUTES]
+    }
+    for child in list(element):
+        key = _xml_local_name(child.tag)[:80]
+        value = _xml_element_value(child, depth + 1)
+        if key in result:
+            previous = result[key]
+            if not isinstance(previous, list):
+                result[key] = [previous]
+            if len(result[key]) < MAX_ATTRIBUTES:
+                result[key].append(value)
+        else:
+            result[key] = value
+    text_value = (element.text or "").strip()
+    if text_value:
+        if result:
+            result["_text"] = text_value[:MAX_ATTRIBUTE_CHARS]
+        else:
+            return text_value[:MAX_ATTRIBUTE_CHARS]
+    return result
+
+
+def _windows_event_record(event: Any) -> dict[str, Any]:
+    system = _xml_child(event, "System")
+    event_data = _xml_child(event, "EventData")
+    if system is None:
+        return _xml_element_value(event)
+    provider = _xml_child(system, "Provider")
+    time_created = _xml_child(system, "TimeCreated")
+    execution = _xml_child(system, "Execution")
+    security = _xml_child(system, "Security")
+    event_id = _xml_child_text(system, "EventID")
+    level_text = _xml_child_text(system, "Level")
+    level_map = {"1": 10, "2": 8, "3": 5, "4": 2, "5": 1}
+    data: dict[str, Any] = {}
+    if event_data is not None:
+        for index, item in enumerate(list(event_data), 1):
+            name = item.attrib.get("Name") or f"EventData{index}"
+            value = (item.text or "").strip()
+            if name in data:
+                previous = data[name]
+                data[name] = previous + [value] if isinstance(previous, list) else [previous, value]
+            else:
+                data[name] = value
+    rendering = _xml_child(event, "RenderingInfo")
+    rendered_message = _xml_child_text(rendering, "Message") if rendering is not None else None
+    return {
+        "timestamp": time_created.attrib.get("SystemTime") if time_created is not None else None,
+        "host_name": _xml_child_text(system, "Computer"),
+        "category": "authentication" if event_id in {"4624", "4625"} else "windows_event",
+        "action": event_id,
+        "severity": level_map.get(level_text) if level_text is not None else None,
+        "outcome": "failure" if event_id == "4625" else "success" if event_id == "4624" else "unknown",
+        "user_name": (
+            data.get("TargetUserName") or data.get("SubjectUserName")
+            or (security.attrib.get("UserID") if security is not None else None)
+        ),
+        "process_id": (
+            execution.attrib.get("ProcessID") if execution is not None else None
+        ) or data.get("ProcessId"),
+        "src_ip": data.get("IpAddress") or data.get("SourceAddress"),
+        "message": rendered_message or f"Windows event {event_id or 'unknown'}",
+        "windows_event_id": event_id,
+        "provider_name": provider.attrib.get("Name") if provider is not None else None,
+        "log_channel": _xml_child_text(system, "Channel"),
+        "event_record_id": _xml_child_text(system, "EventRecordID"),
+        "event_data": data,
+        **data,
+    }
+
+
+def _records_from_xml(text: str) -> tuple[list[dict[str, Any]], list[ParseError]]:
+    try:
+        root = SafeET.fromstring(text)
+    except Exception as exc:
+        raise TelemetryInputError(
+            "XML could not be parsed safely; DTDs, entities and malformed documents are rejected"
+        ) from exc
+    elements = list(root.iter())
+    if len(elements) > MAX_XML_ELEMENTS:
+        raise TelemetryInputError(f"XML contains more than {MAX_XML_ELEMENTS} elements")
+    events = [
+        item for item in elements
+        if _xml_local_name(item.tag).casefold() == "event"
+    ]
+    if not events:
+        return [_xml_element_value(root)], []
+    rows: list[dict[str, Any]] = []
+    errors: list[ParseError] = []
+    for record_number, element in enumerate(events, 1):
+        try:
+            rows.append(_windows_event_record(element))
+        except (ValueError, TypeError, OverflowError) as exc:
+            errors.append(ParseError(record_number, str(exc)[:240]))
+    return rows, errors
+
+
+def _records_from_pcap(content: bytes) -> tuple[list[dict[str, Any]], list[ParseError]]:
+    """Stream PCAP/PCAPNG and retain only bounded IPv4/IPv6 flow metadata."""
+    if len(content) < 24 or content[:4] not in PCAP_MAGIC:
+        raise TelemetryInputError("PCAP/PCAPNG header is missing, truncated or unrecognized")
+    try:
+        from scapy.layers.inet import IP, TCP, UDP
+        from scapy.layers.inet6 import IPv6
+        from scapy.utils import PcapReader
+    except ImportError as exc:
+        raise TelemetryInputError(
+            "PCAP import requires Scapy; install the local service dependencies with: pip install -e '.[service]'"
+        ) from exc
+
+    flows: dict[tuple[Any, ...], dict[str, Any]] = {}
+    packet_count = 0
+    reader = None
+    try:
+        reader = PcapReader(io.BytesIO(content))
+        for packet in reader:
+            packet_count += 1
+            if packet_count > MAX_PCAP_PACKETS:
+                raise TelemetryInputError(
+                    f"PCAP exceeds the {MAX_PCAP_PACKETS}-packet processing limit"
+                )
+            if IP in packet:
+                ip_layer = packet[IP]
+                source_ip, destination_ip, ip_version = str(ip_layer.src), str(ip_layer.dst), 4
+                ip_protocol = str(ip_layer.proto)
+            elif IPv6 in packet:
+                ip_layer = packet[IPv6]
+                source_ip, destination_ip, ip_version = str(ip_layer.src), str(ip_layer.dst), 6
+                ip_protocol = str(ip_layer.nh)
+            else:
+                continue
+
+            if TCP in packet:
+                transport = packet[TCP]
+                source_port, destination_port, protocol = int(transport.sport), int(transport.dport), "tcp"
+                tcp_flags = int(transport.flags)
+            elif UDP in packet:
+                transport = packet[UDP]
+                source_port, destination_port, protocol = int(transport.sport), int(transport.dport), "udp"
+                tcp_flags = 0
+            else:
+                source_port = destination_port = None
+                protocol, tcp_flags = f"ip-{ip_protocol}", 0
+
+            source_endpoint = (source_ip, source_port or 0)
+            destination_endpoint = (destination_ip, destination_port or 0)
+            endpoints = tuple(sorted((source_endpoint, destination_endpoint)))
+            key = (ip_version, protocol, endpoints[0], endpoints[1])
+            try:
+                timestamp = float(packet.time)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(timestamp) or timestamp < 0:
+                continue
+            packet_bytes = int(len(packet))
+            flow = flows.get(key)
+            if flow is None:
+                if len(flows) >= MAX_RECORDS:
+                    raise TelemetryInputError(
+                        f"PCAP contains more than {MAX_RECORDS} unique network flows"
+                    )
+                first_is_endpoint_a = source_endpoint == endpoints[0]
+                flow = {
+                    "timestamp": datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat(),
+                    "first_packet_time": timestamp,
+                    "last_packet_time": timestamp,
+                    "first_direction_endpoint_a": first_is_endpoint_a,
+                    "category": "network",
+                    "action": "flow_summary",
+                    "src_ip": source_ip,
+                    "dst_ip": destination_ip,
+                    "src_port": source_port,
+                    "dst_port": destination_port,
+                    "protocol": protocol,
+                    "ip_version": ip_version,
+                    "packet_count": 0,
+                    "bytes_total": 0,
+                    "bytes_forward": 0,
+                    "bytes_reverse": 0,
+                    "tcp_flags_union": 0,
+                }
+                flows[key] = flow
+            flow["packet_count"] += 1
+            flow["bytes_total"] += packet_bytes
+            flow["last_packet_time"] = max(flow["last_packet_time"], timestamp)
+            same_direction = (
+                source_endpoint == endpoints[0]
+            ) == flow["first_direction_endpoint_a"]
+            direction = "bytes_forward" if same_direction else "bytes_reverse"
+            flow[direction] += packet_bytes
+            flow["tcp_flags_union"] |= tcp_flags
+    except TelemetryInputError:
+        raise
+    except Exception as exc:
+        raise TelemetryInputError(
+            "PCAP/PCAPNG stream is malformed, truncated or contains an unsupported capture block"
+        ) from exc
+    finally:
+        if reader is not None:
+            reader.close()
+
+    if packet_count == 0:
+        raise TelemetryInputError("PCAP/PCAPNG contains no readable packets")
+    if not flows:
+        raise TelemetryInputError("PCAP/PCAPNG contains no supported IPv4/IPv6 packets")
+
+    rows: list[dict[str, Any]] = []
+    for flow in flows.values():
+        first = flow.pop("first_packet_time")
+        last = flow.pop("last_packet_time")
+        flow.pop("first_direction_endpoint_a")
+        flow["duration_seconds"] = max(0.0, last - first)
+        rows.append(flow)
+    return rows, []
+
+
 def _zeek_tsv(text: str) -> tuple[list[dict[str, Any]], list[ParseError]]:
     fields: list[str] | None = None
     separator = "\t"
@@ -302,13 +587,20 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
             detected = "cef"
         elif first.startswith("<") and RFC5424.match(first):
             detected = "syslog-rfc5424"
+        elif first.startswith("<") and RFC5424.match(first):
+            detected = "syslog-rfc5424"
+        elif first.startswith("<"):
+            detected = "xml"
         elif first.startswith("{") or first.startswith("["):
             detected = "jsonl"
             try:
                 sample = json.loads(text)
                 if isinstance(sample, (dict, list)):
                     detected = "json"
-                    if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
+                    candidates = sample if isinstance(sample, list) else [sample]
+                    if any(isinstance(item, dict) and "version" in item and "short_message" in item and "host" in item for item in candidates):
+                        detected = "gelf-json"
+                    elif isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
                         detected = "zeek-jsonl"
                     elif (isinstance(sample, dict) and "class_uid" in sample) or (
                         isinstance(sample, list) and any(isinstance(item, dict) and "class_uid" in item for item in sample)
@@ -317,7 +609,9 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
             except json.JSONDecodeError:
                 try:
                     sample = json.loads(first)
-                    if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
+                    if isinstance(sample, dict) and "version" in sample and "short_message" in sample and "host" in sample:
+                        detected = "gelf-json"
+                    elif isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
                         detected = "zeek-jsonl"
                 except json.JSONDecodeError:
                     pass
@@ -332,6 +626,30 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     if detected == "zeek-tsv":
         zeek_rows, zeek_errors = _zeek_tsv(text)
         return detected, zeek_rows, zeek_errors
+    if detected == "xml":
+        xml_rows, xml_errors = _records_from_xml(text)
+        return detected, xml_rows, xml_errors
+    if detected == "gelf-json":
+        try:
+            parsed = json.loads(text)
+            items = parsed if isinstance(parsed, list) else [parsed]
+        except json.JSONDecodeError:
+            items = []
+            for line_number, line in enumerate(text.splitlines(), 1):
+                if not line.strip():
+                    continue
+                try:
+                    items.append(json.loads(line))
+                except json.JSONDecodeError:
+                    errors.append(ParseError(line_number, "invalid GELF JSON object"))
+        for record_number, item in enumerate(items, 1):
+            try:
+                if not isinstance(item, dict):
+                    raise ValueError("GELF records must be JSON objects")
+                records.append(_gelf_record(item))
+            except (ValueError, TypeError) as exc:
+                errors.append(ParseError(record_number, str(exc)[:240]))
+        return detected, records, errors
     if detected in {"json", "jsonl", "ocsf-json", "zeek-jsonl"}:
         if detected in {"json", "ocsf-json"}:
             try:
@@ -558,11 +876,6 @@ def normalize_batch(
         raise TelemetryInputError("upload is empty")
     if len(raw_content) > MAX_BATCH_BYTES:
         raise TelemetryInputError("upload exceeds the 10 MiB limit")
-    try:
-        text = raw_content.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise TelemetryInputError("input must be UTF-8 text; binary files are not supported") from exc
-
     normalized_format = file_format.strip().lower()
     if normalized_format not in SUPPORTED_FORMATS:
         raise TelemetryInputError(f"unsupported format '{file_format}'; supported formats: {', '.join(SUPPORTED_FORMATS)}")
@@ -574,7 +887,20 @@ def normalize_batch(
         if not isinstance(path, str) or not path.strip() or len(path) > 256:
             raise TelemetryInputError(f"field mapping for {target} must be a non-empty source field path")
 
-    detected, rows, errors = _records_from_text(text, normalized_format)
+    is_pcap = raw_content[:4] in PCAP_MAGIC
+    if normalized_format == "pcap" or (normalized_format == "auto" and is_pcap):
+        detected = "pcap"
+        rows, errors = _records_from_pcap(raw_content)
+    else:
+        if normalized_format == "pcap":
+            raise TelemetryInputError("PCAP/PCAPNG header is missing, truncated or unrecognized")
+        try:
+            text = raw_content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise TelemetryInputError(
+                "input must be UTF-8 text or a supported PCAP/PCAPNG capture"
+            ) from exc
+        detected, rows, errors = _records_from_text(text, normalized_format)
     if len(rows) > MAX_RECORDS:
         raise TelemetryInputError(f"upload contains more than {MAX_RECORDS} records")
     safe_source_name = re.sub(r"[\r\n\t]", "_", source_name).strip()[:256] or "uploaded-telemetry"

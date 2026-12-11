@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import io
 
 import pytest
 from fastapi.testclient import TestClient
@@ -421,3 +422,110 @@ def test_ingestion_api_preserves_explicit_scenario_scope_and_provenance_ids(tmp_
     assert stored["commit_sha"] == "d" * 40
     assert stored["build_id"] == "build-417"
     assert stored["container_id"] == "container-417"
+
+
+def test_windows_event_xml_maps_eventdata_and_reports_authentication_failure():
+    xml = """<?xml version="1.0" encoding="utf-8"?>
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" />
+    <EventID>4625</EventID>
+    <Level>0</Level>
+    <TimeCreated SystemTime="2026-12-11T08:00:00.000Z" />
+    <EventRecordID>918273</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>DC-01.example.test</Computer>
+    <Execution ProcessID="900" ThreadID="901" />
+  </System>
+  <EventData>
+    <Data Name="TargetUserName">analyst</Data>
+    <Data Name="IpAddress">192.0.2.44</Data>
+    <Data Name="LogonType">3</Data>
+  </EventData>
+</Event>"""
+    result = normalize_batch(xml, source_name="Security-4625.xml")
+    assert result.detected_format == "xml"
+    assert len(result.events) == 1
+    event = result.events[0]
+    assert event.category == "authentication"
+    assert event.action == "4625"
+    assert event.outcome == "failure"
+    assert event.host_name == "DC-01.example.test"
+    assert event.user_name == "analyst"
+    assert str(event.src_ip) == "192.0.2.44"
+    assert event.process_id == 900
+    assert event.attributes["windows_event_id"] == "4625"
+    assert event.attributes["log_channel"] == "Security"
+
+
+def test_xml_import_rejects_dtd_and_entity_expansion():
+    hostile = """<?xml version="1.0"?>
+<!DOCTYPE data [<!ENTITY x "expanded-secret">]>
+<Event><System><Computer>&x;</Computer></System></Event>"""
+    with pytest.raises(TelemetryInputError, match="parsed safely"):
+        normalize_batch(hostile, file_format="xml")
+
+
+def test_gelf_json_auto_detection_maps_syslog_severity_and_redacts_fields():
+    record = {
+        "version": "1.1",
+        "host": "api-node-7",
+        "short_message": "authentication failed for user alice",
+        "timestamp": 1796976000.125,
+        "level": 3,
+        "_category": "authentication",
+        "_user_name": "alice",
+        "_src_ip": "198.51.100.27",
+        "_token": "gelf-secret-value",
+        "_trace_id": "trace-123",
+    }
+    result = normalize_batch(json.dumps(record), source_name="graylog-export.json")
+    assert result.detected_format == "gelf-json"
+    event = result.events[0]
+    assert event.host_name == "api-node-7"
+    assert event.category == "authentication"
+    assert event.severity == 8
+    assert event.user_name == "alice"
+    assert str(event.src_ip) == "198.51.100.27"
+    serialized = json.dumps(event.model_dump(mode="json"))
+    assert "gelf-secret-value" not in serialized
+    assert "trace-123" in serialized
+
+
+def test_pcap_flow_import_summarizes_metadata_without_payload():
+    from scapy.layers.inet import IP, TCP
+    from scapy.utils import PcapWriter
+
+    capture = io.BytesIO()
+    writer = PcapWriter(capture, sync=True)
+    first = IP(src="192.0.2.10", dst="198.51.100.20") / TCP(sport=45000, dport=443, flags="S") / b"DO-NOT-STORE-PAYLOAD"
+    second = IP(src="198.51.100.20", dst="192.0.2.10") / TCP(sport=443, dport=45000, flags="SA") / b"RESPONSE-PAYLOAD"
+    writer.write(first)
+    writer.write(second)
+    writer.close()
+
+    result = normalize_batch(capture.getvalue(), source_name="edge-capture.pcap")
+    assert result.detected_format == "pcap"
+    assert len(result.events) == 1
+    event = result.events[0]
+    assert event.category == "network"
+    assert event.action == "flow_summary"
+    assert event.protocol == "tcp"
+    assert event.attributes["packet_count"] == 2
+    assert event.attributes["bytes_total"] > 0
+    stored = json.dumps(event.model_dump(mode="json"))
+    assert "DO-NOT-STORE-PAYLOAD" not in stored
+    assert "RESPONSE-PAYLOAD" not in stored
+
+
+def test_truncated_pcap_has_a_clear_validation_error():
+    with pytest.raises(TelemetryInputError, match="header|truncated"):
+        normalize_batch(bytes.fromhex("d4c3b2a1") + b"\x00" * 8, file_format="pcap")
+
+
+def test_ingest_formats_advertises_xml_pcap_and_gelf_adapters():
+    app = create_app()
+    with TestClient(app) as client:
+        formats = client.get("/api/v1/ingest/formats").json()["formats"]
+    assert {"xml", "pcap", "gelf-json"}.issubset(set(formats))
+
