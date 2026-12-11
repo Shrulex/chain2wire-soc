@@ -73,7 +73,7 @@ def test_csv_custom_mapping_and_missing_timestamp_are_explicit():
     assert event.category == "blocked"
     assert event.severity == 8
     assert "abc123" not in json.dumps(event.model_dump(mode="json"))
-    assert event.src_ip == "192.0.2.10"
+    assert str(event.src_ip) == "192.0.2.10"
 
 
 def test_jsonl_partial_errors_do_not_discard_valid_rows():
