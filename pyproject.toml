@@ -20,6 +20,8 @@ service = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
   "kafka-python>=2.0.2,<3",
+  "scapy>=2.5,<3",
+  "defusedxml>=0.7.1,<1",
 ]
 lab = [
   "scapy>=2.5,<3",
