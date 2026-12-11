@@ -22,7 +22,7 @@ MAX_RECORDS = 5_000
 MAX_ATTRIBUTES = 40
 MAX_ATTRIBUTE_CHARS = 512
 SUPPORTED_FORMATS = (
-    "auto", "json", "jsonl", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
+    "auto", "json", "jsonl", "ocsf-json", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
     "cef", "syslog-rfc5424",
 )
 CANONICAL_FIELDS = {
@@ -32,23 +32,23 @@ CANONICAL_FIELDS = {
     "protocol", "message",
 }
 ALIASES: dict[str, tuple[str, ...]] = {
-    "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "ts", "time", "datetime", "date", "rt"),
-    "category": ("event.category", "category", "event_type", "eventtype", "type", "sourcetype"),
-    "action": ("event.action", "action", "act", "activity", "signature", "name", "event_name"),
-    "severity": ("event.severity", "severity", "priority", "level", "risk_score"),
+    "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "metadata.event_time", "time", "ts", "datetime", "date", "rt"),
+    "category": ("event.category", "category_name", "class_name", "category", "event_type", "eventtype", "type", "sourcetype"),
+    "action": ("event.action", "activity_name", "type_name", "action", "act", "activity", "signature", "name", "event_name"),
+    "severity": ("event.severity", "severity_id", "severity", "priority", "level", "risk_score"),
     "outcome": ("event.outcome", "outcome", "result", "status", "action_result"),
-    "host_name": ("host_name", "host.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
-    "user_name": ("user.name", "user", "username", "account", "subject"),
-    "process_name": ("process.name", "process", "process_name", "Image", "ParentImage"),
+    "host_name": ("host_name", "host.name", "device.hostname", "device.name", "host", "hostname", "computer", "computer_name", "agent.name", "dvc"),
+    "user_name": ("actor.user.name", "user.name", "user", "username", "account", "subject"),
+    "process_name": ("process.name", "actor.process.name", "process", "process_name", "Image", "ParentImage"),
     "process_id": ("process.pid", "pid", "proc", "process_id"),
     "parent_process_id": ("process.parent.pid", "ppid", "parent_pid"),
     "executable": ("process.executable", "exe", "image_path", "file.path"),
     "command_line": ("process.command_line", "command_line", "cmdline", "CommandLine"),
-    "src_ip": ("source.ip", "src_ip", "src", "id.orig_h"),
-    "dst_ip": ("destination.ip", "dest_ip", "dst_ip", "dst", "id.resp_h"),
-    "src_port": ("source.port", "src_port", "id.orig_p", "spt"),
-    "dst_port": ("destination.port", "dest_port", "id.resp_p"),
-    "protocol": ("network.transport", "transport_protocol", "proto", "protocol", "network.protocol"),
+    "src_ip": ("source.ip", "src_endpoint.ip", "src_endpoint.ipv4", "src_ip", "src", "id.orig_h"),
+    "dst_ip": ("destination.ip", "dst_endpoint.ip", "dst_endpoint.ipv4", "dest_ip", "dst_ip", "dst", "id.resp_h"),
+    "src_port": ("source.port", "src_endpoint.port", "src_port", "id.orig_p", "spt"),
+    "dst_port": ("destination.port", "dst_endpoint.port", "dest_port", "id.resp_p", "dpt"),
+    "protocol": ("network.transport", "connection_info.protocol_name", "protocol_name", "transport_protocol", "proto", "protocol", "network.protocol"),
     "message": ("message", "msg", "event.original", "description", "reason"),
 }
 SECRET_KEY = re.compile(
@@ -297,6 +297,10 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                     detected = "json"
                     if isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
                         detected = "zeek-jsonl"
+                    elif isinstance(sample, dict) and "class_uid" in sample:
+                        detected = "ocsf-json"
+                    elif isinstance(sample, dict) and ("class_uid" in sample or ("metadata" in sample and "class_uid" in sample)):
+                        detected = "ocsf-json"
             except json.JSONDecodeError:
                 try:
                     sample = json.loads(first)
@@ -315,8 +319,8 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     if detected == "zeek-tsv":
         zeek_rows, zeek_errors = _zeek_tsv(text)
         return detected, zeek_rows, zeek_errors
-    if detected in {"json", "jsonl", "zeek-jsonl"}:
-        if detected == "json":
+    if detected in {"json", "jsonl", "ocsf-json", "zeek-jsonl"}:
+        if detected in {"json", "ocsf-json"}:
             try:
                 parsed = json.loads(text)
                 items = parsed if isinstance(parsed, list) else [parsed]
