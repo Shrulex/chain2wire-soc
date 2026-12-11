@@ -39,7 +39,7 @@ def test_render_blueprint_uses_api_external_url_for_free_dashboard_service():
     assert "npm install --include=dev" in dashboard["buildCommand"]
 
 
-def test_render_soc_api_forces_seeded_read_only_mode_and_ephemeral_sqlite():
+def test_render_soc_api_forces_empty_read_only_mode_and_ephemeral_sqlite():
     blueprint = yaml.safe_load((ROOT / "render.yaml").read_text(encoding="utf-8"))
     api = next(
         item for item in blueprint["services"]
@@ -48,7 +48,7 @@ def test_render_soc_api_forces_seeded_read_only_mode_and_ephemeral_sqlite():
     env = {item["key"]: item.get("value") for item in api["envVars"]}
 
     assert env["SOC_READ_ONLY"] == "true"
-    assert env["SOC_DEMO_MODE"] == "true"
+    assert env["SOC_DEMO_MODE"] == "false"
     assert env["SOC_DATABASE_PATH"] == "/tmp/chain2wire-soc.sqlite3"
     assert api["healthCheckPath"] == "/healthz"
 
