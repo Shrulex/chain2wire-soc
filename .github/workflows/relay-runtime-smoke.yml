@@ -45,6 +45,20 @@ jobs:
           python-version-file: .python-version
       - name: Install the project service dependencies
         run: python -m pip install -e ".[dev,service,encrypted-storage]"
+      - name: Pull Redpanda image with bounded registry retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if docker compose --profile full-lab pull redpanda; then
+              exit 0
+            fi
+            if [[ "$attempt" -eq 4 ]]; then
+              echo "Redpanda image pull failed after four attempts" >&2
+              exit 1
+            fi
+            sleep "$((attempt * 10))"
+          done
       - name: Start the local Redpanda and SOC relay topology
         run: >-
           docker compose --profile full-lab up
