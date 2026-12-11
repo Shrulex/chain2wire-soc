@@ -256,3 +256,14 @@ The project is examiner-ready only when a reviewer can ask any of the 250 questi
 - **Explicit scope exclusion:** documented reason the feature is not part of this system, plus residual risk.
 
 The goal is not to claim that every conceivable enterprise SOC capability exists. The goal is to build a coherent, technically defensible research system whose implemented behavior, scientific findings, limitations and future work can all withstand direct questioning.
+
+## 11 December 2026 — Multi-connection SQLite idempotency verification
+
+The SOC evidence store's record-ID lookup and insert are now enclosed in BEGIN IMMEDIATE / COMMIT / ROLLBACK. This closes the gap between a per-instance RLock and independent API processes opening separate database connections: the write reservation is acquired before checking whether a record ID already exists. Identical replays return the existing-record result; different payloads for the same ID raise RecordConflictError.
+
+The new tests/test_sqlite_concurrency.py uses 12 independent store instances connected to one SQLite file and barrier-synchronized writes to test:
+- identical and conflicting event-ID submissions against the ingestion event/outbox store;
+- identical and conflicting record-ID submissions against the SOC evidence store;
+- exactly one persisted record and one outbox row for each ingestion event ID.
+
+These tests demonstrate same-host multi-connection idempotency behavior only. They are not a throughput benchmark, multi-host write test, HA/replication validation, or evidence of distributed multi-writer SQLite support. SQLite remains a single-node embedded store; Render's ephemeral deployment database is not suitable for genuine evidence.
