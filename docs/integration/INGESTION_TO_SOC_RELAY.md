@@ -1,6 +1,6 @@
 # Local Ingestion-to-SOC Relay
 
-**Status:** implementation added; contract tests run in CI; live Redpanda runtime validation remains pending.  
+**Status:** implementation and contract tests verified; a live Redpanda v26.3.2 broker-to-relay runtime smoke passed in an ephemeral GitHub Actions runner. This is local/CI integration evidence, not production broker operation.  
 **Scope:** local/CI research environment only. This is not deployed to Render.
 
 ## Purpose
@@ -57,6 +57,8 @@ The relay gives **at-least-once delivery**, not exactly-once processing. Operato
 
 ## Local Compose topology
 
+The Redpanda image is pinned to the supported v26.3.2 release for local and CI runtime verification. The broker runs only inside the ephemeral local/CI Compose network; it is not a hosted service.
+
 The opt-in `full-lab` profile now includes:
 - `ingestion-api` on host loopback port 8001;
 - `soc-api` on host loopback port 8002, with its SQLite database in a named local volume;
@@ -65,13 +67,17 @@ The opt-in `full-lab` profile now includes:
 
 The new services use the existing Python service image build, whose install extra already includes `kafka-python`. No paid service, hosted broker, API key, external model provider or Render resource is introduced.
 
-For an environment with Docker Compose already installed, the focused launch is:
+For an environment with Docker Compose already installed, the focused launch and runtime check are:
 
 ```bash
-docker compose --profile full-lab up --build redpanda ingestion-api soc-api soc-relay
+python -m pip install -e ".[dev,service]"
+docker compose --profile full-lab up --build --detach --wait --wait-timeout 360 redpanda ingestion-api soc-api soc-relay
+python -m eval.verify_relay_runtime
+docker compose --profile full-lab logs --no-color --tail 160 redpanda soc-api ingestion-api soc-relay
+docker compose --profile full-lab down --volumes --remove-orphans
 ```
 
-This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. A local environment should still be resource-checked before starting containers. The repository's CI validates the full Compose configuration but does not, by that check alone, prove that the broker and relay have run together.
+This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. The verifier publishes fixed synthetic events, checks SOC storage, duplicate replay, committed offsets, and metadata-only quarantine, then exits. It does not execute packages or contact external services. A local environment should still be resource-checked before starting containers. The same check is available through the dedicated GitHub Actions workflow's manual run or its verification-branch push trigger.
 
 Example typed PR event:
 
@@ -103,8 +109,30 @@ After publication and relay delivery, the record can be retrieved from the SOC A
 - The relay must not turn drift into an alert or treat missing detector output as benign.
 - This component is not a hostile-code sandbox and does not improve the M4 isolation boundary.
 
-## Current validation and remaining integration tests
+## Runtime verification — passed 11 December 2026
 
-Contract tests cover all four topics, topic/schema mismatch, invalid JSON, oversize messages, commit ordering, permanent rejection, retryable SOC outage, quarantine failure and URL validation. They also exercise the actual in-process SOC API/store path, prove duplicate relay delivery is idempotent, and verify that a relayed drift-only observation cannot create an incident. CI also validates the Compose file and tests the rest of the application.
+The dedicated [live runtime smoke workflow run #10](https://github.com/Shrulex/chain2wire-soc/actions/runs/48737032703) completed successfully using an ephemeral GitHub-hosted runner and Redpanda v26.3.2. It started the real Redpanda, ingestion API, SOC API and SOC relay containers together; it did not use a hosted broker or Render service.
 
-The next runtime test should start the focused Compose services, publish a synthetic PR/build/Zeek/drift message, verify the matching typed SOC record is stored, force a replay to confirm idempotency, and simulate SOC outage plus quarantine handling. It must record broker offsets and SOC record IDs. It must not claim code/flow detector fusion or incident triage from raw source events alone.
+The machine-readable verifier reported:
+
+| Check | Observed result |
+|---|---|
+| Typed source events | Four records published and stored: pull request, build scenario, Zeek connection, flow-drift observation |
+| SOC evidence store | Four matching typed records persisted |
+| Drift semantics | Flow-drift record is visible as context only |
+| Incident side effect | Zero incidents created from source records alone |
+| Duplicate replay | Same PR event delivered twice; one SOC record retained |
+| Duplicate source offset | pr.events committed offset advanced to 2 |
+| Invalid schema event | Quarantined with source topic/partition/offset, event ID, payload SHA-256, byte count and bounded reason |
+| Quarantine privacy | Raw sentinel payload not present in quarantine envelope |
+| Poison source offset | pr.events committed offset advanced to 3 only after quarantine publish succeeded |
+
+The relay's offset commit path was corrected as part of this exercise. kafka-python 2.3.x requires leader_epoch as an integer; -1 is the protocol's unknown-epoch sentinel. Passing None caused a ValueError during offset serialization, so the relay could store an event while repeatedly failing to acknowledge its source offset. The runtime run passed after changing this to OffsetAndMetadata(next_offset, empty_metadata, -1). The two-field fallback remains for older supported client constructors.
+
+The local broker configuration was also updated: Redpanda is pinned to v26.3.2, uses dev-container mode, has explicit Kafka/RPC advertised addresses, and its health check points to the Admin API. The shared Python service Dockerfile now copies all Python packages declared in pyproject.toml (shared, services, lab, and eval).
+
+### Remaining runtime scope
+
+Contract tests still cover retryable SOC outages and quarantine-publication failure. Those failure modes have not yet been exercised as live broker outage/recovery scenarios in this runtime workflow. Live Neo4j/Zeek sensor integration, production authentication, durable production storage and enterprise broker operation remain unverified.
+
+The passing runtime smoke proves only the tested synthetic topic-to-SOC delivery, idempotent replay, offset-commit and poison-message quarantine contract. It does not prove real attack detection, code/flow model fusion, incident triage from raw source events, production throughput, multi-node broker resilience, or arbitrary-code isolation.

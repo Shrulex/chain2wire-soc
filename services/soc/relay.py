@@ -202,12 +202,11 @@ def _commit_source_offset(consumer: Any, topic_partition: Any, offset: int) -> N
     except ImportError as exc:
         raise RuntimeError("kafka-python is required to commit relay offsets") from exc
     next_offset = int(offset) + 1
-    # kafka-python releases differ in whether OffsetAndMetadata exposes
-    # leader_epoch as a required constructor argument. Use the newer
-    # three-field form when available and retain compatibility with older
-    # supported 2.x releases.
+    # kafka-python 2.3+ requires leader_epoch as an integer. Kafka's
+    # unknown-epoch sentinel is -1; None cannot be encoded in the OffsetCommit
+    # Int32 field. Retain compatibility with older two-field releases.
     try:
-        committed_offset = OffsetAndMetadata(next_offset, "", None)
+        committed_offset = OffsetAndMetadata(next_offset, "", -1)
     except TypeError:
         committed_offset = OffsetAndMetadata(next_offset, "")
     consumer.commit({topic_partition: committed_offset})
@@ -271,7 +270,8 @@ def run_relay(
                     # failures, or commit errors. Seek explicitly so the same
                     # record is retried rather than continuing past the gap.
                     logger.warning(
-                        "relay message not acknowledged; retrying",
+                        "relay message not acknowledged; retrying (%s)",
+                        type(exc).__name__,
                         extra={
                             "source_topic": message.topic,
                             "source_partition": message.partition,

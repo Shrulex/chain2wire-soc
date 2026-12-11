@@ -4,29 +4,30 @@ name: chain2wire-soc
 # Never mount the Docker daemon socket into an application or sandbox service.
 services:
   redpanda:
-    image: docker.redpanda.com/redpandadata/redpanda:v24.2.4
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
     profiles: ["full-lab"]
     command:
       - redpanda
       - start
-      - --overprovisioned
+      - --mode
+      - dev-container
       - --smp
       - "1"
-      - --memory
-      - 1G
-      - --reserve-memory
-      - 0M
       - --node-id
       - "0"
-      - --check=false
       - --kafka-addr
       - internal://0.0.0.0:9092,external://0.0.0.0:19092
       - --advertise-kafka-addr
       - internal://redpanda:9092,external://localhost:19092
+      - --rpc-addr
+      - redpanda:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --default-log-level=info
     ports:
       - "127.0.0.1:19092:19092"
     healthcheck:
-      test: ["CMD", "rpk", "cluster", "health", "--brokers", "localhost:9092"]
+      test: ["CMD", "rpk", "cluster", "health", "--api-urls", "localhost:9644"]
       interval: 10s
       timeout: 5s
       retries: 12

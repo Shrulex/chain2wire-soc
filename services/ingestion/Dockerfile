@@ -10,6 +10,8 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY shared ./shared
 COPY services ./services
+COPY lab ./lab
+COPY eval ./eval
 
 RUN pip install --no-cache-dir ".[service]" \
     && mkdir -p /app/data \
