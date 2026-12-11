@@ -2,6 +2,22 @@
 
 Chain2Wire provides a small Prometheus-compatible instrumentation endpoint without provisioning a metrics server or exposing a dashboard.
 
+## Structured access logs and request correlation
+
+The SOC and ingestion FastAPI applications emit a JSON access record for each HTTP request. Every response receives a server-generated `X-Request-ID` header; handlers can read the same value from `request.state.request_id`.
+
+Each access record contains only:
+- generated request ID;
+- HTTP method;
+- FastAPI route template (for example, `/api/v1/incidents/{incident_id}`);
+- response status;
+- elapsed milliseconds;
+- exception class, only when an unhandled error escapes.
+
+The middleware deliberately does **not** log raw URLs, query parameters, route parameter values, request/response bodies, headers, cookies, authorization tokens, client IP addresses, usernames, event IDs or exception messages. Unmatched routes use the fixed label `unmatched`. Uvicorn's raw access logger is disabled for the SOC Render service and local SOC/ingestion container commands so it does not duplicate raw request lines.
+
+This is operational correlation, not a durable audit trail: logs are subject to the hosting platform's retention/availability, contain no immutable evidence, and are not shipped to a separate SIEM or archive. Do not treat them as a customer audit log.
+
 ## Endpoint and security
 
 - Local development enables \`GET /metrics\` by default.
