@@ -38,6 +38,6 @@ These controls do not provide RBAC, per-tenant separation, token rotation, a sec
 
 ## Privacy-safe request logs
 
-The SOC and ingestion APIs emit a generated `X-Request-ID` for each HTTP response and a structured `chain2wire.access` log record containing only the request ID, method, route template, status, duration and optional exception class. Raw paths, query values, headers, bodies, cookies, client IPs, tokens and exception messages are not logged. The server-generated ID is also available as `request.state.request_id` inside a handler.
+The SOC and ingestion APIs emit a generated `X-Request-ID` for each HTTP response and a structured `chain2wire.access` log record containing only the request ID, method, route template, status, duration and optional exception class. An unhandled pre-response application exception is converted to a generic JSON 500 response carrying the same request ID; its exception message is not forwarded to the server error logger. Raw paths, query values, headers, bodies, cookies, client IPs, tokens and exception messages are not logged. The server-generated ID is also available as `request.state.request_id` inside a handler.
 
 The Render SOC start command and local SOC/ingestion container commands disable Uvicorn's raw access logger; otherwise its request-line logging could reveal raw path/query values alongside the redacted application log. These logs are ephemeral operational telemetry, not a durable or tamper-evident audit record.
