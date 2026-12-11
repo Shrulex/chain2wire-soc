@@ -359,7 +359,7 @@ def create_app(
             if record_type is not None:
                 records = [
                     record for record in records
-                    if app.state.store._record_type_for_graph(record) == record_type
+                    if get_record_type(record) == record_type
                 ]
             return build_evidence_graph(records, truncated=truncated)
         except ValueError as exc:
