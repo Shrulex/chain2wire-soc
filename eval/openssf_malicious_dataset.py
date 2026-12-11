@@ -25,7 +25,7 @@ SUPPORTED_ECOSYSTEMS = {
     "Debian", "Alpine", "Linux",
 }
 MAX_REPORT_BYTES = 2 * 1024 * 1024
-MAX_TOTAL_REPORTS = 100_000
+MAX_TOTAL_REPORTS = 250_000
 MAX_DETAILS_CHARS = 4000
 
 
@@ -287,18 +287,20 @@ def write_dataset(
     records_path.write_bytes(records_bytes)
     manifest_without_hash["curated_records_sha256"] = hashlib.sha256(records_bytes).hexdigest()
     manifest_without_hash["manifest_file"] = "source-hashes.json"
-    files_path.write_text(
-        json.dumps(
+    active_file_manifest = manifest_without_hash.pop("file_manifest", [])
+    withdrawn_file_manifest = manifest_without_hash.pop("withdrawn_file_manifest", [])
+    with files_path.open("w", encoding="utf-8") as handle:
+        json.dump(
             {
-                "active_report_files": manifest["file_manifest"],
-                "withdrawn_report_files": manifest.get("withdrawn_file_manifest", []),
+                "active_report_files": active_file_manifest,
+                "withdrawn_report_files": withdrawn_file_manifest,
             },
+            handle,
             sort_keys=True,
             ensure_ascii=False,
-            indent=2,
-        ) + "\n",
-        encoding="utf-8",
-    )
+            separators=(",", ":"),
+        )
+        handle.write("\\n")
     manifest_without_hash["source_hash_manifest_sha256"] = hashlib.sha256(files_path.read_bytes()).hexdigest()
     manifest_path.write_text(
         json.dumps(manifest_without_hash, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
