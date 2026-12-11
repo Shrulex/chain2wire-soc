@@ -11,6 +11,7 @@ import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from shared.sqlite_security import DatabaseSecurityError, open_database, validate_encryption_key
+from shared.sqlite_migration import copy_sqlite_database
 
 
 REQUIRED_TABLES = {"records", "incidents", "decisions"}
@@ -132,16 +133,7 @@ def backup_database(
         target_connection = open_database(
             temporary_path, encryption_key=encryption_key, timeout=10.0
         )
-        # sqlite3.Connection.backup rejects a SQLCipher target connection.
-        # SQLCipher documents sqlcipher_export for plaintext -> encrypted migration.
-        target_connection.execute(
-            "ATTACH DATABASE ? AS plaintext_source KEY ''",
-            (str(source),),
-        )
-        target_connection.execute(
-            "SELECT sqlcipher_export('main', 'plaintext_source')"
-        ).fetchone()
-        target_connection.execute("DETACH DATABASE plaintext_source")
+        source_connection.backup(target_connection, pages=256, sleep=0.05)
         report = _inspect_connection(target_connection, temporary_path)
         target_connection.close()
         target_connection = None
@@ -236,7 +228,8 @@ def encrypt_database(
         target_connection = open_database(
             temporary_path, encryption_key=key, require_encryption=True, timeout=10.0
         )
-        source_connection.backup(target_connection, pages=256, sleep=0.05)
+        # One-time plaintext -> SQLCipher migration, streamed from the source.
+        copy_sqlite_database(source_connection, target_connection)
         report = _inspect_connection(target_connection, temporary_path)
         target_connection.close()
         target_connection = None
