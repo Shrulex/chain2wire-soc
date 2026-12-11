@@ -83,11 +83,15 @@ def test_request_log_uses_exception_type_without_exception_message(caplog):
         response = client.get("/failure/secret-item-marker")
 
     assert response.status_code == 500
+    request_id = response.headers["x-request-id"]
+    assert len(request_id) == 32
+    assert response.json() == {"detail": "Internal Server Error"}
     records = _access_records(caplog)
     assert len(records) == 1
     assert records[0]["route"] == "/failure/{item_id}"
     assert records[0]["exception_type"] == "RuntimeError"
     assert records[0]["status"] == 500
+    assert records[0]["request_id"] == request_id
     assert "sensitive-exception-message-marker" not in caplog.text
     assert "secret-item-marker" not in caplog.text
 
