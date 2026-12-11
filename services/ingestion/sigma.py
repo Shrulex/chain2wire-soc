@@ -587,6 +587,24 @@ def _evaluate_condition(ast: Any, selection_results: dict[str, bool]) -> bool:
     return False
 
 
+ATTACK_TACTIC_TAGS = frozenset({
+    "attack.reconnaissance",
+    "attack.resource-development",
+    "attack.initial-access",
+    "attack.execution",
+    "attack.persistence",
+    "attack.privilege-escalation",
+    "attack.defense-evasion",
+    "attack.credential-access",
+    "attack.discovery",
+    "attack.lateral-movement",
+    "attack.collection",
+    "attack.command-and-control",
+    "attack.exfiltration",
+    "attack.impact",
+})
+
+
 def _attack_tag_context(tags: tuple[str, ...]) -> dict[str, Any]:
     """Expose rule-authored ATT&CK tags as references, never as inferred behavior."""
     tactics: set[str] = set()
@@ -608,8 +626,7 @@ def _attack_tag_context(tags: tuple[str, ...]) -> dict[str, Any]:
                 "source": "sigma_rule_tag",
             }
             continue
-        tactic_match = re.fullmatch(r"attack\.([a-z][a-z0-9_-]*)", tag)
-        if tactic_match:
+        if tag in ATTACK_TACTIC_TAGS:
             tactics.add(tag)
 
     return {
