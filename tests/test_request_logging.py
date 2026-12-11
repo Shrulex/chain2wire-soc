@@ -124,6 +124,7 @@ def test_streaming_exception_closes_body_without_leaking_exception(caplog):
     assert records[0]["exception_type"] == "RuntimeError"
     assert records[0]["status"] == 200
     assert records[0]["request_id"] == request_id
+    assert records[0]["response_truncated"] is True
     assert "sensitive-stream-error-marker" not in caplog.text
     assert "secret-stream-id" not in caplog.text
 
@@ -162,3 +163,23 @@ def test_soc_and_ingestion_app_factories_return_request_ids(tmp_path):
     for response in (soc_response, ingestion_response):
         assert response.status_code == 200
         assert len(response.headers["x-request-id"]) == 32
+
+def test_documented_and_deployed_uvicorn_launches_disable_raw_access_logging():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    launch_files = (
+        "Makefile",
+        "README.md",
+        "docker-compose.yml",
+        "render.yaml",
+        "services/ingestion/Dockerfile",
+        ".github/workflows/ci.yml",
+    )
+    for relative in launch_files:
+        content = (root / relative).read_text(encoding="utf-8")
+        for line in content.splitlines():
+            if "uvicorn services.ingestion.main:app" in line or "uvicorn services.soc.main:app" in line:
+                assert "--no-access-log" in line, (
+                    f"raw Uvicorn access logging enabled in {relative}: {line}"
+                )
