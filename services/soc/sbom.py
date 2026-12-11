@@ -513,12 +513,16 @@ def build_unscanned_report(parsed: dict[str, Any]) -> dict[str, Any]:
         "document_sha256": parsed["document_sha256"],
         "component_count": parsed["component_count"],
         "package_count": parsed["package_count"],
-        "packages": [package.to_dict() for package in parsed["packages"]],
+        "packages": [
+            {"package": package.to_dict(), "vulnerabilities": []}
+            for package in parsed["packages"]
+        ],
         "warnings": parsed["warnings"],
         "warnings_truncated": parsed["warnings_truncated"],
         "external_lookup": "not_requested",
         "vulnerability_count": 0,
         "kev_match_count": 0,
+        "kev_catalog_checked": False,
         "context_only": True,
         "persistence": "not_stored",
     }
