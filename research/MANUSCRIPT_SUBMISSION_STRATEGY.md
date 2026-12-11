@@ -1,13 +1,13 @@
 # Manuscript Submission and Venue Strategy
 
-**Status:** planning guidance for the Chain2Wire-SOC master manuscript; no venue selected and no submission made.  
+**Status:** planning guidance; no complete manuscript artifact is currently verified in the research branch, no venue has been selected and no submission has been made.  
 **Checked:** 10 December 2026.
 
-## 1. The master manuscript is not the submission layout
+## 1. Build a master manuscript before venue conversion
 
-The current long-form manuscript is a 21-page, single-column, US-Letter master draft. Its purpose is to preserve the research argument, methods, evidence limits, experiment protocol, literature synthesis and publication-readiness gates in one editable source.
+The research branch currently contains a structured outline, 29-reference literature dossier, research questions, experiment plans, machine-readable synthetic evidence, claim/evidence ledger and submission-readiness records. A recursive branch-tree audit on 11 December 2026 did not locate a complete Word (`.docx`), LaTeX (`.tex`), PDF, or full Markdown manuscript source. A prior note describing a 21-page master draft is therefore not verified and must not be used as the current deliverable status.
 
-It is not a publisher template and its 20-page count must not be represented as a target format for every IEEE or Elsevier venue. The content must be transferred into the selected venue's current Word or LaTeX template; margins, columns, font size and spacing must never be manipulated to meet a page cap.
+The next step is to create one editable Markdown master in this research branch, with every quantitative statement tied to the claim/evidence ledger and all synthetic results visibly separated from public-dataset/model performance. Export a Word copy only after the source draft is complete and validated. It must then be transferred to the selected venue's current template; margins, columns, font size and spacing must never be manipulated to meet a page cap.
 
 ## 2. Page limits vary by publication and article type
 
@@ -58,7 +58,7 @@ A properly formatted paper is not necessarily publishable. Before submission, Ch
 - A human analyst study only if claiming analyst time, workload or decision-quality improvements.
 - Complete author/affiliation, funding, ethics, conflict-of-interest, copyright, data/code availability and AI-assistance disclosures consistent with the chosen venue's rules.
 
-The current 2,400-pair correlation experiment is synthetic mechanism evidence. It is valuable for testing edge-policy failure modes but cannot be the paper's only quantitative basis for claims of real SOC detection or false-positive reduction.
+The existing 2,400-pair correlation experiment is synthetic mechanism evidence. It is valuable for testing edge-policy failure modes but cannot be the paper's only quantitative basis for claims of real SOC detection or false-positive reduction. The 16-scenario M6 ablation is also synthetic oracle evidence and is too small/separable to support population-level generalisation or significance claims.
 
 ## 5. Submission and cost gate
 
@@ -66,7 +66,7 @@ No submission, author portal registration, APC, page charge, paid editing servic
 
 ## 6. Decision record
 
-- Current master: 21-page single-column editable draft with 29 peer-reviewed references (25 IEEE/IEEE-ACM, two ACM, two Elsevier).
+- Current deliverable: outline, literature dossier and experimental evidence records; no complete manuscript file or page count is verified in the research branch. The bibliography contains 29 peer-reviewed references (25 IEEE/IEEE-ACM, two ACM, two Elsevier).
 - Candidate short-paper target: venue-dependent; 8–12 pages is an illustrative editing target, not an assumed rule.
 - Candidate longer-paper target: a 20-page or longer journal/review format only where the venue explicitly fits.
 - Target venue: not selected.
