@@ -104,7 +104,7 @@ def test_cef_and_syslog_rfc5424_are_supported():
 
 def test_gzip_wrapped_jsonl_is_decompressed_with_the_same_normalizer():
     original = (
-        '{"host":{"name":"edge-gzip-1"},"event":{"category":"authentication","action":"failed"}}\\n'
+        '{"host":{"name":"edge-gzip-1"},"event":{"category":"authentication","action":"failed"}}\n'
     ).encode("utf-8")
     parsed = normalize_batch(
         gzip.compress(original),
