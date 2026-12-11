@@ -77,7 +77,7 @@ docker compose --profile full-lab logs --no-color --tail 160 redpanda soc-api in
 docker compose --profile full-lab down --volumes --remove-orphans
 ```
 
-This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. The verifier publishes fixed synthetic events, checks SOC storage, duplicate replay, committed offsets, and metadata-only quarantine, then exits. It does not execute packages or contact external services. A local environment should still be resource-checked before starting containers. The same check is available through the dedicated GitHub Actions workflow's manual run or its verification-branch push trigger.
+This names only the four services needed for the relay path; it does not start the Neo4j, Anvil or Zeek services. Four fixed typed events exercise relay delivery mechanics only. The verifier additionally posts one Zeek trace-derived documentation record through multi-format import, verifies its route through Redpanda and the SOC context store, and repeats the upload to test idempotency; it does not use that single trace as detection evidence. It does not execute packages or contact external services. A local environment should still be resource-checked before starting containers. The same check is available through the dedicated GitHub Actions workflow's manual run or its verification-branch push trigger.
 
 Example typed PR event:
 
