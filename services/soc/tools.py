@@ -200,7 +200,12 @@ def investigator_tool(
     }
 
 
-def challenger_tool(investigator: dict[str, Any]) -> dict[str, Any]:
+def challenger_tool(
+    investigator: dict[str, Any],
+    *,
+    code_dismiss_score_max: float = 0.5,
+    flow_dismiss_score_max: float = 0.5,
+) -> dict[str, Any]:
     if (
         not 0.0 <= code_dismiss_score_max <= 1.0
         or not 0.0 <= flow_dismiss_score_max <= 1.0
@@ -240,10 +245,12 @@ def challenger_tool(investigator: dict[str, Any]) -> dict[str, Any]:
         )
 
     high_code = any(
-        alert.gnn_score >= 0.5 for alert in inventory["code_alerts"]
+        alert.gnn_score >= code_dismiss_score_max
+        for alert in inventory["code_alerts"]
     )
     high_flow = any(
-        alert.anomaly_score >= 0.5 for alert in inventory["flow_alerts"]
+        alert.anomaly_score >= flow_dismiss_score_max
+        for alert in inventory["flow_alerts"]
     )
     if (
         (high_code or high_flow)
@@ -283,6 +290,11 @@ def judge_tool(
     code_dismiss_score_max: float = 0.5,
     flow_dismiss_score_max: float = 0.5,
 ) -> dict[str, Any]:
+    if (
+        not 0.0 <= code_dismiss_score_max <= 1.0
+        or not 0.0 <= flow_dismiss_score_max <= 1.0
+    ):
+        raise ValueError("triage dismissal thresholds must be within [0, 1]")
     inventory = investigator["inventory"]
     verification = investigator["verification"]
     alerts = [*inventory["code_alerts"], *inventory["flow_alerts"]]
