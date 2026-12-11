@@ -27,7 +27,7 @@ function upstreamConfiguration() {
 
 export async function proxyIngestion(path: string, init?: RequestInit): Promise<NextResponse> {
   const config = upstreamConfiguration();
-  if (config.error) return config.error;
+  if ("error" in config) return config.error;
   const headers = new Headers(init?.headers);
   headers.set("accept", "application/json");
   if (config.token) headers.set("authorization", "Bearer " + config.token);
