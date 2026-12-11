@@ -1,6 +1,6 @@
 # Threat Model
 
-**Status:** Draft for Phase 0  
+**Status:** Draft v1.1; P0 control inventory reconciled 12 December 2026  
 **Security posture:** Research lab only; hostile inputs are expected.
 
 ## 1. Assets
@@ -84,3 +84,32 @@ The current M4 worker accepts only a small enum of baked-in synthetic fixtures. 
 The worker uses a non-root UID, read-only root, bounded tmpfs, resource limits, dropped capabilities except SYS_PTRACE for its own child process, and a network selected by the fixed fixture. The sinkhole uses an internal-only Docker network, has no published host port, and logs only request path, byte count, and body digest.
 
 **Residual boundary:** this is not a hardened VM or microVM. It is not approved for genuine malware, arbitrary third-party package archives, hostile tenant code, production assets, or secrets. Under the no-purchase constraint M4 deliberately verifies repository-owned synthetic behaviors only. A future arbitrary-sample sandbox would require a separate isolation and budget decision.
+
+
+## 10. Implemented P0 operating controls (12 December 2026)
+
+The following controls are now present in the repository and have test or CI evidence. Their scope is deliberately limited to the research/local-lab deployment model.
+
+### Ingestion, transport and persistence
+
+- The local Redpanda Kafka listeners use mutual TLS and distinct certificate principals for ingestion, relay, bootstrap/admin and runtime-test identities. Topic and consumer-group ACLs follow least privilege for the local Compose topology. Remote Kafka plaintext is rejected by the shared client helper.
+- The relay validates topic payloads against typed shared records, persists to SOC before committing offsets, quarantines permanently invalid/poison messages only after successful quarantine publication, and retries transient SOC failures without advancing offsets. Delivery is at-least-once; idempotent SOC record insertion handles duplicate deliveries.
+- The SOC and ingestion SQLite stores use explicit write transactions around idempotency check-and-insert. A bounded multi-connection test covers deterministic duplicate/conflict outcomes; this is not a distributed database guarantee.
+- The full local lab can require SQLCipher for the SOC and ingestion databases with separate out-of-band keys. Migration and integrity-checked backup/restore tools exist. Backups are operator-triggered and are not automatically copied off-host.
+- The live broker/runtime workflow uses ephemeral certificates and disposable volumes. The verified fault injection covers one SOC API stop/start with the single-node broker; it does not cover broker/quorum failure, multi-host failover, disk corruption, throughput saturation or an availability SLA.
+
+### API access and abuse controls
+
+- SOC write operations use `SOC_API_TOKEN`; data-returning SOC GET routes use `SOC_API_READ_TOKEN`, falling back to the write token when a separate read token is not configured. Ingestion event-detail and outbox-status reads require `INGEST_API_TOKEN`. Health endpoints remain public and return service status only.
+- The hosted Render research demo is explicitly configured as read-only and can opt into public reads only with `SOC_PUBLIC_READ_ONLY=true`. That exception is intended only for the empty public demo; it must never contain private telemetry, customer evidence or secrets.
+- Both FastAPI services apply a bounded in-process token bucket to mutation methods. Defaults are 120 requests per peer IP per minute, burst 30, maximum 4,096 client buckets and idle eviction. The implementation ignores caller-supplied forwarded-IP headers.
+- These controls do not provide RBAC, per-user identity, multi-tenancy, token rotation, a managed secret store, WAF/DDoS defense or global distributed rate limits. Behind a reverse proxy, multiple clients may share the same direct peer address; remote deployments should use a trusted gateway and HTTPS.
+
+### Residual security boundaries
+
+- The local Redpanda PKI is self-signed and disposable; there is no enterprise CA, certificate revocation service or automatic rotation process. The Admin API is loopback-only and protected-mode constrained in the test lab; the local network namespace remains trusted.
+- Render Free service storage remains ephemeral under `/tmp`. SQLCipher does not make that store durable; production evidence must not be directed there.
+- The package worker remains a fixed-fixture, shared-kernel container, not a disposable VM/microVM. Do not run genuine malware, arbitrary third-party package archives, hostile tenant code or production secrets in it.
+- API rate limiting and bearer tokens reduce straightforward exposure but do not constitute an audited production identity/access platform.
+
+The relevant implementation and operational references are `docs/security/REDPANDA_MTLS_AND_ACLS.md`, `docs/operations/SQLITE_BACKUP_RESTORE.md`, `docs/operations/SQLITE_CONCURRENCY_AND_IDEMPOTENCY.md`, `docs/security/API_ACCESS_AND_RATE_LIMITS.md`, and `docs/integration/INGESTION_TO_SOC_RELAY.md`.
