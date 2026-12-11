@@ -99,7 +99,7 @@ def test_rejects_invalid_entry_fields(entry_update, message):
 
 def test_rejects_non_utf8_invalid_json_and_oversized_response():
     with pytest.raises(KevFeedError, match="UTF-8 JSON"):
-        parse_kev_catalog(b"\\xff", source_url="test")
+        parse_kev_catalog(b"\xff", source_url="test")
     with pytest.raises(KevFeedError, match="UTF-8 JSON"):
         parse_kev_catalog(b"{not-json}", source_url="test")
     with pytest.raises(KevFeedError, match="5 MiB"):
