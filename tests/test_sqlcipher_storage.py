@@ -120,7 +120,7 @@ def test_plaintext_soc_database_can_be_migrated_without_overwriting_source(tmp_p
     report = encrypt_database(source, encrypted, SOC_KEY)
     assert report.integrity == "ok"
     assert report.record_count == 1
-    assert source.read_bytes()[:16] == b"SQLite format 3\\x00"
+    assert source.read_bytes()[:16].startswith(b"SQLite format 3")
     _assert_not_plaintext_sqlite(encrypted)
     assert verify_database(encrypted, encryption_key=SOC_KEY).record_count == 1
     with pytest.raises(DatabaseBackupError):
