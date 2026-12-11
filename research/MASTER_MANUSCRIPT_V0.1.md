@@ -363,7 +363,13 @@ The 16-scenario M6 fixture compares score-only, cross-layer scores without verif
 
 The full policy agrees with the fixture's expected disposition for all 16 cases and sends eight of the 16 cases to human review. The score-only baseline makes four false escalations and four false dismissals, while score aggregation without verification makes three of each. These outcomes show that the implementation exercises the intended policy branches on the designed fixture. They do not demonstrate operational false-positive reduction. The fixture includes only four attack and four benign cases, and the oracle labels were authored alongside the test conditions; the perfect agreement is therefore not an independent test-set result. The next stage should expand challenge-specific ablations and perturbations, then use independently adjudicated evidence.
 
-### 8.3 Fixed Docker/strace verification fixtures
+### 8.3 Additional M6 synthetic mechanism checks
+
+M6-E1 compared explicit-identifier matching with scenario-only grouping on a 16-pair synthetic fixture containing 14 labelled cross-layer links and two unrelated code/flow pairs. Explicit matching produced 14 true positives, no false positives, no false negatives, and two true negatives (precision, recall, and F1 all 1.000). Scenario-only grouping produced 14 true positives and two false positives (precision 0.875, recall 1.000, F1 0.933). The result demonstrates that the explicit identifiers separate the two designed unrelated cases; 16 synthetic pairs are not a meaningful detector benchmark.
+
+M6-E3 tested a gated feature test-time-adaptation mechanism on an injected-shift fixture. Frozen normalization flagged 40/40 benign examples (false-positive rate 1.000), while the gated adapter flagged 0/40 (false-positive rate 0.000); both retained 10/10 attack recall. The adapter accepted 40 analyst-confirmed benign updates and rejected 10 untrusted attack updates. The shift was injected by the test harness and River KSWIN was not used to detect it. These figures therefore show behaviour of a synthetic update gate, not real concept-drift detection, generalisation, or operational false-positive reduction.
+
+### 8.4 Fixed Docker/strace verification fixtures
 
 The Docker/strace workflow passed 20 tests and exercised five repository-owned fixtures. The observed cases were:
 
@@ -377,17 +383,17 @@ The Docker/strace workflow passed 20 tests and exercised five repository-owned f
 
 The fixture differentiates an attempted connection from a successful connection and a positive byte transfer. The timeout remains a TIMEOUT, not a benign verdict. The 39-byte upload is a controlled synthetic transfer to a local sinkhole; it is not evidence of malware exfiltration in a real environment. The suite does not establish arbitrary hostile-code isolation, container-escape resistance, or production-grade sandbox hardening.
 
-### 8.4 Foundry local-EVM verification
+### 8.5 Foundry local-EVM verification
 
 The Foundry workflow passed 10 tests across two controlled vault fixtures. The vulnerable reentrancy vault violated the selected unauthorized-owner-balance invariant and returned PASS_EXPLOIT. The patched vault preserved the tested invariant and returned NO_EXPLOIT. The measured execution times in the recorded run were 517 ms and 51 ms respectively. These timings depend on the hosted runner and test harness; they are not general performance measurements. The experiment covers one controlled reentrancy pattern, not all reentrancy variants or smart-contract vulnerability classes.
 
-### 8.5 End-to-end software and deployment checks
+### 8.6 End-to-end software and deployment checks
 
 The post-merge main CI run on commit b3f4b76 passed 295 tests, with 11 optional tests skipped and one warning. The eight synthetic M8 cases passed, the Next.js production dashboard built, and CI started the real FastAPI and Next.js processes together to test the read-only route path over loopback HTTP. The hosted Render services were configured as Free web services and were both reported live on the same commit. Render logs show the API process starting and repeated /healthz responses returning HTTP 200, and the dashboard reporting Ready and live.
 
 The latest recorded external public-route verifier before this deployment passed 16/16 checks on 10 December: public GET routes returned 200 and four mutation probes returned 405. It has not been rerun after the 11 December deployment. The hosted application continues to seed eight synthetic scenarios and seven incidents; it is not a live detector. These checks establish application and deployment behaviour, not real-world detection accuracy, multi-tenant security, or durable evidence retention.
 
-### 8.6 No external-data model results
+### 8.7 No external-data model results
 
 No external dataset is admitted, no public checkpoint is trained, and no end-to-end detector result is available. The code-graph GNN, encrypted-flow model, and TTA machinery are implementation foundations only. No PR-AUC, macro-F1, low-FPR recall, cross-dataset generalisation, calibration, concept-drift detection delay, or real attack recall can be reported for Chain2Wire-SOC at this stage. These metrics must remain blank rather than be inferred from synthetic mechanism tests or paper-reported results.
 
