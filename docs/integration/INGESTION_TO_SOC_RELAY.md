@@ -71,6 +71,7 @@ The new services use the existing Python service image build, whose install extr
 For an environment with Docker Compose already installed, the focused launch and runtime check are:
 
 ```bash
+export KAFKA_CERT_GID="$(id -g)"
 python -m pip install -e ".[dev,service,encrypted-storage]"
 bash scripts/generate_local_kafka_pki.sh
 docker compose --profile full-lab up --build --detach --wait --wait-timeout 360 redpanda ingestion-api soc-api soc-relay
@@ -103,7 +104,7 @@ After publication and relay delivery, the record can be retrieved from the SOC A
 
 ## Security boundaries
 
-The full-lab broker uses a short-lived, self-signed local mTLS PKI and separate ingestion, relay, admin and runtime-test certificates. Run the PKI generator before Compose startup. The CA private key stays on the host and is never mounted into containers; .local-secrets is git-ignored. The Redpanda Kafka listeners require client certificates and the ACL initializer creates least-privilege topic/group permissions. Remote plaintext Kafka connections are rejected by the shared client helper. See [the Redpanda mTLS and ACL runbook](../security/REDPANDA_MTLS_AND_ACLS.md) for identity scopes, renewal and reproducible setup.
+The full-lab broker uses a short-lived, self-signed local mTLS PKI and separate ingestion, relay, admin and runtime-test certificates. Export KAFKA_CERT_GID=$(id -g) and run the PKI generator before Compose startup. Private keys are 0640 and readable only by their owner and the host's primary group; Compose adds that group to the relevant non-root services. The CA private key stays on the host and is never mounted into containers; .local-secrets is git-ignored. The Redpanda Kafka listeners require client certificates and the ACL initializer creates least-privilege topic/group permissions. Remote plaintext Kafka connections are rejected by the shared client helper. See [the Redpanda mTLS and ACL runbook](../security/REDPANDA_MTLS_AND_ACLS.md) for identity scopes, renewal and reproducible setup.
 
 The Admin API is intentionally bound to loopback inside the Redpanda network namespace, with protected_mode enabled. It is not separately authenticated in this disposable local lab: any process able to execute inside the broker or the ACL initializer's shared namespace remains trusted. Do not publish port 9644 or share the namespace with untrusted services. This is not a production Admin API security configuration.
 
