@@ -35,6 +35,7 @@ type PackageResult = {
   package: { name: string; version: string; ecosystem: string; purl?: string | null; source_ref?: string | null };
   vulnerabilities: Vulnerability[];
   malicious_package_intel?: MaliciousPackageIntel;
+  openssf_malicious_package_intel?: OpenSSFPackageIntel;
 };
 
 type MaliciousPackageCatalog = {
@@ -45,6 +46,41 @@ type MaliciousPackageCatalog = {
   pypi_sha256: string | null;
   npm_entry_count: number;
   pypi_entry_count: number;
+  fetched_at: string | null;
+};
+
+type OpenSSFReportReference = {
+  report_id: string;
+  summary: string;
+  source_path: string;
+  source_sha256: string;
+  references: string[];
+};
+
+type OpenSSFPackageIntel = {
+  available: boolean;
+  matched: boolean;
+  status: string;
+  note: string;
+  source_repo?: string | null;
+  source_commit?: string | null;
+  dataset_id?: string | null;
+  registry_provenance?: string;
+  analyst_review_required?: boolean;
+  reports?: OpenSSFReportReference[];
+  reports_truncated?: boolean;
+};
+
+type OpenSSFCatalog = {
+  imported: boolean;
+  dataset_id: string | null;
+  source_repo: string | null;
+  source_commit: string | null;
+  source_license: string | null;
+  curated_records_sha256: string | null;
+  source_hash_manifest_sha256: string | null;
+  report_count: number;
+  package_version_count: number;
   fetched_at: string | null;
 };
 
@@ -63,6 +99,10 @@ type SbomReport = {
   malicious_package_catalog: MaliciousPackageCatalog;
   malicious_package_catalog_checked: boolean;
   malicious_package_match_count: number;
+  openssf_malicious_package_catalog: OpenSSFCatalog;
+  openssf_malicious_package_catalog_checked: boolean;
+  openssf_malicious_package_match_count: number;
+  all_source_malicious_package_match_count: number;
   packages: PackageResult[];
   context_only: boolean;
   persistence: string;
@@ -161,13 +201,20 @@ export default function SbomAssessmentPage() {
                 <div className="metric-card"><span className="eyebrow">SCANNABLE PACKAGES</span><strong>{report.package_count}</strong><small>{report.component_count} extracted components</small></div>
                 <div className="metric-card"><span className="eyebrow">VULNERABILITIES</span><strong>{report.vulnerability_count}</strong><small>{report.external_lookup === "osv_completed" ? "OSV version lookup completed" : "External lookup not requested"}</small></div>
                 <div className="metric-card"><span className="eyebrow">CISA KEV MATCHES</span><strong>{report.kev_match_count}</strong><small>{report.kev_catalog_checked ? "Compared with local CISA snapshot" : "No local KEV snapshot checked"}</small></div>
-                <div className="metric-card"><span className="eyebrow">SOURCE-LISTED PACKAGES</span><strong>{report.malicious_package_match_count}</strong><small>{report.malicious_package_catalog_checked ? "Pinned Datadog snapshot checked" : "Local package feed not imported"}</small></div>
+                <div className="metric-card"><span className="eyebrow">DATADOG PACKAGE MATCHES</span><strong>{report.malicious_package_match_count}</strong><small>{report.malicious_package_catalog_checked ? "Pinned npm / PyPI manifest checked" : "Datadog manifest not imported"}</small></div>
+                <div className="metric-card"><span className="eyebrow">OPENSSF EXACT-VERSION MATCHES</span><strong>{report.openssf_malicious_package_match_count}</strong><small>{report.openssf_malicious_package_catalog_checked ? "Pinned report corpus checked" : "OpenSSF corpus not imported"}</small></div>
               </div>
               <section className="analysis-notice">
                 <strong>Local malicious-package manifest cross-check.</strong>
                 <span>{report.malicious_package_catalog_checked
                   ? `Checked against ${report.malicious_package_catalog.source_repo} at commit ${report.malicious_package_catalog.source_commit}. This is positive threat-intelligence context only; entries absent from the manifest are inconclusive, not benign. Package archives were not fetched.`
                   : "No local Datadog package manifest has been imported. No external package lookup was performed for this cross-check."}</span>
+              </section>
+              <section className="analysis-notice">
+                <strong>OpenSSF positive-only report corpus.</strong>
+                <span>{report.openssf_malicious_package_catalog_checked
+                  ? `Checked against ${report.openssf_malicious_package_catalog.source_repo} at commit ${report.openssf_malicious_package_catalog.source_commit}. The ${report.openssf_malicious_package_catalog.report_count.toLocaleString()} admitted reports cover ${report.openssf_malicious_package_catalog.package_version_count.toLocaleString()} exact package-version observations. Labels are upstream reports, not independently re-adjudicated ground truth. SBOM data does not prove public-registry origin; every match requires analyst review.`
+                  : "No OpenSSF corpus has been imported into this local SOC database. No remote package corpus lookup is performed during SBOM analysis."}</span>
               </section>
               <section className="panel incident-panel">
                 <div className="panel-header">
@@ -188,6 +235,30 @@ export default function SbomAssessmentPage() {
                               : "SOURCE-LISTED MALICIOUS-INTENT PACKAGE"
                             : item.malicious_package_intel.status.replaceAll("_", " ").toUpperCase()}</strong>
                           <span>{item.malicious_package_intel.note}</span>
+                        </div>
+                      )}
+                      {item.openssf_malicious_package_intel && (
+                        <div className="analysis-notice">
+                          <strong>{item.openssf_malicious_package_intel.matched
+                            ? "OPENSSF SOURCE-LISTED EXACT VERSION"
+                            : item.openssf_malicious_package_intel.status.replaceAll("_", " ").toUpperCase()}</strong>
+                          <span>{item.openssf_malicious_package_intel.note}</span>
+                          {item.openssf_malicious_package_intel.reports?.map((report) => (
+                            <div key={report.report_id}>
+                              <strong>{report.report_id}</strong>
+                              {report.summary ? <span>{report.summary}</span> : null}
+                              <span className="field-help">Source report SHA-256: {report.source_sha256}</span>
+                              {report.references.map((reference) => (
+                                <a key={reference} href={reference} target="_blank" rel="noreferrer">{reference}</a>
+                              ))}
+                            </div>
+                          ))}
+                          {item.openssf_malicious_package_intel.reports_truncated && (
+                            <span className="field-help">Additional upstream reports were omitted from this response.</span>
+                          )}
+                          {item.openssf_malicious_package_intel.matched && (
+                            <span className="field-help">Verify lockfile resolved URL, registry scope, package integrity and build provenance. A matching package name/version alone does not prove which registry supplied it.</span>
+                          )}
                         </div>
                       )}
                       {item.vulnerabilities.map((vulnerability) => (
