@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import Body, FastAPI, Header, HTTPException, Request, Response, status
 
 from services.ingestion.publisher import EventPublisher, KafkaJsonPublisher
+from shared.http_security import WriteRateLimitMiddleware
 from services.observability import install_http_metrics
 from services.ingestion.storage import EventConflictError, EventStore
 from services.ingestion.sigma import MAX_REPLAY_EVENTS, SigmaRuleValidationError, compile_sigma_rule, evaluate_sigma_rule
@@ -115,6 +116,7 @@ def create_app(
         version="0.1.0",
         description="Versioned PR, build-scenario, and Zeek connection event ingestion.",
     )
+    app.add_middleware(WriteRateLimitMiddleware)
     store = EventStore(
         db_path,
         encryption_key=os.getenv("EVENT_DATABASE_ENCRYPTION_KEY"),
@@ -348,7 +350,11 @@ def create_app(
         }
 
     @app.get("/api/v1/outbox/status")
-    def outbox_status() -> dict[str, int]:
+    def outbox_status(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, int]:
+        require_local_or_token(request, authorization)
         pending = store.pending_count()
         metrics.set_outbox_pending(pending)
         return {"pending": pending}
@@ -479,7 +485,12 @@ def create_app(
         }
 
     @app.get("/api/v1/events/{event_id}")
-    def get_event(event_id: str) -> dict[str, Any]:
+    def get_event(
+        event_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_local_or_token(request, authorization)
         item = store.get_event(event_id)
         if item is None:
             raise HTTPException(status_code=404, detail="event not found")

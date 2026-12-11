@@ -11,6 +11,8 @@ services:
     envVars:
       - key: SOC_READ_ONLY
         value: "true"
+      - key: SOC_PUBLIC_READ_ONLY
+        value: "true"
       - key: SOC_DEMO_MODE
         value: "false"
       - key: SOC_DATABASE_PATH

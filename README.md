@@ -64,6 +64,10 @@ The local SOC can also import Datadog Security Labs' pinned npm/PyPI malicious-p
 
 Both APIs expose bounded-cardinality Prometheus metrics at `/metrics` for local development. See [the metrics runbook](docs/operations/SERVICE_METRICS.md); non-loopback scraping requires a separate bearer token and the hosted read-only SOC demo disables metrics by default.
 
+## API access controls and rate limits
+
+Local SOC data-returning endpoints require `SOC_API_READ_TOKEN` (falling back to `SOC_API_TOKEN`) when accessed remotely. Write operations continue to require `SOC_API_TOKEN`; ingestion event detail and outbox status require `INGEST_API_TOKEN`. The Render API explicitly opts into public reads while remaining read-only and empty. Both FastAPI services apply bounded per-peer-IP write rate limits. See [API access controls and rate limits](docs/security/API_ACCESS_AND_RATE_LIMITS.md) for environment variables, proxy credential handling and limitations.
+
 ## SQLite backup and recovery
 
 See [the database encryption and backup/restore runbook](docs/operations/SQLITE_BACKUP_RESTORE.md) for SQLCipher-backed local evidence stores, separate out-of-band 256-bit keys, safe plaintext migration, encrypted snapshots, integrity checks and restore commands. The full local Compose lab requires encryption keys and fails closed without them. The Render `/tmp` database remains ephemeral and is not a real-evidence destination.

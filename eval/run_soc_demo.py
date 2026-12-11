@@ -22,7 +22,13 @@ from services.soc.demo_fixtures import DEMO_VERSION, _scenarios
 
 def run_demo(output_dir: str | Path | None = None) -> dict[str, Any]:
     """Exercise the production SOC API functions in-process using in-memory SQLite."""
-    app = create_app(store=SQLiteSocStore(":memory:"))
+    # This in-process acceptance harness sends a finite batch of requests much
+    # faster than a real client. Keep production rate limiting enabled by
+    # default; disable it only for this deterministic internal harness.
+    app = create_app(
+        store=SQLiteSocStore(":memory:"),
+        enable_write_rate_limit=False,
+    )
     report: dict[str, Any] = {
         "demo_version": DEMO_VERSION,
         "mode": "synthetic metadata-only",
