@@ -235,3 +235,35 @@ ingestion service; public hosted writes remain blocked.
 The dashboard provides an /ingest workspace and a searchable /telemetry feed. The browser sends raw file bytes to a same-origin Next.js route; that route streams and caps the request at 10 MiB before forwarding it to the local ingestion API. It validates format/mapping headers and sanitizes source labels. The bearer token is read from server-only INGEST_API_TOKEN, never from a NEXT_PUBLIC_* variable. The local development path uses the loopback ingestion service and the existing development-only Compose token.
 
 The public Render services remain read-only and empty. Render does not receive an ingestion base URL or token, so /ingest returns HTTP 503 with a clear message there. Do not expose the local importer remotely without separate authentication, authorization, CSRF/rate-limit and deployment review.
+
+
+## 11. External telemetry provenance enrichment (P2)
+
+Normalized security telemetry may carry the shared event-envelope linkage
+fields pr_id, commit_sha, build_id and container_id. The normalizer
+recognizes common nested source paths such as github.pull_request.id,
+pull_request.number, git.commit.id, commit.sha, build.id and container.id.
+Vendor-specific or ambiguous paths must be mapped explicitly with
+X-Field-Mapping; the generic field named sha is deliberately not treated as a
+commit identifier.
+
+The dashboard import form accepts an optional X-Scenario-ID (investigation
+scope, maximum 128 characters). Use the same scope on related imports when
+they need to be considered in the same correlation pass. Scope is not a
+provenance key and does not create a graph edge.
+
+The existing correlator remains authoritative: edges are created only when
+two records share an exact PR, commit, build or container identifier, a
+sandbox binding, or an exact evidence reference. No timestamp proximity,
+hostname similarity, IP adjacency or scenario-only match is used. A
+SecurityTelemetryEvent can be included as an evidence/context node when it
+matches a code/flow alert, but it is never promoted to a detector alert.
+Incident creation still requires at least one CodeSliceAlert or
+EncryptedFlowAlert; telemetry plus build metadata alone cannot create an
+incident or disposition.
+
+Provenance identifiers are limited to 256 characters and control characters
+are rejected. Invalid identifiers produce a row-level parse error instead of
+silently creating a partial/incorrect edge. commit_sha is taken only from
+explicitly named commit fields or an operator-supplied canonical mapping;
+ambiguous generic sha fields are excluded.

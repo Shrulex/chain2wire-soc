@@ -27,6 +27,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ detail: "Source label must contain at least one character." }, { status: 400 });
   }
 
+  const scenarioId = request.headers.get("x-scenario-id")?.trim() || "";
+  if (scenarioId.length > 128) {
+    return NextResponse.json({ detail: "Investigation scope ID must not exceed 128 characters." }, { status: 422 });
+  }
+  if (/[\x00-\x1f\x7f]/.test(scenarioId)) {
+    return NextResponse.json({ detail: "Investigation scope ID must not contain control characters." }, { status: 422 });
+  }
+
   const mappingHeader = request.headers.get("x-field-mapping") || "";
   if (mappingHeader.length > 8192) {
     return NextResponse.json({ detail: "Field mapping exceeds the 8 KiB limit." }, { status: 413 });
@@ -85,6 +93,7 @@ export async function POST(request: Request) {
     "x-source-format": format,
     "x-source-name": sourceName
   });
+  if (scenarioId) headers.set("x-scenario-id", scenarioId);
   if (Object.keys(mapping).length) headers.set("x-field-mapping", JSON.stringify(mapping));
 
   return proxyIngestion("/api/v1/ingest", {

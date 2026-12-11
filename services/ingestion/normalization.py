@@ -29,7 +29,7 @@ CANONICAL_FIELDS = {
     "timestamp", "category", "action", "severity", "outcome", "host_name",
     "user_name", "process_name", "process_id", "parent_process_id",
     "executable", "command_line", "src_ip", "dst_ip", "src_port", "dst_port",
-    "protocol", "message",
+    "protocol", "message", "pr_id", "commit_sha", "build_id", "container_id",
 }
 ALIASES: dict[str, tuple[str, ...]] = {
     "timestamp": ("@timestamp", "timestamp", "event.created", "event.start", "metadata.event_time", "time", "ts", "datetime", "date", "rt"),
@@ -50,6 +50,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "dst_port": ("destination.port", "dst_endpoint.port", "dest_port", "id.resp_p", "dpt"),
     "protocol": ("network.transport", "connection_info.protocol_name", "protocol_name", "transport_protocol", "proto", "protocol", "network.protocol"),
     "message": ("message", "msg", "event.original", "description", "reason"),
+    "pr_id": ("pr_id", "pull_request.pr_id", "vcs.pull_request_id", "scm.pull_request_id"),
+    "commit_sha": ("git.commit.id", "commit.sha", "commit_sha", "vcs.commit.id", "head_sha", "revision.sha"),
+    "build_id": ("build.id", "build_id", "ci.build.id", "pipeline.id", "run_id", "buildkite.build_id", "github.run_id"),
+    "container_id": ("container.id", "container_id", "docker.container.id", "k8s.container.id", "kubernetes.container.id"),
 }
 SECRET_KEY = re.compile(
     r"(password|passwd|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|credential|raw_data)",
@@ -59,6 +63,13 @@ SECRET_VALUE = re.compile(
     r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*|((?:--)?(?:password|passwd|token|secret|api[_-]?key)\b\s*(?:=|:)\s*)[^\s,;]+"
 )
 CEF_PAIR = re.compile(r"(?:^|\s)([A-Za-z][A-Za-z0-9_.-]*)=")
+PR_REPOSITORY_FIELDS = ("repository.full_name", "repo.full_name", "repository", "repo")
+PR_NUMBER_FIELDS = ("github.pull_request.number", "pull_request.number", "pr.number", "pr_number")
+PROVENANCE_PARENT_KEYS = {
+    "github", "git", "vcs", "build", "ci", "pipeline", "buildkite", "container",
+    "docker", "k8s", "kubernetes", "pull_request", "pr", "repository", "repo",
+    "scm", "commit", "revision",
+}
 RFC5424 = re.compile(
     r"^<(?P<pri>\d{1,3})>1\s+(?P<ts>\S+)\s+(?P<host>\S+)\s+"
     r"(?P<app>\S+)\s+(?P<proc>\S+)\s+(?P<msgid>\S+)\s+(?P<sd>\S+)(?:\s(?P<msg>.*))?$"
@@ -403,6 +414,59 @@ def _ocsf_severity(record: dict[str, Any]) -> int | None:
     return {0: None, 1: 1, 2: 2, 3: 5, 4: 8, 5: 9, 6: 10, 99: None}.get(severity_id)
 
 
+def _pr_identifier(record: dict[str, Any], mapping: dict[str, str]) -> str | None:
+    """Return a PR key in the same owner/repo#pr-N form as the GitHub webhook."""
+    explicit = _pick(record, "pr_id", mapping)
+    if explicit not in (None, "", "-", "(empty)"):
+        return _provenance_identifier(explicit, "pr_id")
+
+    repository = next(
+        (
+            _field(record, path)
+            for path in PR_REPOSITORY_FIELDS
+            if isinstance(_field(record, path), (str, int))
+            and not isinstance(_field(record, path), bool)
+            and str(_field(record, path)).strip()
+        ),
+        None,
+    )
+    number = next(
+        (
+            _field(record, path)
+            for path in PR_NUMBER_FIELDS
+            if isinstance(_field(record, path), (str, int))
+            and not isinstance(_field(record, path), bool)
+            and str(_field(record, path)).strip()
+        ),
+        None,
+    )
+    if repository is None or number is None:
+        return None
+    repo_key = _provenance_identifier(repository, "repository")
+    pr_number = _provenance_identifier(number, "pr_number")
+    if repo_key is None or pr_number is None:
+        return None
+    if not pr_number.lower().startswith("pr-"):
+        pr_number = "pr-" + pr_number
+    return f"{repo_key}#{pr_number}"
+
+
+def _provenance_identifier(value: Any, field_name: str) -> str | None:
+    """Normalize one explicit linkage key without inferring it from context."""
+    if value in (None, "", "-", "(empty)"):
+        return None
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise ValueError(f"{field_name} must be a string or integer identifier")
+    normalized = str(value).strip()
+    if not normalized:
+        return None
+    if len(normalized) > 256:
+        raise ValueError(f"{field_name} exceeds 256 characters")
+    if any(ord(character) < 32 or ord(character) == 127 for character in normalized):
+        raise ValueError(f"{field_name} contains control characters")
+    return normalized
+
+
 def _normalize_record(
     raw: dict[str, Any], *, raw_bytes: bytes, source_name: str,
     source_format: str, scenario_id: str, mapping: dict[str, str], record_ordinal: int,
@@ -423,7 +487,13 @@ def _normalize_record(
             break
         if SECRET_KEY.search(str(key)) or value is None:
             continue
-        if str(key).casefold() in aliases or key in mapping.values():
+        mapped_roots = {source_path.split(".", 1)[0].casefold() for source_path in mapping.values()}
+        if (
+            str(key).casefold() in aliases
+            or str(key).casefold() in PROVENANCE_PARENT_KEYS
+            or str(key).casefold() in mapped_roots
+            or key in mapping.values()
+        ):
             continue
         attributes[str(key)[:80]] = _safe_value(value)
     if src_value is not None and src_ip is None:
@@ -436,7 +506,15 @@ def _normalize_record(
     host, user = _pick(raw, "host_name", mapping), _pick(raw, "user_name", mapping)
     process, protocol = _pick(raw, "process_name", mapping), _pick(raw, "protocol", mapping)
     executable, command = _pick(raw, "executable", mapping), _pick(raw, "command_line", mapping)
+    provenance = {
+        "pr_id": _pr_identifier(raw, mapping),
+        **{
+            name: _provenance_identifier(_pick(raw, name, mapping), name)
+            for name in ("commit_sha", "build_id", "container_id")
+        },
+    }
     return SecurityTelemetryEvent(
+        **provenance,
         event_id="telemetry-" + identity,
         scenario_id=scenario_id,
         timestamp=timestamp,
@@ -500,6 +578,16 @@ def normalize_batch(
     if len(rows) > MAX_RECORDS:
         raise TelemetryInputError(f"upload contains more than {MAX_RECORDS} records")
     safe_source_name = re.sub(r"[\r\n\t]", "_", source_name).strip()[:256] or "uploaded-telemetry"
+    if scenario_id is not None:
+        if not isinstance(scenario_id, str):
+            raise TelemetryInputError("scenario_id must be a string")
+        scenario_id = scenario_id.strip()
+        if not scenario_id:
+            raise TelemetryInputError("scenario_id must not be empty")
+        if len(scenario_id) > 128:
+            raise TelemetryInputError("scenario_id exceeds 128 characters")
+        if any(ord(character) < 32 or ord(character) == 127 for character in scenario_id):
+            raise TelemetryInputError("scenario_id contains control characters")
     batch_fingerprint = hashlib.sha256(raw_content).hexdigest()
     batch_id = scenario_id or "ingest-" + hashlib.sha256((safe_source_name + "|" + detected + "|" + batch_fingerprint).encode("utf-8")).hexdigest()[:20]
     result = ParseResult(detected_format=detected, errors=errors, records_seen=len(rows) + len(errors))

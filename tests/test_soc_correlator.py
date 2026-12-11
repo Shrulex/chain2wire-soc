@@ -1,6 +1,9 @@
+import json
+
 import pytest
 
 from services.soc.correlator import ProvenanceCorrelator
+from services.ingestion.normalization import normalize_batch
 from shared.schemas import (
     ApplicationProtocol,
     CodeSliceAlert,
@@ -102,7 +105,7 @@ def test_exact_shared_evidence_reference_can_create_edge():
 
 
 def test_sandbox_verdict_links_only_to_its_explicit_event_or_alert():
-    code = code_alert()
+    code = code_alert(pr_id="owner/repo#pr-12")
     flow = flow_alert()
     verdict = sandbox_verdict()
 
@@ -250,3 +253,89 @@ def test_drift_observation_links_only_with_explicit_provenance():
     assert all("commit_sha" in edge.matched_keys for edge in drift_edges)
     assert incident.drift_observation_ids == ["drift-event-001"]
 
+
+
+
+def imported_build_telemetry(**overrides):
+    values = {
+        "repository": {"full_name": "owner/repo"},
+        "github": {"pull_request": {"number": 12, "id": 987654321}},
+        "git": {"commit": {"id": "a" * 40}},
+        "build": {"id": "build-42"},
+        "container": {"id": "container-42"},
+        "host": {"name": "runner-17"},
+        "event": {"category": "process", "action": "start"},
+    }
+    values.update(overrides)
+    parsed = normalize_batch(
+        json.dumps(values),
+        file_format="json",
+        source_name="ci-runner-security-event.json",
+        scenario_id="scenario-001",
+    )
+    assert len(parsed.events) == 1
+    return parsed.events[0]
+
+
+def test_real_format_telemetry_joins_incident_only_through_exact_provenance():
+    telemetry = imported_build_telemetry()
+    code = code_alert(pr_id="owner/repo#pr-12", build_id="build-42", container_id="container-42")
+    flow = flow_alert(build_id="build-42", container_id="container-42")
+
+    incident = ProvenanceCorrelator().correlate(
+        [code, flow, telemetry], "scenario-001"
+    )
+
+    telemetry_edges = [
+        edge for edge in incident.edges
+        if telemetry.event_id in {edge.source_record_id, edge.target_record_id}
+    ]
+    assert len(telemetry_edges) == 2
+    assert all(edge.relation_type == "execution_lineage" for edge in telemetry_edges)
+    assert all({"build_id", "container_id"}.issubset(set(edge.matched_keys)) for edge in telemetry_edges)
+    assert any("pr_id" in edge.matched_keys and "commit_sha" in edge.matched_keys for edge in telemetry_edges)
+    assert telemetry.event_id in incident.record_ids
+    assert incident.linked_alert_ids == ["code-alert-001", "flow-alert-001"]
+
+
+def test_same_scenario_and_close_timestamps_do_not_link_unrelated_telemetry():
+    telemetry = imported_build_telemetry(
+        github={"pull_request": {"number": 999}},
+        git={"commit": {"id": "f" * 40}},
+        build={"id": "unrelated-build"},
+        container={"id": "unrelated-container"},
+    )
+    code = code_alert()
+    flow = flow_alert()
+
+    incident = ProvenanceCorrelator().correlate(
+        [code, flow, telemetry], "scenario-001"
+    )
+
+    telemetry_edges = [
+        edge for edge in incident.edges
+        if telemetry.event_id in {edge.source_record_id, edge.target_record_id}
+    ]
+    assert telemetry_edges == []
+    # The existing code-to-flow edge is supported by the exact shared commit,
+    # not by the shared scenario or event time.
+    assert len(incident.edges) == 1
+    assert incident.edges[0].matched_keys == ["commit_sha"]
+
+
+def test_external_telemetry_and_build_metadata_without_alerts_cannot_create_incident():
+    from shared.schemas import BuildScenarioEvent
+
+    telemetry = imported_build_telemetry()
+    build = BuildScenarioEvent(
+        event_id="build-event-42",
+        scenario_id="scenario-001",
+        repository="owner/repo",
+        commit_sha="a" * 40,
+        build_id="build-42",
+        container_id="container-42",
+        package_manager="npm",
+        scenario_kind="benign",
+    )
+    with pytest.raises(ValueError, match="at least one code or encrypted-flow alert"):
+        ProvenanceCorrelator().correlate([build, telemetry], "scenario-001")

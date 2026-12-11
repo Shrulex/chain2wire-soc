@@ -10,6 +10,12 @@ type SecurityTelemetryRecord = {
   record_type: string;
   scenario_id: string;
   timestamp: string;
+  provenance?: {
+    pr_id?: string | null;
+    commit_sha?: string | null;
+    build_id?: string | null;
+    container_id?: string | null;
+  };
   details: {
     source_name?: string | null;
     source_format?: string | null;
@@ -68,7 +74,9 @@ export default function TelemetryPage() {
     const queryMatches = !needle || [
       record.record_id, record.scenario_id, d.source_name, d.category, d.action,
       d.host_name, d.user_name, d.process_name, d.source_ip, d.destination_ip,
-      d.message, d.canonical_record_sha256
+      d.message, d.canonical_record_sha256,
+      record.provenance?.pr_id, record.provenance?.commit_sha,
+      record.provenance?.build_id, record.provenance?.container_id
     ].some((value) => String(value || "").toLowerCase().includes(needle));
     return categoryMatches && queryMatches;
   });
@@ -115,7 +123,7 @@ export default function TelemetryPage() {
             {state === "ready" && visible.length > 0 && (
               <div className="incident-table-wrap">
                 <table className="incident-table">
-                  <thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>CATEGORY / ACTION</th><th>HOST / USER</th><th>NETWORK</th><th>SEVERITY</th><th>OUTCOME</th></tr></thead>
+                  <thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>CATEGORY / ACTION</th><th>HOST / USER</th><th>NETWORK</th><th>PROVENANCE</th><th>SEVERITY</th><th>OUTCOME</th></tr></thead>
                   <tbody>
                     {visible.map((record) => {
                       const d = record.details;
@@ -126,6 +134,12 @@ export default function TelemetryPage() {
                           <td><strong>{d.category || "unknown"}</strong><small className="table-sub">{d.action || d.message || "—"}</small></td>
                           <td>{d.host_name || "—"}<small className="table-sub">{d.user_name || "—"}</small></td>
                           <td><span className="number-cell">{d.source_ip || "—"}{d.source_port ? ":" + d.source_port : ""}</span><small className="table-sub">to {d.destination_ip || "—"}{d.destination_port ? ":" + d.destination_port : ""}</small></td>
+                          <td>
+                            <small>PR: {record.provenance?.pr_id || "—"}</small>
+                            <small className="table-sub">Commit: {record.provenance?.commit_sha?.slice(0, 12) || "—"}</small>
+                            <small className="table-sub">Build: {record.provenance?.build_id || "—"}</small>
+                            <small className="table-sub">Container: {record.provenance?.container_id?.slice(0, 16) || "—"}</small>
+                          </td>
                           <td><span className="number-cell">{d.severity ?? "—"}</span></td>
                           <td>{d.outcome || "unknown"}</td>
                         </tr>

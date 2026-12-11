@@ -243,7 +243,25 @@ class SecurityTelemetryEvent(EventEnvelope):
     dst_port: int | None = Field(default=None, ge=1, le=65535)
     protocol: str | None = Field(default=None, max_length=64)
     message: str | None = Field(default=None, max_length=4000)
+    pr_id: str | None = Field(default=None, max_length=256)
+    commit_sha: str | None = Field(default=None, max_length=256)
+    build_id: str | None = Field(default=None, max_length=256)
+    container_id: str | None = Field(default=None, max_length=256)
     attributes: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("pr_id", "commit_sha", "build_id", "container_id", mode="before")
+    @classmethod
+    def normalize_linkage_identifiers(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            raise ValueError("provenance identifiers must be strings or integers")
+        normalized = str(value).strip()
+        if not normalized:
+            return None
+        if any(ord(character) < 32 or ord(character) == 127 for character in normalized):
+            raise ValueError("provenance identifiers must not contain control characters")
+        return normalized
 
     @field_validator("attributes")
     @classmethod

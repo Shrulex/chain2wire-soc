@@ -303,3 +303,121 @@ def test_non_finite_json_numbers_are_not_persisted_as_floats():
     )
     assert len(parsed.events) == 1
     assert parsed.events[0].attributes["odd"]["measurement"] == "[NON_FINITE_NUMBER]"
+
+
+
+def test_nested_supply_chain_ids_are_normalized_as_explicit_provenance():
+    source = {
+        "event": {"category": "package_execution", "action": "process_start"},
+        "repository": {"full_name": "owner/repo"},
+        "github": {"pull_request": {"number": 417, "id": 12345678}},
+        "git": {"commit": {"id": "a" * 40}},
+        "build": {"id": "jenkins-build-2026-12-11-42"},
+        "container": {"id": "sha256:" + "b" * 64},
+        "host": {"name": "runner-17"},
+        "process": {"name": "node"},
+    }
+    parsed = normalize_batch(
+        json.dumps(source),
+        file_format="json",
+        source_name="ci-runner-security-event.json",
+        scenario_id="supply-chain-incident-417",
+    )
+    event = parsed.events[0]
+    assert event.scenario_id == "supply-chain-incident-417"
+    assert event.pr_id == "owner/repo#pr-417"
+    assert event.commit_sha == "a" * 40
+    assert event.build_id == "jenkins-build-2026-12-11-42"
+    assert event.container_id == "sha256:" + "b" * 64
+    assert not {"repository", "github", "git", "build", "container"}.intersection(event.attributes)
+
+
+def test_csv_custom_mapping_can_supply_provenance_linkage_keys():
+    parsed = normalize_batch(
+        "change,revision,pipeline,container\nPR-417," + "c" * 40 + ",build-52,container-52\n",
+        file_format="csv",
+        source_name="ci-metadata-export.csv",
+        scenario_id="supply-chain-incident-417",
+        field_mapping={
+            "pr_id": "change",
+            "commit_sha": "revision",
+            "build_id": "pipeline",
+            "container_id": "container",
+        },
+    )
+    event = parsed.events[0]
+    assert event.pr_id == "PR-417"
+    assert event.commit_sha == "c" * 40
+    assert event.build_id == "build-52"
+    assert event.container_id == "container-52"
+
+
+def test_scenario_scope_is_bounded_and_never_inferred_from_source_rows():
+    with pytest.raises(TelemetryInputError, match="scenario_id must not be empty"):
+        normalize_batch('{"host":"edge-1"}', file_format="json", scenario_id="   ")
+    with pytest.raises(TelemetryInputError, match="scenario_id exceeds"):
+        normalize_batch('{"host":"edge-1"}', file_format="json", scenario_id="x" * 129)
+
+    ordinary = normalize_batch(
+        '{"scenario_id":"source-controlled-value","host":"edge-1"}',
+        file_format="json",
+        source_name="untrusted-source.json",
+    )
+    assert ordinary.events[0].scenario_id.startswith("ingest-")
+    assert ordinary.events[0].scenario_id != "source-controlled-value"
+
+
+def test_provenance_identifiers_with_control_characters_or_oversized_values_are_row_errors():
+    bad = {
+        "records": [
+            {"build": {"id": "build-1\nforged"}, "host": {"name": "edge-1"}},
+            {"build": {"id": "b" * 257}, "host": {"name": "edge-2"}},
+        ]
+    }
+    parsed = normalize_batch(json.dumps(bad["records"]), file_format="json", source_name="bad-linkage.json")
+    assert len(parsed.events) == 0
+    assert len(parsed.errors) == 2
+    assert "control characters" in parsed.errors[0].message
+    assert "exceeds 256 characters" in parsed.errors[1].message
+
+
+
+def test_ingestion_api_preserves_explicit_scenario_scope_and_provenance_ids(tmp_path):
+    app = create_app(tmp_path / "ingest.sqlite3")
+    record = {
+        "repository": {"full_name": "owner/repo"},
+        "github": {"pull_request": {"number": 417, "id": 12345678}},
+        "git": {"commit": {"id": "d" * 40}},
+        "build": {"id": "build-417"},
+        "container": {"id": "container-417"},
+        "event": {"category": "process", "action": "start"},
+    }
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ingest",
+            content=json.dumps(record),
+            headers={
+                "X-Source-Format": "json",
+                "X-Source-Name": "runner-event.json",
+                "X-Scenario-ID": "investigation-417",
+            },
+        )
+        invalid_scope = client.post(
+            "/api/v1/ingest",
+            content=json.dumps(record),
+            headers={
+                "X-Source-Format": "json",
+                "X-Source-Name": "runner-event.json",
+                "X-Scenario-ID": "x" * 129,
+            },
+        )
+    assert response.status_code == 202
+    assert invalid_scope.status_code == 422
+    pending = app.state.event_store.pending_events()
+    assert len(pending) == 1
+    stored = json.loads(pending[0]["payload_json"])
+    assert stored["scenario_id"] == "investigation-417"
+    assert stored["pr_id"] == "owner/repo#pr-417"
+    assert stored["commit_sha"] == "d" * 40
+    assert stored["build_id"] == "build-417"
+    assert stored["container_id"] == "container-417"
