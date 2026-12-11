@@ -1,0 +1,39 @@
+from services.soc.sbom import SbomPackage
+from eval.match_sbom_openssf import match_packages
+
+def test_exact_version_malicious_package_match_is_candidate_only_without_registry_proof():
+    package = SbomPackage("pecko", "1.0.1", "npm", "pkg:npm/pecko@1.0.1", "pkg-pecko")
+    report = {
+        "report_id": "MAL-2024-88",
+        "label": "reported_malicious_by_openssf",
+        "label_semantics": "upstream report; analyst interpretation required",
+        "package": {"ecosystem": "npm", "name": "pecko"},
+        "affected_versions": ["1.0.1"],
+        "source_path": "npm/pecko/MAL-2024-88.json",
+        "source_sha256": "a" * 64,
+        "summary": "Malicious package report",
+        "details": "Observed suspicious behaviour",
+        "references": ["https://example.org/report"],
+    }
+    parsed = {"format": "cyclonedx", "document_sha256": "b" * 64, "package_count": 1, "packages": [package]}
+    result = match_packages(parsed, [report], operator_confirms_public_registry=False)
+    assert result["candidate_match_count"] == 1
+    assert result["matches"][0]["upstream_report_id"] == "MAL-2024-88"
+    assert result["matches"][0]["public_registry_provenance"] == "unknown_not_proven_by_sbom"
+    assert result["matches"][0]["analyst_review_required"] is True
+    assert result["incident_created"] is False
+
+def test_wrong_version_does_not_match():
+    package = SbomPackage("pecko", "1.0.2", "npm", "pkg:npm/pecko@1.0.2", None)
+    report = {
+        "report_id": "MAL-2024-88",
+        "label": "reported_malicious_by_openssf",
+        "label_semantics": "upstream report; analyst interpretation required",
+        "package": {"ecosystem": "npm", "name": "pecko"},
+        "affected_versions": ["1.0.1"],
+        "source_path": "npm/pecko/MAL-2024-88.json",
+        "source_sha256": "a" * 64,
+    }
+    parsed = {"format": "spdx", "document_sha256": "b" * 64, "package_count": 1, "packages": [package]}
+    result = match_packages(parsed, [report], operator_confirms_public_registry=False)
+    assert result["candidate_match_count"] == 0
