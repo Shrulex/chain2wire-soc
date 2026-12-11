@@ -211,6 +211,9 @@ See:
 - [SmartBugs source and label audit](docs/research/SMARTBUGS_CURATED_PROTOCOL.md)
 - [M7 research log](docs/research/M7_RESEARCH_LOG.md)
 - [Dataset manifest](docs/research/DATASET_MANIFEST.md)
+- [Engineering evidence ledger](docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-11.md)
+- [Failure and contradiction register](docs/research/FAILURE_ANALYSIS.md)
+- [Experiment log](docs/research/EXPERIMENT_LOG.md)
 
 No public dataset has been acquired, no model has been trained, and no public benchmark metric is available yet. M7 tooling is not complete until the CI suite passes and a license-reviewed, independently audited dataset is admitted.
 
