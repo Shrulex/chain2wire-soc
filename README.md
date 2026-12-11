@@ -62,7 +62,7 @@ The local SOC can sync the live public CISA Known Exploited Vulnerabilities (KEV
 The local SOC can also import Datadog Security Labs' pinned npm/PyPI malicious-package manifests with `python -m services.soc.malicious_package_feed`. This fetches only two bounded JSON manifests (never malware archives), records the source commit and SHA-256 values, and adds exact-version context to local SBOM assessment. A `null` source entry means malicious intent across versions; an exact-version list marks only those versions as compromised. Missing entries are inconclusive, not benign. This positive-only, GuardDog-selected source is **not** an approved model-training or performance-evaluation dataset. See [malicious package intelligence](docs/security/MALICIOUS_PACKAGE_INTEL.md).
 ## Service observability
 
-Both APIs expose bounded-cardinality Prometheus metrics at `/metrics` for local development. See [the metrics runbook](docs/operations/SERVICE_METRICS.md); non-loopback scraping requires a separate bearer token and the hosted read-only SOC demo disables metrics by default.
+Both APIs expose bounded-cardinality Prometheus metrics at `/metrics` for local development. The SOC and ingestion APIs also emit privacy-safe JSON access logs and a generated `X-Request-ID`; raw Uvicorn access lines are disabled on those services. See [the metrics and request-logging runbook](docs/operations/SERVICE_METRICS.md); non-loopback scraping requires a separate bearer token and the hosted read-only SOC demo disables metrics by default.
 
 ## API access controls and rate limits
 
