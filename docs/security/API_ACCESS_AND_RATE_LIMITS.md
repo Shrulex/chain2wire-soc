@@ -34,3 +34,10 @@ The limiter uses the direct ASGI peer address. It deliberately ignores `X-Forwar
 The rate limiter is process-local, in-memory and IP-based. It is not a distributed quota, user identity system, WAF, DDoS defense or substitute for a trusted reverse-proxy rate limiter. Multiple worker processes or replicas each have independent buckets. Behind a reverse proxy, all callers may appear to share one peer address unless the proxy/network topology is deliberately designed; this implementation does not trust forwarded client IPs automatically.
 
 These controls do not provide RBAC, per-tenant separation, token rotation, a secret manager or transport encryption for arbitrary deployments. Use HTTPS for remote API access, protect tokens out of band and keep the SOC API behind a trusted gateway. Local Compose uses HTTP only within its isolated development network, with host ports bound to loopback; it is not a production network template.
+
+
+## Privacy-safe request logs
+
+The SOC and ingestion APIs emit a generated `X-Request-ID` for each HTTP response and a structured `chain2wire.access` log record containing only the request ID, method, route template, status, duration and optional exception class. Raw paths, query values, headers, bodies, cookies, client IPs, tokens and exception messages are not logged. The server-generated ID is also available as `request.state.request_id` inside a handler.
+
+The Render SOC start command and local SOC/ingestion container commands disable Uvicorn's raw access logger; otherwise its request-line logging could reveal raw path/query values alongside the redacted application log. These logs are ephemeral operational telemetry, not a durable or tamper-evident audit record.
