@@ -9,6 +9,27 @@ import type { CorrelationEdge, EvidenceRecord, IncidentDetail } from "@/lib/type
 
 type LoadState = "loading" | "ready" | "error";
 type EdgeRow = { edge: CorrelationEdge; detail: IncidentDetail };
+type SharedReference = {
+  reference_node_id: string;
+  reference_type: string;
+  value: string;
+  record_ids: string[];
+  record_count: number;
+};
+type EvidenceGraphResponse = {
+  record_count: number;
+  reference_node_count: number;
+  edge_count: number;
+  shared_reference_count: number;
+  shared_references: SharedReference[];
+  truncated: boolean;
+  graph_policy: {
+    scenario_id_is_not_a_link: boolean;
+    timestamp_proximity_is_not_a_link: boolean;
+    host_or_ip_coincidence_is_not_a_link: boolean;
+    anomaly_detection_performed: boolean;
+  };
+};
 
 function recordLabel(record: EvidenceRecord | undefined): string {
   if (!record) return "Evidence record missing";
@@ -28,13 +49,34 @@ function recordLabel(record: EvidenceRecord | undefined): string {
 
 export default function ProvenancePage() {
   const [snapshot, setSnapshot] = useState<EvidenceSnapshot | null>(null);
+  const [graph, setGraph] = useState<EvidenceGraphResponse | null>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    loadEvidenceSnapshot()
-      .then((result) => { if (active) { setSnapshot(result); setState("ready"); } })
+    Promise.all([
+      loadEvidenceSnapshot(),
+      fetch("/api/provenance/graph?limit=2000", { cache: "no-store" }).then(async (response) => {
+        const payload: unknown = await response.json().catch(() => null);
+        if (!response.ok) {
+          const detail = payload && typeof payload === "object" && "detail" in payload
+            && typeof payload.detail === "string" ? payload.detail : "Provenance graph request failed.";
+          throw new Error(detail);
+        }
+        if (!payload || typeof payload !== "object" || !("shared_references" in payload)) {
+          throw new Error("SOC API returned an invalid provenance graph.");
+        }
+        return payload as EvidenceGraphResponse;
+      })
+    ])
+      .then(([result, graphResult]) => {
+        if (active) {
+          setSnapshot(result);
+          setGraph(graphResult);
+          setState("ready");
+        }
+      })
       .catch((cause) => {
         if (active) {
           setError(cause instanceof Error ? cause.message : "Unexpected SOC API error");
@@ -79,12 +121,39 @@ export default function ProvenancePage() {
           {state === "loading" && <div className="panel empty-state"><span className="spinner" />Loading linked evidence…</div>}
           {state === "error" && <div className="panel empty-state error-state"><strong>Could not load provenance evidence</strong><span>{error}</span></div>}
           {state === "ready" && snapshot && <>
-            <div className="metric-grid">
-              <Metric label="INCIDENTS" value={snapshot.incidents.length} hint="Returned by the read-only SOC API" />
-              <Metric label="EVIDENCE RECORDS" value={nodeCount} hint="Typed records in incident details" />
-              <Metric label="EXPLICIT EDGES" value={rows.length} hint="Identifier-matched relationships only" />
-              <Metric label="UNLINKED RECORDS" value={unlinkedCount} hint="No correlation edge references this record" />
-            </div>
+            {graph && <div className="metric-grid">
+              <Metric label="STORED RECORDS" value={graph.record_count} hint={graph.truncated ? "Newest 2,000 records · snapshot truncated" : "All records in the bounded current snapshot"} />
+              <Metric label="REFERENCE NODES" value={graph.reference_node_count} hint="PR, commit, build, container and evidence references" />
+              <Metric label="REFERENCE LINKS" value={graph.edge_count} hint="Record-to-reference edges" />
+              <Metric label="SHARED REFERENCES" value={graph.shared_reference_count} hint="Exact references used by 2+ records" />
+            </div>}
+            {graph && <section className="panel incident-panel">
+              <div className="panel-header">
+                <div><div className="eyebrow">GLOBAL EVIDENCE LINEAGE</div><h2>Shared provenance references <span className="count-chip">{graph.shared_reference_count}</span></h2></div>
+                <span className="field-help">Across all stored record types</span>
+              </div>
+              {graph.shared_references.length === 0 ? (
+                <div className="empty-state">
+                  <strong>No exact shared provenance references found</strong>
+                  <span>Records remain visible without inferred links. Scenario membership, matching timestamps, common hosts and IPs are intentionally excluded from the edge rules.</span>
+                </div>
+              ) : (
+                <div className="incident-table-wrap">
+                  <table className="incident-table">
+                    <thead><tr><th>REFERENCE TYPE</th><th>EXACT REFERENCE VALUE</th><th>LINKED RECORDS</th><th>COUNT</th></tr></thead>
+                    <tbody>{graph.shared_references.map((reference) => (
+                      <tr key={reference.reference_node_id}>
+                        <td><strong>{reference.reference_type}</strong></td>
+                        <td><span className="incident-id">{reference.value}</span></td>
+                        <td><div className="field-help">{reference.record_ids.map((id) => shortId(id, 24)).join(" · ")}</div></td>
+                        <td><span className="count-chip">{reference.record_count}</span></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+              <div className="panel-foot"><span>GRAPH NODES ARE TYPED REFERENCES, NOT ATTACK VERDICTS</span><span>{graph.truncated ? "LATEST 2,000 RECORD SNAPSHOT" : "CURRENT STORED RECORDS"}</span></div>
+            </section>}
             <section className="panel incident-panel">
               <div className="panel-header"><div><div className="eyebrow">CORRELATION EDGES</div><h2>Evidence relationships <span className="count-chip">{rows.length}</span></h2></div></div>
               {rows.length === 0 ? <div className="empty-state"><strong>No explicit provenance edges</strong><span>Scenario membership and timestamp proximity are not treated as causal links.</span></div> : (
@@ -110,7 +179,7 @@ export default function ProvenancePage() {
             <section className="panel mini-panel analysis-note">
               <div className="eyebrow">CORRELATION POLICY</div>
               <h3>Missing links remain visible as missing</h3>
-              <p>Unlinked records are counted but are not connected by visual guesswork. Each edge above shows its matched key set so an investigator can inspect why the relationship exists.</p>
+              <p>Only explicit PR, commit, build, container identifiers and exact evidence references create graph links. Scenario ID, timestamp proximity, common host and IP coincidence are not used as causal edges. The graph is a deterministic lineage view—not graph anomaly detection; no trained GNN is run here.</p>
             </section>
           </>}
           <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>READ-ONLY · EVIDENCE-LINKED VIEW</span></footer>
