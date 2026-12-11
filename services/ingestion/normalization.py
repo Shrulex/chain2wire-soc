@@ -225,6 +225,8 @@ def _syslog_record(line: str) -> dict[str, Any]:
         raise ValueError("only RFC5424 syslog records are supported; expected '<PRI>1 ...'")
     item = match.groupdict()
     priority = int(item["pri"])
+    if not 0 <= priority <= 191:
+        raise ValueError("RFC5424 priority must be between 0 and 191")
     facility, severity = divmod(priority, 8)
     return {
         "timestamp": item["ts"], "host_name": item["host"],
@@ -323,9 +325,8 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                     else:
                         errors.append(ParseError(len(records) + len(errors) + 1, "JSON array entries must be objects"))
                 return detected, records, errors
-            except json.JSONDecodeError:
-                if "\n" not in text.strip():
-                    raise TelemetryInputError("invalid JSON document")
+            except json.JSONDecodeError as exc:
+                raise TelemetryInputError("invalid JSON document; use JSONL for one-object-per-line input") from exc
         for line_number, line in enumerate(text.splitlines(), 1):
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
