@@ -55,3 +55,6 @@ curl -H "Authorization: Bearer $METRICS_AUTH_TOKEN" https://service.example/metr
 \`\`\`
 
 This endpoint is instrumentation only. No Prometheus server, Grafana, alert manager, log pipeline, retention system, or external telemetry export is provisioned. Operators must supply and secure their own scraper if desired.
+
+
+Unhandled exceptions raised before response headers are sent are converted to a generic HTTP 500 response carrying the same request ID; the exception class is recorded, but the exception message/traceback is not included in this access log. If an exception occurs after a streaming response has started, the middleware closes the stream and records the exception class; the already-sent HTTP status cannot be changed. This is intentionally privacy-first and means application debugging should use separately controlled, access-restricted development diagnostics.
