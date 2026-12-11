@@ -23,7 +23,14 @@ def _investigator_node(state: TriageState) -> dict[str, Any]:
 
 
 def _challenger_node(state: TriageState) -> dict[str, Any]:
-    return {"challenger": challenger_tool(state["investigator"])}
+    policy = TriagePolicySnapshot.model_validate(state["policy_snapshot"])
+    return {
+        "challenger": challenger_tool(
+            state["investigator"],
+            code_dismiss_score_max=policy.settings.code_dismiss_score_max,
+            flow_dismiss_score_max=policy.settings.flow_dismiss_score_max,
+        )
+    }
 
 
 def _judge_node(state: TriageState) -> dict[str, Any]:
