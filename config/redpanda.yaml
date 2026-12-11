@@ -32,6 +32,3 @@ redpanda:
   admin:
     - address: 127.0.0.1
       port: 9644
-  rpc_server:
-    address: 0.0.0.0
-    port: 33145
