@@ -82,3 +82,19 @@ Stop the SOC API before changing its live database path. Keep a verified pre-res
 - Backups remain manual. There is no off-site replication, automatic retention deletion, backup alerting, or managed key vault. Operators must define backup frequency, retention and key custody.
 - SQLCipher encrypts database pages, but the application process must have the key to read or write data. File encryption does not replace access control, TLS, producer authentication, host security or a separate backup/key-custody policy.
 - SQLite remains a single-writer, single-file store. Encryption and backup/restore do not add horizontal scaling, replication, or high availability.
+
+## Create, verify and restore an encrypted ingestion backup
+
+The ingestion event/outbox database has its own backup CLI. It uses the separate EVENT_DATABASE_ENCRYPTION_KEY; never reuse the SOC key.
+
+    export EVENT_DATABASE_ENCRYPTION_KEY='<your-64-hex-event-key>'
+    python -m services.ingestion.backup backup data/events.encrypted.sqlite3 data/backups/events-$(date -u +%Y%m%dT%H%M%SZ).sqlite3
+    python -m services.ingestion.backup verify data/backups/events-<timestamp>.sqlite3
+    python -m services.ingestion.backup restore data/backups/events-<timestamp>.sqlite3 data/restore-test/events.sqlite3
+    python -m services.ingestion.backup verify data/restore-test/events.sqlite3
+
+The ingestion backup uses SQLite's online backup API so committed pages in the WAL are included in one consistent snapshot. It verifies integrity_check, foreign-key constraints, and the required events/outbox tables before publishing the backup. When the optional Sigma tables exist, their counts are included as well. SQLCipher encryption is preserved when the event key is supplied. The destination is written to a temporary file, verified, flushed and atomically published; by default it refuses to replace a destination that already exists. Restore is a verified backup-to-file operation, not an in-place restore of a live database.
+
+The JSON report includes event, outbox, pending-outbox, Sigma-rule and Sigma-match counts. It does not export record contents. POSIX destination permissions are restricted to the current user. Store encrypted backups separately from the event key.
+
+The SOC and ingestion backup commands are separate because they use different keys and different schemas. Both should be restore-tested regularly. Scheduling, off-site replication, backup retention/rotation and alerting remain operator-managed; no paid service or automatic cloud backup is introduced.
