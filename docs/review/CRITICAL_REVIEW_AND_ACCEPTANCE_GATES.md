@@ -1,0 +1,257 @@
+# Chain2Wire-SOC Critical Examiner Review and Acceptance Gates
+
+**Revision:** 1.0  
+**Audit date:** 11 December 2026  
+**Applies to:** application, research, dataset/evaluation, documentation, dashboard, integration, deployment and publication tracks  
+**Source frameworks:**  
+- *Critical Examiner & Engineering Review Guide* — 120 questions (midway Q1–Q60; post-completion Q61–Q120).
+- *Critical Examiner & Research Review Guide* — 130 questions (midway Q1–Q65; post-completion Q66–Q130).
+
+This document operationalises both question sets. It is a living acceptance framework, not a claim that every capability is already complete. Every examiner question must be answered from current repository state and evidence. A missing capability must be labelled as a gap, limitation, or out-of-scope item—not disguised by polished wording.
+
+---
+
+## 1. The quick reality check
+
+Before adding a feature, choosing a dataset, claiming a result, changing deployment, or writing a paper section, answer these questions:
+
+1. **Problem and user:** What exact security decision is being improved, and who makes that decision?
+2. **Input-to-output path:** Can one identifiable input be followed through ingestion, parsing, features/graph, verification, correlation, SOC disposition, stored evidence and dashboard/SARIF output?
+3. **Trust boundary:** Which inputs are untrusted, what privileges are required, and what happens if a parser, model, worker, API or host is compromised?
+4. **Evidence quality:** Is the assertion supported by code, a test, an independently labelled dataset, a live observation, a paper, or only a synthetic fixture?
+5. **Data integrity:** Are labels, source rights, checksums, deduplication, group leakage, chronology, base rate and exclusions documented?
+6. **Scientific comparison:** Is there a simple baseline, a fair split, an appropriate metric, an ablation and a failure analysis?
+7. **Failure behavior:** What happens with malformed input, missing telemetry, contradictory evidence, timeouts, drift, service restart, overload or an unknown schema?
+8. **Reproducibility:** Can another person reproduce the exact result from a clean checkout using pinned inputs, a command, a seed and recorded versions?
+9. **Operational reality:** What are the latency, resource, persistence, access-control, retention, cost and recovery limits—and which have actually been measured?
+10. **Honest conclusion:** What can the system demonstrate today, what remains unproven, and what would falsify the central hypothesis?
+
+A feature is not accepted merely because it compiles or has a passing happy-path test. Its boundary, negative cases, observability, reproducibility and failure semantics must also be considered.
+
+## 2. Project scope that examiners must hear consistently
+
+**Intended research problem:** cross-layer correlation and evidence-backed SOC investigation for software-supply-chain and DeFi threats. The system brings together code/package/contract evidence, privacy-preserving runtime or encrypted-flow context, deterministic verification, provenance, and structured investigation.
+
+**Operating model:** an out-of-band, event-driven research system. The project is not an inline firewall, a general-purpose EDR, or an autonomous production containment system. The current public Render application is a read-only synthetic demonstration. It does not accept real customer telemetry, arbitrary packages, credentials, PCAP uploads or production contracts.
+
+**Core components in the repository:**
+- Ingestion and telemetry: `services/ingestion/` (typed event API, Zeek adapter, SQLite/outbox and optional Kafka-compatible publishing).
+- Code/package graph analysis: `services/graph_ml/` (Tree-sitter/Slither adapters, typed graph representation, model/training interfaces).
+- Flow and drift analysis: `services/wire_ml/` (PCAP/feature paths, flow models and drift observations).
+- Deterministic verification: `services/sandbox/` and `lab/sandbox/`, plus local Foundry fixtures under `lab/solidity/`.
+- SOC evidence, correlation, triage and SARIF: `services/soc/`.
+- Shared contracts: `shared/schemas.py`.
+- User interface: `dashboard/`.
+- Evaluation: `eval/`; tests: `tests/`.
+- Architecture and threat model: `docs/phase0/ARCHITECTURE_AND_API.md`, `docs/phase0/THREAT_MODEL.md`.
+
+**Decision semantics:** Investigator/Challenger/Judge is an evidence-policy workflow; it must not be described as three independently trained LLM agents. A confidence or policy weight is not a calibrated probability unless calibration has been measured. Distribution drift is context, not a maliciousness verdict. A sandbox timeout, harness error or inconclusive result is not a clean result. Temporal proximity or scenario co-occurrence alone does not establish causality. Explicit provenance and evidence references are required.
+
+## 3. Audit vocabulary and evidence rules
+
+Use one status for every question or acceptance item:
+
+| Status | Meaning |
+|---|---|
+| **VERIFIED** | Implemented and directly exercised by a reproducible test or observed live check; evidence link and commit are recorded. |
+| **IMPLEMENTED / NOT VERIFIED** | Code or configuration exists, but the required end-to-end, adversarial, performance or clean-environment test has not been completed. |
+| **SYNTHETIC ONLY** | Demonstrated on generated fixtures or controlled test cases; no real-world/generalisation claim is permitted. |
+| **RESEARCH PROPOSAL** | Hypothesis, design or intended method exists; implementation/result is not yet established. |
+| **BLOCKED** | A required dataset, licence, credential, environment, test or external approval is missing. |
+| **NOT IN SCOPE** | Explicitly excluded by the threat model or project boundary, with residual risk documented. |
+| **NOT MEASURED** | No instrumented value exists. Do not replace it with an estimate presented as a result. |
+
+### Evidence classes
+
+- **R — Repository:** source code, schemas, tests, CI logs, PRs and commits.
+- **S — Synthetic mechanism:** generated fixtures, oracle cases, synthetic traffic, seeded scenarios and synthetic ablations.
+- **D — Dataset:** a pinned release, source licence/rights review, label policy, hashes, lineage and split manifests.
+- **P — Prior publication:** results and methods attributed to a cited paper, never presented as Chain2Wire results.
+- **L — Live service:** deployed commit, observed HTTP request/response, service/deploy IDs, logs and a saved verifier report.
+- **H — Human review:** manually adjudicated labels, licence decisions, analyst studies, security review and approvals.
+
+Every paper or viva claim must identify its supporting evidence class. R/S/P evidence must not be relabelled as D/L/H. A workflow passing does not establish an untested security property.
+
+### Required answer format
+
+For any examiner question, answer in this order:
+
+1. **Direct answer** — one or two clear sentences.
+2. **Current status** — one of the statuses above.
+3. **Implementation location** — exact module, API, schema or configuration.
+4. **Evidence** — test name, CI run, artifact/hash, service check, dataset record or citation.
+5. **Boundary / failure mode** — what has not been proved or what causes abstention.
+6. **Next action** — the smallest test, code change or review required to move the status forward.
+
+## 4. Baseline reality check as of 11 December 2026
+
+These are the baseline facts to preserve until newer evidence supersedes them:
+
+- Main is at commit `48c4aae0ec5a4b912c5671199841810593a0ea07`. PR #46 added backward-compatible typed provenance relation semantics; it preserves existing explicit matching behavior.
+- The research workspace is maintained on `research/ieee-base-paper-and-study-plan`, separately from the application branch. It contains the literature shortlist, 29-reference related-work matrix, claim/evidence ledger, experiment protocol, machine-readable stress-test evidence, figure plan, rights register and manuscript planning.
+- Main CI was recorded as 277 passed and 11 skipped after the typed-relation merge. The hosted read-only demo verification was recorded as 17/17 checks. Re-run CI/live checks after relevant changes; these historical counts are not a permanent quality guarantee.
+- Two Render web services exist in the user's confirmed workspace: API `srv-dcd9udbl550s73cnj040` and dashboard `srv-dcd9ut3l550s73cnl4mg`. Both are configured on Render's **Free** plan and their latest inspected deployments are live on main commit `48c4aae`. No database, persistent disk, worker, model service or paid API is part of this demo.
+- The user confirmed that no payment method is attached to Render. This is a standing, account-wide zero-purchase constraint: never add a payment method, start a paid plan/trial, create paid resources or knowingly expose the account to charges. Use free resources only; where free-tier limits can suspend services or pause builds, document that behavior. Do not approve a resource change that could create a charge.
+- The Render demo is read-only, uses synthetic seeded records and ephemeral SQLite at `/tmp`; free instances may sleep and data may reset on redeploy. It is not a persistent SOC evidence store and must not receive real sensitive telemetry.
+- The repository contains model and feature engineering code, but no primary external dataset has passed the current rights/label admission gate and no public-dataset model result is established. No real-world detection-performance result is currently supported.
+- Research-branch synthetic provenance stress testing reported 2,400 pairs across 24 conditions. In that synthetic setup, strict matching had zero false links with 0.750 recall; weak fallback had 0.917 recall with a 0.167 false-link rate. These are synthetic linkage-mechanism results, not real SOC detection metrics.
+- The M4 sandbox uses repository-owned synthetic fixtures. It is not a hardened VM/microVM boundary and is not approved for arbitrary malware, arbitrary third-party package archives, hostile tenant code, production assets or secrets.
+- The current GNN/flow model code, synthetic drift harness and deterministic SOC policy must not be presented as a trained, calibrated, independently benchmarked integrated detector until the dataset admission, training, fair comparison and evaluation gates are passed.
+
+## 5. Engineering question traceability — 120-question guide
+
+The ranges below cover every question in the engineering guide. Before a milestone is called complete, review each question in the relevant range and attach the exact evidence or record why it is blocked/out of scope.
+
+| Questions | Examiner lens | Primary evidence locations | Initial reality/status and required closure |
+|---|---|---|---|
+| **E01–E15** | Threat vectors, placement, privileges, compromise, telemetry protection, encryption, false-positive impact, DFD/STRIDE, validation, existing tools | `docs/phase0/THREAT_MODEL.md`; `docs/phase0/ARCHITECTURE_AND_API.md`; `services/sandbox/`; `services/soc/` | **PARTIAL.** Trust boundaries, untrusted inputs, abuse cases and sandbox constraints are documented. Add explicit ATT&CK/CWE/CAPEC coverage for in-scope scenarios; privilege matrix; STRIDE DFD; telemetry privacy/retention model; bypass/failure analysis; and a documented comparison with Suricata/Zeek/Sigma/YARA/Wazuh/Falco. This system is not an inline blocker. |
+| **E16–E30** | Telemetry-to-feature pipeline, windows, loss of forensic context, clock skew, base rate, benign anomalies, external enrichment, artifact versioning, spikes, explainability and feedback | `services/ingestion/`; `services/wire_ml/`; `services/graph_ml/dataset.py`; `eval/benchmark.py`; `docs/research/DATASET_MANIFEST.md` | **PARTIAL / BLOCKED.** Typed parsing, feature extraction and drift components exist, and malformed-input tests exist. Public-data admission/training is blocked; production base rate, loss tolerance, drift resilience, 10x–50x throughput, model explanation latency and analyst feedback poisoning controls are not measured. Add parser-loss accounting and raw-evidence-to-score trace examples. |
+| **E31–E45** | Software architecture, modularity, configuration, errors, concurrency, memory, schemas, tests, dependencies, logs, developer setup and API security | `services/`; `shared/schemas.py`; `pyproject.toml`; `tests/`; `.github/workflows/ci.yml`; `README.md` | **PARTIAL.** Package boundaries, Pydantic contracts, tests and full-stack read-only HTTP smoke tests exist. Still audit dependency pinning/SBOM/CVEs, structured log correlation, memory/concurrency under load, setup time on a clean machine, authentication/rate limiting, SSRF/CORS and pagination. Record test coverage rather than inferring it from test count. |
+| **E46–E60** | End-to-end topology, brokers, container hardening, buffering, persistence, CI/CD, serving, observability, model rollout, clean-machine tests, frontend scale and integration risk | `docker-compose.yml`; `services/ingestion/`; `services/soc/`; `render.yaml`; `.github/workflows/`; `eval/verify_render_demo.py` | **PARTIAL.** Compose profiles, SQLite outbox, optional Kafka-compatible transport, CI and a deployed read-only API/dashboard are present. Compose validation is not proof that the full broker→worker→SOC→UI path has run under load. Add a repeatable full-lab integration run, failure/backpressure tests, persistent-state/recovery tests and service metrics before making operational claims. |
+| **E61–E75** | Real attack traffic, evasion, own-app security audit, time-to-detect, analyst evidence, false alarms, incident grouping, mitigation safety, secrets, encryption gaps, DoS, tool comparison and residual risk | `docs/phase0/THREAT_MODEL.md`; `services/sandbox/`; `services/soc/`; `eval/`; `docs/sandbox/` | **SYNTHETIC ONLY / NOT VERIFIED.** Controlled fixtures test selected behaviors. There is no 24-hour benign replay, live red-team test, measured time-to-detect, enterprise false-alarm rate or validated autonomous mitigation. The hosted app is read-only. Complete application security testing and adversarial tests before any pilot/security-effectiveness claim. |
+| **E76–E90** | Offline/live feature parity, packet loss, concept drift, safe updates, thresholding, enrichment fallbacks, explainability, benign anomalies and DS/security integration | `services/wire_ml/`; `services/graph_ml/`; `eval/run_traffic_drift_experiment.py`; `eval/benchmark.py`; `docs/research/M7_EVALUATION_PROTOCOL.md` | **RESEARCH PROPOSAL / SYNTHETIC ONLY.** Drift mechanism tests are synthetic and drift is context-only. There is no admitted public benchmark, frozen trained checkpoint, live/offline parity report, loss-degradation curve, calibrated threshold or measured explanation latency. Keep inference fail-closed until a licensed dataset and frozen evaluation protocol exist. |
+| **E91–E105** | Maintainability, coverage, soak/load tests, p50/p95/p99, dependency restart behavior, DB indexing, input bounds, graceful shutdown, API spec, security scans and deterministic debugging | `tests/`; `shared/schemas.py`; `services/`; `dashboard/`; `.github/workflows/ci.yml` | **PARTIAL.** Broad unit/contract/integration tests and typed API contracts exist. Coverage, stage latency percentiles, multi-hour leak checks, load tests, security scanner results, database behavior at 100k+ records and full incident replay determinism remain to be measured and recorded. |
+| **E106–E120** | Cold-start from clone, cross-platform, sustained load, health/metrics, backup/retention, secure CI, image hardening, rollback, SIEM formats, cost, multitenancy, hot reload, manuals and blockers | `README.md`; `docs/deployment/RENDER_RESEARCH_DEMO.md`; `render.yaml`; `docker-compose.yml`; `.github/workflows/` | **PARTIAL / DEMO ONLY.** A clean CI environment runs the read-only API and production dashboard together, and the two Free Render services are live. The hosted demo has ephemeral persistence, sleep/cold start and no production identity/access model. Sustained traffic, multi-tenant isolation, backup/restore, formal rollback, full SIEM integration, 24/7 cost and full sysadmin runbooks are not demonstrated. |
+
+## 6. Research question traceability — 130-question guide
+
+The research guide's ranges below cover all 130 questions. A paper section is not accepted as evidence for an implementation claim; use the correct evidence class.
+
+| Questions | Research lens | Primary evidence locations | Initial reality/status and required closure |
+|---|---|---|---|
+| **R01–R10** | Problem, user, threat model, falsifiable RQs, novelty, delta, assumptions, scope, venue, compute/time | `docs/phase0/THREAT_MODEL.md`; `docs/phase0/RESEARCH_METHODOLOGY.md`; research branch `method/RESEARCH_QUESTIONS_AND_HYPOTHESES.md`, `method/IMPLEMENTATION_RESEARCH_LINKAGE.md` | **PARTIAL.** The central question and falsifiable hypotheses are documented. Validate novelty against CrossHound and other close work; distinguish explicit-ID linkage from tuple/time proximity as a hypothesis to test. Keep the scope bounded to an achievable, rights-cleared, CPU/free-resource study. |
+| **R11–R17** | SOTA, trade-offs, failure of prior methods, cross-domain transfer, duplicate claims and theory | Research branch `literature/IEEE_BASE_PAPER_SHORTLIST.md`, `literature/EXPANDED_RELATED_WORK_MATRIX.md`, `literature/CROSSHOUND_CRITICAL_REVIEW.md`, `literature/CHAIN2WIRE_29_REFERENCES.bib` | **PARTIAL.** A five-paper IEEE shortlist and 29-reference related-work matrix exist; CrossHound is the overall architectural base and PROFMAL is the package-graph method comparator. Full-text review, citation chaining, metadata verification, licence/access notes and venue-specific scholarly positioning remain open. The review is not a PRISMA systematic review. |
+| **R18–R31** | Dataset currency, ground truth, label noise, base rate, leakage, chronological/group splits, representativeness, malformed data, synthetic artifacts, rights and cross-dataset validation | `docs/research/DATASET_MANIFEST.md`; research branch `DATASET_ADMISSION_REGISTER.md`; dataset audit notes under `docs/research/` and `research/literature/` | **BLOCKED for public benchmark claims.** Candidate datasets have been audited, but no primary corpus is admitted or trained. Keep each candidate quarantined until exact release/hash, source rights, label semantics, provenance, duplicates/lineage and group-disjoint chronology are reviewed. Never call tool-voted, filename-derived or weak-negative labels verified ground truth. |
+| **R32–R40** | Feature meaning, shortcut leakage, adversarial manipulability, train-only preprocessing, extraction cost, truncation, unseen fields and temporal alignment | `services/wire_ml/features.py`; `services/wire_ml/pcap.py`; `services/graph_ml/extractor.py`; `services/graph_ml/dataset.py`; tests | **IMPLEMENTED / NOT VERIFIED.** Feature/model interfaces and data-integrity checks exist. Complete a feature card for every feature, shortcut and counterfactual audit, missing-field policy, train-only fit proof, extraction resource profile and same-input parity test before production-model claims. |
+| **R41–R51** | Model-family fit, simple baselines, complexity justification, misuse of ML concepts, cost-sensitive objectives, tuning, anomaly handling, LLM risks and model failure modes | `services/graph_ml/model.py`; `services/graph_ml/train_contract_gnn.py`; `services/wire_ml/model.py`; `services/wire_ml/train.py`; research branch `method/EXPERIMENT_PLAN.md` | **RESEARCH PROPOSAL / BLOCKED.** Model architectures and training code exist, but the dataset gate prevents a public-data trained model/result. Run simple baselines first; freeze group/time splits and validation threshold; only retain a complex model if it beats a fair baseline enough to justify cost and complexity. No zero-day claim without open-set/unseen-family evaluation. |
+| **R52–R60** | Raw-input trace, implemented vs stubbed components, bottlenecks, reproducibility, silent bugs, streaming vs batch, parser failure, end-to-end product and milestones | `docs/phase0/ARCHITECTURE_AND_API.md`; `docs/phase0/TEST_PLAN.md`; `services/ingestion/`; `services/soc/`; `eval/run_soc_demo.py`; `tests/` | **PARTIAL.** Typed component contracts and a synthetic SOC path are testable. Produce one complete evidence trace for each supported input family and an explicit component-by-component built/mock/not-wired table. Full live sensor-to-incident integration and bottleneck profiling are not yet established by the read-only demo. |
+| **R61–R65** | Suitable metrics, error categories, naive baseline, failed-hypothesis contingency and next experiments | Research branch `method/CORRELATION_STRESS_PROTOCOL.md`, `method/EXPERIMENT_PLAN.md`, `evidence/`; `eval/benchmark.py`; `docs/research/FAILURE_ANALYSIS.md` | **SYNTHETIC ONLY.** The synthetic provenance stress experiment supplies mechanism evidence and a useful negative-control comparison. It is not a real attack dataset or detector benchmark. Next, admit rights-cleared data and run pre-registered baselines/ablations; retain negative or inconclusive results. |
+| **R66–R74** | Raw uncurated input to decision, latency/throughput/SLA, resource footprint, malformed inputs, analyst output, operational false alarms, infrastructure integration and shadow-mode risks | `eval/verify_render_demo.py`; `services/ingestion/`; `services/soc/`; `dashboard/`; research branch live-evidence reports | **DEMO ONLY / NOT MEASURED.** The live read-only synthetic demo proves selected HTTP/API/dashboard routes and mutation rejection. It does not prove continuous ingestion, sustained throughput, an SLA, real false-alarm rate, EDR/SIEM integration or production shadow-mode readiness. |
+| **R75–R85** | Fair baselines, same splits/hardware, multi-seed statistics, significance, chronology, cross-dataset generalisation, low-FPR metrics, per-class results, calibration and overfit checks | `eval/benchmark.py`; `eval/run_ablations.py`; research branch `method/EXPERIMENT_PLAN.md` | **BLOCKED until data/model evaluation.** Generic evaluator and synthetic ablation machinery exist. No measured public-dataset classifier result, multi-seed distribution, significance test, calibration result or cross-dataset result exists. Do not report paper-derived metrics as reproduced results. |
+| **R86–R94** | Component ablation, module utility, sensitivity, explanation, shortcut dependence, counterfactuals, analyst comprehensibility and worst-case errors | `eval/run_ablations.py`; `docs/research/results/`; research branch `method/CORRELATION_STRESS_PROTOCOL.md` | **PARTIAL / SYNTHETIC ONLY.** M6 synthetic ablations and evidence-policy comparisons are available. Complete component ablations on approved data, sensitivity/counterfactual tests, explanation audits and a structured review of high-confidence false positives/negatives. Remove or justify any module that adds complexity without measured benefit. |
+| **R95–R103** | Adaptive evasion, domain-valid perturbations, robustness loss, poisoning/backdoors, model extraction, drift, safe retraining, OOD abstention and AI pipeline security | `docs/phase0/THREAT_MODEL.md`; `services/wire_ml/drift.py`; `services/wire_ml/tta.py`; `services/sandbox/`; model APIs/tests | **PARTIAL / NOT VERIFIED.** Threats and some drift/abstention boundaries are documented. There is no comprehensive adaptive adversarial, poisoning, extraction or long-horizon drift evaluation. Keep uncertain or contradictory results on human review; do not imply a poisoning-safe continuous-learning loop exists. |
+| **R104–R111** | Strengths, weaknesses, breakdown conditions, trade-offs, retrospective, future work and calibrated conclusion | `docs/research/FAILURE_ANALYSIS.md`; research branch `method/CLAIM_EVIDENCE_LEDGER.md`; `docs/phase0/THREAT_MODEL.md` | **PARTIAL.** Failure analysis and a claim/evidence ledger exist. Update them after every material experiment; make the conclusion match the narrowest verified evidence and explicitly state failure conditions, trade-offs and residual risks. |
+| **R112–R122** | Claim-to-result traceability, threat-model consistency, figures, replication record, artifact evaluation, references, ethics/dual-use, reviewer criticism, rebuttal experiments, objective style and authorship/rights | Research branch `MANUSCRIPT_STATUS_2026-12-10.md`, `MANUSCRIPT_SUBMISSION_STRATEGY.md`, `REPRODUCIBILITY_LOG.md`, `figures/`, `literature/` | **WORKING DRAFT / NOT SUBMISSION-READY.** A 21-page single-column master manuscript and 29-reference library are recorded. The venue is not final; full-text review and citation chaining remain incomplete; datasets are not admitted; final author/ethics/rights declarations and venue formatting are outstanding. A page count does not guarantee venue compliance. |
+| **R123–R130** | First-principles algorithm explanation, failure case, changed assumptions, metric choice, critical code, enterprise comparison, authorship/contribution and scientific takeaway | `docs/phase0/ARCHITECTURE_AND_API.md`; `docs/phase0/RESEARCH_METHODOLOGY.md`; model/evaluation code; research claim ledger | **PREPARATION REQUIRED.** The architecture and evidence record provide source material. Build a viva pack from the final tested code: annotated critical paths, one successful and one failed trace, metric rationale, model intuition, system limitations, reused-vs-authored components and the final scientific takeaway. Do not prepare answers that outrun measured evidence. |
+
+## 7. Current highest-priority gaps
+
+These are the work items that most improve both project quality and the ability to answer the examiner questions.
+
+### P0 — Evidence path and truthful system boundary
+1. Produce reproducible end-to-end traces that show exactly which inputs are supported, which components actually run, what creates a provenance edge, and how an incident is rendered/exported.
+2. Add a built / stubbed / optional / not-wired component inventory. Separate the read-only deployed demo from the local/CI integration and from any future live ingestion configuration.
+3. Map supported attack scenarios to explicit ATT&CK techniques, CWEs and observable evidence. Define what the system detects, what it only contextualises, and what it does not detect.
+4. Preserve fail-safe triage semantics: no automatic dismissal on timeout/harness error/inconclusive evidence; no escalation from drift alone; no causality from timestamps/scenario identity alone.
+
+### P0 — Dataset admission before performance claims
+1. Select one manageable, rights-cleared primary task and one secondary validation task; do not acquire a large dataset until the licence, sample unit, label meaning and practical compute path are approved.
+2. Pin immutable release IDs and SHA-256 hashes; maintain source-level licence and label decisions.
+3. Audit duplicates, near-duplicates, repository/campaign/family/session lineage and mixed-label groups. Split groups before training and preserve chronology where appropriate.
+4. Freeze a baseline-first evaluation protocol, validation-only threshold selection and group-bootstrap uncertainty. Keep synthetic stress results in a separate table from real-data results.
+
+### P0 — Verification and application security
+1. Keep the current M4 fixture scope narrow. Add an explicit residual-risk and hostile-input boundary to the operator-facing documentation.
+2. Validate parsers and APIs with malformed, oversized, truncated and conflicting inputs; measure resource use and bound CPU, memory, process count and wall time.
+3. Run dependency/security checks and API abuse tests; record exact tools, versions, findings and unresolved exceptions.
+4. Do not enable arbitrary uploaded code execution, public telemetry ingestion, automated blocking or production credentials in the public demo.
+
+### P1 — Full-stack engineering and operations
+1. Exercise the ingestion API → durable outbox → optional broker → consumer/adapters → SOC evidence store → dashboard path with a clean, repeatable test environment.
+2. Test broker outage, database restart, duplicate delivery, queue growth, SIGTERM, full disk, malformed events and retry/dead-letter behavior.
+3. Measure per-stage p50/p95/p99 latency, throughput, memory and storage on a declared CPU-only environment. State the test workload and run length.
+4. Audit authentication, rate limiting, CORS, pagination, secret exposure, logs, health/readiness, backups and rollback. Keep production readiness separate from a student research demo.
+
+### P1 — Model validity and robustness
+1. Do not train on a candidate dataset until its admission gate passes.
+2. Compare simple interpretable baselines before heterogeneous GNNs or complex sequence models.
+3. Evaluate group-disjoint and chronological holdouts, per-class metrics, low-FPR operating points, calibration, confidence intervals and model size/runtime.
+4. Test missing telemetry, packet loss, unseen families, schema drift, benign maintenance/scanner activity, counterfactual perturbations and adversarially valid transformations.
+5. Keep TTA and drift observations disabled from automatic SOC dispositions unless an independently justified experiment demonstrates a safe role.
+
+### P1 — Research and publication quality
+1. Complete source-level reading of the five primary IEEE options and closest related work; record each method, assumptions, data, split, metrics, limitations and reuse rights.
+2. Maintain a claim-to-table/figure/evidence ledger and one reproducible command per paper result.
+3. Select an actual target venue before template conversion. Check its current aims, page limit, reference style, artifact policy, fees and open-access requirements. Do not submit to a venue with an unbudgeted mandatory fee.
+4. State negative results and validity threats. Do not manufacture screenshots, dataset statistics, performance improvements or reference details.
+
+### P2 — Demonstration and viva
+1. Create a deterministic demo script with a clean-start command, inputs, expected event IDs, expected incident/disposition, evidence IDs, dashboard route and SARIF output.
+2. Prepare one failure walkthrough: a missing or conflicting provenance link, an inconclusive verifier, a drift-only observation or a malformed event.
+3. Prepare a concise explanation of each architecture and ML choice, including alternatives rejected, limitations, code ownership and exact evidence.
+
+## 7A. Explicit end-to-end integration audit (11 December 2026)
+
+This section was added after inspecting the actual main-branch modules and searching the repository for Kafka consumer code. It is the most important concrete integration finding from the examiner review.
+
+| Pipeline segment | What exists on main | Reality/status |
+|---|---|---|
+| PR/build/Zeek event intake | `services/ingestion/main.py` accepts typed events; GitHub PR webhook uses HMAC validation and a 1 MiB body limit. `services/ingestion/storage.py` commits event + outbox transactionally and supports idempotency/conflict detection. | **IMPLEMENTED / TESTED** for the ingestion API contract and test publishers. |
+| Event publication | `services/ingestion/publisher.py` provides an optional Kafka-compatible producer; ingestion maps PR/build/Zeek/drift events to topics and retains failed publications in its SQLite outbox. | **IMPLEMENTED / TESTED** with mocks and configured publisher paths. A broker outage leaves events pending for retry. |
+| Broker consumption and SOC relay | No `KafkaConsumer` implementation or consumer/relay service was found in the current repository tree/code search. The Compose full-lab profile starts Redpanda and the ingestion API, but no topic consumer service. | **MISSING — P0.** Published messages are not automatically delivered from Redpanda into the SOC record API by a repository-owned consumer. |
+| Raw event → code/flow/sandbox detectors | The graph, flow and sandbox subsystems have separate modules/APIs and fixture/evaluation paths. There is no demonstrated worker that automatically takes an ingested PR/build/Zeek event, runs the full relevant detector chain and emits linked alerts. | **PARTIALLY IMPLEMENTED / NOT WIRED.** Be explicit about manual/fixture paths. |
+| Flow model → SOC alert | `services/wire_ml/main.py` exposes `/analyze/window` and `/score/window(s)`; scoring fails closed when no trained checkpoint is loaded. `_to_alert` constructs an `EncryptedFlowAlert`. | **IMPLEMENTED API / NOT INTEGRATED.** No automatic POST/relay from the returned alert into SOC ingestion was found. |
+| Drift observation → SOC | `services/wire_ml/soc_adapter.py` converts a drift signal into `FlowDriftObservation`, deliberately not an `EncryptedFlowAlert`; the typed event can be ingested and stored as context. | **ADAPTER EXISTS.** Drift is not an attack verdict and cannot create an incident by itself. |
+| SOC record storage → correlation → triage → SARIF | `services/soc/main.py` accepts typed records, exposes explicit correlation and triage routes, and returns read-only incident/detail/SARIF routes in hosted demo mode. `services/soc/correlator.py` links only explicit identifiers/evidence refs. | **IMPLEMENTED / TESTED** on direct API and synthetic fixture records. Correlation/triage are explicit steps, not evidence of a consumer-driven automatic chain. |
+| SOC → dashboard | Dashboard server-side proxy reads the SOC API; full-stack CI starts the real FastAPI and Next.js processes together and verifies the read-only HTTP path. | **VERIFIED** for the read-only synthetic demonstration. |
+
+### What this means for a viva answer
+
+Do not say “raw events automatically flow through Kafka, graph/flow models, sandbox verification and SOC triage” yet. The accurate answer is:
+
+> Chain2Wire currently has separately tested typed ingestion/outbox publication, graph/flow/sandbox analysis components, and a working evidence-backed SOC API/dashboard path. The deployed dashboard is seeded with deterministic synthetic incidents. The broker consumer/relay and automatic detector-to-SOC orchestration are not yet complete, and the flow scorer has no approved trained checkpoint. Therefore the complete raw-input-to-incident pipeline remains an engineering integration milestone rather than a verified end-to-end capability.
+
+### Integration implementation order
+
+1. Define and version the event-to-record contract. Preserve original event ID, schema version, source, timestamps, scenario, PR/commit/build/container keys and evidence refs; never invent missing provenance.
+2. Implement an independently testable Kafka consumer/relay for the current PR/build/Zeek/drift topics. Validate payloads against shared schemas, persist to the SOC store before acknowledging offsets, and make duplicate delivery idempotent. Unknown schema, poison message and validation failure must be observable and quarantined rather than silently dropped.
+3. Add bounded retry/backoff and an explicit dead-letter/quarantine record with reason, source topic, partition/offset, event ID and payload hash. Do not log secrets or unrestricted payload contents.
+4. Add producer adapters for graph/flow/sandbox outputs. Keep each detector's own evidence, model/version and verifier status. A model score must not be fabricated when no checkpoint is available; a missing detector is “unavailable”, not “benign”.
+5. Trigger correlation and triage only after all records for a bounded replay/batch have been persisted, with idempotent incident creation. Do not infer causal edges from a shared scenario ID or timestamp alone.
+6. Add contract, retry, outage, duplicate, poison-message, restart/offset, partial-batch, missing-provenance and full-stack tests. Produce a machine-readable run report with commit, versions, event IDs, record IDs, edges, decision, SARIF hash and failures.
+7. Run the first integration only in local CI/opt-in Compose using synthetic fixtures. Do not add a Render Kafka service, persistent database, worker, paid host or live telemetry endpoint under the zero-purchase constraint.
+
+**Go/no-go:** the E46–E60 and R52–R60 full-pipeline claims remain partial until a repeatable test demonstrates at least one supported input through the actual producer/consumer and detector/record adapters to a stored incident, with negative cases and evidence IDs. A successful Compose config check is not sufficient.
+
+## 8. Release and publication gates
+
+A release or paper result must not pass the following gates by implication:
+
+| Gate | Pass condition |
+|---|---|
+| **G0 — Scope** | User, target security decision, deployment position, in/out-of-scope assets and threat model are explicit and consistent. |
+| **G1 — Data rights and labels** | Immutable source, hashes, licence/rights decision, label policy, unit of analysis, exclusions and lineage manifest are reviewed. |
+| **G2 — Data integrity** | Duplicate/near-duplicate, group leakage, temporal leakage, missingness, parser failure and label-quality checks pass with reports. |
+| **G3 — Functional integration** | At least one supported input is traced through every claimed component to evidence-backed output on a clean environment. |
+| **G4 — Security boundary** | Input limits, trust boundaries, privileges, sandbox residual risks, API abuse and failure semantics are tested and documented. |
+| **G5 — Evaluation** | Baselines, validation-only tuning, held-out test, appropriate metrics, uncertainty, per-class outcomes and failures are reported. |
+| **G6 — Ablation/robustness** | Claimed components have measured incremental value; failure/evasion/drift limits are tested to the extent of the claim. |
+| **G7 — Operations** | Latency, throughput, resources, persistence, restart/backpressure, observability, access control and recovery are measured or explicitly declared out of scope. |
+| **G8 — Reproducibility** | Commit, environment, dataset/model hashes, seed, commands, artifacts and deviations are sufficient for independent rerun. |
+| **G9 — Publication** | Every abstract/introduction/conclusion claim maps to a result or evidence; venue, citations, ethics, rights, authorship and fees are checked. |
+| **G10 — Viva readiness** | A fresh reviewer can inspect the code, repeat the demo, reproduce a failure and receive consistent answers about limitations. |
+
+**No gate is passed by prose alone.** A gate may be marked not applicable only with a written scope rationale and residual-risk note.
+
+## 9. Work-selection rule for all future tracks
+
+When choosing between backend, frontend, research, paper, tests, sandbox, datasets or deployment, prioritise the task with the greatest effect on (a) correctness/security, (b) missing evidence, (c) cross-layer integration, (d) scientific validity, and (e) demonstrability—subject to the zero-purchase constraint.
+
+Parallel work is appropriate when tracks do not create conflicting assumptions. Keep the application branch, research branch and deployment state clearly separated. Do not merge research-only changes into the deployed application merely to make a paper artifact appear complete. Do not trigger a Render resource change without checking the exact plan and ensuring it cannot introduce a charge.
+
+Every material change should update:
+- the question/status entry affected here;
+- the claim/evidence ledger;
+- the relevant test/experiment protocol;
+- the reproducibility log and artifact hashes;
+- user/operator documentation if behavior or safety boundary changes.
+
+## 10. Examiner readiness rule
+
+The project is examiner-ready only when a reviewer can ask any of the 250 questions and receive one of three defensible outcomes:
+
+- **Evidence-backed answer:** direct answer, implementation path and reproducible evidence.
+- **Honest limitation:** precise statement of what is not implemented or not proven, why, and what test would establish it.
+- **Explicit scope exclusion:** documented reason the feature is not part of this system, plus residual risk.
+
+The goal is not to claim that every conceivable enterprise SOC capability exists. The goal is to build a coherent, technically defensible research system whose implemented behavior, scientific findings, limitations and future work can all withstand direct questioning.
