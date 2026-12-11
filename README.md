@@ -232,3 +232,8 @@ The provenance workspace now reads a bounded snapshot of all stored typed eviden
 ## P2 — Signed source provenance
 
 The Sigstore source-provenance workflow creates a reproducible archive of a main-branch commit and an in-toto Statement v1 with the SLSA provenance v1 predicate. It checks that the statement binds the exact archive SHA-256 and Git commit. A keyless Cosign signing job is available through a manual workflow dispatch and is gated by explicit consent because publishing to public Sigstore Rekor exposes repository, commit and workflow metadata. Normal main pushes create only a private preparation artifact. See docs/security/SIGSTORE_SOURCE_PROVENANCE.md.
+
+
+## Research dataset — OpenSSF Malicious Packages
+
+The research pipeline admits a pinned Apache-2.0 OSV metadata snapshot from OpenSSF Malicious Packages. It hashes source reports, excludes withdrawn and range-only/ambiguous reports, and supports exact ecosystem/name/version matching against CycloneDX/SPDX SBOMs. A match is an analyst-review candidate only: the SBOM does not prove whether a package came from a public or private registry. The source is positive-only and includes upstream report labels, not independently adjudicated ground truth. See docs/research/OPENSSF_MALICIOUS_PACKAGES_DATASET.md.
