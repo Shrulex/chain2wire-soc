@@ -92,14 +92,22 @@ def test_request_log_uses_exception_type_without_exception_message(caplog):
     assert "secret-item-marker" not in caplog.text
 
 
-def test_unmatched_route_logs_constant_without_raw_path():
+def test_unmatched_route_logs_constant_without_raw_path(caplog):
     app = FastAPI()
     app.add_middleware(SafeRequestLoggingMiddleware)
 
+    caplog.set_level(logging.INFO, logger="chain2wire.access")
     with TestClient(app) as client:
         response = client.get("/missing/secret-path-marker?token=secret-query-marker")
 
     assert response.status_code == 404
+    assert len(response.headers["x-request-id"]) == 32
+    records = _access_records(caplog)
+    assert len(records) == 1
+    assert records[0]["route"] == "unmatched"
+    assert records[0]["status"] == 404
+    assert "secret-path-marker" not in caplog.text
+    assert "secret-query-marker" not in caplog.text
 
 
 def test_soc_and_ingestion_app_factories_return_request_ids(tmp_path):
