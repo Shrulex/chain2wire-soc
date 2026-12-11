@@ -438,7 +438,9 @@ def test_relay_retry_log_includes_safe_source_offset_metadata(monkeypatch, caplo
             if self.delivered:
                 return {}
             self.delivered = True
-            partition = SimpleNamespace(topic="pr.events", partition=3)
+            from kafka.structs import TopicPartition
+
+            partition = TopicPartition("pr.events", 3)
             return {partition: [message]}
 
         def seek(self, topic_partition, offset):
