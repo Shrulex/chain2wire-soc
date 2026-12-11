@@ -277,7 +277,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     records: list[dict[str, Any]] = []
     errors: list[ParseError] = []
     detected = file_format
-    csv_delimiter = "\\t" if file_format == "tsv" else ","
+    csv_delimiter = "\t" if file_format == "tsv" else ","
 
     if file_format == "auto":
         first = next((line.lstrip() for line in text.splitlines() if line.strip()), "")
@@ -450,7 +450,7 @@ def normalize_batch(
     detected, rows, errors = _records_from_text(text, normalized_format)
     if len(rows) > MAX_RECORDS:
         raise TelemetryInputError(f"upload contains more than {MAX_RECORDS} records")
-    safe_source_name = re.sub(r"[\\r\\n\\t]", "_", source_name).strip()[:256] or "uploaded-telemetry"
+    safe_source_name = re.sub(r"[\r\n\t]", "_", source_name).strip()[:256] or "uploaded-telemetry"
     batch_fingerprint = hashlib.sha256(raw_content).hexdigest()
     batch_id = scenario_id or "ingest-" + hashlib.sha256((safe_source_name + "|" + detected + "|" + batch_fingerprint).encode("utf-8")).hexdigest()[:20]
     result = ParseResult(detected_format=detected, errors=errors, records_seen=len(rows) + len(errors))
