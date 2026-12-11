@@ -20,7 +20,7 @@ CISA_MIRROR_URL = "https://raw.githubusercontent.com/cisagov/kev-data/develop/kn
 CISA_CATALOG_URL = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
 MAX_KEV_BYTES = 5 * 1024 * 1024
 CVE_PATTERN = re.compile(r"^CVE-[0-9]{4}-[0-9]{4,19}$")
-CWE_PATTERN = re.compile(r"^CWE-[0-9]{1,19}$")
+CWE_PATTERN = re.compile(r"^CWE-[0-9]+$")
 REQUIRED_ENTRY_FIELDS = (
     "cveID", "vendorProject", "product", "vulnerabilityName",
     "dateAdded", "shortDescription", "requiredAction", "dueDate",
@@ -148,7 +148,7 @@ def parse_kev_catalog(
 
         ransomware = raw_entry.get("knownRansomwareCampaignUse")
         if ransomware is not None:
-            if ransomware not in {"Known", "Unknown"}:
+            if not isinstance(ransomware, str) or ransomware not in {"Known", "Unknown"}:
                 raise KevFeedError(
                     f"{cve_id}.knownRansomwareCampaignUse must be 'Known' or 'Unknown'"
                 )
@@ -156,7 +156,7 @@ def parse_kev_catalog(
 
         forensic = raw_entry.get("forensicTriage")
         if forensic is not None:
-            if forensic not in {"Yes", "No"}:
+            if not isinstance(forensic, str) or forensic not in {"Yes", "No"}:
                 raise KevFeedError(f"{cve_id}.forensicTriage must be 'Yes' or 'No'")
             entry["forensic_triage"] = forensic
 
@@ -204,10 +204,14 @@ def fetch_kev_catalog(*, timeout: float = 15.0) -> dict[str, Any]:
         )
         try:
             with urlopen(request, timeout=timeout) as response:
+                final_url = response.geturl()
+                if not final_url.startswith("https://"):
+                    raise KevFeedError("KEV source redirected away from HTTPS")
                 raw = response.read(MAX_KEV_BYTES + 1)
-            return parse_kev_catalog(raw, source_url=url)
-        except KevFeedError:
-            raise
+            return parse_kev_catalog(raw, source_url=final_url)
+        except KevFeedError as exc:
+            errors.append(f"{url}: {str(exc)}")
+            continue
         except (URLError, TimeoutError, OSError) as exc:
             errors.append(f"{url}: {type(exc).__name__}")
         except Exception as exc:
