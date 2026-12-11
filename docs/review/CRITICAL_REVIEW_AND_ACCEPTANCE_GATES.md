@@ -83,20 +83,20 @@ For any examiner question, answer in this order:
 5. **Boundary / failure mode** — what has not been proved or what causes abstention.
 6. **Next action** — the smallest test, code change or review required to move the status forward.
 
-## 4. Baseline reality check as of 11 December 2026
+## 4. Baseline reality check — 11 December 2026 (after PR #78)
 
-These are the baseline facts to preserve until newer evidence supersedes them:
+This is a dated evidence snapshot. Later commits and deployment changes supersede it; re-check the exact commit and workflow run before quoting it as the current state.
 
-- Main is at commit `48c4aae0ec5a4b912c5671199841810593a0ea07`. PR #46 added backward-compatible typed provenance relation semantics; it preserves existing explicit matching behavior.
-- The research workspace is maintained on `research/ieee-base-paper-and-study-plan`, separately from the application branch. It contains the literature shortlist, 29-reference related-work matrix, claim/evidence ledger, experiment protocol, machine-readable stress-test evidence, figure plan, rights register and manuscript planning.
-- Main CI was recorded as 277 passed and 11 skipped after the typed-relation merge. The hosted read-only demo verification was recorded as 17/17 checks. Re-run CI/live checks after relevant changes; these historical counts are not a permanent quality guarantee.
-- Two Render web services exist in the user's confirmed workspace: API `srv-dcd9udbl550s73cnj040` and dashboard `srv-dcd9ut3l550s73cnl4mg`. Both are configured on Render's **Free** plan and their latest inspected deployments are live on main commit `48c4aae`. No database, persistent disk, worker, model service or paid API is part of this demo.
-- The user confirmed that no payment method is attached to Render. This is a standing, account-wide zero-purchase constraint: never add a payment method, start a paid plan/trial, create paid resources or knowingly expose the account to charges. Use free resources only; where free-tier limits can suspend services or pause builds, document that behavior. Do not approve a resource change that could create a charge.
-- The Render demo is read-only, uses synthetic seeded records and ephemeral SQLite at `/tmp`; free instances may sleep and data may reset on redeploy. It is not a persistent SOC evidence store and must not receive real sensitive telemetry.
-- The repository contains model and feature engineering code, but no primary external dataset has passed the current rights/label admission gate and no public-dataset model result is established. No real-world detection-performance result is currently supported.
-- Research-branch synthetic provenance stress testing reported 2,400 pairs across 24 conditions. In that synthetic setup, strict matching had zero false links with 0.750 recall; weak fallback had 0.917 recall with a 0.167 false-link rate. These are synthetic linkage-mechanism results, not real SOC detection metrics.
-- The M4 sandbox uses repository-owned synthetic fixtures. It is not a hardened VM/microVM boundary and is not approved for arbitrary malware, arbitrary third-party package archives, hostile tenant code, production assets or secrets.
-- The current GNN/flow model code, synthetic drift harness and deterministic SOC policy must not be presented as a trained, calibrated, independently benchmarked integrated detector until the dataset admission, training, fair comparison and evaluation gates are passed.
+- Main was verified at commit `1f8dc01c95b994af11bae589e89e8415b80aaea0` after PR #78 merged bounded SQLite-backed server-side telemetry search and pagination. The previous baseline at `48c4aae` and CI run #277 is historical and must not be described as current.
+- On that exact main commit, GitHub Actions reported success for Chain2Wire-SOC CI #300, Dependency Security Audit #96, Live CISA KEV feed compatibility #12, and Live Relay Runtime Smoke #40. The PR #78 head checks also passed before merge: CI #299, dependency audit #95, KEV #11 and relay runtime #39. These verify the selected repository and compatibility checks, not real-world detection efficacy.
+- PR #78 adds bounded search across normalized stored telemetry with category/outcome/severity/time filtering, count metadata and pagination. The legacy telemetry events endpoint remains for compatibility. Search does not retain arbitrary raw source payloads.
+- The repository includes versioned SBOM parsing for CycloneDX 1.4–1.6 and SPDX 2.2–2.3; public OSV queries require explicit opt-in; local CISA KEV matches are context only. A separate Datadog malicious-package manifest integration is currently being developed on an isolated branch and is not part of the main baseline until merged and verified.
+- The research workspace contains dataset audits, a manifest and evaluation protocols. No public dataset has passed the full rights, independent-label, source-provenance, deduplication and split gate for primary model training/evaluation. No public-dataset model checkpoint or real-world detection-performance result is established.
+- The user’s zero-purchase constraint remains standing: no paid VM, GPU, database, managed queue, paid API, card, paid trial, or resource likely to incur charges may be added. Use only free resources and document their limitations.
+- The public Render configuration is a free, read-only research demo. The repository documents ephemeral `/tmp` storage, no live telemetry ingestion, no durable evidence retention and no production monitoring claim. Verify the exact deployed commit and live health independently before claiming that a newly merged main commit is deployed.
+- Synthetic provenance stress testing previously covered 2,400 pairs across 24 conditions. In that synthetic setup, strict matching had zero false links with 0.750 recall; weak fallback had 0.917 recall with a 0.167 false-link rate. These are mechanism results from synthetic inputs, not SOC detection metrics.
+- The M4 sandbox uses repository-owned synthetic fixtures. It is not a hardened VM/microVM boundary and is not approved for arbitrary malware, third-party package archives, hostile tenant code, production assets or secrets.
+- The GNN/flow model code, synthetic drift harness and deterministic SOC policy must not be presented as a trained, calibrated, independently benchmarked integrated detector until dataset admission, training, leakage-resistant comparison, uncertainty analysis and evaluation gates are passed.
 
 ## 5. Engineering question traceability — 120-question guide
 
