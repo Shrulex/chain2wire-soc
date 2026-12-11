@@ -1,0 +1,36 @@
+# API access controls and write rate limits
+
+## SOC API read access
+
+The SOC API has separate read and write credential paths:
+
+- `SOC_API_TOKEN` authorizes mutation endpoints (record ingestion, correlation, triage and SBOM analysis).
+- `SOC_API_READ_TOKEN` authorizes data-returning GET endpoints. If it is not set, the API falls back to `SOC_API_TOKEN`.
+- `/healthz` remains public and returns service health only.
+- Loopback clients may access local endpoints without credentials for CPU-only development. Do not expose an unauthenticated service on a non-loopback interface.
+- A remote read-only deployment can explicitly set both `SOC_READ_ONLY=true` and `SOC_PUBLIC_READ_ONLY=true`. This is intended only for the empty/read-only public research demo. The public demo must not contain customer telemetry, imported evidence or secrets.
+
+The Next.js server-side proxy selects `SOC_API_READ_TOKEN` for GET/HEAD requests and `SOC_API_TOKEN` for mutations. Neither credential is sent to the browser.
+
+The ingestion API protects event details and outbox status with `INGEST_API_TOKEN`. Static format metadata and `/healthz` remain public. GitHub webhook authentication remains independent and uses `INGEST_WEBHOOK_SECRET`.
+
+## Write rate limits
+
+Both FastAPI services apply an in-process token bucket to POST, PUT, PATCH and DELETE requests. Defaults are:
+
+- 120 mutation requests per peer IP per minute;
+- a burst capacity of 30 requests;
+- at most 4,096 active client buckets, with idle eviction.
+
+Override using positive integer environment variables:
+
+- `CHAIN2WIRE_API_WRITE_RPM`
+- `CHAIN2WIRE_API_WRITE_BURST`
+
+The limiter uses the direct ASGI peer address. It deliberately ignores `X-Forwarded-For` and similar caller-controlled headers so a client cannot evade the limit by changing a header. Excess requests receive HTTP 429 with `Retry-After` and `X-RateLimit-*` headers.
+
+## Important limits
+
+The rate limiter is process-local, in-memory and IP-based. It is not a distributed quota, user identity system, WAF, DDoS defense or substitute for a trusted reverse-proxy rate limiter. Multiple worker processes or replicas each have independent buckets. Behind a reverse proxy, all callers may appear to share one peer address unless the proxy/network topology is deliberately designed; this implementation does not trust forwarded client IPs automatically.
+
+These controls do not provide RBAC, per-tenant separation, token rotation, a secret manager or transport encryption for arbitrary deployments. Use HTTPS for remote API access, protect tokens out of band and keep the SOC API behind a trusted gateway. Local Compose uses HTTP only within its isolated development network, with host ports bound to loopback; it is not a production network template.
