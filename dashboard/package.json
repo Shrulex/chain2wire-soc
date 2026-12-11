@@ -9,7 +9,7 @@
     "lint": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=24.22.1 <25"
   },
   "dependencies": {
     "next": "16.5.0",
