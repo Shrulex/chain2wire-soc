@@ -1,12 +1,12 @@
 import Link from "next/link";
 
-export type SidebarPage = "overview" | "provenance" | "verification" | "telemetry" | "detail";
+export type SidebarPage = "overview" | "provenance" | "verification" | "telemetry" | "ingest" | "detail";
 type SidebarState = "ready" | "loading" | "error";
 
 export default function Sidebar({
   active,
   state = "ready",
-  subtitle = "Seeded fixtures · read only"
+  subtitle = "Read-only workspace"
 }: {
   active: SidebarPage;
   state?: SidebarState;
@@ -28,15 +28,18 @@ export default function Sidebar({
       <Link href="/" className={active === "overview" ? "nav-item active" : "nav-item"} aria-current={active === "overview" ? "page" : undefined}>
         <span className="nav-glyph">▦</span> Incident overview
       </Link>
-      <div className="side-label">ANALYSIS</div>
+      <div className="side-label">DATA & ANALYSIS</div>
       <Link href="/provenance" className={active === "provenance" ? "nav-item active" : "nav-item"} aria-current={active === "provenance" ? "page" : undefined}>
         <span className="nav-glyph">⌘</span> Provenance graph
       </Link>
       <Link href="/verification" className={active === "verification" ? "nav-item active" : "nav-item"} aria-current={active === "verification" ? "page" : undefined}>
         <span className="nav-glyph">◈</span> Verification lab
       </Link>
+      <Link href="/ingest" className={active === "ingest" ? "nav-item active" : "nav-item"} aria-current={active === "ingest" ? "page" : undefined}>
+        <span className="nav-glyph">⇧</span> Import telemetry
+      </Link>
       <Link href="/telemetry" className={active === "telemetry" ? "nav-item active" : "nav-item"} aria-current={active === "telemetry" ? "page" : undefined}>
-        <span className="nav-glyph">≋</span> Model telemetry
+        <span className="nav-glyph">≋</span> Telemetry records
       </Link>
       {active === "detail" ? (
         <>
@@ -46,7 +49,7 @@ export default function Sidebar({
       ) : null}
       <div className="sidebar-footer">
         <span className={dotClass} />
-        <span><strong>SYNTHETIC SOC DEMO</strong><small>{subtitle}</small></span>
+        <span><strong>READ-ONLY RESEARCH UI</strong><small>{subtitle}</small></span>
       </div>
     </aside>
   );
