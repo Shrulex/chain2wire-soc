@@ -218,7 +218,7 @@ def summarize_record(record: SocRecord) -> dict[str, Any]:
             "protocol": record.protocol,
             "message": record.message,
             "timestamp_quality": record.timestamp_quality,
-            "raw_event_sha256": record.raw_event_sha256,
+            "canonical_record_sha256": record.canonical_record_sha256,
             "attributes": record.attributes,
         }
     elif isinstance(record, SandboxVerdict):
