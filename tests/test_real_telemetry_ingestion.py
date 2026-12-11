@@ -227,8 +227,9 @@ def test_ocsf_json_maps_common_security_event_fields():
         "category_name": "Identity & Access Management",
         "activity_id": 2,
         "activity_name": "Logon",
-        "time": "2026-12-11T08:00:00Z",
+        "time": 1796976000000,
         "severity_id": 4,
+        "severity": "High",
         "status": "Failure",
         "actor": {"user": {"name": "alice"}},
         "device": {"hostname": "ad-server-01"},
@@ -236,7 +237,8 @@ def test_ocsf_json_maps_common_security_event_fields():
         "dst_endpoint": {"ip": "192.0.2.20", "port": 636},
         "connection_info": {"protocol_name": "tcp"},
         "message": "Authentication failed",
-        "metadata": {"version": "1.4.0", "product": {"name": "Example IAM"}},
+        "raw_data": "raw secret payload must not be retained",
+        "metadata": {"version": "1.4.0", "product": {"name": "Example IAM"}, "raw_data": "nested raw payload must not be retained"},
     }
     parsed = normalize_batch(json.dumps(record), file_format="auto", source_name="ocsf-authentication.json")
     assert parsed.detected_format == "ocsf-json"
@@ -249,4 +251,25 @@ def test_ocsf_json_maps_common_security_event_fields():
     assert str(event.dst_ip) == "192.0.2.20"
     assert event.dst_port == 636
     assert event.protocol == "tcp"
-    assert event.severity == 4
+    assert event.severity == 8
+    assert "raw secret payload" not in json.dumps(event.model_dump(mode="json"))
+    assert "nested raw payload" not in json.dumps(event.model_dump(mode="json"))
+
+
+
+def test_explicit_ocsf_rejects_missing_required_base_attributes_per_row():
+    valid = {
+        "class_uid": 3002, "category_uid": 3, "activity_id": 1, "severity_id": 1,
+        "time": 1796976000000, "metadata": {"version": "1.4.0"},
+        "category_name": "Identity & Access Management", "activity_name": "Logon",
+        "severity": "Informational"
+    }
+    invalid = {"class_uid": 3002, "time": 1796976000000, "metadata": {}}
+    parsed = normalize_batch(
+        json.dumps([valid, invalid]),
+        file_format="ocsf-json",
+        source_name="identity-events.ocsf.json",
+    )
+    assert len(parsed.events) == 1
+    assert len(parsed.errors) == 1
+    assert "category_uid" in parsed.errors[0].message
