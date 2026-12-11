@@ -1,0 +1,134 @@
+"""Bounded-cardinality Prometheus metrics for Chain2Wire services."""
+from __future__ import annotations
+
+import hmac
+import os
+import time
+from typing import Any, Callable
+
+from fastapi import FastAPI, Header, HTTPException, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Gauge, Histogram, generate_latest
+
+
+class ServiceMetrics:
+    """Per-app registry: no global collectors and no unbounded event identifiers."""
+
+    def __init__(self, service: str) -> None:
+        self.registry = CollectorRegistry(auto_describe=True)
+        self.service = service
+        self.http_requests = Counter(
+            "chain2wire_http_requests_total",
+            "HTTP requests served by the API.",
+            ("service", "method", "route", "status"),
+            registry=self.registry,
+        )
+        self.http_duration = Histogram(
+            "chain2wire_http_request_duration_seconds",
+            "HTTP request duration in seconds.",
+            ("service", "method", "route"),
+            buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10),
+            registry=self.registry,
+        )
+        self.telemetry_events = Counter(
+            "chain2wire_telemetry_events_total",
+            "Normalized telemetry rows accepted or rejected by the ingestion service.",
+            ("source_format", "outcome"),
+            registry=self.registry,
+        )
+        self.soc_records = Counter(
+            "chain2wire_soc_records_total",
+            "Typed SOC records inserted, duplicated, or rejected by the SOC API.",
+            ("record_type", "outcome"),
+            registry=self.registry,
+        )
+        self.outbox_pending = Gauge(
+            "chain2wire_outbox_pending",
+            "Current number of unpublished ingestion outbox rows.",
+            registry=self.registry,
+        )
+
+    def record_telemetry(self, source_format: str, outcome: str, count: int = 1) -> None:
+        if count > 0:
+            self.telemetry_events.labels(source_format, outcome).inc(count)
+
+    def record_soc_record(self, record_type: str, outcome: str) -> None:
+        self.soc_records.labels(record_type, outcome).inc()
+
+    def set_outbox_pending(self, count: int) -> None:
+        self.outbox_pending.set(max(0, count))
+
+
+def _enabled(default: bool) -> bool:
+    value = os.getenv("METRICS_ENABLED")
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def install_http_metrics(
+    app: FastAPI,
+    *,
+    service: str,
+    default_enabled: bool = True,
+) -> ServiceMetrics:
+    """Install an opt-in /metrics route and safe HTTP instrumentation.
+
+    The endpoint requires METRICS_AUTH_TOKEN for remote access. Without a
+    token it is limited to loopback and in-process test clients. Only route
+    templates, methods and status codes become labels; URL paths, IDs, IPs,
+    query strings and payloads are never recorded.
+    """
+    metrics = ServiceMetrics(service)
+    app.state.metrics = metrics
+    if not _enabled(default_enabled):
+        return metrics
+
+    @app.middleware("http")
+    async def observe_http(request: Request, call_next: Callable[..., Any]) -> Response:
+        if request.url.path == "/metrics":
+            return await call_next(request)
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = int(response.status_code)
+            return response
+        finally:
+            route = request.scope.get("route")
+            route_template = getattr(route, "path", "unmatched")
+            method = request.method if request.method in {
+                "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"
+            } else "OTHER"
+            elapsed = max(0.0, time.perf_counter() - started)
+            metrics.http_requests.labels(
+                service, method, route_template, str(status)
+            ).inc()
+            metrics.http_duration.labels(service, method, route_template).observe(elapsed)
+
+    @app.get("/metrics", include_in_schema=False)
+    def scrape_metrics(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> Response:
+        token = os.getenv("METRICS_AUTH_TOKEN", "").strip()
+        if token:
+            supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+            if (
+                not authorization
+                or not authorization.startswith("Bearer ")
+                or not hmac.compare_digest(supplied, token)
+            ):
+                raise HTTPException(status_code=401, detail="valid metrics bearer token required")
+        else:
+            peer = request.client.host if request.client else ""
+            if peer not in {"127.0.0.1", "::1", "testclient"}:
+                raise HTTPException(
+                    status_code=503,
+                    detail="remote metrics scraping is disabled until METRICS_AUTH_TOKEN is configured",
+                )
+        return Response(
+            content=generate_latest(metrics.registry),
+            headers={"Content-Type": CONTENT_TYPE_LATEST},
+        )
+
+    return metrics

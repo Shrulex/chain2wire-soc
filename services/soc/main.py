@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from services.soc.correlator import ProvenanceCorrelator
+from services.observability import install_http_metrics
 from services.soc.demo_fixtures import seed_demo_store
 from services.soc.models import (
     CorrelateRequest, RecordInput, get_alert_id, get_record_id,
@@ -72,6 +73,11 @@ def create_app(
     app.state.read_only = readonly_mode
     app.state.demo_mode = demo_mode
     app.state.demo_seed_summary = None
+    metrics = install_http_metrics(
+        app,
+        service="soc",
+        default_enabled=not readonly_mode,
+    )
 
     def require_writable(request: Request, authorization: str | None) -> None:
         if app.state.read_only:
@@ -121,6 +127,10 @@ def create_app(
                 record_request.record_type,
                 record,
                 idempotency_payload=record_request.payload,
+            )
+            metrics.record_soc_record(
+                record_request.record_type,
+                "inserted" if inserted else "duplicate",
             )
         except RecordConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc

@@ -51,6 +51,10 @@ The repository includes a Render Blueprint for a **free, read-only research demo
 
 Deployment and verification details are in [docs/deployment/RENDER_RESEARCH_DEMO.md](docs/deployment/RENDER_RESEARCH_DEMO.md).
 
+## Service observability
+
+Both APIs expose bounded-cardinality Prometheus metrics at `/metrics` for local development. See [the metrics runbook](docs/operations/SERVICE_METRICS.md); non-loopback scraping requires a separate bearer token and the hosted read-only SOC demo disables metrics by default.
+
 ## SQLite backup and recovery
 
 See [the SQLite backup/restore runbook](docs/operations/SQLITE_BACKUP_RESTORE.md) for consistent snapshots, integrity checks, restore commands, and storage limitations. The Render `/tmp` database remains ephemeral.
