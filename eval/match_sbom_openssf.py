@@ -1,0 +1,90 @@
+"""Exact SBOM-to-OpenSSF malicious-package reference matching.
+
+OpenSSF reports concern packages on public registries, but the SBOM does not
+prove where a package was resolved from. Matches are analyst-review candidates.
+"""
+from __future__ import annotations
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+from services.soc.sbom import parse_sbom
+from eval.openssf_malicious_dataset import DATASET_ID, SOURCE_COMMIT
+
+def match_packages(parsed_sbom: dict[str, Any], dataset_records: list[dict[str, Any]], *, operator_confirms_public_registry: bool) -> dict[str, Any]:
+    index: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for record in dataset_records:
+        package = record.get("package", {})
+        ecosystem, name, versions = package.get("ecosystem"), package.get("name"), record.get("affected_versions", [])
+        if not isinstance(ecosystem, str) or not isinstance(name, str) or not isinstance(versions, list):
+            continue
+        for version in versions:
+            if isinstance(version, str):
+                index.setdefault((ecosystem.casefold(), name.casefold(), version), []).append(record)
+    matches = []
+    for package in parsed_sbom["packages"]:
+        for record in index.get(package.identity, []):
+            matches.append({
+                "package": package.to_dict(),
+                "upstream_report_id": record["report_id"],
+                "upstream_label": record["label"],
+                "upstream_label_semantics": record["label_semantics"],
+                "upstream_summary": record.get("summary", ""),
+                "upstream_details": record.get("details", ""),
+                "upstream_references": record.get("references", []),
+                "source_commit": SOURCE_COMMIT,
+                "source_path": record["source_path"],
+                "source_sha256": record["source_sha256"],
+                "public_registry_provenance": (
+                    "operator_asserted_not_independently_verified"
+                    if operator_confirms_public_registry else "unknown_not_proven_by_sbom"
+                ),
+                "analyst_review_required": True,
+                "incident_created": False,
+            })
+    return {
+        "dataset_id": DATASET_ID,
+        "dataset_source_commit": SOURCE_COMMIT,
+        "sbom_sha256": parsed_sbom["document_sha256"],
+        "format": parsed_sbom["format"],
+        "package_count": parsed_sbom["package_count"],
+        "candidate_match_count": len(matches),
+        "matches": matches,
+        "registry_boundary": (
+            "Exact ecosystem/name/version matches are candidates only. OpenSSF reports concern public registries; "
+            "the SBOM does not prove the resolved registry. Verify lockfile resolved URL, integrity and build "
+            "provenance before treating a match as applicable."
+        ),
+        "context_only": True,
+        "incident_created": False,
+        "source_positive_only": True,
+    }
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sbom", required=True)
+    parser.add_argument("--dataset-jsonl", required=True)
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--format", default="auto", choices=["auto", "cyclonedx", "spdx"])
+    parser.add_argument("--operator-confirms-public-registry", action="store_true",
+                        help="Record an operator assertion based on external lockfile/registry evidence; not independently verified.")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    if manifest.get("dataset_id") != DATASET_ID or manifest.get("source_commit") != SOURCE_COMMIT:
+        raise SystemExit("dataset manifest does not match the pinned OpenSSF source")
+    parsed = parse_sbom(Path(args.sbom).read_bytes(), source_format=args.format)
+    records = [json.loads(line) for line in Path(args.dataset_jsonl).read_text(encoding="utf-8").splitlines() if line.strip()]
+    result = match_packages(parsed, records, operator_confirms_public_registry=args.operator_confirms_public_registry)
+    Path(args.output).write_text(json.dumps(result, sort_keys=True, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "status": "completed",
+        "candidate_match_count": result["candidate_match_count"],
+        "registry_provenance": "operator_asserted" if args.operator_confirms_public_registry else "unknown",
+        "context_only": True,
+        "output": args.output,
+    }, sort_keys=True))
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
