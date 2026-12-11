@@ -332,7 +332,7 @@ def test_nested_supply_chain_ids_are_normalized_as_explicit_provenance():
 
 def test_csv_custom_mapping_can_supply_provenance_linkage_keys():
     parsed = normalize_batch(
-        "change,revision,pipeline,container\\nPR-417," + "c" * 40 + ",build-52,container-52\\n",
+        "change,revision,pipeline,container\nPR-417," + "c" * 40 + ",build-52,container-52\n",
         file_format="csv",
         source_name="ci-metadata-export.csv",
         scenario_id="supply-chain-incident-417",
@@ -368,7 +368,7 @@ def test_scenario_scope_is_bounded_and_never_inferred_from_source_rows():
 def test_provenance_identifiers_with_control_characters_or_oversized_values_are_row_errors():
     bad = {
         "records": [
-            {"build": {"id": "build-1\\nforged"}, "host": {"name": "edge-1"}},
+            {"build": {"id": "build-1\nforged"}, "host": {"name": "edge-1"}},
             {"build": {"id": "b" * 257}, "host": {"name": "edge-2"}},
         ]
     }
