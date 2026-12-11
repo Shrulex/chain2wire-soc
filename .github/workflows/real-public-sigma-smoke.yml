@@ -1,0 +1,50 @@
+name: Real public Sigma rule compatibility smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/ingestion/sigma.py"
+      - "eval/verify_public_sigma_rule.py"
+      - ".github/workflows/real-public-sigma-smoke.yml"
+  pull_request:
+    paths:
+      - "services/ingestion/sigma.py"
+      - "eval/verify_public_sigma_rule.py"
+      - ".github/workflows/real-public-sigma-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sigma-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Install Sigma evaluator dependencies
+        run: python -m pip install -e ".[service]"
+      - name: Download pinned SigmaHQ reference rule
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/reference-inputs
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 15 --max-time 90 \
+            --output "$RUNNER_TEMP/sigma-reference.yml" \
+            "https://raw.githubusercontent.com/SigmaHQ/sigma/97a340da810a1dc0a0f937caf462c912a9923528/rules/windows/builtin/security/win_security_susp_failed_logon_reasons.yml"
+      - name: Validate pinned public Sigma rule with production compiler
+        run: |
+          python -m eval.verify_public_sigma_rule "$RUNNER_TEMP/sigma-reference.yml" \
+            --report artifacts/reference-inputs/sigma-rule-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-public-sigma-compatibility-report
+          path: artifacts/reference-inputs/
+          if-no-files-found: error
+          retention-days: 30
