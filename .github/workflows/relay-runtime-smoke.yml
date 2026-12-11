@@ -19,7 +19,12 @@ on:
       - services/soc/main.py
       - services/ingestion/main.py
       - services/ingestion/normalization.py
+      - services/ingestion/storage.py
+      - services/soc/store.py
+      - shared/sqlite_security.py
       - shared/schemas.py
+      - pyproject.toml
+      - tests/test_sqlcipher_storage.py
 
 permissions:
   contents: read
