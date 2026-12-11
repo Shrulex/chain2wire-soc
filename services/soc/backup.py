@@ -171,7 +171,7 @@ def backup_database(
             decision_count=report.decision_count,
             integrity="ok",
         )
-    except (DatabaseSecurityError, OSError, Exception) as exc:
+    except Exception as exc:
         if isinstance(exc, DatabaseBackupError):
             raise
         raise DatabaseBackupError(
@@ -233,7 +233,7 @@ def encrypt_database(
         target_connection = None
 
         with temporary_path.open("rb") as handle:
-            if handle.read(16) == b"SQLite format 3\\x00":
+            if handle.read(16) == b"SQLite format 3\x00":
                 raise DatabaseBackupError("encrypted output retained a plaintext SQLite header")
         try:
             os.chmod(temporary_path, stat.S_IRUSR | stat.S_IWUSR)
