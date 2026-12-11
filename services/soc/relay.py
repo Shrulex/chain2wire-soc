@@ -271,7 +271,8 @@ def run_relay(
                     # failures, or commit errors. Seek explicitly so the same
                     # record is retried rather than continuing past the gap.
                     logger.warning(
-                        "relay message not acknowledged; retrying",
+                        "relay message not acknowledged; retrying (%s)",
+                        type(exc).__name__,
                         extra={
                             "source_topic": message.topic,
                             "source_partition": message.partition,
