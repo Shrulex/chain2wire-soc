@@ -6,6 +6,8 @@ on:
     paths:
       - "eval/openssf_malicious_dataset.py"
       - "eval/match_sbom_openssf.py"
+      - "eval/verify_openssf_dataset.py"
+      - "eval/verify_openssf_dataset.py"
       - "tests/test_openssf_malicious_dataset.py"
       - "tests/test_match_sbom_openssf.py"
       - ".github/workflows/openssf-malicious-dataset.yml"
@@ -54,6 +56,11 @@ jobs:
             --license .external/ossf-malicious-packages/LICENSE \
             --commit b7738a9544e02a354cbd39309daf27e27903f38c \
             --output-dir build/openssf-malicious-packages
+      - name: Verify known real upstream package reports and withdrawn exclusion
+        run: |
+          python -m eval.verify_openssf_dataset \
+            --manifest build/openssf-malicious-packages/manifest.json \
+            --dataset-jsonl build/openssf-malicious-packages/packages.jsonl
       - name: Run exact-version SBOM dataset matching tests
         run: |
           python -m pytest -q \
