@@ -38,7 +38,7 @@ jobs:
           --output artifacts/drift/m7_e3_synthetic_drift.json
       - name: Upload synthetic M7-E3 drift artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: m7-e3-synthetic-flow-drift
           path: artifacts/drift/
@@ -52,7 +52,7 @@ jobs:
         run: python -m eval.run_soc_demo --output-dir artifacts/demo/m8
       - name: Upload synthetic M8 SOC demo artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: m8-soc-e2e-demo
           path: artifacts/demo/m8/
@@ -63,7 +63,7 @@ jobs:
         run: python -m eval.run_ablations --output-dir artifacts/ablations/m6 --seed 42
       - name: Upload synthetic M6 ablation artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: m6-synthetic-ablation-results
           path: artifacts/ablations/m6/
@@ -117,7 +117,7 @@ jobs:
             --output artifacts/deployment/local-read-only-smoke.json
       - name: Upload full-stack smoke evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: full-stack-read-only-smoke
           path: artifacts/deployment/

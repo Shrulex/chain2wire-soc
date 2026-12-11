@@ -42,7 +42,7 @@ jobs:
         run: |
           python -m eval.verify_public_sigma_rule "$RUNNER_TEMP/sigma-reference.yml" \
             --report artifacts/reference-inputs/sigma-rule-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: real-public-sigma-compatibility-report
           path: artifacts/reference-inputs/

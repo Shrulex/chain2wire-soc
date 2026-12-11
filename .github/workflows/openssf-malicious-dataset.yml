@@ -92,7 +92,7 @@ jobs:
             --manifest build/openssf-malicious-packages/manifest.json \
             --source-hashes build/openssf-malicious-packages/source-hashes.json
       - name: Upload admitted package-version corpus and provenance manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: openssf-malicious-packages-admitted
           path: |

@@ -45,7 +45,7 @@ jobs:
         run: |
           python -m eval.verify_public_pcap "$RUNNER_TEMP/zeek-dns-tm1t.pcap" \
             --report artifacts/reference-inputs/zeek-dns-tm1t-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: real-public-input-parser-report
           path: artifacts/reference-inputs/

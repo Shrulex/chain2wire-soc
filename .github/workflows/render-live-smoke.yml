@@ -43,7 +43,7 @@ jobs:
 
       - name: Upload hosted verification report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: render-live-read-only-verification
           path: artifacts/deployment/
