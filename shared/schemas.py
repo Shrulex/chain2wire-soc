@@ -221,7 +221,7 @@ class SecurityTelemetryEvent(EventEnvelope):
     source: LayerSource = LayerSource.TELEMETRY
     source_name: str = Field(min_length=1, max_length=256)
     source_format: Literal[
-        "json", "jsonl", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
+        "json", "jsonl", "ocsf-json", "csv", "tsv", "zeek-jsonl", "zeek-tsv",
         "cef", "syslog-rfc5424"
     ]
     canonical_record_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
