@@ -90,14 +90,17 @@ export default function IngestPage() {
       return;
     }
 
-    const form = new FormData();
-    form.set("file", file);
-    form.set("format", format);
-    form.set("sourceName", sourceName.trim() || file.name);
-    form.set("fieldMapping", JSON.stringify(parsedMapping));
     setBusy(true);
     try {
-      const response = await fetch("/api/ingest", { method: "POST", body: form });
+      const headers = new Headers({
+        "content-type": "application/octet-stream",
+        "x-source-format": format,
+        "x-source-name": sourceName.trim() || file.name
+      });
+      if (Object.keys(parsedMapping as Record<string, unknown>).length) {
+        headers.set("x-field-mapping", JSON.stringify(parsedMapping));
+      }
+      const response = await fetch("/api/ingest", { method: "POST", headers, body: file });
       const payload = await response.json();
       const hasRowResults = Array.isArray(payload.record_errors) && typeof payload.records_seen === "number";
       if (!response.ok && response.status !== 207 && !(response.status === 422 && hasRowResults)) {
