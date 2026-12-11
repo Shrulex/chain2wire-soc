@@ -383,3 +383,5 @@ def test_commit_source_offset_does_not_advance_other_partitions():
     committed_offset = consumer.committed[topic_partition]
     assert isinstance(committed_offset, OffsetAndMetadata)
     assert committed_offset.offset == 8
+    if hasattr(committed_offset, "leader_epoch"):
+        assert committed_offset.leader_epoch is None
