@@ -44,8 +44,7 @@ services:
     image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
     profiles: ["full-lab"]
     network_mode: "service:redpanda"
-    entrypoint: ["/bin/sh", "-ec"]
-    command: ["/scripts/configure_local_kafka_acls.sh"]
+    entrypoint: ["/bin/sh", "/scripts/configure_local_kafka_acls.sh"]
     volumes:
       - ./scripts/configure_local_kafka_acls.sh:/scripts/configure_local_kafka_acls.sh:ro
       - ./.local-secrets/kafka/ca.crt:/etc/redpanda/certs/ca.crt:ro
