@@ -151,6 +151,11 @@ export default function SbomAssessmentPage() {
                       {item.vulnerabilities.map((vulnerability) => (
                         <div key={vulnerability.id} className="analysis-notice">
                           <strong>{vulnerability.id}{vulnerability.aliases.length ? " · " + vulnerability.aliases.join(", ") : ""}</strong>
+                          {vulnerability.id.toUpperCase().startsWith("MAL-") && (
+                            <span className="field-help">
+                              OSV malicious-package report. Verify the exact resolved package registry, lockfile integrity and build provenance; a same-name private/internal package is not confirmed by this match.
+                            </span>
+                          )}
                           <span>{vulnerability.summary || "No short summary provided by OSV."}</span>
                           {vulnerability.cisa_kev ? (
                             <span><strong>CISA KEV:</strong> {vulnerability.cisa_kev.cve_id} · {vulnerability.cisa_kev.vendor_project} / {vulnerability.cisa_kev.product}. Required action: {vulnerability.cisa_kev.required_action}</span>
