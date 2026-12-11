@@ -13,6 +13,7 @@ from datetime import date, datetime
 from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlparse
 
 
 CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
@@ -205,8 +206,11 @@ def fetch_kev_catalog(*, timeout: float = 15.0) -> dict[str, Any]:
         try:
             with urlopen(request, timeout=timeout) as response:
                 final_url = response.geturl()
-                if not final_url.startswith("https://"):
-                    raise KevFeedError("KEV source redirected away from HTTPS")
+                parsed_url = urlparse(final_url)
+                if parsed_url.scheme != "https" or parsed_url.hostname not in {
+                    "www.cisa.gov", "cisa.gov", "raw.githubusercontent.com"
+                }:
+                    raise KevFeedError("KEV source redirected to an untrusted scheme or host")
                 raw = response.read(MAX_KEV_BYTES + 1)
             return parse_kev_catalog(raw, source_url=final_url)
         except KevFeedError as exc:
