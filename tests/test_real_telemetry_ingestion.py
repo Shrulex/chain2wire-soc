@@ -40,7 +40,7 @@ def test_real_zeek_trace_record_normalizes_without_inventing_app_protocol():
     assert event.src_port == 46378
     assert event.protocol == "tcp"
     assert event.timestamp_quality == "source"
-    assert event.raw_event_sha256
+    assert event.canonical_record_sha256
 
 
 def test_auto_detects_zeek_tsv_and_handles_unset_field():
@@ -145,3 +145,35 @@ def test_remote_import_requires_token_and_bad_rows_return_partial_status(tmp_pat
         assert partial.status_code == 207
         assert partial.json()["accepted"] == 1
         assert len(partial.json()["record_errors"]) == 1
+
+
+
+def test_identical_rows_have_stable_distinct_ids_and_batch_replay_identity():
+    line = json.dumps(REAL_ZEEK_CONN)
+    batch = line + "\n" + line
+    first = normalize_batch(batch, file_format="jsonl", source_name="sensor-a")
+    replay = normalize_batch(batch, file_format="jsonl", source_name="sensor-a")
+    assert len(first.events) == 2
+    assert first.events[0].event_id != first.events[1].event_id
+    assert [event.event_id for event in first.events] == [event.event_id for event in replay.events]
+    assert first.events[0].canonical_record_sha256 == first.events[1].canonical_record_sha256
+    assert first.events[0].scenario_id == replay.events[0].scenario_id
+
+
+def test_auto_detects_semicolon_csv_and_zeek_tsv_keeps_good_rows_after_bad_row():
+    csv_text = "host;event_type;src;dst\nfw-1;auth_failure;192.0.2.1;198.51.100.2\n"
+    csv_result = normalize_batch(csv_text, source_name="semicolon-firewall.csv")
+    assert csv_result.detected_format == "csv"
+    assert len(csv_result.events) == 1
+    assert csv_result.events[0].category == "auth_failure"
+
+    zeek_text = (
+        "#separator \\x09\n"
+        "#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\n"
+        "1591367999.430166\tC5bLoe2Mvxqhawzqqd\t192.168.4.76\t46378\t31.3.245.133\t80\ttcp\n"
+        "malformed\ttoo-few\n"
+        "1591367999.430166\tC5bLoe2Mvxqhawzqqd2\t192.168.4.77\t46379\t31.3.245.134\t81\ttcp\n"
+    )
+    parsed = normalize_batch(zeek_text, source_name="mixed-zeek.tsv")
+    assert len(parsed.events) == 2
+    assert len(parsed.errors) == 1
