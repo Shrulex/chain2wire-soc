@@ -23,7 +23,6 @@ service = [
   "scapy>=2.5,<3",
   "defusedxml>=0.7.1,<1",
   "prometheus-client>=0.20,<1",
-  "PyYAML>=6,<7",
 ]
 lab = [
   "scapy>=2.5,<3",
