@@ -5,11 +5,34 @@ prove where a package was resolved from. Matches are analyst-review candidates.
 """
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
 from services.soc.sbom import parse_sbom
 from eval.openssf_malicious_dataset import DATASET_ID, SOURCE_COMMIT
+
+def load_verified_records(dataset_path: Path, manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """Load only the exact JSONL artifact whose digest is recorded in the manifest."""
+    expected = manifest.get("curated_records_sha256")
+    if not isinstance(expected, str) or len(expected) != 64:
+        raise ValueError("dataset manifest is missing a valid curated-records SHA-256")
+    raw = dataset_path.read_bytes()
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != expected:
+        raise ValueError("dataset JSONL digest does not match the pinned manifest")
+    try:
+        rows = [
+            json.loads(line)
+            for line in raw.decode("utf-8", errors="strict").splitlines()
+            if line.strip()
+        ]
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("dataset JSONL is not valid UTF-8 JSON Lines") from exc
+    if any(not isinstance(row, dict) for row in rows):
+        raise ValueError("dataset JSONL contains a non-object record")
+    return rows
+
 
 def match_packages(parsed_sbom: dict[str, Any], dataset_records: list[dict[str, Any]], *, operator_confirms_public_registry: bool) -> dict[str, Any]:
     index: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
@@ -78,7 +101,10 @@ def main() -> int:
     if manifest.get("dataset_id") != DATASET_ID or manifest.get("source_commit") != SOURCE_COMMIT:
         raise SystemExit("dataset manifest does not match the pinned OpenSSF source")
     parsed = parse_sbom(Path(args.sbom).read_bytes(), source_format=args.format)
-    records = [json.loads(line) for line in Path(args.dataset_jsonl).read_text(encoding="utf-8").splitlines() if line.strip()]
+    try:
+        records = load_verified_records(Path(args.dataset_jsonl), manifest)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     result = match_packages(parsed, records, operator_confirms_public_registry=args.operator_confirms_public_registry)
     Path(args.output).write_text(json.dumps(result, sort_keys=True, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
