@@ -18,7 +18,9 @@ The resulting record retains report ID, package ecosystem/name, exact affected v
 
 ## Label semantics
 
-The label is reported_malicious_by_openssf. It means the package/version appears in the active upstream Malicious Packages database; it is not independently re-adjudicated ground truth by Chain2Wire-SOC. The upstream README permits some borderline spam/typosquatting entries. The corpus is positive-only and has no validated benign negatives. It cannot by itself estimate classifier precision, recall, F1, false-positive rate or ROC-AUC.
+The label is reported_malicious_by_openssf. It means the package/version appears in the active upstream Malicious Packages database; it is not independently re-adjudicated ground truth by Chain2Wire-SOC. The upstream README explicitly says false positives may be present, permits some borderline spam/typosquatting reports, and documents withdrawal of fully false-positive reports or version-level correction of partially false-positive reports. A public issue documents a report whose broad OSV SEMVER range included later clean releases even though the explicit `versions` list ended earlier. Therefore this importer admits only explicit `affected[].versions` and ignores `affected[].ranges`; it never expands a version list using a range. This reduces one known over-inclusion mode, but does not independently prove every upstream label. Exact-version matches remain analyst-review candidates, not ground truth.
+
+The corpus is positive-only and has no validated benign negatives. It cannot by itself estimate classifier precision, recall, F1, false-positive rate or ROC-AUC.
 
 ## SBOM matching and private registry safety
 
