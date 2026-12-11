@@ -54,8 +54,6 @@ services:
     depends_on:
       redpanda:
         condition: service_healthy
-      kafka-acl-init:
-        condition: service_completed_successfully
     restart: "no"
 
   neo4j:
@@ -117,6 +115,8 @@ services:
     depends_on:
       redpanda:
         condition: service_healthy
+      kafka-acl-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
