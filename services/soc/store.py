@@ -329,6 +329,28 @@ class SQLiteSocStore:
         ]
         return records, int(total_row["total"])
 
+    def records_for_graph(
+        self, limit: int = 1000
+    ) -> tuple[list[SocRecord], bool]:
+        """Return a bounded newest-first evidence snapshot for graph inspection."""
+        if not 1 <= limit <= 2000:
+            raise ValueError("graph record limit must be between 1 and 2000")
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT record_type, payload_json FROM records
+                ORDER BY rowid DESC LIMIT ?
+                """,
+                (limit + 1,),
+            ).fetchall()
+        truncated = len(rows) > limit
+        selected = rows[:limit]
+        records = [
+            parse_soc_record(row["record_type"], json.loads(row["payload_json"]))
+            for row in selected
+        ]
+        return records, truncated
+
     def records_by_ids(self, record_ids: Iterable[str]) -> list[SocRecord]:
         ids = sorted(set(record_ids))
         if not ids:
