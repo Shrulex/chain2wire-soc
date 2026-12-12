@@ -146,6 +146,55 @@ class CodeSliceAlert(EventEnvelope):
     graph_artifact_ref: str | None = None
 
 
+class CodeStaticCandidate(EventEnvelope):
+    """Unverified parser/rule candidate; never a detector or vulnerability verdict."""
+
+    event_id: str = Field(pattern=r"^static-candidate:[0-9a-f]{64}$")
+    event_type: Literal["code_static_candidate"] = "code_static_candidate"
+    source: LayerSource
+    repository: str = Field(min_length=3, max_length=256)
+    file_path: str = Field(min_length=1, max_length=1024)
+    language: str = Field(min_length=1, max_length=32)
+    rule_id: str = Field(min_length=1, max_length=64)
+    sink_symbol: str = Field(min_length=1, max_length=128)
+    category: Literal[
+        "process_execution",
+        "dynamic_code",
+        "external_call",
+        "destructive_operation",
+    ]
+    code_graph_id: str = Field(min_length=1, max_length=64)
+    code_node_id: str = Field(min_length=1, max_length=128)
+    line_start: int = Field(ge=1)
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    candidate_evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    extractor_version: str = Field(min_length=1, max_length=64)
+    candidate_status: Literal["static_candidate_not_a_verdict"] = (
+        "static_candidate_not_a_verdict"
+    )
+    model_scored: Literal[False] = False
+    verified: Literal[False] = False
+
+    @model_validator(mode="after")
+    def enforce_candidate_only_contract(self) -> "CodeStaticCandidate":
+        if self.alert_id is not None:
+            raise ValueError("static code candidates must not carry alert_id")
+        if self.source not in {
+            LayerSource.NPM_PKG.value,
+            LayerSource.PYPI_PKG.value,
+            LayerSource.SOLIDITY.value,
+        }:
+            raise ValueError("static code candidate source must be a code layer")
+        required_refs = {
+            f"codegraph:{self.code_graph_id}",
+            f"rule:{self.rule_id}",
+            f"candidate-evidence-sha256:{self.candidate_evidence_sha256}",
+        }
+        if not required_refs.issubset(set(self.evidence_refs)):
+            raise ValueError("static code candidate is missing exact graph/rule/hash references")
+        return self
+
+
 class EncryptedFlowAlert(EventEnvelope):
     source: LayerSource = LayerSource.WIRE_FLOW
     src_ip: str | None = None
