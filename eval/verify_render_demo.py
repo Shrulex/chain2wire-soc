@@ -28,11 +28,14 @@ def _base_url(value: str, name: str) -> str:
 
 
 def _request(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None,
+             headers: dict[str, str] | None = None,
              timeout: float = 120.0) -> tuple[int, Any, str | None]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request_headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    request_headers.update(headers or {})
     request = urllib.request.Request(
         url, data=body, method=method,
-        headers={"Accept": "application/json", "Content-Type": "application/json"},
+        headers=request_headers,
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -72,8 +75,11 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
 
     def check(name: str, url: str, *, method: str = "GET",
               payload: dict[str, Any] | None = None, expected: int = 200,
+              headers: dict[str, str] | None = None,
               require_request_id: bool = False) -> Any:
-        status, body, request_id = _request(url, method=method, payload=payload, timeout=timeout)
+        status, body, request_id = _request(
+            url, method=method, payload=payload, headers=headers, timeout=timeout
+        )
         _expect_status(name, status, expected, body)
         check_record: dict[str, Any] = {"name": name, "method": method, "status": status}
         if require_request_id:
@@ -139,6 +145,36 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
             name, url, method="POST", payload=payload, expected=405,
             require_request_id=backend_proxy,
         )
+
+    # The dashboard's credentialed POST proxies must reject browser
+    # cross-origin/opaque requests before parsing bodies or calling upstream.
+    # These deliberately negative probes never send a valid mutation.
+    for name, path, payload in (
+        ("dashboard_ingest_csrf_blocked", "/api/ingest", {}),
+        ("dashboard_sbom_csrf_blocked", "/api/sbom/analyze", {}),
+        ("dashboard_sigma_import_csrf_blocked", "/api/rules", {}),
+        ("dashboard_sigma_toggle_csrf_blocked",
+         "/api/rules/00000000-0000-4000-8000-000000000000/enabled",
+         {"enabled": True}),
+    ):
+        check(
+            name, f"{dashboard}{path}", method="POST", payload=payload,
+            expected=403,
+        )
+
+    # Also reject a mismatched origin even when the caller supplies browser-like
+    # Fetch Metadata, so a sibling/attacker origin cannot pass the guard.
+    check(
+        "dashboard_mismatched_origin_blocked",
+        f"{dashboard}/api/rules",
+        method="POST",
+        payload={},
+        headers={
+            "Origin": "https://attacker.invalid",
+            "Sec-Fetch-Site": "cross-site",
+        },
+        expected=403,
+    )
 
     report["check_count"] = len(report["checks"])
     report["passed"] = True
