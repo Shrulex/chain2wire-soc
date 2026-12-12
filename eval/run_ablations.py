@@ -17,7 +17,7 @@ from services.soc.correlator import ProvenanceCorrelator
 from services.soc.triage import run_dialectical_triage
 from services.wire_ml.tta import GatedFeatureAdapter
 
-RUNNER_VERSION = "m6-synthetic-ablation-runner-0.1.0"
+RUNNER_VERSION = "m6-synthetic-ablation-runner-0.2.0"
 DEFAULT_FIXTURE = Path(__file__).parent / "fixtures" / "m6_soc_scenarios.json"
 DISPOSITIONS = ("ESCALATE_BLOCK", "DISMISS_FP", "NEEDS_HUMAN")
 
@@ -56,10 +56,10 @@ def _build_records(row: dict[str, Any]):
     records = [code, flow]
     verdict_name = row.get("verifier")
     if verdict_name:
-        linked = row.get("verifier_link", "none") == "flow"
+        linked = row.get("verifier_link", "none") == "cross_layer"
         records.append(SandboxVerdict(
             verdict_id=f"sandbox-verdict-{scenario_id}-1",
-            event_id=flow.event_id if linked else f"orphan-event-{scenario_id}",
+            event_id=code.event_id if linked else f"orphan-event-{scenario_id}",
             alert_id=flow.alert_id if linked else f"orphan-alert-{scenario_id}",
             scenario_id=scenario_id,
             sandbox_type="synthetic-ablation-fixture",
@@ -72,7 +72,7 @@ def _build_records(row: dict[str, Any]):
         if row.get("contradictory_verifier"):
             records.append(SandboxVerdict(
                 verdict_id=f"sandbox-verdict-{scenario_id}-2",
-                event_id=flow.event_id,
+                event_id=code.event_id,
                 alert_id=flow.alert_id,
                 scenario_id=scenario_id,
                 sandbox_type="synthetic-ablation-fixture",

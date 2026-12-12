@@ -1,5 +1,5 @@
 {
-  "fixture_version": "m6-soc-synthetic-v1",
+  "fixture_version": "m6-soc-synthetic-v2",
   "purpose": "Deterministic unit fixture for provenance and triage ablations; not a public benchmark or real-world detection dataset.",
   "scenarios": [
     {
@@ -10,7 +10,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": true,
       "verifier": "PASS_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "ESCALATE_BLOCK"
     },
     {
@@ -21,7 +21,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": true,
       "verifier": "PASS_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "ESCALATE_BLOCK"
     },
     {
@@ -32,7 +32,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": true,
       "verifier": "PASS_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "ESCALATE_BLOCK"
     },
     {
@@ -43,7 +43,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": true,
       "verifier": "PASS_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "ESCALATE_BLOCK"
     },
     {
@@ -54,7 +54,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": false,
       "verifier": "NO_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "DISMISS_FP"
     },
     {
@@ -65,7 +65,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": false,
       "verifier": "NO_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "DISMISS_FP"
     },
     {
@@ -76,7 +76,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": false,
       "verifier": "NO_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "DISMISS_FP"
     },
     {
@@ -87,7 +87,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": false,
       "verifier": "NO_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "DISMISS_FP"
     },
     {
@@ -164,7 +164,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": null,
       "verifier": "NO_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "ground_truth_disposition": "NEEDS_HUMAN"
     },
     {
@@ -175,7 +175,7 @@
       "ground_truth_cross_layer_link": true,
       "is_attack": null,
       "verifier": "PASS_EXPLOIT",
-      "verifier_link": "flow",
+      "verifier_link": "cross_layer",
       "contradictory_verifier": true,
       "ground_truth_disposition": "NEEDS_HUMAN"
     }

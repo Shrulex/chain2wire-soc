@@ -11,7 +11,7 @@ from services.soc.models import parse_soc_record
 from services.soc.triage import run_dialectical_triage
 
 
-DEMO_VERSION = "m8-soc-orchestrator-v2"
+DEMO_VERSION = "m8-soc-orchestrator-v3"
 FIXED_TIMESTAMP = "2026-12-09T00:00:00Z"
 COMMIT_SHA = "a" * 40
 DOCUMENTATION_IP = "198.51.100.44"
@@ -104,7 +104,7 @@ def _sandbox_verdict(
     return {
         "verdict_id": f"{scenario_id}-sandbox-{verdict.lower()}-{verdict_suffix or '1'}",
         "event_id": (
-            f"{scenario_id}-flow-event" if linked else f"{scenario_id}-unrelated-event"
+            f"{scenario_id}-code-event" if linked else f"{scenario_id}-unrelated-event"
         ),
         "alert_id": (
             f"{scenario_id}-flow-alert" if linked else f"{scenario_id}-unrelated-alert"
@@ -156,7 +156,7 @@ def _scenarios() -> list[dict[str, Any]]:
     sid = "m8-linked-positive-verification"
     scenarios.append({
         "scenario_id": sid,
-        "description": "Code and flow share explicit provenance; a positive verifier is linked to the flow alert.",
+        "description": "Code and flow share explicit provenance; the positive verifier binds the code event and flow alert.",
         "expected": "ESCALATE_BLOCK",
         "records": [
             record("code_alert", _code_alert(sid)),
@@ -168,7 +168,7 @@ def _scenarios() -> list[dict[str, Any]]:
     sid = "m8-low-score-linked-no-exploit"
     scenarios.append({
         "scenario_id": sid,
-        "description": "Low detector scores plus an explicitly linked NO_EXPLOIT result.",
+        "description": "Low detector scores plus a NO_EXPLOIT verifier bound to both code and flow alerts.",
         "expected": "DISMISS_FP",
         "records": [
             record("code_alert", _code_alert(sid, 0.20)),
