@@ -99,7 +99,7 @@ class ProvenanceCorrelator:
         sigma_matches = [r for r in scenario_records if isinstance(r, SigmaRuleMatchEvent)]
         linked_alerts = [*code_alerts, *flow_alerts, *sigma_matches]
         if not linked_alerts:
-            raise ValueError("at least one code, encrypted-flow or Sigma rule-match alert is required")
+            raise ValueError("at least one code or encrypted-flow alert (or Sigma rule-match alert) is required")
 
         edges: list[CorrelationEdge] = []
         for left, right in combinations(scenario_records, 2):
