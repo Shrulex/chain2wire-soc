@@ -28,11 +28,19 @@ The incident detail page displays:
 
 M6 extends the SOC API's incident detail/list projections with typed, bounded evidence summaries and the saved decision. It does not return arbitrary raw database payloads. Code snippets are truncated to a maximum of 4,000 characters for this view.
 
-## 3. Local-only security boundary
+## 3. Security boundary — M6 baseline and later hardening
 
-The dashboard is an unauthenticated research interface. The SOC API and dashboard must remain on loopback for this prototype. Do not expose them to the public internet or deploy behind a public URL without adding authentication, authorization, CSRF protection for state-changing operations, request-size limits, rate limits, and an appropriate secret-management plan.
+The statements in the original M6 implementation about an unauthenticated, loopback-only dashboard describe the first M6 prototype and are superseded by the later API-security work documented in `docs/security/API_ACCESS_AND_RATE_LIMITS.md`.
 
-The Next.js route handlers proxy server-to-server calls; the browser does not receive the SOC API base URL or database path. This is not a substitute for authentication.
+Current boundaries:
+
+- SOC and ingestion mutation endpoints require their separately configured bearer credentials for non-loopback clients. SOC read access uses `SOC_API_READ_TOKEN` (falling back to the SOC token when unset); writes use `SOC_API_TOKEN`. Remote sandbox-verdict ingestion additionally requires `SOC_VERIFIER_TOKEN`; a missing verifier token fails closed for remote peers.
+- Both APIs apply bounded, process-local mutation rate limiting and request-body limits before parsing/persistence. Route-specific caps preserve the 10 MiB telemetry import, 2 MiB SBOM assessment, 16 KiB Sigma YAML import, and 1 MiB GitHub webhook contracts.
+- The public Render demo is configured read-only and empty; the ingestion service is not deployed by the Render Blueprint. This does not make a public writable dashboard configuration supported.
+- The dashboard uses server-side API proxies so backend credentials are not sent to the browser. Any future public writable dashboard must add an explicit CSRF/origin defence and a managed secret boundary before deployment.
+- Local Compose and quickstart examples bind service ports to loopback. Remote writable deployments still require HTTPS, controlled gateway/network exposure, secret rotation and operator-managed durable storage.
+
+These controls do not provide RBAC, tenant isolation, a distributed WAF, a DDoS defence, an immutable audit trail, a durable hosted evidence store or VM-grade arbitrary-code isolation. The policy-weight field shown by the dashboard is not a calibrated probability.
 
 ## 4. Run locally (when the workstation has adequate free disk)
 

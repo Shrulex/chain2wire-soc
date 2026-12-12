@@ -286,3 +286,6 @@ The token split is not a signed attestation or proof of trusted execution. It na
 - **Research:** PR #100 remains a separate draft branch. It screens five IEEE papers and candidate datasets, but no balanced independently label-audited dataset is admitted and no public-data model or benchmark metric is claimed.
 - **Dependency review:** the consolidated Next.js/React patch update is merged. Major-version proposals for TypeScript, transformers, tree-sitter-language-pack, kafka-python and Node type definitions remain unmerged pending compatibility checks.
 - **Operational limits:** Render SQLite remains ephemeral; the public demo remains empty and read-only; request logs are not a tamper-proof audit trail; M4 is fixed-fixture verification, not arbitrary hostile-code isolation; automatic orchestration of all detector/model/verifier components remains incomplete.
+
+
+The SOC and ingestion APIs now enforce outer request-body limits before parsing/storage. The default mutation-body limit is 1 MiB, with explicit route overrides for telemetry imports (10 MiB), SBOM assessment (2 MiB), Sigma YAML imports (16 KiB), and GitHub webhooks (1 MiB). Both declared Content-Length and chunked bodies are counted; see [API access and rate limits](docs/security/API_ACCESS_AND_RATE_LIMITS.md#request-body-size-limits).

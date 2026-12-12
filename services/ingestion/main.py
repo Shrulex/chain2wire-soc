@@ -17,6 +17,7 @@ from fastapi import Body, FastAPI, Header, HTTPException, Request, Response, sta
 
 from services.ingestion.publisher import EventPublisher, KafkaJsonPublisher
 from shared.http_security import WriteRateLimitMiddleware
+from shared.request_body_limits import RequestBodyLimitMiddleware
 from shared.request_logging import SafeRequestLoggingMiddleware
 from services.observability import install_http_metrics
 from services.ingestion.storage import EventConflictError, EventStore
@@ -28,6 +29,8 @@ from services.ingestion.normalization import (
 
 
 SUPPORTED_GITHUB_PR_ACTIONS = {"opened", "synchronize", "reopened", "closed"}
+MAX_SIGMA_RULE_BYTES = 16 * 1024
+MAX_GITHUB_WEBHOOK_BYTES = 1024 * 1024
 
 
 def _dispatch_pending(store: EventStore, publisher: EventPublisher | None) -> int:
@@ -116,6 +119,17 @@ def create_app(
         title="Chain2Wire-SOC Ingestion API",
         version="0.1.0",
         description="Versioned PR, build-scenario, and Zeek connection event ingestion.",
+    )
+    # Route-specific caps preserve the larger telemetry import while bounding
+    # every other mutation before parsing; privacy logging stays outermost.
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_body_bytes=1024 * 1024,
+        path_limits={
+            "/api/v1/ingest": MAX_BATCH_BYTES,
+            "/api/v1/rules/import": MAX_SIGMA_RULE_BYTES,
+            "/webhooks/github": MAX_GITHUB_WEBHOOK_BYTES,
+        },
     )
     app.add_middleware(WriteRateLimitMiddleware)
     app.add_middleware(SafeRequestLoggingMiddleware)
@@ -294,7 +308,7 @@ def create_app(
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
-            if len(body) > 16 * 1024:
+            if len(body) > MAX_SIGMA_RULE_BYTES:
                 raise HTTPException(status_code=413, detail="Sigma rule exceeds the 16 KiB import limit")
         if not body:
             raise HTTPException(status_code=400, detail="Sigma rule upload is empty")
@@ -426,7 +440,7 @@ def create_app(
         body_size = 0
         async for chunk in request.stream():
             body_size += len(chunk)
-            if body_size > 1_048_576:
+            if body_size > MAX_GITHUB_WEBHOOK_BYTES:
                 raise HTTPException(
                     status_code=413, detail="GitHub webhook body exceeds 1 MiB"
                 )
