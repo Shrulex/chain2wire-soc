@@ -420,5 +420,5 @@ def test_sigma_match_is_included_in_bounded_provenance_graph():
     assert graph.status_code == 200
     assert any(
         item["record_type"] == "sigma_rule_match"
-        for item in graph.json()["records"]
+        for item in graph.json()["nodes"]
     )
