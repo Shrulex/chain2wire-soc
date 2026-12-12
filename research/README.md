@@ -1,6 +1,6 @@
 # Chain2Wire-SOC research workspace
 
-This branch contains research documentation only. It is reconciled against application `main` at `a969b573a9296d93db8ff079cdc7a87ca84d7b5b` (12 December 2026). It does not change application runtime, API, dashboard or deployment configuration.
+This branch contains research documentation only. It is reconciled against application `main` at `b4e503640252c48781e3378f689b3335e623c18d` (12 December 2026). It does not change application runtime, API, dashboard or deployment configuration.
 
 ## Current application baseline
 
