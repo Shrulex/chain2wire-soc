@@ -39,7 +39,7 @@ For a remote graph-to-SOC connection, use an HTTPS SOC origin with a trusted cer
 
 ## Multi-file npm package analysis
 
-The local graph API also exposes `POST /analyze/package` for an already-extracted package file set. The request is bounded to 50 files, 1 MiB per file and 4 MiB aggregate UTF-8 source. It accepts one `package.json` plus JavaScript/TypeScript source files, rejects absolute or parent-traversal paths and duplicate paths, and does not accept archives directly.
+The draft feature branch adds `POST /analyze/package` to the local graph API for an already-extracted package file set. The request is bounded to 50 files, 1 MiB per file and 4 MiB aggregate UTF-8 source. It accepts one `package.json` plus JavaScript/TypeScript source files, rejects absolute or parent-traversal paths and duplicate paths, and does not accept archives directly.
 
 The endpoint parses npm lifecycle metadata and source files with the existing Tree-sitter graph extractor. The `NPM-HOOK-001` candidate means only that a lifecycle hook is declared; it does not mean that the hook is malicious. Source sink rules remain capability indicators. No package script is run, no dependency is installed, and no JavaScript runtime is invoked.
 
