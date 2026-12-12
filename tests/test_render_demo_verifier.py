@@ -54,7 +54,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             )
         if url.endswith("/api/code-candidates?limit=3"):
             raise urllib.error.HTTPError(
-                url, 503, "Service Unavailable", {"X-Request-ID": "d" * 32},
+                url, 503, "Service Unavailable", {},
                 io.BytesIO(b'{"detail":"Private code-candidate inventory is disabled in this dashboard environment."}'),
             )
         if url.endswith("/"):
