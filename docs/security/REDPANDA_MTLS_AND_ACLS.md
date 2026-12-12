@@ -49,17 +49,17 @@ The shared client helper shared/kafka_security.py sets security_protocol=SSL, th
 The redpanda-config-init service is a network-isolated, one-shot root helper that only prepares the named configuration volume; it does not have broker credentials or network access. The one-shot kafka-acl-init service shares the Redpanda network namespace solely for initial cluster setup. It:
 1. Sets CN=chain2wire-admin as the Redpanda Kafka superuser.
 2. Enables Kafka authorization.
-3. Creates the five source topics and the quarantine topic.
+3. Creates the five raw source topics, the dedicated security.sigma.matches derived-evidence topic, and the quarantine topic.
 4. Applies the following scoped ACLs.
 
 | Principal | Topic permissions | Consumer-group permissions |
 |---|---|---|
-| CN=chain2wire-ingestion | WRITE, DESCRIBE on pr.events, build.events, zeek.flows, wire.drift, security.telemetry | None |
-| CN=chain2wire-relay | READ, DESCRIBE on the five source topics; WRITE, DESCRIBE on chain2wire.soc.quarantine | READ on chain2wire-soc-relay-v1 |
-| CN=chain2wire-runtime-test | READ, WRITE, DESCRIBE on the five source topics and quarantine | READ on chain2wire-relay-runtime-smoke; READ, DESCRIBE on chain2wire-soc-relay-v1 |
+| CN=chain2wire-ingestion | WRITE, DESCRIBE on pr.events, build.events, zeek.flows, wire.drift, security.telemetry, security.sigma.matches | None |
+| CN=chain2wire-relay | READ, DESCRIBE on the five raw source topics and security.sigma.matches; WRITE, DESCRIBE on chain2wire.soc.quarantine | READ on chain2wire-soc-relay-v1 |
+| CN=chain2wire-runtime-test | READ, WRITE, DESCRIBE on the five raw source topics, security.sigma.matches and quarantine | READ on chain2wire-relay-runtime-smoke; READ, DESCRIBE on chain2wire-soc-relay-v1 |
 | CN=chain2wire-admin | Superuser, used only for bootstrap | Superuser |
 
-The application services use distinct certificates. The relay cannot publish to the source topics through its assigned ACLs; the ingestion identity cannot read the source topics or publish quarantine records. The verifier identity is intentionally more permissive because the live test produces and consumes messages and inspects relay group offsets. It must never be used by either application service.
+The application services use distinct certificates. The relay cannot publish to the five raw source topics or the derived Sigma topic through its assigned ACLs; it can only read those topics and write quarantine records. The ingestion identity can publish raw events and internally derived Sigma-match records but cannot read the topics or publish quarantine records. The verifier identity is intentionally more permissive because the live test produces and consumes messages and inspects relay group offsets. It must never be used by either application service.
 
 ## Admin API trust boundary
 
@@ -69,7 +69,7 @@ This is a local-lab trust boundary, not a claim that the Admin API has independe
 
 ## Reproduce the live runtime test
 
-The GitHub Actions workflow generates a fresh PKI for every ephemeral run, starts Redpanda, the ACL initializer, ingestion API, SOC API and SOC relay, then exercises real broker delivery, duplicate replay, source-offset commits and poison-message quarantine. The host verifier uses only the chain2wire-runtime-test certificate.
+The GitHub Actions workflow generates a fresh PKI for every ephemeral run, starts Redpanda, the ACL initializer, ingestion API, SOC API and SOC relay, then exercises real broker delivery for all configured topics including security.sigma.matches, duplicate replay, source-offset commits, SOC API outage recovery and poison-message quarantine. The Sigma fixture is a transport/policy smoke case only, not detection-performance evidence. The host verifier uses only the chain2wire-runtime-test certificate.
 
 Local command sequence (requires Docker Compose and the existing local SQLCipher keys):
 
