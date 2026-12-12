@@ -20,6 +20,11 @@ class SafeRequestLoggingMiddleware:
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
+        # Render services can have dashboard-level start-command overrides
+        # that do not follow render.yaml. Disable Uvicorn's raw request-line
+        # logger in-process as well as using --no-access-log in our launch
+        # configurations, so raw URLs/query strings never bypass redaction.
+        logging.getLogger("uvicorn.access").disabled = True
         self.logger = logging.getLogger("chain2wire.access")
         self.logger.setLevel(logging.INFO)
 
