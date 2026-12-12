@@ -4,7 +4,7 @@ This branch is a literature and methodology update based on the current applicat
 
 ## Current application baseline
 
-Research conclusions are reconciled against the current application code at main commit on 12 December 2026: 701ec4faf6b55dd50aa0cd3cd125cba0466320a5.
+Research conclusions are reconciled against application main commit e5a0c72d522393d9f042eeafb353900450a98ae4 (12 December 2026); PR #114 remains separate and pending at this snapshot.
 
 The current application baseline includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy requiring every code/flow detector alert to be explicitly verifier-bound before automatic disposition (PR #103), versioned Sigma match events through the durable outbox and mTLS/ACL Redpanda relay (PR #98), CISA KEV and exact-version malicious-package context, Sigstore/in-toto source provenance, encrypted local SQLite backup/restore tools, and a read-only dashboard/API demo on Render Free.
 
@@ -13,11 +13,11 @@ Engineering evidence is not empirical detection evidence. PR #98 passed CPU/appl
 ## Research state
 
 - **Overall base paper:** CrossHound (IEEE TIFS 2026), DOI 10.1109/TIFS.2026.3734719.
-- **Package/code sub-base:** ProfMal (IEEE/ACM ASE 2025), DOI 10.1109/ASE63991.2025.00042.
-- **Additional IEEE papers:** DySec, HyperVision and Alert2Vec; additional provenance PIDS papers are listed in the shortlist.
+- **Package/code sub-bases:** ProfMal (IEEE/ACM ASE 2025), DOI 10.1109/ASE63991.2025.00042, for static/dynamic behaviour graphs; MalPacDetector (IEEE TIFS 2025), DOI 10.1109/TIFS.2025.3580336, for LLM-generated package features.
+- **Other primary IEEE comparators:** DySec, HyperVision and Alert2Vec; additional provenance PIDS and smart-contract papers are listed in the shortlist.
 - **Dataset status:** OpenSSF and Datadog package reports are positive-only analyst context. DIVE is a candidate but not admitted; its exact Zenodo version/files/checksums and label audit remain outstanding. SmartBugs is weakly supervised exploration. CESNET-QUIC22 remains rights-gated. OpTC, LANL Unified Host-and-Network, MalwareBench and Mendeley NPM V2 were screened but not admitted. No balanced, independently label-audited public corpus has been admitted for model-performance evaluation.
 - **Model training:** no public dataset model has been trained and no public benchmark metric is claimed. The 12 December candidate screen found OpTC, LANL, MalwareBench and Mendeley NPM V2 but did not admit any of them.
-- **PDF status:** citations and lawful access routes are recorded. DySec arXiv v1 (CC BY 4.0), the IEEE Access smart-contract survey (CC BY 4.0), and the IEEE Access smart-contract expert-rules paper (CC BY-NC-ND 4.0, unchanged non-commercial copy only) have identifiable licences. Other PDFs remain link-only unless permission is confirmed. No binary is marked as stored until original bytes, version, notice and SHA-256 have been verified.
+- **PDF status:** citations and access/rights routes are recorded. The MalPacDetector author manuscript is explicitly CC BY 4.0 but has not been fetched into this repository; DySec arXiv v1 is still awaiting exact-version licence/binary verification; the IEEE Access expert-rules paper is marked CC BY-NC-ND 4.0 and must remain unchanged. Other PDFs remain link-only unless permission is confirmed. No binary is marked as stored until original bytes, version, notice and SHA-256 have been verified.
 - **Research paper:** a paper should not claim full-system empirical detection gains until a joined multi-source, independently labelled evaluation is available. Subsystem studies must be labelled as such.
 
 ## Core research question
