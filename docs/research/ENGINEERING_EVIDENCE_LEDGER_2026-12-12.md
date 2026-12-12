@@ -173,3 +173,14 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 - Run [48944821034](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944821034) completed successfully on 12 December 2026 with 22/22 checks. The workflow used checkout@v7, setup-python@v7 and upload-artifact@v7.
 - The deployed API and dashboard remained on main bb12b3b. Four backend mutation probes returned 405; four dashboard POST proxies plus a mismatched-Origin probe returned 403. All empty/read-only checks and rendered page checks passed. No valid write was attempted.
 - Report SHA-256: 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb. Artifact 16604342207, 839 bytes, retained to 2027-01-11; ZIP SHA-256 223167c038d107160eeb8fd4f620c231d4a4197f7b0033fd190b8ebfc2498930.
+
+
+## PR #114 — static candidate evidence bridge (12 December 2026)
+
+- **Merged main:** `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac`.
+- **Pre-merge exact-head CI:** 525 passed, 11 skipped, 1 warning; Python and dashboard dependency audits passed; live Redpanda relay passed; public telemetry, CISA KEV and malicious-package compatibility checks passed; OpenSSF admission passed.
+- **OpenSSF run:** 243,043 upstream reports examined; 36,452 admitted; 77,857 exact package-version positive observations; 36,451 packages; 362 withdrawn reports excluded. Curated records SHA-256: `192ce6509f18611a34c5c8b9b7453ed91cc22f181be559a64e9847bbd2088916`. This is positive-only SOC/SBOM context, not ground truth for model evaluation.
+- **Bridge test:** `tests/test_graph_soc_http_integration.py` runs the actual graph publisher over loopback TCP into a Uvicorn SOC API and verifies persisted SQLite records, exact retry deduplication, distinct build identity, private readback and absence of raw source snippets.
+- **Security contract:** separate `SOC_CANDIDATE_WRITE_TOKEN` and `GRAPH_API_TOKEN`; graph analysis loopback-only by default; bounded batches and request bodies; source/evidence hashes only; private candidate reads; candidate records are `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, with no `alert_id`.
+- **Post-merge status:** on main commit `3bf432f`, CPU/application CI, dependency audits, live relay, public telemetry, CISA KEV, malicious-package feed and Sigstore provenance preparation passed; post-merge OpenSSF admission was still running when this ledger entry was written. Render deploy records were still on the previous `e5a0c72` commit at this check; do not imply the new route is hosted.
+- **Limitations:** graph service remains local only, source snippets are not persisted, the Render demo remains read-only and ephemeral, no public graph service or candidate ingestion is enabled, and no detection/model-performance claim follows from this work.
