@@ -3,7 +3,7 @@ import { isSameOriginMutation } from "../lib/request-origin.ts";
 
 const target = "https://soc.example.test/api/ingest";
 
-function req(headers: Record<string, string>) {
+function req(headers) {
   return new Request(target, { method: "POST", headers });
 }
 
