@@ -7,6 +7,7 @@ from shared.schemas import (
     EncryptedFlowAlert,
     FlowDriftObservation,
     SandboxVerdict,
+    SigmaRuleMatchEvent,
     VerificationVerdict,
 )
 
@@ -254,3 +255,29 @@ def test_sarif_exports_drift_as_note_with_explicit_context_only_flags():
     assert drift_results[0]["properties"]["maliciousnessVerdict"] is False
     assert "not an attack or benign verdict" in drift_results[0]["message"]["text"]
 
+
+
+def test_sigma_only_signal_always_requires_human_review():
+    match = SigmaRuleMatchEvent(
+        event_id="sigma-only-event",
+        alert_id="sigma-only-event",
+        source_event_id="missing-source-event",
+        scenario_id="scenario",
+        rule_id="rule-1",
+        rule_version=1,
+        rule_title="Test Sigma signal",
+        rule_level="critical",
+        rule_status="stable",
+        rule_sha256="b" * 64,
+        rule_tags=["attack.execution"],
+        matched_selections=["selection"],
+        source_name="security.xml",
+        source_format="windows_event_xml",
+        source_category="authentication",
+    )
+    incident, decision = run([match])
+
+    assert incident.sigma_match_ids == ["sigma-only-event"]
+    assert decision.final_verdict == "NEEDS_HUMAN"
+    assert "rule-based telemetry signal" in decision.challenger_rebuttal
+    assert decision.final_verdict not in {"ESCALATE_BLOCK", "DISMISS_FP"}
