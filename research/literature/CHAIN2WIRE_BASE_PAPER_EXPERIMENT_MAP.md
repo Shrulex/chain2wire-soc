@@ -1,6 +1,6 @@
 # Base-paper mapping and comparative experiment plan
 
-**Code baseline:** `main` at `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac` (includes PR #114's context-only static candidate bridge, dedicated SOC candidate-write/read credentials, local graph API authentication boundary, bounded request bodies, privacy-safe logging, and a real loopback graph-to-SOC HTTP regression test). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.  
+**Code baseline:** `main` at `c9c5020e9806806ca6068c29b1f41a865d34b03b` (includes PR #114's context-only static candidate bridge, dedicated SOC candidate-write/read credentials, local graph API authentication boundary, bounded request bodies, privacy-safe logging, and a real loopback graph-to-SOC HTTP regression test). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.  
 **Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
 
 
@@ -80,3 +80,10 @@ The defensible current contribution is an evidence-governed architecture and a f
 ## Additional privilege boundary
 
 PR #103 enforces explicit verifier-reference coverage for all code/flow detector alerts before an automatic SOC disposition. PR #106 requires a dedicated credential to submit verifier records. These measures address missing identity references and privilege separation, respectively; neither is a cryptographic attestation or independent behavioral confirmation. Report them separately.
+
+
+## PR #116 — operator inventory, not detection
+
+The local dashboard now has a read-only `/code-candidates` page for inspecting stored candidate context. Access is split between a UI operator bearer credential and a SOC read credential that remains server-side. The route is disabled unless both secrets are configured; it is no-store, bounds result limits, rejects unauthorized requests and returns no source snippets. The client verifies every returned record remains `code_static_candidate`, `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, and carries no alert/source fields.
+
+This is an operator UX/access-control feature only. It does not alter detector logic, train a model, validate candidate exploitability, or provide evidence-retention guarantees. Public Render is not provisioned with either secret, and the candidate route remains disabled there unless a separate access review is approved.
