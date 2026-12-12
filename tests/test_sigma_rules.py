@@ -228,3 +228,45 @@ def test_attack_mapping_ignores_unknown_attack_labels_and_deduplicates_rule_tags
     assert context["attack_tactics"] == ["attack.execution"]
     assert [item["technique_id"] for item in context["attack_techniques"]] == ["T1059.001"]
     assert context["attack_mapping_source"] == "sigma_rule_tags"
+
+
+class RecordingPublisher:
+    def __init__(self):
+        self.messages = []
+
+    def publish(self, topic, key, payload_json):
+        self.messages.append((topic, key, payload_json))
+
+
+def test_sigma_match_is_published_to_its_own_topic_after_source_event(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "sigma-publish.sqlite3", publisher=publisher)
+    with TestClient(app) as client:
+        imported = client.post(
+            "/api/v1/rules/import",
+            content=RULE,
+            headers={"content-type": "application/yaml"},
+        )
+        assert imported.status_code == 200, imported.text
+
+        uploaded = client.post(
+            "/api/v1/ingest",
+            content=_windows_event_xml(status="0xC0000072"),
+            headers={
+                "content-type": "application/octet-stream",
+                "x-source-format": "xml",
+                "x-source-name": "security-publish.xml",
+            },
+        )
+        assert uploaded.status_code == 202, uploaded.text
+        assert uploaded.json()["rule_matches_created"] == 1
+        assert uploaded.json()["outbox_pending"] == 0
+
+    topics = [topic for topic, _, _ in publisher.messages]
+    assert topics == ["security.telemetry", "security.sigma.matches"]
+    source_payload = json.loads(publisher.messages[0][2])
+    derived_payload = json.loads(publisher.messages[1][2])
+    assert derived_payload["event_type"] == "sigma_rule_match"
+    assert derived_payload["source_event_id"] == source_payload["event_id"]
+    assert derived_payload["rule_id"] == imported.json()["rule"]["rule_id"]
+    assert derived_payload["rule_sha256"] == imported.json()["rule"]["sha256"]
