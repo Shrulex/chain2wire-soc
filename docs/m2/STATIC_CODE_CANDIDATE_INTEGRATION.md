@@ -78,8 +78,8 @@ The global evidence graph is an exact-reference inspection aid, not a causal att
 |---|---|---|
 | Typed contract | Valid candidate accepted; forged `verified=true`, alert IDs, missing hashes, and non-code sources rejected | Added tests; CI pending |
 | Stable identity | Identical inputs yield identical event IDs and payloads | Added tests; CI pending |
-| Publisher | HTTPS required except loopback, redirect refusal, batch/response bounds, timeout and malformed acknowledgement handling | Added tests; CI pending |
-| SOC authorization | Dedicated candidate token, read-only rejection, no fallback to the general SOC write token, private candidate reads | Added API tests; CI pending |
+| Publisher | HTTPS required except loopback, redirect refusal, batch/response bounds, timeout and malformed acknowledgement handling | Unit tests plus a new loopback HTTP integration test running the real SOC app under Uvicorn; exact-head CI pending |
+| Graph-to-SOC wire path | Graph `/analyze/code` → real `urllib` publisher → SOC Uvicorn TCP listener → SQLite → authenticated private read; exact retry and new-build ID | Added `tests/test_graph_soc_http_integration.py`; exact-head CI pending. This is local loopback integration, not hosted Render E2E |\n| SOC authorization | Dedicated candidate token, read-only rejection, no fallback to the general SOC write token, private candidate reads | Added API tests; CI pending |
 | Storage | Atomic batch, exact duplicate idempotency, content conflict rollback | Existing store transaction path reused; branch tests pending |
 | Graph and triage | Candidate visible as a non-alert node; candidate alone cannot create an incident; decisions unchanged by candidate-only context | Added tests; CI pending |
 | Hosted production | No candidate write path enabled on the public read-only Render demo | Configuration review only; no hosted candidate write attempted |
