@@ -1,0 +1,502 @@
+name: DIVE opcode-family and temporal split audit
+run-name: "DIVE opcode-family audit (${{ github.sha }})"
+
+concurrency:
+  group: dive-opcode-family-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dive-opcode-family-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  opcode-family-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Inspect exact opcode-feature groups and deployment years
+        env:
+          RECORD_ID: "18519253"
+          OUTPUT_PATH: ${{ runner.temp }}/dive-opcode-family-audit.json
+        run: |
+          python - <<'PY'
+          import csv
+          import hashlib
+          import io
+          import json
+          import math
+          import os
+          import re
+          import time
+          import urllib.error
+          import urllib.request
+          import zipfile
+          from collections import Counter
+          from datetime import datetime, timezone
+          from pathlib import PurePosixPath
+          from pathlib import Path
+
+          RECORD_ID = int(os.environ["RECORD_ID"])
+          ARCHIVE_LIMIT = 20 * 1024 * 1024
+          MAX_MEMBERS = 2000
+          MAX_EXPANDED = 1024 * 1024 * 1024
+          MAX_DEPTH = 2
+          USER_AGENT = "Chain2Wire-SOC-DIVE-opcode-family-audit/1.0"
+          LABELS = [
+              "Reentrancy", "Access Control", "Arithmetic",
+              "Unchecked Return Values", "DoS", "Bad Randomness",
+              "Front Running", "Time manipulation",
+          ]
+          EXPECTED_OPCODE_COLUMNS = {177: 158, 222: 168}
+          total_expanded = 0
+
+          def fetch_json(url):
+              request = urllib.request.Request(
+                  url, headers={"Accept": "application/json", "User-Agent": USER_AGENT}
+              )
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(request, timeout=30) as response:
+                          if response.status != 200:
+                              raise RuntimeError(f"HTTP {response.status}")
+                          return json.loads(response.read().decode("utf-8"))
+                  except (urllib.error.URLError, TimeoutError, RuntimeError):
+                      if attempt == 2:
+                          raise
+                      time.sleep(attempt + 1)
+              raise RuntimeError("unreachable")
+
+          def download_checked(record_id, entry):
+              key, size = entry["key"], entry.get("size")
+              if not isinstance(size, int) or size <= 0 or size > ARCHIVE_LIMIT:
+                  raise RuntimeError(f"archive size outside cap: {key} {size}")
+              match = re.fullmatch(r"md5:([0-9a-fA-F]{32})", entry.get("checksum", ""))
+              if not match:
+                  raise RuntimeError(f"publisher MD5 unavailable for {key}")
+              links = entry.get("links") or {}
+              url = links.get("content") or links.get("download")
+              if not url:
+                  url = f"https://zenodo.org/api/records/{record_id}/files/{key}/content"
+              if not url.startswith("https://zenodo.org/"):
+                  raise RuntimeError("unexpected Zenodo download host")
+              request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+              payload = bytearray()
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      payload.extend(chunk)
+                      if len(payload) > ARCHIVE_LIMIT:
+                          raise RuntimeError(f"download cap exceeded for {key}")
+              if len(payload) != size:
+                  raise RuntimeError(f"size mismatch for {key}")
+              md5 = hashlib.md5(payload).hexdigest()
+              if md5.lower() != match.group(1).lower():
+                  raise RuntimeError(f"publisher MD5 mismatch for {key}")
+              return bytes(payload), hashlib.sha256(payload).hexdigest()
+
+          def canonical_value(value):
+              text = str(value).strip()
+              if not text:
+                  return "M:"
+              try:
+                  number = float(text)
+                  if math.isfinite(number):
+                      if number == 0:
+                          number = 0.0
+                      return "N:" + format(number, ".17g")
+              except (ValueError, OverflowError):
+                  pass
+              return "S:" + text.casefold()
+
+          def opcode_indexes(headers):
+              selected = []
+              scalar_names = {
+                  "op codelength", "opcodelength", "noofopcodes",
+                  "noofuniqueopcodes", "mostfrequentopcode", "uniqueopcodesratio",
+              }
+              for index, header in enumerate(headers):
+                  name = header.strip()
+                  lower = name.lower()
+                  if (
+                      name.endswith("_Distribution")
+                      or lower.endswith("operation count")
+                      or lower in scalar_names
+                  ):
+                      selected.append(index)
+              return selected
+
+          def parse_deployment_year(value):
+              text = str(value).strip()
+              numeric = float(text)
+              if not math.isfinite(numeric):
+                  raise ValueError("timestamp is not finite")
+              # The paper stores the first/deployment transaction timestamp.
+              # Accept seconds or milliseconds, but reject other time encodings.
+              if numeric > 100_000_000_000:
+                  numeric /= 1000.0
+              year = datetime.fromtimestamp(numeric, timezone.utc).year
+              if year < 2016 or year > 2024:
+                  raise ValueError("timestamp outside the paper's 2016-2024 window")
+              return year
+
+          def iter_csv_tables(payload, depth=0):
+              global total_expanded
+              with zipfile.ZipFile(io.BytesIO(payload)) as zf:
+                  infos = zf.infolist()
+                  if len(infos) > MAX_MEMBERS:
+                      raise RuntimeError("too many ZIP members")
+                  expanded = sum(info.file_size for info in infos)
+                  total_expanded += expanded
+                  if expanded > MAX_EXPANDED or total_expanded > MAX_EXPANDED:
+                      raise RuntimeError("ZIP expansion budget exceeded")
+                  if any(info.flag_bits & 0x1 for info in infos):
+                      raise RuntimeError("encrypted ZIP member refused")
+                  if zf.testzip() is not None:
+                      raise RuntimeError("ZIP CRC validation failed")
+                  for info in infos:
+                      if info.is_dir():
+                          continue
+                      normalized = info.filename.replace("\\", "/")
+                      basename = PurePosixPath(normalized).name
+                      if (
+                          normalized.startswith("__MACOSX/")
+                          or basename == ".DS_Store"
+                          or basename.startswith("._")
+                      ):
+                          continue
+                      suffix = PurePosixPath(normalized).suffix.lower()
+                      if suffix == ".csv":
+                          raw = zf.read(info)
+                          text = raw.decode("utf-8-sig", errors="replace")
+                          reader = csv.reader(io.StringIO(text))
+                          headers = next(reader, [])
+                          rows = list(reader)
+                          yield headers, rows
+                      elif suffix == ".zip" and depth < MAX_DEPTH:
+                          yield from iter_csv_tables(zf.read(info), depth + 1)
+
+          class DisjointSet:
+              def __init__(self):
+                  self.parent = {}
+                  self.rank = {}
+              def add(self, item):
+                  if item not in self.parent:
+                      self.parent[item] = item
+                      self.rank[item] = 0
+              def find(self, item):
+                  parent = self.parent[item]
+                  if parent != item:
+                      self.parent[item] = self.find(parent)
+                  return self.parent[item]
+              def union(self, left, right):
+                  self.add(left)
+                  self.add(right)
+                  a, b = self.find(left), self.find(right)
+                  if a == b:
+                      return
+                  if self.rank[a] < self.rank[b]:
+                      a, b = b, a
+                  self.parent[b] = a
+                  if self.rank[a] == self.rank[b]:
+                      self.rank[a] += 1
+
+          record = fetch_json(f"https://zenodo.org/api/records/{RECORD_ID}")
+          metadata = record.get("metadata") or {}
+          license_data = metadata.get("license") or {}
+          license_id = license_data.get("id") if isinstance(license_data, dict) else license_data
+          if record.get("id") != RECORD_ID or license_id != "cc-by-4.0":
+              raise SystemExit("fail closed: unexpected record ID or dataset-level licence")
+
+          entries = {item.get("key"): item for item in record.get("files", []) if item.get("key")}
+          selected_archives = {"DIVE_Preprocessed_Data.zip", "DIVE_Labels.zip"}
+          if not selected_archives.issubset(entries):
+              raise RuntimeError("required selected DIVE archives missing")
+
+          archive_payloads = {}
+          archive_hashes = {}
+          for key in sorted(selected_archives):
+              payload, digest = download_checked(RECORD_ID, entries[key])
+              archive_payloads[key] = payload
+              archive_hashes[key] = digest
+
+          label_rows = None
+          feature_rows = {}
+          for headers, rows in iter_csv_tables(archive_payloads["DIVE_Labels.zip"]):
+              if len(headers) == 9 and headers[0].strip().lower() == "contractid":
+                  label_rows = (headers, rows)
+          for headers, rows in iter_csv_tables(archive_payloads["DIVE_Preprocessed_Data.zip"]):
+              if len(headers) in EXPECTED_OPCODE_COLUMNS and headers[0].strip().lower() == "contractid":
+                  feature_rows[len(headers)] = (headers, rows)
+
+          if label_rows is None or set(feature_rows) != {177, 222}:
+              raise RuntimeError("DIVE table structure differs from pinned schema")
+
+          label_headers, raw_labels = label_rows
+          if [item.strip() for item in label_headers[1:]] != LABELS:
+              raise RuntimeError("DIVE consensus label columns changed")
+          labels_by_id = {}
+          for row in raw_labels:
+              if len(row) != 9:
+                  raise RuntimeError("malformed consensus label row")
+              contract_id = row[0].strip()
+              if not contract_id or contract_id in labels_by_id:
+                  raise RuntimeError("blank or duplicate contract ID in consensus labels")
+              values = []
+              for cell in row[1:]:
+                  value = cell.strip().lower()
+                  if value in {"1", "true", "yes"}:
+                      values.append(1)
+                  elif value in {"0", "false", "no"}:
+                      values.append(0)
+                  else:
+                      raise RuntimeError("non-binary consensus label")
+              labels_by_id[contract_id] = values
+
+          feature_data = {}
+          for width, (headers, rows) in feature_rows.items():
+              opcode_columns = opcode_indexes(headers)
+              expected = EXPECTED_OPCODE_COLUMNS[width]
+              if len(opcode_columns) != expected:
+                  raise RuntimeError(
+                      f"expected {expected} opcode columns in {width}-column table, "
+                      f"found {len(opcode_columns)}"
+                  )
+              year_index = None
+              if width == 222:
+                  year_index = next(
+                      (i for i, name in enumerate(headers) if name.strip().lower() == "timestamp"),
+                      None,
+                  )
+                  if year_index is None:
+                      raise RuntimeError("pre-deployment timeStamp column missing")
+
+              vector_hashes = {}
+              years = {}
+              invalid_timestamp_count = 0
+              invalid_opcode_cell_counts = Counter()
+              for row in rows:
+                  if len(row) != width:
+                      raise RuntimeError(f"malformed row in {width}-column feature table")
+                  contract_id = row[0].strip()
+                  if not contract_id or contract_id in vector_hashes:
+                      raise RuntimeError(f"blank or duplicate ID in {width}-column feature table")
+                  vector = [canonical_value(row[index]) for index in opcode_columns]
+                  vector_hashes[contract_id] = hashlib.sha256(
+                      "\x1f".join(vector).encode("utf-8")
+                  ).hexdigest()
+                  if year_index is not None:
+                      try:
+                          years[contract_id] = parse_deployment_year(row[year_index])
+                      except (ValueError, OverflowError, OSError):
+                          invalid_timestamp_count += 1
+                  for index in opcode_columns:
+                      cell = row[index].strip()
+                      if not cell:
+                          invalid_opcode_cell_counts["blank"] += 1
+                          continue
+                      try:
+                          value = float(cell)
+                          if not math.isfinite(value):
+                              invalid_opcode_cell_counts["non_finite"] += 1
+                      except ValueError:
+                          # mostFrequentOpcode is categorical; all other opcode
+                          # metric columns should be numeric.
+                          if headers[index].strip().lower() != "mostfrequentopcode":
+                              invalid_opcode_cell_counts["non_numeric"] += 1
+
+              feature_data[width] = {
+                  "vector_hashes": vector_hashes,
+                  "years": years,
+                  "invalid_timestamp_count": invalid_timestamp_count,
+                  "invalid_opcode_cell_counts": dict(invalid_opcode_cell_counts),
+                  "row_count": len(rows),
+              }
+
+          label_ids = set(labels_by_id)
+          pre = feature_data[222]["vector_hashes"]
+          post = feature_data[177]["vector_hashes"]
+          if label_ids != set(pre) or label_ids != set(post):
+              raise RuntimeError("exact feature/label ID set join failed")
+          if len(label_ids) != 22330:
+              raise RuntimeError(f"unexpected population size: {len(label_ids)}")
+          years = feature_data[222]["years"]
+          if len(years) != len(label_ids):
+              raise RuntimeError(
+                  f"deployment timestamp coverage incomplete: {len(years)}/{len(label_ids)}"
+              )
+
+          # Equal opcode-feature vectors imply the same recorded opcode metric
+          # signature. This is a conservative proxy for the paper's exact
+          # normalized opcode-skeleton families: distinct sequences can share
+          # the same count/distribution vector, so some unrelated contracts
+          # may be merged. It does not discover source/proxy/repository clones.
+          dsu = DisjointSet()
+          for contract_id in label_ids:
+              dsu.add(contract_id)
+          group_summaries = {}
+          for width, vectors in ((222, pre), (177, post)):
+              first_for_digest = {}
+              for contract_id, digest in vectors.items():
+                  previous = first_for_digest.get(digest)
+                  if previous is None:
+                      first_for_digest[digest] = contract_id
+                  else:
+                      dsu.union(contract_id, previous)
+              counts = Counter(vectors.values())
+              group_summaries[str(width)] = {
+                  "row_count": len(vectors),
+                  "opcode_feature_columns": EXPECTED_OPCODE_COLUMNS[width],
+                  "exact_vector_group_count": len(counts),
+                  "singleton_groups": sum(1 for count in counts.values() if count == 1),
+                  "duplicate_groups": sum(1 for count in counts.values() if count > 1),
+                  "rows_in_duplicate_groups": sum(count for count in counts.values() if count > 1),
+                  "largest_exact_vector_group": max(counts.values()),
+              }
+
+          components = {}
+          for contract_id in label_ids:
+              components.setdefault(dsu.find(contract_id), []).append(contract_id)
+          component_sizes = [len(values) for values in components.values()]
+          if not component_sizes:
+              raise RuntimeError("no duplicate components created")
+
+          component_year = {}
+          component_multi_year_count = 0
+          for root, identifiers in components.items():
+              member_years = [years[identifier] for identifier in identifiers]
+              earliest, latest = min(member_years), max(member_years)
+              if earliest != latest:
+                  component_multi_year_count += 1
+              component_year[root] = latest
+
+          label_positives_by_year = {
+              str(year): [0] * len(LABELS) for year in range(2016, 2025)
+          }
+          contract_counts_by_year = Counter(years.values())
+          for identifier, year in years.items():
+              for index, value in enumerate(labels_by_id[identifier]):
+                  label_positives_by_year[str(year)][index] += value
+
+          split_candidates = []
+          for train_last_year in (2019, 2020, 2021):
+              for validation_last_year in (2021, 2022, 2023):
+                  if validation_last_year <= train_last_year:
+                      continue
+                  counts = {
+                      split: {
+                          "contracts": 0,
+                          "families": 0,
+                          "positive_contracts_by_label": [0] * len(LABELS),
+                          "positive_families_by_label": [0] * len(LABELS),
+                      }
+                      for split in ("train", "validation", "test")
+                  }
+                  for root, identifiers in components.items():
+                      last_year = component_year[root]
+                      if last_year <= train_last_year:
+                          split_name = "train"
+                      elif last_year <= validation_last_year:
+                          split_name = "validation"
+                      else:
+                          split_name = "test"
+                      entry = counts[split_name]
+                      entry["families"] += 1
+                      entry["contracts"] += len(identifiers)
+                      family_has_label = [False] * len(LABELS)
+                      for identifier in identifiers:
+                          for index, value in enumerate(labels_by_id[identifier]):
+                              if value:
+                                  entry["positive_contracts_by_label"][index] += 1
+                                  family_has_label[index] = True
+                      for index, present in enumerate(family_has_label):
+                          if present:
+                              entry["positive_families_by_label"][index] += 1
+                  enough_support = all(
+                      counts[split]["families"] > 0
+                      and all(value >= 2 for value in counts[split]["positive_families_by_label"])
+                      for split in ("train", "validation", "test")
+                  )
+                  split_candidates.append({
+                      "train_last_year": train_last_year,
+                      "validation_last_year": validation_last_year,
+                      "test_years_after": validation_last_year,
+                      "counts": counts,
+                      "all_splits_nonempty": all(counts[name]["contracts"] > 0 for name in counts),
+                      "each_label_has_two_positive_families_each_split": enough_support,
+                  })
+
+          summary = {
+              "dataset": {
+                  "record_id": RECORD_ID,
+                  "doi": metadata.get("doi"),
+                  "dataset_license_id": license_id,
+                  "contract_count": len(label_ids),
+                  "preprocessed_archive_sha256": archive_hashes["DIVE_Preprocessed_Data.zip"],
+                  "labels_archive_sha256": archive_hashes["DIVE_Labels.zip"],
+              },
+              "deployment_years": {
+                  "timestamp_column": "timeStamp",
+                  "parsed_contract_count": len(years),
+                  "timestamp_parse_error_count": feature_data[222]["invalid_timestamp_count"],
+                  "contract_counts_by_year": {
+                      str(year): contract_counts_by_year.get(year, 0)
+                      for year in range(2016, 2025)
+                  },
+                  "consensus_label_positive_counts_by_year": label_positives_by_year,
+              },
+              "opcode_vector_groups": group_summaries,
+              "union_family_groups": {
+                  "family_count": len(components),
+                  "singleton_families": sum(1 for size in component_sizes if size == 1),
+                  "duplicate_families": sum(1 for size in component_sizes if size > 1),
+                  "contracts_in_duplicate_families": sum(size for size in component_sizes if size > 1),
+                  "largest_family": max(component_sizes),
+                  "families_spanning_multiple_deployment_years": component_multi_year_count,
+                  "assignment_rule": "whole family assigned by latest deployment year of any member",
+              },
+              "chronological_group_split_candidates": split_candidates,
+              "data_quality": {
+                  "opcode_cell_quality_by_feature_table": {
+                      str(width): feature_data[width]["invalid_opcode_cell_counts"]
+                      for width in sorted(feature_data)
+                  },
+                  "all_contract_ids_join_all_feature_and_label_tables": True,
+                  "raw_contract_ids_persisted": False,
+                  "feature_vector_hashes_persisted": False,
+                  "source_code_or_bytecode_downloaded": False,
+                  "raw_source_archive_downloaded": False,
+                  "eda_archive_downloaded": False,
+                  "model_training_performed": False,
+                  "predictive_metrics_computed": False,
+              },
+              "method_limits": {
+                  "group_key": "SHA-256 of canonical opcode-derived feature vector; union across pre/post lifecycle feature tables",
+                  "identical_opcode_feature_vectors_cannot_cross_splits": True,
+                  "different_sequences_with_same_feature_vector_may_be_merged": True,
+                  "full_normalized_opcode_sequence_reconstructed": False,
+                  "source_proxy_clone_repository_lineage_verified": False,
+                  "labels_human_adjudicated": False,
+              },
+          }
+          Path(os.environ["OUTPUT_PATH"]).write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload aggregate-only family audit
+        uses: actions/upload-artifact@v7
+        with:
+          name: dive-opcode-family-audit
+          path: ${{ runner.temp }}/dive-opcode-family-audit.json
+          if-no-files-found: error
+          retention-days: 14
