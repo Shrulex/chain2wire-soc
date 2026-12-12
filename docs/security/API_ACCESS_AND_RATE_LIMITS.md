@@ -70,7 +70,8 @@ Both FastAPI services apply an outer ASGI request-body cap to mutation methods b
 | Ingestion `POST /api/v1/ingest` | 10 MiB |
 | Ingestion `POST /api/v1/rules/import` | 16 KiB |
 | Ingestion `POST /webhooks/github` | 1 MiB |
+| Dashboard `POST /api/rules/{ruleId}/enabled` | 1 KiB |
 
-The ingestion route retains its parser-level 10 MiB, 5,000-record and 256 KiB-per-record limits; the Sigma import and GitHub webhook handlers also retain their route-local checks. The outer middleware is defence in depth, not a replacement for format-specific decompression, XML, PCAP, record-count, schema and field-length limits.
+The dashboard's rule-toggle proxy independently streams and caps its tiny JSON body before parsing or forwarding. The ingestion route retains its parser-level 10 MiB, 5,000-record and 256 KiB-per-record limits; the Sigma import and GitHub webhook handlers also retain their route-local checks. The outer middleware is defence in depth, not a replacement for format-specific decompression, XML, PCAP, record-count, schema and field-length limits.
 
 The middleware applies to POST, PUT, PATCH and DELETE bodies. It does not cap response sizes, total concurrent memory, connection duration or aggregate traffic. It is not a DDoS control; the mutation token bucket remains process-local and a trusted reverse proxy/gateway is still required for exposed writable deployments. The public Render application remains read-only and the ingestion API is not deployed by the Render Blueprint.
