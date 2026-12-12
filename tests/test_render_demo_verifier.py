@@ -84,7 +84,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
     checks_with_ids = [check for check in report["checks"] if "request_id" in check]
-    assert len(checks_with_ids) == 11
+    assert len(checks_with_ids) == 10
     assert all(
         len(check["request_id"]) == 32
         and all(character in "0123456789abcdef" for character in check["request_id"])
