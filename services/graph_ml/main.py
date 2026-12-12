@@ -513,7 +513,7 @@ def create_app(
             "compressed_bytes": archive_result.compressed_bytes,
             "expanded_tar_bytes": archive_result.expanded_tar_bytes,
             "members_seen": archive_result.members_seen,
-            "source_files": len(archive_result.files),
+            "files_retained": len(archive_result.files),
             "skipped_members": archive_result.skipped_members,
             "skipped_reasons": archive_result.skipped_reasons,
             "filesystem_extraction": False,

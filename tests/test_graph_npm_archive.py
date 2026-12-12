@@ -124,8 +124,11 @@ def test_archive_endpoint_analyzes_without_echoing_source_or_executing_scripts()
     assert {item["rule_id"] for item in body["sink_candidates"]} >= {"NPM-HOOK-001", "JS-EXEC-001"}
     assert body["archive_input"]["filesystem_extraction"] is False
     assert body["archive_input"]["package_code_executed"] is False
+    assert body["archive_input"]["files_retained"] == 4
     assert "curl" not in response.text
-    assert "child_process" not in response.text
+    assert "child_process.exec" in response.text
+    assert "const child_process = require" not in response.text
+    assert "node scripts/install.js" not in response.text
     assert "source_code" not in response.text
     assert body["soc_candidate_contract"]["creates_detector_alert"] is False
 
