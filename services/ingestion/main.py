@@ -319,11 +319,8 @@ def create_app(
         return {
             "rule": metadata, "records_scanned": scanned,
             "matches_created": matches_created, "evaluation": "context_only",
-            "soc_relay_delivery": (
-                "published" if configured_publisher is not None and store.pending_count() == 0
-                else "pending" if configured_publisher is not None
-                else "local_only"
-            ),
+            "sigma_match_relay_configured": configured_publisher is not None,
+            "outbox_pending": store.pending_count(),
         }
 
     @app.post("/api/v1/rules/{rule_id}/enabled")
@@ -389,11 +386,6 @@ def create_app(
                 rule_matches_created = _evaluate_sigma_event(event, store)
                 if rule_matches_created:
                     _dispatch_pending(store, configured_publisher)
-                    delivery_status = (
-                        "published" if configured_publisher is not None and store.pending_count() == 0
-                        else "pending" if configured_publisher is not None
-                        else "local_only"
-                    )
         except EventConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -407,6 +399,8 @@ def create_app(
             "duplicate": duplicate,
             "delivery_status": delivery_status,
             "rule_matches_created": rule_matches_created,
+            "sigma_match_relay_configured": configured_publisher is not None,
+            "outbox_pending": store.pending_count(),
         }
 
     @app.post("/webhooks/github", response_model=dict, status_code=status.HTTP_202_ACCEPTED)
