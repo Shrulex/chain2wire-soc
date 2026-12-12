@@ -116,6 +116,20 @@ class PackageAnalysisRequest(BaseModel):
         paths = [item.path.casefold() for item in self.files]
         if len(paths) != len(set(paths)):
             raise ValueError("package source file paths must be unique")
+        manifests = [item for item in self.files if item.path == "package.json"]
+        if len(manifests) != 1:
+            raise ValueError("exactly one root package.json is required")
+        import json
+        try:
+            manifest = json.loads(manifests[0].source_code)
+        except json.JSONDecodeError as exc:
+            raise ValueError("package.json must contain valid JSON") from exc
+        if not isinstance(manifest, dict):
+            raise ValueError("package.json root must be an object")
+        if manifest.get("name") != self.package_name:
+            raise ValueError("package.json name must match package_name")
+        if manifest.get("version") != self.package_version:
+            raise ValueError("package.json version must match package_version")
         total = sum(len(item.source_code.encode("utf-8")) for item in self.files)
         if total > 4 * 1024 * 1024:
             raise ValueError("package source files exceed the 4 MiB aggregate limit")

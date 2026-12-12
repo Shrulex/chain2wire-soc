@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import PurePosixPath
 from collections.abc import Sequence
+from dataclasses import dataclass
+import json
+from pathlib import PurePosixPath
 
 from services.graph_ml.extractor import extract_code_graph
 from services.graph_ml.ir import CodeGraph
@@ -26,6 +27,16 @@ def analyze_npm_package_sources(
         raise ValueError("at least one package source file is required")
     if len(files) > 50:
         raise ValueError("package analysis accepts at most 50 source files")
+
+    manifests = [(path, source) for path, source in files if PurePosixPath(path).name == "package.json"]
+    if len(manifests) != 1 or manifests[0][0] != "package.json":
+        raise ValueError("exactly one root package.json is required")
+    try:
+        manifest = json.loads(manifests[0][1])
+    except json.JSONDecodeError as exc:
+        raise ValueError("package.json must contain valid JSON") from exc
+    if not isinstance(manifest, dict):
+        raise ValueError("package.json root must be an object")
 
     seen: set[str] = set()
     total_bytes = 0
