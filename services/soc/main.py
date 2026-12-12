@@ -19,7 +19,7 @@ from services.soc.evidence_graph import build_evidence_graph
 from services.observability import install_http_metrics
 from services.soc.demo_fixtures import seed_demo_store
 from services.soc.models import (
-    CorrelateRequest, RecordInput, get_alert_id, get_record_id,
+    CodeStaticCandidateBatchInput, CorrelateRequest, RecordInput, get_alert_id, get_record_id,
     get_record_type, get_scenario_id, parse_soc_record, summarize_record,
 )
 from services.soc.sarif import build_sarif
@@ -79,6 +79,7 @@ def create_app(
     api_token: str | None = None,
     read_api_token: str | None = None,
     verifier_token: str | None = None,
+    candidate_write_token: str | None = None,
     enable_write_rate_limit: bool = True,
 ) -> FastAPI:
     demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
@@ -88,6 +89,14 @@ def create_app(
         verifier_token if verifier_token is not None else os.getenv("SOC_VERIFIER_TOKEN")
     )
     configured_verifier_token = raw_verifier_token if raw_verifier_token else None
+    raw_candidate_token = (
+        candidate_write_token
+        if candidate_write_token is not None
+        else os.getenv("SOC_CANDIDATE_WRITE_TOKEN")
+    )
+    configured_candidate_token = (
+        raw_candidate_token if raw_candidate_token else configured_api_token
+    )
     configured_read_token = (
         read_api_token
         if read_api_token is not None
@@ -222,6 +231,27 @@ def create_app(
                 detail="remote SOC reads are disabled until SOC_API_READ_TOKEN is configured",
             )
 
+    def require_candidate_writable(
+        request: Request,
+        authorization: str | None,
+    ) -> None:
+        if app.state.read_only:
+            raise HTTPException(
+                status_code=405,
+                detail="static candidate ingestion is disabled in read-only mode",
+            )
+        expected = app.state.candidate_write_token
+        if expected is None:
+            # Preserve the local-only developer workflow when no bearer token
+            # is configured; remote writes remain blocked by require_writable.
+            require_writable(request, authorization)
+            return
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(status_code=401, detail="valid candidate write bearer token required")
+        supplied = authorization[7:].strip()
+        if not supplied or not hmac.compare_digest(supplied, expected):
+            raise HTTPException(status_code=401, detail="valid candidate write bearer token required")
+
     @app.get("/healthz")
     def health() -> dict[str, Any]:
         return {
@@ -267,6 +297,57 @@ def create_app(
             "record_type": get_record_type(record),
             "scenario_id": get_scenario_id(record),
             "duplicate": not inserted,
+        }
+
+    @app.post("/api/v1/code-candidates/batch")
+    def ingest_code_candidate_batch(
+        batch: CodeStaticCandidateBatchInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        """Atomically store static parser/rule candidates as context-only evidence."""
+        require_candidate_writable(request, authorization)
+        try:
+            prepared = [
+                (
+                    "code_static_candidate",
+                    parse_soc_record("code_static_candidate", payload),
+                    payload,
+                )
+                for payload in batch.candidates
+            ]
+            inserted, duplicates = app.state.store.add_records_atomic(prepared)
+        except RecordConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except (ValidationError, ValueError, TypeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "record_type": "code_static_candidate",
+            "inserted": inserted,
+            "duplicates": duplicates,
+            "total": len(batch.candidates),
+            "alerts_created": 0,
+            "candidate_status": "static_candidate_not_a_verdict",
+        }
+
+    @app.get("/api/v1/code-candidates")
+    def list_code_candidates(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Return a bounded, source-snippet-free static-candidate evidence view."""
+        require_readable(request, authorization)
+        try:
+            records = app.state.store.records_by_type("code_static_candidate", limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "record_type": "code_static_candidate",
+            "record_count": len(records),
+            "records": [summarize_record(record) for record in records],
+            "candidate_status": "static_candidate_not_a_verdict",
+            "alerts_created": 0,
         }
 
     @app.post("/api/v1/incidents/correlate")
@@ -507,7 +588,7 @@ def create_app(
             raise HTTPException(status_code=422, detail="scenario_id must be 1–128 printable characters")
         if record_type is not None and record_type not in {
             "pull_request", "build_scenario", "zeek_connection", "code_alert",
-            "flow_alert", "flow_drift_observation", "security_telemetry", "sigma_rule_match", "sandbox_verdict",
+            "flow_alert", "code_static_candidate", "flow_drift_observation", "security_telemetry", "sigma_rule_match", "sandbox_verdict",
         }:
             raise HTTPException(status_code=422, detail="unsupported record_type filter")
         try:
