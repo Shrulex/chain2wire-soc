@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:security": "node --experimental-strip-types scripts/test-request-origin.mjs"
   },
   "engines": {
     "node": ">=24.22.1 <25"
