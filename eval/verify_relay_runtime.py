@@ -597,7 +597,7 @@ def run() -> None:
     sigma_event = SigmaRuleMatchEvent(
         event_id="relay-runtime-sigma-match-001",
         alert_id="relay-runtime-sigma-match-001",
-        scenario_id=SCENARIO,
+        scenario_id=real_telemetry["scenario_id"],
         timestamp=FIXED_TIME,
         evidence_refs=[f"event:{real_telemetry_id}"],
         source_event_id=real_telemetry_id,
@@ -662,6 +662,7 @@ def run() -> None:
     if (
         "sigma_match_ids" not in correlated_sigma
         or sigma_event.event_id not in correlated_sigma["sigma_match_ids"]
+        or real_telemetry_id not in correlated_sigma.get("record_ids", [])
     ):
         raise AssertionError(f"Sigma match was not attached to the correlated evidence case: {correlated_sigma!r}")
     if not any(
