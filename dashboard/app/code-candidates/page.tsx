@@ -44,8 +44,7 @@ export default function CodeCandidatesPage() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
 
-  async function loadCandidates(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function requestCandidates() {
     if (!operatorToken.trim()) {
       setError("Enter the local dashboard operator token.");
       setState("error");
@@ -81,6 +80,11 @@ export default function CodeCandidatesPage() {
       setError(cause instanceof Error ? cause.message : "Unexpected dashboard API error.");
       setState("error");
     }
+  }
+
+  function loadCandidates(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void requestCandidates();
   }
 
   function clearSession() {
@@ -176,7 +180,7 @@ export default function CodeCandidatesPage() {
                     placeholder="Search repository, file, rule, PR or hash…"
                     aria-label="Search code candidates"
                   />
-                  <button className="secondary-button" type="button" onClick={() => void loadCandidates(new Event("submit") as unknown as FormEvent<HTMLFormElement>)} disabled={state === "loading"}>REFRESH</button>
+                  <button className="secondary-button" type="button" onClick={() => void requestCandidates()} disabled={state === "loading"}>REFRESH</button>
                 </div>
               </div>
               {visible.length === 0 ? (
