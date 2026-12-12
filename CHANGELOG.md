@@ -72,3 +72,10 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 - Added a Node regression script to the CPU/application CI and covered valid same-origin, absent/mismatched/opaque/malformed origin, and cross-site/same-site/unknown Fetch Metadata cases.
 - PR #112 exact head passed 504 CPU/application tests (11 skipped), the origin regression script, Next.js production build/TypeScript/static generation, Python/dashboard dependency audits and CISA compatibility.
 - This is CSRF defence-in-depth, not authentication or RBAC. The public Render dashboard remains read-only.
+
+
+### Deployment verification — current Render Free release (12 December 2026)
+- API and dashboard are both live on main bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
+- GitHub-hosted Render verification run 48944821034 passed 22/22 checks with the dedicated smoke workflow migrated to Actions v7.
+- The checks include empty/read-only API and dashboard state, 405 on four backend mutation attempts, and 403 on four dashboard POST proxy CSRF attempts plus one mismatched-Origin attempt. No valid mutation was sent.
+- Artifact 16604342207 retained to 2027-01-11; report SHA-256 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb.
