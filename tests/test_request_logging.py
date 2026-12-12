@@ -194,3 +194,16 @@ def test_dashboard_proxies_replace_client_request_id_and_forward_backend_id():
         assert 'headers.delete("x-request-id")' in source
         assert 'responseHeaders.set("x-request-id", upstreamRequestId)' in source
         assert '/^[0-9a-f]{32}$/i.test(upstreamRequestId)' in source
+
+def test_middleware_disables_uvicorn_raw_access_logger_at_app_construction():
+    access_logger = logging.getLogger("uvicorn.access")
+    previously_disabled = access_logger.disabled
+    try:
+        access_logger.disabled = False
+        app = FastAPI()
+        # Starlette builds middleware lazily when the ASGI stack is created.
+        # Instantiate the middleware directly to exercise its constructor.
+        SafeRequestLoggingMiddleware(app)
+        assert access_logger.disabled is True
+    finally:
+        access_logger.disabled = previously_disabled
