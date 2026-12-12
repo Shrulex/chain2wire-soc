@@ -138,10 +138,10 @@ Install only the lightweight parser/API extras for CPU work:
 ```powershell
 python -m pip install -e ".[dev,graph,service]"
 python -m pytest -q
-uvicorn services.graph_ml.main:app --host 127.0.0.1 --port 8002
+uvicorn services.graph_ml.main:app --host 127.0.0.1 --port 8003
 ```
 
-See [M2 implementation notes](docs/m2/IMPLEMENTATION.md). PyTorch/PyG and QLoRA dependencies are optional and must not be installed on the laptop; training is deferred until labeled data is approved and free GPU capacity is available.
+See [M2 implementation notes](docs/m2/IMPLEMENTATION.md). The graph API is loopback-only unless `GRAPH_API_TOKEN` is configured; any remote exposure also requires HTTPS termination at a trusted proxy. Its source-analysis routes have streamed request-body limits, privacy-safe request logging and bounded per-process mutation rate limiting. PyTorch/PyG and QLoRA dependencies are optional and must not be installed on the laptop; training is deferred until labeled data is approved and free GPU capacity is available.
 
 ## M3 encrypted-flow and TTA work
 
