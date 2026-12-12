@@ -83,10 +83,11 @@ The Next.js dashboard has server-side proxy routes that attach privileged ingest
 
 The following POST routes call `isSameOriginMutation(request)` before reading a body or forwarding a request:
 
-- `/api/ingest`
+- `/api/ingest` (telemetry import)
 - `/api/rules` (Sigma YAML import)
 - `/api/rules/{ruleId}/enabled` (rule enable/disable)
+- `/api/sbom/analyze` (SBOM assessment and optional external OSV lookups)
 
 The helper requires a parseable `Origin` whose scheme/host/port exactly match the incoming dashboard request URL. If `Sec-Fetch-Site` is present, only `same-origin` is accepted; `cross-site`, `same-site`, `none`, and unknown values fail closed. Missing, opaque (`null`) or malformed Origin values return HTTP 403. The checks run before request-body parsing and before the server-side proxy attaches a credential.
 
-This is a same-origin browser CSRF boundary, not user authentication or RBAC. A non-browser client cannot call these dashboard mutation proxies without supplying a matching Origin and Fetch Metadata. The backend FastAPI bearer-token checks remain the independent authorization boundary. The public Render dashboard remains read-only; these controls do not enable public ingestion or Sigma rule writes.
+This is a same-origin browser CSRF boundary, not user authentication or RBAC. A non-browser client cannot call these dashboard POST proxies without supplying a matching Origin (and, when Fetch Metadata is supplied, `Sec-Fetch-Site: same-origin`). The backend FastAPI bearer-token checks remain the independent authorization boundary. The public Render dashboard remains read-only; these controls do not enable public ingestion, SBOM analysis or Sigma rule writes.
