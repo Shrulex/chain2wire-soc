@@ -1,6 +1,6 @@
 # Dataset Manifest
 
-**Manifest version:** 0.6.0  
+**Manifest version:** 0.7.0  
 **Status:** no balanced, independently label-audited public dataset has been approved for model training or performance evaluation. Two positive-only software-package metadata feeds (Datadog and OpenSSF) are admitted solely for local SBOM analyst context. No model has been trained and no benchmark result is claimed.
 
 | Dataset | Intended role | Version / release | License | SHA-256 | Labels verified? | Split manifest | Status / limitations |
