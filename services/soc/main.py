@@ -260,6 +260,31 @@ def create_app(
         if not supplied or not hmac.compare_digest(supplied, expected):
             raise HTTPException(status_code=401, detail="valid candidate write bearer token required")
 
+    def require_candidate_readable(
+        request: Request,
+        authorization: str | None,
+    ) -> None:
+        # Unlike ordinary health/demo reads, candidate metadata is never
+        # exposed to anonymous public-demo traffic.
+        if configured_read_token:
+            supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+            if (
+                not authorization
+                or not authorization.startswith("Bearer ")
+                or not hmac.compare_digest(supplied, configured_read_token)
+            ):
+                raise HTTPException(
+                    status_code=401,
+                    detail="valid SOC read bearer token required",
+                )
+            return
+        peer = request.client.host if request.client else ""
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail="remote candidate reads are disabled until SOC_API_READ_TOKEN is configured",
+            )
+
     @app.get("/healthz")
     def health() -> dict[str, Any]:
         return {
@@ -333,6 +358,10 @@ def create_app(
                 for payload in batch.candidates
             ]
             inserted, duplicates = app.state.store.add_records_atomic(prepared)
+            for _ in range(inserted):
+                metrics.record_soc_record("code_static_candidate", "inserted")
+            for _ in range(duplicates):
+                metrics.record_soc_record("code_static_candidate", "duplicate")
         except RecordConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except (ValidationError, ValueError, TypeError) as exc:
@@ -353,7 +382,7 @@ def create_app(
         limit: int = 100,
     ) -> dict[str, Any]:
         """Return a bounded, source-snippet-free static-candidate evidence view."""
-        require_readable(request, authorization)
+        require_candidate_readable(request, authorization)
         try:
             records = app.state.store.records_by_type("code_static_candidate", limit)
         except ValueError as exc:
