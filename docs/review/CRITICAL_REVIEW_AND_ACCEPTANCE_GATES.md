@@ -443,3 +443,10 @@ Both Render services remain one-instance Free in Singapore. Both main bb12b3b de
 ### Final Render public verification (12 December 2026)
 
 GitHub-hosted Actions v7 smoke run [48944821034](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944821034) passed 22/22 checks after both Free Render services deployed main bb12b3b. Four API mutation probes returned 405, and five dashboard CSRF probes returned 403. The verifier sent no valid mutation. The result and artifact digests are recorded in docs/deployment/RENDER_RESEARCH_DEMO.md and docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md.
+
+
+## Static code candidate evidence bridge — PR validation pending
+
+The `feature/static-code-candidate-evidence` branch adds an opt-in connection from the existing local parser/rule sink-candidate path to typed SOC records. The design stores bounded metadata and SHA-256 digests without persisting source snippets, uses a dedicated candidate-write credential, makes candidate reads private, and inserts each batch atomically. Candidates remain `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, and cannot carry an alert ID or independently create a correlated incident. The evidence graph may display exact provenance references, but this is not causal reconstruction or graph anomaly detection.
+
+**Current status:** IMPLEMENTED / NOT VERIFIED until the exact pull-request head passes CPU/application and dependency-security CI and the bounded publisher-to-SOC interaction is exercised. This branch is not merged, not deployed, and not enabled in the public Render read-only demo. No detection-performance or exploitability claim follows from these engineering changes.
