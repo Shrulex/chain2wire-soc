@@ -39,3 +39,10 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 - Updated M6/M8 synthetic regression fixtures and API tests to bind verifier results to explicit code-event and flow-alert identities; added partial-coverage escalation and dismissal tests.
 - Exact PR-head CPU/application CI: 493 passed, 11 skipped; Python/dashboard dependency audits and live CISA compatibility passed. Post-merge CPU CI, live Redpanda relay, dependency audit and CISA compatibility passed.
 - Both Render Free services deployed main commit `71cab95a820e9b47e4d245bc4eb204ba52bdf78b`. Post-start logs showed only platform boot banners; no external response-header probe was available. Explicit reference binding is not independent behavioral validation, and `ESCALATE_BLOCK` is not an executed blocking action.
+
+### Security — dedicated verifier-result ingestion credential
+- Kept `SandboxVerdict` submission behind both the general SOC write credential and a separate `SOC_VERIFIER_TOKEN` supplied with `X-Chain2Wire-Verifier-Token`.
+- When the dedicated token is not configured, remote verifier-result writes fail closed; loopback/local test clients retain the developer workflow.
+- The SOC relay does not receive or forward the verifier token, and the Render read-only demo remains unaffected.
+- Added regression tests proving that a general SOC write token alone cannot submit verifier results and that remote submissions are rejected when the verifier token is absent.
+- Token separation narrows privilege but is not a signed attestation or proof of runtime integrity.

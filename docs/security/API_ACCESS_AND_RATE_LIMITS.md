@@ -12,6 +12,18 @@ The SOC API has separate read and write credential paths:
 
 The Next.js server-side proxy selects `SOC_API_READ_TOKEN` for GET/HEAD requests and `SOC_API_TOKEN` for mutations. Neither credential is sent to the browser.
 
+## Verifier-result ingestion
+
+All writes to `POST /api/v1/records` still require the general `SOC_API_TOKEN`. A record with `record_type=sandbox_verdict` has an additional trust boundary:
+
+- The caller must also send `X-Chain2Wire-Verifier-Token`, which is compared in constant time with the separately configured `SOC_VERIFIER_TOKEN`.
+- If `SOC_VERIFIER_TOKEN` is configured, the dedicated header is required even for loopback callers. The general SOC write token alone is not sufficient.
+- If `SOC_VERIFIER_TOKEN` is unset or blank, verifier-result writes are allowed only to loopback/local test clients. A non-loopback caller receives HTTP 503 and the API fails closed.
+- Regular telemetry, Sigma context and other non-verifier record types continue to use the general SOC write credential; the ingestion relay does not receive or forward the verifier credential.
+- In Docker Compose, set a random `SOC_VERIFIER_TOKEN` in the ignored local `.env` file when a host/bridge client must submit verifier results. The SOC API port remains bound to host loopback. Never use a committed example value or reuse the SOC API token.
+
+This is credential separation, not cryptographic attestation. A caller holding the verifier credential can still submit a forged result; the token does not prove which binary ran, that the isolation boundary was intact, that the verifier was uncompromised, or that a result is causally complete. Production verifier provenance still needs a separately trusted execution identity, authenticated transport and signed/independently verifiable attestations.
+
 The ingestion API protects event details and outbox status with `INGEST_API_TOKEN`. Static format metadata and `/healthz` remain public. GitHub webhook authentication remains independent and uses `INGEST_WEBHOOK_SECRET`.
 
 ## Write rate limits

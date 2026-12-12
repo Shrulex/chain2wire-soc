@@ -113,3 +113,20 @@ The following controls are now present in the repository and have test or CI evi
 - API rate limiting and bearer tokens reduce straightforward exposure but do not constitute an audited production identity/access platform.
 
 The relevant implementation and operational references are `docs/security/REDPANDA_MTLS_AND_ACLS.md`, `docs/operations/SQLITE_BACKUP_RESTORE.md`, `docs/operations/SQLITE_CONCURRENCY_AND_IDEMPOTENCY.md`, `docs/security/API_ACCESS_AND_RATE_LIMITS.md`, `docs/integration/INGESTION_TO_SOC_RELAY.md`, and `docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-11.md`. The SOC and ingestion stores have separate encrypted manual backup/restore commands; no scheduled off-site copy or automated key custody is claimed.
+
+## 11. Verifier-result ingestion trust boundary (12 December 2026)
+
+A `SandboxVerdict` can directly influence Investigator–Challenger–Judge adjudication. It is therefore a higher-privilege input than ordinary telemetry. A general `SOC_API_TOKEN` holder must not be able to mint verifier results.
+
+Implemented controls:
+- Ordinary record ingestion requires `SOC_API_TOKEN` for non-loopback writes (or loopback-only development when unset).
+- `record_type=sandbox_verdict` additionally requires `X-Chain2Wire-Verifier-Token` matching `SOC_VERIFIER_TOKEN`, using constant-time comparison.
+- When the verifier token is absent, only loopback/local test clients may submit verifier results; remote peers fail closed with HTTP 503.
+- The read-only public Render demo remains unable to accept writes.
+- The ordinary SOC relay topic mapping intentionally excludes sandbox verdicts and does not carry the verifier credential.
+
+Residual risks:
+- A stolen or compromised verifier token can still submit forged verdicts. This change separates credentials but does not cryptographically attest the producer, runtime, binary, host or isolation boundary.
+- A host-local attacker able to access a loopback-bound local API may use the local-development exception while `SOC_VERIFIER_TOKEN` is unset. Configure the dedicated token whenever local peers are not all trusted.
+- A shared general SOC token remains a broad write credential for non-verifier record types; it is not user/tenant RBAC.
+- No verdict received through this API should be described as signed or independently reproduced solely because the credential matched.
