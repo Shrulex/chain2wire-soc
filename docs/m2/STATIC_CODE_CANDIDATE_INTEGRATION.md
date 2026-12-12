@@ -76,19 +76,33 @@ The global evidence graph is an exact-reference inspection aid, not a causal att
 
 | Surface | Intended check | Evidence status for this branch |
 |---|---|---|
-| Typed contract | Valid candidate accepted; forged `verified=true`, alert IDs, missing hashes, and non-code sources rejected | Added tests; CI pending |
-| Stable identity | Identical inputs yield identical event IDs and payloads | Added tests; CI pending |
-| Publisher | HTTPS required except loopback, redirect refusal, batch/response bounds, timeout and malformed acknowledgement handling | Unit tests plus a new loopback HTTP integration test running the real SOC app under Uvicorn; exact-head CI pending |
-| Graph-to-SOC wire path | Graph `/analyze/code` → real `urllib` publisher → SOC Uvicorn TCP listener → SQLite → authenticated private read; exact retry and new-build ID | Added `tests/test_graph_soc_http_integration.py`; exact-head CI pending. This is local loopback integration, not hosted Render E2E |\n| SOC authorization | Dedicated candidate token, read-only rejection, no fallback to the general SOC write token, private candidate reads | Added API tests; CI pending |
-| Storage | Atomic batch, exact duplicate idempotency, content conflict rollback | Existing store transaction path reused; branch tests pending |
-| Graph and triage | Candidate visible as a non-alert node; candidate alone cannot create an incident; decisions unchanged by candidate-only context | Added tests; CI pending |
-| Hosted production | No candidate write path enabled on the public read-only Render demo | Configuration review only; no hosted candidate write attempted |
+| Typed contract | Valid candidate accepted; forged `verified=true`, alert IDs, missing hashes, and non-code sources rejected | Passed exact-head PR #114 CI |
+| Stable identity | Identical inputs yield identical event IDs and payloads; build/PR/extractor changes produce new IDs | Passed exact-head PR #114 CI |
+| Publisher | HTTPS required except loopback, redirect refusal, batch/response bounds, timeout and malformed acknowledgement handling | Passed exact-head PR #114 CI, including loopback Uvicorn integration |
+| Graph-to-SOC wire path | Graph `/analyze/code` → real `urllib` publisher → SOC Uvicorn TCP listener → SQLite → authenticated private read; exact retry and new-build ID | Passed exact-head PR #114 CPU/application CI. This is local loopback integration, not hosted Render E2E |\n| SOC authorization | Dedicated candidate token, read-only rejection, no fallback to the general SOC write token, private candidate reads | Passed exact-head PR #114 CI |
+| Storage | Atomic batch, exact duplicate idempotency, content conflict rollback | Passed exact-head PR #114 CPU/application CI |
+| Graph and triage | Candidate visible as a non-alert node; candidate alone cannot create an incident; decisions unchanged by candidate-only context | Passed exact-head PR #114 CPU/application CI |
+| Hosted production | No candidate write path enabled on the public read-only Render demo | Verified configuration and Render environment: public route remains read-only; no hosted candidate write attempted |
 
 A passing CI run can validate the tested contracts and local service interaction. It does not establish scanner precision, exploitability, real-world detection performance, durable cloud retention, or hostile-code isolation.
 
+## Private dashboard inventory (separate feature branch)
+
+The isolated `feature/private-code-candidate-dashboard` branch adds a read-only inventory page at `/code-candidates`. It is not yet merged and does not change the production Render deployment.
+
+The dashboard API route requires two independent server-side configuration values:
+
+- `SOC_CANDIDATES_UI_TOKEN`: random operator access credential (minimum 32 UTF-8 bytes). The operator enters it into the page; it is held in component memory only and sent only to the same-origin dashboard API route.
+- `SOC_API_READ_TOKEN`: independent read credential used only by the dashboard server when calling the SOC API. It is never sent to the browser.
+
+The route fails closed with HTTP 503 if either setting is absent, returns 401 for missing/incorrect operator authorization, validates a bounded limit (1–200), and sets `Cache-Control: private, no-store`. It never accepts a write request. Both values must remain absent from Render until a separate production privacy/access review approves a deployment. Never use `NEXT_PUBLIC_` prefixes.
+
+For a local-only setup, generate two independent values with `python -c "import secrets; print(secrets.token_hex(32))"`. Configure `SOC_API_READ_TOKEN` on both the SOC API and the dashboard server, and configure `SOC_CANDIDATES_UI_TOKEN` only on the dashboard server. Use the local dashboard environment file, never commit real values, and never re-use `SOC_API_TOKEN` or `SOC_CANDIDATE_WRITE_TOKEN`.
+
+The full-stack CI smoke uses two fresh per-run random credentials, tests disabled mode, missing-token rejection, invalid-limit rejection, and an authorized read of an empty candidate list. Public Render smoke continues to run without the UI token and must observe HTTP 503. The dashboard does not write to SOC or create incidents.
+
 ## Remaining work
 
-- Run exact-head CPU/application and dependency-security CI; inspect any failures before merge.
-- Exercise publisher-to-SOC persistence through a local integration test with a generated test token; never use production data or expose the token in logs/artifacts.
-- Add dashboard presentation only after the stored candidate shape and read permissions are stable.
+- Run exact-head CI for the separate private dashboard page and inspect any failures before merge.
+- Keep the public Render inventory disabled; do not add either UI/read token to Render as part of this branch.
 - Keep candidates excluded from alert counts, automatic disposition gates, and model evaluation unless a separately reviewed design explicitly changes those contracts.
