@@ -29,7 +29,7 @@ def analyze_npm_package_sources(
         raise ValueError("package analysis accepts at most 50 source files")
 
     manifests = [(path, source) for path, source in files if PurePosixPath(path).name == "package.json"]
-    if len(manifests) != 1 or manifests[0][0] != "package.json":
+    if len(manifests) != 1:
         raise ValueError("exactly one root package.json is required")
     try:
         manifest = json.loads(manifests[0][1])

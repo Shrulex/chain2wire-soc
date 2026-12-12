@@ -104,8 +104,18 @@ def test_analyze_package_rejects_unsupported_files():
 def test_package_request_enforces_aggregate_source_limit():
     request = _package_request()
     request["files"] = [
-        {"path": f"src/file-{i}.js", "source_code": "x" * 900_000}
-        for i in range(5)
+        {
+            "path": "package.json",
+            "source_code": (
+                '{"name":"demo-package","version":"1.2.3","padding":"'
+                + ("x" * 899_900)
+                + '"}'
+            ),
+        },
+        *[
+            {"path": f"src/file-{i}.js", "source_code": "x" * 900_000}
+            for i in range(4)
+        ],
     ]
     with pytest.raises(ValidationError, match="4 MiB"):
         PackageAnalysisRequest.model_validate(request)
