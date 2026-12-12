@@ -153,7 +153,7 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 
 ### Deployment and research boundaries at this snapshot
 
-- Render API deploy dep-dcef16p5efls738otgng and dashboard deploy dep-dcef16p5efls738otgrg are both live for main bb12b3b, one-instance Free services in Singapore. GitHub-hosted live read-only smoke run 48944727215 passed 22 public checks, including four API mutation probes returning 405 and five dashboard CSRF probes returning 403; no valid mutation was sent.
+- Render API deploy dep-dcef16p5efls738otgng and dashboard deploy dep-dcef16p5efls738otgrg are both live for main bb12b3b, one-instance Free services in Singapore. GitHub-hosted live read-only smoke run 48944821034 (Actions v7) passed 22 public checks, including four API mutation probes returning 405 and five dashboard CSRF probes returning 403; no valid mutation was sent.
 - The research-only draft PR #100 remains isolated and is synchronized with main by a two-parent merge commit. It does not add any runtime code to production.
 - No balanced independently label-audited benchmark is admitted, no public-data model is trained, and no real-world detection precision/recall/FPR is claimed.
 - Render SQLite remains ephemeral; M4 remains fixed-fixture verification rather than arbitrary hostile-code isolation; the unified live detector orchestrator, distributed throttling, tamper-evident audit retention and automatic containment are not provided.
@@ -166,3 +166,10 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 - Four API mutation probes were rejected with HTTP 405. Four dashboard telemetry/SBOM/Sigma POST proxy probes and one mismatched-Origin probe were rejected with HTTP 403. No valid mutation, upload or real telemetry was sent.
 - Artifact 16604212871 (840-byte ZIP), retained to 2027-01-11; ZIP digest 95bcfc20e66cdc533c3cb68c5a4c6fe652b459b75a41fd4228815a5bdc9dce57.
 - The v7 refresh for the isolated verification workflow was subsequently pushed; that follow-up hosted run is tracked separately and does not invalidate the successful pre-refresh 22-check result.
+
+
+### Final public verification after migrating the smoke workflow to Actions v7
+
+- Run [48944821034](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944821034) completed successfully on 12 December 2026 with 22/22 checks. The workflow used checkout@v7, setup-python@v7 and upload-artifact@v7.
+- The deployed API and dashboard remained on main bb12b3b. Four backend mutation probes returned 405; four dashboard POST proxies plus a mismatched-Origin probe returned 403. All empty/read-only checks and rendered page checks passed. No valid write was attempted.
+- Report SHA-256: 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb. Artifact 16604342207, 839 bytes, retained to 2027-01-11; ZIP SHA-256 223167c038d107160eeb8fd4f620c231d4a4197f7b0033fd190b8ebfc2498930.
