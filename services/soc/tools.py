@@ -72,6 +72,7 @@ def collect_evidence_inventory(
     # A verdict counts toward the decision only when its event_id or alert_id
     # explicitly identifies an alert that participates in a code<->flow edge.
     explicitly_linked_verdict_ids: set[str] = set()
+    verifier_linked_alert_ids: set[str] = set()
     for edge in incident.edges:
         left = by_id.get(edge.source_record_id)
         right = by_id.get(edge.target_record_id)
@@ -89,12 +90,15 @@ def collect_evidence_inventory(
         explicit_verifier_link = bool(
             {"sandbox.event_id", "sandbox.alert_id"} & set(edge.matched_keys)
         )
-        if (
-            explicit_verifier_link
-            and get_alert_id(alert) in cross_layer_alert_ids
-        ):
+        alert_id = get_alert_id(alert)
+        if explicit_verifier_link and alert_id in cross_layer_alert_ids:
             explicitly_linked_verdict_ids.add(verdict.verdict_id)
+            verifier_linked_alert_ids.add(alert_id)
 
+    detector_alert_ids = {
+        get_alert_id(alert) for alert in [*code_alerts, *flow_alerts]
+    }
+    unbound_detector_alert_ids = detector_alert_ids - verifier_linked_alert_ids
     linked_verdicts = [
         verdict for verdict in verdicts
         if verdict.verdict_id in explicitly_linked_verdict_ids
@@ -135,6 +139,8 @@ def collect_evidence_inventory(
         },
         "linked_sandbox_verdicts": linked_verdicts,
         "unlinked_sandbox_verdicts": unlinked_verdicts,
+        "verifier_linked_alert_ids": sorted(verifier_linked_alert_ids),
+        "unbound_detector_alert_ids": sorted(unbound_detector_alert_ids),
         "cross_layer_edges": cross_layer_edges,
         "cross_layer_alert_ids": sorted(cross_layer_alert_ids),
         "matched_provenance_keys": sorted({
@@ -231,7 +237,13 @@ def challenger_tool(investigator: dict[str, Any]) -> dict[str, Any]:
         challenges.append(
             "No deterministic sandbox verdict is explicitly linked to the cross-layer alert chain."
         )
-    elif not verification["all_deterministic"]:
+    elif inventory["unbound_detector_alert_ids"]:
+        challenges.append(
+            "One or more code/flow alerts lack an explicit deterministic verifier binding: "
+            + ", ".join(inventory["unbound_detector_alert_ids"])
+            + "."
+        )
+    if verification["count"] and not verification["all_deterministic"]:
         challenges.append(
             "At least one linked verification result is TIMEOUT, HARNESS_ERROR, or INCONCLUSIVE."
         )
@@ -303,9 +315,13 @@ def judge_tool(
         and inventory["flow_alerts"]
         and inventory["cross_layer_edges"]
     )
+    all_detector_alerts_bound = bool(alerts) and not inventory[
+        "unbound_detector_alert_ids"
+    ]
 
     if (
         cross_layer_confirmed
+        and all_detector_alerts_bound
         and verification["has_exploit"]
         and not contradiction
         and verification["all_deterministic"]
@@ -319,6 +335,7 @@ def judge_tool(
         )
     elif (
         linked_verdicts
+        and all_detector_alerts_bound
         and all(
             verdict.verdict == VerificationVerdict.NO_EXPLOIT
             for verdict in linked_verdicts

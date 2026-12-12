@@ -40,7 +40,7 @@ def flow_payload():
 def sandbox_payload():
     return {
         "verdict_id": "api-sandbox-verdict",
-        "event_id": "api-flow-event",
+        "event_id": "api-code-event",
         "alert_id": "api-flow-alert",
         "scenario_id": "api-scenario",
         "sandbox_type": "synthetic-fixture",

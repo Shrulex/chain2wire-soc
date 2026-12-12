@@ -42,7 +42,7 @@ def flow_payload():
 def sandbox_payload():
     return {
         "verdict_id": "dash-sandbox-verdict",
-        "event_id": "dash-flow-event",
+        "event_id": "dash-code-event",
         "scenario_id": "dash-scenario",
         "alert_id": "dash-flow-alert",
         "sandbox_type": "synthetic-fixture",

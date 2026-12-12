@@ -6,7 +6,7 @@ from eval.run_soc_demo import run_demo
 def test_m8_demo_exercises_expected_soc_dispositions_and_sarif(tmp_path):
     report = run_demo(tmp_path)
 
-    assert report["demo_version"] == "m8-soc-orchestrator-v2"
+    assert report["demo_version"] == "m8-soc-orchestrator-v3"
     assert report["not_a_performance_claim"] is True
     assert report["scenario_count"] == 8
     assert report["passed_scenarios"] == 8

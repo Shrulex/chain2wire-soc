@@ -48,7 +48,9 @@ def flow_alert(score=0.9):
 def verifier(verdict):
     return SandboxVerdict(
         verdict_id=f"sandbox-{verdict.value.lower()}",
-        event_id="flow-event",
+        # Bind the same deterministic verifier result to both sides of the
+        # exact code<->flow chain, rather than only to the flow alert.
+        event_id="code-event",
         alert_id="flow-alert",
         scenario_id="scenario",
         sandbox_type="fixture",
@@ -74,7 +76,7 @@ def test_cross_layer_link_plus_positive_verification_escalates():
 
     assert decision.final_verdict == "ESCALATE_BLOCK"
     assert decision.confidence == 0.95
-    assert len(incident.edges) == 2
+    assert len(incident.edges) == 3
 
 
 def test_low_detector_scores_plus_only_no_exploit_can_dismiss():
@@ -291,3 +293,44 @@ def test_sigma_only_signal_always_requires_human_review():
     assert sigma_results[0]["level"] == "note"
     assert sigma_results[0]["properties"]["contextOnly"] is True
     assert sigma_results[0]["properties"]["independentMaliciousnessVerdict"] is False
+
+def test_partial_verifier_coverage_cannot_escalate_other_unverified_alerts():
+    extra_code = code_alert().model_copy(
+        update={
+            "event_id": "additional-code-event",
+            "alert_id": "additional-code-alert",
+        }
+    )
+    records = [
+        code_alert(),
+        extra_code,
+        flow_alert(),
+        # This verifier binds the original code event and flow alert, but it
+        # does not bind the additional code alert in the same incident.
+        verifier(VerificationVerdict.PASS_EXPLOIT),
+    ]
+    _, decision = run(records)
+
+    assert decision.final_verdict == "NEEDS_HUMAN"
+    assert "additional-code-alert" in decision.challenger_rebuttal
+
+
+def test_partial_verifier_coverage_cannot_dismiss_other_unverified_alerts():
+    extra_flow = flow_alert(0.2).model_copy(
+        update={
+            "event_id": "additional-flow-event",
+            "alert_id": "additional-flow-alert",
+        }
+    )
+    records = [
+        code_alert(0.2),
+        flow_alert(0.2),
+        extra_flow,
+        # This verifier binds the code and original flow alert only.
+        verifier(VerificationVerdict.NO_EXPLOIT),
+    ]
+    _, decision = run(records)
+
+    assert decision.final_verdict == "NEEDS_HUMAN"
+    assert "additional-flow-alert" in decision.challenger_rebuttal
+
