@@ -156,6 +156,8 @@ services:
       SOC_DATABASE_ENCRYPTION_REQUIRED: "true"
       SOC_API_TOKEN: "${SOC_API_TOKEN:-chain2wire-local-development-only}"
       SOC_API_READ_TOKEN: "${SOC_API_READ_TOKEN:-${SOC_API_TOKEN:-chain2wire-local-development-only}}"
+      # Separate verifier identity; blank means loopback-only verifier writes.
+      SOC_VERIFIER_TOKEN: "${SOC_VERIFIER_TOKEN:-}"
     ports:
       - "127.0.0.1:8002:8002"
     volumes:
