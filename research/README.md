@@ -4,11 +4,11 @@ This branch is a literature and methodology update based on the current applicat
 
 ## Current application baseline
 
-Research documents must be read against the current main commit recorded on 12 December 2026: 701ec4faf6b55dd50aa0cd3cd125cba0466320a5.
+Research conclusions are reconciled against the current application code at main commit on 12 December 2026: 701ec4faf6b55dd50aa0cd3cd125cba0466320a5.
 
 The current application baseline includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy requiring every code/flow detector alert to be explicitly verifier-bound before automatic disposition (PR #103), versioned Sigma match events through the durable outbox and mTLS/ACL Redpanda relay (PR #98), CISA KEV and exact-version malicious-package context, Sigstore/in-toto source provenance, encrypted local SQLite backup/restore tools, and a read-only dashboard/API demo on Render Free.
 
-Engineering evidence is not empirical detection evidence. PR #98 passed CPU/application CI, dependency audit, relay runtime smoke, public telemetry normalizer compatibility, CISA KEV and malicious-package feed compatibility, and OpenSSF dataset admission on its exact head. PR #99 and PR #101 merged request-correlation work into this baseline. PR #103 requires every code/flow detector alert to have an explicit deterministic-verifier reference before automatic disposition. PR #106 requires a separate SOC_VERIFIER_TOKEN for remote sandbox-verdict writes; that token is credential separation, not signed attestation. PR #107 completed the Setup Node v7 migration. PR #103 additionally requires explicit verifier bindings for all code/flow detector alerts before automatic escalation or dismissal; partial coverage remains NEEDS_HUMAN. The API services now emit redacted route-template access logs and server-minted request IDs; the middleware disables Uvicorn's raw access logger even if a Render dashboard-level start command omits `--no-access-log`. This remains operational telemetry, not a durable audit trail. The hosted Render demo is empty, read-only, ephemeral, and configured on Render Free; do not import real evidence there.
+Engineering evidence is not empirical detection evidence. PR #98 passed CPU/application CI, dependency audit, relay runtime smoke, public telemetry normalizer compatibility, CISA KEV and malicious-package feed compatibility, and OpenSSF dataset admission on its exact head. PR #99 and PR #101 merged request-correlation work into this baseline. PR #103 requires every code/flow detector alert to have an explicit deterministic-verifier reference before automatic disposition. PR #106 requires a separate SOC_VERIFIER_TOKEN for remote sandbox-verdict writes; that token is credential separation, not signed attestation. PR #107 completed the Setup Node v7 migration. PR #108 reconciled verifier-credential and CI documentation; PR #109 applied the Next.js 16.5.1 / React 19.3.1 patch updates. Neither changes the research claims or data-admission status. PR #103 additionally requires explicit verifier bindings for all code/flow detector alerts before automatic escalation or dismissal; partial coverage remains NEEDS_HUMAN. The API services now emit redacted route-template access logs and server-minted request IDs; the middleware disables Uvicorn's raw access logger even if a Render dashboard-level start command omits `--no-access-log`. This remains operational telemetry, not a durable audit trail. The hosted Render demo is empty, read-only, ephemeral, and configured on Render Free; do not import real evidence there.
 
 ## Research state
 
@@ -32,8 +32,7 @@ The key falsifiable comparison is CrossHound-style endpoint-plus-time matching v
 - literature/PDF_ACCESS_AND_RIGHTS_REGISTER.md — PDF access and lawful redistribution decisions.
 - base-paper/README.md — recommended reading and critical-review template.
 - method/RESEARCH_PROTOCOL_2026-12-12.md — hypotheses, task boundaries, dataset admission, metrics and exit criteria.
-- literature/CHAIN2WIRE_BASE_PAPER_EXPERIMENT_MAP.md — paper-to-subsystem mapping, baselines, metrics and unsupported claims.
-- literature/CHAIN2WIRE_BASE_PAPER_EXPERIMENT_MAP.md — implementation-to-literature mapping, exact comparisons, and claim boundaries.
+- literature/CHAIN2WIRE_BASE_PAPER_EXPERIMENT_MAP.md — implementation-to-literature mapping, exact comparisons, baselines, metrics and claim boundaries.
 - datasets/CANDIDATE_DATASET_SCREEN_2026-12-12.md — cross-layer/package corpus rights, labels, scale and admission decisions.
 - ../docs/research/DATASET_MANIFEST.md — canonical dataset admission status and limitations.
 
