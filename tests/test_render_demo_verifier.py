@@ -52,6 +52,11 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
                 url, 503, "Service Unavailable", {"X-Request-ID": "c" * 32},
                 io.BytesIO(b'{"detail":"Telemetry import is disabled in this hosted read-only deployment."}'),
             )
+        if url.endswith("/api/code-candidates?limit=3"):
+            raise urllib.error.HTTPError(
+                url, 503, "Service Unavailable", {"X-Request-ID": "d" * 32},
+                io.BytesIO(b'{"detail":"Private code-candidate inventory is disabled in this dashboard environment."}'),
+            )
         if url.endswith("/"):
             return _Response("<html><h1>Chain2Wire</h1></html>")
         if url.endswith("/provenance"):
@@ -62,6 +67,8 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             return _Response("<html><h1>Telemetry records</h1></html>")
         if url.endswith("/ingest"):
             return _Response("<html><h1>Import telemetry</h1></html>")
+        if url.endswith("/code-candidates"):
+            return _Response("<html><h1>Code candidates</h1></html>")
         return _Response({"detail": "not found"})
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen) as mocked:
@@ -73,7 +80,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
 
     assert report["passed"] is True
     assert report["data_mode"] == "empty_no_synthetic_seed"
-    assert report["check_count"] == 17
+    assert report["check_count"] == 19
     assert [
         {key: value for key, value in check.items() if key != "request_id"}
         for check in report["checks"][-4:]
@@ -90,7 +97,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
         and all(character in "0123456789abcdef" for character in check["request_id"])
         for check in checks_with_ids
     )
-    assert mocked.call_count == 17
+    assert mocked.call_count == 19
 
 
 def test_hosted_verifier_fails_if_synthetic_seeding_is_enabled():
@@ -118,7 +125,7 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
     output = tmp_path / "evidence" / "render-check.json"
     calls = {}
 
-    def fake_verify(api_url, dashboard_url, timeout):
+    def fake_verify(api_url, dashboard_url, timeout, candidate_ui_token=None):
         calls.update({
             "api_url": api_url,
             "dashboard_url": dashboard_url,
