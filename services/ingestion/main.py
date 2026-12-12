@@ -351,11 +351,8 @@ def create_app(
         return {
             "rule": metadata, "records_scanned": scanned,
             "matches_created": matches_created, "evaluation": "context_only",
-            "soc_relay_delivery": (
-                "published" if configured_publisher is not None and store.pending_count() == 0
-                else "pending" if configured_publisher is not None
-                else "local_only"
-            ),
+            "sigma_match_relay_configured": configured_publisher is not None,
+            "outbox_pending": store.pending_count(),
         }
 
     @app.get("/api/v1/outbox/status")
