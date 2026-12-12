@@ -1,0 +1,127 @@
+name: DIVE Zenodo metadata preflight
+run-name: "DIVE record metadata preflight (${{ github.sha }})"
+
+concurrency:
+  group: dive-record-metadata-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dive-record-preflight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  record-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch only the pinned Zenodo record metadata
+        env:
+          RECORD_ID: "18519253"
+          EXPECTED_LICENSE: "cc-by-4.0"
+          OUTPUT_PATH: ${{ runner.temp }}/dive-record-metadata-summary.json
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          record_id = int(os.environ["RECORD_ID"])
+          url = f"https://zenodo.org/api/records/{record_id}"
+          request = urllib.request.Request(
+              url,
+              headers={
+                  "Accept": "application/json",
+                  "User-Agent": "Chain2Wire-SOC-research-metadata-audit/1.0",
+              },
+          )
+
+          for attempt in range(3):
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      if response.status != 200:
+                          raise RuntimeError(f"Zenodo returned HTTP {response.status}")
+                      record = json.loads(response.read().decode("utf-8"))
+                  break
+              except (urllib.error.URLError, TimeoutError, RuntimeError) as exc:
+                  if attempt == 2:
+                      raise SystemExit(f"Zenodo metadata fetch failed: {exc}") from exc
+                  time.sleep(attempt + 1)
+
+          metadata = record.get("metadata") or {}
+          license_data = metadata.get("license") or {}
+          license_id = license_data.get("id") if isinstance(license_data, dict) else license_data
+          files = record.get("files") or []
+          file_rows = []
+          for item in files:
+              file_rows.append({
+                  "key": item.get("key"),
+                  "size_bytes": item.get("size"),
+                  "checksum": item.get("checksum"),
+                  "file_type": item.get("type"),
+              })
+
+          expected = {
+              "DIVE_Raw_Data.zip",
+              "DIVE_Preprocessed_Data.zip",
+              "DIVE_Labels.zip",
+          }
+          available = {row["key"] for row in file_rows if row.get("key")}
+          summary = {
+              "record_id": record.get("id"),
+              "doi": metadata.get("doi"),
+              "conceptdoi": metadata.get("conceptdoi"),
+              "title": metadata.get("title"),
+              "version": metadata.get("version"),
+              "publication_date": metadata.get("publication_date"),
+              "license_id": license_id,
+              "expected_license_id": os.environ["EXPECTED_LICENSE"],
+              "license_matches_expected": license_id == os.environ["EXPECTED_LICENSE"],
+              "file_count": len(file_rows),
+              "total_file_bytes": sum(row["size_bytes"] or 0 for row in file_rows),
+              "required_dataset_archives_present": sorted(expected.intersection(available)),
+              "required_dataset_archives_missing": sorted(expected - available),
+              "files": sorted(file_rows, key=lambda row: row.get("key") or ""),
+              "acquisition_policy": {
+                  "record_metadata_only": True,
+                  "dataset_archive_downloaded": False,
+                  "contract_source_downloaded": False,
+                  "package_or_code_executed": False,
+                  "model_training_performed": False,
+                  "performance_metrics_computed": False,
+              },
+          }
+
+          if record.get("id") != record_id:
+              raise SystemExit(f"Unexpected Zenodo record id: {record.get('id')}")
+          if license_id != os.environ["EXPECTED_LICENSE"]:
+              raise SystemExit(f"Fail closed: expected CC BY 4.0 (cc-by-4.0), got {license_id!r}")
+          if expected - available:
+              raise SystemExit(
+                  "Fail closed: expected DIVE archive names absent: "
+                  + ", ".join(sorted(expected - available))
+              )
+
+          Path(os.environ["OUTPUT_PATH"]).write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload metadata-only report
+        uses: actions/upload-artifact@v7
+        with:
+          name: dive-zenodo-record-metadata
+          path: ${{ runner.temp }}/dive-record-metadata-summary.json
+          if-no-files-found: error
+          retention-days: 14
