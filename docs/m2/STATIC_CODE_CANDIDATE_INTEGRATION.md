@@ -55,7 +55,7 @@ The rate limiter is process-local; it is not a distributed quota, WAF, DDoS cont
 - Publisher request timeout is 5 seconds and response body is capped at 64 KiB.
 - SOC batch admission is independently limited to 100 typed records and remains subject to the SOC API's request-body limit.
 - Source snippets and raw source code are not stored by the candidate adapter. The record contains hashes and metadata; SQLite at-rest encryption depends on the SOC database encryption configuration and must not be assumed when SQLCipher is not enabled.
-- The candidate ID is deterministic over the scenario, repository/file, commit, source hash, graph/node, and rule identity. Exact retries therefore reach the store's idempotency path.
+- The candidate ID is deterministic over scenario, PR/commit/build/container provenance, source ecosystem, repository/file, language, source hash, graph/node/rule/sink/category, candidate-evidence hash, and extractor version. Exact retries in the same provenance context therefore reach the store's idempotency path; a new build or changed extractor/evidence version receives a distinct ID.
 
 ## Decision and evidence semantics
 
