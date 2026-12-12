@@ -553,6 +553,8 @@ def test_static_candidates_use_dedicated_atomic_batch_and_safe_read_model():
     app = create_app(
         store=SQLiteSocStore(),
         candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
         enable_write_rate_limit=False,
     )
     payload = static_candidate_payload()
@@ -609,6 +611,8 @@ def test_static_candidate_batch_conflict_rolls_back_entire_batch():
     app = create_app(
         store=SQLiteSocStore(),
         candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
         enable_write_rate_limit=False,
     )
     headers = {"Authorization": "Bearer candidate-write-secret"}
@@ -643,6 +647,8 @@ def test_static_candidate_cannot_bypass_dedicated_route_or_create_incident():
     app = create_app(
         store=SQLiteSocStore(),
         candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
         enable_write_rate_limit=False,
     )
     payload = static_candidate_payload()
@@ -676,6 +682,8 @@ def test_static_candidate_ingestion_is_disabled_in_read_only_mode():
     app = create_app(
         store=SQLiteSocStore(),
         candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
         read_only=True,
         enable_write_rate_limit=False,
     )
@@ -693,6 +701,8 @@ def test_static_candidate_payload_rejects_verifier_or_alert_claims():
     app = create_app(
         store=SQLiteSocStore(),
         candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
         enable_write_rate_limit=False,
     )
     headers = {"Authorization": "Bearer candidate-write-secret"}
@@ -715,3 +725,56 @@ def test_static_candidate_payload_rejects_verifier_or_alert_claims():
 
     assert verified_response.status_code == 422
     assert alert_response.status_code == 422
+
+
+def test_remote_candidate_ingestion_does_not_fall_back_to_general_soc_token():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="general-soc-write-secret",
+        candidate_write_token="",
+        enable_write_rate_limit=False,
+    )
+    with TestClient(app, client=("203.0.113.24", 43123)) as client:
+        response = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [static_candidate_payload()]},
+            headers={"Authorization": "Bearer general-soc-write-secret"},
+        )
+
+    assert response.status_code == 503
+    assert "SOC_CANDIDATE_WRITE_TOKEN" in response.json()["detail"]
+
+
+def test_remote_candidate_read_requires_private_read_token_even_in_read_only_demo():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="",
+        read_api_token="",
+        read_only=True,
+        seed_demo=False,
+        enable_write_rate_limit=False,
+    )
+    with TestClient(app, client=("198.51.100.44", 43123)) as client:
+        response = client.get("/api/v1/code-candidates")
+
+    assert response.status_code == 503
+    assert "SOC_API_READ_TOKEN" in response.json()["detail"]
+
+
+def test_remote_candidate_read_accepts_configured_read_token():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="",
+        read_api_token="candidate-read-secret",
+        enable_write_rate_limit=False,
+    )
+    with TestClient(app, client=("198.51.100.45", 43123)) as client:
+        unauthorised = client.get("/api/v1/code-candidates")
+        authorised = client.get(
+            "/api/v1/code-candidates",
+            headers={"Authorization": "Bearer candidate-read-secret"},
+        )
+
+    assert unauthorised.status_code == 401
+    assert authorised.status_code == 200
+    assert authorised.json()["record_count"] == 0
