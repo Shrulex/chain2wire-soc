@@ -17,6 +17,7 @@ from services.graph_ml.extractor import extract_code_graph
 from services.graph_ml.package_hooks import extract_npm_manifest_graph, attach_setup_py_hooks
 from services.graph_ml.sink_candidates import find_sink_candidates
 from services.graph_ml.package_analysis import analyze_npm_package_sources
+from services.graph_ml.npm_archive import ArchiveLimitError, read_npm_package_archive
 from services.graph_ml.scoring import score_sink_candidates
 from services.graph_ml.slices import extract_source_slice
 from shared.schemas import CodeSliceAlert, LayerSource
@@ -456,6 +457,70 @@ def create_app(
             },
         }
 
+    @app.post("/analyze/package/archive")
+    async def analyze_package_archive(
+        http_request: Request,
+        authorization: str | None = Header(default=None),
+        scenario_id: str = Header(..., alias="X-Chain2Wire-Scenario-Id"),
+        repository: str = Header(..., alias="X-Chain2Wire-Repository"),
+        package_name: str = Header(..., alias="X-Chain2Wire-Package-Name"),
+        package_version: str = Header(..., alias="X-Chain2Wire-Package-Version"),
+        pr_id: str | None = Header(default=None, alias="X-Chain2Wire-PR-Id"),
+        commit_sha: str | None = Header(default=None, alias="X-Chain2Wire-Commit-Sha"),
+        build_id: str | None = Header(default=None, alias="X-Chain2Wire-Build-Id"),
+        container_id: str | None = Header(default=None, alias="X-Chain2Wire-Container-Id"),
+        persist_candidates: bool = Header(default=False, alias="X-Chain2Wire-Persist-Candidates"),
+    ) -> dict[str, Any]:
+        """Analyze a bounded npm .tgz in memory; never write or execute archive members."""
+        require_graph_api_access(http_request, authorization)
+        media_type = (http_request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+        if media_type not in {"application/gzip", "application/x-gzip", "application/octet-stream"}:
+            raise HTTPException(status_code=415, detail="send an npm .tgz as application/gzip or application/octet-stream")
+        declared_length = http_request.headers.get("content-length")
+        if declared_length:
+            try:
+                if int(declared_length) > 10 * 1024 * 1024:
+                    raise HTTPException(status_code=413, detail="compressed npm archive exceeds the 10 MiB safety limit")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail="invalid Content-Length") from exc
+        body = await http_request.body()
+        try:
+            archive_result = read_npm_package_archive(body)
+            package_files = [
+                PackageSourceFile(path=path, source_code=content.decode("utf-8", errors="strict"))
+                for path, content in archive_result.files
+            ]
+            package_request = PackageAnalysisRequest(
+                scenario_id=scenario_id,
+                repository=repository,
+                package_name=package_name,
+                package_version=package_version,
+                files=package_files,
+                pr_id=pr_id,
+                commit_sha=commit_sha,
+                build_id=build_id,
+                container_id=container_id,
+                persist_candidates=persist_candidates,
+            )
+        except ArchiveLimitError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except UnicodeDecodeError as exc:
+            raise HTTPException(status_code=422, detail="npm archive contains a source file that is not valid UTF-8") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result = analyze_package(package_request, http_request, authorization)
+        result["archive_input"] = {
+            "compressed_bytes": archive_result.compressed_bytes,
+            "expanded_tar_bytes": archive_result.expanded_tar_bytes,
+            "members_seen": archive_result.members_seen,
+            "files_retained": len(archive_result.files),
+            "skipped_members": archive_result.skipped_members,
+            "skipped_reasons": archive_result.skipped_reasons,
+            "filesystem_extraction": False,
+            "package_code_executed": False,
+        }
+        return result
+
     @app.post("/score/code", response_model=CodeSliceAlert)
     def score_code(
         request: CodeAnalysisRequest,
@@ -553,6 +618,7 @@ def create_app(
         path_limits={
             "/analyze/code": 16 * 1024 * 1024,
             "/analyze/package": 32 * 1024 * 1024,
+            "/analyze/package/archive": 12 * 1024 * 1024,
             "/score/code": 16 * 1024 * 1024,
         },
     )
