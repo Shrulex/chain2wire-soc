@@ -1,3 +1,4 @@
+import asyncio
 import re
 
 from fastapi import FastAPI, Request
@@ -89,3 +90,62 @@ def test_invalid_limits_are_rejected_at_startup():
         assert "max_body_bytes" in str(exc)
     else:
         raise AssertionError("invalid zero-byte limit should fail closed")
+
+
+def test_duplicate_content_length_headers_are_rejected_without_dispatch():
+    app_called = False
+    sent = []
+
+    async def downstream(scope, receive, send):
+        nonlocal app_called
+        app_called = True
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    middleware = RequestBodyLimitMiddleware(downstream, max_body_bytes=8)
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/echo",
+        "headers": [
+            (b"content-length", b"1"),
+            (b"content-length", b"1"),
+        ],
+    }
+    asyncio.run(middleware(scope, receive, send))
+
+    assert app_called is False
+    assert sent[0]["status"] == 400
+    assert b"multiple Content-Length" in sent[1]["body"]
+
+
+def test_malformed_content_length_is_rejected_without_dispatch():
+    app_called = False
+    sent = []
+
+    async def downstream(scope, receive, send):
+        nonlocal app_called
+        app_called = True
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    middleware = RequestBodyLimitMiddleware(downstream, max_body_bytes=8)
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/echo",
+        "headers": [(b"content-length", b"not-a-number")],
+    }
+    asyncio.run(middleware(scope, receive, send))
+
+    assert app_called is False
+    assert sent[0]["status"] == 400
+    assert b"invalid Content-Length" in sent[1]["body"]
