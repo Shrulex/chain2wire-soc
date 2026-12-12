@@ -1,6 +1,6 @@
 # Base-paper mapping and comparative experiment plan
 
-**Code baseline:** `main` at `3043135f8e8d4dff65b5e88388580ee44ed892ad` (includes PRs #103, #106, #107, #108 and #109).  
+**Code baseline:** `main` at `e5a0c72d522393d9f042eeafb353900450a98ae4` (includes PRs #103, #105–#113, including verifier-binding completeness, request logging, API request limits and dashboard same-origin checks). This snapshot predates the pending static-candidate evidence PR #114.  
 **Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
 
 ## Overall architectural comparator — CrossHound
@@ -21,6 +21,10 @@ Exact-ID correlation is a conservative engineering contract, not proven superior
 
 ### ProfMal — package/static/dynamic analysis
 Use as a package-analysis comparator: heterogeneous package metadata, dependency lineage and dynamic observations. Chain2Wire's OpenSSF/Datadog feeds are positive-only SBOM analyst context, not the trained ProfMal detector. M4 is fixed-fixture verification, not dynamic package execution at scale.
+
+### MalPacDetector — LLM-generated package features
+
+Use as a package-level feature-generation comparator, not as an assumption that Chain2Wire needs an LLM in its detection path. The reported MalnpmDB construction explicitly includes malicious and benign packages; its reported precision/FPR/FNR/F1 values belong to the authors' dataset and evaluation split. A fair Chain2Wire comparison would need a rights-cleared package dataset, package-family/version-grouped train/test splits, time holdout, a fixed prompt/model version, and reproducible feature extraction. Current parser candidates are deterministic rule context, not LLM-derived features.
 
 ### DySec — eBPF install-time behaviour
 Use to frame host runtime instrumentation and observable system-call/filesystem/network behaviour. Chain2Wire does not currently implement DySec's eBPF monitor. Never run untrusted packages in the ordinary shared-kernel Docker fixture. A future runtime study needs a separately threat-modelled isolation boundary, zero credentials, restricted egress, no secrets and independent review.
