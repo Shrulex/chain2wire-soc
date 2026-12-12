@@ -371,14 +371,16 @@ def test_sigma_match_correlates_only_to_its_exact_source_event():
         event_id="source-telemetry-001",
         scenario_id="scenario-001",
         source_name="security-export.xml",
-        source_format="windows_event_xml",
+        source_format="xml",
+        canonical_record_sha256="1" * 64,
         category="authentication",
     )
     unrelated = SecurityTelemetryEvent(
         event_id="source-telemetry-002",
         scenario_id="scenario-001",
         source_name="other.xml",
-        source_format="windows_event_xml",
+        source_format="xml",
+        canonical_record_sha256="2" * 64,
         category="authentication",
     )
     match = sigma_match()
