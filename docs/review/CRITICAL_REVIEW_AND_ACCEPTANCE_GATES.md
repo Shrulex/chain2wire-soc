@@ -202,7 +202,7 @@ This section supersedes the 11 December audit. It reflects the merged main-branc
 | Threat intelligence and configurable rules | Local CISA KEV sync, Datadog npm/PyPI package manifests, the pinned OpenSSF malicious-package metadata corpus, OSV version lookup for SBOMs, and a constrained Sigma rule evaluator are present. Sigma-authored ATT&CK tags are displayed as rule metadata. | **IMPLEMENTED / TESTED** as analyst context. CISA KEV is not an IOC feed; OpenSSF and Datadog are positive-only package references; Sigma matches/tags are not independently observed attacker behavior. None automatically creates an incident or response. |
 | SOC search and dashboard | Server-side telemetry search/filtering/pagination, SBOM assessment, rule pages, provenance graph and full-stack read-only HTTP smoke tests are present. The Next.js server-side proxy keeps SOC credentials out of the browser. | **VERIFIED** for the tested API/dashboard paths. This is an operator/research interface, not an enterprise SIEM workbench or multi-tenant product. |
 | API access control and abuse limits | SOC read and write credentials are separate; ingestion event detail/outbox reads require the ingestion token; only the explicitly configured read-only research demo can allow public SOC reads. Both FastAPI services use a bounded per-process, direct-peer-IP token bucket for mutations. | **IMPLEMENTED / TESTED**. Default is 120 writes/minute, burst 30, up to 4,096 client buckets. This is not distributed rate limiting, RBAC, WAF/DDoS protection, per-user identity or a secret manager. |
-| Render deployment | API and dashboard are existing one-instance Free services in Singapore on commit `acaa820cdd399b3de76a43b3e394d778663408af`; API has `SOC_READ_ONLY=true`, `SOC_DEMO_MODE=false`, and `SOC_PUBLIC_READ_ONLY=true`. | **VERIFIED / LIMITED** by Render smoke run [#48852408296](https://github.com/Shrulex/chain2wire-soc/actions/runs/48852408296): 25/25 checks passed, including empty incident/telemetry/graph/search/KEV views, dashboard routes, disabled import and four 405 mutation probes. `/tmp` SQLite remains ephemeral; this is not a production evidence store or live telemetry destination. |
+| Render deployment | API and dashboard are one-instance **Free** services in Singapore. Both deployed main commit `813c6d699e699f16ce2d0d6e54347ddae35149cf` on 12 December 2026; Render recorded both deployments as `live`. API remains `SOC_READ_ONLY=true`, `SOC_DEMO_MODE=false`, and `SOC_PUBLIC_READ_ONLY=true`. | **DEPLOYED / LIMITED**. Historical read-only route smoke [#48852408296](https://github.com/Shrulex/chain2wire-soc/actions/runs/48852408296) passed 25/25 on the prior `acaa820` baseline. The new `813c6d6` release was checked for successful Render deploy events, but a fresh external HTTP/header probe could not be completed from this execution environment. `/tmp` SQLite remains ephemeral; this is not a production evidence store or live telemetry destination. |
 
 ### What this means for a viva answer
 
@@ -287,7 +287,7 @@ These tests demonstrate same-host multi-connection idempotency behavior only. Th
 
 ## 12 December 2026 — Evidence-led claim reconciliation
 
-The current engineering and research claims are indexed in docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-11.md. It separates verified engineering paths, fixed-fixture M4 checks, synthetic M6 mechanism metrics, positive-only threat-intelligence context and still-unapproved M7 research datasets. A merged feature or green CI run proves only the exact paths exercised by its tests; it must not be promoted into an ML performance, production detection, high-availability or arbitrary-malware-safety claim.
+The current engineering and research claims are indexed in docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md. It separates verified engineering paths, fixed-fixture M4 checks, synthetic M6 mechanism metrics, positive-only threat-intelligence context and still-unapproved M7 research datasets. A merged feature or green CI run proves only the exact paths exercised by its tests; it must not be promoted into an ML performance, production detection, high-availability or arbitrary-malware-safety claim.
 
 Use the ledger together with docs/research/FAILURE_ANALYSIS.md, docs/research/EXPERIMENT_LOG.md and docs/research/DATASET_MANIFEST.md when preparing the examiner response. The M7 public ML benchmark remains blocked by dataset license/label admission and the absence of a reviewed balanced attack corpus; the OpenSSF/Datadog positive-only package feeds are analyst context only.
 
@@ -304,3 +304,33 @@ This section supersedes only the raw-event/Sigma portion of the earlier dated ba
 - A Sigma-only case must produce NEEDS_HUMAN. Sigma is not independent proof of malicious behavior; it cannot auto-block, auto-dismiss or trigger a response. SARIF emits a note with context-only flags.
 - Still not wired: the code-graph model scorer, encrypted-flow detector/scorer and deterministic sandbox are not automatically scheduled from each raw PR/build/telemetry record by a unified production orchestrator. Their standalone APIs/fixtures exist, but a missing model, verifier or required evidence stays unavailable/inconclusive—never benign.
 - Evidence boundary: a passing unit or runtime fixture proves the relevant event transport, schema and policy contract only. The runtime Sigma transport record is a controlled fixture, not a labelled attack, benchmark sample or detection-accuracy result. No ML performance claim is supported by this integration.
+
+## 12 December 2026 — post-Sigma, privacy logging and deployment reconciliation
+
+This addendum supersedes earlier deployment commit references and the earlier P1 raw-telemetry/Sigma baseline. It does not change the production-readiness or research-performance gates.
+
+### Merged engineering changes
+
+- **PR #98 — Sigma match events into SOC evidence** (`26f6e8bb73778bf9702c7a080979b472e5860b7d`): typed match events are derived from validated, stored telemetry plus pinned rule identity/digest; durable outbox and separate Redpanda topic; mTLS/ACL relay; SOC evidence store/read API/dashboard; exact source-event reference; `NEEDS_HUMAN` for Sigma-only cases; SARIF context-only. Exact PR-head CPU/application, dashboard build/full-stack, dependency, Redpanda runtime and public-input compatibility workflows passed, including CISA KEV and OpenSSF compatibility/admission.
+- **PR #99 — privacy-safe request correlation** (`22b764992b2e544900cbf6fce081b2d70f33b146`): generated 32-hex request IDs and structured route-template logs; no raw path/query/headers/cookies/client IP/body/auth token/exception message; dashboard server proxies strip client IDs and forward only valid backend IDs. Exact PR-head validation passed eight workflow groups, including OpenSSF admission.
+- **PR #101 — in-process Uvicorn access-log suppression** (`813c6d699e699f16ce2d0d6e54347ddae35149cf`): `SafeRequestLoggingMiddleware` disables `uvicorn.access` during construction, covering an existing Render dashboard-level start-command override that does not follow `render.yaml`. Added a regression test. Exact PR head passed CPU/application CI and both dependency audits.
+
+### Current main and deployment evidence
+
+- Current main: `813c6d699e699f16ce2d0d6e54347ddae35149cf`.
+- Post-merge main workflows: CPU/application CI [48936053440](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053440), live Redpanda relay runtime [48936053416](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053416), dependency audit [48936053388](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053388) all completed successfully. Sigstore provenance preparation [48936053434](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053434) succeeded; public signing was skipped because the opt-in publishing input was not enabled.
+- Render dashboard deployment `dep-dcedltvb9u1s73cgf88g` and API deployment `dep-dcedltvb9u1s73cgf84g` both completed with status `live` on the same commit.
+- Both Render services remain one-instance Free services in Singapore. No plan, billing or payment setting was modified.
+- The API's dashboard-level start command still omits `--no-access-log`; the in-process guard exists specifically so middleware construction suppresses the raw Uvicorn access logger despite that override. Logs queried after the new deployment showed no post-start request-log records to inspect. The code and deployment are verified, but an externally initiated response-header test was not available from this execution environment.
+
+### Claims still not supported
+
+- No end-to-end automatic orchestration of code-graph scoring, encrypted-flow scoring and deterministic sandbox verification from each incoming PR/build/telemetry record.
+- No trained public GNN/TCN/GraphSAGE checkpoint, admitted balanced attack/benign dataset, or real-world ML detection metric.
+- No arbitrary malware/package isolation claim; M4 remains fixed-fixture-only.
+- No durable evidence guarantee for Render; its SQLite path is ephemeral.
+- Request-correlation logs are operational telemetry, not tamper-evident audit records, and are not exported to an external SIEM.
+
+**Acceptance status:** the merged application and Free read-only demonstration are valid for controlled research/demo operation within these documented limits. They are not production SOC/XDR deployment approval.
+
+For the current post-PR-101 state, use `docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md`; the 11 December ledger is retained as a historical snapshot.
