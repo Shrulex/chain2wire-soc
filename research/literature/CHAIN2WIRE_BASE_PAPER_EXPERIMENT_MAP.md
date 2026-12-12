@@ -1,7 +1,15 @@
 # Base-paper mapping and comparative experiment plan
 
-**Code baseline:** `main` at `e5a0c72d522393d9f042eeafb353900450a98ae4` (includes PRs #103, #105–#113, including verifier-binding completeness, request logging, API request limits and dashboard same-origin checks). This snapshot predates the pending static-candidate evidence PR #114.  
+**Code baseline:** `main` at `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac` (includes PR #114's context-only static candidate bridge, dedicated SOC candidate-write/read credentials, local graph API authentication boundary, bounded request bodies, privacy-safe logging, and a real loopback graph-to-SOC HTTP regression test). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.  
 **Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
+
+
+
+## PR #114 — static candidate evidence boundary
+
+The current code baseline can optionally publish parser/rule sink candidates from local `/analyze/code` requests into typed SOC evidence records. The SOC stores candidate metadata and digests, not source snippets. A dedicated writer credential protects the batch endpoint; reads require the SOC read token. Candidate IDs bind scenario, PR/commit/build/container, source ecosystem, source/evidence hashes, graph/node/rule/sink and extractor version. Exact retries are idempotent; a changed build or extractor context receives a different ID.
+
+The graph-analysis POST routes now accept loopback clients by default and require a separate `GRAPH_API_TOKEN` for remote use, alongside HTTPS termination. The integration is tested through a real Uvicorn TCP listener and local SQLite read-back. It does not run on Render, does not execute package source, and does not turn a static candidate into a vulnerability label or detector alert. This is evidence plumbing, not evaluation evidence.
 
 ## Overall architectural comparator — CrossHound
 
