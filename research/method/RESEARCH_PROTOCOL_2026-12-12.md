@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data execution gate remains closed.  
-**Code branch:** main at `aec2358a609c98c5ee5d6092ff20cea21dd8754d` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
+**Code branch:** main at `72190e4bfa69bb5ce41d988b7c411e9407cb1377` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
 
 ## 1. Research question
 
@@ -238,3 +238,10 @@ Mandatory split constraints: grouping on identical source SHA-256, normalized op
 Scope restriction: DIVE can test source/static smart-contract code models, not host/network telemetry correlation or cross-layer SOC triage. A Solidity-specific DIVE data adapter, static baseline set and independent label-review plan are still required; no trained Chain2Wire model or DIVE metric exists.
 
 Source: [Scientific Data article](https://doi.org/10.1038/s41597-026-07025-5); [Zenodo dataset DOI](https://doi.org/10.5281/zenodo.18519253).
+
+
+## 17. Bounded npm archive reader implementation status — 12 December 2026
+
+PR #121 is merged. The local `POST /analyze/package/archive` endpoint reads a small raw npm gzip tar stream in memory and passes only UTF-8 root manifest/JS/TS source to the PR #119 analyzer. The decompressor and archive parser are bounded at 10 MiB compressed, 32 MiB expanded stream, 24 MiB declared regular-file content, 1,000 members, 50 retained source files, 1 MiB each and 4 MiB aggregate. Paths and duplicates are validated; links and non-regular entries are skipped; the gzip footer is consumed to force checksum validation. No archive members are written to disk or executed.
+
+The endpoint is not a VM/container sandbox, cannot safely process unbounded samples, and is not appropriate for the full 4.8 GB ASE archive. It is not deployed on Render. It emits source-free, unverified/unscored candidate context only; this is not proof of vulnerability or malware detection. Exact-head validation passed 544 tests, 11 skipped, 1 warning; Python/dashboard dependency audits passed.
