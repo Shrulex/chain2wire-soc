@@ -292,7 +292,26 @@ jobs:
                       if file_type in {".zip", ".zip_or_xlsx"} and depth < MAX_DEPTH:
                           nested = zf.read(info)
                           try:
-                              with zipfile.ZipFile(io.BytesIO(nested)):
+                              with zipfile.ZipFile(io.BytesIO(nested)) as nested_zip:
+                                  nested_names = set(nested_zip.namelist())
+                              if "xl/workbook.xml" in nested_names:
+                                  try:
+                                      table_rows.append({
+                                          "table_index": None,
+                                          "archive_depth": depth,
+                                          "file_type": ".xlsx",
+                                          "uncompressed_bytes": info.file_size,
+                                          "schema": xlsx_schema(nested),
+                                      })
+                                  except Exception:
+                                      table_rows.append({
+                                          "table_index": None,
+                                          "archive_depth": depth,
+                                          "file_type": ".xlsx",
+                                          "uncompressed_bytes": info.file_size,
+                                          "schema": {"status": "schema_parse_unavailable"},
+                                      })
+                              else:
                                   nested_rows.append(inspect_zip(nested, f"{archive_label}/nested-{len(nested_rows)+1}", depth + 1))
                           except zipfile.BadZipFile:
                               if file_type == ".zip_or_xlsx":
