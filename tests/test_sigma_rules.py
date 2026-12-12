@@ -267,8 +267,12 @@ def test_sigma_match_is_published_to_its_own_topic_after_source_event(tmp_path):
     topics = [topic for topic, _, _ in publisher.messages]
     assert set(topics) == {"security.telemetry", "security.sigma.matches"}
     assert len(topics) == 2
-    source_payload = json.loads(publisher.messages[0][2])
-    derived_payload = json.loads(publisher.messages[1][2])
+    payloads_by_topic = {
+        topic: json.loads(payload_json)
+        for topic, _, payload_json in publisher.messages
+    }
+    source_payload = payloads_by_topic["security.telemetry"]
+    derived_payload = payloads_by_topic["security.sigma.matches"]
     assert derived_payload["event_type"] == "sigma_rule_match"
     assert derived_payload["source_event_id"] == source_payload["event_id"]
     assert derived_payload["rule_id"] == imported.json()["rule"]["rule_id"]
