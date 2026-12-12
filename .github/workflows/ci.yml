@@ -86,13 +86,8 @@ jobs:
         run: npm run build
       - name: Generate ephemeral test-only dashboard read credentials
         run: |
-          python - <<'PY'
-          import os
-          import secrets
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write(f"SOC_API_READ_TOKEN={secrets.token_hex(32)}\\n")
-              env_file.write(f"SOC_CANDIDATES_UI_TOKEN={secrets.token_hex(32)}\\n")
-          PY
+          echo "SOC_API_READ_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(32))')" >> "$GITHUB_ENV"
+          echo "SOC_CANDIDATES_UI_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(32))')" >> "$GITHUB_ENV"
       - name: Start read-only SOC API for full-stack smoke test
         env:
           SOC_READ_ONLY: "true"
