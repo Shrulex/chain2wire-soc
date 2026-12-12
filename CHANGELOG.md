@@ -21,9 +21,14 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 ### Evidence boundary
 - The runtime Sigma message is a controlled transport/policy fixture, not malicious ground truth or a benchmark sample.
 - This change does not wire the separate code-graph, encrypted-flow or deterministic sandbox subsystems into a unified detector orchestrator and does not add ML performance evidence.
-- All validation is pending the exact pull-request head's CI and mTLS Redpanda runtime workflow.
+- Exact PR #98 head passed CPU/application CI, dashboard production build/full-stack HTTP smoke, dependency audit, live Redpanda mTLS/ACL runtime and public telemetry/CISA KEV/malicious-package/OpenSSF compatibility and admission workflows.
 
 ### Added — privacy-safe request correlation
 - Added server-generated 32-character hexadecimal request IDs to SOC and ingestion API responses and structured route-template access logs that exclude raw paths, query values, headers, cookies, client IPs, bodies, tokens and exception messages.
 - Added generic exception responses and explicit truncated-stream logging; disabled raw Uvicorn access logging across Render, Compose, Docker, CI and documented local launch paths.
 - Added Next.js proxy propagation for validated backend request IDs while discarding browser-supplied IDs. Logs are operational telemetry only, not a durable/tamper-evident audit trail.
+
+### Added — in-process request-log privacy guard (PR #101)
+- Disabled the `uvicorn.access` logger when `SafeRequestLoggingMiddleware` is constructed, protecting existing Render services whose dashboard-level start command does not automatically track `render.yaml`.
+- Added a regression test for the middleware-construction guard. PR #101 exact-head CPU/application and dependency audits passed; post-merge main CI and live Redpanda runtime also passed.
+- Both Free Render services deployed main commit `813c6d699e699f16ce2d0d6e54347ddae35149cf`. A fresh external response-header probe remains unverified from the current execution environment.
