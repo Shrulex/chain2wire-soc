@@ -201,7 +201,9 @@ def test_middleware_disables_uvicorn_raw_access_logger_at_app_construction():
     try:
         access_logger.disabled = False
         app = FastAPI()
-        app.add_middleware(SafeRequestLoggingMiddleware)
+        # Starlette builds middleware lazily when the ASGI stack is created.
+        # Instantiate the middleware directly to exercise its constructor.
+        SafeRequestLoggingMiddleware(app)
         assert access_logger.disabled is True
     finally:
         access_logger.disabled = previously_disabled
