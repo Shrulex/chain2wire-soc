@@ -23,6 +23,19 @@ Candidate ingestion is rejected while `SOC_READ_ONLY` is enabled. If the dedicat
 
 The graph service is documented for local development on loopback. This implementation does not add a new public Render service or change Render resources. Existing Render API and dashboard services remain read-only; this feature is not enabled in the hosted demo by this change.
 
+
+### Local loopback setup (Windows PowerShell)
+
+The supported no-cost integration does not add a public graph-analysis service. Run the SOC API in the existing local Compose profile and run the graph API as a host process. This avoids sending the candidate-write bearer token over an unencrypted container-to-container bridge:
+
+1. Copy `.env.example` to the ignored local `.env`, provide the existing SOC database encryption key and SOC API/read credentials as required by the full-lab setup, and set a new random `SOC_CANDIDATE_WRITE_TOKEN`. Generate a value with `python -c "import secrets; print(secrets.token_hex(32))"`. Keep the value only in the local `.env`; do not paste it into GitHub, issues, logs, or this document.
+2. Start the SOC service with `docker compose --profile full-lab up -d soc-api`. The Compose service passes the dedicated candidate token to the SOC API and binds port 8002 to host loopback only. The normal full-lab SQLCipher requirements still apply.
+3. In a separate PowerShell window, install the existing CPU/parser extras if they are not already installed: `python -m pip install -e ".[dev,graph,service]"`.
+4. Set the graph process environment to the same local values: `$env:SOC_API_URL = "http://127.0.0.1:8002"` and `$env:SOC_CANDIDATE_WRITE_TOKEN = "<same local secret>"`. Then start `uvicorn services.graph_ml.main:app --host 127.0.0.1 --port 8003`.
+5. Send an authenticated local analysis request to `http://127.0.0.1:8003/analyze/code` with `persist_candidates: true`. The request itself contains code and should be sent only for source the operator is authorized to analyze. The response reports candidate persistence counts; verify stored records through the private SOC candidate-read route.
+
+For a remote graph-to-SOC connection, use an HTTPS SOC origin with a trusted certificate. Do not weaken the HTTPS requirement or use the general `SOC_API_TOKEN` as a substitute. The public Render read-only API will reject candidate writes.
+
 ## Bounds and privacy
 
 - Source input is capped by the graph request contract at 1,000,000 characters.
