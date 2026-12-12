@@ -1,4 +1,5 @@
 name: Render live read-only smoke
+# Dedicated manual verification refresh for the 2026-12-12 main deployment.
 
 on:
   # Run from a dedicated branch so this external verifier does not gate the
