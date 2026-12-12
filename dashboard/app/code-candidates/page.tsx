@@ -20,14 +20,6 @@ type CandidateRecord = {
   };
   details: Record<string, unknown>;
 };
-type CandidateResponse = {
-  record_type: "code_static_candidate";
-  record_count: number;
-  records: CandidateRecord[];
-  candidate_status: "static_candidate_not_a_verdict";
-  alerts_created: 0;
-};
-
 function detail(record: CandidateRecord, key: string): string {
   const value = record.details[key];
   return typeof value === "string" || typeof value === "number" ? String(value) : "—";
@@ -35,6 +27,31 @@ function detail(record: CandidateRecord, key: string): string {
 
 function uniqueCount(records: CandidateRecord[], key: string): number {
   return new Set(records.map((record) => detail(record, key)).filter((value) => value !== "—")).size;
+}
+
+function isCandidateRecord(value: unknown): value is CandidateRecord {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  const provenance = record.provenance;
+  const details = record.details;
+  if (
+    typeof record.record_id !== "string"
+    || record.record_type !== "code_static_candidate"
+    || typeof record.scenario_id !== "string"
+    || !Array.isArray(record.evidence_refs)
+    || !provenance || typeof provenance !== "object"
+    || !details || typeof details !== "object"
+    || "alert_id" in record
+  ) return false;
+  const candidateDetails = details as Record<string, unknown>;
+  return (
+    candidateDetails.candidate_status === "static_candidate_not_a_verdict"
+    && candidateDetails.verified === false
+    && candidateDetails.model_scored === false
+    && !("source_code" in candidateDetails)
+    && !("sliced_code" in candidateDetails)
+    && !("evidence" in candidateDetails)
+  );
 }
 
 export default function CodeCandidatesPage() {
@@ -73,7 +90,10 @@ export default function CodeCandidatesPage() {
       ) {
         throw new Error("SOC API returned an unexpected candidate response.");
       }
-      setRecords(payload.records as CandidateRecord[]);
+      if (!payload.records.every(isCandidateRecord)) {
+        throw new Error("SOC API returned a record that is not a source-free, unverified static candidate.");
+      }
+      setRecords(payload.records);
       setState("ready");
     } catch (cause) {
       setRecords([]);
