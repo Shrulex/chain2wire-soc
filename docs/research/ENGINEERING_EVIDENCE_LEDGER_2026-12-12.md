@@ -123,3 +123,53 @@ M7 remains blocked on a permitted and independently label-audited benchmark with
 - These merges change neither the dataset admission result nor the scientific status: no balanced independently label-audited benchmark is admitted; no public dataset model is trained; no real-world detection precision/recall/FPR is claimed.
 
 **Current scope boundary:** the public Render demo remains empty/read-only and ephemeral; no durable hosted evidence store, VM-grade hostile-code sandbox, unified live detector orchestrator, automatic containment action, or external live request/response verification is added by PRs #108/#109.
+
+
+## Current main addendum — PR #110 and PR #112 (12 December 2026)
+
+Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
+
+### PR #110 — request-body limits
+
+- Shared RequestBodyLimitMiddleware bounds streamed ASGI request bodies on POST/PUT/PATCH/DELETE and rejects declared oversized Content-Length early. Duplicate/malformed lengths return 400; over-limit bodies return 413. The logger remains outermost so the API's early responses retain server-generated request IDs.
+- Limits: default SOC/ingestion write body 1 MiB; SOC SBOM 2 MiB; ingestion telemetry 10 MiB; Sigma YAML 16 KiB; GitHub webhook 1 MiB; dashboard rule toggle 1 KiB.
+- Nine focused middleware regressions passed on the exact PR head. Exact PR-head CPU/application suite: 504 passed, 11 skipped; dashboard production build and local full-stack HTTP smoke passed. Python/dashboard dependency audits, live Redpanda relay, public telemetry, CISA compatibility, malicious-package compatibility, and the pinned OpenSSF corpus admission workflow all passed.
+- This is a request parsing/storage bound. It does not cap response size, total concurrent memory, request duration, aggregate traffic or cross-replica rate. It is not a distributed WAF or DDoS defence.
+
+### PR #112 — dashboard same-origin POST boundary
+
+- isSameOriginMutation requires a parseable Origin exactly matching the incoming request URL's scheme/host/port. If Sec-Fetch-Site is present, only same-origin is accepted. It is applied before body reads/proxying for /api/ingest, /api/sbom/analyze, /api/rules, and /api/rules/{ruleId}/enabled.
+- Missing, opaque/null, malformed and mismatched Origin values, and cross-site/same-site/unknown Fetch Metadata are rejected with 403. The hosted triage mutation endpoint remains a hard-coded 405 and does not proxy.
+- The regression script ran in CI before the Next.js build and passed. Exact PR-head CPU/application CI reported 504 passed, 11 skipped; dashboard production build, TypeScript checking and static generation passed. Python and dashboard dependency audits and CISA compatibility passed.
+- This is browser CSRF defence-in-depth, not authentication/RBAC. Backend bearer token validation remains the authorization boundary. The Render dashboard remains read-only and no writable ingest service is deployed.
+
+### Exact post-merge checks for main bb12b3b
+
+- CPU/application CI [48944297649](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297649) — success.
+- Python and dashboard dependency audit [48944297635](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297635) — success.
+- Live Redpanda relay runtime [48944297656](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297656) — success.
+- CISA KEV compatibility [48944297762](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297762) — success.
+- Sigstore source-provenance preparation [48944297772](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297772) — success; optional public signing was skipped, not published.
+
+### Deployment and research boundaries at this snapshot
+
+- Render API deploy dep-dcef16p5efls738otgng and dashboard deploy dep-dcef16p5efls738otgrg are both live for main bb12b3b, one-instance Free services in Singapore. GitHub-hosted live read-only smoke run 48944821034 (Actions v7) passed 22 public checks, including four API mutation probes returning 405 and five dashboard CSRF probes returning 403; no valid mutation was sent.
+- The research-only draft PR #100 remains isolated and is synchronized with main by a two-parent merge commit. It does not add any runtime code to production.
+- No balanced independently label-audited benchmark is admitted, no public-data model is trained, and no real-world detection precision/recall/FPR is claimed.
+- Render SQLite remains ephemeral; M4 remains fixed-fixture verification rather than arbitrary hostile-code isolation; the unified live detector orchestrator, distributed throttling, tamper-evident audit retention and automatic containment are not provided.
+
+
+### Hosted Render verification after PR #112
+
+- Both services deployed main commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d: API deploy dep-dcef16p5efls738otgng; dashboard deploy dep-dcef16p5efls738otgrg. Both are live, Free and one-instance in Singapore.
+- GitHub-hosted workflow run 48944727215 completed successfully with 22 public checks. The report JSON SHA-256 is d47f3acf50fbb252d9aae149e43de4fb80b77a9025785e6f79a3813f11d55235.
+- Four API mutation probes were rejected with HTTP 405. Four dashboard telemetry/SBOM/Sigma POST proxy probes and one mismatched-Origin probe were rejected with HTTP 403. No valid mutation, upload or real telemetry was sent.
+- Artifact 16604212871 (840-byte ZIP), retained to 2027-01-11; ZIP digest 95bcfc20e66cdc533c3cb68c5a4c6fe652b459b75a41fd4228815a5bdc9dce57.
+- The v7 refresh for the isolated verification workflow was subsequently pushed; that follow-up hosted run is tracked separately and does not invalidate the successful pre-refresh 22-check result.
+
+
+### Final public verification after migrating the smoke workflow to Actions v7
+
+- Run [48944821034](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944821034) completed successfully on 12 December 2026 with 22/22 checks. The workflow used checkout@v7, setup-python@v7 and upload-artifact@v7.
+- The deployed API and dashboard remained on main bb12b3b. Four backend mutation probes returned 405; four dashboard POST proxies plus a mismatched-Origin probe returned 403. All empty/read-only checks and rendered page checks passed. No valid write was attempted.
+- Report SHA-256: 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb. Artifact 16604342207, 839 bytes, retained to 2027-01-11; ZIP SHA-256 223167c038d107160eeb8fd4f620c231d4a4197f7b0033fd190b8ebfc2498930.
