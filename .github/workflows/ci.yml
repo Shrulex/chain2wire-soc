@@ -115,6 +115,21 @@ jobs:
             sleep 1
           done
           python -c "import json; d=json.load(open('/tmp/chain2wire-dashboard-health.json')); assert d['status'] == 'ok'"
+      - name: Start candidate-disabled dashboard instance
+        working-directory: dashboard
+        env:
+          SOC_API_BASE_URL: http://127.0.0.1:8004
+        run: |
+          # The SOC read credential remains available to other read-only routes;
+          # remove only the dashboard operator token to prove fail-closed behavior.
+          env -u SOC_CANDIDATES_UI_TOKEN npm run start -- --hostname 127.0.0.1 --port 3001 > /tmp/chain2wire-dashboard-disabled.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:3001/api/health > /tmp/chain2wire-dashboard-disabled-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          python -c "import json; d=json.load(open('/tmp/chain2wire-dashboard-disabled-health.json')); assert d['status'] == 'ok'"
       - name: Verify complete read-only API and dashboard over HTTP
         run: |
           python -m eval.verify_render_demo \
@@ -123,6 +138,15 @@ jobs:
             --timeout 10 \
             --candidate-ui-token "$SOC_CANDIDATES_UI_TOKEN" \
             --output artifacts/deployment/local-read-only-smoke.json
+
+      - name: Verify candidate inventory remains disabled without operator token
+        run: |
+          python -m eval.verify_render_demo \
+            --api-url http://127.0.0.1:8004 \
+            --dashboard-url http://127.0.0.1:3001 \
+            --timeout 10 \
+            --output artifacts/deployment/candidate-disabled-smoke.json
+
       - name: Upload full-stack smoke evidence
         if: always()
         uses: actions/upload-artifact@v7
