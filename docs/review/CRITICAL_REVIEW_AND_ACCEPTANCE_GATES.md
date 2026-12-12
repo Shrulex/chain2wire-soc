@@ -438,3 +438,8 @@ Both Render services remain one-instance Free in Singapore. Both main bb12b3b de
 - M4 fixed fixtures are not VM-grade arbitrary hostile-code isolation; untrusted packages are never executed.
 - No fully orchestrated live code/flow/model/verifier pipeline or automatic containment action is claimed.
 - Render SQLite under /tmp is ephemeral and unsuitable for irreplaceable/customer evidence retention.
+
+
+### Final Render public verification (12 December 2026)
+
+GitHub-hosted Actions v7 smoke run [48944821034](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944821034) passed 22/22 checks after both Free Render services deployed main bb12b3b. Four API mutation probes returned 405, and five dashboard CSRF probes returned 403. The verifier sent no valid mutation. The result and artifact digests are recorded in docs/deployment/RENDER_RESEARCH_DEMO.md and docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md.
