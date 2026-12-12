@@ -1,0 +1,164 @@
+# Dataset candidate screen — 12 December 2026
+
+**Purpose:** determine whether currently discoverable public data can support a real-data Chain2Wire research track without weakening the rights, label, safety, or zero-purchase gates.
+
+**Result:** six candidates reviewed; none admitted for training or detection-performance evaluation. No corpus was downloaded, no package was installed or executed, and no labels were promoted to ground truth. PR #119 provides bounded local npm static candidate analysis; draft PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377`, adding a bounded in-memory `.tgz` reader to the local graph service. It remains a static, non-executing candidate generator. No benchmark archive has been acquired.
+
+## 1. DARPA Operationally Transparent Cyber (OpTC)
+
+**Source:** [FiveDirections/OpTC-data](https://github.com/FiveDirections/OpTC-data). The public release README says DARPA released the files into the public domain, describes approximately one terabyte of compressed JSON-compatible telemetry from a two-week instrumented evaluation, and notes that data were collected from 500 rather than the 1,000 planned hosts. The environment ran benign traffic continuously while a red team injected malware. It includes endpoint eCAR records, Bro network sensor data, and an OpTC red-team ground-truth PDF; the `ecar-bro` folder supports pivots between endpoint and network records.
+
+**Potential value:** the strongest current candidate for a bounded end-to-end cross-layer experiment. It offers both red-team ground truth and endpoint/network sources, which is much closer to the CrossHound research question than isolated package or flow corpora.
+
+**Risks / unresolved gates:**
+- The full source is approximately 1 TB compressed and hosted outside the repository. It is not suitable for CI, laptop download, or automatic bulk ingestion.
+- The release describes research-prototype data and explicitly disclaims correctness/usefulness warranties; the separate `errata.md` must be audited.
+- The ground-truth PDF must be mapped to stable event, endpoint, flow, time and scenario identities. A red-team narrative is not automatically row-level labels.
+- Pin the exact release inventory and each selected file's size/SHA-256; record time-zone/clock semantics, missingness, duplicates and host coverage.
+- Do not cherry-pick only easy attack events after seeing model outcomes. Define sampling and split policy before scoring.
+- Public-domain status applies to the DARPA release; separately inspect notices and terms for any embedded third-party artefacts or tools.
+
+**Decision:** high-priority candidate, not admitted. First acquire only a deliberately bounded, checksummed, ground-truth-linked slice after a full inventory confirms the slice is manageable and legally clear. If only the incomplete `short` partition is small, do not substitute it for the complete evaluation partition without documenting missing-data bias.
+
+## 2. LANL Unified Host-and-Network Dataset (2017)
+
+**Source:** [official LANL dataset page](https://csr.lanl.gov/data/2017/) and [COMIDDS dataset catalogue](https://fkie-cad.github.io/COMIDDS/content/datasets/unified_host_and_network_dataset/).
+
+**Verified description:** approximately 90 days of LANL production-network data. Host events are Windows event JSONL, including authentication and process activity; network events are NetFlow CSV. De-identified device identities match across host and network data. LANL states that it waived copyright and related rights to the extent possible under law. The download page asks users to provide an email address and intended-use description. The independent catalogue describes both host and network datasets as unlabelled, no attack categories, and no known attacks in the period.
+
+**Potential value:** test real-world schema handling, host identity joins, network/host temporal coverage, parser failures and orphan-event rates. Exact device identity matching is stronger than endpoint names inferred from unstructured text, but the dataset does not provide a ground-truth causal edge for every host-flow pair.
+
+**Risks / unresolved gates:**
+- No malicious events or incident labels are present; absence of known attacks does not certify every event as benign.
+- Matching device IDs do not prove that an individual process caused a particular network flow.
+- The official access form requires an intended-use statement; no form was submitted on the researcher's behalf.
+- Download links can be unavailable. Verify exact selected daily file inventory and checksums before any acquisition.
+- Preserve de-identification; do not attempt re-identification or enrich user/device identities externally.
+
+**Decision:** candidate for ingestion and unlabelled correlation-coverage analysis only. It cannot validate attack recall, detection precision, false-positive rate or attack-path truth. No data acquired.
+
+## 3. MalwareBench — package malware benchmark
+
+**Source:** [MalwareBench project](https://github.com/MalwareBench); [Zenodo sample record](https://zenodo.org/records/10573494).
+
+**Verified description:** the public project README describes 20,792 npm/PyPI packages, including 6,659 labelled malware. It defines the other label as “Neutral” packages with no discovered malware. It says full data access is provided on reasonable request because real-world malware may contain sensitive content. A small metadata sample is published on Zenodo.
+
+**Potential value:** a potentially useful package-level corpus with both labelled groups and family/version metadata.
+
+**Risks / unresolved gates:**
+- “No discovered malware” is not equivalent to independently proven benign; false-negative contamination is possible.
+- The full dataset is access-gated. The public Zenodo sample is metadata, not a licence for all package source/archive contents.
+- Source code and packages have third-party licensing and safety risks; static inspection only unless an independently approved sandbox boundary is built.
+- Confirm the exact upstream version/commit, label adjudication, ecosystem breakdown, family/maintainer grouping and acquisition/redistribution terms.
+
+**Decision:** candidate only. Request/obtain author-approved access and exact terms before considering import. Do not bypass the request gate, scrape mirrors, or execute packages.
+
+## 4. Malicious NPM Package Detection Dataset — Mendeley V2
+
+**Source:** [Mendeley Data V2, DOI 10.17632/6tc8wrp62g.2](https://data.mendeley.com/datasets/6tc8wrp62g/2); [NLM Dataset Catalog record](https://datasetcatalog.nlm.nih.gov/dataset?q=0003280518).
+
+**Verified description:** Version 2 was published 6 September 2026; the record lists a 20.5 MB `MaliciousNPM.zip`, describes extracted JavaScript source files in malicious/benign labelled folders, and records CC BY 4.0. The NLM catalogue reports no associated publication.
+
+**Potential value:** small enough for a bounded static-source experiment in an isolated research runner, after content-level audit.
+
+**Risks / unresolved gates:**
+- The metadata page does not identify the package names/versions, source URLs, collection snapshot, labeler/adjudication rules, class counts or duplicate/family construction.
+- “Benign” semantics are not documented at the record level; do not assume absence of an advisory proves safety.
+- The dataset-level CC BY 4.0 record does not automatically relicense third-party JavaScript source files contained in the archive. Inspect per-file notices and package source licences.
+- Acquire the exact V2 archive only after a full file inventory can be recorded; compute archive and extracted-file SHA-256, then reconcile every label to a package/version/source identity.
+- The description mentions phishing URL identification; ensure there is no out-of-scope sensitive data, URL credentials or unsafe payload. Treat source as untrusted text and never run install scripts.
+
+**Decision:** promising small candidate, not admitted. It becomes eligible only after content-level label, identity, rights and duplicate audits. No archive was acquired and no hash is available yet.
+
+## 5. DIVE multi-label smart-contract vulnerability dataset
+
+**Primary source:** [Alsunaidi et al., *DIVE: A Multi-Label Smart Contract Vulnerability Dataset*, Scientific Data 13, Article 664 (12 March 2026)](https://doi.org/10.1038/s41597-026-07025-5); [Zenodo dataset DOI 10.5281/zenodo.18519253](https://doi.org/10.5281/zenodo.18519253).
+
+**Paper-reported scope:** 32,766 SC addresses were initially queried; 23,228 had complete returns from all three Etherscan APIs; 22,330 were analysed by at least one security tool and included in the final dataset. These verified Ethereum contracts span 2016–2024 and Solidity compiler v0.4.x–v0.8.x. The article describes 221 pre-deployment and 176 post-deployment features, plus raw source/bytecode/opcode and deployment/on-chain representations. The eight DASP-aligned multi-label classes are exactly Reentrancy, Access control, Arithmetic issues, Unchecked low-level calls, DoS, Bad randomness, Front running and Time manipulation. The two DASP categories Short address attack and Unknown unknowns are excluded. There is no separate Safe label or audited-benign class in the published eight-label schema; a zero means no tool finding, not proof of safety.
+
+**Label construction:** six tools (MAIAN, Mythril, Semgrep, Slither, Solhint and VeriSmart) are combined using Power-based voting, followed by source-evidence post-hoc filtering. The article says individual tool outputs each have eight binary columns (1=flagged, 0=no finding), and the final labels are the aggregated/filtered eight-category output. It reports post-hoc corrections of false positives in some categories (0.7% for Access control and Arithmetic, 14.3% for DoS, 24.9% for Time manipulation). The paper explicitly says no large-scale manual audit or external ground-truth validation was conducted and provides no formal empirical precision/recall estimates. Treat these as systematic, high-confidence tool-derived annotations—not human-adjudicated ground truth. Do not use absent positives as a verified-safe label.
+
+**Leakage and sampling hazards:** 3,455 of 22,330 contracts (15.47%) share a normalized opcode skeleton with at least one other contract; the largest duplicate family has 241 contracts. The article warns that opcode-only models can overfit these repeated templates. Access-control and reentrancy labels are more prevalent than bad-randomness and front-running labels; categories also co-occur. A random row split is unacceptable. Group exact and normalized source hashes, opcode-skeleton families, address/proxy/clone lineages, and duplicate source templates before any split. Use deployment-time holdout and report per-class and macro/micro metrics with confidence intervals and explicit unknown/missing-label handling.
+
+**Project fit:** DIVE is the strongest identified candidate for a focused Solidity/static-code benchmark because its representations include source, bytecode and opcode features, and the current Tree-sitter extractor advertises Solidity support. However, the newly merged `POST /analyze/package` route and draft npm-archive route are JS/TS-specific; no DIVE ingestion/label adapter currently exists. DIVE cannot evaluate Chain2Wire's end-to-end host/network provenance, runtime detection or Investigator/Challenger/Judge claims.
+
+**Outstanding admission gates:**
+- Retrieve the Zenodo record's exact metadata, file inventory, sizes and checksums; the record could not be independently read from this execution environment, and no archive bytes were acquired.
+- Verify the dataset CC BY 4.0 declaration at record/file level and inspect source provenance/license metadata for the included contracts before any redistribution or code mirroring.
+- Map each contract address, source artifact, bytecode/opcode, analyzer-version outputs and final post-hoc labels; preserve six tool-specific outputs separately from the aggregated DIVE labels.
+- Recompute exact source and normalized opcode duplicate groups; audit proxy/clone relationships and any repeated contracts across versions.
+- Pre-register group-disjoint and chronological splits, including compiler-version shifts. Prevent contract-family and near-duplicate leakage.
+- Document label imbalance and multi-label co-occurrence. Do not convert “no tool finding” into proof of safety.
+
+**Decision:** high-priority candidate for the smart-contract code track, not admitted. No archive, source files or labels were acquired; no Chain2Wire DIVE metrics exist. [Dataset article](https://doi.org/10.1038/s41597-026-07025-5) · [Zenodo record](https://doi.org/10.5281/zenodo.18519253).
+
+## 6. ASE 2026 NPM malware benchmark
+
+**Primary source:** [Guo et al., *How Effective Are NPM Malicious Package Detectors? A Large-Scale Empirical Study* (ASE 2026)](https://arxiv.org/abs/2603.27549), [Figshare dataset DOI 10.6084/m9.figshare.31869370](https://doi.org/10.6084/m9.figshare.31869370). The related [open replication](https://github.com/smhassanraza1/npm-malware-detection) was inspected for reproducibility and its ingestion code.
+
+**Paper-reported construction:** the authors combine five source datasets (BKC, DONAPI, DataDog, MalOSS and Maltracker) with versions recovered from OSV/Snyk advisory names. They deduplicate 9,551 candidate malicious versions, remove duplicates and placeholder releases, and have three security PhDs independently review 7,787 remaining candidates at sensitive code locations; a malicious label requires at least two experts to agree. They report 97.4% three-way consensus, average pairwise Cohen's κ of 0.78, and a final 6,420 malicious versions across 4,286 packages. Their benign comparison comprises 7,288 latest versions of popular registry packages, checked against OSV and Snyk for known malicious reports. This is a carefully audited benchmark, but "no known advisory" still does not prove benignness.
+
+**Replication evidence and a blocking discrepancy:** its README describes a 4.8 GB archive containing 6,546 readable malicious tarballs and 7,132 benign package names, not the paper's 6,420 malicious versions and 7,288 benign packages. Its ingestion code points to Figshare file ID `66774704` and records an MD5 for the archive; the README/code comment claims CC BY 4.0 for the replication dataset, but the current review did not independently verify the Figshare file-level rights or source-code rights of every included package. Do not treat the replication archive counts as interchangeable with the paper's adjudicated labels. The exact reason for the differing counts, version coverage, and negative-set construction must be established from the release manifests before any sample is used as ground truth.
+
+**Independent warning about benchmark shortcuts:** the replication project reports that a conventional LightGBM run achieved PR-AUC 0.999 on its random benchmark split, yet flagged 16.6% of 5,000 fresh uploads at a threshold tuned for 1% false alarms on benchmark validation. It traces this to README presence being an unintended shortcut: 99.8% of its benign benchmark samples had a README compared with 85% of the fresh uploads. Those are the replication authors' reported measurements, not Chain2Wire results. They motivate ablations that remove package metadata, grouped/family splits and tests on fresh presumed-benign uploads.
+
+**Potential value:** this is currently the strongest public candidate for a package-level static experiment that could connect to Chain2Wire's new multi-file parser route. Its expert-reviewed malicious labels and source localization are useful, and the related replication provides practical archive-reading and split methodology.
+
+**Outstanding admission gates:**
+- Obtain the Figshare article/file metadata and verify actual archive/file licence, access terms and exact archive bytes; don't infer source-code reuse rights from the research article or repository licence.
+- Reconcile 6,420 vs 6,546 malware counts and 7,288 vs 7,132 benign counts; preserve paper-adjudicated labels separately from any additional tarballs.
+- Map every archive member to a package name/version, original source dataset/advisory, publication date, SHA-256 and final adjudication status; reject unmatched or label-ambiguous tarballs.
+- Distinguish popular "no known OSV/Snyk report" negatives from verified benign. The package-level source files retain their own licences.
+- Use package-family/near-duplicate groups and chronological holdouts. Avoid random package-version splits that leak attack campaigns.
+- Keep all archives as untrusted data: no npm install, no scripts, no runtime, and no dynamic execution.
+
+**Decision:** high-priority candidate, not admitted. The current 4.8 GB release is too large for a direct laptop workflow. Start with a rights-verified, file-inventory/manifest-only preflight and a bounded subset selected before evaluating any model. No archive was downloaded and no Chain2Wire performance metric exists.
+
+## 7. Evaluation design lessons from 2026 literature
+
+- [Metadata Compressibility and Evaluation Bias in Malicious Package Detection for NPM and PyPI](https://www.mdpi.com/2624-800X/6/5/160) distinguishes presumed-benign samples from verified benign packages and uses package/maintainer/name-similarity grouping plus temporal evaluation.
+- [Version context and control construction in machine learning detection of malicious package updates across npm and PyPI](https://www.nature.com/articles/s41598-026-71750-5) illustrates pairing a reported-malicious package version with its immediate predecessor as a candidate control and using package-grouped and temporal splits.
+
+These are design references, not a substitute for source-data audit. A previous version can still be compromised or suspicious, and no-advisory is still not synonymous with verified benign.
+
+## 8. Recommended next data sequence
+
+1. **DIVE smart-contract dataset:** verify Zenodo file inventory, data license, source-level rights and labels; precompute opcode/source/proxy family groups, then run a bounded Solidity-only preflight. Keep it scoped to the smart-contract code sub-track.
+2. **ASE 2026 NPM benchmark:** resolve release-vs-paper count differences and rights first; perform an inventory-only preflight, then acquire only a bounded, checksummed sample. Keep the paper-adjudicated labels distinct from additional archive entries.
+3. **OpTC:** inspect the exact manifest and errata; identify a modest set of full-fidelity attack and benign files with event/flow ground-truth mapping; hash before parser ingestion. Do not mirror the 1 TB release.
+4. **LANL:** only request access if normal background and identity-join coverage will materially improve the experiment. Use it for parser/coverage stress, not attack evaluation.
+5. **MalwareBench:** author-approved access could provide a stronger package candidate. Record the neutral label as “no malware discovered” and conduct independent negative review.
+6. **Mendeley V2:** if it remains directly accessible, audit the archive and package/version lineage before use; reject labels that cannot be traced to the source artefact.
+
+## 9. Acceptance checklist (all mandatory)
+
+- [ ] exact source URI, release/version/commit and acquisition time
+- [ ] declared licence and per-source/per-file rights; redistribution separately recorded
+- [ ] archive and selected-file byte sizes plus SHA-256
+- [ ] original label vocabulary, annotator/source, adjudication and unknown semantics
+- [ ] package/host/session/incident identity and duplicate/family groups
+- [ ] pre-registered train/validation/test and chronological holdout manifest
+- [ ] parser/extractor version, exclusions, malformed records, missingness and resource ceiling
+- [ ] privacy/sensitive data screen; no secrets, PII or re-identification
+- [ ] static-only package handling; no install, execution or network callbacks
+- [ ] evidence artifact and raw held-out predictions linked to a pinned project commit
+- [ ] no fees, paid compute, billing enablement or laptop data dump
+
+Until each applicable item is complete, keep the source as an unevaluated candidate.
+
+## 10. SmartBugs Curated — source-line localization only
+
+**Primary source:** [SmartBugs Curated repository](https://github.com/smartbugs/smartbugs-curated) and its [README](https://github.com/smartbugs/smartbugs-curated/blob/main/README.md). The SmartBugs project describes SB Curated as 143 vulnerable Solidity contracts; the pinned importer source is commit `230e649123477eff332742a59a1c7cc6dc286cab`. Its `vulnerabilities.json` provides per-contract vulnerability categories and annotated source-line locations. The upstream README says the contracts were collected from public websites/Etherscan and retain their original licences; the repository-level licence applies to the accompanying non-contract files, not automatically to the contract sources.
+
+**Existing Chain2Wire path:** `eval/import_smartbugs_curated.py` parses local Solidity source with the existing Tree-sitter graph extractor, maps annotated vulnerable lines to the narrowest syntax statement/declaration node, emits graph JSONL and a manifest, hashes exact source bytes and records SPDX declarations. It deliberately leaves every per-file licence status `UNREVIEWED` and `license_verified=false`.
+
+**Label semantics and limitations:**
+- Positive node labels mean the upstream annotation points to that source line. They are weak localization targets, not complete vulnerability spans or independent exploitability proof.
+- Unannotated syntax nodes are weak localization negatives only. They are not independently reviewed safe code.
+- The upstream corpus contains vulnerable examples rather than a balanced secure/vulnerable contract population. It cannot support contract-level safe/malicious classification, false-positive-rate estimates over benign contracts, or generic vulnerability-detection performance.
+- The importer currently groups byte-identical source files by exact SHA-256. That protects against exact duplicate leakage, but it does not establish source-family, template, clone, proxy, or repository lineage separation. Do not treat its deterministic 70/15/15 split as a fully leakage-safe research split.
+- Per-file SPDX declarations are evidence to review, not legal approval; absence of SPDX is not permission to reuse. Do not redistribute source, source-derived excerpts or graph artifacts without reviewing each source's original licence and attribution.
+
+**Decision:** retain as a candidate for parser coverage and weakly supervised vulnerable-line localization only. No SmartBugs source archive has been acquired by Chain2Wire, no real-corpus import run has been recorded, and no SmartBugs-trained model or metric is claimed. A future preflight must use the exact pinned upstream commit, run static parsing only, publish aggregate counts/hashes rather than source or graph JSONL, and keep the manifest's licence/label verification flags false until a separate review is completed.
+
+**References:** [SmartBugs curated dataset documentation](https://github.com/smartbugs/smartbugs/blob/master/doc/datasets.md) · [SB Curated README and source-licence notice](https://github.com/smartbugs/smartbugs-curated/blob/main/README.md) · [annotated vulnerabilities manifest](https://github.com/smartbugs/smartbugs-curated/blob/main/vulnerabilities.json).

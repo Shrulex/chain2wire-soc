@@ -1,42 +1,73 @@
 # Chain2Wire-SOC research workspace
 
-This branch is a literature and methodology update based on the current application state. It is intentionally separate from main; it changes no runtime service, dashboard, API, deployment configuration or main-branch CI behavior.
+This branch contains research documentation only. It is reconciled against application `main` at `a969b573a9296d93db8ff079cdc7a87ca84d7b5b` (12 December 2026). It does not change application runtime, API, dashboard or deployment configuration.
 
 ## Current application baseline
 
-Research documents must be read against the current main commit recorded on 12 December 2026: cc4350664cece31719b9165b5a616f531978902b.
+The current code includes typed telemetry normalization and ingestion, SQLite evidence storage, provenance-linked correlation, deterministic Investigator–Challenger–Judge policy, Sigma-derived evidence, CISA KEV and exact-version malicious-package context, Sigstore/in-toto provenance preparation, backup/restore utilities, a read-only SOC API/dashboard, and the local graph-analysis subsystem.
 
-The current application includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy, Sigma context, CISA KEV and exact-version malicious-package context, Redpanda mTLS/ACL relay integration, encrypted local SQLite backup/restore tools, and a read-only dashboard/API demo on Render Free.
+The graph subsystem supports heterogeneous Solidity/JavaScript/TypeScript source graphs, optional graph scoring/training components, static sink candidates, an opt-in source-free candidate evidence bridge, bounded multi-file npm package analysis, and a bounded in-memory gzip-tar npm archive reader. The package endpoints are local-only: they never install dependencies or execute source code. The archive endpoint has strict resource limits and is not a general-purpose archive service or a VM sandbox. Candidate records remain `static_candidate_not_a_verdict`, unverified, unscored and alert-free. No trained Chain2Wire graph checkpoint or public-dataset model is available.
 
-Engineering evidence is not empirical detection evidence. Current main records successful CPU/application CI, dependency audit, relay runtime smoke, public telemetry normalizer compatibility, Sigstore provenance and OpenSSF dataset admission. The hosted Render demo is empty, read-only and ephemeral; do not import real evidence there.
+The private `/code-candidates` dashboard page is a read-only operator surface. Render's configured environment-variable name inventory includes `SOC_CANDIDATES_UI_TOKEN` on the dashboard and `SOC_API_READ_TOKEN` on the dashboard/API; secret values have not been read. Authenticated public-browser use has not been independently verified. The hosted SOC API remains read-only and has no candidate-writer credential, so hosted candidate writes are disabled. The graph-analysis service is not deployed on Render, telemetry file ingestion through the dashboard proxy is disabled, and the hosted candidate inventory may be empty. Do not describe Render as a live package scanner or full data-ingestion deployment.
 
-## Research state
+Both existing Render services continue to report one-instance Free plans in Singapore and live deploys on `a969b573a9296d93db8ff079cdc7a87ca84d7b5b`:
+- API: [https://chain2wire-soc-api-y299.onrender.com](https://chain2wire-soc-api-y299.onrender.com), deploy `dep-dcencu6q1p3s73cngeu0`.
+- Dashboard: [https://chain2wire-soc-dashboard-y299.onrender.com](https://chain2wire-soc-dashboard-y299.onrender.com), deploy `dep-dcenda6gekts73cee6b0`.
 
-- **Overall base paper:** CrossHound (IEEE TIFS 2026), DOI 10.1109/TIFS.2026.3734719.
-- **Package/code sub-base:** ProfMal (IEEE/ACM ASE 2025), DOI 10.1109/ASE63991.2025.00042.
-- **Additional IEEE papers:** DySec, HyperVision and Alert2Vec; additional provenance PIDS papers are listed in the shortlist.
-- **Dataset status:** OpenSSF and Datadog package reports are positive-only analyst context. DIVE is a candidate but not admitted; its exact Zenodo version/files/checksums and label audit remain outstanding. SmartBugs is weakly supervised exploration. CESNET-QUIC22 remains rights-gated. No balanced, independently label-audited public corpus has been admitted for model-performance evaluation.
-- **Model training:** no public dataset model has been trained and no public benchmark metric is claimed.
-- **PDF status:** citations and access routes are recorded. No PDF binary is added unless exact-version redistribution rights are confirmed.
-- **Research paper:** a paper should not claim full-system empirical detection gains until a joined multi-source, independently labelled evaluation is available. Subsystem studies must be labelled as such.
+The current-main push workflows for application CI, Python dependency audit, dashboard dependency audit, CISA KEV compatibility, Sigstore source provenance and live Redpanda relay runtime smoke completed successfully. PR #121's exact-head application suite passed 544 tests, with 11 skipped and one warning; optional skips are documented in its run evidence. These are engineering checks, not real-world detection metrics.
 
-## Core research question
+## Research question and evaluation boundaries
 
-Does explicit, auditable cross-source provenance correlation combined with independently measured deterministic verification improve multi-stage attack evidence and SOC disposition compared with isolated detectors and text-only alert triage?
+**Question:** Does explicit, auditable cross-source provenance correlation combined with independently measured deterministic verification improve multi-stage attack evidence and SOC disposition compared with isolated detectors and text-only alert triage?
 
-The key falsifiable comparison is CrossHound-style endpoint-plus-time matching versus Chain2Wire's explicit identity/evidence-reference links. Measure both false-link precision and evidence-link recall under realistic missingness, clock skew, NAT, address/port reuse and delayed telemetry. Do not infer causality from timestamp proximity.
+The falsifiable comparison is exact identity/evidence-reference matching versus endpoint-plus-time matching, measuring both false-link precision and evidence-link recall under missing identifiers, clock skew, NAT, endpoint/port reuse and delayed telemetry. Temporal proximity alone is not causal proof. The paper must separate provenance correlation, package/code analysis, encrypted-flow analysis, contract analysis and SOC triage unless an independently labelled dataset truly joins them.
+
+## Literature
+
+- **Overall architectural comparator:** CrossHound, IEEE Transactions on Information Forensics and Security (2026), DOI 10.1109/TIFS.2026.3734719. Its reported metrics belong to its authors and datasets; Chain2Wire has not reproduced them.
+- **Package-analysis comparator:** ProfMal, IEEE/ACM ASE 2025, DOI 10.1109/ASE63991.2025.00042.
+- **Additional package-feature comparator:** MalPacDetector, IEEE TIFS 2025, DOI 10.1109/TIFS.2025.3580336.
+- The shortlist screens 20 IEEE works across provenance, supply-chain/package analysis, traffic, smart contracts and SOC intelligence. It is a focused shortlist, not a systematic review or novelty proof.
+- Access and redistribution rights are tracked separately. No paper PDF binary is claimed as stored unless its exact bytes, version, licence and SHA-256 are verified. Do not redistribute restricted IEEE PDFs.
+
+## Dataset status
+
+No balanced, independently label-audited public dataset has been admitted for Chain2Wire model training or performance evaluation. No public-dataset model has been trained and no Chain2Wire detection-performance metric is claimed.
+
+- **OpenSSF and Datadog package reports:** admitted only as positive-only SBOM/analyst context, not classifier ground truth.
+- **SmartBugs Curated:** a pinned-source parser and weakly supervised vulnerable-line localization path exists. The upstream collection contains 143 vulnerable contracts and states that original contract sources retain their own licences. Unannotated syntax nodes are weak localization negatives, not secure contracts. It is not a balanced contract classifier dataset and is not admitted for vulnerability detection performance claims.
+- **DIVE:** high-priority Solidity candidate, not admitted. Its labels are tool-voted/post-processed, and repeated opcode skeletons require grouped/chronological splits. Exact Zenodo archive bytes/checksums and source-level rights remain outstanding.
+- **OpTC:** high-value candidate for cross-layer telemetry, but the full release is roughly terabyte-scale and its ground-truth artefact needs event-level identity mapping. No archive acquired.
+- **LANL Unified Host-and-Network:** candidate for real parser/identity-join coverage only; unlabelled and not verified benign.
+- **ASE 2026 NPM benchmark, MalwareBench and Mendeley NPM V2:** remain unadmitted pending reconciliation of label semantics, lineage, access and per-source rights.
+- **CESNET-QUIC22:** flow/drift context only unless a separate maliciousness label set is independently justified.
+
+Every dataset import must pin the release, exact file inventory, sizes and SHA-256; preserve the publisher's label semantics; record per-file/source rights; group duplicate/family/session/host/incident identities before splitting; and freeze a deterministic split manifest before training. No-advisory and unannotated records are not verified benign examples.
+
+## Model and evaluation state
+
+The generic graph-level HeteroGNN trainer, dataset loader and held-out benchmark evaluator are implementation components only. Their manifest gate requires verified licence and label fields, exact dataset hashes, group-disjoint splits and commit-bound predictions. No public dataset currently passes that gate. SmartBugs line labels may support a clearly labelled localization mechanism study only after its source snapshot and all source/derived-artifact rights are reviewed; they do not support a safe/vulnerable contract classifier.
+
+Do not run arbitrary package scripts or hostile binaries in the ordinary shared-kernel Docker fixture. Docker/Foundry/strace tests establish only the behavior of the named repository-owned fixtures, not hostile-code isolation or VM-grade sandbox security.
 
 ## Contents
 
-- literature/IEEE_BASE_PAPER_SHORTLIST.md — five primary IEEE papers, method fit and limitations.
-- literature/PDF_ACCESS_AND_RIGHTS_REGISTER.md — PDF access and lawful redistribution decisions.
-- base-paper/README.md — recommended reading and critical-review template.
-- method/RESEARCH_PROTOCOL_2026-12-12.md — hypotheses, task boundaries, dataset admission, metrics and exit criteria.
+- `literature/IEEE_BASE_PAPER_SHORTLIST.md` — the focused IEEE literature shortlist and critical comparisons.
+- `literature/PDF_ACCESS_AND_RIGHTS_REGISTER.md` — access and lawful redistribution status.
+- `literature/CHAIN2WIRE_BASE_PAPER_EXPERIMENT_MAP.md` — implementation-to-literature mapping and proposed baselines/ablations.
+- `datasets/CANDIDATE_DATASET_SCREEN_2026-12-12.md` — candidate corpus rights, scale, label quality and admission decisions.
+- `method/RESEARCH_PROTOCOL_2026-12-12.md` — hypotheses, split/metric protocol and claim boundaries.
+- `../docs/research/DATASET_MANIFEST.md` — canonical dataset admission status.
+- `../docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md` — implementation and runtime evidence with limitations.
 
 ## Branch discipline
 
-This branch is research-only. Keep it separate from application code until the protocol and rights decisions are reviewed. Before merging, reconcile all claims against current main, inspect every changed file, and rerun relevant main-branch checks. Never merge the older, diverged research/ieee-base-paper-and-study-plan branch wholesale.
+This is a research-only branch. Keep it separate from application code until the protocol, dataset rights, and admission decisions are reviewed. Do not merge the previous stale research branch wholesale. Reconcile against current `main` before merge, inspect every changed path, and rerun the relevant current-main CI checks.
 
 ## Zero-purchase rule
 
-No paid compute, cloud database, API, model service, subscription, payment method or hardware is part of this research plan. Use bounded CPU CI and already available free resources only. Do not download large datasets to the researcher's laptop.
+No paid compute, cloud database, model/API service, subscription, payment method, billing activation, licensed dataset or additional hardware is part of this plan. Use open-source tools, pinned public data with lawful access, and existing Free resources only. Do not download large datasets to the researcher's laptop.
+
+
+## Solidity API verification — PR #125
+PR #125 merged the end-to-end regression for the generic `POST /analyze/code` Solidity path. The tests verify `.sol` extension inference, explicit `language=solidity`, and the conservative `address.call`, `delegatecall`, and `selfdestruct` sink candidates with source locations. Exact-head CI passed 546 tests, 11 skipped and 1 warning, with both dependency audits green. These are static operation indicators only—not exploitability or DIVE labels. No symbolic execution, reentrancy proof, DIVE data adapter, dataset acquisition, or Chain2Wire metric is present.
