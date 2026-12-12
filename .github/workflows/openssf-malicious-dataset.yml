@@ -44,11 +44,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout Chain2Wire-SOC
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Checkout pinned OpenSSF Malicious Packages dataset
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ossf/malicious-packages
           ref: b7738a9544e02a354cbd39309daf27e27903f38c
@@ -59,7 +59,7 @@ jobs:
             osv/malicious
             osv/withdrawn
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
       - name: Install project and test dependencies
@@ -92,7 +92,7 @@ jobs:
             --manifest build/openssf-malicious-packages/manifest.json \
             --source-hashes build/openssf-malicious-packages/source-hashes.json
       - name: Upload admitted package-version corpus and provenance manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: openssf-malicious-packages-admitted
           path: |

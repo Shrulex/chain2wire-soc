@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
           cache: pip
@@ -45,7 +45,7 @@ jobs:
         run: |
           python -m eval.verify_public_pcap "$RUNNER_TEMP/zeek-dns-tm1t.pcap" \
             --report artifacts/reference-inputs/zeek-dns-tm1t-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: real-public-input-parser-report
           path: artifacts/reference-inputs/

@@ -23,7 +23,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout the exact source commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -73,7 +73,7 @@ jobs:
         run: |
           sha256sum chain2wire-source.tar.gz chain2wire-source.intoto.jsonl | tee SHA256SUMS
       - name: Upload private provenance preparation bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chain2wire-source-provenance-unsigned
           path: |
@@ -128,7 +128,7 @@ jobs:
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             chain2wire-source.intoto.jsonl
       - name: Upload the Sigstore-signed provenance bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chain2wire-source-provenance-sigstore
           path: |
