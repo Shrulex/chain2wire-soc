@@ -383,6 +383,12 @@ def create_app(
                 rule_matches_created = _evaluate_sigma_event(event, store)
                 if rule_matches_created:
                     _dispatch_pending(store, configured_publisher)
+                    pending = store.pending_count()
+                    delivery_status = (
+                        "published" if configured_publisher is not None and pending == 0
+                        else "pending" if configured_publisher is not None
+                        else "not_configured"
+                    )
         except EventConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
