@@ -4,7 +4,7 @@ This branch is a literature and methodology update based on the current applicat
 
 ## Current application baseline
 
-Research conclusions are reconciled against application main commit `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac` (12 December 2026), which includes PR #114. The current research branch contains only literature, dataset-screening, and protocol documentation; it does not change the production runtime.
+Research conclusions are reconciled against application main commit `c9c5020e9806806ca6068c29b1f41a865d34b03b` (12 December 2026), which includes PR #114. The current research branch contains only literature, dataset-screening, and protocol documentation; it does not change the production runtime.
 
 The current application baseline includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy requiring every code/flow detector alert to be explicitly verifier-bound before automatic disposition (PR #103), versioned Sigma match events through the durable outbox and mTLS/ACL Redpanda relay (PR #98), CISA KEV and exact-version malicious-package context, Sigstore/in-toto source provenance, encrypted local SQLite backup/restore tools, a read-only dashboard/API demo on Render Free, and PR #114's opt-in static-code-candidate evidence bridge. That bridge persists source-free metadata/hashes under a separate SOC credential, keeps candidates out of alert/triage verdicts, and makes the local graph API loopback-only unless its own bearer token is configured. It is not enabled on Render and does not add a trained scorer or a public graph-analysis service.
 
@@ -43,3 +43,6 @@ This branch is research-only. Keep it separate from application code until the p
 ## Zero-purchase rule
 
 No paid compute, cloud database, API, model service, subscription, payment method or hardware is part of this research plan. Use bounded CPU CI and already available free resources only. Do not download large datasets to the researcher's laptop.
+
+
+PR #116 adds an operator-facing, private read-only `/code-candidates` inventory. The page uses separate `SOC_CANDIDATES_UI_TOKEN` and server-only `SOC_API_READ_TOKEN`; it fails closed without both credentials and validates records remain source-free/context-only. Neither credential is configured on Render, so the hosted endpoint remains disabled. This improves operator evidence inspection, not detector accuracy or alert quality.
