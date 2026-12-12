@@ -11,7 +11,7 @@ import hmac
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import Body, FastAPI, Header, HTTPException, Request, Response, status
 
@@ -107,6 +107,7 @@ def create_app(
     publisher: EventPublisher | None = None,
     webhook_secret: str | None = None,
     api_token: str | None = None,
+    rate_limit_clock: Callable[[], float] | None = None,
 ) -> FastAPI:
     db_path = database_path or os.getenv(
         "EVENT_DB_PATH", str(Path("data") / "events.sqlite3")
@@ -131,7 +132,7 @@ def create_app(
             "/webhooks/github": MAX_GITHUB_WEBHOOK_BYTES,
         },
     )
-    app.add_middleware(WriteRateLimitMiddleware)
+    app.add_middleware(WriteRateLimitMiddleware, clock=rate_limit_clock)
     app.add_middleware(SafeRequestLoggingMiddleware)
     store = EventStore(
         db_path,

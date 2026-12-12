@@ -110,6 +110,7 @@ class WriteRateLimitMiddleware:
         *,
         requests_per_minute: int | None = None,
         burst: int | None = None,
+        clock: Callable[[], float] | None = None,
     ) -> None:
         self.app = app
         rpm = (
@@ -125,6 +126,7 @@ class WriteRateLimitMiddleware:
         self.limiter = WriteRateLimiter(
             requests_per_minute=rpm,
             burst=resolved_burst,
+            clock=clock or time.monotonic,
         )
         self.requests_per_minute = rpm
 
