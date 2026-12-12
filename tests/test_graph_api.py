@@ -67,7 +67,7 @@ def test_candidate_publishing_requires_explicit_opt_in_and_configuration():
         "scenario_id": "api-code-publish-001",
         "repository": "owner/repo",
         "file_path": "src/worker.py",
-        "source_code": "import subprocess\\nsubprocess.run(['echo', 'ok'])\\n",
+        "source_code": "import subprocess\nsubprocess.run(['echo', 'ok'])\n",
         "persist_candidates": True,
     }
     with TestClient(app) as client:
@@ -84,7 +84,7 @@ def test_graph_api_fails_closed_for_remote_clients_without_token():
         "scenario_id": "api-remote-code-001",
         "repository": "owner/repo",
         "file_path": "src/worker.py",
-        "source_code": "import subprocess\\nsubprocess.run(['echo', 'ok'])\\n",
+        "source_code": "import subprocess\nsubprocess.run(['echo', 'ok'])\n",
     }
     with TestClient(app, client=("203.0.113.24", 43123)) as client:
         analyse = client.post("/analyze/code", json=request)
@@ -102,7 +102,7 @@ def test_graph_api_remote_access_requires_configured_bearer_token():
         "scenario_id": "api-remote-code-002",
         "repository": "owner/repo",
         "file_path": "src/worker.py",
-        "source_code": "import subprocess\\nsubprocess.run(['echo', 'ok'])\\n",
+        "source_code": "import subprocess\nsubprocess.run(['echo', 'ok'])\n",
     }
     with TestClient(app, client=("203.0.113.25", 43124)) as client:
         missing = client.post("/analyze/code", json=request)
