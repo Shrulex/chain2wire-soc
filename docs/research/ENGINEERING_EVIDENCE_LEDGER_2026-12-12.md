@@ -175,11 +175,22 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 - Report SHA-256: 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb. Artifact 16604342207, 839 bytes, retained to 2027-01-11; ZIP SHA-256 223167c038d107160eeb8fd4f620c231d4a4197f7b0033fd190b8ebfc2498930.
 
 
+## PR #114 — static candidate evidence bridge (12 December 2026)
+
+- **Merged main:** `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac`.
+- **Pre-merge exact-head CI:** 525 passed, 11 skipped, 1 warning; Python and dashboard dependency audits passed; live Redpanda relay passed; public telemetry, CISA KEV and malicious-package compatibility checks passed; OpenSSF admission passed.
+- **OpenSSF run:** 243,043 upstream reports examined; 36,452 admitted; 77,857 exact package-version positive observations; 36,451 packages; 362 withdrawn reports excluded. Curated records SHA-256: `192ce6509f18611a34c5c8b9b7453ed91cc22f181be559a64e9847bbd2088916`. This is positive-only SOC/SBOM context, not ground truth for model evaluation.
+- **Bridge test:** `tests/test_graph_soc_http_integration.py` runs the actual graph publisher over loopback TCP into a Uvicorn SOC API and verifies persisted SQLite records, exact retry deduplication, distinct build identity, private readback and absence of raw source snippets.
+- **Security contract:** separate `SOC_CANDIDATE_WRITE_TOKEN` and `GRAPH_API_TOKEN`; graph analysis loopback-only by default; bounded batches and request bodies; source/evidence hashes only; private candidate reads; candidate records are `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, with no `alert_id`.
+- **Post-merge status:** on main commit `3bf432f`, CPU/application CI, dependency audits, live relay, public telemetry, CISA KEV, malicious-package feed and Sigstore provenance preparation passed; post-merge OpenSSF admission was still running when this ledger entry was written. Render deploy records were still on the previous `e5a0c72` commit at this check; do not imply the new route is hosted.
+- **Limitations:** graph service remains local only, source snippets are not persisted, the Render demo remains read-only and ephemeral, no public graph service or candidate ingestion is enabled, and no detection/model-performance claim follows from this work.
+
+
 ## PR #116 — private static candidate inventory (12 December 2026)
 
 - **Merged main:** `c9c5020e9806806ca6068c29b1f41a865d34b03b`.
-- **Exact-head validation:** 525 CPU/application tests passed, 11 skipped; dashboard production build and full-stack smoke passed for both authorized local access and disabled/no-operator-token mode; Python/dashboard dependency audits and CISA compatibility passed. Post-merge main CPU/application, dependency audits, live Redpanda, CISA and Sigstore-preparation workflows passed.
-- **Access design:** `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN` are independent server-side config values. Operator token is held in React page memory only. SOC read token stays on the server and is never sent to the browser. API fails closed when either is absent; unauthorized requests return 401; `limit` is bounded 1–200; response is private/no-store.
-- **Data safeguards:** client validates candidate type and explicit context-only status, `verified=false`, `model_scored=false`, no top-level `alert_id`, no raw source/snippet/evidence fields. This is read-only operator visibility, not detector logic or a verdict.
-- **Render:** existing API and dashboard deploy records report `live` on `c9c5020`; one-instance Free services. Neither candidate access credential is configured on Render, so public candidate API remains disabled. Direct external HTTP response testing was not available; use deploy records only.
-- **No billing/service changes:** no extra Render service, resource, plan, payment method or billing setting added.
+- **Exact-head validation:** 525 CPU/application tests passed, 11 skipped; dashboard production build and full-stack smoke passed for both authorized local access and disabled/no-operator-token mode; Python/dashboard dependency audits and CISA compatibility passed. The post-merge main workflow groups completed successfully.
+- **Access model:** independent `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN`; UI token held in React page memory only, SOC read token server-side. Missing either setting returns 503; unauthorized requests return 401; limit is 1–200; response is private/no-store.
+- **Data safeguards:** browser validates candidate record type, explicit context-only status, `verified=false`, `model_scored=false`, absence of alert IDs and raw source/snippet/evidence fields. This is read-only operator visibility, not a detector result.
+- **Render:** both existing Free service deploy records report live on `c9c5020`; neither candidate access credential was added to Render, so the public candidate API remains disabled. Direct external HTTP response testing was not available; deployment-record verification only.
+- **No billing/service changes:** no additional Render service, resource, plan, payment method or billing setting was introduced.

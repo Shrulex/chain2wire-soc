@@ -4,20 +4,20 @@ This branch is a literature and methodology update based on the current applicat
 
 ## Current application baseline
 
-Research documents must be read against the current main commit recorded on 12 December 2026: cc4350664cece31719b9165b5a616f531978902b.
+Research conclusions are reconciled against application main commit `c9c5020e9806806ca6068c29b1f41a865d34b03b` (12 December 2026), which includes PR #114. The current research branch contains only literature, dataset-screening, and protocol documentation; it does not change the production runtime.
 
-The current application includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy, Sigma context, CISA KEV and exact-version malicious-package context, Redpanda mTLS/ACL relay integration, encrypted local SQLite backup/restore tools, and a read-only dashboard/API demo on Render Free.
+The current application baseline includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy requiring every code/flow detector alert to be explicitly verifier-bound before automatic disposition (PR #103), versioned Sigma match events through the durable outbox and mTLS/ACL Redpanda relay (PR #98), CISA KEV and exact-version malicious-package context, Sigstore/in-toto source provenance, encrypted local SQLite backup/restore tools, a read-only dashboard/API demo on Render Free, and PR #114's opt-in static-code-candidate evidence bridge. That bridge persists source-free metadata/hashes under a separate SOC credential, keeps candidates out of alert/triage verdicts, and makes the local graph API loopback-only unless its own bearer token is configured. It is not enabled on Render and does not add a trained scorer or a public graph-analysis service.
 
-Engineering evidence is not empirical detection evidence. Current main records successful CPU/application CI, dependency audit, relay runtime smoke, public telemetry normalizer compatibility, Sigstore provenance and OpenSSF dataset admission. The hosted Render demo is empty, read-only and ephemeral; do not import real evidence there.
+PR #114 passed exact-head CPU/application, dependency, Redpanda, telemetry, CISA, malicious-package and OpenSSF checks before merge; the post-merge main OpenSSF replay is still running at this branch update, while the other post-merge push workflow groups have passed. Engineering evidence is not empirical detection evidence. PR #98 passed CPU/application CI, dependency audit, relay runtime smoke, public telemetry normalizer compatibility, CISA KEV and malicious-package feed compatibility, and OpenSSF dataset admission on its exact head. PR #99 and PR #101 merged request-correlation work into this baseline. PR #103 requires every code/flow detector alert to have an explicit deterministic-verifier reference before automatic disposition. PR #106 requires a separate SOC_VERIFIER_TOKEN for remote sandbox-verdict writes; that token is credential separation, not signed attestation. PR #107 completed the Setup Node v7 migration. PR #108 reconciled verifier-credential and CI documentation; PR #109 applied the Next.js 16.5.1 / React 19.3.1 patch updates. Neither changes the research claims or data-admission status. PR #103 additionally requires explicit verifier bindings for all code/flow detector alerts before automatic escalation or dismissal; partial coverage remains NEEDS_HUMAN. The API services now emit redacted route-template access logs and server-minted request IDs; the middleware disables Uvicorn's raw access logger even if a Render dashboard-level start command omits `--no-access-log`. This remains operational telemetry, not a durable audit trail. The hosted Render demo is empty, read-only, ephemeral, and configured on Render Free; do not import real evidence there.
 
 ## Research state
 
 - **Overall base paper:** CrossHound (IEEE TIFS 2026), DOI 10.1109/TIFS.2026.3734719.
-- **Package/code sub-base:** ProfMal (IEEE/ACM ASE 2025), DOI 10.1109/ASE63991.2025.00042.
-- **Additional IEEE papers:** DySec, HyperVision and Alert2Vec; additional provenance PIDS papers are listed in the shortlist.
-- **Dataset status:** OpenSSF and Datadog package reports are positive-only analyst context. DIVE is a candidate but not admitted; its exact Zenodo version/files/checksums and label audit remain outstanding. SmartBugs is weakly supervised exploration. CESNET-QUIC22 remains rights-gated. No balanced, independently label-audited public corpus has been admitted for model-performance evaluation.
-- **Model training:** no public dataset model has been trained and no public benchmark metric is claimed.
-- **PDF status:** citations and access routes are recorded. No PDF binary is added unless exact-version redistribution rights are confirmed.
+- **Package/code sub-bases:** ProfMal (IEEE/ACM ASE 2025), DOI 10.1109/ASE63991.2025.00042, for static/dynamic behaviour graphs; MalPacDetector (IEEE TIFS 2025), DOI 10.1109/TIFS.2025.3580336, for LLM-generated package features.
+- **IEEE literature screening set:** 20 relevant IEEE works (six primary cross-layer/package/SOC papers plus 14 additional provenance, supply-chain and smart-contract comparators) are screened in the shortlist. Full-text access and redistribution rights are tracked separately; not all 20 PDFs are legally mirrorable.
+- **Dataset status:** OpenSSF and Datadog package reports are positive-only analyst context. DIVE is a candidate but not admitted; its exact Zenodo version/files/checksums and label audit remain outstanding. SmartBugs is weakly supervised exploration. CESNET-QUIC22 remains rights-gated. OpTC, LANL Unified Host-and-Network, MalwareBench and Mendeley NPM V2 were screened but not admitted. No balanced, independently label-audited public corpus has been admitted for model-performance evaluation.
+- **Model training:** no public dataset model has been trained and no public benchmark metric is claimed. The 12 December candidate screen found OpTC, LANL, MalwareBench and Mendeley NPM V2 but did not admit any of them.
+- **PDF status:** citations and access/rights routes are recorded. The MalPacDetector author manuscript is explicitly CC BY 4.0 but has not been fetched into this repository; DySec arXiv v1 is still awaiting exact-version licence/binary verification; the IEEE Access expert-rules paper is marked CC BY-NC-ND 4.0 and must remain unchanged. Other PDFs remain link-only unless permission is confirmed. No binary is marked as stored until original bytes, version, notice and SHA-256 have been verified.
 - **Research paper:** a paper should not claim full-system empirical detection gains until a joined multi-source, independently labelled evaluation is available. Subsystem studies must be labelled as such.
 
 ## Core research question
@@ -32,6 +32,9 @@ The key falsifiable comparison is CrossHound-style endpoint-plus-time matching v
 - literature/PDF_ACCESS_AND_RIGHTS_REGISTER.md — PDF access and lawful redistribution decisions.
 - base-paper/README.md — recommended reading and critical-review template.
 - method/RESEARCH_PROTOCOL_2026-12-12.md — hypotheses, task boundaries, dataset admission, metrics and exit criteria.
+- literature/CHAIN2WIRE_BASE_PAPER_EXPERIMENT_MAP.md — implementation-to-literature mapping, exact comparisons, baselines, metrics and claim boundaries.
+- datasets/CANDIDATE_DATASET_SCREEN_2026-12-12.md — cross-layer/package corpus rights, labels, scale and admission decisions.
+- ../docs/research/DATASET_MANIFEST.md — canonical dataset admission status and limitations.
 
 ## Branch discipline
 
@@ -40,3 +43,6 @@ This branch is research-only. Keep it separate from application code until the p
 ## Zero-purchase rule
 
 No paid compute, cloud database, API, model service, subscription, payment method or hardware is part of this research plan. Use bounded CPU CI and already available free resources only. Do not download large datasets to the researcher's laptop.
+
+
+PR #116 adds an operator-facing, private read-only `/code-candidates` inventory. The page uses separate `SOC_CANDIDATES_UI_TOKEN` and server-only `SOC_API_READ_TOKEN`; it fails closed without both credentials and validates records remain source-free/context-only. Neither credential is configured on Render, so the hosted endpoint remains disabled. This improves operator evidence inspection, not detector accuracy or alert quality.
