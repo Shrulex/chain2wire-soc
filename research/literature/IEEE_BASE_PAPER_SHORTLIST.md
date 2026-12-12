@@ -1,0 +1,91 @@
+# IEEE base-paper shortlist for Chain2Wire-SOC
+
+**Screened:** 12 December 2026  
+**Scope:** provenance-based intrusion detection, cross-source correlation, malicious package analysis, encrypted-traffic analysis, and SOC alert intelligence. This is a focused engineering literature shortlist, not a systematic review or proof of novelty.
+
+## Recommendation
+
+**Overall architectural base: CrossHound** — *Multi-Source Provenance Correlation for Advanced Persistent Threat Detection and Investigation*, IEEE Transactions on Information Forensics and Security, Vol. 21, pp. 8750–8765 (2026), DOI [10.1109/TIFS.2026.3734719](https://doi.org/10.1109/TIFS.2026.3734719), [IEEE Xplore record](https://ieeexplore.ieee.org/abstract/document/11695229).
+
+CrossHound is the closest whole-system foundation because it investigates correlation between host and network provenance and reconstruction of multi-source attack paths. Its authors report evaluations on OpTC and LANL, with 3–18% higher F1 than compared baselines, 29% fewer false positives, and reconstruction of 97% of OpTC attack steps. Those figures belong to the CrossHound paper and datasets; they are not Chain2Wire results.
+
+**Package-analysis sub-base: ProfMal** — *Detecting Malicious NPM Packages by the Synergy between Static and Dynamic Analysis*, 40th IEEE/ACM International Conference on Automated Software Engineering (ASE 2025), DOI [10.1109/ASE63991.2025.00042](https://doi.org/10.1109/ASE63991.2025.00042), [IEEE Xplore record](https://ieeexplore.ieee.org/abstract/document/11334642), [author-hosted PDF](https://chenbihuan.github.io/paper/ase25-huang-profmal.pdf).
+
+ProfMal grounds the static/dynamic package-behaviour graph subsystem, but it is not an adequate base for the whole SOC architecture.
+
+## Five primary IEEE papers
+
+### 1. CrossHound — multi-source provenance correlation
+
+- **Venue / year:** IEEE Transactions on Information Forensics and Security, 2026, Vol. 21, pp. 8750–8765.
+- **DOI / record:** [10.1109/TIFS.2026.3734719](https://doi.org/10.1109/TIFS.2026.3734719) · [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11695229).
+- **Method:** decoupled host- and network-provenance anomaly analysis; cross-source correlation using IP/port flow identity plus a temporal window; attack-path reconstruction formulated as a Steiner Tree Problem.
+- **Reported evidence:** OpTC and LANL evaluation; the IEEE abstract reports 3–18% higher F1 than the compared state-of-the-art methods, 29% fewer false positives, and 97% of OpTC attack steps reconstructed.
+- **Relevance:** closest match to cross-source telemetry and attack investigation.
+- **Critical distinction:** inspected reference implementation investigate/match.py constructs source/destination endpoint pairs from host FLOW records and matches network flows when the endpoint pair agrees and timestamps fall within a dataset-specific window. This is not arbitrary time-only matching. Chain2Wire instead makes exact identifiers/evidence references the production edge contract and treats temporal proximity as context, not proof of a causal link. Compare precision, recall and evidence coverage under clock skew, NAT, endpoint reuse, missing IDs and delayed events; do not assume either policy is universally superior.
+- **Reproduction limits:** the inspected public code expects a legacy Python/PyTorch CUDA stack. No root-level LICENSE file was found at the inspected repository paths. Do not copy its code, data, weights or figures without rights review.
+- **PDF status:** IEEE Xplore publisher record is available; no openly redistributable full author PDF was verified in this screening. Use institutional access or request an author copy.
+
+### 2. ProfMal — static and dynamic malicious-package analysis
+
+- **Venue / year:** 40th IEEE/ACM International Conference on Automated Software Engineering, ASE 2025.
+- **DOI / record:** [10.1109/ASE63991.2025.00042](https://doi.org/10.1109/ASE63991.2025.00042) · [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11334642).
+- **PDF:** [author-hosted 13-page paper](https://chenbihuan.github.io/paper/ase25-huang-profmal.pdf).
+- **Method:** static object-sensitive program analysis builds behaviour graphs; dynamic analysis resolves statically unresolved calls; a heterogeneous graph classifier predicts malicious package behaviour.
+- **Reported evidence:** the authors report 92.4% F1 on their curated benchmark and 496 newly confirmed malicious npm packages during a three-month deployment. These are paper-reported results, not reproduced here.
+- **Relevance:** strongest method reference for package/code graph analysis and complementing static evidence with observed behaviour.
+- **Limitations to examine:** benchmark construction and package-family leakage; execution coverage and environment-dependent triggers; whether dynamic behaviour is observable for packages that fail to execute; deployment false-positive/false-negative definitions.
+- **How Chain2Wire differs:** cross-repository PR/build/container lineage, privacy-bounded flow context, deterministic verification outcomes, Solidity verification, and evidence-backed SOC adjudication.
+- **PDF status:** author-hosted copy was identified; a redistribution licence was not confirmed. Link to it rather than mirroring it.
+
+### 3. DySec — runtime package behaviour with eBPF
+
+- **Venue / year:** IEEE Transactions on Information Forensics and Security, 2026, Vol. 21, pp. 1316–1331.
+- **DOI / record:** [10.1109/TIFS.2026.3654388](https://doi.org/10.1109/TIFS.2026.3654388) · [IEEE Xplore](https://ieeexplore.ieee.org/document/11352995).
+- **Author preprint:** [arXiv record](https://arxiv.org/abs/2503.00324) · [v1 PDF](https://arxiv.org/pdf/2503.00324).
+- **Method:** eBPF kernel- and user-level probes observe PyPI package-installation behaviour; the paper describes system-call, network, filesystem/resource and installation-pattern features.
+- **Relevance:** informs the runtime evidence layer and the distinction between attempted connections, accepted connections and actual transfer evidence.
+- **Limitations to examine:** required privileges and Linux kernel support, package execution safety, trigger coverage, reproducibility, dataset sampling and label quality.
+- **How Chain2Wire differs:** current M4 is a fixed-fixture verifier; it is not an arbitrary package execution sandbox and does not implement DySec's eBPF runtime model.
+- **PDF status:** the arXiv v1 is an author preprint, not the final IEEE publisher file. The prior rights screen records a CC BY 4.0 notice for v1; re-check the exact licence/version and preserve its notice before redistributing. No binary is included in this branch.
+
+### 4. HyperVision — unknown encrypted malicious-traffic detection
+
+- **Venue / year:** IEEE/ACM Transactions on Networking, Vol. 32, Issue 4, August 2024, pp. 2972–2987.
+- **DOI / record:** [10.1109/TNET.2024.3370851](https://doi.org/10.1109/TNET.2024.3370851) · [IEEE Xplore](https://ieeexplore.ieee.org/document/10474390).
+- **Author copy:** [PDF](https://lovexl-oss.oss-cn-beijing.aliyuncs.com/halo/24-TON-Flow_Interaction_Graph_Analysis_Unknown_Encrypted_Malicious_Traffic_Detection.pdf).
+- **Method:** unsupervised graph learning over flow-interaction patterns to identify unknown encrypted malicious-traffic patterns.
+- **Reported evidence:** the IEEE abstract describes real-world experiments involving 140 attacks, a 13.9% accuracy improvement over compared methods, 15.82 Mpps throughput and 0.29-second average detection latency.
+- **Relevance:** encrypted-flow interaction analysis and unknown-pattern detection.
+- **Limitations to examine:** dataset/attack composition, definition of unknown, flow graph construction, deployment throughput assumptions and whether its labels/task align with Chain2Wire.
+- **How Chain2Wire differs:** current M3 has payload-free flow features and a drift-context path; drift is not a maliciousness verdict, and no real encrypted-traffic benchmark has been run.
+- **PDF status:** the author copy states personal use is permitted and republication/redistribution requires IEEE permission. Do not mirror it.
+
+### 5. Alert2Vec — heterogeneous alert-intelligence graphs
+
+- **Venue / year:** IEEE Transactions on Dependable and Secure Computing, Vol. 23, Issue 1, Jan.–Feb. 2026, pp. 655–669. Publication date listed by IEEE: 15 September 2025.
+- **DOI / record:** [10.1109/TDSC.2025.3609834](https://doi.org/10.1109/TDSC.2025.3609834) · [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11164361).
+- **Method:** constructs a heterogeneous Alert Intelligence Graph and uses subgraph properties to create alert embeddings for classifying threat levels across network- and host-level alert sources.
+- **Relevance:** alert overload, multi-source alert correlation and SOC analyst prioritisation.
+- **Limitations to examine:** the paper's threat labels and semi-/fully automatic labelling, graph construction assumptions, transfer to new alert sources and false-negative cost.
+- **How Chain2Wire differs:** Chain2Wire's Investigator/Challenger/Judge stage must ground disposition in explicit evidence and deterministic verification states, not merely an alert embedding or risk score.
+- **PDF status:** IEEE Xplore record is available; no lawful public author PDF was confirmed in this screening. Use institutional access or request an author copy.
+
+## Additional relevant IEEE work
+
+- **A Smart Contract Vulnerability Detection Mechanism Based on Deep Learning and Expert Rules**, IEEE Access (2023), DOI [10.1109/ACCESS.2023.3298048](https://doi.org/10.1109/ACCESS.2023.3298048), [IEEE Xplore](https://ieeexplore.ieee.org/document/10190630). Relevant to learned contract detection plus expert-rule/EVM checking. The surfaced author-version notice states CC BY-NC-ND 4.0; do not modify it and verify the exact licence before sharing a copy.
+- **Ppin: Anomaly-Based Intrusion Detection on Provenance Graph via Behavior Pattern Mining**, IEEE Transactions on Dependable and Secure Computing (2026), DOI [10.1109/TDSC.2026.3710034](https://doi.org/10.1109/TDSC.2026.3710034). Relevant to provenance graph behaviour patterns and causal context.
+- **TUMBLER: Long-term Practical Provenance-based Intrusion Detection System via Hybrid Ensemble Learning**, IEEE Transactions on Dependable and Secure Computing (2026), DOI [10.1109/TDSC.2026.3735452](https://doi.org/10.1109/TDSC.2026.3735452). Relevant to long-term deployment and temporal adaptation.
+- **SheepHunter: Reducing False Positives in Provenance-Based Intrusion Detection Systems**, IEEE Transactions on Information Forensics and Security (2026), DOI [10.1109/TIFS.2026.3734778](https://doi.org/10.1109/TIFS.2026.3734778). Relevant to false-positive control.
+- **Pegasus: Accelerating Provenance Graph-based Intrusion Detection Methods**, IEEE CSCWD (2025), DOI [10.1109/CSCWD64889.2025.11033670](https://doi.org/10.1109/CSCWD64889.2025.11033670). Relevant to graph processing efficiency.
+
+## Reading order and synthesis
+
+1. CrossHound — whole-system provenance correlation and path reconstruction.
+2. ProfMal — static/dynamic package behaviour graphs.
+3. DySec — runtime syscall/network evidence.
+4. HyperVision — encrypted-flow interaction graphs.
+5. Alert2Vec — SOC alert graph and prioritisation.
+6. Liu et al. — smart-contract detection and deterministic checks.
+
+The proposed contribution is not “a combination of five papers.” The testable question is whether **explicit identity/evidence-reference joins plus independently measured deterministic verification** improve the precision and auditability of cross-layer SOC decisions, and what data coverage/recall is sacrificed. The current implementation has engineering contracts for some of these mechanisms, but no public benchmark evidence yet supports a performance claim.
