@@ -246,8 +246,17 @@ def test_event_detail_and_outbox_status_require_ingestion_token(tmp_path):
     assert allowed_outbox.status_code == 200
 
 
-def test_ingestion_app_factory_enforces_default_write_burst(tmp_path):
-    app = create_app(tmp_path / "rate-limited.sqlite3", publisher=RecordingPublisher())
+def test_ingestion_app_factory_enforces_default_write_burst(tmp_path, monkeypatch):
+    # This test verifies the 30-request default burst, not time-based refill.
+    # Clear runner overrides and freeze the monotonic clock so SQLite/CI speed
+    # cannot replenish a token between the first and thirty-first request.
+    monkeypatch.delenv("CHAIN2WIRE_API_WRITE_RPM", raising=False)
+    monkeypatch.delenv("CHAIN2WIRE_API_WRITE_BURST", raising=False)
+    app = create_app(
+        tmp_path / "rate-limited.sqlite3",
+        publisher=RecordingPublisher(),
+        rate_limit_clock=lambda: 100.0,
+    )
     statuses = []
     with TestClient(app) as client:
         for index in range(31):
