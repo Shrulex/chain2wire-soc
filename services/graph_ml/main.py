@@ -18,6 +18,10 @@ from services.graph_ml.sink_candidates import find_sink_candidates
 from services.graph_ml.scoring import score_sink_candidates
 from services.graph_ml.slices import extract_source_slice
 from shared.schemas import CodeSliceAlert, LayerSource
+from services.graph_ml.soc_adapter import (
+    build_candidate_payloads,
+    publish_candidate_payloads,
+)
 
 
 class CodeAnalysisRequest(BaseModel):
@@ -33,6 +37,7 @@ class CodeAnalysisRequest(BaseModel):
     build_id: str | None = None
     container_id: str | None = None
     alert_id: str | None = None
+    persist_candidates: bool = False
 
 
 def _extract(request: CodeAnalysisRequest):
@@ -57,7 +62,12 @@ def _layer_source(language: str) -> LayerSource:
     return LayerSource.NPM_PKG
 
 
-def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
+def create_app(
+    model_checkpoint_path: str | None = None,
+    *,
+    soc_api_url: str | None = None,
+    soc_candidate_write_token: str | None = None,
+) -> FastAPI:
     app = FastAPI(
         title="Chain2Wire-SOC Code Graph API",
         version="0.1.0",
@@ -68,6 +78,14 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
     )
     app.state.scorer = None
     app.state.model_version = None
+    app.state.soc_api_url = (
+        soc_api_url if soc_api_url is not None else os.getenv("SOC_API_URL")
+    )
+    app.state.soc_candidate_write_token = (
+        soc_candidate_write_token
+        if soc_candidate_write_token is not None
+        else os.getenv("SOC_CANDIDATE_WRITE_TOKEN")
+    )
 
     checkpoint_path = model_checkpoint_path or os.getenv("GRAPH_MODEL_CHECKPOINT")
     if checkpoint_path:
@@ -102,6 +120,40 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         candidates = find_sink_candidates(graph)
+        persistence: dict[str, Any] = {"status": "not_requested"}
+        if request.persist_candidates:
+            if not candidates:
+                persistence = {
+                    "status": "no_candidates",
+                    "inserted": 0,
+                    "duplicates": 0,
+                    "alerts_created": 0,
+                }
+            else:
+                if not app.state.soc_api_url or not app.state.soc_candidate_write_token:
+                    raise HTTPException(
+                        status_code=503,
+                        detail=(
+                            "Candidate publishing was requested but SOC_API_URL or "
+                            "SOC_CANDIDATE_WRITE_TOKEN is not configured."
+                        ),
+                    )
+                try:
+                    payloads = build_candidate_payloads(
+                        request,
+                        graph,
+                        candidates,
+                        source=_layer_source(graph.language).value,
+                    )
+                    persistence = publish_candidate_payloads(
+                        app.state.soc_api_url,
+                        app.state.soc_candidate_write_token,
+                        payloads,
+                    )
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
+                except RuntimeError as exc:
+                    raise HTTPException(status_code=502, detail=str(exc)) from exc
         return {
             "scenario_id": request.scenario_id,
             "graph": graph.summary(),
@@ -118,6 +170,13 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
                 }
                 for item in candidates
             ],
+            "soc_candidate_persistence": persistence,
+            "soc_candidate_contract": {
+                "stored_record_type": "code_static_candidate",
+                "model_scored": False,
+                "verified": False,
+                "creates_detector_alert": False,
+            },
         }
 
     @app.post("/score/code", response_model=CodeSliceAlert)
