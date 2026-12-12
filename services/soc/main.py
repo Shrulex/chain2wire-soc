@@ -77,11 +77,16 @@ def create_app(
     seed_demo: bool | None = None,
     api_token: str | None = None,
     read_api_token: str | None = None,
+    verifier_token: str | None = None,
     enable_write_rate_limit: bool = True,
 ) -> FastAPI:
     demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
     configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
+    raw_verifier_token = (
+        verifier_token if verifier_token is not None else os.getenv("SOC_VERIFIER_TOKEN")
+    )
+    configured_verifier_token = raw_verifier_token if raw_verifier_token else None
     configured_read_token = (
         read_api_token
         if read_api_token is not None
@@ -157,6 +162,37 @@ def create_app(
                 detail="remote SOC writes are disabled until SOC_API_TOKEN is configured",
             )
 
+    def require_verifier_writable(
+        request: Request,
+        supplied_verifier_token: str | None,
+    ) -> None:
+        """Require a credential separate from the general SOC write token.
+
+        If no verifier token is configured, only loopback/local test clients
+        may submit verdict records. This preserves CPU-only local development
+        while failing closed for remote peers.
+        """
+        if configured_verifier_token:
+            supplied = supplied_verifier_token or ""
+            if not supplied or not hmac.compare_digest(
+                supplied, configured_verifier_token
+            ):
+                raise HTTPException(
+                    status_code=401,
+                    detail="valid dedicated verifier token required",
+                )
+            return
+
+        peer = request.client.host if request.client else ""
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "remote sandbox verdict submission is disabled until "
+                    "SOC_VERIFIER_TOKEN is configured"
+                ),
+            )
+
     def require_readable(request: Request, authorization: str | None) -> None:
         # Public reads are allowed only for the explicitly configured read-only
         # demonstration. Any non-demo deployment must authenticate private data.
@@ -195,8 +231,14 @@ def create_app(
         record_request: RecordInput,
         request: Request,
         authorization: str | None = Header(default=None),
+        verifier_authorization: str | None = Header(
+            default=None,
+            alias="X-Chain2Wire-Verifier-Token",
+        ),
     ) -> dict[str, Any]:
         require_writable(request, authorization)
+        if record_request.record_type == "sandbox_verdict":
+            require_verifier_writable(request, verifier_authorization)
         try:
             record = parse_soc_record(record_request.record_type, record_request.payload)
             inserted = app.state.store.add_record(
