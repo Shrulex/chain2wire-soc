@@ -82,7 +82,8 @@ class RequestBodyLimitMiddleware:
             return
 
         path = scope.get("path")
-        limit = self.path_limits.get(path, self.max_body_bytes)
+        normalized_path = path.rstrip("/") or "/" if isinstance(path, str) else ""
+        limit = self.path_limits.get(normalized_path, self.max_body_bytes)
         content_lengths = [
             value for name, value in scope.get("headers", [])
             if name.lower() == b"content-length"
@@ -103,7 +104,14 @@ class RequestBodyLimitMiddleware:
                     detail="invalid Content-Length header",
                 )
                 return
-            declared_length = int(raw_length)
+            # Avoid converting attacker-controlled, arbitrarily long decimal
+            # strings to Python integers. Leading zeros are harmless; excess
+            # significant digits are already larger than every configured cap.
+            significant_length = raw_length.lstrip(b"0") or b"0"
+            if len(significant_length) > len(str(limit)):
+                declared_length = limit + 1
+            else:
+                declared_length = int(significant_length)
             if declared_length > limit:
                 await self._reject(
                     send,
