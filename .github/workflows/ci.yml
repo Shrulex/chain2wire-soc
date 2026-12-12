@@ -93,7 +93,6 @@ jobs:
           SOC_READ_ONLY: "true"
           SOC_DEMO_MODE: "false"
           SOC_DATABASE_PATH: /tmp/chain2wire-ci-smoke.sqlite3
-          SOC_API_READ_TOKEN: ${{ env.SOC_API_READ_TOKEN }}
         run: |
           nohup python -m uvicorn services.soc.main:app --host 127.0.0.1 --port 8004 --no-access-log > /tmp/chain2wire-api.log 2>&1 &
           for attempt in $(seq 1 40); do
@@ -107,8 +106,6 @@ jobs:
         working-directory: dashboard
         env:
           SOC_API_BASE_URL: http://127.0.0.1:8004
-          SOC_API_READ_TOKEN: ${{ env.SOC_API_READ_TOKEN }}
-          SOC_CANDIDATES_UI_TOKEN: ${{ env.SOC_CANDIDATES_UI_TOKEN }}
         run: |
           nohup npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/chain2wire-dashboard.log 2>&1 &
           for attempt in $(seq 1 40); do
