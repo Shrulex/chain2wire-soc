@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-12  
 Repository: Shrulex/chain2wire-soc  
-Main commit at snapshot: 813c6d699e699f16ce2d0d6e54347ddae35149cf
+Main commit at snapshot: 71cab95a820e9b47e4d245bc4eb204ba52bdf78b
 
 This ledger separates implemented behavior, verified runtime behavior, synthetic experiment outputs, and unresolved research hypotheses. A passing CI job is evidence only for the paths and inputs that job exercised. It is not automatically evidence of operational detection performance.
 
@@ -86,3 +86,14 @@ The public signing skip is intentional and does not indicate a failed provenance
 Four further corpus candidates were screened on the isolated research branch: DARPA OpTC, LANL Unified Host-and-Network, MalwareBench, and Mendeley NPM V2. None was admitted. OpTC is too large for an unbounded laptop/CI acquisition and needs exact event-level ground-truth mapping; LANL is unlabelled and has no known attacks; MalwareBench's “neutral” means no malware was discovered and full access is request-gated; Mendeley V2 needs source-level rights, identity and label provenance checks. No new files were acquired, no packages executed and no public-data model trained.
 
 M7 remains blocked on a permitted and independently label-audited benchmark with group-safe splits. Positive-only OpenSSF/Datadog intelligence remains SBOM analyst context only. No ML performance, field false-positive or detection-accuracy claim is supported.
+
+| ENG-13 | Automatic SOC disposition is gated on explicit verifier-reference coverage for every code/flow detector alert. | PR #103 merged as `71cab95a820e9b47e4d245bc4eb204ba52bdf78b`; 493 tests passed and 11 optional/integration cases skipped on exact head; dependency audits and CISA compatibility passed; post-merge main CPU CI and Redpanda runtime passed. | The decision policy abstains when one or more incident detector alerts are not explicitly bound to a deterministic verifier result. Conflicting, inconclusive or orphan verifier outcomes also remain human-reviewed. | Independent behavioural validation of every alert, causal certainty, cryptographic evidence authenticity, actual blocking/quarantine action, or field detection precision/recall/FPR. |
+
+### Current code main — 12 December 2026
+
+- Code commit: `71cab95a820e9b47e4d245bc4eb204ba52bdf78b`.
+- CPU/application, live Redpanda relay, Python/dashboard dependency, and CISA compatibility workflows passed after merge. Sigstore provenance preparation passed and public signing was skipped by opt-in policy.
+- Both Render Free services deployed `71cab95`; their deployment status is live. They still use one Free instance in Singapore.
+- Post-start API app logs showed only platform boot banners and no request-log lines in the queried window. The request-log stream was empty; no external response-header probe was available. Treat middleware and deployment as verified, but not as a complete external HTTP test.
+- The new verifier-binding rule is explicit reference completeness, not independent validation that each detector alert is correct. A single verifier result bound to a code-event ID and a flow-alert ID creates two identity references to the same result, not two independent tests.
+- `ESCALATE_BLOCK` is an adjudication label only; the current code does not execute a firewall or quarantine action.

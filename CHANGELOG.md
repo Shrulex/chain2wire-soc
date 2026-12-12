@@ -32,3 +32,10 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 - Disabled the `uvicorn.access` logger when `SafeRequestLoggingMiddleware` is constructed, protecting existing Render services whose dashboard-level start command does not automatically track `render.yaml`.
 - Added a regression test for the middleware-construction guard. PR #101 exact-head CPU/application and dependency audits passed; post-merge main CI and live Redpanda runtime also passed.
 - Both Free Render services deployed main commit `813c6d699e699f16ce2d0d6e54347ddae35149cf`. A fresh external response-header probe remains unverified from the current execution environment.
+
+### Added — complete verifier-binding coverage (PR #103)
+- Require every code/flow detector alert in an incident to be explicitly referenced by deterministic verifier evidence before automatic `ESCALATE_BLOCK` or `DISMISS_FP` dispositions.
+- Any unbound alert, incomplete/contradictory/inconclusive verifier set, orphan verdict or Challenger objection remains `NEEDS_HUMAN`.
+- Updated M6/M8 synthetic regression fixtures and API tests to bind verifier results to explicit code-event and flow-alert identities; added partial-coverage escalation and dismissal tests.
+- Exact PR-head CPU/application CI: 493 passed, 11 skipped; Python/dashboard dependency audits and live CISA compatibility passed. Post-merge CPU CI, live Redpanda relay, dependency audit and CISA compatibility passed.
+- Both Render Free services deployed main commit `71cab95a820e9b47e4d245bc4eb204ba52bdf78b`. Post-start logs showed only platform boot banners; no external response-header probe was available. Explicit reference binding is not independent behavioral validation, and `ESCALATE_BLOCK` is not an executed blocking action.

@@ -317,7 +317,7 @@ This addendum supersedes earlier deployment commit references and the earlier P1
 
 ### Current main and deployment evidence
 
-- Current main: `813c6d699e699f16ce2d0d6e54347ddae35149cf`.
+- Current code main: `71cab95a820e9b47e4d245bc4eb204ba52bdf78b` (PR #103).
 - Post-merge main workflows: CPU/application CI [48936053440](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053440), live Redpanda relay runtime [48936053416](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053416), dependency audit [48936053388](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053388) all completed successfully. Sigstore provenance preparation [48936053434](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053434) succeeded; public signing was skipped because the opt-in publishing input was not enabled.
 - Render dashboard deployment `dep-dcedltvb9u1s73cgf88g` and API deployment `dep-dcedltvb9u1s73cgf84g` both completed with status `live` on the same commit.
 - Both Render services remain one-instance Free services in Singapore. No plan, billing or payment setting was modified.
@@ -333,4 +333,19 @@ This addendum supersedes earlier deployment commit references and the earlier P1
 
 **Acceptance status:** the merged application and Free read-only demonstration are valid for controlled research/demo operation within these documented limits. They are not production SOC/XDR deployment approval.
 
-For the current post-PR-101 state, use `docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md`; the 11 December ledger is retained as a historical snapshot.
+For the current post-PR-103 state, use `docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md`; the 11 December ledger is retained as a historical snapshot.
+
+## 12 December 2026 — verifier-binding completeness (PR #103)
+
+PR #103 merged as `71cab95a820e9b47e4d245bc4eb204ba52bdf78b`.
+
+- The SOC evidence inventory now tracks all code/flow detector alert IDs separately from alert IDs explicitly referenced by deterministic verifier-result edges.
+- Automatic `ESCALATE_BLOCK` and `DISMISS_FP` are gated on every detector alert in the incident being explicitly bound to deterministic verifier evidence, all relevant verifier outcomes being deterministic and consistent, no orphan verdicts, and no Challenger objection.
+- If any detector alert is unbound, or verification is partial, contradictory, inconclusive or orphaned, adjudication remains `NEEDS_HUMAN`.
+- Added positive/negative regression cases for a second code or flow alert that lacks a verifier binding. Updated M8/M6 synthetic fixtures and API test fixtures to represent the explicit code-event and flow-alert references.
+- PR #103 exact-head CPU/application CI passed **493 tests, 11 skipped**. The skips are optional ML/LangGraph imports and the separately gated Foundry/Docker integration tests. Python and dashboard dependency audits and live CISA compatibility passed.
+- Post-merge main CPU/application CI [48937538200](https://github.com/Shrulex/chain2wire-soc/actions/runs/48937538200), live Redpanda runtime [48937538166](https://github.com/Shrulex/chain2wire-soc/actions/runs/48937538166), dependency audit [48937538156](https://github.com/Shrulex/chain2wire-soc/actions/runs/48937538156), and CISA compatibility [48937538219](https://github.com/Shrulex/chain2wire-soc/actions/runs/48937538219) all passed. Sigstore preparation [48937538173](https://github.com/Shrulex/chain2wire-soc/actions/runs/48937538173) passed; signing was skipped because the opt-in publishing input remained disabled.
+- Render API deployment `dep-dcedtkfb9u1s73cgn86g` and dashboard deployment `dep-dcedtkfb9u1s73cgn830` both reached `live` on commit `71cab95`. Both are still one-instance Free services in Singapore.
+- Post-start API logs in the queried window contained only platform boot banners; the request-log stream was empty. This is consistent with the Uvicorn raw access logger guard, but a fresh external request/response-header probe could not be completed. Do not claim the request ID header has been externally checked on this release.
+
+**Semantic boundary:** a verifier binding proves explicit identity-reference coverage, not independent behavioral validation of each alert, cryptographic authenticity or causal certainty. `ESCALATE_BLOCK` remains an adjudicated SOC disposition label; this code path does not itself execute a firewall, quarantine or isolation action.
