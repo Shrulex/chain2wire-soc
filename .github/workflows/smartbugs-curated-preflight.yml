@@ -55,7 +55,7 @@ jobs:
             --source-root "$DATASET_DIR" \
             --output "$GRAPH_OUTPUT" > "$IMPORT_REPORT"
           test -s "$GRAPH_OUTPUT"
-          test -s "$GRAPH_OUTPUT.manifest.json"
+          test -s "${GRAPH_OUTPUT%.jsonl}.manifest.json"
 
       - name: Create an aggregate-only report
         env:
