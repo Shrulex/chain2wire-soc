@@ -84,11 +84,21 @@ jobs:
       - name: Build dashboard
         working-directory: dashboard
         run: npm run build
+      - name: Generate ephemeral test-only dashboard read credentials
+        run: |
+          python - <<'PY'
+          import os
+          import secrets
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"SOC_API_READ_TOKEN={secrets.token_hex(32)}\\n")
+              env_file.write(f"SOC_CANDIDATES_UI_TOKEN={secrets.token_hex(32)}\\n")
+          PY
       - name: Start read-only SOC API for full-stack smoke test
         env:
           SOC_READ_ONLY: "true"
           SOC_DEMO_MODE: "false"
           SOC_DATABASE_PATH: /tmp/chain2wire-ci-smoke.sqlite3
+          SOC_API_READ_TOKEN: ${{ env.SOC_API_READ_TOKEN }}
         run: |
           nohup python -m uvicorn services.soc.main:app --host 127.0.0.1 --port 8004 --no-access-log > /tmp/chain2wire-api.log 2>&1 &
           for attempt in $(seq 1 40); do
@@ -102,6 +112,8 @@ jobs:
         working-directory: dashboard
         env:
           SOC_API_BASE_URL: http://127.0.0.1:8004
+          SOC_API_READ_TOKEN: ${{ env.SOC_API_READ_TOKEN }}
+          SOC_CANDIDATES_UI_TOKEN: ${{ env.SOC_CANDIDATES_UI_TOKEN }}
         run: |
           nohup npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/chain2wire-dashboard.log 2>&1 &
           for attempt in $(seq 1 40); do
@@ -117,6 +129,7 @@ jobs:
             --api-url http://127.0.0.1:8004 \
             --dashboard-url http://127.0.0.1:3000 \
             --timeout 10 \
+            --candidate-ui-token "$SOC_CANDIDATES_UI_TOKEN" \
             --output artifacts/deployment/local-read-only-smoke.json
       - name: Upload full-stack smoke evidence
         if: always()
