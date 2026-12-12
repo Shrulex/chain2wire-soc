@@ -49,7 +49,7 @@ PR #116 adds an operator-facing, private read-only `/code-candidates` inventory.
 
 
 ## Current package-analysis implementation
-PR #119 merged the bounded local `POST /analyze/package` route. It accepts a matching root npm manifest and up to 50 JS/TS source files (1 MiB per file, 4 MiB aggregate); output stays source-free, unverified, unscored and alert-free. It does not install or execute packages or invoke a GNN. Draft PR #121 adds a bounded in-memory `.tgz` reader; its newest head is awaiting CI and is not merged. Neither route is deployed to Render.
+PR #119 merged the bounded local `POST /analyze/package` route. It accepts a matching root npm manifest and up to 50 JS/TS source files (1 MiB per file, 4 MiB aggregate); output stays source-free, unverified, unscored and alert-free. It does not install or execute packages or invoke a GNN. PR #121 is merged and adds a bounded in-memory `.tgz` reader. Both routes are local-only and are not deployed to Render.
 
 
 ## Latest package-analysis engineering update
@@ -64,3 +64,12 @@ The ASE 2026 NPM benchmark remains unevaluated and not admitted. The paper's 6,4
 DIVE is the leading candidate for a focused Solidity-code experiment, not a whole-SOC or cross-layer benchmark. The paper reports 22,330 verified Ethereum contracts, eight multi-label categories and six-tool Power-voted labels followed by post-hoc source-evidence filtering. These are not manually audited labels; the paper reports no formal precision/recall estimates. It also reports 15.47% repeated normalized opcode skeletons, so source/opcode/clone-family group splits and chronological holdouts are mandatory. The article states CC BY 4.0 for the dataset and CC BY-NC 4.0 for the separate framework code. Zenodo file sizes, checksums, file-level rights and actual archive contents remain unverified; no data was acquired and DIVE is not admitted.
 
 The Solidity grammar is already listed in the generic graph extractor, but the package API is npm-specific and no DIVE adapter exists. See the dated candidate screen and experiment map before any future acquisition or training.
+
+
+## Safe npm archive input — merged PR #121
+
+PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377`. The local graph service exposes `POST /analyze/package/archive` for raw gzip-tar input. It applies compressed, expanded, member-count, file-count, per-file and aggregate-source limits; requires a single shallowest `package.json` matching the caller's package name/version; rejects unsafe/duplicate paths; skips links and non-regular members; and drains the bounded gzip stream to validate its CRC/ISIZE footer. It retains only UTF-8 manifest/JS/TS text in memory and never extracts files to disk or executes package scripts.
+
+Exact-head CI passed **544 tests, 11 skipped, 1 warning**; Python and dashboard dependency audits passed. This parser is deliberately limited to 10 MiB compressed archives and is not suitable for the full 4.8 GB ASE release. It is not a sandbox or a malware verdict system. The route is local-only and is not deployed on Render.
+
+The DIVE smart-contract candidate remains a separate track; no dataset was acquired, no labels admitted, and no model/Chain2Wire metrics have been produced.
