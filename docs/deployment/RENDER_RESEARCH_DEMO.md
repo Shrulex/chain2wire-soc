@@ -42,22 +42,22 @@ Free services may spin down after inactivity, use ephemeral storage, and share w
 - Flow drift observations remain informational context and cannot create an incident or change disposition.
 - No model is trained or loaded, and synthetic M8 scenarios are not detection-performance evidence.
 
-## Current deployment snapshot (12 December 2026, 15:19 UTC)
+## Current deployment snapshot (12 December 2026, 16:21 UTC)
 
-Both existing Chain2Wire services are on their one-instance Free plans in Singapore. Render reported the API and dashboard deploys from main commit `9a5d14a729dcbf1295074587288e65164c8272e4` as `live`:
+Both existing Chain2Wire services are on their one-instance Free plans in Singapore. Render reports the API and dashboard deploys from main commit `72190e4bfa69bb5ce41d988b7c411e9407cb1377` as `live`:
 
 - **API:** https://chain2wire-soc-api-y299.onrender.com  
   Service ID: `srv-dcd9udbl550s73cnj040` · Free · Singapore  
-  Live deploy: `dep-dcemb8ifngtc73din7b0`
+  Live deploy: `dep-dcen840jo6nc73c8oha0`
 - **Dashboard:** https://chain2wire-soc-dashboard-y299.onrender.com  
   Service ID: `srv-dcd9ut3l550s73cnl4mg` · Free · Singapore  
-  Live deploy: `dep-dcemba6gekts73cbg9og`
+  Live deploy: `dep-dcen848jo6nc73c8oheg`
 
-The Render environment-variable **name** inventory at this snapshot contains `SOC_API_READ_TOKEN` on both services and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Values were not read. This confirms configured names, not that an authenticated public-browser session has been exercised. A public HTTP check from the current execution environment could not reach the Render host; do not describe this as an authenticated live smoke test.
+The Render environment-variable **name** inventory contains `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Secret values were not read. This confirms variable names are configured; it does not establish that an authenticated public-browser session has been exercised. A public HTTP check from the current execution environment could not reach the Render host; do not describe this as an authenticated live smoke test.
 
-PR #116's private `/code-candidates` read-only dashboard route is therefore configured to use the dashboard UI token and server-side SOC read token. It is an operator-facing read surface only. The SOC API has `SOC_READ_ONLY=true` and no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are rejected. The graph-analysis service is not hosted on Render. The hosted inventory may be empty and must not be presented as an automatically populated code-scanning feed.
+PR #116's private `/code-candidates` dashboard route is configured as an operator-facing read surface only. The SOC API remains `SOC_READ_ONLY=true` and has no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are rejected. The graph-analysis service is not hosted on Render. The hosted inventory may be empty and must not be presented as an automatically populated code-scanning feed.
 
-The dashboard environment also has no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`. Telemetry file ingestion remains disabled on the hosted dashboard; run the local ingestion service for file imports. The API is not a general-purpose telemetry collector. Do not send real or irreplaceable evidence to the ephemeral hosted store.
+The dashboard environment also has no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`. Telemetry file ingestion remains disabled on the hosted dashboard. The API is not a general-purpose telemetry collector. Do not send real or irreplaceable evidence to the ephemeral hosted store.
 
 The API remains configured with `SOC_DEMO_MODE=false`, `SOC_READ_ONLY=true` and `SOC_PUBLIC_READ_ONLY=true`. The database remains SQLite at `/tmp/chain2wire-soc.sqlite3`; it is ephemeral, and no automatic/off-host backup is configured. No Render resource, database, queue, worker, model service, paid plan or billing setting was added or changed.
 
@@ -113,13 +113,15 @@ PR #114's static-code-candidate evidence path is not enabled on the hosted demo.
 
 ## Private candidate dashboard after PR #116
 
-The dashboard build includes the private read-only `/code-candidates` page and its server API proxy. The public Render environment has not been given `SOC_CANDIDATES_UI_TOKEN` or `SOC_API_READ_TOKEN`; therefore the candidate API fails closed with HTTP 503. Do not configure either variable on Render without a separate privacy/access review. This page is not an ingestion interface and adds no SOC write capability.
+The dashboard build includes the private read-only `/code-candidates` page and its server API proxy. The current Render environment-variable inventory lists `SOC_CANDIDATES_UI_TOKEN` on the dashboard and `SOC_API_READ_TOKEN` on both the dashboard and API; secret values were not inspected. The page is a read-only operator view, not an ingestion interface, and adds no SOC write capability. An authenticated public session has not been independently verified from the current execution environment.
 
-The existing API and dashboard deployment records report `live` on main `c9c5020e9806806ca6068c29b1f41a865d34b03b`. Both remain one-instance Free web services in Singapore; no new service, plan, instance, payment method or billing setting was introduced.
+The current API and dashboard deployment records report `live` on main `72190e4bfa69bb5ce41d988b7c411e9407cb1377`. Both remain one-instance Free web services in Singapore; no new service, plan, instance, payment method or billing setting was introduced.
 
 
 ## Local package static-analysis route
 
-PR #119 adds `POST /analyze/package` to the repository's local graph-analysis service. It accepts one root `package.json` plus JavaScript/TypeScript source files already extracted by a separate safe reader; request validation bounds the file count and source size, checks manifest name/version identity, and rejects unsupported or traversal paths. Candidate signals include declared npm lifecycle hooks and the existing conservative source sink rules.
+PR #119 adds `POST /analyze/package` to the repository's local graph-analysis service. It accepts one matching root `package.json` plus bounded JavaScript/TypeScript source files. Candidate signals include declared npm lifecycle hooks and the existing conservative source sink rules.
 
-This route is not deployed on either Render service. It does not accept archives, fetch packages, install dependencies, or execute lifecycle scripts; it is a parser/candidate-evidence path only. Candidate persistence is opt-in and requires the dedicated local graph/SOC writer configuration, which remains unavailable on the hosted read-only API. Results are unverified, unscored static candidates and never create detector alerts. Do not describe this as a live hosted npm scanner or a malware verdict.
+PR #121 adds `POST /analyze/package/archive`, which reads a small raw gzip-tar body in memory. It applies strict compressed/expanded/member/file/source limits, validates package identity and paths, skips links/non-regular entries, drains the gzip stream to validate the footer, and never writes archive members to disk or executes package content.
+
+Neither route is deployed on either Render service. Candidate persistence is opt-in and requires the dedicated local graph/SOC writer configuration, which remains unavailable on the hosted read-only API. Results are unverified, unscored static candidates and never create detector alerts. The archive reader is not a malware sandbox and is not suitable for the full 4.8 GB ASE dataset archive. Do not describe these routes as a live hosted npm scanner or a malware verdict.
