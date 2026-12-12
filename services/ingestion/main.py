@@ -132,7 +132,7 @@ def create_app(
             "/webhooks/github": MAX_GITHUB_WEBHOOK_BYTES,
         },
     )
-    app.add_middleware(WriteRateLimitMiddleware)
+    app.add_middleware(WriteRateLimitMiddleware, clock=rate_limit_clock)
     app.add_middleware(SafeRequestLoggingMiddleware)
     store = EventStore(
         db_path,
