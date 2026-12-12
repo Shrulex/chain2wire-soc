@@ -427,7 +427,7 @@ This addendum supersedes earlier active-main snapshots above; previous entries r
 
 ### Deployment state
 
-Both Render services remain one-instance Free in Singapore. New deployment records for main bb12b3b had entered build-in-progress at this snapshot; the previous ca103da deployment was still live. Do not report bb12b3b as deployed until both new deployments are recorded live. An external public HTTP request/response probe was not available from this execution environment.
+Both Render services remain one-instance Free in Singapore. Both main bb12b3b deployments are now recorded live: API deploy dep-dcef16p5efls738otgng and dashboard deploy dep-dcef16p5efls738otgrg, both one-instance Free services in Singapore. GitHub-hosted public verification run 48944727215 passed 22 checks, including four read-only backend mutation probes returning 405 and five dashboard CSRF rejection probes returning 403. It did not send valid mutations.
 
 ### Scientific and architecture acceptance limits remain unchanged
 
