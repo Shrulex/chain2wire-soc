@@ -131,6 +131,8 @@ See [M1 implementation notes](docs/m1/IMPLEMENTATION.md) and [local/cloud execut
 
 The optional Tree-sitter graph extractor supports JavaScript/TypeScript, Python, and Solidity. The graph IR has separate syntax, symbol, call, and hook node types; the optional PyG scorer uses relation-specific R-GCN and GATv2. The API exposes `/analyze/code`; `/score/code` remains unavailable until a trained model checkpoint exists. Static sink rules are candidates, not vulnerability labels.
 
+The `feature/static-code-candidate-evidence` implementation branch adds an opt-in `persist_candidates=true` path from `/analyze/code` into the SOC's typed `/api/v1/code-candidates/batch` endpoint. It stores source-free candidate metadata and hashes behind a dedicated `SOC_CANDIDATE_WRITE_TOKEN`; candidate reads require the SOC read token. Candidates remain context-only (`verified=false`, `model_scored=false`, no `alert_id`) and do not alter correlation or triage. See [the integration design and verification matrix](docs/m2/STATIC_CODE_CANDIDATE_INTEGRATION.md). This feature is not yet merged or enabled in the hosted read-only demo.
+
 Install only the lightweight parser/API extras for CPU work:
 
 ```powershell
@@ -265,15 +267,13 @@ Both evidence stores have separate local backup/verification/restore commands be
 The same request ID is returned through the Next.js SOC and ingestion API proxies only when it is a valid backend-minted 32-character hexadecimal value; browser-supplied request IDs are discarded before either upstream request.
 
 ## 12 December 2026 release state
-
-Main bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d includes PR #110's bounded request-body limits and PR #112's same-origin CSRF checks for dashboard telemetry import, SBOM analysis, and Sigma-rule POST proxies, in addition to the earlier Sigma evidence relay, privacy-safe request correlation, verifier-reference gate, separate verifier credential, GitHub Actions v7 refresh, and Next.js 16.5.1 / React 19.3.1 patch updates. Exact-main post-merge checks are green: CPU/application CI [48944297649](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297649), dependency audits [48944297635](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297635), live Redpanda relay [48944297656](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297656), CISA KEV compatibility [48944297762](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297762), and Sigstore source-provenance preparation [48944297772](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297772). Public Rekor signing remains opt-in and is not claimed as published.
+Main `e5a0c72d522393d9f042eeafb353900450a98ae4` is the current documentation/release-evidence head, on top of functional release `bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d`. The exact `e5a0c72` push-triggered workflow groups are green: CPU/application CI [48945144427](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144427), dependency audit [48945144462](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144462), live Redpanda relay [48945144421](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144421), CISA KEV compatibility [48945144424](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144424), and Sigstore source-provenance preparation [48945144445](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144445). Public Rekor signing remains opt-in and is not claimed as published.
 
 PR #110 adds streamed ASGI request-body limits to the SOC and ingestion APIs and a 1 KiB limit to the dashboard rule-toggle proxy. PR #112 rejects missing, opaque, mismatched or non-same-origin browser requests before reading/forwarding telemetry, SBOM and Sigma-rule POSTs. These are bounded request and CSRF controls, not a distributed WAF, user identity system or RBAC.
 
-Both Render services remain one-instance Free services in Singapore. At this snapshot their new bb12b3b deployments are building; the previous ca103da deployments remain live until the checks-pass rollout completes. No external HTTP response/header probe has been completed from this execution environment. The public demo remains empty/read-only and its SQLite store remains ephemeral.
+The Render API and dashboard deployment records both report `live` on exact main commit `e5a0c72d522393d9f042eeafb353900450a98ae4`; both services are configured as one-instance Free web services in Singapore. The public demo remains empty/read-only and SQLite storage is ephemeral. The deployment status is verified from Render's deploy records; a new direct external HTTP probe was not performed in this execution.
 
 These engineering checks do not create a trained public detector, a balanced benchmark, a fully orchestrated live code/flow/model/verifier pipeline, durable cloud evidence storage, VM-grade arbitrary-code isolation, or executed firewall/quarantine actions. No real-world precision/recall/FPR claim is made. See docs/review/CRITICAL_REVIEW_AND_ACCEPTANCE_GATES.md and docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12.md.
-
 
 The SOC Judge now keeps an incident at `NEEDS_HUMAN` whenever any code/flow alert lacks an explicit deterministic-verifier reference. This is reference-completeness enforcement, not independent behavioral proof; see the updated critical review and evidence ledger.
 
