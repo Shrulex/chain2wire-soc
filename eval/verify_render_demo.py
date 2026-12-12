@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import urllib.error
@@ -66,9 +67,11 @@ def verify(
     dashboard_url: str,
     timeout: float = 60.0,
     candidate_ui_token: str | None = None,
+    api_read_token: str | None = None,
 ) -> dict[str, Any]:
     api = _base_url(api_url, "api_url")
     dashboard = _base_url(dashboard_url, "dashboard_url")
+    api_read_token = api_read_token or os.getenv("SOC_API_READ_TOKEN")
     report: dict[str, Any] = {
         "verification": "render-read-only-no-seed",
         "api_url": api,
@@ -83,8 +86,13 @@ def verify(
               headers: dict[str, str] | None = None,
               expected: int = 200,
               require_request_id: bool = False) -> Any:
+        request_headers = dict(headers or {})
+        # Local CI may configure an independent read token on the SOC API.
+        # Public Render verification leaves this unset and exercises public read-only mode.
+        if url.startswith(api + "/") and api_read_token and "Authorization" not in request_headers:
+            request_headers["Authorization"] = f"Bearer {api_read_token}"
         status, body, request_id = _request(
-            url, method=method, payload=payload, headers=headers, timeout=timeout
+            url, method=method, payload=payload, headers=request_headers, timeout=timeout
         )
         _expect_status(name, status, expected, body)
         check_record: dict[str, Any] = {"name": name, "method": method, "status": status}
