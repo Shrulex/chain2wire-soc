@@ -4,11 +4,26 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 
 ## Unreleased
 
+### Merged — bounded npm archive static-candidate input (PR #121)
+
+- Added `POST /analyze/package/archive` to the local graph-analysis service, reading small gzip-tar input in memory without extracting archive members to disk or executing package code.
+- Enforced compressed/expanded/member/regular-file/source-count/source-size limits, single-manifest identity validation, path and duplicate checks, non-regular/link exclusion, UTF-8 parsing and gzip CRC/ISIZE verification.
+- Retains only root `package.json` and JavaScript/TypeScript source for the existing bounded analyzer. Candidate records remain source-free, unverified, unscored and alert-free; persistence remains explicit opt-in.
+- Exact-head CI passed 544 tests, 11 skipped and 1 warning; Python and dashboard dependency audits passed. Post-merge main CI, both audits, Sigstore provenance and Redpanda relay runtime smoke passed on `72190e4`.
+- The route is local-only and not deployed on Render. It is not a malware sandbox and the 10 MiB compressed limit is not suitable for the full 4.8 GB ASE candidate archive.
+
+### Merged — bounded multi-file npm static-candidate analysis (PR #119)
+
+- Added `POST /analyze/package` with manifest identity checks, normalized file paths and 50-file/1 MiB-per-file/4 MiB aggregate limits.
+- Added npm lifecycle-hook context and reused the existing source sink candidate rules. Does not install dependencies, execute scripts, invoke a GNN, create alerts or make malware/vulnerability verdicts.
+- Candidate output/persistence remains source-free metadata, `static_candidate_not_a_verdict`, unverified and unscored. Local-only; no Render graph-analysis service was added.
+
+
 ### Merged — private static-code candidate inventory (PR #116)
 
 - Added a read-only dashboard inventory at `/code-candidates` behind a separate random UI bearer token and the independent server-side SOC read credential.
 - Added server-side authorization with constant-time token comparison, disabled-by-default behavior, bounded pagination, private no-store responses and no browser storage of the operator token.
-- Added a full-stack verifier path for disabled/public configuration and local CI configuration with fresh per-run credentials. Exact-head CPU/application CI, dashboard build/full-stack smoke, Python/dashboard dependency audits and CISA compatibility passed before merge. The merge-triggered main workflows are green. Render has deployed the dashboard code, but neither access credential is configured there, so the endpoint remains disabled.
+- Added a full-stack verifier path for disabled/public configuration and local CI configuration with fresh per-run credentials. Exact-head CPU/application CI, dashboard build/full-stack smoke, Python/dashboard dependency audits and CISA compatibility passed before merge. The merge-triggered main workflows are green. Render's environment-variable name inventory lists `SOC_CANDIDATES_UI_TOKEN` on the dashboard and `SOC_API_READ_TOKEN` on both the dashboard and API; values were not inspected. Authenticated public-browser use has not been independently verified. The SOC API remains read-only and hosted candidate writes are disabled.
 
 
 ### Merged — static code candidate evidence bridge (PR #114)
