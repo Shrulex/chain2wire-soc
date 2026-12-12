@@ -657,7 +657,7 @@ def run() -> None:
     # this derived match. A Sigma-only case must remain manual review.
     correlated_sigma = _http_json(
         SOC_URL + "/api/v1/incidents/correlate",
-        {"scenario_id": SCENARIO},
+        {"scenario_id": real_telemetry["scenario_id"]},
     )
     if (
         "sigma_match_ids" not in correlated_sigma
