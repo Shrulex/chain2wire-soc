@@ -1,6 +1,6 @@
 # Base-paper mapping and comparative experiment plan
 
-**Code baseline:** `main` at `72190e4bfa69bb5ce41d988b7c411e9407cb1377` (includes PR #114's context-only static candidate bridge, dedicated SOC candidate-write/read credentials, local graph API authentication boundary, bounded request bodies, privacy-safe logging, and a real loopback graph-to-SOC HTTP regression test). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.  
+**Code baseline:** `main` at `7a06cd70162d03758ec6629109d2d19bc8085f69` (includes the PR #121 bounded in-memory npm archive reader and PR #123 release-documentation reconciliation; the functional graph-analysis baseline is `72190e4bfa69bb5ce41d988b7c411e9407cb1377`). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.
 **Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
 
 
