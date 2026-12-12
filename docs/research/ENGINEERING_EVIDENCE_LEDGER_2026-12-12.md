@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-12  
 Repository: Shrulex/chain2wire-soc  
-Main commit at reconciliation: 72190e4bfa69bb5ce41d988b7c411e9407cb1377
+Main commit at reconciliation: 7a06cd70162d03758ec6629109d2d19bc8085f69
 
 This ledger separates implemented behavior, verified runtime behavior, synthetic experiment outputs, and unresolved research hypotheses. A passing CI job is evidence only for the paths and inputs that job exercised. It is not automatically evidence of operational detection performance.
 
@@ -235,3 +235,7 @@ The DIVE multi-label smart-contract dataset was screened from its 2026 Scientifi
 PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377`. It adds `POST /analyze/package/archive` to the local graph service. The in-memory streaming gzip/tar reader applies 10 MiB compressed, 32 MiB expanded tar, 24 MiB declared regular-file, 1,000 member, 50 retained source-file, 1 MiB/file and 4 MiB aggregate source caps. It requires one shallowest package manifest, validates package identity, rejects unsafe/duplicate paths, skips links and non-regular members, keeps only UTF-8 manifest/JS/TS source, and writes nothing to disk or executes scripts.
 
 Final exact-head CI: **544 passed, 11 skipped, 1 warning**. Python and dashboard dependency audits passed. The corrupt-CRC regression prompted an implementation change: after tar end-of-archive, the bounded gzip stream is drained to EOF so the footer checksum/ISIZE are verified. This remains a local-only static evidence reader, not a malware sandbox or verdict engine; it is not deployed to Render.
+
+
+## Release-documentation reconciliation — PR #123
+PR #123 merged as `7a06cd70162d03758ec6629109d2d19bc8085f69`. README, changelog, Render runbook and M2 guide were reconciled to correctly state that PR #119 and PR #121 provide local-only, non-executing npm static-candidate routes. Render remains a Free, one-instance, read-only operator demo; dashboard UI/read credential variable names are configured, but no SOC candidate-writer token or hosted graph-analysis service exists. The PR's CPU CI, Python/dashboard dependency audits and CISA feed compatibility all passed. No runtime or infrastructure changes were made.
