@@ -32,6 +32,8 @@ export async function proxyIngestion(path: string, init?: RequestInit): Promise<
     return NextResponse.json({ detail: "Ingestion proxy configuration is incomplete." }, { status: 500 });
   }
   const headers = new Headers(init?.headers);
+  // The backend mints the correlation ID; never trust a browser-supplied value.
+  headers.delete("x-request-id");
   headers.set("accept", "application/json");
   if (config.token) headers.set("authorization", "Bearer " + config.token);
 
@@ -49,12 +51,17 @@ export async function proxyIngestion(path: string, init?: RequestInit): Promise<
     );
   }
   const raw = await upstream.text();
+  const responseHeaders = new Headers({
+    "content-type": upstream.headers.get("content-type") || "application/json",
+    "cache-control": "no-store"
+  });
+  const upstreamRequestId = upstream.headers.get("x-request-id") || "";
+  if (/^[0-9a-f]{32}$/i.test(upstreamRequestId)) {
+    responseHeaders.set("x-request-id", upstreamRequestId);
+  }
   return new NextResponse(raw, {
     status: upstream.status,
-    headers: {
-      "content-type": upstream.headers.get("content-type") || "application/json",
-      "cache-control": "no-store"
-    }
+    headers: responseHeaders
   });
 }
 

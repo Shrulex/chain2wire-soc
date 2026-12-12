@@ -11,6 +11,9 @@ export async function proxySoc(
     ? configuredBase
     : "http://" + configuredBase;
   const headers = new Headers(init?.headers);
+  // Always let the SOC API mint its own ID. Never accept a caller-provided
+  // X-Request-ID as the backend correlation identity.
+  headers.delete("x-request-id");
   headers.set("accept", "application/json");
   if (init?.body && !headers.has("content-type")) headers.set("content-type", "application/json");
   // Keep SOC service credentials on the server side. Read routes may use a
@@ -38,10 +41,15 @@ export async function proxySoc(
   }
 
   const body = await upstream.text();
+  const responseHeaders = new Headers({
+    "content-type": upstream.headers.get("content-type") || "application/json"
+  });
+  const upstreamRequestId = upstream.headers.get("x-request-id") || "";
+  if (/^[0-9a-f]{32}$/i.test(upstreamRequestId)) {
+    responseHeaders.set("x-request-id", upstreamRequestId);
+  }
   return new NextResponse(body, {
     status: upstream.status,
-    headers: {
-      "content-type": upstream.headers.get("content-type") || "application/json"
-    }
+    headers: responseHeaders
   });
 }
