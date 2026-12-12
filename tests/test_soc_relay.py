@@ -77,6 +77,24 @@ def _valid_events():
             "zeek_connection",
         ),
         (
+            "wire.drift",
+            FlowDriftObservation(
+                event_id="relay-drift-001",
+                scenario_id="relay-scenario-001",
+                window_id="window-001",
+                sample_count=100,
+                feature_names=["mean_packet_bytes", "p95_iat_ms"],
+                drift_features=["mean_packet_bytes"],
+                feature_p_values={
+                    "mean_packet_bytes": 0.001,
+                    "p95_iat_ms": 0.5,
+                },
+                family_alpha=0.01,
+                per_feature_alpha=0.005,
+            ).model_dump(mode="json"),
+            "flow_drift_observation",
+        ),
+        (
             "security.sigma.matches",
             SigmaRuleMatchEvent(
                 event_id="sigma-relay-001",
@@ -96,24 +114,6 @@ def _valid_events():
                 source_category="authentication",
             ).model_dump(mode="json"),
             "sigma_rule_match",
-        ),
-        (
-            "wire.drift",
-            FlowDriftObservation(
-                event_id="relay-drift-001",
-                scenario_id="relay-scenario-001",
-                window_id="window-001",
-                sample_count=100,
-                feature_names=["mean_packet_bytes", "p95_iat_ms"],
-                drift_features=["mean_packet_bytes"],
-                feature_p_values={
-                    "mean_packet_bytes": 0.001,
-                    "p95_iat_ms": 0.5,
-                },
-                family_alpha=0.01,
-                per_feature_alpha=0.005,
-            ).model_dump(mode="json"),
-            "flow_drift_observation",
         ),
     ]
 
