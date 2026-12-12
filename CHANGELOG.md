@@ -46,3 +46,14 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 - The SOC relay does not receive or forward the verifier token, and the Render read-only demo remains unaffected.
 - Added regression tests proving that a general SOC write token alone cannot submit verifier results and that remote submissions are rejected when the verifier token is absent.
 - Token separation narrows privilege but is not a signed attestation or proof of runtime integrity.
+
+### Security — dedicated sandbox-verdict credential (PR #106)
+- Required both `SOC_API_TOKEN` and a separate `SOC_VERIFIER_TOKEN` header for sandbox-verdict ingestion.
+- When the dedicated token is unset, remote verifier-result submissions fail closed; local loopback/test clients retain the development path.
+- Kept the general ingestion relay free of the verifier credential. Added positive remote-authorized, wrong-token, general-token-only and missing-token regression coverage.
+- Exact PR-head CPU/application, both dependency audits, live relay, CISA, malicious-package and OpenSSF dataset-admission checks passed.
+- This is credential separation, not a signed attestation or proof of runtime integrity.
+
+### CI maintenance — GitHub Actions major-version refresh (PR #107)
+- Upgraded `actions/setup-node` to v7 in both the main CI and dependency-security audit workflows, completing the v7 refresh for Checkout, Setup Python and Upload Artifact from PR #105.
+- Exact-head CPU/application CI and dependency audits passed.
