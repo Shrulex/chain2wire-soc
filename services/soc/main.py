@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from shared.http_security import WriteRateLimitMiddleware
+from shared.request_body_limits import RequestBodyLimitMiddleware
 from shared.request_logging import SafeRequestLoggingMiddleware
 from services.soc.correlator import ProvenanceCorrelator
 from services.soc.evidence_graph import build_evidence_graph
@@ -26,7 +27,7 @@ from services.soc.store import RecordConflictError, SQLiteSocStore
 from services.soc.triage import run_dialectical_triage
 from services.soc.sbom import (
     OsvLookupError, SbomError, build_unscanned_report, match_kev_context,
-    parse_sbom, query_osv,
+    parse_sbom, query_osv, MAX_SBOM_BYTES,
 )
 
 
@@ -117,6 +118,13 @@ def create_app(
         redoc_url=None if readonly_mode else "/redoc",
         openapi_url=None if readonly_mode else "/openapi.json",
         lifespan=lifespan,
+    )
+    # Body limits sit inside rate limiting; the privacy logger remains outermost
+    # so even an early 413 response receives a request ID and redacted access log.
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_body_bytes=1024 * 1024,
+        path_limits={"/api/v1/sbom/analyze": MAX_SBOM_BYTES},
     )
     if enable_write_rate_limit:
         app.add_middleware(WriteRateLimitMiddleware)
@@ -422,7 +430,6 @@ def create_app(
         """Parse an SBOM in memory; contact OSV only after explicit opt-in."""
         require_writable(request, authorization)
         body = bytearray()
-        from services.soc.sbom import MAX_SBOM_BYTES
 
         async for chunk in request.stream():
             body.extend(chunk)
