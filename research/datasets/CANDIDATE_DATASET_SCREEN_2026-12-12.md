@@ -145,3 +145,20 @@ These are design references, not a substitute for source-data audit. A previous 
 - [ ] no fees, paid compute, billing enablement or laptop data dump
 
 Until each applicable item is complete, keep the source as an unevaluated candidate.
+
+## 10. SmartBugs Curated — source-line localization only
+
+**Primary source:** [SmartBugs Curated repository](https://github.com/smartbugs/smartbugs-curated) and its [README](https://github.com/smartbugs/smartbugs-curated/blob/main/README.md). The SmartBugs project describes SB Curated as 143 vulnerable Solidity contracts; the pinned importer source is commit `230e649123477eff332742a59a1c7cc6dc286cab`. Its `vulnerabilities.json` provides per-contract vulnerability categories and annotated source-line locations. The upstream README says the contracts were collected from public websites/Etherscan and retain their original licences; the repository-level licence applies to the accompanying non-contract files, not automatically to the contract sources.
+
+**Existing Chain2Wire path:** `eval/import_smartbugs_curated.py` parses local Solidity source with the existing Tree-sitter graph extractor, maps annotated vulnerable lines to the narrowest syntax statement/declaration node, emits graph JSONL and a manifest, hashes exact source bytes and records SPDX declarations. It deliberately leaves every per-file licence status `UNREVIEWED` and `license_verified=false`.
+
+**Label semantics and limitations:**
+- Positive node labels mean the upstream annotation points to that source line. They are weak localization targets, not complete vulnerability spans or independent exploitability proof.
+- Unannotated syntax nodes are weak localization negatives only. They are not independently reviewed safe code.
+- The upstream corpus contains vulnerable examples rather than a balanced secure/vulnerable contract population. It cannot support contract-level safe/malicious classification, false-positive-rate estimates over benign contracts, or generic vulnerability-detection performance.
+- The importer currently groups byte-identical source files by exact SHA-256. That protects against exact duplicate leakage, but it does not establish source-family, template, clone, proxy, or repository lineage separation. Do not treat its deterministic 70/15/15 split as a fully leakage-safe research split.
+- Per-file SPDX declarations are evidence to review, not legal approval; absence of SPDX is not permission to reuse. Do not redistribute source, source-derived excerpts or graph artifacts without reviewing each source's original licence and attribution.
+
+**Decision:** retain as a candidate for parser coverage and weakly supervised vulnerable-line localization only. No SmartBugs source archive has been acquired by Chain2Wire, no real-corpus import run has been recorded, and no SmartBugs-trained model or metric is claimed. A future preflight must use the exact pinned upstream commit, run static parsing only, publish aggregate counts/hashes rather than source or graph JSONL, and keep the manifest's licence/label verification flags false until a separate review is completed.
+
+**References:** [SmartBugs curated dataset documentation](https://github.com/smartbugs/smartbugs/blob/master/doc/datasets.md) · [SB Curated README and source-licence notice](https://github.com/smartbugs/smartbugs-curated/blob/main/README.md) · [annotated vulnerabilities manifest](https://github.com/smartbugs/smartbugs-curated/blob/main/vulnerabilities.json).
