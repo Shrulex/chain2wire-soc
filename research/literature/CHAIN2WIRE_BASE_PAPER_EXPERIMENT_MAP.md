@@ -117,3 +117,7 @@ The final exact-head CI passed **544 tests, 11 skipped, 1 warning**; both Python
 
 ## Release baseline after PR #123
 The current main baseline is `7a06cd70162d03758ec6629109d2d19bc8085f69`. PR #123 was documentation-only and passed CPU CI, both dependency audits, and CISA feed compatibility. It aligned the README/changelog/Render runbook/M2 guide with PR #119 and PR #121's local npm source/archive paths. The Render API/dashboard remain Free and read-only; the two local graph endpoints are not hosted. This change provides no new detector performance or real-data evaluation evidence.
+
+## SmartBugs Curated — constrained localization input
+
+The existing importer maps upstream vulnerable source lines to Tree-sitter syntax nodes and produces weak node-level supervision. It is useful for checking Solidity parser coverage and testing whether the graph representation preserves known annotated locations. It is not a balanced corpus: it contains vulnerable contracts, and unannotated nodes are not verified-safe negatives. The current exact-source-SHA grouping does not guarantee clone/template/repository family separation. Treat its current split as a reproducible engineering split, not a publishable leakage-safe benchmark. All per-file source licences remain unreviewed by the importer; no licence approval or source redistribution is implied.
