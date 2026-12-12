@@ -118,3 +118,12 @@ The full-stack CI smoke uses two fresh per-run random credentials, tests disable
 - Run exact-head CI for the separate private dashboard page and inspect any failures before merge.
 - Keep the public Render inventory disabled; do not add either UI/read token to Render as part of this branch.
 - Keep candidates excluded from alert counts, automatic disposition gates, and model evaluation unless a separately reviewed design explicitly changes those contracts.
+
+
+## Bounded npm tarball input (PR under review)
+
+The separate feature branch `feature/npm-bounded-tarball-analysis` adds `POST /analyze/package/archive`. It accepts an npm gzip tarball as the raw HTTP body and requires explicit package/repository identity headers. It does not use multipart upload or filesystem extraction.
+
+The reader uses in-memory streaming gzip/tar parsing and applies fail-closed limits: 10 MiB compressed archive, 32 MiB expanded tar stream, 24 MiB total declared regular-file content, 1,000 archive members, 50 candidate source files, 1 MiB per file and 4 MiB selected source total. It requires exactly one shallowest package manifest, validates the manifest against identity headers, rejects duplicate source paths, skips unsafe paths, symlinks/hardlinks and unsupported file types, and decodes selected source as UTF-8. Only `package.json` and JavaScript/TypeScript source are retained in memory.
+
+No archive member is written to disk, no link is followed, and no package script/dependency/runtime is executed. The existing package analyzer emits unverified, unscored static candidates only; candidate publishing remains explicitly opt-in and requires the dedicated local writer credential. This is not a malware sandbox and does not make the hosted Render demo accept package data. The branch is unmerged pending exact-head CI and review.
