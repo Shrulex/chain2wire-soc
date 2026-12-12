@@ -1,6 +1,6 @@
 # Dataset Manifest
 
-**Manifest version:** 0.7.0  
+**Manifest version:** 0.8.0  
 **Status:** no balanced, independently label-audited public dataset has been approved for model training or performance evaluation. Two positive-only software-package metadata feeds (Datadog and OpenSSF) are admitted solely for local SBOM analyst context. No model has been trained and no benchmark result is claimed.
 
 | Dataset | Intended role | Version / release | License | SHA-256 | Labels verified? | Split manifest | Status / limitations |
@@ -148,3 +148,14 @@ Key interpretation rules:
 - Mendeley NPM V2 has a CC BY 4.0 dataset record, but the source files' licences, package lineage, class counts and label adjudication are still unknown. The dataset page alone does not clear it for classifier evaluation.
 
 **Admission outcome:** none of these four candidates is admitted for M7/M2 training or detection-performance evaluation.
+
+
+## DIVE source clarification — 12 December 2026
+
+The Scientific Data descriptor's Data Records section describes three principal dataset components: raw API outputs, cleaned/preprocessed datasets, and contract labels; records are supplied in machine-readable CSV, XLSX, Solidity source and JSON formats, alongside a feature registry and data-profiling/EDA information. The article states the dataset itself is CC BY 4.0, while the separately released DIVE framework code is CC BY-NC 4.0. These are different releases and licences. Do not copy/modify the NC framework code under the dataset licence. Before redistributing individual Solidity source artifacts, inspect their original licence metadata (LicenseType / SPDX notices) and preserve source-level restrictions.
+
+The label set contains exactly eight DASP-aligned vulnerability classes: Reentrancy, Access control, Arithmetic issues, Unchecked low-level calls, DoS, Bad randomness, Front running and Time manipulation. The article explicitly says the two excluded DASP Top 10 categories are Short address attack and Unknown unknowns. There is no separately defined Safe class or independently audited benign label in this eight-class schema. A zero from a tool means that tool did not flag that category; it does not prove the contract is safe. Preserve tool-specific 8-column outputs and the final Power-voted/filtered 8-label output separately.
+
+Collection counts must not be collapsed: the paper starts with 32,766 SC addresses, retains 23,228 for which all three Etherscan APIs return data, and includes 22,330 contracts analysed by at least one security tool so labels can be derived. The final 22,330 span 2016–2024 and Solidity compiler v0.4.x–v0.8.x. The paper reports 221 pre-deployment and 176 post-deployment features. It also reports 3,455/22,330 (15.47%) sharing a normalized opcode skeleton, largest family 241.
+
+Primary source: Scientific Data article, Data Records, Labels, Data Overview, Technical Validation, Limitations and Data Availability sections: https://doi.org/10.1038/s41597-026-07025-5. Zenodo record DOI: https://doi.org/10.5281/zenodo.18519253. The exact Zenodo file list/bytes/checksums were not retrieved in this review, so the dataset remains not admitted.
