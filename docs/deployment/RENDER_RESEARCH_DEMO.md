@@ -109,3 +109,10 @@ Both existing Render services redeployed from main commit `3bf432f35f7ec20ff9e87
 Both remain one-instance Free web services in Singapore. This deployment did not add a new Render service, paid resource, payment method or billing setting. Direct public URL probes were inaccessible from the current verification environment, so the status above is based on Render deployment records.
 
 PR #114's static-code-candidate evidence path is not enabled on the hosted demo. The graph-analysis API is not deployed by the Render Blueprint; no `GRAPH_API_TOKEN` or `SOC_CANDIDATE_WRITE_TOKEN` is configured for a public graph-to-SOC path. The hosted SOC API remains deliberately read-only and empty, and its SQLite `/tmp` database remains ephemeral. Candidate ingestion and graph analysis are for a separately operated local deployment only.
+
+
+## Private candidate dashboard after PR #116
+
+The dashboard build includes the private read-only `/code-candidates` page and its server API proxy. The public Render environment has not been given `SOC_CANDIDATES_UI_TOKEN` or `SOC_API_READ_TOKEN`; therefore the candidate API fails closed with HTTP 503. Do not configure either variable on Render without a separate privacy/access review. This page is not an ingestion interface and adds no SOC write capability.
+
+The existing API and dashboard deployment records report `live` on main `c9c5020e9806806ca6068c29b1f41a865d34b03b`. Both remain one-instance Free web services in Singapore; no new service, plan, instance, payment method or billing setting was introduced.

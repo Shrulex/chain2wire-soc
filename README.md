@@ -1,5 +1,12 @@
 # Chain2Wire-SOC
 
+
+## Current release — 12 December 2026
+
+Production main is `c9c5020e9806806ca6068c29b1f41a865d34b03b`. PR #116 adds a private read-only `/code-candidates` inventory for context-only static analysis records. The page requires independent `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN` values; the SOC credential remains server-side and the operator token is held only in page memory. The endpoint returns 503 if either credential is absent, and returned records are checked to remain source-free, unverified, unscored and without alert IDs.
+
+PR #116 exact-head validation passed the CPU/application suite, dashboard production build and full-stack smoke in both authorized and disabled configurations, Python/dashboard dependency audits and CISA compatibility. The merge-triggered main CI groups are green. Existing API and dashboard Render services have deployed main commit `c9c5020` and report `live` on their existing one-instance Free plans. No candidate access credentials were added to Render, so the hosted candidate inventory remains disabled. No billing or payment settings were changed.
+
 **Cross-layer AI-assisted security operations for software supply-chain and DeFi threat detection.**
 
 Chain2Wire-SOC investigates whether correlating pre-deployment code provenance with runtime encrypted-flow telemetry, then requiring deterministic verification before SOC disposition, can improve multi-stage attack detection and reduce false-positive triage.

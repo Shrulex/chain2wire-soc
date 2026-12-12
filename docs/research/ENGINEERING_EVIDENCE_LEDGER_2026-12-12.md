@@ -173,3 +173,13 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 - Run [48944821034](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944821034) completed successfully on 12 December 2026 with 22/22 checks. The workflow used checkout@v7, setup-python@v7 and upload-artifact@v7.
 - The deployed API and dashboard remained on main bb12b3b. Four backend mutation probes returned 405; four dashboard POST proxies plus a mismatched-Origin probe returned 403. All empty/read-only checks and rendered page checks passed. No valid write was attempted.
 - Report SHA-256: 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb. Artifact 16604342207, 839 bytes, retained to 2027-01-11; ZIP SHA-256 223167c038d107160eeb8fd4f620c231d4a4197f7b0033fd190b8ebfc2498930.
+
+
+## PR #116 — private static candidate inventory (12 December 2026)
+
+- **Merged main:** `c9c5020e9806806ca6068c29b1f41a865d34b03b`.
+- **Exact-head validation:** 525 CPU/application tests passed, 11 skipped; dashboard production build and full-stack smoke passed for both authorized local access and disabled/no-operator-token mode; Python/dashboard dependency audits and CISA compatibility passed. Post-merge main CPU/application, dependency audits, live Redpanda, CISA and Sigstore-preparation workflows passed.
+- **Access design:** `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN` are independent server-side config values. Operator token is held in React page memory only. SOC read token stays on the server and is never sent to the browser. API fails closed when either is absent; unauthorized requests return 401; `limit` is bounded 1–200; response is private/no-store.
+- **Data safeguards:** client validates candidate type and explicit context-only status, `verified=false`, `model_scored=false`, no top-level `alert_id`, no raw source/snippet/evidence fields. This is read-only operator visibility, not detector logic or a verdict.
+- **Render:** existing API and dashboard deploy records report `live` on `c9c5020`; one-instance Free services. Neither candidate access credential is configured on Render, so public candidate API remains disabled. Direct external HTTP response testing was not available; use deploy records only.
+- **No billing/service changes:** no extra Render service, resource, plan, payment method or billing setting added.

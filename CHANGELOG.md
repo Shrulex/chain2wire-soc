@@ -4,11 +4,11 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 
 ## Unreleased
 
-### In progress — private static-code candidate inventory (feature branch only)
+### Merged — private static-code candidate inventory (PR #116)
 
 - Added a read-only dashboard inventory at `/code-candidates` behind a separate random UI bearer token and the independent server-side SOC read credential.
 - Added server-side authorization with constant-time token comparison, disabled-by-default behavior, bounded pagination, private no-store responses and no browser storage of the operator token.
-- Added a full-stack verifier path for both disabled/public configuration and local CI configuration with fresh per-run credentials. Exact-head CI pending; this feature is not merged or deployed and no credentials are configured on Render.
+- Added a full-stack verifier path for disabled/public configuration and local CI configuration with fresh per-run credentials. Exact-head CPU/application CI, dashboard build/full-stack smoke, Python/dashboard dependency audits and CISA compatibility passed before merge. The merge-triggered main workflows are green. Render has deployed the dashboard code, but neither access credential is configured there, so the endpoint remains disabled.
 
 
 ### Merged — static code candidate evidence bridge (PR #114)
