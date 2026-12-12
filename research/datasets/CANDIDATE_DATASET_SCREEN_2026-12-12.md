@@ -2,7 +2,7 @@
 
 **Purpose:** determine whether currently discoverable public data can support a real-data Chain2Wire research track without weakening the rights, label, safety, or zero-purchase gates.
 
-**Result:** six candidates reviewed; none admitted for training or detection-performance evaluation. No corpus was downloaded, no package was installed or executed, and no labels were promoted to ground truth. PR #119 provides bounded local npm static candidate analysis; draft PR #121 adds a bounded in-memory `.tgz` reader but has not been merged. No dataset archive has been acquired.
+**Result:** six candidates reviewed; none admitted for training or detection-performance evaluation. No corpus was downloaded, no package was installed or executed, and no labels were promoted to ground truth. PR #119 provides bounded local npm static candidate analysis; draft PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377`, adding a bounded in-memory `.tgz` reader to the local graph service. It remains a static, non-executing candidate generator. No benchmark archive has been acquired.
 
 ## 1. DARPA Operationally Transparent Cyber (OpTC)
 
