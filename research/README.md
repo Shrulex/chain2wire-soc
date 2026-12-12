@@ -4,20 +4,20 @@ This branch is a literature and methodology update based on the current applicat
 
 ## Current application baseline
 
-Research documents must be read against the current main commit recorded on 12 December 2026: cc4350664cece31719b9165b5a616f531978902b.
+Research conclusions are reconciled against the current application code at main commit on 12 December 2026: 701ec4faf6b55dd50aa0cd3cd125cba0466320a5.
 
-The current application includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy, Sigma context, CISA KEV and exact-version malicious-package context, Redpanda mTLS/ACL relay integration, encrypted local SQLite backup/restore tools, and a read-only dashboard/API demo on Render Free.
+The current application baseline includes typed heterogeneous telemetry normalization, SOC/ingestion persistence, explicit provenance correlation, deterministic Investigator/Challenger/Judge policy requiring every code/flow detector alert to be explicitly verifier-bound before automatic disposition (PR #103), versioned Sigma match events through the durable outbox and mTLS/ACL Redpanda relay (PR #98), CISA KEV and exact-version malicious-package context, Sigstore/in-toto source provenance, encrypted local SQLite backup/restore tools, and a read-only dashboard/API demo on Render Free.
 
-Engineering evidence is not empirical detection evidence. Current main records successful CPU/application CI, dependency audit, relay runtime smoke, public telemetry normalizer compatibility, Sigstore provenance and OpenSSF dataset admission. The hosted Render demo is empty, read-only and ephemeral; do not import real evidence there.
+Engineering evidence is not empirical detection evidence. PR #98 passed CPU/application CI, dependency audit, relay runtime smoke, public telemetry normalizer compatibility, CISA KEV and malicious-package feed compatibility, and OpenSSF dataset admission on its exact head. PR #99 and PR #101 merged request-correlation work into this baseline. PR #103 requires every code/flow detector alert to have an explicit deterministic-verifier reference before automatic disposition. PR #106 requires a separate SOC_VERIFIER_TOKEN for remote sandbox-verdict writes; that token is credential separation, not signed attestation. PR #107 completed the Setup Node v7 migration. PR #108 reconciled verifier-credential and CI documentation; PR #109 applied the Next.js 16.5.1 / React 19.3.1 patch updates. Neither changes the research claims or data-admission status. PR #103 additionally requires explicit verifier bindings for all code/flow detector alerts before automatic escalation or dismissal; partial coverage remains NEEDS_HUMAN. The API services now emit redacted route-template access logs and server-minted request IDs; the middleware disables Uvicorn's raw access logger even if a Render dashboard-level start command omits `--no-access-log`. This remains operational telemetry, not a durable audit trail. The hosted Render demo is empty, read-only, ephemeral, and configured on Render Free; do not import real evidence there.
 
 ## Research state
 
 - **Overall base paper:** CrossHound (IEEE TIFS 2026), DOI 10.1109/TIFS.2026.3734719.
 - **Package/code sub-base:** ProfMal (IEEE/ACM ASE 2025), DOI 10.1109/ASE63991.2025.00042.
 - **Additional IEEE papers:** DySec, HyperVision and Alert2Vec; additional provenance PIDS papers are listed in the shortlist.
-- **Dataset status:** OpenSSF and Datadog package reports are positive-only analyst context. DIVE is a candidate but not admitted; its exact Zenodo version/files/checksums and label audit remain outstanding. SmartBugs is weakly supervised exploration. CESNET-QUIC22 remains rights-gated. No balanced, independently label-audited public corpus has been admitted for model-performance evaluation.
-- **Model training:** no public dataset model has been trained and no public benchmark metric is claimed.
-- **PDF status:** citations and access routes are recorded. No PDF binary is added unless exact-version redistribution rights are confirmed.
+- **Dataset status:** OpenSSF and Datadog package reports are positive-only analyst context. DIVE is a candidate but not admitted; its exact Zenodo version/files/checksums and label audit remain outstanding. SmartBugs is weakly supervised exploration. CESNET-QUIC22 remains rights-gated. OpTC, LANL Unified Host-and-Network, MalwareBench and Mendeley NPM V2 were screened but not admitted. No balanced, independently label-audited public corpus has been admitted for model-performance evaluation.
+- **Model training:** no public dataset model has been trained and no public benchmark metric is claimed. The 12 December candidate screen found OpTC, LANL, MalwareBench and Mendeley NPM V2 but did not admit any of them.
+- **PDF status:** citations and lawful access routes are recorded. DySec arXiv v1 (CC BY 4.0), the IEEE Access smart-contract survey (CC BY 4.0), and the IEEE Access smart-contract expert-rules paper (CC BY-NC-ND 4.0, unchanged non-commercial copy only) have identifiable licences. Other PDFs remain link-only unless permission is confirmed. No binary is marked as stored until original bytes, version, notice and SHA-256 have been verified.
 - **Research paper:** a paper should not claim full-system empirical detection gains until a joined multi-source, independently labelled evaluation is available. Subsystem studies must be labelled as such.
 
 ## Core research question
@@ -32,6 +32,9 @@ The key falsifiable comparison is CrossHound-style endpoint-plus-time matching v
 - literature/PDF_ACCESS_AND_RIGHTS_REGISTER.md — PDF access and lawful redistribution decisions.
 - base-paper/README.md — recommended reading and critical-review template.
 - method/RESEARCH_PROTOCOL_2026-12-12.md — hypotheses, task boundaries, dataset admission, metrics and exit criteria.
+- literature/CHAIN2WIRE_BASE_PAPER_EXPERIMENT_MAP.md — implementation-to-literature mapping, exact comparisons, baselines, metrics and claim boundaries.
+- datasets/CANDIDATE_DATASET_SCREEN_2026-12-12.md — cross-layer/package corpus rights, labels, scale and admission decisions.
+- ../docs/research/DATASET_MANIFEST.md — canonical dataset admission status and limitations.
 
 ## Branch discipline
 
