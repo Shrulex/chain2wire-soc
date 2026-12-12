@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-12  
 Repository: Shrulex/chain2wire-soc  
-Main commit at reconciliation: aec2358a609c98c5ee5d6092ff20cea21dd8754d
+Main commit at reconciliation: 72190e4bfa69bb5ce41d988b7c411e9407cb1377
 
 This ledger separates implemented behavior, verified runtime behavior, synthetic experiment outputs, and unresolved research hypotheses. A passing CI job is evidence only for the paths and inputs that job exercised. It is not automatically evidence of operational detection performance.
 
@@ -230,8 +230,8 @@ The local graph-analysis service is not hosted on Render. Render's SOC API remai
 
 The DIVE multi-label smart-contract dataset was screened from its 2026 Scientific Data descriptor and DOI. The paper reports 22,330 verified Ethereum contracts from 2016–2024, eight DASP-aligned multi-label categories, 221 pre-deployment and 176 post-deployment features, six analysis tools with Power-based voting and post-hoc validation, and a CC BY 4.0 dataset license (separate framework code CC BY-NC 4.0). The paper explicitly notes the labels are not manually audited at scale and reports no formal precision/recall estimate. It reports 3,455/22,330 (15.47%) contracts sharing normalized opcode skeletons, with a largest repeated family of 241. These facts make group-disjoint splits mandatory. The Zenodo record's file inventory, sizes, actual hashes and source-level rights were not independently verified; no data were acquired, no labels admitted, and no training/metrics exist. Candidate screen and protocol document the gates.
 
-## Bounded npm tarball reader — draft PR #121
+## Bounded npm tarball reader — merged PR #121
 
-Draft PR #121 adds a bounded, in-memory gzip-tar input route to the local graph service. Newest reviewed head: `6e2b41a3db1eeb9d61e846c2171d6e4809b14a8a`. Limits: 10 MiB compressed, 32 MiB expanded tar stream, 24 MiB declared regular-member total, 1,000 members, 50 source files, 1 MiB per file and 4 MiB selected source aggregate. It skips non-regular/link members, rejects unsafe and duplicate paths, requires one shallowest root manifest, and passes UTF-8 manifest/JS/TS source to PR #119's bounded analyzer. It does not extract files to disk or execute code.
+PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377`. It adds `POST /analyze/package/archive` to the local graph service. The in-memory streaming gzip/tar reader applies 10 MiB compressed, 32 MiB expanded tar, 24 MiB declared regular-file, 1,000 member, 50 retained source-file, 1 MiB/file and 4 MiB aggregate source caps. It requires one shallowest package manifest, validates package identity, rejects unsafe/duplicate paths, skips links and non-regular members, keeps only UTF-8 manifest/JS/TS source, and writes nothing to disk or executes scripts.
 
-On the prior head `9fb1b3048c4b6fe81d8fff9ec1ca6b148b5d3c2c`, the exact CI suite passed 543 tests, 11 skipped and 1 warning; both dependency audits passed. A subsequent robustness patch catches zlib CRC/corrupt-gzip exceptions and adds a regression test; new exact-head CI for `6e2b41a` was queued/in progress at this evidence snapshot, so no pass is claimed for the current head. The initial failed CI was due to a test assertion overmatching the legitimate `child_process.exec` sink metadata; it was corrected. PR #121 remains draft and unmerged. The service is local-only and is not deployed on Render.
+Final exact-head CI: **544 passed, 11 skipped, 1 warning**. Python and dashboard dependency audits passed. The corrupt-CRC regression prompted an implementation change: after tar end-of-archive, the bounded gzip stream is drained to EOF so the footer checksum/ISIZE are verified. This remains a local-only static evidence reader, not a malware sandbox or verdict engine; it is not deployed to Render.
