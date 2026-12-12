@@ -8,7 +8,7 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 - Added a typed, source-snippet-free `CodeStaticCandidate` contract and opt-in publisher from the local code-graph API to the SOC API.
 - Added dedicated candidate-write authorization, private candidate reads, bounded batch handling, atomic SQLite insertion, deterministic IDs, and idempotent retry/conflict semantics.
 - Added exact-reference evidence-graph representation and explicit context-only handling in triage. Static candidates cannot carry an alert ID, claim verification/model scoring, or independently create a correlated incident.
-- Added publisher, SOC API, persistence, graph and triage regression coverage. Exact-head CI is pending; this work is not yet merged or deployed.
+- Added publisher, SOC API, persistence, graph and triage regression coverage, including a loopback HTTP integration test that drives the real graph publisher into a Uvicorn-hosted SOC API and checks private SQLite read-back/idempotency. Exact-head CI is pending; this work is not yet merged or deployed.
 - Hardened the graph API itself: remote POST calls fail closed unless `GRAPH_API_TOKEN` is configured; source routes have a 16 MiB streamed body cap, while other mutations default to 1 MiB, plus privacy-safe request logging and bounded per-process rate limiting.
 - No source snippets are persisted by the publisher. The record contains source/evidence hashes and bounded provenance metadata; database encryption remains dependent on the SOC deployment's SQLCipher configuration.
 
