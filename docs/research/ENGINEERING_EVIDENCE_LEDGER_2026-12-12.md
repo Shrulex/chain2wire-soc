@@ -248,3 +248,15 @@ A source-level re-check of the Scientific Data article corrected an ambiguity in
 The article's Data Availability section states the Zenodo dataset is CC BY 4.0; its Code Availability section states the separately released DIVE framework code is CC BY-NC 4.0. These licences are not interchangeable. The framework code is not copied into Chain2Wire. Before redistributing source contracts, inspect included LicenseType / SPDX declarations and any original source restrictions. The exact Zenodo file list, bytes, sizes/checksums and per-source rights were not independently obtained. DIVE remains not admitted and no data/model/metrics were produced.
 
 Sources reviewed: Scientific Data article Data Records / Labels / Data Overview / Technical Validation / Limitations / Data Availability / Code Availability; https://doi.org/10.1038/s41597-026-07025-5; https://doi.org/10.5281/zenodo.18519253.
+
+## Latest reconciliation — 12 December 2026
+
+**Current main:** `7a06cd70162d03758ec6629109d2d19bc8085f69` (PR #123 documentation reconciliation after PR #121 bounded npm archive analysis).
+
+- **Main push workflows:** application CI, Python dependency audit, dashboard dependency audit, CISA KEV compatibility, Sigstore source provenance, and live Redpanda relay runtime smoke all completed successfully for this commit.
+- **Render:** the API service `srv-dcd9udbl550s73cnj040` reports one Free instance in Singapore and live deploy `dep-dcencu6q1p3s73cngeu0`; the dashboard service `srv-dcd9ut3l550s73cnl4mg` reports one Free instance in Singapore and live deploy `dep-dcenda6gekts73cee6b0`. Public authenticated access has not been independently verified from this environment.
+- **Hosted boundary:** Render's environment-variable name inventory includes `SOC_API_READ_TOKEN` on API/dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Values were not read. Hosted candidate writes remain disabled because `SOC_CANDIDATE_WRITE_TOKEN` is absent; the graph-analysis server and npm analysis routes are local-only. Telemetry ingestion through the dashboard proxy is disabled. Hosted candidate inventory may be empty.
+- **npm archive analysis:** PR #121 adds bounded in-memory gzip-tar parsing, static-only; exact PR-head validation passed 544 tests, 11 skipped, one warning. No package is installed or executed, and this is not a malware verdict or sandbox.
+- **SmartBugs:** the importer is a weakly supervised source-line localization path only. It does not establish safe negatives, source-level redistribution rights, clone-family splits or vulnerability detection metrics. No real SmartBugs archive/import or trained model is claimed.
+- **Research:** DIVE, OpTC, LANL, MalwareBench, ASE 2026 npm and Mendeley NPM V2 remain unadmitted. No new dataset has passed the independent rights/label gate, and no public-dataset model has been trained.
+- **Spend boundary:** both existing Render services remain Free; no paid resources, payment method, billing activation or paid API was added or used.
