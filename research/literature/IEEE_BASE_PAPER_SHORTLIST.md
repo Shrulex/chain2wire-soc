@@ -73,7 +73,7 @@ ProfMal grounds the static/dynamic package-behaviour graph subsystem, but it is 
 - **How Chain2Wire differs:** current static candidates are deterministic parser/rule context and do not make an LLM vulnerability verdict. Candidate evidence is hash-only in SOC storage; no model score or detection-performance result is claimed.
 - **PDF status:** the ResearchGate-hosted author version is explicitly marked CC BY 4.0 and includes the licence notice. The direct file could not be retrieved by this execution environment, so no binary has been mirrored; use the author-version link and preserve attribution if redistributing a copy.
 
-### 5. Alert2Vec — heterogeneous alert-intelligence graphs
+### 6. Alert2Vec — heterogeneous alert-intelligence graphs
 
 - **Venue / year:** IEEE Transactions on Dependable and Secure Computing, Vol. 23, Issue 1, Jan.–Feb. 2026, pp. 655–669. Publication date listed by IEEE: 15 September 2025.
 - **DOI / record:** [10.1109/TDSC.2025.3609834](https://doi.org/10.1109/TDSC.2025.3609834) · [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11164361).
