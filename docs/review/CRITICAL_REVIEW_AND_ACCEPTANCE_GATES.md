@@ -513,3 +513,12 @@ OpenSSF admission passed against upstream commit `b7738a9544e02a354cbd39309daf27
 PR #100 remains a separate draft research branch, synchronized with main and containing literature/methodology documentation only. It screens 20 IEEE works; no balanced, independently adjudicated, rights-cleared benchmark has been admitted. No trained GNN, empirical detector-performance result, causal attack-path reconstruction, arbitrary-hostile-code sandbox, durable hosted evidence retention, tamper-evident audit ledger or actual firewall/quarantine action is claimed.
 
 No billing, paid services, payment methods, local laptop installations or additional Render resources were introduced.
+
+
+## Current release reconciliation — PR #116 (12 December 2026)
+
+- Main commit: `c9c5020e9806806ca6068c29b1f41a865d34b03b`; PR #116 merged.
+- Exact PR #116 head `1437bf860942eb8b1531780cd602a8322987d420` passed the CPU/application suite (525 passed, 11 skipped), dashboard production build, authorized and disabled full-stack smoke, both dependency audits and CISA compatibility before merge. The post-merge main CPU/application, dependency, Redpanda, CISA and Sigstore-preparation workflow groups are green.
+- The private candidate inventory is read-only and requires separate `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN`; no browser storage or public bundle exposure is used. Runtime validation refuses records that do not remain source-free, context-only, unverified, unscored and without alert IDs.
+- Render API and dashboard deployments both report live on `c9c5020` on the existing Free services. Public Render has no configured candidate access credentials, so its candidate API is disabled with HTTP 503 by design. Direct external response testing was not available from this environment; deploy-record verification only.
+- PR #100 remains a separate draft research branch. The 20-paper IEEE screen and dataset protocol do not constitute a trained benchmark or empirical detection result.
