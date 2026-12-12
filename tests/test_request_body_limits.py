@@ -149,3 +149,41 @@ def test_malformed_content_length_is_rejected_without_dispatch():
     assert app_called is False
     assert sent[0]["status"] == 400
     assert b"invalid Content-Length" in sent[1]["body"]
+
+
+
+def test_path_limit_also_applies_to_trailing_slash_variant():
+    app, received = _build_app()
+    with TestClient(app) as client:
+        response = client.post("/upload/", content=b"123456789012")
+
+    assert response.status_code == 200
+    assert response.json()["bytes"] == 12
+    assert received == [b"123456789012"]
+
+
+def test_extremely_long_content_length_is_rejected_without_integer_overflow():
+    app_called = False
+    sent = []
+
+    async def downstream(scope, receive, send):
+        nonlocal app_called
+        app_called = True
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    middleware = RequestBodyLimitMiddleware(downstream, max_body_bytes=8)
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/echo",
+        "headers": [(b"content-length", b"9" * 5000)],
+    }
+    asyncio.run(middleware(scope, receive, send))
+
+    assert app_called is False
+    assert sent[0]["status"] == 413
