@@ -3,23 +3,52 @@
 
 ## Current release — 12 December 2026
 
-Production `main` includes PR #116's private read-only candidate inventory, PR #119's bounded multi-file npm static-analysis route, PR #121's bounded in-memory npm `.tgz` reader, and PR #120's deployment-boundary documentation.
+Production `main` is at `b4e503640252c48781e3378f689b3335e623c18d`. Recent changes include:
+- PR #126: deterministic ingestion write-burst regression test using an injectable monotonic clock. Runtime rate-limit defaults are unchanged.
+- PR #127/#128: pinned, aggregate-only SmartBugs Curated parser/localization preflight workflow with explicit run identity and serialized concurrency.
+- Earlier PRs #116, #119 and #121: private read-only code-candidate inventory, bounded npm multi-file static analysis and bounded in-memory gzip-tar reader.
 
-The local graph-analysis service exposes `POST /analyze/package` for a matching npm manifest and a bounded set of JavaScript/TypeScript source files, and `POST /analyze/package/archive` for small raw gzip-tar input. The archive reader is capped at 10 MiB compressed, 32 MiB expanded tar stream, 24 MiB declared regular-file bytes, 1,000 members, 50 retained source files, 1 MiB/file and 4 MiB aggregate source. It validates package identity and paths, skips links/non-regular members, verifies the gzip footer, keeps selected UTF-8 source in memory, and never extracts files or executes package content. Both paths produce only source-free, unverified, unscored `static_candidate_not_a_verdict` context records; optional publishing uses the separate local writer credential. They do not invoke a trained GNN, create detector alerts, or produce vulnerability/malware verdicts.
+The local graph-analysis service exposes `POST /analyze/package` for bounded JavaScript/TypeScript package source analysis and `POST /analyze/package/archive` for bounded gzip-tar input. The archive reader is capped at 10 MiB compressed, 32 MiB expanded tar stream, 24 MiB declared regular-file bytes, 1,000 members, 50 retained source files, 1 MiB/file and 4 MiB aggregate source. It validates package identity and paths, skips links/non-regular members, verifies the gzip footer, keeps selected UTF-8 source in memory, and never extracts files or executes package content. Both paths produce source-free, unverified, unscored `static_candidate_not_a_verdict` context records; optional publishing uses a separate local writer credential. They do not invoke a trained GNN, create detector alerts, or produce vulnerability/malware verdicts.
 
-**Post-merge validation on main `72190e4`:** the push-triggered application CI passed **544 tests, 11 skipped, 1 warning**; the Python dependency audit, dashboard dependency audit, live Redpanda relay runtime smoke and Sigstore source provenance also passed. The optional skips cover unavailable PyTorch/LangGraph dependencies and the separate Foundry/Docker integration suites. PR #119 and #121 exact-head checks also passed before merge. These results validate implementation and controlled integration tests, not real-world detection accuracy.
+### Current validation
 
-Render reported both existing one-instance Free services as live on main commit `72190e4bfa69bb5ce41d988b7c411e9407cb1377`:
-- API: `dep-dcen840jo6nc73c8oha0`
-- Dashboard: `dep-dcen848jo6nc73c8oheg`
+On main `b4e5036`:
+- Application CI run `49000432929`: **546 passed, 11 skipped, 1 warning**.
+- Dependency security audit run `49000432964`: success.
+- Live Redpanda relay runtime smoke run `49000432945`: success.
+- Sigstore source provenance preparation run `49000432984`: success; public signing remains opt-in and was skipped.
+- SmartBugs Curated parser preflight run `49000432978`: success.
 
-The Render environment-variable **name** inventory includes `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Secret values were not read. An authenticated public-browser session was not independently verified from this execution environment.
+The optional CI skips cover PyTorch/LangGraph-dependent tests and separately enabled ephemeral Docker/Foundry integration suites. These are engineering/integration checks, not real-world detection performance.
 
-**Hosted boundary:** the dashboard's private `/code-candidates` page is an operator read surface. The SOC API remains `SOC_READ_ONLY=true` and has no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are disabled on Render. The graph-analysis service and both npm analysis routes are local-only and are not deployed there. The hosted candidate inventory may remain empty. Telemetry file ingestion is also disabled because `INGEST_API_BASE_URL` and `INGEST_API_TOKEN` are absent. Do not treat the hosted page as a live scanner, ingestion endpoint, or detection service.
+### Render deployment
 
-**Research status:** DIVE is a high-priority but not-yet-admitted candidate for a focused Solidity code-analysis experiment; the ASE 2026 npm benchmark remains unadmitted because the paper's expert-adjudicated counts do not reconcile with the replication archive's ingestion labels. No dataset archive was acquired, no public model was trained, and no Chain2Wire detection-performance metric is claimed.
+Both existing services report one Free instance in Singapore and are live on main `b4e503640252c48781e3378f689b3335e623c18d`:
+- API: [https://chain2wire-soc-api-y299.onrender.com](https://chain2wire-soc-api-y299.onrender.com), deploy `dep-dcenpa95efls7392gdhg`.
+- Dashboard: [https://chain2wire-soc-dashboard-y299.onrender.com](https://chain2wire-soc-dashboard-y299.onrender.com), deploy `dep-dcenpa95efls7392gdm0`.
 
-Both existing Render services remain on their Free plans. No paid resources, billing, payment or spend-limit settings were added or changed.
+The Render environment-variable **name** inventory includes `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard; secret values are not read or written in this repository. An authenticated public-browser session has not been independently verified from this environment.
+
+**Hosted boundary:** the private `/code-candidates` dashboard page is a read-only operator surface. The SOC API remains read-only and has no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are disabled on Render. The graph-analysis service and both npm analysis routes are local-only and are not deployed there. The hosted candidate inventory may be empty. Telemetry file ingestion through the dashboard proxy is disabled. Do not treat the hosted page as a live scanner, ingestion endpoint, or detection service.
+
+### SmartBugs parser/localization evidence
+
+The pinned SmartBugs Curated source snapshot (`230e649123477eff332742a59a1c7cc6dc286cab`) was checked out transiently on ephemeral GitHub runners and parsed twice successfully:
+- **143/143** contracts imported; 0 skipped.
+- **72,028** syntax nodes; **212** nodes mapped to upstream annotated vulnerable source lines.
+- Deterministic contract groups: 100 train / 21 validation / 22 test; grouping is exact source SHA only and does not prevent clone/template/repository-family leakage.
+- All 143 contract files lacked SPDX declarations. Their original per-file licences remain **UNREVIEWED**; `license_verified=false`.
+- Only aggregate reports were retained; source checkout and graph JSONL were removed from the ephemeral runner.
+
+This validates parser/import and weakly supervised line-localization coverage only. SmartBugs is not a balanced safe/vulnerable corpus, unannotated syntax nodes are not verified safe, and no model was trained or detection metric computed. It is not admitted for classifier training, FPR estimation or generic vulnerability-detection claims.
+
+### Research and spend status
+
+The research question compares explicit provenance/evidence-reference correlation plus deterministic verification against isolated detectors and text-only alert triage. The 20-paper IEEE shortlist and dataset/method protocol are documented under `research/`. The shortlist is not a systematic review or novelty proof; publisher/author PDFs are linked only where access is verified, and restricted PDFs are not mirrored.
+
+No balanced independently label-audited public dataset has passed the admission gate. DIVE, OpTC, LANL, MalwareBench and the newer npm corpora remain unadmitted for model-performance claims. No public-dataset HeteroGNN checkpoint is trained, and no Chain2Wire real-world detection metric is claimed. Synthetic M4/M6/M8 scenarios remain mechanism/regression evidence only.
+
+Both existing Render services remain on Free plans. No paid resources, billing activation, payment method, paid API/dataset or additional hardware was used.
 
 **Cross-layer AI-assisted security operations for software supply-chain and DeFi threat detection.**
 
