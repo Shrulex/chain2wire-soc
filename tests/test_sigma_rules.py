@@ -301,3 +301,66 @@ def test_single_event_ingestion_publishes_sigma_outbox_and_reports_final_deliver
         "security.telemetry",
         "security.sigma.matches",
     ]
+
+
+class FailingPublisher:
+    def __init__(self):
+        self.attempts = []
+
+    def publish(self, topic, key, payload_json):
+        self.attempts.append((topic, key, payload_json))
+        if topic == "security.sigma.matches":
+            raise OSError("temporary broker failure")
+
+
+def test_sigma_derived_publish_failure_remains_in_durable_outbox(tmp_path):
+    publisher = FailingPublisher()
+    app = create_app(tmp_path / "sigma-publish-failure.sqlite3", publisher=publisher)
+    event = normalize_batch(
+        _windows_event_xml(status="0xC0000072"),
+        file_format="xml",
+        source_name="security-failure.xml",
+        scenario_id="sigma-publish-failure",
+    ).events[0]
+
+    with TestClient(app) as client:
+        client.post(
+            "/api/v1/rules/import",
+            content=RULE,
+            headers={"content-type": "application/yaml"},
+        )
+        response = client.post("/api/v1/events", json=event.model_dump(mode="json"))
+
+    assert response.status_code == 202
+    assert response.json()["rule_matches_created"] == 1
+    assert response.json()["delivery_status"] == "pending"
+    assert response.json()["outbox_pending"] == 1
+    assert [item[0] for item in publisher.attempts] == [
+        "security.telemetry",
+        "security.sigma.matches",
+    ]
+
+
+def test_external_raw_event_api_rejects_sigma_derived_event(tmp_path):
+    app = create_app(tmp_path / "sigma-derived-only.sqlite3")
+    derived = {
+        "event_id": "forged-sigma-event",
+        "event_type": "sigma_rule_match",
+        "source_event_id": "some-source-event",
+        "scenario_id": "forged-scenario",
+        "rule_id": "rule-1",
+        "rule_version": 1,
+        "rule_title": "Forged rule result",
+        "rule_level": "critical",
+        "rule_status": "stable",
+        "rule_sha256": "f" * 64,
+        "matched_selections": ["selection"],
+        "source_name": "unknown.xml",
+        "source_format": "xml",
+        "source_category": "authentication",
+    }
+    with TestClient(app) as client:
+        response = client.post("/api/v1/events", json=derived)
+
+    assert response.status_code == 422
+    assert app.state.event_store.pending_count() == 0
