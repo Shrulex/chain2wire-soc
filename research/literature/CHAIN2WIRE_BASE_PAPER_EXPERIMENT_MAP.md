@@ -1,0 +1,70 @@
+# Base-paper mapping and comparative experiment plan
+
+**Code baseline:** `main` at `3043135f8e8d4dff65b5e88388580ee44ed892ad` (includes PRs #103, #106, #107, #108 and #109).  
+**Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
+
+## Overall architectural comparator — CrossHound
+
+CrossHound is the closest whole-system comparator because it joins host- and network-side provenance and reconstructs multi-source attack paths. Its published OpTC/LANL findings belong to its authors and have not been reproduced by Chain2Wire.
+
+| Dimension | CrossHound | Chain2Wire current implementation | Required experiment |
+|---|---|---|---|
+| Host/runtime source | Host provenance events | Typed CI/build/container and deterministic verifier records | Define trace/incident identity and label mapping |
+| Network source | Network sensor flows | Payload-minimised Zeek/PCAP flow summaries | Preserve capture/flow lineage and time semantics |
+| Correlation | Endpoint and temporal evidence | Typed exact identifiers/shared evidence references; time alone does not create an edge | Compare exact-identity vs endpoint/time baselines under missing IDs, NAT, clock skew and identifier reuse |
+| Path reconstruction | Candidate anomalous activity and attack paths | Explicit evidence graph with typed edges | Score candidate edge precision/recall and path accuracy against independent ground truth |
+| Decision | Investigation context | Investigator–Challenger–Judge with deterministic verifier-binding completeness | Measure false escalation, false dismissal, abstention and evidence completeness |
+
+Exact-ID correlation is a conservative engineering contract, not proven superior correlation. It may reduce false joins while increasing orphan evidence; measure both.
+
+## Subsystem literature-to-code map
+
+### ProfMal — package/static/dynamic analysis
+Use as a package-analysis comparator: heterogeneous package metadata, dependency lineage and dynamic observations. Chain2Wire's OpenSSF/Datadog feeds are positive-only SBOM analyst context, not the trained ProfMal detector. M4 is fixed-fixture verification, not dynamic package execution at scale.
+
+### DySec — eBPF install-time behaviour
+Use to frame host runtime instrumentation and observable system-call/filesystem/network behaviour. Chain2Wire does not currently implement DySec's eBPF monitor. Never run untrusted packages in the ordinary shared-kernel Docker fixture. A future runtime study needs a separately threat-modelled isolation boundary, zero credentials, restricted egress, no secrets and independent review.
+
+### HyperVision — encrypted traffic interaction graphs
+Use as an encrypted-flow graph comparator. Current Wire ML/parser modules provide features and drift experiments, but there is no admitted malicious encrypted-flow corpus or trained checkpoint with public test metrics. CESNET application categories are not malware/attack labels; a drift signal is not a malicious-flow verdict.
+
+### Alert2Vec — SOC alert representation
+Use as a representation/prioritisation comparator. Current triage is evidence-policy-driven. No Alert2Vec-like trained embedding/alert classifier or independently labelled incident benchmark has been reproduced. Compare representation-only, text-only and evidence-gated policies only on independent incident labels.
+
+### Smart-contract deep-learning / expert-rule literature
+Use the IEEE Access expert-rule paper and survey to position static/learned vulnerability candidates relative to Foundry invariant/exploit outcomes. A passing test suite is bounded evidence for the tested harness, not a complete “no vulnerabilities” label. Report timeout, harness error and inconclusive outcomes separately.
+
+## Experimental unit, baselines and metrics
+
+| Track | Unit | Baselines | Primary measures | Current evidence ceiling |
+|---|---|---|---|---|
+| Provenance graph | Incident/trace | Endpoint tuple + time; exact-ID only; isolated source | Edge precision/recall, false-link rate, orphan rate, path accuracy, coverage | Mechanism/fixtures only; no joined independently-labelled public incident set |
+| Package/code | Package release + family | Metadata-only, static-only, prior-version control | PR-AUC, recall at fixed FPR, family-disjoint F1, abstention/coverage | Positive-only SBOM context; no balanced audited benchmark |
+| Encrypted network | Capture/session/host group | Flow-only, simple statistical baseline | PR-AUC, per-class recall, false alarms, latency, temporal generalisation | Parser and synthetic drift smoke only |
+| SOC decision | Independently-labelled incident bundle | Single/text-only triage; multi-agent text-only | False escalation/dismissal, abstention, unsupported claims, evidence completeness | Deterministic policy regression; no independent real incident labels |
+| Smart contract | Contract/source lineage group | Static rule, ML candidate, deterministic verifier | Vulnerability-class PR-AUC, exploit confirmation, false positives, inconclusive rate | Fixed fixtures and candidate extraction only |
+
+## Pre-registration and anti-leakage requirements
+
+1. Keep subsystem datasets separate unless a public source provides an auditable join key and independent incident ground truth; do not fabricate a unified benchmark by concatenating unrelated corpora.
+2. Split by package family/repository/maintainer, host/session, incident, contract/repository lineage as applicable. Use chronological holdouts. Never randomly split correlated events or sliding windows.
+3. Preserve `malicious`, `neutral/no malware discovered`, `presumed benign`, `verified benign`, and `unknown` as distinct labels. Absence of an advisory or detection is not a benign label.
+4. Tune thresholds on validation only. Report prevalence, per-group results, confidence intervals, coverage/abstention and all excluded/inconclusive samples.
+5. Preserve raw held-out predictions and a deterministic split manifest linked to a pinned code commit and extractor/model version.
+6. Keep engineering interoperability (parser compatibility, relay delivery, HTTP smoke, feed ingestion) outside model performance tables.
+7. Report negative results and protocol deviations, not only successful ablations.
+
+## Current status and claim boundary
+
+- PR #98 adds a versioned Sigma-derived evidence transport path, but a Sigma match remains context and not ground truth.
+- PR #103 makes incomplete verifier references abstain. Explicit identity binding is not proof of causal correlation or independent behavioural validation.
+- M6/M8 synthetic scenario fixtures test decision-policy mechanics only.
+- No public dataset model is trained; no GNN/TCN/GraphSAGE performance is reported.
+- No end-to-end orchestrator combines code-graph, encrypted-flow and verifier results from every incoming PR/build/telemetry record.
+- There is no claim that Chain2Wire outperforms CrossHound, ProfMal, DySec, HyperVision or Alert2Vec.
+
+The defensible current contribution is an evidence-governed architecture and a falsifiable evaluation plan. Performance novelty remains unproven pending an admitted, licensed, independently-labelled corpus and reproducible group-held-out evaluation.
+
+## Additional privilege boundary
+
+PR #103 enforces explicit verifier-reference coverage for all code/flow detector alerts before an automatic SOC disposition. PR #106 requires a dedicated credential to submit verifier records. These measures address missing identity references and privilege separation, respectively; neither is a cryptographic attestation or independent behavioral confirmation. Report them separately.
