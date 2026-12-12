@@ -486,3 +486,30 @@ At this snapshot, the latest PR #114 head has passed CPU/application tests, both
 ### Cost and data-handling boundary
 
 No payment method, billing setting, paid tier, paid API, paid hardware, extra Render resource or local laptop installation was introduced. Keep the public Render demo empty/read-only; do not send private incident evidence, verifier secrets or untrusted package source to it.
+
+
+
+## Current-state reconciliation — merged PR #114 (12 December 2026)
+
+This section supersedes the earlier PR #114 pending/validation snapshots and release state at e5a0c72.
+
+### Main and exact merge verification
+
+- Current main: `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac`; PR #114 is merged.
+- Exact pre-merge PR #114 head `75f70f1`: CPU/application suite 525 passed, 11 skipped, one warning; dependency audits, live Redpanda relay, public telemetry, CISA KEV, malicious-package compatibility and OpenSSF admission all passed.
+- Exact post-merge main workflows all passed: CPU/application CI [48981878728](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878728), dependency audit [48981878820](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878820), live Redpanda relay [48981878754](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878754), public telemetry [48981878830](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878830), CISA KEV [48981878738](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878738), malicious-package feed [48981878683](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878683), OpenSSF admission [48981878823](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878823), and Sigstore preparation [48981878978](https://github.com/Shrulex/chain2wire-soc/actions/runs/48981878978). Public Rekor signing remains opt-in; the signing step was skipped by design.
+- Render API deployment `dep-dcel3ftbedkc73buk38g` and dashboard deployment `dep-dcel3ftbedkc73buk3d0` both report `live` on `3bf432f`, one-instance Free web services in Singapore. Direct external HTTP probes were inaccessible from this environment; this is deploy-record verification only.
+
+### PR #114 accepted implementation and limitations
+
+PR #114 adds the opt-in, source-free static candidate evidence bridge; dedicated SOC candidate credentials and private reads; a separate graph API authentication boundary; request-body bounds, privacy-safe logs and per-process rate limiting; deterministic provenance-aware IDs; and a real local loopback HTTP integration test. Candidates remain context only (`static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, no `alert_id`) and cannot independently create or dispose of incidents.
+
+The graph-analysis service is local-only and is not provisioned on Render. The public Render API has not been given a candidate write token and remains read-only and empty. The local integration test does not establish hosted graph-to-SOC E2E or public endpoint availability.
+
+### Dataset and research boundary
+
+OpenSSF admission passed against upstream commit `b7738a9544e02a354cbd39309daf27e27903f38c`: 243,043 reports examined; 36,452 admitted; 77,857 package-version positive observations; 36,451 distinct packages; 362 withdrawn reports excluded. Curated-record SHA-256: `192ce6509f18611a34c5c8b9b7453ed91cc22f181be559a64e9847bbd2088916`. This is positive-only SBOM analyst context, not benign ground truth or a model-performance benchmark.
+
+PR #100 remains a separate draft research branch, synchronized with main and containing literature/methodology documentation only. It screens 20 IEEE works; no balanced, independently adjudicated, rights-cleared benchmark has been admitted. No trained GNN, empirical detector-performance result, causal attack-path reconstruction, arbitrary-hostile-code sandbox, durable hosted evidence retention, tamper-evident audit ledger or actual firewall/quarantine action is claimed.
+
+No billing, paid services, payment methods, local laptop installations or additional Render resources were introduced.
