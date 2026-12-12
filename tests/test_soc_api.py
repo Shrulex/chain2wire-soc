@@ -471,7 +471,8 @@ def test_sandbox_verdict_requires_dedicated_verifier_credential_when_configured(
             json={"record_type": "code_alert", "payload": code_payload()},
             headers={"Authorization": "Bearer soc-write-secret"},
         )
-        authorised_verifier_write = client.post(
+    with TestClient(app, client=("203.0.113.20", 43123)) as remote_client:
+        authorised_verifier_write = remote_client.post(
             "/api/v1/records",
             json={
                 "record_type": "sandbox_verdict",
