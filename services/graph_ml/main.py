@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import hmac
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from services.graph_ml.attention_slices import (
     attention_edges_from_pyg,
@@ -16,6 +16,7 @@ from services.graph_ml.attention_slices import (
 from services.graph_ml.extractor import extract_code_graph
 from services.graph_ml.package_hooks import extract_npm_manifest_graph, attach_setup_py_hooks
 from services.graph_ml.sink_candidates import find_sink_candidates
+from services.graph_ml.package_analysis import analyze_npm_package_sources
 from services.graph_ml.scoring import score_sink_candidates
 from services.graph_ml.slices import extract_source_slice
 from shared.schemas import CodeSliceAlert, LayerSource
@@ -42,6 +43,99 @@ class CodeAnalysisRequest(BaseModel):
     container_id: str | None = Field(default=None, max_length=256)
     alert_id: str | None = Field(default=None, max_length=256)
     persist_candidates: bool = False
+
+
+class PackageSourceFile(BaseModel):
+    """One already-extracted source file; package code is parsed but never executed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=1024)
+    source_code: str = Field(min_length=1, max_length=1_000_000)
+
+    @field_validator("path")
+    @classmethod
+    def validate_relative_source_path(cls, value: str) -> str:
+        if (
+            value != value.strip()
+            or value.startswith("/")
+            or "\\" in value
+            or "\x00" in value
+            or ":" in value.split("/", 1)[0]
+        ):
+            raise ValueError("package file path must be a clean relative POSIX path")
+        parts = value.split("/")
+        if any(part in {"", ".", ".."} for part in parts):
+            raise ValueError("package file path must not contain empty, dot, or parent segments")
+        if value != "package.json" and PurePosixPath(value).suffix.lower() not in {
+            ".js", ".jsx", ".cjs", ".mjs", ".ts", ".tsx"
+        }:
+            raise ValueError("package analysis accepts package.json and JavaScript/TypeScript source files")
+        return value
+
+
+class PackageAnalysisRequest(BaseModel):
+    """Bounded multi-file npm package analysis request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str = Field(min_length=1, max_length=128)
+    repository: str = Field(min_length=3, max_length=256)
+    package_name: str = Field(min_length=1, max_length=214)
+    package_version: str = Field(min_length=1, max_length=128)
+    files: list[PackageSourceFile] = Field(min_length=1, max_length=50)
+    pr_id: str | None = Field(default=None, max_length=128)
+    commit_sha: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{7,64}$")
+    build_id: str | None = Field(default=None, max_length=256)
+    container_id: str | None = Field(default=None, max_length=256)
+    persist_candidates: bool = False
+
+    @field_validator("package_name")
+    @classmethod
+    def validate_package_name(cls, value: str) -> str:
+        import re
+
+        if not re.fullmatch(
+            r"(?:@[a-z0-9][a-z0-9._~-]{0,213}/)?[a-z0-9][a-z0-9._~-]{0,213}",
+            value,
+        ):
+            raise ValueError("package_name must be a valid lowercase npm-style package name")
+        return value
+
+    @field_validator("package_version")
+    @classmethod
+    def validate_package_version(cls, value: str) -> str:
+        import re
+
+        if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,127}", value):
+            raise ValueError("package_version contains unsupported characters")
+        return value
+
+    @model_validator(mode="after")
+    def validate_file_set(self):
+        paths = [item.path.casefold() for item in self.files]
+        if len(paths) != len(set(paths)):
+            raise ValueError("package source file paths must be unique")
+        manifests = [item for item in self.files if item.path == "package.json"]
+        if len(manifests) != 1:
+            raise ValueError("exactly one root package.json is required")
+        import json
+        try:
+            manifest = json.loads(manifests[0].source_code)
+        except json.JSONDecodeError as exc:
+            raise ValueError("package.json must contain valid JSON") from exc
+        if not isinstance(manifest, dict):
+            raise ValueError("package.json root must be an object")
+        if manifest.get("name") != self.package_name:
+            raise ValueError("package.json name must match package_name")
+        if manifest.get("version") != self.package_version:
+            raise ValueError("package.json version must match package_version")
+        total = sum(len(item.source_code.encode("utf-8")) for item in self.files)
+        if total > 4 * 1024 * 1024:
+            raise ValueError("package source files exceed the 4 MiB aggregate limit")
+        if len(self.files) > 50:
+            raise ValueError("package analysis accepts at most 50 source files")
+        return self
 
 
 def _extract(request: CodeAnalysisRequest):
@@ -226,6 +320,142 @@ def create_app(
             },
         }
 
+
+    @app.post("/analyze/package")
+    def analyze_package(
+        request: PackageAnalysisRequest,
+        http_request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        """Analyze a bounded npm package file set without installing or executing it."""
+        require_graph_api_access(http_request, authorization)
+        package_prefix = f"npm/{request.package_name}@{request.package_version}"
+        source_by_graph_path: dict[str, str] = {}
+        analysis_inputs: list[tuple[str, str]] = []
+        for item in request.files:
+            graph_path = f"{package_prefix}/{item.path}"
+            source_by_graph_path[graph_path] = item.source_code
+            analysis_inputs.append((graph_path, item.source_code))
+
+        try:
+            analyzed_files = analyze_npm_package_sources(analysis_inputs)
+            candidates = [
+                candidate
+                for item in analyzed_files
+                for candidate in item.candidates
+            ]
+            if len(candidates) > 100:
+                raise HTTPException(
+                    status_code=413,
+                    detail=(
+                        "package analysis produced more than 100 static candidates; "
+                        "submit a smaller file set"
+                    ),
+                )
+
+            payloads: list[dict[str, Any]] = []
+            for item in analyzed_files:
+                if not item.candidates:
+                    continue
+                graph = item.graph
+                context = CodeAnalysisRequest(
+                    scenario_id=request.scenario_id,
+                    repository=request.repository,
+                    file_path=graph.file_path,
+                    source_code=source_by_graph_path[graph.file_path],
+                    language=None,
+                    pr_id=request.pr_id,
+                    commit_sha=request.commit_sha,
+                    build_id=request.build_id,
+                    container_id=request.container_id,
+                    alert_id=None,
+                    persist_candidates=False,
+                )
+                payloads.extend(
+                    build_candidate_payloads(
+                        context,
+                        graph,
+                        item.candidates,
+                        source=_layer_source(graph.language).value,
+                    )
+                )
+        except HTTPException:
+            raise
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        if len(payloads) > 100:
+            raise HTTPException(
+                status_code=413,
+                detail="package candidate batch exceeds the 100-record publication limit",
+            )
+
+        persistence: dict[str, Any] = {"status": "not_requested"}
+        if request.persist_candidates:
+            if not payloads:
+                persistence = {
+                    "status": "no_candidates",
+                    "inserted": 0,
+                    "duplicates": 0,
+                    "alerts_created": 0,
+                }
+            else:
+                if not app.state.soc_api_url or not app.state.soc_candidate_write_token:
+                    raise HTTPException(
+                        status_code=503,
+                        detail=(
+                            "Candidate publishing was requested but SOC_API_URL or "
+                            "SOC_CANDIDATE_WRITE_TOKEN is not configured."
+                        ),
+                    )
+                try:
+                    persistence = publish_candidate_payloads(
+                        app.state.soc_api_url,
+                        app.state.soc_candidate_write_token,
+                        payloads,
+                    )
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
+                except RuntimeError as exc:
+                    raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+        return {
+            "scenario_id": request.scenario_id,
+            "package": {
+                "name": request.package_name,
+                "version": request.package_version,
+            },
+            "files_analyzed": len(analyzed_files),
+            "graph_summaries": [
+                {
+                    **item.graph.summary(),
+                    "syntax_has_errors": item.graph.syntax_has_errors,
+                    "candidate_count": len(item.candidates),
+                }
+                for item in analyzed_files
+            ],
+            "sink_candidate_count": len(candidates),
+            "sink_candidates": [
+                {
+                    "rule_id": item.rule_id,
+                    "sink_symbol": item.sink_symbol,
+                    "category": item.category,
+                    "node_id": item.node_id,
+                    "file_path": item.file_path,
+                    "line_start": item.line_start,
+                    "candidate_status": "static_candidate_not_a_verdict",
+                }
+                for item in candidates
+            ],
+            "soc_candidate_persistence": persistence,
+            "soc_candidate_contract": {
+                "stored_record_type": "code_static_candidate",
+                "model_scored": False,
+                "verified": False,
+                "creates_detector_alert": False,
+            },
+        }
+
     @app.post("/score/code", response_model=CodeSliceAlert)
     def score_code(
         request: CodeAnalysisRequest,
@@ -322,6 +552,7 @@ def create_app(
         max_body_bytes=1024 * 1024,
         path_limits={
             "/analyze/code": 16 * 1024 * 1024,
+            "/analyze/package": 32 * 1024 * 1024,
             "/score/code": 16 * 1024 * 1024,
         },
     )

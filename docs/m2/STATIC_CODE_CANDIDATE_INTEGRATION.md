@@ -36,6 +36,17 @@ The supported no-cost integration does not add a public graph-analysis service. 
 
 For a remote graph-to-SOC connection, use an HTTPS SOC origin with a trusted certificate. Do not weaken the HTTPS requirement or use the general `SOC_API_TOKEN` as a substitute. The public Render read-only API will reject candidate writes.
 
+
+## Multi-file npm package analysis
+
+The draft feature branch adds `POST /analyze/package` to the local graph API for an already-extracted package file set. The request is bounded to 50 files, 1 MiB per file and 4 MiB aggregate UTF-8 source. It accepts one `package.json` plus JavaScript/TypeScript source files, rejects absolute or parent-traversal paths and duplicate paths, and does not accept archives directly.
+
+The endpoint parses npm lifecycle metadata and source files with the existing Tree-sitter graph extractor. The `NPM-HOOK-001` candidate means only that a lifecycle hook is declared; it does not mean that the hook is malicious. Source sink rules remain capability indicators. No package script is run, no dependency is installed, and no JavaScript runtime is invoked.
+
+Candidate persistence is opt-in through `persist_candidates=true`, uses the existing dedicated writer token, and shares the existing 100-record batch bound. Records contain hashes and provenance rather than source snippets. The response likewise reports candidate metadata and graph summaries without echoing source code or evidence snippets. Candidates remain `static_candidate_not_a_verdict`, unverified and unscored; this route does not invoke a trained graph model and cannot create a detector alert.
+
+This endpoint is a local parser integration, not a malware sandbox. Use a separately isolated, read-only archive reader to extract package files before submitting them. Never install or execute benchmark packages. The current implementation has no hosted Render scanner or write path.
+
 ## Graph API access and request security
 
 The graph-analysis API has its own access boundary; protecting the SOC writer alone is not sufficient because graph analysis accepts source text and can return candidate details.

@@ -41,6 +41,21 @@ RULES = (
 def find_sink_candidates(graph: CodeGraph) -> list[SinkCandidate]:
     candidates: list[SinkCandidate] = []
     for node in graph.nodes:
+        if node.node_type == "hook" and node.kind == "npm_lifecycle":
+            hook_name = node.attributes.get("hook_name")
+            if isinstance(hook_name, str) and hook_name:
+                candidates.append(
+                    SinkCandidate(
+                        rule_id="NPM-HOOK-001",
+                        sink_symbol=f"npm.script.{hook_name}",
+                        category="lifecycle_execution",
+                        node_id=node.node_id,
+                        file_path=node.file_path,
+                        line_start=node.line_start,
+                        evidence=node.text[:240],
+                    )
+                )
+            continue
         if node.node_type != "call":
             continue
         for rule_id, sink, category, pattern in RULES:
