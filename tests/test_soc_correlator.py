@@ -406,7 +406,8 @@ def test_sigma_match_with_missing_source_event_remains_unlinked_context():
         event_id="actual-source-event",
         scenario_id="scenario-001",
         source_name="security-export.xml",
-        source_format="windows_event_xml",
+        source_format="xml",
+        canonical_record_sha256="3" * 64,
         category="authentication",
     )
     match = sigma_match(source_event_id="different-event-id")
