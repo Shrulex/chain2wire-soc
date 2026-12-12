@@ -68,8 +68,12 @@ The Solidity grammar is already listed in the generic graph extractor, but the p
 
 ## Safe npm archive input — merged PR #121
 
-PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377`. The local graph service exposes `POST /analyze/package/archive` for raw gzip-tar input. It applies compressed, expanded, member-count, file-count, per-file and aggregate-source limits; requires a single shallowest `package.json` matching the caller's package name/version; rejects unsafe/duplicate paths; skips links and non-regular members; and drains the bounded gzip stream to validate its CRC/ISIZE footer. It retains only UTF-8 manifest/JS/TS text in memory and never extracts files to disk or executes package scripts.
+PR #121 merged as `7a06cd70162d03758ec6629109d2d19bc8085f69`. The local graph service exposes `POST /analyze/package/archive` for raw gzip-tar input. It applies compressed, expanded, member-count, file-count, per-file and aggregate-source limits; requires a single shallowest `package.json` matching the caller's package name/version; rejects unsafe/duplicate paths; skips links and non-regular members; and drains the bounded gzip stream to validate its CRC/ISIZE footer. It retains only UTF-8 manifest/JS/TS text in memory and never extracts files to disk or executes package scripts.
 
 Exact-head CI passed **544 tests, 11 skipped, 1 warning**; Python and dashboard dependency audits passed. This parser is deliberately limited to 10 MiB compressed archives and is not suitable for the full 4.8 GB ASE release. It is not a sandbox or a malware verdict system. The route is local-only and is not deployed on Render.
 
 The DIVE smart-contract candidate remains a separate track; no dataset was acquired, no labels admitted, and no model/Chain2Wire metrics have been produced.
+
+
+## Documentation reconciliation — PR #123
+PR #123 merged as `7a06cd70162d03758ec6629109d2d19bc8085f69`, aligning README, changelog, Render runbook and M2 integration guide with the merged PR #119/#121 local npm analysis routes and the current Free Render deployment. Its four checks passed: application/CPU CI, Python dependency audit, dashboard dependency audit and live CISA feed compatibility. This was documentation-only and did not change deployment resources or runtime behavior.
