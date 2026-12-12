@@ -439,3 +439,72 @@ def test_sigma_match_is_included_in_bounded_provenance_graph():
         and item["value"] == "graph-source-event"
         for item in graph.json()["shared_references"]
     )
+
+def test_sandbox_verdict_requires_dedicated_verifier_credential_when_configured():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="soc-write-secret",
+        verifier_token="separate-verifier-secret",
+    )
+    with TestClient(app) as client:
+        general_token_only = client.post(
+            "/api/v1/records",
+            json={
+                "record_type": "sandbox_verdict",
+                "payload": sandbox_payload(),
+            },
+            headers={"Authorization": "Bearer soc-write-secret"},
+        )
+        wrong_verifier_token = client.post(
+            "/api/v1/records",
+            json={
+                "record_type": "sandbox_verdict",
+                "payload": sandbox_payload(),
+            },
+            headers={
+                "Authorization": "Bearer soc-write-secret",
+                "X-Chain2Wire-Verifier-Token": "not-the-verifier-secret",
+            },
+        )
+        ordinary_write = client.post(
+            "/api/v1/records",
+            json={"record_type": "code_alert", "payload": code_payload()},
+            headers={"Authorization": "Bearer soc-write-secret"},
+        )
+        authorised_verifier_write = client.post(
+            "/api/v1/records",
+            json={
+                "record_type": "sandbox_verdict",
+                "payload": sandbox_payload(),
+            },
+            headers={
+                "Authorization": "Bearer soc-write-secret",
+                "X-Chain2Wire-Verifier-Token": "separate-verifier-secret",
+            },
+        )
+
+    assert general_token_only.status_code == 401
+    assert wrong_verifier_token.status_code == 401
+    assert ordinary_write.status_code == 200
+    assert authorised_verifier_write.status_code == 200
+
+
+def test_remote_sandbox_verdict_submission_fails_closed_without_verifier_token():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="soc-write-secret",
+        verifier_token="",
+    )
+    with TestClient(app, client=("198.51.100.17", 43122)) as client:
+        response = client.post(
+            "/api/v1/records",
+            json={
+                "record_type": "sandbox_verdict",
+                "payload": sandbox_payload(),
+            },
+            headers={"Authorization": "Bearer soc-write-secret"},
+        )
+
+    assert response.status_code == 503
+    assert "SOC_VERIFIER_TOKEN" in response.json()["detail"]
+
