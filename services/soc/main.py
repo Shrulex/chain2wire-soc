@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from shared.http_security import WriteRateLimitMiddleware
+from shared.request_logging import SafeRequestLoggingMiddleware
 from services.soc.correlator import ProvenanceCorrelator
 from services.soc.evidence_graph import build_evidence_graph
 from services.observability import install_http_metrics
@@ -114,6 +115,7 @@ def create_app(
     )
     if enable_write_rate_limit:
         app.add_middleware(WriteRateLimitMiddleware)
+    app.add_middleware(SafeRequestLoggingMiddleware)
     configured_database = database_path or os.getenv(
         "SOC_DATABASE_PATH", ":memory:"
     )

@@ -22,3 +22,8 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 - The runtime Sigma message is a controlled transport/policy fixture, not malicious ground truth or a benchmark sample.
 - This change does not wire the separate code-graph, encrypted-flow or deterministic sandbox subsystems into a unified detector orchestrator and does not add ML performance evidence.
 - All validation is pending the exact pull-request head's CI and mTLS Redpanda runtime workflow.
+
+### Added — privacy-safe request correlation
+- Added server-generated 32-character hexadecimal request IDs to SOC and ingestion API responses and structured route-template access logs that exclude raw paths, query values, headers, cookies, client IPs, bodies, tokens and exception messages.
+- Added generic exception responses and explicit truncated-stream logging; disabled raw Uvicorn access logging across Render, Compose, Docker, CI and documented local launch paths.
+- Added Next.js proxy propagation for validated backend request IDs while discarding browser-supplied IDs. Logs are operational telemetry only, not a durable/tamper-evident audit trail.

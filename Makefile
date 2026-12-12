@@ -7,7 +7,7 @@ bench-validate:
 	python -m lab.chain2wire_bench.validate
 
 run-ingestion:
-	uvicorn services.ingestion.main:app --host 127.0.0.1 --port 8001 --reload
+	uvicorn services.ingestion.main:app --host 127.0.0.1 --port 8001 --reload --no-access-log
 
 compose-config:
 	docker compose --profile full-lab config --quiet

@@ -149,7 +149,7 @@ services:
       context: .
       dockerfile: services/ingestion/Dockerfile
     profiles: ["full-lab"]
-    command: ["uvicorn", "services.soc.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    command: ["uvicorn", "services.soc.main:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
     environment:
       SOC_DATABASE_PATH: /app/data/soc.sqlite3
       SOC_DATABASE_ENCRYPTION_KEY: "${SOC_DATABASE_ENCRYPTION_KEY:-}"

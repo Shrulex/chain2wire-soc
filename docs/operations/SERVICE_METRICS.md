@@ -39,3 +39,13 @@ curl -H "Authorization: Bearer $METRICS_AUTH_TOKEN" https://service.example/metr
 \`\`\`
 
 This endpoint is instrumentation only. No Prometheus server, Grafana, alert manager, log pipeline, retention system, or external telemetry export is provisioned. Operators must supply and secure their own scraper if desired.
+
+## Structured access logs and request correlation
+
+The SOC and ingestion FastAPI applications emit a JSON access record for each HTTP request. Every response receives a server-generated `X-Request-ID` header; handlers can read the same value from `request.state.request_id`.
+
+Each access record contains only the generated request ID, HTTP method, FastAPI route template, response status, elapsed milliseconds, optional exception class and an optional `response_truncated=true` marker. Raw paths, query values, route parameter values, request/response bodies, headers, cookies, authorization tokens, client IP addresses, usernames, event IDs and exception messages are excluded. Unhandled pre-response exceptions become generic JSON 500 responses carrying the request ID; streaming failures after headers are sent close the stream and mark the record truncated. Unmatched paths use the fixed route label `unmatched`.
+
+Uvicorn's raw access logger is disabled in the Render SOC service, the full-lab SOC container, ingestion image, CI SOC API smoke command and documented Makefile/README local quickstart. Custom Uvicorn invocations of these APIs must also pass `--no-access-log`, or raw request-line logging could bypass this middleware's redaction.
+
+These are operational correlation logs, not a durable or tamper-evident audit trail. They remain subject to platform retention, are not shipped to a separate SIEM/archive, and should not be treated as customer audit records.

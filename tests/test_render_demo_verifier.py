@@ -9,9 +9,10 @@ from eval.verify_render_demo import verify
 
 
 class _Response:
-    def __init__(self, payload, status=200):
+    def __init__(self, payload, status=200, headers=None):
         self.payload = payload
         self.status = status
+        self.headers = headers if headers is not None else {"X-Request-ID": "a" * 32}
 
     def __enter__(self):
         return self
@@ -28,7 +29,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
         assert timeout == 12
         url = request.full_url
         if request.get_method() == "POST":
-            raise urllib.error.HTTPError(url, 405, "Method Not Allowed", {}, None)
+            raise urllib.error.HTTPError(url, 405, "Method Not Allowed", {"X-Request-ID": "b" * 32}, None)
         if url.endswith("/healthz"):
             return _Response({
                 "status": "ok", "read_only": True, "demo_mode": False,
@@ -48,7 +49,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             return _Response([])
         if url.endswith("/api/ingest/formats"):
             raise urllib.error.HTTPError(
-                url, 503, "Service Unavailable", {},
+                url, 503, "Service Unavailable", {"X-Request-ID": "c" * 32},
                 io.BytesIO(b'{"detail":"Telemetry import is disabled in this hosted read-only deployment."}'),
             )
         if url.endswith("/"):
@@ -73,12 +74,22 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
     assert report["passed"] is True
     assert report["data_mode"] == "empty_no_synthetic_seed"
     assert report["check_count"] == 17
-    assert report["checks"][-4:] == [
+    assert [
+        {key: value for key, value in check.items() if key != "request_id"}
+        for check in report["checks"][-4:]
+    ] == [
         {"name": "api_record_write_blocked", "method": "POST", "status": 405},
         {"name": "api_correlation_write_blocked", "method": "POST", "status": 405},
         {"name": "api_triage_write_blocked", "method": "POST", "status": 405},
         {"name": "dashboard_triage_write_blocked", "method": "POST", "status": 405},
     ]
+    checks_with_ids = [check for check in report["checks"] if "request_id" in check]
+    assert len(checks_with_ids) == 10
+    assert all(
+        len(check["request_id"]) == 32
+        and all(character in "0123456789abcdef" for character in check["request_id"])
+        for check in checks_with_ids
+    )
     assert mocked.call_count == 17
 
 
@@ -135,3 +146,41 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
     printed = json.loads(capsys.readouterr().out)
     assert printed["passed"] is True
     assert printed["sha256"] == __import__("hashlib").sha256(raw).hexdigest()
+
+
+@pytest.mark.parametrize("headers", [
+    {},
+    {"X-Request-ID": "caller-supplied-not-hex"},
+    {"X-Request-ID": "a" * 31},
+    {"X-Request-ID": "g" * 32},
+])
+def test_hosted_verifier_rejects_missing_or_malformed_request_ids(headers):
+    def fake_urlopen(request, timeout):
+        return _Response({
+            "status": "ok", "read_only": True, "demo_mode": False,
+            "seed_summary": None,
+        }, headers=headers)
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with pytest.raises(RuntimeError, match="server-generated 32-character hexadecimal X-Request-ID"):
+            verify("https://api.example.test", "https://dashboard.example.test")
+
+def test_render_dashboard_triage_blocker_mints_request_id_without_proxying():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    route = (
+        root
+        / "dashboard"
+        / "app"
+        / "api"
+        / "incidents"
+        / "[incidentId]"
+        / "triage"
+        / "route.ts"
+    ).read_text(encoding="utf-8")
+    assert 'import { randomUUID } from "node:crypto"' in route
+    assert 'const requestId = randomUUID().replace(/-/g, "")' in route
+    assert '"X-Request-ID": requestId' in route
+    assert "proxySoc" not in route
+    assert "405" in route
