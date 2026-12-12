@@ -9,6 +9,7 @@ from shared.schemas import (
     EncryptedFlowAlert,
     FlowDriftObservation,
     SandboxVerdict,
+    SigmaRuleMatchEvent,
     VerificationVerdict,
 )
 from services.soc.models import (
@@ -25,6 +26,7 @@ def collect_evidence_inventory(
 ) -> dict[str, Any]:
     code_alerts = [r for r in records if isinstance(r, CodeSliceAlert)]
     flow_alerts = [r for r in records if isinstance(r, EncryptedFlowAlert)]
+    sigma_matches = [r for r in records if isinstance(r, SigmaRuleMatchEvent)]
     drift_observations = [
         r for r in records if isinstance(r, FlowDriftObservation)
     ]
@@ -106,6 +108,7 @@ def collect_evidence_inventory(
         "record_count": len(records),
         "code_alerts": code_alerts,
         "flow_alerts": flow_alerts,
+        "sigma_matches": sigma_matches,
         "sandbox_verdicts": verdicts,
         "drift_observations": drift_observations,
         "linked_drift_observations": [
@@ -138,7 +141,7 @@ def collect_evidence_inventory(
             key for edge in cross_layer_edges for key in edge.matched_keys
         }),
         "linked_alert_ids": sorted({
-            get_alert_id(record) for record in [*code_alerts, *flow_alerts]
+            get_alert_id(record) for record in [*code_alerts, *flow_alerts, *sigma_matches]
         }),
         "evidence_refs": incident.evidence_refs,
     }
@@ -188,6 +191,13 @@ def investigator_tool(
         hypothesis = "A code alert exists, but no runtime encrypted-flow alert is present."
     elif inventory["flow_alerts"]:
         hypothesis = "A runtime encrypted-flow alert exists, but no code alert is present."
+    elif inventory["sigma_matches"]:
+        rule_titles = sorted({match.rule_title for match in inventory["sigma_matches"]})
+        hypothesis = (
+            "One or more Sigma rule matches exist for normalized telemetry: "
+            + ", ".join(rule_titles[:5])
+            + ". This is rule-based context only; no independent code/flow alert or verifier establishes malicious activity."
+        )
     else:
         hypothesis = "No typed code or encrypted-flow alert is available."
 
@@ -205,6 +215,10 @@ def challenger_tool(investigator: dict[str, Any]) -> dict[str, Any]:
     verification = investigator["verification"]
     challenges: list[str] = []
 
+    if inventory["sigma_matches"] and not (inventory["code_alerts"] or inventory["flow_alerts"]):
+        challenges.append(
+            "A Sigma rule match is a rule-based telemetry signal, not independent proof of malicious activity; no code/flow corroboration is present."
+        )
     if (
         inventory["code_alerts"]
         and inventory["flow_alerts"]
