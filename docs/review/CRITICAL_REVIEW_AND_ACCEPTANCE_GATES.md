@@ -1,6 +1,6 @@
 # Chain2Wire-SOC Critical Examiner Review and Acceptance Gates
 
-**Revision:** 1.1  
+**Revision:** 1.2  
 **Audit date:** 12 December 2026  
 **Applies to:** application, research, dataset/evaluation, documentation, dashboard, integration, deployment and publication tracks  
 **Source frameworks:**  
@@ -375,3 +375,32 @@ Upgraded `actions/setup-node@v4` to `@v7` in both main CI and dependency-securit
 - Render SQLite remains ephemeral, not a durable production evidence store.
 - No arbitrary package code is executed; M4 remains fixed-fixture verification only.
 - No independently-labelled public benchmark or trained detector performance claim has been added.
+
+
+## Current-state reconciliation — 12 December 2026 (main `3043135`)
+
+This addendum supersedes older references to the active main commit and Render deployment in this review. Historical snapshots above are retained for traceability.
+
+### Current verified evidence
+
+- Main commit: `3043135f8e8d4dff65b5e88388580ee44ed892ad`.
+- PR #108 merged the verifier-credential and Actions v7 documentation reconciliation; PR #109 merged dashboard patch updates to Next.js `16.5.1`, React `19.3.1`, and React DOM `19.3.1`.
+- Exact-main CPU/application CI `48941910864`, dependency-security audit `48941910826`, live Redpanda relay runtime smoke `48941910978`, and Sigstore provenance preparation `48941910872` all completed successfully. Sigstore public signing is opt-in and is not claimed as published.
+- Render API deploy `dep-dceeklclaeos738pu44g` and dashboard deploy `dep-dceekldf07gc73cvua00` are both recorded as `live` on `3043135`. Each service remains one-instance Free in Singapore. Public external HTTP probing was unavailable during this check; do not equate Render's deployment state with an independent live endpoint/request-ID/header test.
+- Research PR #100 remains a separate draft. It includes the five-paper IEEE shortlist, experiment map, candidate dataset screen and lawful-PDF-access register. The research branch is not merged into production.
+
+### Acceptance status not changed by this release
+
+- **VERIFIED (bounded):** tested CPU/application CI, dependency audit, the named single-node live Redpanda relay smoke, and successful Render deployment records for the exact main commit.
+- **IMPLEMENTED / NOT VERIFIED:** an externally originated HTTP response/request-ID round trip against both live Render URLs in this execution environment.
+- **SYNTHETIC ONLY:** M4 fixed-fixture verifier integration, M6/M8 fixture experiments, and any associated detection-policy mechanism results.
+- **BLOCKED:** M7 public benchmark training/evaluation until a balanced, independently label-audited, rights-cleared dataset and leakage-safe split are admitted.
+- **NOT IN SCOPE / NOT PROVIDED:** VM-grade arbitrary hostile-code isolation, durable hosted SQLite evidence retention on Render, multi-replica/distributed rate limiting, tamper-evident audit retention, automatic firewall/quarantine execution, and a fully orchestrated live code/flow/model/verifier pipeline.
+
+### Dependency review
+
+The Next.js/React patch set is consolidated and merged. The remaining open major-version changes (TypeScript, Transformers, tree-sitter language pack, kafka-python constraint range, and Node type definitions) are not accepted solely because an automated dependency PR exists; each requires exact-head compatibility tests and dependency-security review before merge.
+
+### Mandatory operating constraints
+
+No paid tier, payment method, billing action, additional Render resource, paid API, hardware purchase or laptop installation was introduced. Render stays Free; the public demo remains empty/read-only. Do not place customer evidence, verifier secrets or untrusted package code in the hosted demo.
