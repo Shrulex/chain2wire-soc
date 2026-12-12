@@ -395,7 +395,8 @@ def test_sigma_match_is_included_in_bounded_provenance_graph():
         "event_id": "graph-source-event",
         "scenario_id": "graph-sigma-scenario",
         "source_name": "security.xml",
-        "source_format": "windows_event_xml",
+        "source_format": "xml",
+        "canonical_record_sha256": "e" * 64,
         "category": "authentication",
     }
     payload = {
