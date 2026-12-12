@@ -15,13 +15,13 @@
 
 Set both ends of the dedicated path; do not reuse `SOC_API_TOKEN`:
 
-- Graph service: `SOC_API_URL=https://<SOC API origin>` and `SOC_CANDIDATE_WRITE_TOKEN=<dedicated random secret>`.
+- Graph service: `SOC_API_URL=https://<SOC API origin>`, `SOC_CANDIDATE_WRITE_TOKEN=<dedicated random secret>`, and `GRAPH_API_TOKEN=<separate graph API bearer token>` when access is not loopback-local.
 - SOC service: `SOC_CANDIDATE_WRITE_TOKEN=<same dedicated random secret>`.
 - Candidate reads: configure `SOC_API_READ_TOKEN` (or the existing read-token mapping) and pass it as a bearer token to `GET /api/v1/code-candidates`.
 
 Candidate ingestion is rejected while `SOC_READ_ONLY` is enabled. If the dedicated write token is absent, remote candidate writes fail closed; only loopback/local test clients retain the development path. Candidate reads likewise fail closed for non-loopback clients when no read token is configured.
 
-The graph service is documented for local development on loopback. This implementation does not add a new public Render service or change Render resources. Existing Render API and dashboard services remain read-only; this feature is not enabled in the hosted demo by this change.
+The graph service is loopback-only by default. Set `GRAPH_API_TOKEN` for any use behind a remote or reverse-proxy path, and use HTTPS termination at a trusted proxy. This implementation does not add a new public Render service or change Render resources. Existing Render API and dashboard services remain read-only; this feature is not enabled in the hosted demo by this change.
 
 
 ### Local loopback setup (Windows PowerShell)
@@ -35,6 +35,18 @@ The supported no-cost integration does not add a public graph-analysis service. 
 5. Send an authenticated local analysis request to `http://127.0.0.1:8003/analyze/code` with `persist_candidates: true`. The request itself contains code and should be sent only for source the operator is authorized to analyze. The response reports candidate persistence counts; verify stored records through the private SOC candidate-read route.
 
 For a remote graph-to-SOC connection, use an HTTPS SOC origin with a trusted certificate. Do not weaken the HTTPS requirement or use the general `SOC_API_TOKEN` as a substitute. The public Render read-only API will reject candidate writes.
+
+## Graph API access and request security
+
+The graph-analysis API has its own access boundary; protecting the SOC writer alone is not sufficient because graph analysis accepts source text and can return candidate details.
+
+- Without `GRAPH_API_TOKEN`, both `POST /analyze/code` and `POST /score/code` accept only loopback/local clients. A non-loopback peer receives HTTP 503; the public health endpoint remains a minimal service-health response.
+- When `GRAPH_API_TOKEN` is configured, both analysis endpoints require `Authorization: Bearer <token>`. The token is compared with constant-time comparison and is limited to 4,096 characters.
+- If the service is ever exposed remotely, terminate HTTPS at a trusted reverse proxy and configure `GRAPH_API_TOKEN`. Do not rely on the loopback exception behind a proxy: the proxy-to-app hop can appear as loopback, so the token must still be set.
+- Streamed request bodies are limited to 16 MiB on the two source-analysis routes and 1 MiB by default elsewhere. The request model caps source at 1,000,000 characters and bounds provenance metadata. Mutating endpoints use the shared bounded per-process token-bucket limiter.
+- The service uses the privacy-safe request logger and disables raw Uvicorn access logging. Logs omit request bodies, raw paths, headers, bearer credentials, client addresses, and source content.
+
+The rate limiter is process-local; it is not a distributed quota, WAF, DDoS control, or substitute for an ingress gateway. These controls protect accidental exposure and bound resource use; they do not make the parser a sandbox for executing or safely handling arbitrary hostile programs.
 
 ## Bounds and privacy
 
