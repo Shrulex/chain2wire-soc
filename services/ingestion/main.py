@@ -107,6 +107,7 @@ def create_app(
     publisher: EventPublisher | None = None,
     webhook_secret: str | None = None,
     api_token: str | None = None,
+    rate_limit_clock: Callable[[], float] | None = None,
 ) -> FastAPI:
     db_path = database_path or os.getenv(
         "EVENT_DB_PATH", str(Path("data") / "events.sqlite3")
