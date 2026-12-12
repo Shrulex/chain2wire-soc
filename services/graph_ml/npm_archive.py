@@ -9,6 +9,7 @@ from __future__ import annotations
 import gzip
 import io
 import tarfile
+import zlib
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -148,7 +149,7 @@ def read_npm_package_archive(data: bytes) -> NpmArchiveContents:
             expanded_bytes = bounded_stream.bytes_read
     except ArchiveLimitError:
         raise
-    except (gzip.BadGzipFile, EOFError, OSError, tarfile.TarError) as exc:
+    except (gzip.BadGzipFile, EOFError, OSError, tarfile.TarError, zlib.error) as exc:
         raise ValueError(f"npm archive is not a valid readable gzip tar: {type(exc).__name__}") from exc
 
     manifests = [path for path in selected if PurePosixPath(path).name == "package.json"]

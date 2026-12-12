@@ -94,6 +94,13 @@ def test_safe_reader_skips_unsafe_paths_and_non_regular_links():
     assert result.skipped_reasons["non_regular_member"] == 2
 
 
+def test_safe_reader_rejects_corrupt_gzip_stream():
+    valid = _valid_archive()
+    corrupt_crc = valid[:-8] + bytes([valid[-8] ^ 0xFF]) + valid[-7:]
+    with pytest.raises(ValueError, match="valid readable gzip tar"):
+        read_npm_package_archive(corrupt_crc)
+
+
 def test_safe_reader_rejects_duplicate_source_paths():
     with pytest.raises(ValueError, match="duplicate source paths"):
         read_npm_package_archive(_tar([
