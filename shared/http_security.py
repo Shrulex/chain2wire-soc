@@ -126,6 +126,7 @@ class WriteRateLimitMiddleware:
         self.limiter = WriteRateLimiter(
             requests_per_minute=rpm,
             burst=resolved_burst,
+            clock=clock or time.monotonic,
         )
         self.requests_per_minute = rpm
 
