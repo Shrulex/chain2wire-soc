@@ -90,7 +90,20 @@
 | `EDA_and_Profiling_Reports.zip` | 593,961,997 | `de4e30d8f219599a8030c558afa9dc2b` |
 | `Feature list.xlsx` | 45,411 | `7938743c46ef4301d3f6cb38cfd21b37` |
 
-The record-level CC BY 4.0 metadata is verified, not a blanket grant over third-party contract source files or the separate CC BY-NC 4.0 DIVE framework. Publisher checksums are MD5, not cryptographic SHA-256 provenance. The two candidate feature/label archives total **16,583,996 bytes** (~15.81 MiB); the raw source and profiling archives (over 1.1 GB combined) are deliberately not in the acquisition plan. No archive bytes have been downloaded yet, so no local SHA-256 exists at this stage.
+The record-level CC BY 4.0 metadata is verified, not a blanket grant over third-party contract source files or the separate CC BY-NC 4.0 DIVE framework. Publisher checksums are MD5; the two selected archives have since been checked against those values and independently SHA-256 hashed. The two candidate feature/label archives total **16,583,996 bytes** (~15.81 MiB); the raw source and profiling archives (over 1.1 GB combined) remain deliberately excluded.
+
+**Observed bounded archive/schema preflight — main run `49002085450`, artifact `16628214304` (3,443 bytes; 14-day retention):** only the preprocessed and label archives were downloaded to runner memory, verified against publisher MD5 and independently SHA-256 hashed. The raw (546.7 MB) and profiling (594.0 MB) archives were not downloaded. No archive rows or raw contract IDs were retained in the artifact.
+
+| Selected archive | Verified SHA-256 | Observed contents |
+|---|---|---|
+| `DIVE_Labels.zip` | `fba327761d8aec2b75c19acf97211f85a83e48fa900304ca942a8a7ed863baaf` | Consensus-label CSV: 22,330 rows, 22,330 unique IDs, 9 columns. Analyzer-output CSV: 26,071 rows, 22,330 unique IDs, 3,741 repeated-ID rows, 49 columns. |
+| `DIVE_Preprocessed_Data.zip` | `2b8891c25d79f2a6b92a8cc458637302e2936f7534bc130524672dca91720df8` | Two nested feature CSVs: 22,330 rows and 22,330 unique IDs each, with 177 and 222 columns respectively. |
+
+Consensus-label positive counts (denominator 22,330 contracts): Access Control 16,723 (74.89%); Arithmetic 9,542 (42.73%); Bad Randomness 634 (2.84%); DoS 3,781 (16.93%); Front Running 606 (2.71%); Reentrancy 11,400 (51.05%); Time manipulation 6,322 (28.31%); Unchecked Return Values 5,911 (26.47%). These are counts of dataset positive annotations, not validated vulnerability incidence.
+
+**Join and leakage status:** each table's identifier column is present with no blank identifiers. Equal 22,330 unique-ID counts do not prove the sets are identical. The follow-up hashed set-intersection check is PR #133 and remains pending; until it passes, do not join feature and label rows. Even with exact ID joins, the paper's 3,455 repeated normalized opcode skeletons (15.47%) require group-disjoint evaluation. Exact feature-vector groups are a useful diagnostic, but do not claim they fully resolve source, proxy, clone or opcode-family leakage.
+
+**Interpretation:** these runs establish archive integrity, file schema and aggregate label distributions. They do not establish human-adjudicated ground truth, safe negatives, independent source rights, a valid train/test split, trained models or detection performance. Dataset-level CC BY 4.0 metadata does not relicense the separate CC BY-NC 4.0 DIVE framework or automatically resolve third-party source licences.
 
 **Leakage and sampling hazards:** 3,455 of 22,330 contracts (15.47%) share a normalized opcode skeleton with at least one other contract; the largest duplicate family has 241 contracts. The article warns that opcode-only models can overfit these repeated templates. Access-control and reentrancy labels are more prevalent than bad-randomness and front-running labels; categories also co-occur. A random row split is unacceptable. Group exact and normalized source hashes, opcode-skeleton families, address/proxy/clone lineages, and duplicate source templates before any split. Use deployment-time holdout and report per-class and macro/micro metrics with confidence intervals and explicit unknown/missing-label handling.
 
