@@ -317,7 +317,7 @@ This addendum supersedes earlier deployment commit references and the earlier P1
 
 ### Current main and deployment evidence
 
-- Current code main: `71cab95a820e9b47e4d245bc4eb204ba52bdf78b` (PR #103).
+- Current code main: `701ec4faf6b55dd50aa0cd3cd125cba0466320a5` (PR #103).
 - Post-merge main workflows: CPU/application CI [48936053440](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053440), live Redpanda relay runtime [48936053416](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053416), dependency audit [48936053388](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053388) all completed successfully. Sigstore provenance preparation [48936053434](https://github.com/Shrulex/chain2wire-soc/actions/runs/48936053434) succeeded; public signing was skipped because the opt-in publishing input was not enabled.
 - Render dashboard deployment `dep-dcedltvb9u1s73cgf88g` and API deployment `dep-dcedltvb9u1s73cgf84g` both completed with status `live` on the same commit.
 - Both Render services remain one-instance Free services in Singapore. No plan, billing or payment setting was modified.
@@ -337,7 +337,7 @@ For the current post-PR-103 state, use `docs/research/ENGINEERING_EVIDENCE_LEDGE
 
 ## 12 December 2026 — verifier-binding completeness (PR #103)
 
-PR #103 merged as `71cab95a820e9b47e4d245bc4eb204ba52bdf78b`.
+PR #103 merged as `701ec4faf6b55dd50aa0cd3cd125cba0466320a5`.
 
 - The SOC evidence inventory now tracks all code/flow detector alert IDs separately from alert IDs explicitly referenced by deterministic verifier-result edges.
 - Automatic `ESCALATE_BLOCK` and `DISMISS_FP` are gated on every detector alert in the incident being explicitly bound to deterministic verifier evidence, all relevant verifier outcomes being deterministic and consistent, no orphan verdicts, and no Challenger objection.
@@ -349,3 +349,29 @@ PR #103 merged as `71cab95a820e9b47e4d245bc4eb204ba52bdf78b`.
 - Post-start API logs in the queried window contained only platform boot banners; the request-log stream was empty. This is consistent with the Uvicorn raw access logger guard, but a fresh external request/response-header probe could not be completed. Do not claim the request ID header has been externally checked on this release.
 
 **Semantic boundary:** a verifier binding proves explicit identity-reference coverage, not independent behavioral validation of each alert, cryptographic authenticity or causal certainty. `ESCALATE_BLOCK` remains an adjudicated SOC disposition label; this code path does not itself execute a firewall, quarantine or isolation action.
+
+## 12 December 2026 — verifier-result credential boundary and CI action refresh
+
+**Current main:** `701ec4faf6b55dd50aa0cd3cd125cba0466320a5`.
+
+### PR #106 — dedicated verifier-result ingestion credential
+
+`POST /api/v1/records` accepts several typed record kinds. A `SandboxVerdict` can affect deterministic triage, so it now has a separate privilege boundary:
+- Ordinary writes still require the general SOC write credential.
+- `record_type=sandbox_verdict` additionally requires `X-Chain2Wire-Verifier-Token` matching `SOC_VERIFIER_TOKEN` with constant-time comparison.
+- If the verifier token is unset/blank, only loopback/local test clients can submit verdicts; remote peers fail closed with HTTP 503.
+- General telemetry and Sigma event ingestion remain on the existing credential; the SOC relay does not receive or forward the verifier secret.
+- Exact PR-head CPU/application, Python/dashboard dependency, live Redpanda, CISA, malicious-package and OpenSSF admission checks passed.
+
+This is credential separation, not cryptographic attestation. A holder of the verifier token can still forge results; the token does not prove which binary executed, that isolation held, or that a verdict is behaviourally correct.
+
+### PR #107 — Setup Node v7
+
+Upgraded `actions/setup-node@v4` to `@v7` in both main CI and dependency-security audit workflows. Exact PR-head CPU/application and dependency audit checks passed. Together with PR #105, Checkout, Setup Python, Upload Artifact and Setup Node now use v7.
+
+### Current limits unchanged
+
+- The public Render demo is read-only; no verifier token was added to Render.
+- Render SQLite remains ephemeral, not a durable production evidence store.
+- No arbitrary package code is executed; M4 remains fixed-fixture verification only.
+- No independently-labelled public benchmark or trained detector performance claim has been added.

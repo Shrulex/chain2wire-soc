@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-12  
 Repository: Shrulex/chain2wire-soc  
-Main commit at snapshot: 71cab95a820e9b47e4d245bc4eb204ba52bdf78b
+Main commit at snapshot: 701ec4faf6b55dd50aa0cd3cd125cba0466320a5
 
 This ledger separates implemented behavior, verified runtime behavior, synthetic experiment outputs, and unresolved research hypotheses. A passing CI job is evidence only for the paths and inputs that job exercised. It is not automatically evidence of operational detection performance.
 
@@ -97,3 +97,15 @@ M7 remains blocked on a permitted and independently label-audited benchmark with
 - Post-start API app logs showed only platform boot banners and no request-log lines in the queried window. The request-log stream was empty; no external response-header probe was available. Treat middleware and deployment as verified, but not as a complete external HTTP test.
 - The new verifier-binding rule is explicit reference completeness, not independent validation that each detector alert is correct. A single verifier result bound to a code-event ID and a flow-alert ID creates two identity references to the same result, not two independent tests.
 - `ESCALATE_BLOCK` is an adjudication label only; the current code does not execute a firewall or quarantine action.
+
+| ENG-14 | Sandbox-verdict ingestion is privileged separately from general SOC telemetry writes. | PR #106 exact head merged in commit `8a4a412f52ceda365822f110b1c2f50dae53b8d4`; CPU/application, both dependency audits, live Redpanda, CISA, malicious-package and OpenSSF admission checks passed. | A client with only `SOC_API_TOKEN` cannot submit `sandbox_verdict`; configured `SOC_VERIFIER_TOKEN` is required, otherwise remote writes fail closed. | Signed verifier attestation, producer identity beyond shared-secret possession, trusted isolation, or proof the verdict is correct. |
+| ENG-15 | All primary GitHub Action workflows use the v7 major versions for Checkout, Setup Python, Upload Artifact and Setup Node. | PR #105 and PR #107 merged; PR #107 exact-head CPU/application and dependency audits passed. | Updated action references were exercised by current CPU/application and dependency workflows. | Absence of all upstream action risk, reproducibility of third-party hosted actions, or changes to application runtime behaviour. |
+
+### Main after PR #106 and PR #107
+
+- Current code main: `701ec4faf6b55dd50aa0cd3cd125cba0466320a5`.
+- PR #106's verifier-token split was validated by exact-head CI, dependency, relay, CISA, malicious-package and OpenSSF admission workflows.
+- PR #107 updated Setup Node in both primary CI and dependency-security audit workflows; exact-head CPU CI and dependency audits passed.
+- No Render secret was added. The hosted dashboard remains read-only and does not accept verifier writes.
+- Credential separation reduces the authority of the ordinary SOC write token, but the dedicated verifier token is still a shared secret. It is not an attestation or hardware-backed identity.
+- No trained model or new benchmark result is implied by these engineering checks.
