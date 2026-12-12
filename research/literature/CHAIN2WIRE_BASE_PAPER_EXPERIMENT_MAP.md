@@ -1,6 +1,6 @@
 # Base-paper mapping and comparative experiment plan
 
-**Code baseline:** `main` at `71cab95a820e9b47e4d245bc4eb204ba52bdf78b` (PR #103 merge).  
+**Code baseline:** `main` at `3043135f8e8d4dff65b5e88388580ee44ed892ad` (includes PRs #103, #106, #107, #108 and #109).  
 **Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
 
 ## Overall architectural comparator — CrossHound
