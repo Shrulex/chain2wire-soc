@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/request-origin";
 import { proxyIngestion } from "@/lib/proxy-ingestion";
 
 const MAX_RULE_BYTES = 16 * 1024;
@@ -8,6 +9,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin mutation request is not allowed." },
+      { status: 403 }
+    );
+  }
+
   const reader = request.body?.getReader();
   if (!reader) {
     return NextResponse.json({ detail: "Rule upload body is empty." }, { status: 400 });
