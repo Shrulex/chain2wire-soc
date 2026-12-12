@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-12  
 Repository: Shrulex/chain2wire-soc  
-Main commit at snapshot: 701ec4faf6b55dd50aa0cd3cd125cba0466320a5
+Main commit at snapshot: 3043135f8e8d4dff65b5e88388580ee44ed892ad
 
 This ledger separates implemented behavior, verified runtime behavior, synthetic experiment outputs, and unresolved research hypotheses. A passing CI job is evidence only for the paths and inputs that job exercised. It is not automatically evidence of operational detection performance.
 
@@ -109,3 +109,17 @@ M7 remains blocked on a permitted and independently label-audited benchmark with
 - No Render secret was added. The hosted dashboard remains read-only and does not accept verifier writes.
 - Credential separation reduces the authority of the ordinary SOC write token, but the dedicated verifier token is still a shared secret. It is not an attestation or hardware-backed identity.
 - No trained model or new benchmark result is implied by these engineering checks.
+
+
+## Current main addendum — PRs #108 and #109 (12 December 2026)
+
+**Main commit:** `3043135f8e8d4dff65b5e88388580ee44ed892ad`.
+
+- PR #108 reconciled the verifier-credential and GitHub Actions v7 documentation. It did not change runtime code.
+- PR #109 pinned the dashboard patch updates to Next.js `16.5.1`, React `19.3.1` and React DOM `19.3.1`. Its exact-head CPU/application run included the dashboard production build and local read-only API/dashboard HTTP smoke; Python and dashboard dependency audits passed.
+- Post-merge exact-main workflows: CPU/application CI `48941910864` — success; dependency security audit `48941910826` — success; live Redpanda relay runtime `48941910978` — success; Sigstore provenance preparation `48941910872` — success. Public Rekor signing remains opt-in and is not claimed as published.
+- Render API deployment `dep-dceeklclaeos738pu44g` and dashboard deployment `dep-dceekldf07gc73cvua00` both report `live` for commit `3043135f8e8d4dff65b5e88388580ee44ed892ad`. Both are configured as one-instance Free services in Singapore. An externally initiated HTTP response/header probe could not be completed from this execution environment; the recorded deployment status is not a substitute for that check.
+- The consolidated patch update superseded older Next.js/React Dependabot PRs #56, #61 and #59, which were closed. Major-version updates remain open and unmerged for separate compatibility review.
+- These merges change neither the dataset admission result nor the scientific status: no balanced independently label-audited benchmark is admitted; no public dataset model is trained; no real-world detection precision/recall/FPR is claimed.
+
+**Current scope boundary:** the public Render demo remains empty/read-only and ephemeral; no durable hosted evidence store, VM-grade hostile-code sandbox, unified live detector orchestrator, automatic containment action, or external live request/response verification is added by PRs #108/#109.
