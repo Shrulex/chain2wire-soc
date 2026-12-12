@@ -75,3 +75,18 @@ Both FastAPI services apply an outer ASGI request-body cap to mutation methods b
 The dashboard's rule-toggle proxy independently streams and caps its tiny JSON body before parsing or forwarding. The ingestion route retains its parser-level 10 MiB, 5,000-record and 256 KiB-per-record limits; the Sigma import and GitHub webhook handlers also retain their route-local checks. The outer middleware is defence in depth, not a replacement for format-specific decompression, XML, PCAP, record-count, schema and field-length limits.
 
 The middleware applies to POST, PUT, PATCH and DELETE bodies. It does not cap response sizes, total concurrent memory, connection duration or aggregate traffic. It is not a DDoS control; the mutation token bucket remains process-local and a trusted reverse proxy/gateway is still required for exposed writable deployments. The public Render application remains read-only and the ingestion API is not deployed by the Render Blueprint.
+
+
+## Dashboard CSRF / origin boundary
+
+The Next.js dashboard has server-side proxy routes that attach privileged ingestion credentials. The browser must not be able to cause those routes to perform cross-origin mutations.
+
+The following POST routes call `isSameOriginMutation(request)` before reading a body or forwarding a request:
+
+- `/api/ingest`
+- `/api/rules` (Sigma YAML import)
+- `/api/rules/{ruleId}/enabled` (rule enable/disable)
+
+The helper requires a parseable `Origin` whose scheme/host/port exactly match the incoming dashboard request URL. If `Sec-Fetch-Site` is present, only `same-origin` is accepted; `cross-site`, `same-site`, `none`, and unknown values fail closed. Missing, opaque (`null`) or malformed Origin values return HTTP 403. The checks run before request-body parsing and before the server-side proxy attaches a credential.
+
+This is a same-origin browser CSRF boundary, not user authentication or RBAC. A non-browser client cannot call these dashboard mutation proxies without supplying a matching Origin and Fetch Metadata. The backend FastAPI bearer-token checks remain the independent authorization boundary. The public Render dashboard remains read-only; these controls do not enable public ingestion or Sigma rule writes.
