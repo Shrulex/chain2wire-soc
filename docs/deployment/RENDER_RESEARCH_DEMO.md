@@ -63,19 +63,18 @@ Both services may spin down when idle. The local Redpanda broker, SQLCipher full
 
 ## Operational verification (12 December 2026)
 
-The latest public verification ran from GitHub-hosted Ubuntu against the actual API and dashboard URLs after both services deployed commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d:
+The latest public verification ran from GitHub-hosted Ubuntu after both services deployed main commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d:
 
-- **Workflow:** [Render live read-only smoke run #48944727215](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944727215), completed successfully.
-- **Result:** **22/22 checks passed**. The JSON report SHA-256 is d47f3acf50fbb252d9aae149e43de4fb80b77a9025785e6f79a3813f11d55235.
+- **Workflow:** [Render live read-only smoke run #48944821034](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944821034), completed successfully using actions/checkout@v7, actions/setup-python@v7 and actions/upload-artifact@v7.
+- **Result:** **22/22 checks passed**. The JSON report SHA-256 is 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb.
 - **API checks:** health reports read-only mode, demo mode disabled and no seed summary; incident, security telemetry and flow-drift feeds are empty.
 - **Dashboard checks:** health, incident list, drift, import-disabled endpoint and five rendered pages return their expected status/content.
 - **Mutation boundary:** four deliberately invalid API POST probes return HTTP 405. Four dashboard credentialed proxy POST probes (telemetry import, SBOM analysis, Sigma rule import and rule toggle) return HTTP 403 before parsing/proxying; a separate mismatched-Origin probe also returns 403. No valid mutation or telemetry upload was sent.
-- **Artifact:** render-live-read-only-verification, artifact ID 16604212871, 840-byte ZIP, retained until 2027-01-11. Artifact ZIP SHA-256: 95bcfc20e66cdc533c3cb68c5a4c6fe652b459b75a41fd4228815a5bdc9dce57.
+- **Artifact:** render-live-read-only-verification, artifact ID 16604342207, 839-byte ZIP, retained until 2027-01-11. Artifact ZIP SHA-256: 223167c038d107160eeb8fd4f620c231d4a4197f7b0033fd190b8ebfc2498930.
 
 This is a contemporaneous public route, request-ID, empty-state, read-only and negative-CSRF verification. It does not prove persistent storage, production ingestion, enterprise authentication/RBAC, multi-instance failover, malicious-traffic detection performance or sandbox isolation. The verifier's negative POST requests are not valid mutations.
 
-The verifier lives in .github/workflows/render-live-smoke.yml and eval/verify_render_demo.py, on the isolated verification/render-live-smoke branch so it does not gate or recursively trigger the main Render deployment. Its actions have been migrated to v7; the latest 22-check report was generated before that final workflow-only action-version refresh. Re-run the dedicated workflow after the v7 refresh to confirm identical hosted behavior.
-
+The verifier lives in .github/workflows/render-live-smoke.yml and eval/verify_render_demo.py, on the isolated verification/render-live-smoke branch so it does not gate or recursively trigger the main Render deployment. It uses the repository's v7 GitHub Actions baseline and performs GETs plus negative POST probes only; it never sends a valid mutation.
 ## Dashboard build dependency note
 
 The dashboard's TypeScript compiler and React/Node type packages are declared in `devDependencies`. Render's production build environment may omit those packages during a plain `npm install`, causing Next.js compilation to succeed but TypeScript validation to fail. The Blueprint therefore uses `npm install --include=dev --no-audit --no-fund` before `next build`. This does not add runtime services or paid dependencies; it only ensures build-time packages are installed.
