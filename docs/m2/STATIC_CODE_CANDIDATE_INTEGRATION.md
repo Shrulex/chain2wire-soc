@@ -87,7 +87,7 @@ The global evidence graph is an exact-reference inspection aid, not a causal att
 
 A passing CI run can validate the tested contracts and local service interaction. It does not establish scanner precision, exploitability, real-world detection performance, durable cloud retention, or hostile-code isolation.
 
-## Private dashboard inventory (separate feature branch)
+## Private dashboard inventory (PR #116, merged)
 
 The isolated `feature/private-code-candidate-dashboard` branch adds a read-only inventory page at `/code-candidates`. It is not yet merged and does not change the production Render deployment.
 
@@ -100,7 +100,7 @@ The route fails closed with HTTP 503 if either setting is absent, returns 401 fo
 
 For a local-only setup, generate two independent values with `python -c "import secrets; print(secrets.token_hex(32))"`. Configure `SOC_API_READ_TOKEN` on both the SOC API and the dashboard server, and configure `SOC_CANDIDATES_UI_TOKEN` only on the dashboard server. Use the local dashboard environment file, never commit real values, and never re-use `SOC_API_TOKEN` or `SOC_CANDIDATE_WRITE_TOKEN`.
 
-The full-stack CI smoke uses two fresh per-run random credentials, tests disabled mode, missing-token rejection, invalid-limit rejection, and an authorized read of an empty candidate list. Public Render smoke continues to run without the UI token and must observe HTTP 503. The dashboard does not write to SOC or create incidents.
+The full-stack CI smoke uses two fresh per-run random credentials, tests disabled mode, missing-token rejection, invalid-limit rejection, and an authorized read of an empty candidate list. These checks passed on the exact PR #116 head. Render remains unconfigured and the route must return HTTP 503 there; the dashboard does not write to SOC or create incidents.
 
 ## Remaining work
 
