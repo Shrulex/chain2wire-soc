@@ -58,3 +58,16 @@ assert.equal(
 );
 
 console.log("dashboard request-origin checks passed");
+
+
+assert.equal(
+  isSameOriginMutation(req({ origin: "https://soc.example.test" })),
+  true,
+  "matching Origin is sufficient when Fetch Metadata is not supplied"
+);
+
+assert.equal(
+  isSameOriginMutation(req({ origin: "not-an-origin" })),
+  false,
+  "malformed Origin is rejected"
+);
