@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import urllib.error
@@ -28,11 +29,14 @@ def _base_url(value: str, name: str) -> str:
 
 
 def _request(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None,
+             headers: dict[str, str] | None = None,
              timeout: float = 120.0) -> tuple[int, Any, str | None]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request_headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    if headers:
+        request_headers.update(headers)
     request = urllib.request.Request(
-        url, data=body, method=method,
-        headers={"Accept": "application/json", "Content-Type": "application/json"},
+        url, data=body, method=method, headers=request_headers,
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -58,9 +62,16 @@ def _expect_status(name: str, actual: int, expected: int, body: Any) -> None:
         raise RuntimeError(f"{name}: expected HTTP {expected}, received HTTP {actual}: {detail}")
 
 
-def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str, Any]:
+def verify(
+    api_url: str,
+    dashboard_url: str,
+    timeout: float = 60.0,
+    candidate_ui_token: str | None = None,
+    api_read_token: str | None = None,
+) -> dict[str, Any]:
     api = _base_url(api_url, "api_url")
     dashboard = _base_url(dashboard_url, "dashboard_url")
+    api_read_token = api_read_token or os.getenv("SOC_API_READ_TOKEN")
     report: dict[str, Any] = {
         "verification": "render-read-only-no-seed",
         "api_url": api,
@@ -71,9 +82,18 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
     }
 
     def check(name: str, url: str, *, method: str = "GET",
-              payload: dict[str, Any] | None = None, expected: int = 200,
+              payload: dict[str, Any] | None = None,
+              headers: dict[str, str] | None = None,
+              expected: int = 200,
               require_request_id: bool = False) -> Any:
-        status, body, request_id = _request(url, method=method, payload=payload, timeout=timeout)
+        request_headers = dict(headers or {})
+        # Local CI may configure an independent read token on the SOC API.
+        # Public Render verification leaves this unset and exercises public read-only mode.
+        if url.startswith(api + "/") and api_read_token and "Authorization" not in request_headers:
+            request_headers["Authorization"] = f"Bearer {api_read_token}"
+        status, body, request_id = _request(
+            url, method=method, payload=payload, headers=request_headers, timeout=timeout
+        )
         _expect_status(name, status, expected, body)
         check_record: dict[str, Any] = {"name": name, "method": method, "status": status}
         if require_request_id:
@@ -104,6 +124,49 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
     dashboard_health = check("dashboard_health", f"{dashboard}/api/health")
     if not isinstance(dashboard_health, dict) or dashboard_health.get("status") != "ok":
         raise RuntimeError("dashboard_health: invalid health payload")
+
+    # Candidate inventory is intentionally unavailable on the public demo.
+    # Local CI may opt in with an isolated test token and verify the full path.
+    if candidate_ui_token is None:
+        disabled = check(
+            "dashboard_candidate_inventory_disabled",
+            f"{dashboard}/api/code-candidates?limit=3",
+            expected=503,
+        )
+        if not isinstance(disabled, dict) or "disabled" not in str(disabled.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_disabled: expected an explicit disabled response")
+    else:
+        unauthorized = check(
+            "dashboard_candidate_inventory_requires_token",
+            f"{dashboard}/api/code-candidates?limit=3",
+            expected=401,
+        )
+        if not isinstance(unauthorized, dict) or "token" not in str(unauthorized.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_requires_token: missing token must be rejected")
+        invalid_limit = check(
+            "dashboard_candidate_inventory_bounds_limit",
+            f"{dashboard}/api/code-candidates?limit=0",
+            headers={"Authorization": f"Bearer {candidate_ui_token}"},
+            expected=422,
+        )
+        if not isinstance(invalid_limit, dict) or "limit" not in str(invalid_limit.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_bounds_limit: invalid limit must be rejected")
+        candidates = check(
+            "dashboard_candidate_inventory_authorized",
+            f"{dashboard}/api/code-candidates?limit=100",
+            headers={"Authorization": f"Bearer {candidate_ui_token}"},
+            expected=200,
+            require_request_id=True,
+        )
+        if (
+            not isinstance(candidates, dict)
+            or candidates.get("record_type") != "code_static_candidate"
+            or candidates.get("candidate_status") != "static_candidate_not_a_verdict"
+            or candidates.get("alerts_created") != 0
+            or candidates.get("record_count") != 0
+            or candidates.get("records") != []
+        ):
+            raise RuntimeError("dashboard_candidate_inventory_authorized: expected an empty context-only candidate inventory")
     dashboard_incidents = check("dashboard_incidents", f"{dashboard}/api/incidents?limit=50", require_request_id=True)
     dashboard_drift = check("dashboard_flow_drift", f"{dashboard}/api/telemetry/flow-drift?limit=50", require_request_id=True)
     import_disabled = check("dashboard_ingest_disabled", f"{dashboard}/api/ingest/formats", expected=503)
@@ -117,6 +180,7 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
     for name, path, heading in (
         ("dashboard_home_page", "/", "Chain2Wire"),
         ("dashboard_provenance_page", "/provenance", "Provenance graph"),
+        ("dashboard_code_candidates_page", "/code-candidates", "Code candidates"),
         ("dashboard_verification_page", "/verification", "Verification lab"),
         ("dashboard_telemetry_page", "/telemetry", "Telemetry records"),
         ("dashboard_import_page", "/ingest", "Import telemetry"),
@@ -152,12 +216,16 @@ def main() -> None:
     parser.add_argument("--api-url", required=True)
     parser.add_argument("--dashboard-url", required=True)
     parser.add_argument("--timeout", type=float, default=120.0)
+    parser.add_argument("--candidate-ui-token", default=None, help="Optional local-only UI token for testing the private candidate inventory")
     parser.add_argument(
         "--output", default="artifacts/deployment/render-demo-verification.json"
     )
     args = parser.parse_args()
     try:
-        result = verify(args.api_url, args.dashboard_url, args.timeout)
+        result = verify(
+            args.api_url, args.dashboard_url, args.timeout,
+            candidate_ui_token=args.candidate_ui_token,
+        )
     except (ValueError, RuntimeError) as exc:
         print(json.dumps({"passed": False, "error": str(exc)}, indent=2))
         raise SystemExit(1) from exc

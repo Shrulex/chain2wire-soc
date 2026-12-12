@@ -309,3 +309,75 @@ h1 { font-size: clamp(24px, 3vw, 31px); letter-spacing: -.045em; line-height: 1.
   .ingest-form { padding: 14px; }
   .result-line { gap: 8px 14px; }
 }
+
+
+/* Private static-code candidate inventory */
+.candidate-access-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: end;
+  padding: 16px 18px;
+  margin-bottom: 15px;
+}
+.candidate-access-field { min-width: 0; }
+.candidate-access-field label {
+  display: block;
+  color: #a9bdc9;
+  font: 9px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace;
+  letter-spacing: .1em;
+  margin-bottom: 7px;
+}
+.candidate-access-field input {
+  width: 100%;
+  min-height: 36px;
+  color: #d4e4eb;
+  background: #09131b;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 0 10px;
+  font: 11px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace;
+}
+.candidate-access-field input:focus { outline: 1px solid #438d99; border-color: #438d99; }
+.candidate-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.candidate-search { width: min(360px, 100%); }
+.candidate-table-wrap { overflow-x: auto; }
+.candidate-table { min-width: 1040px; }
+.candidate-detail {
+  display: block;
+  margin-top: 5px;
+  color: #688091;
+  font-size: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.candidate-hash {
+  display: block;
+  max-width: 210px;
+  margin-top: 5px;
+  color: #71909f;
+  font: 8px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.candidate-provenance {
+  display: grid;
+  gap: 4px;
+  min-width: 140px;
+  color: #95a9b6;
+  font: 8px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.candidate-provenance span { color: #607887; }
+.candidate-notice { margin-bottom: 15px; }
+@media (max-width: 780px) {
+  .candidate-access-form { grid-template-columns: 1fr; align-items: stretch; padding: 14px; }
+  .candidate-access-form button { width: 100%; }
+  .candidate-controls { align-items: stretch; flex-direction: column; }
+  .candidate-search { width: 100%; }
+}
