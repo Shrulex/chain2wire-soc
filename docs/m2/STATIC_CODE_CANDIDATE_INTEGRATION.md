@@ -100,30 +100,40 @@ A passing CI run can validate the tested contracts and local service interaction
 
 ## Private dashboard inventory (PR #116, merged)
 
-The isolated `feature/private-code-candidate-dashboard` branch adds a read-only inventory page at `/code-candidates`. It is not yet merged and does not change the production Render deployment.
+The dashboard includes a private read-only `/code-candidates` page and server-side API proxy.
 
-The dashboard API route requires two independent server-side configuration values:
+The dashboard API route requires two independent configuration values:
 
 - `SOC_CANDIDATES_UI_TOKEN`: random operator access credential (minimum 32 UTF-8 bytes). The operator enters it into the page; it is held in component memory only and sent only to the same-origin dashboard API route.
 - `SOC_API_READ_TOKEN`: independent read credential used only by the dashboard server when calling the SOC API. It is never sent to the browser.
 
-The route fails closed with HTTP 503 if either setting is absent, returns 401 for missing/incorrect operator authorization, validates a bounded limit (1–200), and sets `Cache-Control: private, no-store`. It never accepts a write request. Both values must remain absent from Render until a separate production privacy/access review approves a deployment. Never use `NEXT_PUBLIC_` prefixes.
+The route fails closed with HTTP 503 if either setting is absent, returns 401 for missing/incorrect operator authorization, validates a bounded limit (1–200), and sets `Cache-Control: private, no-store`. It never accepts a write request. Render's current environment-variable name inventory includes the UI token on the dashboard and the SOC read token on both services; values were not inspected. The SOC API remains read-only and lacks `SOC_CANDIDATE_WRITE_TOKEN`, so hosted candidate writes are disabled. An authenticated public-browser session has not been independently verified.
 
-For a local-only setup, generate two independent values with `python -c "import secrets; print(secrets.token_hex(32))"`. Configure `SOC_API_READ_TOKEN` on both the SOC API and the dashboard server, and configure `SOC_CANDIDATES_UI_TOKEN` only on the dashboard server. Use the local dashboard environment file, never commit real values, and never re-use `SOC_API_TOKEN` or `SOC_CANDIDATE_WRITE_TOKEN`.
+For a local-only setup, generate two independent values with `python -c "import secrets; print(secrets.token_hex(32))"`. Configure `SOC_API_READ_TOKEN` on both the SOC API and dashboard server, and configure `SOC_CANDIDATES_UI_TOKEN` only on the dashboard server. Use the local dashboard environment file, never commit real values, and never re-use `SOC_API_TOKEN` or `SOC_CANDIDATE_WRITE_TOKEN`.
 
-The full-stack CI smoke uses two fresh per-run random credentials, tests disabled mode, missing-token rejection, invalid-limit rejection, and an authorized read of an empty candidate list. These checks passed on the exact PR #116 head. Render remains unconfigured and the route must return HTTP 503 there; the dashboard does not write to SOC or create incidents.
+The full-stack CI smoke uses two fresh per-run random credentials, tests disabled mode, missing-token rejection, invalid-limit rejection, and an authorized read of an empty candidate list. These checks passed on the exact PR #116 head. The dashboard does not write to SOC or create incidents.
+
+## Bounded multi-file npm source analysis (PR #119, merged)
+
+The local graph API exposes `POST /analyze/package` for an already-extracted package file set. The request requires a matching root `package.json`, accepts up to 50 files, caps each file at 1 MiB and aggregate UTF-8 source at 4 MiB, and rejects unsafe/duplicate paths and unsupported file types.
+
+The endpoint parses manifest lifecycle metadata and JavaScript/TypeScript source with the existing Tree-sitter graph extractor. `NPM-HOOK-001` means only that a lifecycle hook is declared; it is not evidence that the package is malicious. Existing source sink rules are capability indicators. No dependency is installed and no npm script or JavaScript runtime is invoked.
+
+Candidate persistence is opt-in through `persist_candidates=true`, uses the separate dedicated writer token, and shares the 100-record batch bound. Records contain hashes and provenance rather than source snippets. Candidates remain `static_candidate_not_a_verdict`, unverified and unscored; the route does not load a trained graph model or create detector alerts.
+
+## Bounded npm tarball input (PR #121, merged)
+
+The local graph API also exposes `POST /analyze/package/archive`. It accepts an npm gzip tarball as the raw HTTP body and explicit package/repository identity headers. It does not use filesystem extraction.
+
+The in-memory reader applies fail-closed limits: 10 MiB compressed archive, 32 MiB expanded tar stream, 24 MiB total declared regular-file content, 1,000 archive members, 50 retained source files, 1 MiB per file and 4 MiB selected source total. It requires exactly one shallowest package manifest, validates it against identity headers, rejects duplicate/unsafe paths, skips symlinks/hardlinks and other non-regular members, and drains the decompressor through EOF to verify the gzip CRC/ISIZE footer. Only UTF-8 `package.json` and JavaScript/TypeScript source are retained in memory.
+
+No archive member is written to disk, no link is followed, and no package script/dependency/runtime is executed. The existing package analyzer emits unverified, unscored static candidates only; candidate publishing remains explicitly opt-in and requires the dedicated local writer credential. This is not a malware sandbox and the 10 MiB compressed limit is not suitable for the full 4.8 GB ASE archive.
+
+Neither local route is deployed on Render. The hosted SOC API has no candidate-writer credential, and the private dashboard is a read-only operator surface that may show an empty candidate inventory.
 
 ## Remaining work
 
-- Run exact-head CI for the separate private dashboard page and inspect any failures before merge.
-- Keep the public Render inventory disabled; do not add either UI/read token to Render as part of this branch.
+- Obtain and validate a licensed, checksummed dataset sample with an exact package/version or contract-to-label manifest before any training or performance evaluation.
+- Add a separately reviewed dataset adapter and label/split protocol; neither the npm candidate benchmark nor the DIVE smart-contract candidate is admitted yet.
 - Keep candidates excluded from alert counts, automatic disposition gates, and model evaluation unless a separately reviewed design explicitly changes those contracts.
 
-
-## Bounded npm tarball input (PR under review)
-
-The separate feature branch `feature/npm-bounded-tarball-analysis` adds `POST /analyze/package/archive`. It accepts an npm gzip tarball as the raw HTTP body and requires explicit package/repository identity headers. It does not use multipart upload or filesystem extraction.
-
-The reader uses in-memory streaming gzip/tar parsing and applies fail-closed limits: 10 MiB compressed archive, 32 MiB expanded tar stream, 24 MiB total declared regular-file content, 1,000 archive members, 50 candidate source files, 1 MiB per file and 4 MiB selected source total. It requires exactly one shallowest package manifest, validates the manifest against identity headers, rejects duplicate source paths, skips unsafe paths, symlinks/hardlinks and unsupported file types, and decodes selected source as UTF-8. Only `package.json` and JavaScript/TypeScript source are retained in memory.
-
-No archive member is written to disk, no link is followed, and no package script/dependency/runtime is executed. The existing package analyzer emits unverified, unscored static candidates only; candidate publishing remains explicitly opt-in and requires the dedicated local writer credential. This is not a malware sandbox and does not make the hosted Render demo accept package data. The branch is unmerged pending exact-head CI and review.
