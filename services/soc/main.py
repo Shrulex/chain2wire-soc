@@ -289,6 +289,19 @@ def create_app(
             "records": [summarize_record(record) for record in records],
         }
 
+    @app.get("/api/v1/telemetry/sigma-matches")
+    def list_sigma_rule_matches(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        require_readable(request, authorization)
+        try:
+            records = app.state.store.records_by_type("sigma_rule_match", limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return [summarize_record(record) for record in records]
+
     @app.get("/api/v1/telemetry/events")
     def list_security_telemetry(
         request: Request,
