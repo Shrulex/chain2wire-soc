@@ -184,3 +184,13 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 - **Security contract:** separate `SOC_CANDIDATE_WRITE_TOKEN` and `GRAPH_API_TOKEN`; graph analysis loopback-only by default; bounded batches and request bodies; source/evidence hashes only; private candidate reads; candidate records are `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, with no `alert_id`.
 - **Post-merge status:** on main commit `3bf432f`, CPU/application CI, dependency audits, live relay, public telemetry, CISA KEV, malicious-package feed and Sigstore provenance preparation passed; post-merge OpenSSF admission was still running when this ledger entry was written. Render deploy records were still on the previous `e5a0c72` commit at this check; do not imply the new route is hosted.
 - **Limitations:** graph service remains local only, source snippets are not persisted, the Render demo remains read-only and ephemeral, no public graph service or candidate ingestion is enabled, and no detection/model-performance claim follows from this work.
+
+
+## PR #116 — private static candidate inventory (12 December 2026)
+
+- **Merged main:** `c9c5020e9806806ca6068c29b1f41a865d34b03b`.
+- **Exact-head validation:** 525 CPU/application tests passed, 11 skipped; dashboard production build and full-stack smoke passed for both authorized local access and disabled/no-operator-token mode; Python/dashboard dependency audits and CISA compatibility passed. The post-merge main workflow groups completed successfully.
+- **Access model:** independent `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN`; UI token held in React page memory only, SOC read token server-side. Missing either setting returns 503; unauthorized requests return 401; limit is 1–200; response is private/no-store.
+- **Data safeguards:** browser validates candidate record type, explicit context-only status, `verified=false`, `model_scored=false`, absence of alert IDs and raw source/snippet/evidence fields. This is read-only operator visibility, not a detector result.
+- **Render:** both existing Free service deploy records report live on `c9c5020`; neither candidate access credential was added to Render, so the public candidate API remains disabled. Direct external HTTP response testing was not available; deployment-record verification only.
+- **No billing/service changes:** no additional Render service, resource, plan, payment method or billing setting was introduced.
