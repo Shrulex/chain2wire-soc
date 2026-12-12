@@ -96,3 +96,16 @@ The optional full-lab Compose profile includes the ingestion API. It accepts bou
 
 
 The local Compose profile uses the fixed development-only value `chain2wire-local-development-only` solely because host-loopback-published traffic is source-address-translated to a Docker bridge address inside the container. It is not a production credential, is never configured in Render, and must be replaced with a long random secret before any independently designed remote deployment. The ingestion service remains unpublished by the Render Blueprint.
+
+
+
+## Post-PR #114 deployment state — 12 December 2026
+
+Both existing Render services redeployed from main commit `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac` and their deploy records report `live`:
+
+- API: deployment `dep-dcel3ftbedkc73buk38g`, service `chain2wire-soc-api-y299`.
+- Dashboard: deployment `dep-dcel3ftbedkc73buk3d0`, service `chain2wire-soc-dashboard-y299`.
+
+Both remain one-instance Free web services in Singapore. This deployment did not add a new Render service, paid resource, payment method or billing setting. Direct public URL probes were inaccessible from the current verification environment, so the status above is based on Render deployment records.
+
+PR #114's static-code-candidate evidence path is not enabled on the hosted demo. The graph-analysis API is not deployed by the Render Blueprint; no `GRAPH_API_TOKEN` or `SOC_CANDIDATE_WRITE_TOKEN` is configured for a public graph-to-SOC path. The hosted SOC API remains deliberately read-only and empty, and its SQLite `/tmp` database remains ephemeral. Candidate ingestion and graph analysis are for a separately operated local deployment only.
