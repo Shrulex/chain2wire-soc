@@ -140,6 +140,23 @@ def test_sigma_versions_rules_and_keeps_historical_matches(tmp_path):
         upload = client.post("/api/v1/ingest", content=xml, headers=upload_headers)
         assert upload.status_code == 202, upload.text
         assert upload.json()["rule_matches_created"] == 1
+        assert upload.json()["sigma_match_relay_configured"] is False
+        assert upload.json()["outbox_pending"] >= 2
+
+        pending = app.state.event_store.pending_events(limit=20)
+        pending_topics = {item["topic"] for item in pending}
+        assert {"security.telemetry", "security.sigma.matches"}.issubset(pending_topics)
+        derived = [
+            item for item in pending
+            if item["topic"] == "security.sigma.matches"
+        ]
+        assert len(derived) == 1
+        derived_payload = app.state.event_store.get_event(derived[0]["event_id"])
+        assert derived_payload["event_type"] == "sigma_rule_match"
+        assert derived_payload["source_event_id"] == derived_payload["evidence_refs"][-1].removeprefix("event:")
+        assert derived_payload["rule_id"] == metadata["rule_id"]
+        assert derived_payload["rule_version"] == 1
+        assert len(derived_payload["rule_sha256"]) == 64
 
         duplicate = client.post("/api/v1/ingest", content=xml, headers=upload_headers)
         assert duplicate.status_code == 202, duplicate.text
@@ -174,6 +191,8 @@ def test_sigma_versions_rules_and_keeps_historical_matches(tmp_path):
         )
         assert disabled.status_code == 200
         assert disabled.json()["rule"]["enabled"] is False
+        assert disabled.json()["sigma_match_relay_configured"] is False
+        assert "soc_relay_delivery" not in disabled.json()
         assert client.get("/api/v1/rules/matches").json()["count"] == 2
 
 
