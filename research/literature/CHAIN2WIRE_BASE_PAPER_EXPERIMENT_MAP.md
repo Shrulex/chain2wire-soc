@@ -1,6 +1,6 @@
 # Base-paper mapping and comparative experiment plan
 
-**Code baseline:** `main` at `aec2358a609c98c5ee5d6092ff20cea21dd8754d` (includes PR #114's context-only static candidate bridge, dedicated SOC candidate-write/read credentials, local graph API authentication boundary, bounded request bodies, privacy-safe logging, and a real loopback graph-to-SOC HTTP regression test). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.  
+**Code baseline:** `main` at `72190e4bfa69bb5ce41d988b7c411e9407cb1377` (includes PR #114's context-only static candidate bridge, dedicated SOC candidate-write/read credentials, local graph API authentication boundary, bounded request bodies, privacy-safe logging, and a real loopback graph-to-SOC HTTP regression test). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.  
 **Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
 
 
@@ -108,8 +108,8 @@ The published 15.47% shared normalized opcode skeleton rate (3,455 contracts; la
 
 Primary references: [Scientific Data article](https://doi.org/10.1038/s41597-026-07025-5), [Zenodo dataset DOI](https://doi.org/10.5281/zenodo.18519253). These support dataset-level claims; they are not Chain2Wire experimental evidence.
 
-## Draft PR #121 — bounded in-memory npm archive reader
+## PR #121 — merged bounded in-memory npm archive reader
 
-Draft PR #121 (`feature/npm-bounded-tarball-analysis`) adds `POST /analyze/package/archive` to the local graph service. The route reads a compressed npm gzip tar stream in memory (10 MiB compressed, 32 MiB expanded tar stream, 24 MiB total declared regular-file content, 1,000 members, 50 retained source files, 1 MiB/file and 4 MiB aggregate source). It rejects unsafe/duplicate paths and duplicate root manifests; skips links, non-regular members and unsupported content; and passes only UTF-8 `package.json` plus JS/TS source to the already bounded package analyzer. It never writes extracted files or runs any package code.
+PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377` and adds `POST /analyze/package/archive` to the local graph service. It reads a compressed npm gzip tar stream in memory (10 MiB compressed, 32 MiB expanded tar stream, 24 MiB total declared regular-file content, 1,000 members, 50 retained files, 1 MiB/file and 4 MiB aggregate selected source). It rejects unsafe/duplicate paths and duplicate root manifests; skips links, non-regular members and unsupported content; and passes only UTF-8 `package.json` plus JS/TS source to PR #119's bounded package analyzer. It never writes extracted files or runs package code.
 
-The first CI run exposed an overly broad test assertion that confused the legitimate sink identifier `child_process.exec` with leaked source text; this was corrected. A follow-up review also normalizes malformed gzip/zlib CRC errors into input-validation errors and adds a corrupt-CRC regression test. The newest head `6e2b41a3db1eeb9d61e846c2171d6e4809b14a8a` has new CI queued/in progress; it is not merged or yet validated. This endpoint stays local-only, uses the existing graph API auth boundary, and produces unverified/unscored candidates only. It is not a malware sandbox or a hosted scanner.
+The final exact-head CI passed **544 tests, 11 skipped, 1 warning**; both Python and dashboard dependency audits passed. The CRC regression exposed that `tarfile` may stop at tar end-of-archive before the gzip footer is read. The final implementation drains the same bounded decompressor to EOF, forcing CRC/ISIZE verification, with a corrupt-CRC regression test. This is a bounded static evidence input—not a malware sandbox or verdict engine—and is not deployed on Render.
