@@ -78,6 +78,20 @@
 
 **Label construction:** six tools (MAIAN, Mythril, Semgrep, Slither, Solhint and VeriSmart) are combined using Power-based voting, followed by source-evidence post-hoc filtering. The article says individual tool outputs each have eight binary columns (1=flagged, 0=no finding), and the final labels are the aggregated/filtered eight-category output. It reports post-hoc corrections of false positives in some categories (0.7% for Access control and Arithmetic, 14.3% for DoS, 24.9% for Time manipulation). The paper explicitly says no large-scale manual audit or external ground-truth validation was conducted and provides no formal empirical precision/recall estimates. Treat these as systematic, high-confidence tool-derived annotations—not human-adjudicated ground truth. Do not use absent positives as a verified-safe label.
 
+
+
+**Zenodo record metadata verified — workflow run `49001244338` (record ID 18519253):** the public API returned DOI `10.5281/zenodo.18519253`, title `DIVE: A Multi-Label Smart Contract Vulnerability Dataset`, record publication date `2026-02-07`, no explicit `version` or `conceptdoi` field, and dataset-level licence identifier `cc-by-4.0`. The record exposes five files, total `1,157,339,921` bytes:
+
+| Record file | Publisher size (bytes) | Publisher MD5 |
+|---|---:|---|
+| `DIVE_Labels.zip` | 253,939 | `ace7aaebd19e040ca78f578fb5ecc6cf` |
+| `DIVE_Preprocessed_Data.zip` | 16,330,057 | `03af6da3e7427ca2f780f6e9b4d10c0e` |
+| `DIVE_Raw_Data.zip` | 546,748,517 | `23b9557e9de3fb6ce3e636a097c64bfd` |
+| `EDA_and_Profiling_Reports.zip` | 593,961,997 | `de4e30d8f219599a8030c558afa9dc2b` |
+| `Feature list.xlsx` | 45,411 | `7938743c46ef4301d3f6cb38cfd21b37` |
+
+The record-level CC BY 4.0 metadata is verified, not a blanket grant over third-party contract source files or the separate CC BY-NC 4.0 DIVE framework. Publisher checksums are MD5, not cryptographic SHA-256 provenance. The two candidate feature/label archives total **16,583,996 bytes** (~15.81 MiB); the raw source and profiling archives (over 1.1 GB combined) are deliberately not in the acquisition plan. No archive bytes have been downloaded yet, so no local SHA-256 exists at this stage.
+
 **Leakage and sampling hazards:** 3,455 of 22,330 contracts (15.47%) share a normalized opcode skeleton with at least one other contract; the largest duplicate family has 241 contracts. The article warns that opcode-only models can overfit these repeated templates. Access-control and reentrancy labels are more prevalent than bad-randomness and front-running labels; categories also co-occur. A random row split is unacceptable. Group exact and normalized source hashes, opcode-skeleton families, address/proxy/clone lineages, and duplicate source templates before any split. Use deployment-time holdout and report per-class and macro/micro metrics with confidence intervals and explicit unknown/missing-label handling.
 
 **Project fit:** DIVE is the strongest identified candidate for a focused Solidity/static-code benchmark because its representations include source, bytecode and opcode features, and the current Tree-sitter extractor advertises Solidity support. However, the newly merged `POST /analyze/package` route and draft npm-archive route are JS/TS-specific; no DIVE ingestion/label adapter currently exists. DIVE cannot evaluate Chain2Wire's end-to-end host/network provenance, runtime detection or Investigator/Challenger/Judge claims.
