@@ -13,7 +13,7 @@ CrossHound is the closest whole-system foundation because it investigates correl
 
 ProfMal grounds the static/dynamic package-behaviour graph subsystem, but it is not an adequate base for the whole SOC architecture.
 
-## Five primary IEEE papers
+## Six primary IEEE papers
 
 ### 1. CrossHound — multi-source provenance correlation
 
@@ -61,6 +61,18 @@ ProfMal grounds the static/dynamic package-behaviour graph subsystem, but it is 
 - **How Chain2Wire differs:** current M3 has payload-free flow features and a drift-context path; drift is not a maliciousness verdict, and no real encrypted-traffic benchmark has been run.
 - **PDF status:** the author copy states personal use is permitted and republication/redistribution requires IEEE permission. Do not mirror it.
 
+### 5. MalPacDetector — LLM-generated features for malicious npm package detection
+
+- **Venue / year:** IEEE Transactions on Information Forensics and Security, Vol. 20, pp. 6279–6291 (2025); IEEE publication date: 16 June 2025.
+- **DOI / record:** [10.1109/TIFS.2025.3580336](https://doi.org/10.1109/TIFS.2025.3580336) · [IEEE Xplore](https://ieeexplore.ieee.org/document/11037372/).
+- **Author manuscript:** [13-page public full-text author version](https://www.researchgate.net/publication/392743971_MalPacDetector_An_LLM-Based_Malicious_NPM_Package_Detector/fulltext/6851131f11be4823fbdeeeae/MalPacDetector-An-LLM-Based-Malicious-NPM-Package-Detector.pdf). The manuscript itself states CC BY 4.0; this is not the final IEEE publisher-formatted PDF.
+- **Method:** an LLM iteratively identifies malicious code fragments and summarises behaviours into features; AST elements and a learned classifier are then used to score target packages.
+- **Dataset / reported evidence:** MalnpmDB contains 3,258 malicious and 4,051 benign packages. The author version reports 98.0% precision, 1.3% false-positive rate, 7.5% false-negative rate, 95.2% F1 and 39 previously unknown packages confirmed by the npm security team. These are paper-reported results, not Chain2Wire measurements.
+- **Relevance:** a strong package-risk feature-generation comparator and useful counterpoint to hand-authored static sink rules.
+- **Limitations to examine:** LLM/model and prompt dependence; the distinction between generated feature descriptions and executable/validated behaviour; package-family and version leakage; dataset collection and benign-label construction; runtime-triggered behaviour beyond static code inspection.
+- **How Chain2Wire differs:** current static candidates are deterministic parser/rule context and do not make an LLM vulnerability verdict. Candidate evidence is hash-only in SOC storage; no model score or detection-performance result is claimed.
+- **PDF status:** the ResearchGate-hosted author version is explicitly marked CC BY 4.0 and includes the licence notice. The direct file could not be retrieved by this execution environment, so no binary has been mirrored; use the author-version link and preserve attribution if redistributing a copy.
+
 ### 5. Alert2Vec — heterogeneous alert-intelligence graphs
 
 - **Venue / year:** IEEE Transactions on Dependable and Secure Computing, Vol. 23, Issue 1, Jan.–Feb. 2026, pp. 655–669. Publication date listed by IEEE: 15 September 2025.
@@ -83,10 +95,11 @@ ProfMal grounds the static/dynamic package-behaviour graph subsystem, but it is 
 
 1. CrossHound — whole-system provenance correlation and path reconstruction.
 2. ProfMal — static/dynamic package behaviour graphs.
-3. DySec — runtime syscall/network evidence.
-4. HyperVision — encrypted-flow interaction graphs.
-5. Alert2Vec — SOC alert graph and prioritisation.
-6. Liu et al. — smart-contract detection and deterministic checks.
+3. MalPacDetector — LLM-generated package security features.
+4. DySec — runtime syscall/network evidence.
+5. HyperVision — encrypted-flow interaction graphs.
+6. Alert2Vec — SOC alert graph and prioritisation.
+7. Liu et al. — smart-contract detection and deterministic checks.
 
 The proposed contribution is not “a combination of five papers.” The testable question is whether **explicit identity/evidence-reference joins plus independently measured deterministic verification** improve the precision and auditability of cross-layer SOC decisions, and what data coverage/recall is sacrificed. The current implementation has engineering contracts for some of these mechanisms, but no public benchmark evidence yet supports a performance claim.
 
