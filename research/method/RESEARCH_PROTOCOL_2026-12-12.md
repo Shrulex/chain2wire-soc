@@ -1,0 +1,174 @@
+# Chain2Wire-SOC research protocol
+
+**Version:** 0.1.0  
+**Protocol date:** 12 December 2026  
+**Status:** pre-registration draft; public-data execution gate remains closed.  
+**Code branch:** main at cc4350664cece31719b9165b5a616f531978902b (baseline recorded for this research refresh).
+
+## 1. Research question
+
+Does combining (a) code and build provenance, (b) privacy-bounded runtime/network observations, (c) explicit cross-source identity links, and (d) independently measured deterministic verification improve the correctness and auditability of multi-stage SOC triage compared with isolated detectors and text-only alert reasoning?
+
+The hypothesis must be tested by component and by evidence class. A single dataset cannot be assumed to contain package/build provenance, endpoint telemetry, encrypted flows, smart-contract exploit traces and SOC decisions with aligned labels.
+
+## 2. Pre-registered hypotheses
+
+- **H1 — provenance linkage:** explicit stable identifiers and exact evidence references reduce incorrect cross-source edges compared with tuple/time-window or weak-fallback matching, but may lower link recall when upstream events omit identifiers.
+- **H2 — evidence-gated triage:** deterministic verdicts and the Investigator/Challenger/Judge policy reduce unsupported escalations and false dismissals compared with score-only and text-only triage, at a possible cost in unresolved cases or analyst-review rate.
+- **H3 — runtime corroboration:** combining static package/code signals with safely obtained runtime observations improves detection over either evidence source alone, only when the evaluation data are independently labelled and package execution is performed in an approved isolation environment.
+- **H4 — encrypted-flow contribution:** flow-interaction structure may add information beyond single-flow summary features for a separately defined traffic task; distribution drift alone must not be interpreted as maliciousness.
+- **H5 — contract verification:** learned/static candidates followed by deterministic Foundry invariant outcomes improve the reliability of contract-security disposition compared with either learned scores or tests alone. A fixture result is mechanism validation, not vulnerability-detector performance.
+
+No hypothesis is accepted from software tests alone.
+
+## 3. Evaluation units and boundaries
+
+Use five separate evaluation tracks unless a genuinely joined dataset with stable identifiers is admitted:
+
+1. **Provenance correlation:** a candidate edge or source-to-evidence association is the unit. Independent grouping is by incident/session/trace or provenance family, not individual pair if pairs share identifiers.
+2. **Package/code detection:** one package release/version or source lineage group is the unit. npm and PyPI tasks remain separate until label semantics are demonstrably compatible.
+3. **Encrypted traffic:** one capture/session/host group is the unit. APP/service classification is not maliciousness detection.
+4. **Smart contracts:** one contract/source/opcode lineage group or verified exploit scenario is the unit. Do not mix different vulnerability classes into an undocumented generic safe/unsafe label.
+5. **SOC triage:** one independently labelled incident/evidence bundle is the unit. Synthetic policy fixtures are only for deterministic regression tests.
+
+The M4 verifier currently supports fixed repository-owned fixtures. Do not feed arbitrary third-party packages or genuine malware to the current shared-kernel container.
+
+## 4. Dataset admission contract
+
+Before importing data, create a manifest record containing:
+
+- dataset name, publisher, stable landing page and immutable release/version/commit;
+- exact files selected, byte size and SHA-256 for each file and archive;
+- licence for dataset and separately for source code, images, labels and third-party content;
+- access and redistribution conditions, attribution and permitted use;
+- collection window, source ecosystem/protocol, sampling frame and unit of observation;
+- label definitions, who/what produced them, adjudication evidence, known false positives/negatives and unknown-label semantics;
+- class balance at row and independent-group levels;
+- exclusions, malformed records, withdrawn labels and parser failures;
+- deduplication/family grouping and split-manifest SHA-256;
+- privacy review and confirmation that packet payloads, credentials, secrets and personal data are not retained;
+- acquisition environment and confirmation that no payment or paid resource was used.
+
+Fail closed when a required licence, source checksum, label definition or split group is unknown. Positive-only sources can be admitted for analyst context, but not balanced training/evaluation.
+
+## 5. Candidate data decisions as of this protocol date
+
+### 5.1 OpenSSF Malicious Packages
+
+The current main branch admits a pinned OpenSSF OSV metadata snapshot for local SBOM analyst context. It retains active MAL report identifiers, exact package identities and explicit affected versions, excludes withdrawn reports, hashes source reports and does not acquire or execute package archives.
+
+**Permitted role:** positive threat-intelligence context for exact-version SBOM candidate review.
+
+**Not permitted role:** benign/malicious classifier training, performance evaluation, precision/recall/F1 or false-positive estimation. The admitted feed is positive-only, upstream-adjudicated, not independently relabelled, and absence is inconclusive. SBOM metadata also does not prove the registry from which a same-name package was fetched.
+
+### 5.2 DIVE smart-contract dataset
+
+Candidate paper: Alsunaidi et al., *DIVE: A Multi-Label Smart Contract Vulnerability Dataset*, Scientific Data 13, Article 664 (12 March 2026), DOI [10.1038/s41597-026-07025-5](https://doi.org/10.1038/s41597-026-07025-5). Dataset DOI: [10.5281/zenodo.18519253](https://doi.org/10.5281/zenodo.18519253).
+
+The article describes 22,330 Ethereum contracts from 2016–2024, eight DASP-aligned vulnerability labels, and pre-/post-deployment feature layers. Labels use a multi-tool power-based voting process followed by post-hoc filtering; the paper reports corrections to some category false positives. It also warns that opcode-structure duplicates can inflate results.
+
+**Status:** candidate only. The exact Zenodo record version, file inventory, byte sizes and checksums have not yet been captured in the main dataset manifest; no archive has been acquired. Do not invoke the manifest-gated trainer until the exact files, source licensing, label semantics and group split have been verified. Build duplicate groups over exact source and normalized opcode skeletons (plus known project/source lineage) before splitting. Tool-generated aggregate labels remain weak labels pending human audit. For Reentrancy one-vs-rest, label 0 must mean “not labelled Reentrancy by this dataset”, not “secure”.
+
+The dataset article states CC BY 4.0 for the dataset; the separately released framework is CC BY-NC 4.0. Do not copy the framework into this repository under the dataset licence.
+
+### 5.3 SmartBugs Curated
+
+Use only for weakly supervised vulnerable-line localization exploration unless per-file source licenses and annotations are independently reviewed. Unannotated lines are not verified benign. No performance claim is authorised from this source as currently admitted.
+
+### 5.4 CESNET-QUIC22 and encrypted traffic
+
+The CESNET-QUIC22 candidate remains rights-gated and no real cached corpus has been evaluated. If access and data-use terms become clear, begin with a small documented sample and treat APP labels as application/service labels. They are not malicious traffic ground truth. Keep attack detection separate and require an independently labelled malicious-flow source.
+
+### 5.5 Package feed and arbitrary execution
+
+Datadog and OpenSSF package manifests are useful positive-only threat context. They do not authorise downloading, installing or executing the underlying packages. A future package behaviour benchmark requires a reviewed source corpus, safe isolation, package/version/lineage grouping and independent negative labels.
+
+## 6. Baselines and ablations
+
+Keep the operational pipeline unchanged; evaluation baselines do not weaken production disposition policy.
+
+| ID | Comparator | Question |
+|---|---|---|
+| B0 | simple rule / majority baseline | How much does the task achieve without learned components? |
+| B1 | code/package-only | What does source evidence contribute alone? |
+| B2 | flow-only | What does network evidence contribute alone? |
+| B3 | score fusion without deterministic verifier | What does the verification gate add? |
+| B4 | one text-only investigator | Does structured evidence change unsupported claims? |
+| B5 | text-only Investigator/Challenger/Judge | Does deterministic evidence verification add value beyond dialectical text? |
+| B6 | full evidence-gated pipeline | Does the proposed system improve adjudication on joined evidence bundles? |
+| B7 | drift-only | Does the monitor detect distribution change without asserting maliciousness? |
+| B8 | frozen versus gated adaptation | Is adaptation useful without contaminating labels or learning from untrusted traffic? |
+
+For provenance, compare exact stable-ID/evidence-reference matches with endpoint-tuple plus time-window linkage, scenario grouping and conservative abstention. Make matching semantics explicit and record all unmatched/orphan evidence.
+
+## 7. Metrics and statistical reporting
+
+### Provenance and correlation
+- Edge precision, recall and F1; false-link rate; orphan/coverage rate; false causal-link count.
+- Report separately by identifier availability, clock skew, NAT, endpoint reuse, delayed/missing telemetry and evidence-reference conflicts.
+- Confidence intervals must be bootstrapped by incident/trace/provenance family, not by correlated edge pairs.
+
+### Package, graph and traffic classifiers
+- Primary metric: PR-AUC when classes are imbalanced.
+- Secondary: recall at a pre-registered false-positive rate, precision, F1, ROC-AUC, per-class confusion counts, calibration and inference/feature-extraction latency.
+- Report coverage and abstention for samples that cannot safely execute or cannot be parsed.
+- Split by source/package family/contract lineage/capture session and chronological cutoff where appropriate.
+
+### SOC decisions
+- False escalation, false dismissal, correct decision, abstention/unresolved rate, human-review rate, evidence completeness, unsupported-claim rate and decision latency.
+- Treat ambiguous or incomplete evidence as a separate review/abstain outcome; do not force it into benign or malicious labels.
+
+### Required statistical disclosures
+- sample and independent-group counts per class/split;
+- test-set prevalence, exclusions and missingness;
+- thresholds selected only on validation;
+- group-level uncertainty intervals;
+- seeds and repeat runs where feasible;
+- all failed runs, null results and protocol deviations.
+
+Do not report statistical significance from small fixture samples. Accuracy alone is insufficient on imbalanced data.
+
+## 8. Synthetic mechanism tests versus empirical results
+
+Synthetic tests are permitted for parser, schema, retry/idempotency, security-boundary, deterministic-verdict and policy regression. They must carry the label **synthetic mechanism evidence** in reports and manuscript tables.
+
+The main branch records prior M6 synthetic ablations and a 2,400-pair/24-condition synthetic provenance stress test on the separate research branch. These can justify that a mechanism executes under controlled cases; they cannot justify generalisation, field false-positive rates, maliciousness detection accuracy or superiority over published baselines.
+
+Engineering integration evidence (CI, real upstream feed compatibility, real telemetry parser smoke, live broker/relay and Render route checks) must be reported as interoperability/operational evidence, not ML metrics.
+
+## 9. Reproducibility package
+
+Each experiment should emit:
+- immutable source commit and code version;
+- dataset manifest and per-file checksums;
+- split manifest, grouping algorithm/version and SHA-256;
+- config, random seed, environment/dependency lock;
+- predictions and decision trace for every held-out unit;
+- raw confusion counts and metrics script version;
+- stdout/stderr logs, exit status and run URL/artifact ID;
+- resource/time consumption and any free-tier quota caveat.
+
+No experiment is complete merely because a workflow says “success”; inspect the output artifact and confirm it contains predictions, split identity, metrics and provenance.
+
+## 10. Compute and safety envelope
+
+- No paid cloud compute, GPU endpoint, hosted database, paid LLM API, subscription, or payment method.
+- Use existing GitHub Actions CPU runs for bounded tests and no large dataset downloads.
+- A free notebook is optional only when its quota/storage are confirmed; no continuous workflow may depend on it.
+- Do not stage large archives or model weights on the laptop.
+- Do not run genuine malware or arbitrary third-party packages in the current M4 container.
+- Do not add a Docker socket mount to untrusted worker containers or claim shared-kernel containers are VM-grade isolation.
+- Render remains a read-only empty-state research demo on ephemeral SQLite storage; do not upload real or irreplaceable telemetry there.
+
+## 11. Exit criteria for a defensible empirical paper
+
+A paper may claim empirical detection/triage performance only after at least one primary task has:
+1. a licensed immutable dataset snapshot with checksums;
+2. reviewed task labels and explicit unknown/negative semantics;
+3. group-disjoint or chronological holdout with leakage analysis;
+4. reproducible model/baseline training and held-out predictions;
+5. independent evaluation artifacts and uncertainty reporting;
+6. comparison with appropriate baselines and ablations;
+7. a transparent limitations/threats-to-validity section.
+
+For the full cross-layer hypothesis, a further joined multi-source dataset with stable identity references and incident-level ground truth is required. A subsystem benchmark alone cannot validate the entire Chain2Wire system hypothesis.
