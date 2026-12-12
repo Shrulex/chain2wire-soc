@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data execution gate remains closed.  
-**Code branch:** main at 71cab95a820e9b47e4d245bc4eb204ba52bdf78b (includes PR #99 request logging, PR #101 in-process Uvicorn logger suppression, and PR #103 complete verifier-binding coverage).
+**Code branch:** main at 3043135f8e8d4dff65b5e88388580ee44ed892ad (includes PR #99 request logging, PR #101 in-process Uvicorn logger suppression, and PR #103 complete verifier-binding coverage).
 
 ## 1. Research question
 
