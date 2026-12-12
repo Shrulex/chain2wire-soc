@@ -285,7 +285,7 @@ class SigmaTechniqueReference(StrictModel):
     """Bounded MITRE ATT&CK reference copied from a validated Sigma rule tag."""
 
     tag: str = Field(min_length=1, max_length=128)
-    technique_id: str = Field(pattern=r"^T[0-9]{4}(\\.[0-9]{3})?$")
+    technique_id: str = Field(pattern=r"^T[0-9]{4}(\.[0-9]{3})?$")
     url: str = Field(min_length=1, max_length=256)
     source: Literal["sigma_rule_tag"] = "sigma_rule_tag"
 
