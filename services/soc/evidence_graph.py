@@ -70,6 +70,13 @@ def build_evidence_graph(
     edges: list[dict[str, Any]] = []
     reference_members: dict[str, set[str]] = {}
 
+    sigma_source_ids = {
+        value for item in selected
+        if get_record_type(item) == "sigma_rule_match"
+        for value in [_safe_reference(getattr(item, "source_event_id", None))]
+        if value is not None
+    }
+
     for record in selected:
         record_id = get_record_id(record)
         record_type = get_record_type(record)
@@ -102,11 +109,6 @@ def build_evidence_graph(
         # Sigma-derived records identify their parent telemetry by exact event
         # ID. Represent both sides with the same reference key so the global
         # bipartite graph can display the precise source-event relationship.
-        sigma_source_ids = {
-            _safe_reference(getattr(item, "source_event_id", None))
-            for item in selected
-            if get_record_type(item) == "sigma_rule_match"
-        }
         if record_type == "sigma_rule_match":
             source_event_id = _safe_reference(getattr(record, "source_event_id", None))
             if source_event_id:
