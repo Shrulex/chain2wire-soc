@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-12  
 Repository: Shrulex/chain2wire-soc  
-Main commit at snapshot: 3043135f8e8d4dff65b5e88388580ee44ed892ad
+Main commit at reconciliation: 72190e4bfa69bb5ce41d988b7c411e9407cb1377
 
 This ledger separates implemented behavior, verified runtime behavior, synthetic experiment outputs, and unresolved research hypotheses. A passing CI job is evidence only for the paths and inputs that job exercised. It is not automatically evidence of operational detection performance.
 
@@ -175,11 +175,63 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 - Report SHA-256: 07b940e7d562dab386a5cfdbd3c37b697734b1f09c913d8bd42ff0a75d7a80cb. Artifact 16604342207, 839 bytes, retained to 2027-01-11; ZIP SHA-256 223167c038d107160eeb8fd4f620c231d4a4197f7b0033fd190b8ebfc2498930.
 
 
+## PR #114 — static candidate evidence bridge (12 December 2026)
+
+- **Merged main:** `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac`.
+- **Pre-merge exact-head CI:** 525 passed, 11 skipped, 1 warning; Python and dashboard dependency audits passed; live Redpanda relay passed; public telemetry, CISA KEV and malicious-package compatibility checks passed; OpenSSF admission passed.
+- **OpenSSF run:** 243,043 upstream reports examined; 36,452 admitted; 77,857 exact package-version positive observations; 36,451 packages; 362 withdrawn reports excluded. Curated records SHA-256: `192ce6509f18611a34c5c8b9b7453ed91cc22f181be559a64e9847bbd2088916`. This is positive-only SOC/SBOM context, not ground truth for model evaluation.
+- **Bridge test:** `tests/test_graph_soc_http_integration.py` runs the actual graph publisher over loopback TCP into a Uvicorn SOC API and verifies persisted SQLite records, exact retry deduplication, distinct build identity, private readback and absence of raw source snippets.
+- **Security contract:** separate `SOC_CANDIDATE_WRITE_TOKEN` and `GRAPH_API_TOKEN`; graph analysis loopback-only by default; bounded batches and request bodies; source/evidence hashes only; private candidate reads; candidate records are `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, with no `alert_id`.
+- **Post-merge status:** on main commit `3bf432f`, CPU/application CI, dependency audits, live relay, public telemetry, CISA KEV, malicious-package feed and Sigstore provenance preparation passed; post-merge OpenSSF admission was still running when this ledger entry was written. Render deploy records were still on the previous `e5a0c72` commit at this check; do not imply the new route is hosted.
+- **Limitations:** graph service remains local only, source snippets are not persisted, the Render demo remains read-only and ephemeral, no public graph service or candidate ingestion is enabled, and no detection/model-performance claim follows from this work.
+
+
 ## PR #116 — private static candidate inventory (12 December 2026)
 
 - **Merged main:** `c9c5020e9806806ca6068c29b1f41a865d34b03b`.
-- **Exact-head validation:** 525 CPU/application tests passed, 11 skipped; dashboard production build and full-stack smoke passed for both authorized local access and disabled/no-operator-token mode; Python/dashboard dependency audits and CISA compatibility passed. Post-merge main CPU/application, dependency audits, live Redpanda, CISA and Sigstore-preparation workflows passed.
-- **Access design:** `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN` are independent server-side config values. Operator token is held in React page memory only. SOC read token stays on the server and is never sent to the browser. API fails closed when either is absent; unauthorized requests return 401; `limit` is bounded 1–200; response is private/no-store.
-- **Data safeguards:** client validates candidate type and explicit context-only status, `verified=false`, `model_scored=false`, no top-level `alert_id`, no raw source/snippet/evidence fields. This is read-only operator visibility, not detector logic or a verdict.
-- **Render:** existing API and dashboard deploy records report `live` on `c9c5020`; one-instance Free services. Neither candidate access credential is configured on Render, so public candidate API remains disabled. Direct external HTTP response testing was not available; use deploy records only.
-- **No billing/service changes:** no extra Render service, resource, plan, payment method or billing setting added.
+- **Exact-head validation:** 525 CPU/application tests passed, 11 skipped; dashboard production build and full-stack smoke passed for both authorized local access and disabled/no-operator-token mode; Python/dashboard dependency audits and CISA compatibility passed. The post-merge main workflow groups completed successfully.
+- **Access model:** independent `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN`; UI token held in React page memory only, SOC read token server-side. Missing either setting returns 503; unauthorized requests return 401; limit is 1–200; response is private/no-store.
+- **Data safeguards:** browser validates candidate record type, explicit context-only status, `verified=false`, `model_scored=false`, absence of alert IDs and raw source/snippet/evidence fields. This is read-only operator visibility, not a detector result.
+- **Render:** both existing Free service deploy records report live on `c9c5020`; neither candidate access credential was added to Render, so the public candidate API remains disabled. Direct external HTTP response testing was not available; deployment-record verification only.
+- **No billing/service changes:** no additional Render service, resource, plan, payment method or billing setting was introduced.
+
+
+## Deployment and private candidate-view reconciliation — 12 December 2026
+
+The current production main snapshot is `1f19f90ea674662042e65a60a1fd41975b6e60a5`. The GitHub push-triggered application CI, dependency audit, live relay runtime smoke, public telemetry compatibility and CISA KEV compatibility workflows on the preceding main commit `9a5d14a729dcbf1295074587288e65164c8272e4` all completed successfully; the newer commit changes documentation only.
+
+Render reports the existing API service (`srv-dcd9udbl550s73cnj040`) and dashboard (`srv-dcd9ut3l550s73cnl4mg`) deployed from `9a5d14a` as live on their existing one-instance Free plans in Singapore. The environment-variable name inventory lists `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Values were not inspected. This is configuration evidence, not authenticated public-browser verification.
+
+The private `/code-candidates` page is an operator read surface. The API remains `SOC_READ_ONLY=true`; no `SOC_CANDIDATE_WRITE_TOKEN` is configured, the graph-analysis publisher is not deployed on Render, and hosted candidate writes remain disabled. The hosted inventory can be empty. The dashboard has no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`; telemetry file ingestion remains local-only. These deployment facts do not establish detector accuracy, live telemetry monitoring, or data persistence.
+
+No additional Render service, database, queue, paid resource, payment method or billing change was made. Public HTTP connectivity and authenticated candidate-page use were not verified from the current execution environment.
+
+
+## Package-level parser extension — 12 December 2026
+
+Draft PR #118 (`db9b712c970c7a2e610d396cc1a69fe5a509e5c7`) adds a bounded `POST /analyze/package` path to the local Tree-sitter graph API. It requires one root package manifest whose declared name/version match request metadata; accepts up to 50 JS/TS/manifest files, 1 MiB per file and 4 MiB aggregate source; and caps candidate publication at 100 records. The implementation parses source/manifest text only and never invokes npm, installs dependencies or executes scripts. Lifecycle-hook declarations become explicit context candidates, not maliciousness verdicts. Candidate persistence remains opt-in and source-free/hash-only, and records remain unverified/unscored with no alert creation.
+
+PR #118 is draft and exact-head CI was observed queued/in progress at this evidence snapshot; no pass/fail outcome is claimed until completed. The local route is not deployed on Render. Hosted SOC writes remain disabled.
+
+The ASE 2026 NPM benchmark and a public replication were screened as a promising package-data basis. Paper-reported final labels (6,420 malicious versions across 4,286 packages) differ from the replication archive README counts (6,546 tarballs; 7,132 benign names). Licence, archive lineage and count discrepancies remain unresolved; no data was downloaded, no labels were admitted and no Chain2Wire performance is reported.
+
+
+## Package-level npm static candidate API — PR #119
+
+PR #119 merged as `a808cd4ae1d5760bb65c89c426d6e555af383361`. It adds `POST /analyze/package` to the local graph-analysis API. The route requires one root `package.json` whose name/version match caller metadata, accepts up to 50 JS/TS/manifest files (1 MiB each, 4 MiB aggregate), rejects traversal/unsupported paths, and caps candidate publication to 100 records. It parses files as text only, extracts lifecycle-hook declarations plus the existing static sink rules, and does not install dependencies or execute code. Output/persisted records remain source-free `code_static_candidate` context with `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`; it cannot create detector alerts and does not invoke a trained model.
+
+The exact PR head passed **533 tests, 11 skipped, 1 warning** and both Python/dashboard dependency audits. Skipped checks are optional PyTorch/LangGraph and Foundry/Docker-dependent tests. The post-merge main workflows on `a808cd4` also passed: application CI, dependency security audit, live Redpanda relay runtime smoke and Sigstore source provenance. PR #120 later merged documentation-only changes as `aec2358`; its PR-head CI, dependency audit and CISA KEV feed compatibility passed. These results establish the tested engineering paths only, not package-detection accuracy.
+
+The local graph-analysis service is not hosted on Render. Render's SOC API remains read-only without a candidate-writer credential; hosted package candidate ingestion is not enabled. The private dashboard page remains an operator read surface, and its inventory may be empty. No hosted npm scanner claim is supported.
+
+
+
+## DIVE data review — 12 December 2026
+
+The DIVE multi-label smart-contract dataset was screened from its 2026 Scientific Data descriptor and DOI. The paper reports 22,330 verified Ethereum contracts from 2016–2024, eight DASP-aligned multi-label categories, 221 pre-deployment and 176 post-deployment features, six analysis tools with Power-based voting and post-hoc validation, and a CC BY 4.0 dataset license (separate framework code CC BY-NC 4.0). The paper explicitly notes the labels are not manually audited at scale and reports no formal precision/recall estimate. It reports 3,455/22,330 (15.47%) contracts sharing normalized opcode skeletons, with a largest repeated family of 241. These facts make group-disjoint splits mandatory. The Zenodo record's file inventory, sizes, actual hashes and source-level rights were not independently verified; no data were acquired, no labels admitted, and no training/metrics exist. Candidate screen and protocol document the gates.
+
+## Bounded npm tarball reader — merged PR #121
+
+PR #121 merged as `72190e4bfa69bb5ce41d988b7c411e9407cb1377`. It adds `POST /analyze/package/archive` to the local graph service. The in-memory streaming gzip/tar reader applies 10 MiB compressed, 32 MiB expanded tar, 24 MiB declared regular-file, 1,000 member, 50 retained source-file, 1 MiB/file and 4 MiB aggregate source caps. It requires one shallowest package manifest, validates package identity, rejects unsafe/duplicate paths, skips links and non-regular members, keeps only UTF-8 manifest/JS/TS source, and writes nothing to disk or executes scripts.
+
+Final exact-head CI: **544 passed, 11 skipped, 1 warning**. Python and dashboard dependency audits passed. The corrupt-CRC regression prompted an implementation change: after tar end-of-archive, the bounded gzip stream is drained to EOF so the footer checksum/ISIZE are verified. This remains a local-only static evidence reader, not a malware sandbox or verdict engine; it is not deployed to Render.

@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data execution gate remains closed.  
-**Code branch:** main at cc4350664cece31719b9165b5a616f531978902b (baseline recorded for this research refresh).
+**Code branch:** main at `72190e4bfa69bb5ce41d988b7c411e9407cb1377` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
 
 ## 1. Research question
 
@@ -55,7 +55,7 @@ Fail closed when a required licence, source checksum, label definition or split 
 
 ### 5.1 OpenSSF Malicious Packages
 
-The current main branch admits a pinned OpenSSF OSV metadata snapshot for local SBOM analyst context. It retains active MAL report identifiers, exact package identities and explicit affected versions, excludes withdrawn reports, hashes source reports and does not acquire or execute package archives.
+The current main branch admits a pinned OpenSSF OSV metadata snapshot for local SBOM analyst context. PR #98 additionally makes validated Sigma matches first-class derived SOC evidence events using an exact source-event link; those matches remain context-only and do not create an incident or automatic response. It retains active MAL report identifiers, exact package identities and explicit affected versions, excludes withdrawn reports, hashes source reports and does not acquire or execute package archives.
 
 **Permitted role:** positive threat-intelligence context for exact-version SBOM candidate review.
 
@@ -172,3 +172,76 @@ A paper may claim empirical detection/triage performance only after at least one
 7. a transparent limitations/threats-to-validity section.
 
 For the full cross-layer hypothesis, a further joined multi-source dataset with stable identity references and incident-level ground truth is required. A subsystem benchmark alone cannot validate the entire Chain2Wire system hypothesis.
+
+## 11. 12 December 2026 candidate corpus screen
+
+The full read-only screen and references are in `research/datasets/CANDIDATE_DATASET_SCREEN_2026-12-12.md`.
+
+- **OpTC:** highest-value potential cross-layer red-team corpus because endpoint and Bro network data are linked by eCAR/Bro IDs and a red-team ground-truth artefact is published. The release is approximately 1 TB compressed, external-hosted and imperfect; a bounded, immutable, checksummed sample and event-level label mapping are prerequisites. No archive was acquired.
+- **LANL Unified Host-and-Network:** 90 days of Windows host events and NetFlow with matched de-identified device identities. It is unlabelled and contains no known attacks in the independent catalogue. Use only for parser and association-coverage analysis; do not call it a malicious/benign benchmark.
+- **MalwareBench:** a promising malicious/neutral package source, but full access is request-gated and the README defines neutral as no discovered malware. Require source-level rights and independent negative-label review.
+- **Mendeley NPM V2:** the landing record identifies CC BY 4.0 and a 20.5 MB ZIP containing labelled JavaScript source folders, but no associated publication is recorded and label provenance, package/version identity, class counts and per-source licences remain unknown. A dataset-record licence is not a blanket grant over third-party package source files.
+
+No new public corpus is admitted by this screen. Before any import, pin exact release and selected files, record archive/file SHA-256 and size, inspect per-source licences, preserve label semantics, deduplicate and split by package/family/host/session/incident group, and store a deterministic split manifest. Missing advisory reports are not benign labels.
+
+## 12. Deterministic verifier-binding completeness gate (PR #103)
+
+The SOC adjudicator now requires every code/flow detector alert in an incident to have an explicit identity binding to a deterministic sandbox result before it can emit an automatic disposition. The current implementation records the set of verifier-bound alert IDs and the set of unbound detector alert IDs. If any code/flow alert is unbound, if any verifier outcome is TIMEOUT/HARNESS_ERROR/INCONCLUSIVE, if linked outcomes conflict, or if a verdict is orphaned, the result remains `NEEDS_HUMAN`.
+
+This is a **reference-completeness rule**, not proof that the alert was independently reproduced or that a verdict is correct. A single verifier object may have an explicit code-event and flow-alert reference; this establishes two identity links to the same deterministic result, not two independent experiments. Report the verifier's scope and fixture/harness context. Never describe an explicit binding as cryptographic provenance or as a complete behavioral validation of every detector.
+
+`ESCALATE_BLOCK` is an adjudicated SOC disposition label. The current policy path does not itself execute an isolation, firewall, package quarantine or blocking action. Any future response automation requires a separate authorization, dry-run, approval and rollback design.
+
+## 13. Verifier submission privilege and CI baseline
+
+PR #106 separates the credential that can write a `SandboxVerdict` from the general SOC ingestion credential. For remote verifier-result ingestion, a client must hold both `SOC_API_TOKEN` and the dedicated `SOC_VERIFIER_TOKEN` (sent as `X-Chain2Wire-Verifier-Token`). If the dedicated token is unset, remote verdict writes fail closed; loopback/local test clients preserve the development workflow. The ordinary Redpanda relay does not possess or forward the verifier token.
+
+This reduces privilege but does not cryptographically attest the producer, runtime, binary, isolation boundary or verdict. A compromised dedicated token can still be used to forge a record. Do not treat the credential as a sandbox attestation.
+
+PR #107 completes the Setup Node v7 upgrade in both the main CPU/application workflow and dependency-security audit workflow. Current code main is `701ec4faf6b55dd50aa0cd3cd125cba0466320a5`.
+
+
+## 11. PR #114 code-baseline update (12 December 2026)
+
+The current application baseline includes source-free static candidate evidence persistence. Candidates are intentionally excluded from detector alert identity, correlated alert prerequisites and automatic Judge disposition. The graph API defaults to loopback-only source analysis, with a separate bearer token and HTTPS required for remote access. The code path is opt-in and not deployed as a public Render or graph-analysis service.
+
+This change only enables reproducible engineering tests for bounded transport, provenance identity, persistence and privacy. It does not establish scanner precision, vulnerability exploitability, graph anomaly detection, causal path reconstruction, model performance or a safe arbitrary-code execution sandbox. Any future model experiment must treat these candidates as weak contextual features until independent package/code labels are admitted and the extractor version is fixed.
+
+
+## PR #116 — private candidate inventory boundary
+
+The operator dashboard can inspect candidate context through a read-only, token-gated server proxy. The UI operator token and SOC read token are independent; the latter never reaches the browser. No token is stored in the URL, cookies or browser storage. The API responds 503 when either secret is absent and never offers a write action. Public Render remains unconfigured, so no candidate record is available through the hosted demo.
+
+This is not a detector or analyst verdict. It must not be used to label candidates malicious, calculate detection metrics, or claim reduced false positives without a separately adjudicated dataset and leakage-safe evaluation.
+
+
+## 14. Hosted/demo boundary reconciliation — 12 December 2026
+
+The private candidate dashboard read page is deployed, and Render's environment-variable inventory lists the dashboard UI credential name and the API/dashboard SOC read credential name. Secret values were not read and authenticated external use was not independently verified. The hosted SOC API remains read-only, candidate-write credentials are not configured, and the graph-analysis publisher is local-only. Hosted candidate reads may return an empty inventory. The dashboard's generic telemetry ingestion proxy is disabled because its ingestion URL/token are absent. Therefore, live end-to-end code scanning and telemetry ingestion are not claimed for Render; these remain local integration paths pending separate approved operational setup.
+
+
+## 15. Package-level static analysis implementation status — 12 December 2026
+
+PR #119 is merged into main. The local graph API accepts an already-extracted root `package.json` plus bounded JavaScript/TypeScript files through `POST /analyze/package`. It validates package identity, paths and size limits, parses lifecycle hook declarations and conservative source sink indicators, and may persist source-free hashes/provenance metadata only when explicitly requested with the dedicated local candidate-writer credential.
+
+This implementation is a static candidate generator, not malware classification. A declared install/postinstall hook is not malicious by itself; process execution, network access and dynamic-code sinks can be legitimate package behaviour. Every candidate remains unverified, unscored and alert-free. It does not run npm, install dependencies, invoke a runtime or train/load a GNN. The route is not deployed on Render. Archive extraction is a separate required boundary: do not pass untrusted tar members through ordinary filesystem extraction or run package scripts. No package benchmark is admitted and no Chain2Wire package-detection metric exists.
+
+
+## 16. DIVE smart-contract benchmark admission and evaluation plan — 12 December 2026
+
+DIVE is a high-priority candidate for the smart-contract static-code sub-track. The paper describes 22,330 verified Ethereum contracts deployed 2016–2024, eight multi-label categories, and 221 pre-deployment plus 176 post-deployment features. Labels are aggregated from six analyzers with Power-based voting and post-hoc source-evidence filtering. They are not manual expert adjudications; the article notes no external manual audit or formal precision/recall estimates.
+
+The article states the dataset is CC BY 4.0; the separate DIVE framework is CC BY-NC 4.0. Obtain the Zenodo record's exact files, sizes, checksums, license metadata and source lineage before admission. No DIVE data have been acquired, and the dataset is not currently approved for training/evaluation.
+
+Mandatory split constraints: grouping on identical source SHA-256, normalized opcode skeleton, contract address, proxy/clone lineage and source similarity; separate deployment-year/compiler-version chronological holdout; report group counts and label prevalence per split. The published duplication figure (3,455/22,330 = 15.47%; largest duplicate opcode family 241) makes random row-level splitting invalid. Preserve all individual tool labels and the aggregate final DIVE label; do not replace missing or negative tool outputs with proven-safe labels. Report per-class precision/recall/F1, macro/micro/weighted scores, calibration, and bootstrap confidence intervals after label audit. Include threshold sensitivity, class imbalance and multi-label co-occurrence analyses.
+
+Scope restriction: DIVE can test source/static smart-contract code models, not host/network telemetry correlation or cross-layer SOC triage. A Solidity-specific DIVE data adapter, static baseline set and independent label-review plan are still required; no trained Chain2Wire model or DIVE metric exists.
+
+Source: [Scientific Data article](https://doi.org/10.1038/s41597-026-07025-5); [Zenodo dataset DOI](https://doi.org/10.5281/zenodo.18519253).
+
+
+## 17. Bounded npm archive reader implementation status — 12 December 2026
+
+PR #121 is merged. The local `POST /analyze/package/archive` endpoint reads a small raw npm gzip tar stream in memory and passes only UTF-8 root manifest/JS/TS source to the PR #119 analyzer. The decompressor and archive parser are bounded at 10 MiB compressed, 32 MiB expanded stream, 24 MiB declared regular-file content, 1,000 members, 50 retained source files, 1 MiB each and 4 MiB aggregate. Paths and duplicates are validated; links and non-regular entries are skipped; the gzip footer is consumed to force checksum validation. No archive members are written to disk or executed.
+
+The endpoint is not a VM/container sandbox, cannot safely process unbounded samples, and is not appropriate for the full 4.8 GB ASE archive. It is not deployed on Render. It emits source-free, unverified/unscored candidate context only; this is not proof of vulnerability or malware detection. Exact-head validation passed 544 tests, 11 skipped, 1 warning; Python/dashboard dependency audits passed.
