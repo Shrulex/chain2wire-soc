@@ -195,3 +195,59 @@ Until each applicable item is complete, keep the source as an unevaluated candid
 **Decision:** retain as parser-coverage and weak vulnerable-line-localization input only. This run is not model training, held-out detection evaluation, safe-negative evidence, or proof that labels are complete. The split groups only exact source SHA; it does not prevent clone/template/proxy/repository-family leakage. All 143 source files lacked SPDX declarations and their original licences remain unreviewed; the upstream repository licence does not grant rights to these contract files. No source archive or graph JSONL was retained; the artifact contains aggregate counts only. No SmartBugs-trained model or detection metric is claimed.
 
 **References:** [SmartBugs curated dataset documentation](https://github.com/smartbugs/smartbugs/blob/master/doc/datasets.md) · [SB Curated README and source-licence notice](https://github.com/smartbugs/smartbugs-curated/blob/main/README.md) · [annotated vulnerabilities manifest](https://github.com/smartbugs/smartbugs-curated/blob/main/vulnerabilities.json).
+
+## DIVE opcode-family and chronological split audit — 12 December 2026
+
+**Pinned inputs:** Zenodo record `18519253`, DOI `10.5281/zenodo.18519253`, dataset-level CC BY 4.0. Only `DIVE_Preprocessed_Data.zip` (SHA-256 `2b8891c25d79f2a6b92a8cc458637302e2936f7534bc130524672dca91720df8`) and `DIVE_Labels.zip` (SHA-256 `fba327761d8aec2b75c19acf97211f85a83e48fa900304ca942a8a7ed863baaf`) were downloaded to ephemeral runner memory. Publisher MD5 values and ZIP CRC checks passed. Raw source and the 594 MB EDA/profiling archive were not downloaded. No rows, IDs, vectors, source or model artefacts were retained.
+
+**Audit execution:** main workflow run `49003497954` on commit `b6e13a189e86c69130174b57ca13508102df080a`. It revalidated the exact 22,330-ID join across the consensus labels and both lifecycle tables; all selected opcode metric cells were nonblank/finite under the audit checks; all 22,330 `timeStamp` values parsed to deployment years 2016–2024 with zero timestamp parse errors.
+
+**Opcode-metric family proxy:**
+
+| View | Opcode-derived metrics | Distinct exact feature vectors | Repeated-vector groups | Contracts in repeated groups | Largest vector group |
+|---|---:|---:|---:|---:|---:|
+| Pre-deployment | 168 | 22,328 | 2 | 4 | 2 |
+| Post-deployment | 158 | 19,516 | 725 | 3,539 | 241 |
+| Union across both views | — | 19,516 families | 725 multi-contract families | 3,539 | 241 |
+
+A total of 208 union families span more than one deployment year. The grouping key is SHA-256 of a canonicalized full opcode-derived feature vector; connected components are merged across the pre- and post-deployment views. Identical vectors are kept in one family, and every family is assigned to the split containing its **latest** deployment year. This is deliberately conservative: different opcode sequences can share the same count/distribution vector and be over-merged. Conversely, the metric proxy does not discover source-code clones, proxies, repository lineage or visually similar source. The paper's independent normalized-opcode-skeleton result is 3,455/22,330 contracts (15.47%), largest family 241; our 3,539 repeated-vector contracts are similar in scale but are not a reproduction of that exact sequence-level analysis.
+
+**Deployment year distribution from the pre-deployment `timeStamp` column:**
+
+| Year | Contracts |
+|---:|---:|
+| 2016 | 16 |
+| 2017 | 1,094 |
+| 2018 | 5,909 |
+| 2019 | 1,817 |
+| 2020 | 11 |
+| 2021 | 1,103 |
+| 2022 | 1,014 |
+| 2023 | 7,166 |
+| 2024 | 4,200 |
+| **Total** | **22,330** |
+
+**Split freeze before modelling:** assign each entire family using its latest deployment year; train through 2020, validate 2021–2023, and keep 2024 as the untouched test period.
+
+| Split | Deployment cutoff | Contracts after family assignment | Independent opcode families |
+|---|---|---:|---:|
+| Train | Latest family year ≤ 2020 | 8,480 | 6,200 |
+| Validation | 2021–2023 | 9,634 | 9,120 |
+| Test | 2024 only | 4,216 | 4,196 |
+
+Positive-family support by DIVE consensus label (same order as the label table):
+
+| Label | Train | Validation | Test |
+|---|---:|---:|---:|
+| Reentrancy | 3,089 | 5,201 | 1,904 |
+| Access Control | 5,085 | 6,734 | 2,842 |
+| Arithmetic | 2,021 | 5,294 | 1,681 |
+| Unchecked Return Values | 983 | 3,526 | 937 |
+| DoS | 1,773 | 1,261 | 268 |
+| Bad Randomness | 349 | 143 | 111 |
+| Front Running | 498 | 9 | 11 |
+| Time manipulation | 2,012 | 2,383 | 1,705 |
+
+Every label has at least two positive families in each split, but Front Running has only 9 validation and 11 test positive families, so its uncertainty will be high and should be reported separately. The split is a reproducible weak-label study design, not a safe/unsafe-ground-truth split.
+
+**Status and claim boundary:** schema, ID joins and a conservative metric-family/time split are now verified. This permits an exploratory tabular baseline whose target is agreement with DIVE's six-tool/filtered labels. It does **not** admit claims of true vulnerability-detection accuracy, because labels are not human-adjudicated and zero labels are not verified-safe. Do not describe this tabular study as evaluation of Chain2Wire's host/network correlation hypothesis or as validation of the graph neural network. No model has yet been trained and no predictive metric exists.
