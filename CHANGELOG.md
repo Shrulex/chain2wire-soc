@@ -1,0 +1,24 @@
+# Changelog
+
+All notable project changes are recorded here. Dates refer to merge or verification dates, not necessarily the first line of development.
+
+## Unreleased
+
+### Added
+- Added a typed, versioned Sigma rule-match evidence event with exact parent telemetry event ID, rule version and content SHA-256.
+- Added a durable outbox route for derived Sigma records to the dedicated Redpanda topic `security.sigma.matches`.
+- Added least-privilege broker ACLs for ingestion, relay and runtime-test identities on the new topic.
+- Added SOC relay validation, SOC read API and a separate dashboard view for Sigma records received downstream.
+- Added exact source-event correlation and evidence-graph reference for a Sigma match; scenario/time proximity cannot create this edge.
+- Added a SARIF context-only note for Sigma matches.
+- Added a Redpanda runtime test for Sigma-topic transport, relay persistence, exact source-event linkage and human-review disposition.
+
+### Security and correctness
+- Sigma match records are derived only from stored, schema-validated normalized telemetry and an enabled, versioned rule. The public raw ingest event union rejects client-submitted `sigma_rule_match` records.
+- A Sigma-only case must remain `NEEDS_HUMAN`; Sigma does not independently establish maliciousness and cannot auto-block or auto-dismiss.
+- The single-event ingestion response recalculates delivery status after attempting to publish the derived Sigma event. Failed publishes remain in the durable outbox and are not reported as delivered.
+
+### Evidence boundary
+- The runtime Sigma message is a controlled transport/policy fixture, not malicious ground truth or a benchmark sample.
+- This change does not wire the separate code-graph, encrypted-flow or deterministic sandbox subsystems into a unified detector orchestrator and does not add ML performance evidence.
+- All validation is pending the exact pull-request head's CI and mTLS Redpanda runtime workflow.
