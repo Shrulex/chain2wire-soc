@@ -289,3 +289,6 @@ The token split is not a signed attestation or proof of trusted execution. It na
 
 
 The SOC and ingestion APIs now enforce outer request-body limits before parsing/storage. The default mutation-body limit is 1 MiB, with explicit route overrides for telemetry imports (10 MiB), SBOM assessment (2 MiB), Sigma YAML imports (16 KiB), GitHub webhooks (1 MiB), and dashboard rule-toggle JSON (1 KiB). Both declared Content-Length and chunked bodies are counted; see [API access and rate limits](docs/security/API_ACCESS_AND_RATE_LIMITS.md#request-body-size-limits).
+
+
+Dashboard POST proxies for telemetry ingestion, SBOM assessment and Sigma rule administration now reject missing, opaque, mismatched or cross-origin browser requests before reading or forwarding request bodies. The API bearer tokens remain a separate authorization control; this origin check is not RBAC. See [the dashboard CSRF/origin boundary](docs/security/API_ACCESS_AND_RATE_LIMITS.md#dashboard-csrf--origin-boundary).

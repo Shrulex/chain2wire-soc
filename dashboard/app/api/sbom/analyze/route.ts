@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/request-origin";
 import { proxySoc } from "@/lib/proxy";
 
 export const runtime = "nodejs";
@@ -7,6 +8,12 @@ const MAX_SBOM_BYTES = 2 * 1024 * 1024;
 const FORMATS = new Set(["auto", "cyclonedx", "spdx"]);
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin request is not allowed." },
+      { status: 403 }
+    );
+  }
   const format = (request.headers.get("x-sbom-format") || "auto").toLowerCase();
   if (!FORMATS.has(format)) {
     return NextResponse.json({ detail: "Choose auto, CycloneDX or SPDX JSON." }, { status: 422 });

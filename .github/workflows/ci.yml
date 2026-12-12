@@ -78,6 +78,9 @@ jobs:
       - name: Install dashboard dependencies
         working-directory: dashboard
         run: npm install --no-audit --no-fund
+      - name: Test dashboard same-origin mutation guard
+        working-directory: dashboard
+        run: npm run test:security
       - name: Build dashboard
         working-directory: dashboard
         run: npm run build
