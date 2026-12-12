@@ -3,6 +3,7 @@ from services.soc.sarif import build_sarif
 from services.soc.triage import run_dialectical_triage
 from shared.schemas import (
     CodeSliceAlert,
+    CodeStaticCandidate,
     DialecticalDecision,
     EncryptedFlowAlert,
     FlowDriftObservation,
@@ -334,3 +335,70 @@ def test_partial_verifier_coverage_cannot_dismiss_other_unverified_alerts():
     assert decision.final_verdict == "NEEDS_HUMAN"
     assert "additional-flow-alert" in decision.challenger_rebuttal
 
+
+
+def static_candidate():
+    graph_id = "candidate-graph-17"
+    candidate_hash = "d" * 64
+    return CodeStaticCandidate(
+        event_id="static-candidate:" + ("a" * 64),
+        scenario_id="scenario",
+        commit_sha="a" * 40,
+        source="npm_pkg",
+        repository="owner/repo",
+        file_path="index.js",
+        language="javascript",
+        rule_id="JS-EXEC-001",
+        sink_symbol="child_process.exec",
+        category="process_execution",
+        code_graph_id=graph_id,
+        code_node_id="call-node-17",
+        line_start=12,
+        source_sha256="e" * 64,
+        candidate_evidence_sha256=candidate_hash,
+        extractor_version="tree-sitter-language-pack@1.25.0",
+        candidate_status="static_candidate_not_a_verdict",
+        model_scored=False,
+        verified=False,
+        evidence_refs=[
+            f"codegraph:{graph_id}",
+            "rule:JS-EXEC-001",
+            f"candidate-evidence-sha256:{candidate_hash}",
+        ],
+    )
+
+
+def test_static_candidates_are_context_only_and_do_not_change_judgement():
+    from services.soc.tools import collect_evidence_inventory
+
+    baseline_records = [
+        code_alert(),
+        flow_alert(),
+        verifier(VerificationVerdict.PASS_EXPLOIT),
+    ]
+    baseline_incident, baseline_decision = run(baseline_records)
+
+    candidate = static_candidate()
+    records = [*baseline_records, candidate]
+    incident, decision = run(records)
+    inventory = collect_evidence_inventory(incident, records)
+
+    assert decision.final_verdict == baseline_decision.final_verdict == "ESCALATE_BLOCK"
+    assert decision.confidence == baseline_decision.confidence
+    assert decision.linked_alert_ids == baseline_decision.linked_alert_ids
+    assert decision.linked_alert_ids == ["code-alert", "flow-alert"]
+    assert candidate.event_id in incident.record_ids
+    assert candidate.event_id not in incident.linked_alert_ids
+    assert inventory["static_code_candidate_count"] == 1
+    assert inventory["static_code_candidates"] == [candidate]
+    assert inventory["cross_layer_alert_ids"] == ["code-alert", "flow-alert"]
+    assert "Static code sink candidates are parser/rule context only" in (
+        decision.challenger_rebuttal
+    )
+
+
+def test_static_candidate_alone_cannot_create_correlated_incident():
+    import pytest
+
+    with pytest.raises(ValueError, match="at least one code or encrypted-flow alert"):
+        ProvenanceCorrelator().correlate([static_candidate()], "scenario")

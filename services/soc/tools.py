@@ -6,6 +6,7 @@ from typing import Any
 
 from shared.schemas import (
     CodeSliceAlert,
+    CodeStaticCandidate,
     EncryptedFlowAlert,
     FlowDriftObservation,
     SandboxVerdict,
@@ -25,6 +26,9 @@ def collect_evidence_inventory(
     records: list[SocRecord],
 ) -> dict[str, Any]:
     code_alerts = [r for r in records if isinstance(r, CodeSliceAlert)]
+    static_code_candidates = [
+        r for r in records if isinstance(r, CodeStaticCandidate)
+    ]
     flow_alerts = [r for r in records if isinstance(r, EncryptedFlowAlert)]
     sigma_matches = [r for r in records if isinstance(r, SigmaRuleMatchEvent)]
     drift_observations = [
@@ -111,6 +115,8 @@ def collect_evidence_inventory(
     return {
         "record_count": len(records),
         "code_alerts": code_alerts,
+        "static_code_candidates": static_code_candidates,
+        "static_code_candidate_count": len(static_code_candidates),
         "flow_alerts": flow_alerts,
         "sigma_matches": sigma_matches,
         "sandbox_verdicts": verdicts,
@@ -206,6 +212,11 @@ def investigator_tool(
         )
     else:
         hypothesis = "No typed code or encrypted-flow alert is available."
+    if inventory["static_code_candidate_count"]:
+        hypothesis += (
+            f" {inventory['static_code_candidate_count']} static code sink candidate(s) "
+            "are present as unverified context only."
+        )
 
     return {
         "hypothesis": hypothesis,
@@ -276,6 +287,11 @@ def challenger_tool(investigator: dict[str, Any]) -> dict[str, Any]:
         )
 
     context_notes: list[str] = []
+    if inventory["static_code_candidate_count"]:
+        context_notes.append(
+            "Static code sink candidates are parser/rule context only. They are not "
+            "detector alerts, GNN scores, verified vulnerabilities or automatic-verdict evidence."
+        )
     if inventory["drift_observations"]:
         context_notes.append(
             "Encrypted-flow drift observations are distribution-change context only. "

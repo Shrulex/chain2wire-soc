@@ -1,11 +1,12 @@
 """FastAPI entry point for M2 code-graph extraction and model scoring."""
 from __future__ import annotations
 
+import hmac
 import os
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from services.graph_ml.attention_slices import (
@@ -18,21 +19,29 @@ from services.graph_ml.sink_candidates import find_sink_candidates
 from services.graph_ml.scoring import score_sink_candidates
 from services.graph_ml.slices import extract_source_slice
 from shared.schemas import CodeSliceAlert, LayerSource
+from shared.http_security import WriteRateLimitMiddleware
+from shared.request_body_limits import RequestBodyLimitMiddleware
+from shared.request_logging import SafeRequestLoggingMiddleware
+from services.graph_ml.soc_adapter import (
+    build_candidate_payloads,
+    publish_candidate_payloads,
+)
 
 
 class CodeAnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    scenario_id: str = Field(min_length=1)
-    repository: str = Field(min_length=1)
-    file_path: str = Field(min_length=1)
+    scenario_id: str = Field(min_length=1, max_length=128)
+    repository: str = Field(min_length=3, max_length=256)
+    file_path: str = Field(min_length=1, max_length=1024)
     source_code: str = Field(min_length=1, max_length=1_000_000)
-    language: str | None = None
-    pr_id: str | None = None
+    language: str | None = Field(default=None, max_length=32)
+    pr_id: str | None = Field(default=None, max_length=128)
     commit_sha: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{7,64}$")
-    build_id: str | None = None
-    container_id: str | None = None
-    alert_id: str | None = None
+    build_id: str | None = Field(default=None, max_length=256)
+    container_id: str | None = Field(default=None, max_length=256)
+    alert_id: str | None = Field(default=None, max_length=256)
+    persist_candidates: bool = False
 
 
 def _extract(request: CodeAnalysisRequest):
@@ -57,7 +66,13 @@ def _layer_source(language: str) -> LayerSource:
     return LayerSource.NPM_PKG
 
 
-def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
+def create_app(
+    model_checkpoint_path: str | None = None,
+    *,
+    soc_api_url: str | None = None,
+    soc_candidate_write_token: str | None = None,
+    api_token: str | None = None,
+) -> FastAPI:
     app = FastAPI(
         title="Chain2Wire-SOC Code Graph API",
         version="0.1.0",
@@ -68,6 +83,19 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
     )
     app.state.scorer = None
     app.state.model_version = None
+    app.state.soc_api_url = (
+        soc_api_url if soc_api_url is not None else os.getenv("SOC_API_URL")
+    )
+    app.state.soc_candidate_write_token = (
+        soc_candidate_write_token
+        if soc_candidate_write_token is not None
+        else os.getenv("SOC_CANDIDATE_WRITE_TOKEN")
+    )
+    raw_api_token = api_token if api_token is not None else os.getenv("GRAPH_API_TOKEN")
+    configured_api_token = raw_api_token.strip() if raw_api_token and raw_api_token.strip() else None
+    if configured_api_token and len(configured_api_token) > 4096:
+        raise ValueError("GRAPH_API_TOKEN must not exceed 4096 characters")
+    app.state.graph_api_token = configured_api_token
 
     checkpoint_path = model_checkpoint_path or os.getenv("GRAPH_MODEL_CHECKPOINT")
     if checkpoint_path:
@@ -94,14 +122,85 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
             "model_version": app.state.model_version,
         }
 
+    def require_graph_api_access(
+        request: Request,
+        authorization: str | None,
+    ) -> None:
+        """Require a bearer token for remote access; otherwise allow loopback only."""
+        expected = app.state.graph_api_token
+        peer = request.client.host if request.client else ""
+        if expected:
+            scheme, separator, supplied = (authorization or "").partition(" ")
+            if (
+                not separator
+                or scheme.lower() != "bearer"
+                or not supplied.strip()
+                or not hmac.compare_digest(
+                    supplied.strip().encode("utf-8"),
+                    expected.encode("utf-8"),
+                )
+            ):
+                raise HTTPException(
+                    status_code=401,
+                    detail="valid GRAPH_API_TOKEN bearer credential required",
+                )
+            return
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "remote graph analysis is disabled until GRAPH_API_TOKEN "
+                    "is configured"
+                ),
+            )
+
     @app.post("/analyze/code")
-    def analyze_code(request: CodeAnalysisRequest) -> dict[str, Any]:
+    def analyze_code(
+        request: CodeAnalysisRequest,
+        http_request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_graph_api_access(http_request, authorization)
         try:
             graph = _extract(request)
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         candidates = find_sink_candidates(graph)
+        persistence: dict[str, Any] = {"status": "not_requested"}
+        if request.persist_candidates:
+            if not candidates:
+                persistence = {
+                    "status": "no_candidates",
+                    "inserted": 0,
+                    "duplicates": 0,
+                    "alerts_created": 0,
+                }
+            else:
+                if not app.state.soc_api_url or not app.state.soc_candidate_write_token:
+                    raise HTTPException(
+                        status_code=503,
+                        detail=(
+                            "Candidate publishing was requested but SOC_API_URL or "
+                            "SOC_CANDIDATE_WRITE_TOKEN is not configured."
+                        ),
+                    )
+                try:
+                    payloads = build_candidate_payloads(
+                        request,
+                        graph,
+                        candidates,
+                        source=_layer_source(graph.language).value,
+                    )
+                    persistence = publish_candidate_payloads(
+                        app.state.soc_api_url,
+                        app.state.soc_candidate_write_token,
+                        payloads,
+                    )
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
+                except RuntimeError as exc:
+                    raise HTTPException(status_code=502, detail=str(exc)) from exc
         return {
             "scenario_id": request.scenario_id,
             "graph": graph.summary(),
@@ -118,10 +217,22 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
                 }
                 for item in candidates
             ],
+            "soc_candidate_persistence": persistence,
+            "soc_candidate_contract": {
+                "stored_record_type": "code_static_candidate",
+                "model_scored": False,
+                "verified": False,
+                "creates_detector_alert": False,
+            },
         }
 
     @app.post("/score/code", response_model=CodeSliceAlert)
-    def score_code(request: CodeAnalysisRequest) -> CodeSliceAlert:
+    def score_code(
+        request: CodeAnalysisRequest,
+        http_request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> CodeSliceAlert:
+        require_graph_api_access(http_request, authorization)
         scorer = app.state.scorer
         if scorer is None:
             raise HTTPException(
@@ -203,6 +314,19 @@ def create_app(model_checkpoint_path: str | None = None) -> FastAPI:
             raise
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    # Source endpoints accept up to 1,000,000 characters. 16 MiB
+    # accommodates worst-case JSON escaping while bounding memory.
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_body_bytes=1024 * 1024,
+        path_limits={
+            "/analyze/code": 16 * 1024 * 1024,
+            "/score/code": 16 * 1024 * 1024,
+        },
+    )
+    app.add_middleware(WriteRateLimitMiddleware)
+    app.add_middleware(SafeRequestLoggingMiddleware)
 
     return app
 

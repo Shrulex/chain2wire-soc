@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from shared.schemas import (
     BuildScenarioEvent,
     CodeSliceAlert,
+    CodeStaticCandidate,
     EncryptedFlowAlert,
     FlowDriftObservation,
     PullRequestEvent,
@@ -23,6 +24,7 @@ RECORD_MODELS = {
     "build_scenario": BuildScenarioEvent,
     "zeek_connection": ZeekConnectionEvent,
     "code_alert": CodeSliceAlert,
+    "code_static_candidate": CodeStaticCandidate,
     "flow_alert": EncryptedFlowAlert,
     "flow_drift_observation": FlowDriftObservation,
     "security_telemetry": SecurityTelemetryEvent,
@@ -35,6 +37,7 @@ SocRecord = Union[
     BuildScenarioEvent,
     ZeekConnectionEvent,
     CodeSliceAlert,
+    CodeStaticCandidate,
     EncryptedFlowAlert,
     FlowDriftObservation,
     SecurityTelemetryEvent,
@@ -51,6 +54,7 @@ class RecordInput(BaseModel):
         "build_scenario",
         "zeek_connection",
         "code_alert",
+        "code_static_candidate",
         "flow_alert",
         "flow_drift_observation",
         "security_telemetry",
@@ -58,6 +62,13 @@ class RecordInput(BaseModel):
         "sandbox_verdict",
     ]
     payload: dict[str, Any]
+
+
+class CodeStaticCandidateBatchInput(BaseModel):
+    """A bounded collection of static candidates; payloads remain individually typed."""
+
+    model_config = ConfigDict(extra="forbid")
+    candidates: list[dict[str, Any]] = Field(min_length=1, max_length=100)
 
 
 class CorrelateRequest(BaseModel):
@@ -159,7 +170,29 @@ def summarize_record(record: SocRecord) -> dict[str, Any]:
         "details": {},
     }
 
-    if isinstance(record, CodeSliceAlert):
+    if isinstance(record, CodeStaticCandidate):
+        result["details"] = {
+            "repository": record.repository,
+            "file_path": record.file_path,
+            "language": record.language,
+            "rule_id": record.rule_id,
+            "sink_symbol": record.sink_symbol,
+            "category": record.category,
+            "code_graph_id": record.code_graph_id,
+            "code_node_id": record.code_node_id,
+            "line_start": record.line_start,
+            "source_sha256": record.source_sha256,
+            "candidate_evidence_sha256": record.candidate_evidence_sha256,
+            "extractor_version": record.extractor_version,
+            "candidate_status": record.candidate_status,
+            "model_scored": record.model_scored,
+            "verified": record.verified,
+            "interpretation": (
+                "Static parser/rule candidate only; not a detector alert, "
+                "model score, verified vulnerability, or incident verdict."
+            ),
+        }
+    elif isinstance(record, CodeSliceAlert):
         result["alert_id"] = get_alert_id(record)
         result["details"] = {
             "repository": record.repository,

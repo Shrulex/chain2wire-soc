@@ -40,6 +40,10 @@ def _record_label(record: SocRecord) -> str:
     record_type = get_record_type(record)
     if record_type == "code_alert":
         return str(getattr(record, "file_path", "code alert"))[:160]
+    if record_type == "code_static_candidate":
+        rule = str(getattr(record, "rule_id", "static rule"))
+        path = str(getattr(record, "file_path", "source file"))
+        return ("static candidate · " + rule + " · " + path)[:160]
     if record_type == "flow_alert":
         return "encrypted flow alert"
     if record_type == "sandbox_verdict":

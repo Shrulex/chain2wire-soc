@@ -509,3 +509,272 @@ def test_remote_sandbox_verdict_submission_fails_closed_without_verifier_token()
     assert response.status_code == 503
     assert "SOC_VERIFIER_TOKEN" in response.json()["detail"]
 
+
+
+def static_candidate_payload(
+    event_suffix: str = "a",
+    evidence_suffix: str = "d",
+) -> dict:
+    graph_id = "b" * 64
+    candidate_hash = evidence_suffix * 64
+    return {
+        "event_id": "static-candidate:" + event_suffix * 64,
+        "event_type": "code_static_candidate",
+        "scenario_id": "candidate-scenario",
+        "pr_id": "PR-17",
+        "commit_sha": "c" * 40,
+        "build_id": "build-17",
+        "container_id": "container-17",
+        "source": "npm_pkg",
+        "repository": "owner/repo",
+        "file_path": "packages/demo/index.js",
+        "language": "javascript",
+        "rule_id": "JS-EXEC-001",
+        "sink_symbol": "child_process.exec",
+        "category": "process_execution",
+        "code_graph_id": graph_id,
+        "code_node_id": "call-node-17",
+        "line_start": 12,
+        "source_sha256": "e" * 64,
+        "candidate_evidence_sha256": candidate_hash,
+        "extractor_version": "tree-sitter-language-pack@1.25.0",
+        "candidate_status": "static_candidate_not_a_verdict",
+        "model_scored": False,
+        "verified": False,
+        "evidence_refs": [
+            f"codegraph:{graph_id}",
+            "rule:JS-EXEC-001",
+            f"candidate-evidence-sha256:{candidate_hash}",
+        ],
+    }
+
+
+def test_static_candidates_use_dedicated_atomic_batch_and_safe_read_model():
+    app = create_app(
+        store=SQLiteSocStore(),
+        candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
+        enable_write_rate_limit=False,
+    )
+    payload = static_candidate_payload()
+    headers = {"Authorization": "Bearer candidate-write-secret"}
+    with TestClient(app) as client:
+        missing_token = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [payload]},
+        )
+        wrong_token = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [payload]},
+            headers={"Authorization": "Bearer general-api-secret"},
+        )
+        first = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [payload]},
+            headers=headers,
+        )
+        duplicate = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [payload]},
+            headers=headers,
+        )
+        listing = client.get("/api/v1/code-candidates")
+
+    assert missing_token.status_code == 401
+    assert wrong_token.status_code == 401
+    assert first.status_code == 200
+    assert first.json() == {
+        "record_type": "code_static_candidate",
+        "inserted": 1,
+        "duplicates": 0,
+        "total": 1,
+        "alerts_created": 0,
+        "candidate_status": "static_candidate_not_a_verdict",
+    }
+    assert duplicate.status_code == 200
+    assert duplicate.json()["inserted"] == 0
+    assert duplicate.json()["duplicates"] == 1
+    assert listing.status_code == 200
+    assert listing.json()["record_count"] == 1
+    record = listing.json()["records"][0]
+    assert record["record_type"] == "code_static_candidate"
+    assert record["details"]["candidate_status"] == "static_candidate_not_a_verdict"
+    assert record["details"]["model_scored"] is False
+    assert record["details"]["verified"] is False
+    assert "evidence" not in record["details"]
+    assert "sliced_code" not in record["details"]
+    assert "source_code" not in record["details"]
+
+
+def test_static_candidate_batch_conflict_rolls_back_entire_batch():
+    app = create_app(
+        store=SQLiteSocStore(),
+        candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
+        enable_write_rate_limit=False,
+    )
+    headers = {"Authorization": "Bearer candidate-write-secret"}
+    first_candidate = static_candidate_payload()
+    changed_same_id = static_candidate_payload()
+    changed_same_id["file_path"] = "packages/changed/index.js"
+    second_candidate = static_candidate_payload("b", "f")
+
+    with TestClient(app) as client:
+        accepted = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [first_candidate]},
+            headers=headers,
+        )
+        conflict = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [changed_same_id, second_candidate]},
+            headers=headers,
+        )
+        listing = client.get("/api/v1/code-candidates")
+
+    assert accepted.status_code == 200
+    assert conflict.status_code == 409
+    assert listing.status_code == 200
+    assert listing.json()["record_count"] == 1
+    assert [
+        item["record_id"] for item in listing.json()["records"]
+    ] == [first_candidate["event_id"]]
+
+
+def test_static_candidate_cannot_bypass_dedicated_route_or_create_incident():
+    app = create_app(
+        store=SQLiteSocStore(),
+        candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
+        enable_write_rate_limit=False,
+    )
+    payload = static_candidate_payload()
+    headers = {"Authorization": "Bearer candidate-write-secret"}
+    with TestClient(app) as client:
+        generic_write = client.post(
+            "/api/v1/records",
+            json={
+                "record_type": "code_static_candidate",
+                "payload": payload,
+            },
+            headers=headers,
+        )
+        stored = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [payload]},
+            headers=headers,
+        )
+        correlate = client.post(
+            "/api/v1/incidents/correlate",
+            json={"scenario_id": "candidate-scenario"},
+        )
+
+    assert generic_write.status_code == 403
+    assert stored.status_code == 200
+    assert correlate.status_code == 422
+    assert "at least one code or encrypted-flow alert" in correlate.json()["detail"]
+
+
+def test_static_candidate_ingestion_is_disabled_in_read_only_mode():
+    app = create_app(
+        store=SQLiteSocStore(),
+        candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
+        read_only=True,
+        enable_write_rate_limit=False,
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [static_candidate_payload()]},
+            headers={"Authorization": "Bearer candidate-write-secret"},
+        )
+
+    assert response.status_code == 405
+
+
+def test_static_candidate_payload_rejects_verifier_or_alert_claims():
+    app = create_app(
+        store=SQLiteSocStore(),
+        candidate_write_token="candidate-write-secret",
+        api_token="",
+        read_api_token="",
+        enable_write_rate_limit=False,
+    )
+    headers = {"Authorization": "Bearer candidate-write-secret"}
+    forged_verification = static_candidate_payload()
+    forged_verification["verified"] = True
+    forged_alert = static_candidate_payload("b", "f")
+    forged_alert["alert_id"] = "detector-alert"
+
+    with TestClient(app) as client:
+        verified_response = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [forged_verification]},
+            headers=headers,
+        )
+        alert_response = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [forged_alert]},
+            headers=headers,
+        )
+
+    assert verified_response.status_code == 422
+    assert alert_response.status_code == 422
+
+
+def test_remote_candidate_ingestion_does_not_fall_back_to_general_soc_token():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="general-soc-write-secret",
+        candidate_write_token="",
+        enable_write_rate_limit=False,
+    )
+    with TestClient(app, client=("203.0.113.24", 43123)) as client:
+        response = client.post(
+            "/api/v1/code-candidates/batch",
+            json={"candidates": [static_candidate_payload()]},
+            headers={"Authorization": "Bearer general-soc-write-secret"},
+        )
+
+    assert response.status_code == 503
+    assert "SOC_CANDIDATE_WRITE_TOKEN" in response.json()["detail"]
+
+
+def test_remote_candidate_read_requires_private_read_token_even_in_read_only_demo():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="",
+        read_api_token="",
+        read_only=True,
+        seed_demo=False,
+        enable_write_rate_limit=False,
+    )
+    with TestClient(app, client=("198.51.100.44", 43123)) as client:
+        response = client.get("/api/v1/code-candidates")
+
+    assert response.status_code == 503
+    assert "SOC_API_READ_TOKEN" in response.json()["detail"]
+
+
+def test_remote_candidate_read_accepts_configured_read_token():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="",
+        read_api_token="candidate-read-secret",
+        enable_write_rate_limit=False,
+    )
+    with TestClient(app, client=("198.51.100.45", 43123)) as client:
+        unauthorised = client.get("/api/v1/code-candidates")
+        authorised = client.get(
+            "/api/v1/code-candidates",
+            headers={"Authorization": "Bearer candidate-read-secret"},
+        )
+
+    assert unauthorised.status_code == 401
+    assert authorised.status_code == 200
+    assert authorised.json()["record_count"] == 0
