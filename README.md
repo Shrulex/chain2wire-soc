@@ -36,13 +36,13 @@ The project must remain buildable without purchasing cloud compute or software:
 
 ## Public deployment target
 
-The repository includes a Render Blueprint for a **free, read-only research demo**, and both services are currently live:
+The repository includes a Render Blueprint for a **free, read-only research demo**, and both services have live deployments for current main commit `3043135f8e8d4dff65b5e88388580ee44ed892ad`:
 - **Dashboard:** [Chain2Wire-SOC](https://chain2wire-soc-dashboard-y299.onrender.com)
 - **API:** [Health check](https://chain2wire-soc-api-y299.onrender.com/healthz) · [Read-only incident feed](https://chain2wire-soc-api-y299.onrender.com/api/v1/incidents) · [Flow-drift context](https://chain2wire-soc-api-y299.onrender.com/api/v1/telemetry/flow-drift?limit=50)
 - **Dashboard analysis:** [Provenance graph](https://chain2wire-soc-dashboard-y299.onrender.com/provenance) · [Verification lab](https://chain2wire-soc-dashboard-y299.onrender.com/verification) · [Model telemetry](https://chain2wire-soc-dashboard-y299.onrender.com/telemetry)
 - FastAPI Swagger/OpenAPI endpoints are intentionally disabled in hosted read-only mode; API reference and operational notes are maintained in the repository.
 - The hosted SOC API has SOC_DEMO_MODE=false: it does not seed synthetic incidents and is read-only. It starts empty; the local ingestion service is not exposed by the Render Blueprint. The dashboard /ingest UI is disabled on Render and works only with a configured local/self-hosted ingestion URL.
-- Next.js dashboard calls the API's public HTTPS URL server-side. Both services are Free in Singapore; Render Free web services cannot receive private-network traffic, so hostport-to-hostport routing is not used.
+- Next.js dashboard calls the API's public HTTPS URL server-side. Both services are one-instance Free services in Singapore; Render Free web services cannot receive private-network traffic, so hostport-to-hostport routing is not used. A fresh external HTTP request/response probe was unavailable from the verification environment; deployment state is not presented as that probe.
 - Services deploy after GitHub checks pass; the Blueprint has `autoSync=false`, so infrastructure changes require manual review. Keep usage within included Free quotas; do not add a payment method, paid add-on, or upgrade.
 - All SOC write endpoints are disabled in hosted demo mode; no re-triage control is exposed in the dashboard.
 - SQLite lives on ephemeral `/tmp` storage and is not a durable evidence store. No live telemetry is ingested by the hosted deployment; it is not production monitoring.
@@ -277,3 +277,6 @@ For a Docker full-lab client that submits verifier results, set a distinct rando
 Main `701ec4faf6b55dd50aa0cd3cd125cba0466320a5` includes PR #106's dedicated verifier-result ingestion credential and PR #107's Setup Node v7 migration. `sandbox_verdict` writes require both the general SOC write credential and a separate `SOC_VERIFIER_TOKEN`; if the verifier token is unset, remote verdict submissions fail closed and only loopback/local test clients are allowed. The ordinary relay does not receive this token. PR #106's exact-head CPU/application, dependency, relay, CISA, malicious-package and OpenSSF admission checks passed. PR #107's exact-head CPU CI and dependency audits passed.
 
 The token split is not a signed attestation or proof of trusted execution. It narrows which clients may submit verdicts; a compromised verifier token can still forge verdicts. See [API access control](docs/security/API_ACCESS_AND_RATE_LIMITS.md) and [the threat model](docs/phase0/THREAT_MODEL.md).
+
+
+The SOC and ingestion APIs now enforce outer request-body limits before parsing/storage. The default mutation-body limit is 1 MiB, with explicit route overrides for telemetry imports (10 MiB), SBOM assessment (2 MiB), Sigma YAML imports (16 KiB), and GitHub webhooks (1 MiB). Both declared Content-Length and chunked bodies are counted; see [API access and rate limits](docs/security/API_ACCESS_AND_RATE_LIMITS.md#request-body-size-limits).
