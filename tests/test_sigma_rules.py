@@ -272,3 +272,32 @@ def test_sigma_match_is_published_to_its_own_topic_after_source_event(tmp_path):
     assert derived_payload["source_event_id"] == source_payload["event_id"]
     assert derived_payload["rule_id"] == imported.json()["rule"]["rule_id"]
     assert derived_payload["rule_sha256"] == imported.json()["rule"]["sha256"]
+
+
+def test_single_event_ingestion_publishes_sigma_outbox_and_reports_final_delivery(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "sigma-single-event.sqlite3", publisher=publisher)
+    event = normalize_batch(
+        _windows_event_xml(status="0xC0000072"),
+        file_format="xml",
+        source_name="security-single-event.xml",
+        scenario_id="sigma-single-event-scenario",
+    ).events[0]
+
+    with TestClient(app) as client:
+        imported = client.post(
+            "/api/v1/rules/import",
+            content=RULE,
+            headers={"content-type": "application/yaml"},
+        )
+        assert imported.status_code == 200, imported.text
+        response = client.post("/api/v1/events", json=event.model_dump(mode="json"))
+
+    assert response.status_code == 202, response.text
+    assert response.json()["rule_matches_created"] == 1
+    assert response.json()["delivery_status"] == "published"
+    assert response.json()["outbox_pending"] == 0
+    assert [item[0] for item in publisher.messages] == [
+        "security.telemetry",
+        "security.sigma.matches",
+    ]
