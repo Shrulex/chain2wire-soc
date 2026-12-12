@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data execution gate remains closed.  
-**Code branch:** main at `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
+**Code branch:** main at `c9c5020e9806806ca6068c29b1f41a865d34b03b` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
 
 ## 1. Research question
 
@@ -206,3 +206,10 @@ PR #107 completes the Setup Node v7 upgrade in both the main CPU/application wor
 The current application baseline includes source-free static candidate evidence persistence. Candidates are intentionally excluded from detector alert identity, correlated alert prerequisites and automatic Judge disposition. The graph API defaults to loopback-only source analysis, with a separate bearer token and HTTPS required for remote access. The code path is opt-in and not deployed as a public Render or graph-analysis service.
 
 This change only enables reproducible engineering tests for bounded transport, provenance identity, persistence and privacy. It does not establish scanner precision, vulnerability exploitability, graph anomaly detection, causal path reconstruction, model performance or a safe arbitrary-code execution sandbox. Any future model experiment must treat these candidates as weak contextual features until independent package/code labels are admitted and the extractor version is fixed.
+
+
+## PR #116 — private candidate inventory boundary
+
+The operator dashboard can inspect candidate context through a read-only, token-gated server proxy. The UI operator token and SOC read token are independent; the latter never reaches the browser. No token is stored in the URL, cookies or browser storage. The API responds 503 when either secret is absent and never offers a write action. Public Render remains unconfigured, so no candidate record is available through the hosted demo.
+
+This is not a detector or analyst verdict. It must not be used to label candidates malicious, calculate detection metrics, or claim reduced false positives without a separately adjudicated dataset and leakage-safe evaluation.
