@@ -116,3 +116,10 @@ PR #114's static-code-candidate evidence path is not enabled on the hosted demo.
 The dashboard build includes the private read-only `/code-candidates` page and its server API proxy. The public Render environment has not been given `SOC_CANDIDATES_UI_TOKEN` or `SOC_API_READ_TOKEN`; therefore the candidate API fails closed with HTTP 503. Do not configure either variable on Render without a separate privacy/access review. This page is not an ingestion interface and adds no SOC write capability.
 
 The existing API and dashboard deployment records report `live` on main `c9c5020e9806806ca6068c29b1f41a865d34b03b`. Both remain one-instance Free web services in Singapore; no new service, plan, instance, payment method or billing setting was introduced.
+
+
+## Local package static-analysis route
+
+PR #119 adds `POST /analyze/package` to the repository's local graph-analysis service. It accepts one root `package.json` plus JavaScript/TypeScript source files already extracted by a separate safe reader; request validation bounds the file count and source size, checks manifest name/version identity, and rejects unsupported or traversal paths. Candidate signals include declared npm lifecycle hooks and the existing conservative source sink rules.
+
+This route is not deployed on either Render service. It does not accept archives, fetch packages, install dependencies, or execute lifecycle scripts; it is a parser/candidate-evidence path only. Candidate persistence is opt-in and requires the dedicated local graph/SOC writer configuration, which remains unavailable on the hosted read-only API. Results are unverified, unscored static candidates and never create detector alerts. Do not describe this as a live hosted npm scanner or a malware verdict.
