@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/request-origin";
 import { MAX_UPLOAD_BYTES, proxyIngestion } from "@/lib/proxy-ingestion";
 
 export const runtime = "nodejs";
@@ -9,6 +10,13 @@ const FORMATS = new Set([
 ]);
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin mutation request is not allowed." },
+      { status: 403 }
+    );
+  }
+
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ detail: "The file exceeds the 10 MiB upload limit." }, { status: 413 });
