@@ -44,36 +44,37 @@ Free services may spin down after inactivity, use ephemeral storage, and share w
 
 ## Current deployment (12 December 2026)
 
-Both existing Chain2Wire services are deployed from the current main branch after PR #89 (separate SOC read token and write-rate limiting) and PR #92 (encrypted ingestion-store backup/restore tooling). No additional Render service or paid resource was created.
+Both existing Chain2Wire services are deployed from main commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d after PR #110 (bounded request-body limits) and PR #112 (dashboard same-origin POST boundary). No additional Render resource or paid service was created.
 
 - **API:** https://chain2wire-soc-api-y299.onrender.com  
-  Service ID: \`srv-dcd9udbl550s73cnj040\` · plan: Free · region: Singapore  
-  Live deploy: \`dep-dce4cq4s7djs73cghmk0\` · commit: \`acaa820cdd399b3de76a43b3e394d778663408af\`
+  Service ID: srv-dcd9udbl550s73cnj040 · plan: Free · region: Singapore  
+  Live deploy: dep-dcef16p5efls738otgng · commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d
 - **Dashboard:** https://chain2wire-soc-dashboard-y299.onrender.com  
-  Service ID: \`srv-dcd9ut3l550s73cnl4mg\` · plan: Free · region: Singapore  
-  Live deploy: \`dep-dce4cq6l4cnc73apcn3g\` · commit: \`acaa820cdd399b3de76a43b3e394d778663408af\`
+  Service ID: srv-dcd9ut3l550s73cnl4mg · plan: Free · region: Singapore  
+  Live deploy: dep-dcef16p5efls738otgrg · commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d
 
-The API has \`SOC_READ_ONLY=true\`, \`SOC_DEMO_MODE=false\` and an explicit \`SOC_PUBLIC_READ_ONLY=true\` opt-in. The last variable was set on the existing Free API service and is also declared in \`render.yaml\`; it allows unauthenticated reads only for this intentionally empty/read-only research demonstration. SOC write endpoints remain blocked. The dashboard uses the server-side proxy; credentials, if configured for local/self-hosted use, remain server-side.
+Render recorded both deploys as live. The API logs show Uvicorn startup complete and the service live; the dashboard logs show Next.js 16.5.1 ready and the service live. Both remain one-instance Free services in Singapore.
 
-The hosted API still uses SQLite at \`/tmp/chain2wire-soc.sqlite3\`. PR #92 adds encrypted ingestion database backup/restore tooling for local/self-hosted stores, but it does not make Render ephemeral storage durable. Do not import real or irreplaceable telemetry into the hosted service. The public verification below establishes that the current instance is empty; it is not a claim that a production evidence-retention workflow exists.
+The API has SOC_READ_ONLY=true, SOC_DEMO_MODE=false and SOC_PUBLIC_READ_ONLY=true. The public read opt-in is limited to this intentionally empty demonstration; SOC mutation endpoints return HTTP 405. The dashboard has no public ingestion service or backend write credential, and its telemetry, SBOM and Sigma-rule POST proxy routes now apply a same-origin Origin/Fetch Metadata check before reading or forwarding request data.
 
-Both services remain one-instance Free web services in Singapore. Render Free services may spin down when idle. The local Redpanda broker, SQLCipher full lab, ingestion API and sandbox are not hosted on Render. The Blueprint still has \`autoSync=false\`; service code auto-deploys from main after repository checks pass, while infrastructure changes require explicit review.
+The hosted API still uses SQLite at /tmp/chain2wire-soc.sqlite3. Local encrypted backup/restore tooling does not make Render ephemeral storage durable. Do not import real or irreplaceable telemetry into the hosted service. The public verification below checks current empty/read-only behavior; it is not production evidence retention.
+
+Both services may spin down when idle. The local Redpanda broker, SQLCipher full lab, ingestion API and sandbox are not hosted on Render. The Blueprint has autoSync=false; code deploys from main after repository checks pass, while infrastructure changes require explicit review.
 
 ## Operational verification (12 December 2026)
 
-The latest live public verification was performed after the API and dashboard deployed commit \`acaa820cdd399b3de76a43b3e394d778663408af\`:
+The latest public verification ran from GitHub-hosted Ubuntu against the actual API and dashboard URLs after both services deployed commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d:
 
-- **Workflow:** [Render live read-only smoke run #48852408296](https://github.com/Shrulex/chain2wire-soc/actions/runs/48852408296), completed successfully.
-- **Result:** **25/25 checks passed** against the actual public API and dashboard.
-- **API checks:** health reports read-only mode, demo mode disabled and no seed summary; incidents, security telemetry and flow-drift are empty; the global provenance graph has no records/nodes/edges; telemetry search returns zero rows; the local KEV view is empty and marked context-only.
-- **Dashboard API checks:** health, incident list, drift, provenance graph and KEV proxy return HTTP 200; the hosted import-format endpoint returns HTTP 503 with an explicit disabled explanation.
-- **Rendered pages:** home, provenance, verification, telemetry, import, detection rules, SBOM assessment and CISA KEV pages return HTTP 200 and contain the expected headings.
-- **Mutation boundary:** four deliberately invalid POST probes (record ingestion, correlation, API triage and dashboard triage) return HTTP 405. The verifier does not send a valid write or upload telemetry.
-- **Artifact:** \`render-live-read-only-verification\`, artifact ID \`16558428759\`, 584-byte ZIP, retained until 2027-01-10. Artifact ZIP SHA-256: \`f5e457897f9a4c6bb80dab27db16d681d5ccbf1fca61a03bfdce7528a7134267\`.
+- **Workflow:** [Render live read-only smoke run #48944727215](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944727215), completed successfully.
+- **Result:** **22/22 checks passed**. The JSON report SHA-256 is d47f3acf50fbb252d9aae149e43de4fb80b77a9025785e6f79a3813f11d55235.
+- **API checks:** health reports read-only mode, demo mode disabled and no seed summary; incident, security telemetry and flow-drift feeds are empty.
+- **Dashboard checks:** health, incident list, drift, import-disabled endpoint and five rendered pages return their expected status/content.
+- **Mutation boundary:** four deliberately invalid API POST probes return HTTP 405. Four dashboard credentialed proxy POST probes (telemetry import, SBOM analysis, Sigma rule import and rule toggle) return HTTP 403 before parsing/proxying; a separate mismatched-Origin probe also returns 403. No valid mutation or telemetry upload was sent.
+- **Artifact:** render-live-read-only-verification, artifact ID 16604212871, 840-byte ZIP, retained until 2027-01-11. Artifact ZIP SHA-256: 95bcfc20e66cdc533c3cb68c5a4c6fe652b459b75a41fd4228815a5bdc9dce57.
 
-This is a contemporaneous route/read-only/empty-state verification. It does not prove persistent storage, production ingestion, enterprise authentication/RBAC, multi-instance failover, malicious-traffic detection performance or sandbox isolation. Repeat it after future API, proxy, dashboard or deployment-policy changes.
+This is a contemporaneous public route, request-ID, empty-state, read-only and negative-CSRF verification. It does not prove persistent storage, production ingestion, enterprise authentication/RBAC, multi-instance failover, malicious-traffic detection performance or sandbox isolation. The verifier's negative POST requests are not valid mutations.
 
-The reusable workflow is \`.github/workflows/render-live-smoke.yml\`; its push trigger is isolated to \`verification/render-live-smoke\` so hosted verification does not gate or recursively trigger the main Render deployment. It performs GETs and negative POST probes only; no valid mutation is sent.
+The verifier lives in .github/workflows/render-live-smoke.yml and eval/verify_render_demo.py, on the isolated verification/render-live-smoke branch so it does not gate or recursively trigger the main Render deployment. Its actions have been migrated to v7; the latest 22-check report was generated before that final workflow-only action-version refresh. Re-run the dedicated workflow after the v7 refresh to confirm identical hosted behavior.
 
 ## Dashboard build dependency note
 
