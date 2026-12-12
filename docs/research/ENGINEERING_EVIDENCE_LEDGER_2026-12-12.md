@@ -123,3 +123,37 @@ M7 remains blocked on a permitted and independently label-audited benchmark with
 - These merges change neither the dataset admission result nor the scientific status: no balanced independently label-audited benchmark is admitted; no public dataset model is trained; no real-world detection precision/recall/FPR is claimed.
 
 **Current scope boundary:** the public Render demo remains empty/read-only and ephemeral; no durable hosted evidence store, VM-grade hostile-code sandbox, unified live detector orchestrator, automatic containment action, or external live request/response verification is added by PRs #108/#109.
+
+
+## Current main addendum — PR #110 and PR #112 (12 December 2026)
+
+Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
+
+### PR #110 — request-body limits
+
+- Shared RequestBodyLimitMiddleware bounds streamed ASGI request bodies on POST/PUT/PATCH/DELETE and rejects declared oversized Content-Length early. Duplicate/malformed lengths return 400; over-limit bodies return 413. The logger remains outermost so the API's early responses retain server-generated request IDs.
+- Limits: default SOC/ingestion write body 1 MiB; SOC SBOM 2 MiB; ingestion telemetry 10 MiB; Sigma YAML 16 KiB; GitHub webhook 1 MiB; dashboard rule toggle 1 KiB.
+- Nine focused middleware regressions passed on the exact PR head. Exact PR-head CPU/application suite: 504 passed, 11 skipped; dashboard production build and local full-stack HTTP smoke passed. Python/dashboard dependency audits, live Redpanda relay, public telemetry, CISA compatibility, malicious-package compatibility, and the pinned OpenSSF corpus admission workflow all passed.
+- This is a request parsing/storage bound. It does not cap response size, total concurrent memory, request duration, aggregate traffic or cross-replica rate. It is not a distributed WAF or DDoS defence.
+
+### PR #112 — dashboard same-origin POST boundary
+
+- isSameOriginMutation requires a parseable Origin exactly matching the incoming request URL's scheme/host/port. If Sec-Fetch-Site is present, only same-origin is accepted. It is applied before body reads/proxying for /api/ingest, /api/sbom/analyze, /api/rules, and /api/rules/{ruleId}/enabled.
+- Missing, opaque/null, malformed and mismatched Origin values, and cross-site/same-site/unknown Fetch Metadata are rejected with 403. The hosted triage mutation endpoint remains a hard-coded 405 and does not proxy.
+- The regression script ran in CI before the Next.js build and passed. Exact PR-head CPU/application CI reported 504 passed, 11 skipped; dashboard production build, TypeScript checking and static generation passed. Python and dashboard dependency audits and CISA compatibility passed.
+- This is browser CSRF defence-in-depth, not authentication/RBAC. Backend bearer token validation remains the authorization boundary. The Render dashboard remains read-only and no writable ingest service is deployed.
+
+### Exact post-merge checks for main bb12b3b
+
+- CPU/application CI [48944297649](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297649) — success.
+- Python and dashboard dependency audit [48944297635](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297635) — success.
+- Live Redpanda relay runtime [48944297656](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297656) — success.
+- CISA KEV compatibility [48944297762](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297762) — success.
+- Sigstore source-provenance preparation [48944297772](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944297772) — success; optional public signing was skipped, not published.
+
+### Deployment and research boundaries at this snapshot
+
+- Render API and dashboard are one-instance Free services in Singapore. Builds/deployments for bb12b3b had started but were not yet live at the snapshot; the previous ca103da deployments remained live. No external public HTTP request/response probe was completed here.
+- The research-only draft PR #100 remains isolated and is synchronized with main by a two-parent merge commit. It does not add any runtime code to production.
+- No balanced independently label-audited benchmark is admitted, no public-data model is trained, and no real-world detection precision/recall/FPR is claimed.
+- Render SQLite remains ephemeral; M4 remains fixed-fixture verification rather than arbitrary hostile-code isolation; the unified live detector orchestrator, distributed throttling, tamper-evident audit retention and automatic containment are not provided.
