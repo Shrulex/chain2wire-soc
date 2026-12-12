@@ -17,6 +17,7 @@ from shared.schemas import (
     BuildScenarioEvent,
     FlowDriftObservation,
     PullRequestEvent,
+    SigmaRuleMatchEvent,
     ZeekConnectionEvent,
 )
 
@@ -74,6 +75,27 @@ def _valid_events():
                 application_protocol="unknown",
             ).model_dump(mode="json"),
             "zeek_connection",
+        ),
+        (
+            "security.sigma.matches",
+            SigmaRuleMatchEvent(
+                event_id="sigma-relay-001",
+                alert_id="sigma-relay-001",
+                source_event_id="relay-telemetry-001",
+                scenario_id="relay-scenario-001",
+                rule_id="9eb99343-d336-4020-a3cd-67f3819e68ee",
+                rule_version=2,
+                rule_title="Account Tampering",
+                rule_level="medium",
+                rule_status="test",
+                rule_sha256="a" * 64,
+                rule_tags=["attack.initial-access"],
+                matched_selections=["selection_eid", "selection_status"],
+                source_name="security.xml",
+                source_format="windows_event_xml",
+                source_category="authentication",
+            ).model_dump(mode="json"),
+            "sigma_rule_match",
         ),
         (
             "wire.drift",
