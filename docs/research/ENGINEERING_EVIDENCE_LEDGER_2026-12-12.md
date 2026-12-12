@@ -264,3 +264,41 @@ Sources reviewed: Scientific Data article Data Records / Labels / Data Overview 
 
 ## Solidity parser/API verification — PR #125
 PR #125 merged as `a969b573a9296d93db8ff079cdc7a87ca84d7b5b`, adding end-to-end API tests for Solidity parsing through `POST /analyze/code`. The test checks `.sol` inference, explicit `solidity` selection, static candidate rules for `address.call`, `delegatecall`, and `selfdestruct`, source location metadata, and no scoring/verification/alert creation. Exact-head CI: 546 passed, 11 skipped, 1 warning; Python/dashboard dependency audits passed. This adds test coverage only: no new vulnerability detector, symbolic execution, cross-function dataflow, reentrancy proof, DIVE adapter or dataset evaluation.
+
+## Current-main verification — 12 December 2026 (after PR #128)
+
+**Application main:** `b4e503640252c48781e3378f689b3335e623c18d`.
+
+### CI and deployment evidence
+
+- **Application CI:** run `49000432929` — success; `546 passed, 11 skipped, 1 warning`. The optional skips are the PyTorch/LangGraph-dependent tests and the separately enabled Docker/Foundry integration suites. The CI suite also completed its dashboard production build and security smoke paths.
+- **Dependency security audit:** run `49000432964` — success (Python and dashboard audit jobs).
+- **Live Redpanda relay runtime smoke:** run `49000432945` — success.
+- **Sigstore source provenance preparation:** run `49000432984` — success; public signing remained opt-in and was skipped.
+- **Pinned SmartBugs parser preflight:** run `49000432978` — success on the same main commit; see the independent dataset evidence below.
+- **Prior PR #126 validation:** exact PR-head application CI, dependency audit, public telemetry compatibility and live relay smoke all passed before merge. The clock injection affects only the test seam; the production RPM and burst defaults were not changed.
+- **Render services:** both services are one-instance Free plans in Singapore. The latest checked deployments for commit `b4e5036` were still `update_in_progress`; the last completed deployments were both live on `f447dff`: API `dep-dceno3dbedkc73c1usb0`; dashboard `dep-dceno3dbedkc73c1us70`. No public authenticated browser test was completed from this environment.
+
+### SmartBugs Curated pinned preflight — dataset/parser evidence
+
+The workflow fetched SmartBugs Curated commit `230e649123477eff332742a59a1c7cc6dc286cab` into the ephemeral GitHub runner, verified the exact checkout SHA, ran the existing Tree-sitter importer without compiling or executing contracts, published a summary-only artifact, and removed the source checkout and graph JSONL/manifest in its cleanup step.
+
+- Importer result: **143 manifest contracts, 143 imported, 0 skipped**.
+- Contract splits: **100 train / 21 validation / 22 test**; groups are exact source SHA only.
+- Parser output: **72,028 syntax nodes** — train 43,287; validation 15,030; test 13,711.
+- Weak positive localization nodes: **212** — train 140; validation 37; test 35. These are upstream annotated-line mappings, not independently adjudicated vulnerability labels or exploitability results.
+- Vulnerability-category contract counts: access control 18; arithmetic 15; bad randomness 8; denial of service 6; front running 4; other 3; reentrancy 31; short addresses 1; time manipulation 5; unchecked low-level calls 52.
+- Source rights status: **143/143 files had no SPDX declaration**; `source_license_review.status=UNREVIEWED`, `license_verified=false`. Original per-file contract licences remain unresolved.
+- Upstream metadata SHA-256: `2a7c119406b1c56df6087fbfb041f5d3aacbb07a82ee350e2220b51f429646bc`.
+- Aggregate artifact: ID `16627307651`, 1,218 bytes, SHA-256 `6b7c7b4577993596e6794420cf49738af7a3e057c245ea318721c6a3a76a8f5b`, 14-day retention. Artifact contents are summary counts and limits only; no per-file source hashes, contract source, source snippets or graph JSONL were uploaded.
+
+**Interpretation:** this verifies the importer can parse the full pinned SmartBugs Curated corpus and map its vulnerable-line annotations into syntax nodes under this environment. It does not establish completeness/correctness of annotations, safe negatives, lineage-disjoint splits, permission to reuse source or derived graphs, contract-level vulnerability detection, a trained graph model, or any detection metric. Exact-source hashes do not eliminate clone/template/repository-family leakage. SmartBugs remains a parser/localization input only, not an admitted classifier benchmark.
+
+### Open issues retained
+
+- No rights-cleared, independently label-audited balanced corpus has passed the manifest gate. No public-data HeteroGNN has been trained; no public performance metric is claimed.
+- The private Render candidate inventory is a read-only operator view; authenticated access has not been independently verified and the inventory may be empty. Hosted writes and local graph analysis are not deployed.
+- The exposed dashboard UI credential has not been rotated by the deployment integration. Treat it as compromised; rotate it in the Render dashboard before further use. Backend read credentials were not disclosed.
+- No source contract data, graph records or package code were placed in Git; the SmartBugs ephemeral checkout was deleted by the workflow cleanup.
+- No paid resources, payment method, billing activation, paid API or additional hardware was used.
+
