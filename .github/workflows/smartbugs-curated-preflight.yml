@@ -1,0 +1,124 @@
+name: SmartBugs pinned parser preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/smartbugs-curated-preflight.yml"
+      - "eval/import_smartbugs_curated.py"
+      - "services/graph_ml/extractor.py"
+
+permissions:
+  contents: read
+
+jobs:
+  solidity-parser-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Chain2Wire-SOC
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install the existing lightweight graph parser extra
+        run: python -m pip install -e ".[graph]"
+
+      - name: Fetch the exact SmartBugs Curated source snapshot
+        env:
+          SMARTBUGS_COMMIT: "230e649123477eff332742a59a1c7cc6dc286cab"
+          DATASET_DIR: ${{ runner.temp }}/smartbugs-curated
+        run: |
+          set -euo pipefail
+          mkdir -p "$DATASET_DIR"
+          git -C "$DATASET_DIR" init --quiet
+          git -C "$DATASET_DIR" remote add origin https://github.com/smartbugs/smartbugs-curated.git
+          git -C "$DATASET_DIR" fetch --quiet --depth=1 origin "$SMARTBUGS_COMMIT"
+          git -C "$DATASET_DIR" checkout --quiet --detach FETCH_HEAD
+          actual="$(git -C "$DATASET_DIR" rev-parse HEAD)"
+          test "$actual" = "$SMARTBUGS_COMMIT"
+          echo "Verified SmartBugs Curated commit: $actual"
+
+      - name: Run static source-line localization preflight
+        env:
+          DATASET_DIR: ${{ runner.temp }}/smartbugs-curated
+          GRAPH_OUTPUT: ${{ runner.temp }}/smartbugs-curated.graphs.jsonl
+          IMPORT_REPORT: ${{ runner.temp }}/smartbugs-import.stdout.json
+        run: |
+          set -euo pipefail
+          python -m eval.import_smartbugs_curated \
+            --source-root "$DATASET_DIR" \
+            --output "$GRAPH_OUTPUT" > "$IMPORT_REPORT"
+          test -s "$GRAPH_OUTPUT"
+          test -s "$GRAPH_OUTPUT.manifest.json"
+
+      - name: Create an aggregate-only report
+        env:
+          MANIFEST_PATH: ${{ runner.temp }}/smartbugs-curated.graphs.manifest.json
+          SUMMARY_PATH: ${{ runner.temp }}/smartbugs-curated-preflight-summary.json
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          manifest = json.loads(Path(os.environ["MANIFEST_PATH"]).read_text(encoding="utf-8"))
+          license_review = manifest["source_license_review"]
+          summary = {
+              "dataset_id": manifest["dataset_id"],
+              "upstream_repository": manifest["upstream_repository"],
+              "upstream_commit": manifest["upstream_commit"],
+              "upstream_metadata_sha256": manifest["upstream_metadata_sha256"],
+              "contracts_in_upstream_manifest": manifest["contracts_in_manifest"],
+              "contracts_imported": manifest["contracts_imported"],
+              "contracts_skipped": manifest["contracts_skipped"],
+              "split_contract_counts": manifest["split_contract_counts"],
+              "vulnerability_category_counts": manifest["vulnerability_category_counts"],
+              "node_label_counts": manifest["node_label_counts"],
+              "source_license_review": {
+                  "status": license_review["status"],
+                  "license_verified": license_review["license_verified"],
+                  "spdx_declaration_status_counts": license_review["per_file_spdx_declaration_status_counts"],
+                  "spdx_expression_counts": license_review["per_file_spdx_expression_counts"],
+                  "files_without_spdx_declaration_count": len(license_review["files_without_spdx_declaration"]),
+                  "files_with_multiple_spdx_expressions_count": len(license_review["files_with_multiple_spdx_expressions"]),
+              },
+              "label_limitations": manifest["label_limitations"],
+              "interpretation": {
+                  "purpose": "parser coverage and weakly supervised vulnerable-line localization only",
+                  "unannotated_nodes_are_verified_safe": False,
+                  "binary_vulnerability_classifier_admitted": False,
+                  "training_performed": False,
+                  "performance_metrics_computed": False,
+                  "source_or_graph_artifacts_retained": False,
+              },
+          }
+          Path(os.environ["SUMMARY_PATH"]).write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload aggregate-only preflight report
+        uses: actions/upload-artifact@v7
+        with:
+          name: smartbugs-curated-parser-preflight
+          path: ${{ runner.temp }}/smartbugs-curated-preflight-summary.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove source and graph-derived working files
+        if: always()
+        env:
+          DATASET_DIR: ${{ runner.temp }}/smartbugs-curated
+        run: |
+          rm -rf "$DATASET_DIR" \
+            "${{ runner.temp }}/smartbugs-curated.graphs.jsonl" \
+            "${{ runner.temp }}/smartbugs-curated.graphs.manifest.json" \
+            "${{ runner.temp }}/smartbugs-import.stdout.json"
