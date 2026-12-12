@@ -315,9 +315,15 @@ def create_app(
         scanned, matches_created = (0, 0)
         if metadata["enabled"]:
             scanned, matches_created = _replay_sigma_rule(compiled, metadata, store)
+        _dispatch_pending(store, configured_publisher)
         return {
             "rule": metadata, "records_scanned": scanned,
             "matches_created": matches_created, "evaluation": "context_only",
+            "soc_relay_delivery": (
+                "published" if configured_publisher is not None and store.pending_count() == 0
+                else "pending" if configured_publisher is not None
+                else "local_only"
+            ),
         }
 
     @app.post("/api/v1/rules/{rule_id}/enabled")
@@ -344,9 +350,15 @@ def create_app(
             if stored is not None:
                 compiled = compile_sigma_rule(stored["yaml_text"])
                 scanned, matches_created = _replay_sigma_rule(compiled, metadata, store)
+        _dispatch_pending(store, configured_publisher)
         return {
             "rule": metadata, "records_scanned": scanned,
             "matches_created": matches_created, "evaluation": "context_only",
+            "soc_relay_delivery": (
+                "published" if configured_publisher is not None and store.pending_count() == 0
+                else "pending" if configured_publisher is not None
+                else "local_only"
+            ),
         }
 
     @app.get("/api/v1/outbox/status")
@@ -375,6 +387,13 @@ def create_app(
             )
             if not duplicate:
                 rule_matches_created = _evaluate_sigma_event(event, store)
+                if rule_matches_created:
+                    _dispatch_pending(store, configured_publisher)
+                    delivery_status = (
+                        "published" if configured_publisher is not None and store.pending_count() == 0
+                        else "pending" if configured_publisher is not None
+                        else "local_only"
+                    )
         except EventConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
