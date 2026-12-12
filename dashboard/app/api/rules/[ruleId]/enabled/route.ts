@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/request-origin";
 import { proxyIngestion } from "@/lib/proxy-ingestion";
 
 const MAX_TOGGLE_BODY_BYTES = 1024;
@@ -7,6 +8,13 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ ruleId: string }> }
 ) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin mutation request is not allowed." },
+      { status: 403 }
+    );
+  }
+
   const { ruleId } = await context.params;
   if (!/^(local-[a-f0-9]{32}|[0-9a-f-]{36})$/i.test(ruleId)) {
     return NextResponse.json({ detail: "Rule identifier is invalid." }, { status: 400 });
