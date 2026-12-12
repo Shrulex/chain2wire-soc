@@ -142,8 +142,8 @@ def test_sigma_versions_rules_and_keeps_historical_matches(tmp_path):
         upload = client.post("/api/v1/ingest", content=xml, headers=upload_headers)
         assert upload.status_code == 202, upload.text
         assert upload.json()["rule_matches_created"] == 1
-        assert upload.json()["sigma_match_relay_configured"] is False
-        assert upload.json()["outbox_pending"] >= 2
+        assert upload.json()["delivery_status"] == "not_configured"
+        assert upload.json()["pending_outbox"] >= 2
 
         pending = app.state.event_store.pending_events(limit=20)
         pending_topics = {item["topic"] for item in pending}
@@ -262,7 +262,7 @@ def test_sigma_match_is_published_to_its_own_topic_after_source_event(tmp_path):
         )
         assert uploaded.status_code == 202, uploaded.text
         assert uploaded.json()["rule_matches_created"] == 1
-        assert uploaded.json()["outbox_pending"] == 0
+        assert uploaded.json()["pending_outbox"] == 0
 
     topics = [topic for topic, _, _ in publisher.messages]
     assert topics == ["security.telemetry", "security.sigma.matches"]
