@@ -1,0 +1,98 @@
+# Base-paper mapping and comparative experiment plan
+
+**Code baseline:** `main` at `1f19f90ea674662042e65a60a1fd41975b6e60a5` (includes PR #114's context-only static candidate bridge, dedicated SOC candidate-write/read credentials, local graph API authentication boundary, bounded request bodies, privacy-safe logging, and a real loopback graph-to-SOC HTTP regression test). This implementation does not expose a public graph API, train a graph model, or establish candidate precision/recall.  
+**Role:** an implementation and experiment map; not a systematic literature review and not a novelty claim.
+
+
+
+## PR #114 — static candidate evidence boundary
+
+The current code baseline can optionally publish parser/rule sink candidates from local `/analyze/code` requests into typed SOC evidence records. The SOC stores candidate metadata and digests, not source snippets. A dedicated writer credential protects the batch endpoint; reads require the SOC read token. Candidate IDs bind scenario, PR/commit/build/container, source ecosystem, source/evidence hashes, graph/node/rule/sink and extractor version. Exact retries are idempotent; a changed build or extractor context receives a different ID.
+
+The graph-analysis POST routes now accept loopback clients by default and require a separate `GRAPH_API_TOKEN` for remote use, alongside HTTPS termination. The integration is tested through a real Uvicorn TCP listener and local SQLite read-back. It does not run on Render, does not execute package source, and does not turn a static candidate into a vulnerability label or detector alert. This is evidence plumbing, not evaluation evidence.
+
+## Overall architectural comparator — CrossHound
+
+CrossHound is the closest whole-system comparator because it joins host- and network-side provenance and reconstructs multi-source attack paths. Its published OpTC/LANL findings belong to its authors and have not been reproduced by Chain2Wire.
+
+| Dimension | CrossHound | Chain2Wire current implementation | Required experiment |
+|---|---|---|---|
+| Host/runtime source | Host provenance events | Typed CI/build/container and deterministic verifier records | Define trace/incident identity and label mapping |
+| Network source | Network sensor flows | Payload-minimised Zeek/PCAP flow summaries | Preserve capture/flow lineage and time semantics |
+| Correlation | Endpoint and temporal evidence | Typed exact identifiers/shared evidence references; time alone does not create an edge | Compare exact-identity vs endpoint/time baselines under missing IDs, NAT, clock skew and identifier reuse |
+| Path reconstruction | Candidate anomalous activity and attack paths | Explicit evidence graph with typed edges | Score candidate edge precision/recall and path accuracy against independent ground truth |
+| Decision | Investigation context | Investigator–Challenger–Judge with deterministic verifier-binding completeness | Measure false escalation, false dismissal, abstention and evidence completeness |
+
+Exact-ID correlation is a conservative engineering contract, not proven superior correlation. It may reduce false joins while increasing orphan evidence; measure both.
+
+## Subsystem literature-to-code map
+
+### ProfMal — package/static/dynamic analysis
+Use as a package-analysis comparator: heterogeneous package metadata, dependency lineage and dynamic observations. Chain2Wire's OpenSSF/Datadog feeds are positive-only SBOM analyst context, not the trained ProfMal detector. M4 is fixed-fixture verification, not dynamic package execution at scale.
+
+### MalPacDetector — LLM-generated package features
+
+Use as a package-level feature-generation comparator, not as an assumption that Chain2Wire needs an LLM in its detection path. The reported MalnpmDB contains 3,258 manually confirmed malicious packages (two researchers, with a third reviewer for disputes) and 4,051 popular packages heuristically treated as benign. The authors report stratified four-fold cross-validation; this is not equivalent to a package-family/maintainer-grouped or temporal holdout. Their reported precision/FPR/FNR/F1 values belong to that dataset and evaluation split. The authors also state that advanced obfuscation and dynamic behaviour remain limitations, and that the method performs less impressively on Python due to limited sample volume/diversity. A fair Chain2Wire comparison would need a rights-cleared package dataset, package-family/version-grouped train/test splits, time holdout, a fixed prompt/model version, and reproducible feature extraction. Current parser candidates are deterministic rule context, not LLM-derived features.
+
+### DySec — eBPF install-time behaviour
+Use to frame host runtime instrumentation and observable system-call/filesystem/network behaviour. Chain2Wire does not currently implement DySec's eBPF monitor. Never run untrusted packages in the ordinary shared-kernel Docker fixture. A future runtime study needs a separately threat-modelled isolation boundary, zero credentials, restricted egress, no secrets and independent review.
+
+### HyperVision — encrypted traffic interaction graphs
+Use as an encrypted-flow graph comparator. Current Wire ML/parser modules provide features and drift experiments, but there is no admitted malicious encrypted-flow corpus or trained checkpoint with public test metrics. CESNET application categories are not malware/attack labels; a drift signal is not a malicious-flow verdict.
+
+### Alert2Vec — SOC alert representation
+Use as a representation/prioritisation comparator. Current triage is evidence-policy-driven. No Alert2Vec-like trained embedding/alert classifier or independently labelled incident benchmark has been reproduced. Compare representation-only, text-only and evidence-gated policies only on independent incident labels.
+
+### Smart-contract deep-learning / expert-rule literature
+Use the IEEE Access expert-rule paper and survey to position static/learned vulnerability candidates relative to Foundry invariant/exploit outcomes. A passing test suite is bounded evidence for the tested harness, not a complete “no vulnerabilities” label. Report timeout, harness error and inconclusive outcomes separately.
+
+## Experimental unit, baselines and metrics
+
+| Track | Unit | Baselines | Primary measures | Current evidence ceiling |
+|---|---|---|---|---|
+| Provenance graph | Incident/trace | Endpoint tuple + time; exact-ID only; isolated source | Edge precision/recall, false-link rate, orphan rate, path accuracy, coverage | Mechanism/fixtures only; no joined independently-labelled public incident set |
+| Package/code | Package release + family | Metadata-only, static-only, prior-version control | PR-AUC, recall at fixed FPR, family-disjoint F1, abstention/coverage | Positive-only SBOM context; no balanced audited benchmark |
+| Encrypted network | Capture/session/host group | Flow-only, simple statistical baseline | PR-AUC, per-class recall, false alarms, latency, temporal generalisation | Parser and synthetic drift smoke only |
+| SOC decision | Independently-labelled incident bundle | Single/text-only triage; multi-agent text-only | False escalation/dismissal, abstention, unsupported claims, evidence completeness | Deterministic policy regression; no independent real incident labels |
+| Smart contract | Contract/source lineage group | Static rule, ML candidate, deterministic verifier | Vulnerability-class PR-AUC, exploit confirmation, false positives, inconclusive rate | Fixed fixtures and candidate extraction only |
+
+## Pre-registration and anti-leakage requirements
+
+1. Keep subsystem datasets separate unless a public source provides an auditable join key and independent incident ground truth; do not fabricate a unified benchmark by concatenating unrelated corpora.
+2. Split by package family/repository/maintainer, host/session, incident, contract/repository lineage as applicable. Use chronological holdouts. Never randomly split correlated events or sliding windows.
+3. Preserve `malicious`, `neutral/no malware discovered`, `presumed benign`, `verified benign`, and `unknown` as distinct labels. Absence of an advisory or detection is not a benign label.
+4. Tune thresholds on validation only. Report prevalence, per-group results, confidence intervals, coverage/abstention and all excluded/inconclusive samples.
+5. Preserve raw held-out predictions and a deterministic split manifest linked to a pinned code commit and extractor/model version.
+6. Keep engineering interoperability (parser compatibility, relay delivery, HTTP smoke, feed ingestion) outside model performance tables.
+7. Report negative results and protocol deviations, not only successful ablations.
+
+## Current status and claim boundary
+
+- PR #98 adds a versioned Sigma-derived evidence transport path, but a Sigma match remains context and not ground truth.
+- PR #103 makes incomplete verifier references abstain. Explicit identity binding is not proof of causal correlation or independent behavioural validation.
+- M6/M8 synthetic scenario fixtures test decision-policy mechanics only.
+- No public dataset model is trained; no GNN/TCN/GraphSAGE performance is reported.
+- No end-to-end orchestrator combines code-graph, encrypted-flow and verifier results from every incoming PR/build/telemetry record.
+- There is no claim that Chain2Wire outperforms CrossHound, ProfMal, DySec, HyperVision or Alert2Vec.
+
+The defensible current contribution is an evidence-governed architecture and a falsifiable evaluation plan. Performance novelty remains unproven pending an admitted, licensed, independently-labelled corpus and reproducible group-held-out evaluation.
+
+## Additional privilege boundary
+
+PR #103 enforces explicit verifier-reference coverage for all code/flow detector alerts before an automatic SOC disposition. PR #106 requires a dedicated credential to submit verifier records. These measures address missing identity references and privilege separation, respectively; neither is a cryptographic attestation or independent behavioral confirmation. Report them separately.
+
+
+## PR #116 — operator inventory, not detection
+
+The local dashboard now has a read-only `/code-candidates` page for inspecting stored candidate context. Access is split between a UI operator bearer credential and a SOC read credential that remains server-side. The route is disabled unless both secrets are configured; it is no-store, bounds result limits, rejects unauthorized requests and returns no source snippets. The client verifies every returned record remains `code_static_candidate`, `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, and carries no alert/source fields.
+
+This is an operator UX/access-control feature only. It does not alter detector logic, train a model, validate candidate exploitability, or provide evidence-retention guarantees. Render's environment-variable name inventory lists the candidate UI token on the dashboard and a SOC API read token on both services. Secret values and an authenticated public session were not verified. The SOC API remains read-only, has no candidate-writer token, and the graph publisher is not deployed; hosted candidate writes remain disabled and the inventory may be empty.
+
+
+## PR #118 — bounded package-level static candidate analysis (draft)
+
+A separate implementation branch, `feature/npm-package-evidence-analysis`, adds a draft package-analysis route to the local graph API. It accepts a root `package.json` and bounded JavaScript/TypeScript files, parses lifecycle hook declarations plus existing static sink rules, and can publish hash/provenance-only candidates through the existing explicit opt-in writer path. It does not download packages, unpack archives, install dependencies, execute scripts or invoke a GNN. The `NPM-HOOK-001` rule means only "lifecycle hook declared"; it is not a maliciousness verdict. All emitted records remain `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, and do not create alerts.
+
+The initial version is constrained to 50 files, 1 MiB per file, 4 MiB aggregate source and a 100-candidate publication batch. The endpoint is not deployed on Render and does not enable hosted candidate writes. PR #118 CI is pending on the exact head; implementation is not yet accepted as production-ready.
+
+The ASE 2026 npm benchmark is the leading dataset candidate for this route, but not admitted. The paper reports 6,420 expert-adjudicated malicious versions across 4,286 packages and 7,288 popular latest-version packages screened against OSV/Snyk. The replication project describes a 4.8 GB archive with 6,546 malicious tarballs and 7,132 benign names. These release counts must be reconciled before the archive's labels can be treated as the paper's ground truth. See the candidate screen for rights, lineage and shortcut-learning caveats.
