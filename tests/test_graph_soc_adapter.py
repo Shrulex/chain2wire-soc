@@ -66,6 +66,36 @@ def test_candidate_payload_contains_provenance_and_hashes_not_source_snippets():
     assert retried == payloads
 
 
+def test_candidate_identity_changes_when_provenance_or_extractor_context_changes():
+    request = _analysis_request()
+    graph = _extract(request)
+    candidates = find_sink_candidates(graph)
+    assert candidates
+
+    original = build_candidate_payloads(
+        request, graph, candidates, source=_layer_source(graph.language).value
+    )
+    changed_build = request.model_copy(update={"build_id": "build-8"})
+    changed_build_records = build_candidate_payloads(
+        changed_build,
+        graph,
+        candidates,
+        source=_layer_source(graph.language).value,
+    )
+    changed_pr = request.model_copy(update={"pr_id": "PR-8"})
+    changed_pr_records = build_candidate_payloads(
+        changed_pr,
+        graph,
+        candidates,
+        source=_layer_source(graph.language).value,
+    )
+
+    assert original[0]["event_id"] != changed_build_records[0]["event_id"]
+    assert original[0]["event_id"] != changed_pr_records[0]["event_id"]
+    assert original[0]["build_id"] != changed_build_records[0]["build_id"]
+    assert original[0]["pr_id"] != changed_pr_records[0]["pr_id"]
+
+
 def test_candidate_publisher_requires_https_except_loopback():
     assert validate_soc_target("https://soc.example.test", "secret") == (
         "https://soc.example.test/api/v1/code-candidates/batch"
