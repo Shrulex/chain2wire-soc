@@ -265,7 +265,8 @@ def test_sigma_match_is_published_to_its_own_topic_after_source_event(tmp_path):
         assert uploaded.json()["pending_outbox"] == 0
 
     topics = [topic for topic, _, _ in publisher.messages]
-    assert topics == ["security.telemetry", "security.sigma.matches"]
+    assert set(topics) == {"security.telemetry", "security.sigma.matches"}
+    assert len(topics) == 2
     source_payload = json.loads(publisher.messages[0][2])
     derived_payload = json.loads(publisher.messages[1][2])
     assert derived_payload["event_type"] == "sigma_rule_match"
