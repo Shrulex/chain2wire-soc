@@ -275,9 +275,9 @@ PR #125 merged as `a969b573a9296d93db8ff079cdc7a87ca84d7b5b`, adding end-to-end 
 - **Dependency security audit:** run `49000432964` — success (Python and dashboard audit jobs).
 - **Live Redpanda relay runtime smoke:** run `49000432945` — success.
 - **Sigstore source provenance preparation:** run `49000432984` — success; public signing remained opt-in and was skipped.
-- **Pinned SmartBugs parser preflight:** run `49000432978` — success on the same main commit; see the independent dataset evidence below.
+- **Pinned SmartBugs parser preflight:** run `49000432978` — success on the same main commit; identical aggregate import results to the first run `49000179509`. The second aggregate artifact is ID `16626924776`, 1,218 bytes, ZIP SHA-256 `fdb8e3d522e48f8725abf4e7bde0bcfa2fac1c0897c7d85fd01948667b4daea9`.
 - **Prior PR #126 validation:** exact PR-head application CI, dependency audit, public telemetry compatibility and live relay smoke all passed before merge. The clock injection affects only the test seam; the production RPM and burst defaults were not changed.
-- **Render services:** both services are one-instance Free plans in Singapore. The latest checked deployments for commit `b4e5036` were still `update_in_progress`; the last completed deployments were both live on `f447dff`: API `dep-dceno3dbedkc73c1usb0`; dashboard `dep-dceno3dbedkc73c1us70`. No public authenticated browser test was completed from this environment.
+- **Render services:** both services are one-instance Free plans in Singapore and completed live deployments on `b4e503640252c48781e3378f689b3335e623c18d`: API `dep-dcenpa95efls7392gdhg`; dashboard `dep-dcenpa95efls7392gdm0`. No public authenticated browser test was completed from this environment.
 
 ### SmartBugs Curated pinned preflight — dataset/parser evidence
 
