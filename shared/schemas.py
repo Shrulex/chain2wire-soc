@@ -295,7 +295,7 @@ class SigmaRuleMatchEvent(EventEnvelope):
 
     event_type: Literal["sigma_rule_match"] = "sigma_rule_match"
     source: LayerSource = LayerSource.TELEMETRY
-    source_event_id: str = Field(min_length=1, max_length=128)
+    source_event_id: str = Field(min_length=1, max_length=512)
     rule_id: str = Field(min_length=1, max_length=128)
     rule_version: int = Field(ge=1)
     rule_title: str = Field(min_length=1, max_length=256)
