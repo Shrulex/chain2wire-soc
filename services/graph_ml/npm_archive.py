@@ -146,6 +146,11 @@ def read_npm_package_archive(data: bytes) -> NpmArchiveContents:
                         raise ArchiveLimitError("source file exceeds the 1 MiB limit")
                     selected[member_path] = content
 
+            # tarfile's streaming reader may stop after end-of-archive blocks
+            # without consuming the gzip footer. Drain the bounded decompressor
+            # so gzip CRC/ISIZE verification runs before the archive is accepted.
+            while bounded_stream.read(64 * 1024):
+                pass
             expanded_bytes = bounded_stream.bytes_read
     except ArchiveLimitError:
         raise
