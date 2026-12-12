@@ -153,7 +153,16 @@ Current main commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
 
 ### Deployment and research boundaries at this snapshot
 
-- Render API and dashboard are one-instance Free services in Singapore. Builds/deployments for bb12b3b had started but were not yet live at the snapshot; the previous ca103da deployments remained live. No external public HTTP request/response probe was completed here.
+- Render API deploy dep-dcef16p5efls738otgng and dashboard deploy dep-dcef16p5efls738otgrg are both live for main bb12b3b, one-instance Free services in Singapore. GitHub-hosted live read-only smoke run 48944727215 passed 22 public checks, including four API mutation probes returning 405 and five dashboard CSRF probes returning 403; no valid mutation was sent.
 - The research-only draft PR #100 remains isolated and is synchronized with main by a two-parent merge commit. It does not add any runtime code to production.
 - No balanced independently label-audited benchmark is admitted, no public-data model is trained, and no real-world detection precision/recall/FPR is claimed.
 - Render SQLite remains ephemeral; M4 remains fixed-fixture verification rather than arbitrary hostile-code isolation; the unified live detector orchestrator, distributed throttling, tamper-evident audit retention and automatic containment are not provided.
+
+
+### Hosted Render verification after PR #112
+
+- Both services deployed main commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d: API deploy dep-dcef16p5efls738otgng; dashboard deploy dep-dcef16p5efls738otgrg. Both are live, Free and one-instance in Singapore.
+- GitHub-hosted workflow run 48944727215 completed successfully with 22 public checks. The report JSON SHA-256 is d47f3acf50fbb252d9aae149e43de4fb80b77a9025785e6f79a3813f11d55235.
+- Four API mutation probes were rejected with HTTP 405. Four dashboard telemetry/SBOM/Sigma POST proxy probes and one mismatched-Origin probe were rejected with HTTP 403. No valid mutation, upload or real telemetry was sent.
+- Artifact 16604212871 (840-byte ZIP), retained to 2027-01-11; ZIP digest 95bcfc20e66cdc533c3cb68c5a4c6fe652b459b75a41fd4228815a5bdc9dce57.
+- The v7 refresh for the isolated verification workflow was subsequently pushed; that follow-up hosted run is tracked separately and does not invalidate the successful pre-refresh 22-check result.
