@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data execution gate remains closed.  
-**Code branch:** main at 3043135f8e8d4dff65b5e88388580ee44ed892ad (includes PR #99 request logging, PR #101 in-process Uvicorn logger suppression, and PR #103 complete verifier-binding coverage).
+**Code branch:** main at `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
 
 ## 1. Research question
 
@@ -199,3 +199,10 @@ PR #106 separates the credential that can write a `SandboxVerdict` from the gene
 This reduces privilege but does not cryptographically attest the producer, runtime, binary, isolation boundary or verdict. A compromised dedicated token can still be used to forge a record. Do not treat the credential as a sandbox attestation.
 
 PR #107 completes the Setup Node v7 upgrade in both the main CPU/application workflow and dependency-security audit workflow. Current code main is `701ec4faf6b55dd50aa0cd3cd125cba0466320a5`.
+
+
+## 11. PR #114 code-baseline update (12 December 2026)
+
+The current application baseline includes source-free static candidate evidence persistence. Candidates are intentionally excluded from detector alert identity, correlated alert prerequisites and automatic Judge disposition. The graph API defaults to loopback-only source analysis, with a separate bearer token and HTTPS required for remote access. The code path is opt-in and not deployed as a public Render or graph-analysis service.
+
+This change only enables reproducible engineering tests for bounded transport, provenance identity, persistence and privacy. It does not establish scanner precision, vulnerability exploitability, graph anomaly detection, causal path reconstruction, model performance or a safe arbitrary-code execution sandbox. Any future model experiment must treat these candidates as weak contextual features until independent package/code labels are admitted and the extractor version is fixed.
