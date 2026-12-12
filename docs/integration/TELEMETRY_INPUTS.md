@@ -19,7 +19,7 @@ This document describes the local ingestion boundary. It does not claim that eve
 
 ## Common processing and privacy rules
 
-- Uploads are limited to 10 MiB, 5,000 normalized records and 256 KiB per text record.
+- The ingestion API applies an outer body limit of 10 MiB to `POST /api/v1/ingest`; the parser independently limits uploads to 10 MiB, 5,000 normalized records and 256 KiB per text record. Other mutation routes default to 1 MiB, with the Sigma YAML import capped at 16 KiB and GitHub PR webhooks capped at 1 MiB. Both declared Content-Length and streamed/chunked request bodies are bounded.
 - PCAP import has an additional 50,000-packet processing ceiling.
 - Source bytes are used to compute a digest; raw log lines and packet payloads are not persisted.
 - Secret-like attribute names and common inline credential patterns are redacted before bounded attributes are stored.
@@ -54,3 +54,6 @@ Upload a PCAP/PCAPNG capture (a single gzip wrapper such as `capture.pcap.gz` is
       --data-binary @capture.pcapng
 
 The API is deliberately bound to loopback in this quickstart. Remote ingestion requires INGEST_API_TOKEN and a properly secured deployment path.
+
+
+The outer request-size middleware is implemented in `shared/request_body_limits.py` and is shared by the SOC and ingestion FastAPI applications. It rejects oversized requests before parsing/storage and retains the route-local size checks described above.
