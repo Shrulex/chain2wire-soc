@@ -289,7 +289,7 @@ The token split is not a signed attestation or proof of trusted execution. It na
 ## Current repository state — 12 December 2026
 
 - **Main:** `bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d`; PRs #110, #111 and #112 are merged. Exact-main CPU/application, dependency audits, live Redpanda relay, CISA KEV and Sigstore preparation workflows all completed successfully.
-- **Render:** API and dashboard are Free, one instance each in Singapore. New deployments for `bb12b3b` were building at this snapshot; `ca103da` remained the latest live commit. External HTTP request/response probing was unavailable.
+- **Render:** API and dashboard are both live on `bb12b3b`, one-instance Free services in Singapore. Their deployment records and service startup logs show successful rollout. GitHub-hosted public verification run [48944727215](https://github.com/Shrulex/chain2wire-soc/actions/runs/48944727215) passed 22 checks, including read-only/empty-state checks and five negative CSRF probes.
 - **Research:** PR #100 remains a separate draft branch. It screens five IEEE papers and candidate datasets, but no balanced independently label-audited dataset is admitted and no public-data model or benchmark metric is claimed.
 - **Dependency review:** the consolidated Next.js/React patch update is merged. Major-version proposals for TypeScript, transformers, tree-sitter-language-pack, kafka-python and Node type definitions remain unmerged pending compatibility checks.
 - **Operational limits:** Render SQLite remains ephemeral; the public demo remains empty and read-only; request logs are not a tamper-proof audit trail; M4 is fixed-fixture verification, not arbitrary hostile-code isolation; automatic orchestration of all detector/model/verifier components remains incomplete.
