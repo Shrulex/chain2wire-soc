@@ -282,6 +282,14 @@ def create_app(
             alias="X-Chain2Wire-Verifier-Token",
         ),
     ) -> dict[str, Any]:
+        if record_request.record_type == "code_static_candidate":
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "static candidates must use the dedicated "
+                    "/api/v1/code-candidates/batch route"
+                ),
+            )
         require_writable(request, authorization)
         if record_request.record_type == "sandbox_verdict":
             require_verifier_writable(request, verifier_authorization)
