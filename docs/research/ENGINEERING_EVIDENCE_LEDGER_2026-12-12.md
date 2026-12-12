@@ -239,3 +239,12 @@ Final exact-head CI: **544 passed, 11 skipped, 1 warning**. Python and dashboard
 
 ## Release-documentation reconciliation — PR #123
 PR #123 merged as `7a06cd70162d03758ec6629109d2d19bc8085f69`. README, changelog, Render runbook and M2 guide were reconciled to correctly state that PR #119 and PR #121 provide local-only, non-executing npm static-candidate routes. Render remains a Free, one-instance, read-only operator demo; dashboard UI/read credential variable names are configured, but no SOC candidate-writer token or hosted graph-analysis service exists. The PR's CPU CI, Python/dashboard dependency audits and CISA feed compatibility all passed. No runtime or infrastructure changes were made.
+
+
+## DIVE schema and licence correction — 12 December 2026
+
+A source-level re-check of the Scientific Data article corrected an ambiguity in the initial screen. The dataset has exactly eight vulnerability-label columns (Reentrancy, Access control, Arithmetic issues, Unchecked low-level calls, DoS, Bad randomness, Front running, Time manipulation); Short address attack and Unknown unknowns are excluded. There is no separate Safe label described. Tool output 0 means that tool made no finding, not that the contract is independently proven safe. Individual tool labels and the final Power-voted/post-hoc filtered labels must be kept separately. The paper's collection funnel is 32,766 queried addresses, 23,228 with complete response from all three Etherscan APIs, and 22,330 analysed by at least one security tool. Data Records describes raw API output, cleaned/preprocessed datasets and contract labels in CSV/XLSX/Solidity/JSON, plus feature registry and profiling information.
+
+The article's Data Availability section states the Zenodo dataset is CC BY 4.0; its Code Availability section states the separately released DIVE framework code is CC BY-NC 4.0. These licences are not interchangeable. The framework code is not copied into Chain2Wire. Before redistributing source contracts, inspect included LicenseType / SPDX declarations and any original source restrictions. The exact Zenodo file list, bytes, sizes/checksums and per-source rights were not independently obtained. DIVE remains not admitted and no data/model/metrics were produced.
+
+Sources reviewed: Scientific Data article Data Records / Labels / Data Overview / Technical Validation / Limitations / Data Availability / Code Availability; https://doi.org/10.1038/s41597-026-07025-5; https://doi.org/10.5281/zenodo.18519253.
