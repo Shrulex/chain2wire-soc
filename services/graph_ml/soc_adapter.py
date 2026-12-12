@@ -75,13 +75,22 @@ def build_candidate_payloads(
         ).hexdigest()
         identity = {
             "scenario_id": request_context.scenario_id,
+            "pr_id": request_context.pr_id,
+            "commit_sha": request_context.commit_sha,
+            "build_id": request_context.build_id,
+            "container_id": request_context.container_id,
+            "source": source,
             "repository": request_context.repository,
             "file_path": request_context.file_path,
-            "commit_sha": request_context.commit_sha,
+            "language": graph.language,
             "source_sha256": source_sha256,
             "graph_id": graph_id,
             "node_id": candidate.node_id,
             "rule_id": candidate.rule_id,
+            "sink_symbol": candidate.sink_symbol,
+            "category": candidate.category,
+            "candidate_evidence_sha256": evidence_sha256,
+            "extractor_version": graph.extractor_version,
         }
         payloads.append({
             "event_id": _stable_event_id(identity),
