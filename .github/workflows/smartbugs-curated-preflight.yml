@@ -1,4 +1,9 @@
 name: SmartBugs pinned parser preflight
+run-name: "SmartBugs Curated parser preflight (${{ github.sha }})"
+
+concurrency:
+  group: smartbugs-curated-preflight-${{ github.ref }}
+  cancel-in-progress: false
 
 on:
   workflow_dispatch:
