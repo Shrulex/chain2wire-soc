@@ -89,3 +89,12 @@ ProfMal grounds the static/dynamic package-behaviour graph subsystem, but it is 
 6. Liu et al. — smart-contract detection and deterministic checks.
 
 The proposed contribution is not “a combination of five papers.” The testable question is whether **explicit identity/evidence-reference joins plus independently measured deterministic verification** improve the precision and auditability of cross-layer SOC decisions, and what data coverage/recall is sacrificed. The current implementation has engineering contracts for some of these mechanisms, but no public benchmark evidence yet supports a performance claim.
+
+## Additional 2026 package-dataset methodology (not an IEEE base-paper substitute)
+
+Two recent studies are useful as evaluation-design references rather than replacements for the five IEEE papers:
+
+- **Metadata Compressibility and Evaluation Bias in Malicious Package Detection for NPM and PyPI** (2026): the authors explicitly distinguish presumed-benign samples from verified benign packages and group related packages/maintainers/name-similarity families before splitting. Link: [MDPI article](https://www.mdpi.com/2624-800X/6/5/160).
+- **Version context and control construction in machine learning detection of malicious package updates across npm and PyPI** (2026): the study pairs a malicious release with the package's preceding version as a candidate control, and uses package-grouped and temporal evaluation. Link: [Scientific Reports article](https://www.nature.com/articles/s41598-026-71750-5).
+
+These papers reinforce the need to preserve “presumed benign” semantics, deduplicate package lineage, and use temporal holdouts. They do not admit any dataset to Chain2Wire, and their metrics are not project results.
