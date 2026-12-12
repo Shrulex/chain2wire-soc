@@ -57,3 +57,18 @@ All notable project changes are recorded here. Dates refer to merge or verificat
 ### CI maintenance — GitHub Actions major-version refresh (PR #107)
 - Upgraded `actions/setup-node` to v7 in both the main CI and dependency-security audit workflows, completing the v7 refresh for Checkout, Setup Python and Upload Artifact from PR #105.
 - Exact-head CPU/application CI and dependency audits passed.
+
+
+### Security — bounded API request bodies (PR #110)
+- Added a shared ASGI request-body guard to the SOC and ingestion APIs. It rejects over-limit declared Content-Length before parsing and counts the streamed body so chunked requests cannot evade the cap.
+- Preserved the established limits: 1 MiB default mutations; SOC SBOM 2 MiB; telemetry import 10 MiB; Sigma YAML 16 KiB; GitHub webhook 1 MiB. The dashboard rule-toggle proxy is independently capped at 1 KiB.
+- Added nine focused regressions for early rejection, exact-boundary acceptance, route overrides, chunked streams, malformed/duplicate/very long Content-Length values and trailing-slash path normalization.
+- PR #110 exact head passed 504 CPU/application tests (11 skipped), the dashboard production build/full-stack smoke, Python/dashboard dependency audits, live Redpanda, CISA, public telemetry, malicious-package compatibility and pinned OpenSSF dataset admission.
+- These controls do not provide a distributed rate limiter, aggregate concurrency cap, DDoS defence or response-size limit.
+
+### Security — dashboard same-origin POST boundary (PR #112)
+- Added a fail-closed Origin and Fetch Metadata check before body reads or proxying on telemetry import, SBOM analysis/optional OSV lookup, Sigma rule import, and Sigma rule enable/disable.
+- Missing, opaque, mismatched or non-same-origin browser requests are rejected with HTTP 403. The hosted triage POST remains hard-disabled with HTTP 405.
+- Added a Node regression script to the CPU/application CI and covered valid same-origin, absent/mismatched/opaque/malformed origin, and cross-site/same-site/unknown Fetch Metadata cases.
+- PR #112 exact head passed 504 CPU/application tests (11 skipped), the origin regression script, Next.js production build/TypeScript/static generation, Python/dashboard dependency audits and CISA compatibility.
+- This is CSRF defence-in-depth, not authentication or RBAC. The public Render dashboard remains read-only.
