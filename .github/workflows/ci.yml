@@ -70,7 +70,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Set up Node.js for dashboard production build
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
