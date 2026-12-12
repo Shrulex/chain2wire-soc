@@ -28,6 +28,7 @@ TOPIC_RECORD_TYPES = {
     "zeek.flows": "zeek_connection",
     "wire.drift": "flow_drift_observation",
     "security.telemetry": "security_telemetry",
+    "security.sigma.matches": "sigma_rule_match",
 }
 DEFAULT_DLQ_TOPIC = "chain2wire.soc.quarantine"
 MAX_EVENT_BYTES = 1_048_576
