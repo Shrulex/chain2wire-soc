@@ -560,6 +560,37 @@ def run() -> None:
             "raw PR/build/Zeek/drift and trace-derived telemetry must not create incidents by themselves"
         )
 
+    producer = KafkaProducer(
+        bootstrap_servers=[KAFKA_BOOTSTRAP],
+        **kafka_client_security_options([KAFKA_BOOTSTRAP]),
+        acks="all",
+        retries=3,
+        max_in_flight_requests_per_connection=1,
+    )
+    try:
+        topic, duplicate_payload = event_payloads["relay-runtime-pr-001"]
+        duplicate_value = json.dumps(
+            duplicate_payload, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        duplicate_meta = producer.send(
+            topic,
+            key=b"relay-runtime-pr-001",
+            value=duplicate_value,
+        ).get(timeout=15)
+        duplicate_offset = _wait_group_offset(
+            topic,
+            duplicate_meta.partition,
+            duplicate_meta.offset + 1,
+        )
+        rows_after_replay = _soc_rows(list(expected))
+        pr_rows = [row for row in rows_after_replay if row[0] == "relay-runtime-pr-001"]
+        if len(pr_rows) != 1:
+            raise AssertionError(f"replayed message was not idempotent: {pr_rows!r}")
+    finally:
+        producer.close(timeout=10)
+
+    outage_recovery = _verify_soc_api_outage_recovery()
+
     # Exercise the dedicated Sigma-derived-evidence topic under the
     # runtime-test mTLS identity. This fixture validates transport and policy
     # plumbing only; it is not a detection benchmark or maliciousness label.
@@ -650,36 +681,6 @@ def run() -> None:
     if len(incidents_after_sigma) != 1:
         raise AssertionError("Expected exactly one human-review candidate after the Sigma-only event")
 
-    producer = KafkaProducer(
-        bootstrap_servers=[KAFKA_BOOTSTRAP],
-        **kafka_client_security_options([KAFKA_BOOTSTRAP]),
-        acks="all",
-        retries=3,
-        max_in_flight_requests_per_connection=1,
-    )
-    try:
-        topic, duplicate_payload = event_payloads["relay-runtime-pr-001"]
-        duplicate_value = json.dumps(
-            duplicate_payload, sort_keys=True, separators=(",", ":")
-        ).encode("utf-8")
-        duplicate_meta = producer.send(
-            topic,
-            key=b"relay-runtime-pr-001",
-            value=duplicate_value,
-        ).get(timeout=15)
-        duplicate_offset = _wait_group_offset(
-            topic,
-            duplicate_meta.partition,
-            duplicate_meta.offset + 1,
-        )
-        rows_after_replay = _soc_rows(list(expected))
-        pr_rows = [row for row in rows_after_replay if row[0] == "relay-runtime-pr-001"]
-        if len(pr_rows) != 1:
-            raise AssertionError(f"replayed message was not idempotent: {pr_rows!r}")
-    finally:
-        producer.close(timeout=10)
-
-    outage_recovery = _verify_soc_api_outage_recovery()
 
     poison_id = "relay-runtime-poison-001"
     sentinel = "RAW_PAYLOAD_MUST_NOT_ENTER_QUARANTINE"
