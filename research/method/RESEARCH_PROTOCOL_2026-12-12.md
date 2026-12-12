@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data execution gate remains closed.  
-**Code branch:** main at cc4350664cece31719b9165b5a616f531978902b (baseline recorded for this research refresh).
+**Code branch:** main at 3043135f8e8d4dff65b5e88388580ee44ed892ad (includes PR #99 request logging, PR #101 in-process Uvicorn logger suppression, and PR #103 complete verifier-binding coverage).
 
 ## 1. Research question
 
@@ -55,7 +55,7 @@ Fail closed when a required licence, source checksum, label definition or split 
 
 ### 5.1 OpenSSF Malicious Packages
 
-The current main branch admits a pinned OpenSSF OSV metadata snapshot for local SBOM analyst context. It retains active MAL report identifiers, exact package identities and explicit affected versions, excludes withdrawn reports, hashes source reports and does not acquire or execute package archives.
+The current main branch admits a pinned OpenSSF OSV metadata snapshot for local SBOM analyst context. PR #98 additionally makes validated Sigma matches first-class derived SOC evidence events using an exact source-event link; those matches remain context-only and do not create an incident or automatic response. It retains active MAL report identifiers, exact package identities and explicit affected versions, excludes withdrawn reports, hashes source reports and does not acquire or execute package archives.
 
 **Permitted role:** positive threat-intelligence context for exact-version SBOM candidate review.
 
@@ -172,3 +172,30 @@ A paper may claim empirical detection/triage performance only after at least one
 7. a transparent limitations/threats-to-validity section.
 
 For the full cross-layer hypothesis, a further joined multi-source dataset with stable identity references and incident-level ground truth is required. A subsystem benchmark alone cannot validate the entire Chain2Wire system hypothesis.
+
+## 11. 12 December 2026 candidate corpus screen
+
+The full read-only screen and references are in `research/datasets/CANDIDATE_DATASET_SCREEN_2026-12-12.md`.
+
+- **OpTC:** highest-value potential cross-layer red-team corpus because endpoint and Bro network data are linked by eCAR/Bro IDs and a red-team ground-truth artefact is published. The release is approximately 1 TB compressed, external-hosted and imperfect; a bounded, immutable, checksummed sample and event-level label mapping are prerequisites. No archive was acquired.
+- **LANL Unified Host-and-Network:** 90 days of Windows host events and NetFlow with matched de-identified device identities. It is unlabelled and contains no known attacks in the independent catalogue. Use only for parser and association-coverage analysis; do not call it a malicious/benign benchmark.
+- **MalwareBench:** a promising malicious/neutral package source, but full access is request-gated and the README defines neutral as no discovered malware. Require source-level rights and independent negative-label review.
+- **Mendeley NPM V2:** the landing record identifies CC BY 4.0 and a 20.5 MB ZIP containing labelled JavaScript source folders, but no associated publication is recorded and label provenance, package/version identity, class counts and per-source licences remain unknown. A dataset-record licence is not a blanket grant over third-party package source files.
+
+No new public corpus is admitted by this screen. Before any import, pin exact release and selected files, record archive/file SHA-256 and size, inspect per-source licences, preserve label semantics, deduplicate and split by package/family/host/session/incident group, and store a deterministic split manifest. Missing advisory reports are not benign labels.
+
+## 12. Deterministic verifier-binding completeness gate (PR #103)
+
+The SOC adjudicator now requires every code/flow detector alert in an incident to have an explicit identity binding to a deterministic sandbox result before it can emit an automatic disposition. The current implementation records the set of verifier-bound alert IDs and the set of unbound detector alert IDs. If any code/flow alert is unbound, if any verifier outcome is TIMEOUT/HARNESS_ERROR/INCONCLUSIVE, if linked outcomes conflict, or if a verdict is orphaned, the result remains `NEEDS_HUMAN`.
+
+This is a **reference-completeness rule**, not proof that the alert was independently reproduced or that a verdict is correct. A single verifier object may have an explicit code-event and flow-alert reference; this establishes two identity links to the same deterministic result, not two independent experiments. Report the verifier's scope and fixture/harness context. Never describe an explicit binding as cryptographic provenance or as a complete behavioral validation of every detector.
+
+`ESCALATE_BLOCK` is an adjudicated SOC disposition label. The current policy path does not itself execute an isolation, firewall, package quarantine or blocking action. Any future response automation requires a separate authorization, dry-run, approval and rollback design.
+
+## 13. Verifier submission privilege and CI baseline
+
+PR #106 separates the credential that can write a `SandboxVerdict` from the general SOC ingestion credential. For remote verifier-result ingestion, a client must hold both `SOC_API_TOKEN` and the dedicated `SOC_VERIFIER_TOKEN` (sent as `X-Chain2Wire-Verifier-Token`). If the dedicated token is unset, remote verdict writes fail closed; loopback/local test clients preserve the development workflow. The ordinary Redpanda relay does not possess or forward the verifier token.
+
+This reduces privilege but does not cryptographically attest the producer, runtime, binary, isolation boundary or verdict. A compromised dedicated token can still be used to forge a record. Do not treat the credential as a sandbox attestation.
+
+PR #107 completes the Setup Node v7 upgrade in both the main CPU/application workflow and dependency-security audit workflow. Current code main is `701ec4faf6b55dd50aa0cd3cd125cba0466320a5`.
