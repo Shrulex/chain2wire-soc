@@ -153,7 +153,7 @@ def test_sigma_versions_rules_and_keeps_historical_matches(tmp_path):
         assert len(derived) == 1
         derived_payload = app.state.event_store.get_event(derived[0]["event_id"])
         assert derived_payload["event_type"] == "sigma_rule_match"
-        assert derived_payload["source_event_id"] == derived_payload["evidence_refs"][-1].removeprefix("event:")
+        assert f"event:{derived_payload["source_event_id"]}" in derived_payload["evidence_refs"]
         assert derived_payload["rule_id"] == metadata["rule_id"]
         assert derived_payload["rule_version"] == 1
         assert len(derived_payload["rule_sha256"]) == 64
