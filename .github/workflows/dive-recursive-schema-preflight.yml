@@ -1,0 +1,390 @@
+name: DIVE recursive feature schema preflight
+run-name: "DIVE recursive schema preflight (${{ github.sha }})"
+
+concurrency:
+  group: dive-recursive-schema-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dive-recursive-schema-preflight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-selected-archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify and inspect selected DIVE feature/label archives
+        env:
+          RECORD_ID: "18519253"
+          OUTPUT_PATH: ${{ runner.temp }}/dive-recursive-schema-summary.json
+        run: |
+          python - <<'PY'
+          import csv
+          import hashlib
+          import io
+          import json
+          import os
+          import re
+          import time
+          import urllib.error
+          import urllib.request
+          import zipfile
+          from collections import Counter
+          from pathlib import PurePosixPath
+          from xml.etree import ElementTree as ET
+          from pathlib import Path
+
+          RECORD_ID = int(os.environ["RECORD_ID"])
+          SELECTED = {"DIVE_Preprocessed_Data.zip", "DIVE_Labels.zip"}
+          MAX_ARCHIVE_BYTES = 20 * 1024 * 1024
+          MAX_MEMBERS = 2000
+          MAX_MEMBER_BYTES = 100 * 1024 * 1024
+          MAX_EXPANDED_PER_ZIP = 512 * 1024 * 1024
+          MAX_TOTAL_EXPANDED = 1024 * 1024 * 1024
+          MAX_DEPTH = 2
+          MAX_CSV_ROWS = 1_000_000
+          USER_AGENT = "Chain2Wire-SOC-DIVE-recursive-schema-audit/1.0"
+          LABEL_ALIASES = {
+              "reentrancy": "Reentrancy",
+              "access control": "Access Control",
+              "access_control": "Access Control",
+              "arithmetic": "Arithmetic",
+              "arithmetic issues": "Arithmetic",
+              "unchecked return values": "Unchecked Return Values",
+              "unchecked low-level calls": "Unchecked Return Values",
+              "dos": "DoS",
+              "bad randomness": "Bad Randomness",
+              "front running": "Front Running",
+              "time manipulation": "Time manipulation",
+          }
+
+          total_expanded = 0
+          table_counter = 0
+
+          def fetch_json(url):
+              request = urllib.request.Request(
+                  url,
+                  headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+              )
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(request, timeout=30) as response:
+                          if response.status != 200:
+                              raise RuntimeError(f"HTTP {response.status}")
+                          return json.loads(response.read().decode("utf-8"))
+                  except (urllib.error.URLError, TimeoutError, RuntimeError):
+                      if attempt == 2:
+                          raise
+                      time.sleep(attempt + 1)
+              raise RuntimeError("unreachable")
+
+          def download_checked(record_id, file_entry):
+              key = file_entry["key"]
+              expected_size = file_entry.get("size")
+              checksum = file_entry.get("checksum") or ""
+              if not isinstance(expected_size, int) or expected_size <= 0 or expected_size > MAX_ARCHIVE_BYTES:
+                  raise RuntimeError(f"Refusing unexpected archive size for {key}: {expected_size}")
+              match = re.fullmatch(r"md5:([0-9a-fA-F]{32})", checksum)
+              if not match:
+                  raise RuntimeError(f"Missing publisher MD5 for {key}: {checksum!r}")
+              links = file_entry.get("links") or {}
+              url = links.get("content") or links.get("download")
+              if not url:
+                  url = f"https://zenodo.org/api/records/{record_id}/files/{key}/content"
+              if not url.startswith("https://zenodo.org/"):
+                  raise RuntimeError(f"Unexpected download host for {key}")
+              request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+              payload = bytearray()
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      payload.extend(chunk)
+                      if len(payload) > MAX_ARCHIVE_BYTES:
+                          raise RuntimeError(f"Download exceeded cap for {key}")
+              if len(payload) != expected_size:
+                  raise RuntimeError(f"Size mismatch for {key}: expected {expected_size}, got {len(payload)}")
+              md5 = hashlib.md5(payload).hexdigest()
+              if md5.lower() != match.group(1).lower():
+                  raise RuntimeError(f"Publisher MD5 mismatch for {key}")
+              return bytes(payload), md5, hashlib.sha256(payload).hexdigest()
+
+          def ignored_metadata(name):
+              normalized = name.replace("\\", "/")
+              base = PurePosixPath(normalized).name
+              return (
+                  normalized.startswith("__MACOSX/")
+                  or base == ".DS_Store"
+                  or base.startswith("._")
+              )
+
+          def extension(name, payload_prefix=b""):
+              suffix = PurePosixPath(name).suffix.lower()
+              if re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
+                  return suffix
+              if payload_prefix.startswith(b"PK\x03\x04"):
+                  return ".zip_or_xlsx"
+              if payload_prefix.startswith(b"PAR1"):
+                  return ".parquet"
+              if payload_prefix.startswith(b"\x80"):
+                  return ".pickle_like"
+              return "[no_extension]"
+
+          def xlsx_schema(payload):
+              ns = {
+                  "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+                  "rel": "http://schemas.openxmlformats.org/package/2006/relationships",
+              }
+              with zipfile.ZipFile(io.BytesIO(payload)) as book:
+                  names = set(book.namelist())
+                  if "xl/workbook.xml" not in names:
+                      return {"status": "not_a_recognized_xlsx"}
+                  workbook = ET.fromstring(book.read("xl/workbook.xml"))
+                  relationships = {}
+                  if "xl/_rels/workbook.xml.rels" in names:
+                      rel_root = ET.fromstring(book.read("xl/_rels/workbook.xml.rels"))
+                      for rel in rel_root.findall("rel:Relationship", ns):
+                          relationships[rel.attrib.get("Id")] = rel.attrib.get("Target", "")
+                  shared = []
+                  if "xl/sharedStrings.xml" in names and book.getinfo("xl/sharedStrings.xml").file_size <= 20 * 1024 * 1024:
+                      shared_root = ET.fromstring(book.read("xl/sharedStrings.xml"))
+                      shared = ["".join(x.itertext())[:160] for x in shared_root.findall("m:si", ns)]
+                  sheets = []
+                  for sheet_index, sheet in enumerate(workbook.findall("m:sheets/m:sheet", ns), start=1):
+                      rel_id = sheet.attrib.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+                      target = relationships.get(rel_id, "")
+                      path = target.lstrip("/") if target.startswith("/") else "xl/" + target.lstrip("./")
+                      item = {"sheet_index": sheet_index, "sheet_name": sheet.attrib.get("name", f"sheet_{sheet_index}"), "headers": []}
+                      if path in names and book.getinfo(path).file_size <= 20 * 1024 * 1024:
+                          root = ET.fromstring(book.read(path))
+                          dimension = root.find("m:dimension", ns)
+                          if dimension is not None:
+                              item["declared_dimension"] = dimension.attrib.get("ref")
+                          first_row = root.find("m:sheetData/m:row", ns)
+                          headers = []
+                          if first_row is not None:
+                              for cell in first_row.findall("m:c", ns)[:300]:
+                                  value = cell.find("m:v", ns)
+                                  inline = cell.find("m:is", ns)
+                                  text = ""
+                                  if value is not None:
+                                      raw = value.text or ""
+                                      if cell.attrib.get("t") == "s":
+                                          try:
+                                              text = shared[int(raw)]
+                                          except (ValueError, IndexError):
+                                              text = "[shared_string_unavailable]"
+                                      else:
+                                          text = raw[:160]
+                                  elif inline is not None:
+                                      text = "".join(inline.itertext())[:160]
+                                  headers.append(text)
+                          item["headers"] = headers
+                          item["header_column_count"] = len(headers)
+                          item["status"] = "first_row_schema_only"
+                      else:
+                          item["status"] = "sheet_not_resolved"
+                      sheets.append(item)
+                  return {"status": "metadata_only", "sheets": sheets}
+
+          def inspect_csv(zf, info, file_type):
+              global table_counter
+              table_counter += 1
+              delimiter = "\t" if file_type == ".tsv" else ","
+              with zf.open(info, "r") as binary:
+                  text = io.TextIOWrapper(binary, encoding="utf-8-sig", errors="replace", newline="")
+                  reader = csv.reader(text, delimiter=delimiter)
+                  headers = next(reader, [])
+                  headers = [str(item).strip()[:160] for item in headers[:400]]
+                  header_norm = [item.lower().strip() for item in headers]
+                  id_index = next((i for i, item in enumerate(header_norm) if item in {"contractid", "contract_id", "contract address", "contractaddress", "address"}), None)
+                  label_indices = {
+                      i: LABEL_ALIASES[item]
+                      for i, item in enumerate(header_norm)
+                      if item in LABEL_ALIASES
+                  }
+                  positives = Counter()
+                  value_errors = Counter()
+                  unique_ids = set()
+                  duplicate_id_rows = 0
+                  blank_id_rows = 0
+                  row_count = 0
+                  numeric_counts = Counter()
+                  nonnumeric_counts = Counter()
+                  for row in reader:
+                      row_count += 1
+                      if row_count > MAX_CSV_ROWS:
+                          raise RuntimeError(f"CSV row cap exceeded in table {table_counter}")
+                      if id_index is not None:
+                          value = row[id_index].strip() if id_index < len(row) else ""
+                          if not value:
+                              blank_id_rows += 1
+                          else:
+                              hashed = hashlib.sha256(value.encode("utf-8", errors="replace")).digest()
+                              if hashed in unique_ids:
+                                  duplicate_id_rows += 1
+                              else:
+                                  unique_ids.add(hashed)
+                      for index, category in label_indices.items():
+                          value = row[index].strip().lower() if index < len(row) else ""
+                          if value in {"1", "true", "yes"}:
+                              positives[category] += 1
+                          elif value not in {"0", "false", "no"}:
+                              value_errors[category] += 1
+                  return {
+                      "table_index": table_counter,
+                      "archive_depth": None,
+                      "file_type": file_type,
+                      "uncompressed_bytes": info.file_size,
+                      "header_candidate": headers,
+                      "header_column_count": len(headers),
+                      "data_rows": row_count,
+                      "identifier_column_present": id_index is not None,
+                      "unique_identifier_count": len(unique_ids) if id_index is not None else None,
+                      "duplicate_identifier_rows": duplicate_id_rows if id_index is not None else None,
+                      "blank_identifier_rows": blank_id_rows if id_index is not None else None,
+                      "known_category_positive_counts": dict(sorted(positives.items())),
+                      "non_binary_or_missing_label_cells": dict(sorted(value_errors.items())),
+                      "numeric_feature_scan": "not_computed_in_schema_pass",
+                  }
+
+          def inspect_zip(payload, archive_label, depth):
+              global total_expanded
+              with zipfile.ZipFile(io.BytesIO(payload)) as zf:
+                  infos = zf.infolist()
+                  if len(infos) > MAX_MEMBERS:
+                      raise RuntimeError(f"Too many ZIP members at depth {depth}")
+                  expanded = sum(item.file_size for item in infos)
+                  total_expanded += expanded
+                  if expanded > MAX_EXPANDED_PER_ZIP or total_expanded > MAX_TOTAL_EXPANDED:
+                      raise RuntimeError(f"ZIP expansion budget exceeded at depth {depth}")
+                  if any(item.file_size > MAX_MEMBER_BYTES for item in infos):
+                      raise RuntimeError(f"Member size exceeds cap at depth {depth}")
+                  if any(item.flag_bits & 0x1 for item in infos):
+                      raise RuntimeError(f"Encrypted member at depth {depth}")
+                  bad = zf.testzip()
+                  if bad is not None:
+                      raise RuntimeError(f"ZIP CRC failure at depth {depth}")
+                  extension_counts = Counter()
+                  ignored_count = 0
+                  table_rows = []
+                  nested_rows = []
+                  for info in infos:
+                      if info.is_dir():
+                          continue
+                      if ignored_metadata(info.filename):
+                          ignored_count += 1
+                          continue
+                      prefix = b""
+                      if info.file_size > 0:
+                          with zf.open(info) as member:
+                              prefix = member.read(16)
+                      file_type = extension(info.filename, prefix)
+                      extension_counts[file_type] += 1
+                      if file_type in {".zip", ".zip_or_xlsx"} and depth < MAX_DEPTH:
+                          nested = zf.read(info)
+                          try:
+                              with zipfile.ZipFile(io.BytesIO(nested)):
+                                  nested_rows.append(inspect_zip(nested, f"{archive_label}/nested-{len(nested_rows)+1}", depth + 1))
+                          except zipfile.BadZipFile:
+                              if file_type == ".zip_or_xlsx":
+                                  try:
+                                      table_rows.append({
+                                          "table_index": None,
+                                          "archive_depth": depth,
+                                          "file_type": ".xlsx",
+                                          "uncompressed_bytes": info.file_size,
+                                          "schema": xlsx_schema(nested),
+                                      })
+                                  except Exception:
+                                      table_rows.append({
+                                          "table_index": None,
+                                          "archive_depth": depth,
+                                          "file_type": ".xlsx",
+                                          "uncompressed_bytes": info.file_size,
+                                          "schema": {"status": "schema_parse_unavailable"},
+                                      })
+                      elif file_type in {".csv", ".tsv"}:
+                          table = inspect_csv(zf, info, file_type)
+                          table["archive_depth"] = depth
+                          table_rows.append(table)
+                      elif file_type == ".xlsx":
+                          table_rows.append({
+                              "table_index": None,
+                              "archive_depth": depth,
+                              "file_type": ".xlsx",
+                              "uncompressed_bytes": info.file_size,
+                              "schema": xlsx_schema(zf.read(info)),
+                          })
+                  return {
+                      "archive_label": archive_label,
+                      "depth": depth,
+                      "member_count": len(infos),
+                      "expanded_bytes": expanded,
+                      "ignored_macos_metadata_count": ignored_count,
+                      "member_type_counts": dict(sorted(extension_counts.items())),
+                      "tables": table_rows,
+                      "nested_archives": nested_rows,
+                  }
+
+          record = fetch_json(f"https://zenodo.org/api/records/{RECORD_ID}")
+          metadata = record.get("metadata") or {}
+          license_data = metadata.get("license") or {}
+          license_id = license_data.get("id") if isinstance(license_data, dict) else license_data
+          if record.get("id") != RECORD_ID or license_id != "cc-by-4.0":
+              raise SystemExit("Fail closed: unexpected record ID or dataset-level licence")
+          entries = {row.get("key"): row for row in record.get("files", []) if row.get("key")}
+          if not SELECTED.issubset(entries):
+              raise SystemExit("Required preprocessed/label archives are absent")
+
+          summaries = []
+          for key in sorted(SELECTED):
+              payload, md5, sha256 = download_checked(RECORD_ID, entries[key])
+              structure = inspect_zip(payload, key, 0)
+              summaries.append({
+                  "archive_key": key,
+                  "downloaded_bytes": len(payload),
+                  "publisher_md5_verified": True,
+                  "md5": md5,
+                  "sha256": sha256,
+                  "structure": structure,
+              })
+
+          summary = {
+              "record_id": RECORD_ID,
+              "doi": metadata.get("doi"),
+              "dataset_license_id": license_id,
+              "selected_archives": summaries,
+              "acquisition_boundary": {
+                  "raw_archive_downloaded": False,
+                  "eda_archive_downloaded": False,
+                  "only_preprocessed_and_labels_archives_downloaded": True,
+                  "archive_extraction_to_disk": False,
+                  "source_or_bytecode_executed": False,
+                  "contract_ids_or_data_rows_persisted": False,
+                  "model_training_performed": False,
+                  "performance_metrics_computed": False,
+              },
+          }
+          Path(os.environ["OUTPUT_PATH"]).write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload schema and aggregate-only report
+        uses: actions/upload-artifact@v7
+        with:
+          name: dive-recursive-schema-summary
+          path: ${{ runner.temp }}/dive-recursive-schema-summary.json
+          if-no-files-found: error
+          retention-days: 14
