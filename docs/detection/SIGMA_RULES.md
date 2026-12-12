@@ -22,16 +22,19 @@ Unknown products, modifiers and condition syntax are rejected at import. The eva
 - Matches are persisted idempotently by event ID, rule ID and rule version.
 - Import or activation replays at most the latest 5,000 stored normalized security telemetry events.
 - Rules run only after telemetry has been normalized and accepted into the event store.
-- A match is context only. It does not create an incident, modify the triage verdict, trigger a response, or block a host.
+- A match is context only. It is stored locally and, when a publisher is configured, enters the durable outbox for the dedicated security.sigma.matches topic. It is not an independent maliciousness verdict and never triggers a response or blocks a host.
+- The ingestion API derives sigma_rule_match records internally from a validated stored security_telemetry event and a pinned rule version/SHA-256. The public raw IngestionEvent union does not accept client-supplied Sigma match records.
+- The derived record contains the exact source_event_id, rule ID/version/digest, matched selections, and rule-authored ATT&CK tags. The SOC relay validates the typed record and stores it as sigma_rule_match; correlation links it to a source telemetry record only by exact event ID. Scenario ID and timestamp do not create this link.
+- The SOC read API exposes GET /api/v1/telemetry/sigma-matches (SOC read credential required). The Rules dashboard shows local matches separately from records observed in the downstream SOC store. A local match is not reported as relayed until it is present in the SOC store.
 
 ## Operator workflow
 
 1. Open Detection rules in the dashboard.
 2. Upload a YAML rule. The API validates only the documented subset and rejects unsupported features.
 3. Enable or disable the rule. Re-enabling replays the bounded telemetry history; old matches remain versioned.
-4. Review matches together with source and event metadata.
+4. Review local matches together with source and event metadata. In a connected full-lab deployment, check the separate Forwarded rule matches panel to confirm that the derived record reached the SOC relay/store; pending_outbox is an ingestion-outbox count, not proof of delivery.
 
-The hosted Render demo is read-only and does not expose rule uploads or mutations. A rule match is not a confirmed incident; analyst review and corroborating evidence remain required.
+The hosted Render demo is read-only and does not expose rule uploads or mutations. A Sigma-only case can be correlated for analyst review, but the Investigator/Challenger/Judge policy must return NEEDS_HUMAN; Sigma alone cannot auto-escalate, auto-dismiss, or trigger a response. SARIF exports the match as a note with contextOnly=true and independentMaliciousnessVerdict=false. The source telemetry event and rule definition still need analyst review and independent corroboration.
 
 ## MITRE ATT&CK rule-tag references
 
