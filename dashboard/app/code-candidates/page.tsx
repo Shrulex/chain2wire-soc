@@ -200,7 +200,7 @@ export default function CodeCandidatesPage() {
                     placeholder="Search repository, file, rule, PR or hash…"
                     aria-label="Search code candidates"
                   />
-                  <button className="secondary-button" type="button" onClick={() => void requestCandidates()} disabled={state === "loading"}>REFRESH</button>
+                  <button className="secondary-button" type="button" onClick={() => void requestCandidates()}>REFRESH</button>
                 </div>
               </div>
               {visible.length === 0 ? (
