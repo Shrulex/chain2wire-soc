@@ -391,6 +391,13 @@ def test_soc_sigma_match_read_route_requires_read_token_and_returns_context_only
 
 def test_sigma_match_is_included_in_bounded_provenance_graph():
     app = create_app(store=SQLiteSocStore())
+    source_payload = {
+        "event_id": "graph-source-event",
+        "scenario_id": "graph-sigma-scenario",
+        "source_name": "security.xml",
+        "source_format": "windows_event_xml",
+        "category": "authentication",
+    }
     payload = {
         "event_id": "graph-sigma-match",
         "alert_id": "graph-sigma-match",
@@ -408,6 +415,10 @@ def test_sigma_match_is_included_in_bounded_provenance_graph():
         "source_category": "process",
     }
     with TestClient(app) as client:
+        source = client.post(
+            "/api/v1/records",
+            json={"record_type": "security_telemetry", "payload": source_payload},
+        )
         inserted = client.post(
             "/api/v1/records",
             json={"record_type": "sigma_rule_match", "payload": payload},
@@ -416,9 +427,14 @@ def test_sigma_match_is_included_in_bounded_provenance_graph():
             "/api/v1/provenance/graph?scenario_id=graph-sigma-scenario&limit=100"
         )
 
+    assert source.status_code == 200
     assert inserted.status_code == 200
     assert graph.status_code == 200
+    nodes = graph.json()["nodes"]
+    assert any(item["record_type"] == "sigma_rule_match" for item in nodes)
+    assert any(item["record_type"] == "security_telemetry" for item in nodes)
     assert any(
-        item["record_type"] == "sigma_rule_match"
-        for item in graph.json()["nodes"]
+        item["reference_type"] == "event_id"
+        and item["value"] == "graph-source-event"
+        for item in graph.json()["shared_references"]
     )
