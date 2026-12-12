@@ -12,7 +12,6 @@
 | MalPacDetector (IEEE TIFS 2025) | [CC BY 4.0 author-version PDF](https://www.researchgate.net/publication/392743971_MalPacDetector_An_LLM-Based_Malicious_NPM_Package_Detector/fulltext/6851131f11be4823fbdeeeae/MalPacDetector-An-LLM-Based-Malicious-NPM-Package-Detector.pdf) · [IEEE Xplore record](https://ieeexplore.ieee.org/document/11037372) | ResearchGate lists the public full text under CC BY 4.0; the accessible author manuscript itself carries the CC BY 4.0 notice. This is not the final publisher PDF. The current execution environment could not fetch the PDF bytes, so no SHA-256 or binary copy was produced. | Link only pending byte retrieval and file-hash verification; if later stored, retain the complete original CC BY notice and attribution. |
 | Alert2Vec (IEEE TDSC 2026) | [IEEE Xplore record](https://ieeexplore.ieee.org/abstract/document/11164361) | IEEE record/abstract located; no lawful public author PDF identified during this screen. | Link only; obtain through institutional access or author request. |
 | Smart-contract deep learning + expert rules (IEEE Access 2023) | [IEEE PDF access](https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?arnumber=10190630) · [IEEE record](https://ieeexplore.ieee.org/document/10190630) | Surfaced author-version notice states CC BY-NC-ND 4.0. Confirm exact notice and version before redistribution. No derivative edits are allowed under ND terms. | Not mirrored. If later shared, only unchanged original bytes with required attribution/licence notice and SHA-256. |
-
 | MalGuard (IEEE DSC 2025) | [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11360395) | Record/abstract found; no redistribution licence or author PDF confirmed. | Link only; no binary. |
 | HERCULE (IEEE/ACM ICSE-SEIP 2025) | [IEEE Xplore](https://ieeexplore.ieee.org/document/11121698) | Record/abstract found; author PDF/redistribution rights not confirmed. | Link only; no binary. |
 | ContractScanner (IEEE TNSE 2025 online) | [IEEE Xplore](https://ieeexplore.ieee.org/document/11054301) | Record/abstract found; no redistribution licence confirmed. | Link only; no binary. |
@@ -22,6 +21,11 @@
 | SmartCFG (ACSAC Workshops 2024) | [IEEE Xplore](https://ieeexplore.ieee.org/document/10917792) | Record/abstract found; no redistribution licence confirmed. | Link only; no binary. |
 | HF-Sec (IEEE IJCNN 2025) | [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11227855) | Record/abstract found; no redistribution licence confirmed. | Link only; no binary. |
 | VulCrosser (IEEE ICBCTIS 2025) | [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11387622) | Record/abstract found; no redistribution licence confirmed. | Link only; no binary. |
+
+| Ppin (IEEE TDSC 2026) | [DOI record](https://doi.org/10.1109/TDSC.2026.3710034) | DOI metadata/abstract found; no author PDF or redistribution licence verified. | Link only; no binary. |
+| TUMBLER (IEEE TDSC 2026) | [DOI record](https://doi.org/10.1109/TDSC.2026.3735452) | DOI metadata/abstract found; no author PDF or redistribution licence verified. | Link only; no binary. |
+| SheepHunter (IEEE TIFS 2026) | [DOI record](https://doi.org/10.1109/TIFS.2026.3734778) | DOI metadata/abstract found; no author PDF or redistribution licence verified. | Link only; no binary. |
+| Pegasus (IEEE CSCWD 2025) | [DOI record](https://doi.org/10.1109/CSCWD64889.2025.11033670) | DOI metadata/abstract found; no author PDF or redistribution licence verified. | Link only; no binary. |
 
 ## Operational reading guidance
 
