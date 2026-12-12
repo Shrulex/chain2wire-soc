@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from services.soc.evidence_graph import build_evidence_graph
 from services.soc.main import create_app
 from services.soc.store import SQLiteSocStore
-from shared.schemas import SecurityTelemetryEvent
+from shared.schemas import CodeStaticCandidate, SecurityTelemetryEvent
 
 
 def telemetry(
@@ -161,3 +161,50 @@ def test_provenance_graph_api_includes_unalerted_security_telemetry_and_bounds_s
         invalid_limit = client.get("/api/v1/provenance/graph?limit=2001")
         assert invalid_limit.status_code == 422
     store.close()
+
+
+def static_candidate_for_graph() -> CodeStaticCandidate:
+    graph_id = "codegraph-" + ("a" * 40)
+    evidence_hash = "b" * 64
+    return CodeStaticCandidate(
+        event_id="static-candidate:" + ("c" * 64),
+        scenario_id="candidate-only",
+        commit_sha="d" * 40,
+        source="npm_pkg",
+        repository="owner/repo",
+        file_path="packages/demo/index.js",
+        language="javascript",
+        rule_id="JS-EXEC-001",
+        sink_symbol="child_process.exec",
+        category="process_execution",
+        code_graph_id=graph_id,
+        code_node_id="node-17",
+        line_start=17,
+        source_sha256="e" * 64,
+        candidate_evidence_sha256=evidence_hash,
+        extractor_version="tree-sitter-language-pack@1.25.0",
+        candidate_status="static_candidate_not_a_verdict",
+        model_scored=False,
+        verified=False,
+        evidence_refs=[
+            f"codegraph:{graph_id}",
+            "rule:JS-EXEC-001",
+            f"candidate-evidence-sha256:{evidence_hash}",
+        ],
+    )
+
+
+def test_static_candidate_is_preserved_in_evidence_graph_as_non_alert_context():
+    candidate = static_candidate_for_graph()
+    graph = build_evidence_graph([candidate])
+
+    record = next(
+        node for node in graph["nodes"] if node["node_type"] == "record"
+    )
+    assert graph["record_count"] == 1
+    assert record["record_id"] == candidate.event_id
+    assert record["record_type"] == "code_static_candidate"
+    assert record["label"] == (
+        "static candidate · JS-EXEC-001 · packages/demo/index.js"
+    )
+    assert graph["graph_policy"]["anomaly_detection_performed"] is False
