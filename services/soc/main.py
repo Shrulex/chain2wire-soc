@@ -175,7 +175,7 @@ def create_app(
         if configured_verifier_token:
             supplied = supplied_verifier_token or ""
             if not supplied or not hmac.compare_digest(
-                supplied, configured_verifier_token
+                supplied.encode("utf-8"), configured_verifier_token.encode("utf-8")
             ):
                 raise HTTPException(
                     status_code=401,
