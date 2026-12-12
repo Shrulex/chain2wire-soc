@@ -10,6 +10,7 @@ from shared.schemas import (
     EncryptedFlowAlert,
     FlowDriftObservation,
     SandboxVerdict,
+    SigmaRuleMatchEvent,
     VerificationVerdict,
 )
 
@@ -339,3 +340,79 @@ def test_external_telemetry_and_build_metadata_without_alerts_cannot_create_inci
     )
     with pytest.raises(ValueError, match="at least one code or encrypted-flow alert"):
         ProvenanceCorrelator().correlate([build, telemetry], "scenario-001")
+
+
+def sigma_match(source_event_id="source-telemetry-001", **overrides):
+    values = {
+        "event_id": "sigma-match-001",
+        "alert_id": "sigma-match-001",
+        "source_event_id": source_event_id,
+        "scenario_id": "scenario-001",
+        "rule_id": "9eb99343-d336-4020-a3cd-67f3819e68ee",
+        "rule_version": 1,
+        "rule_title": "Account Tampering",
+        "rule_level": "medium",
+        "rule_status": "test",
+        "rule_sha256": "a" * 64,
+        "rule_tags": ["attack.initial-access"],
+        "matched_selections": ["selection_eid"],
+        "source_name": "security-export.xml",
+        "source_format": "windows_event_xml",
+        "source_category": "authentication",
+    }
+    values.update(overrides)
+    return SigmaRuleMatchEvent(**values)
+
+
+def test_sigma_match_correlates_only_to_its_exact_source_event():
+    from shared.schemas import SecurityTelemetryEvent
+
+    source = SecurityTelemetryEvent(
+        event_id="source-telemetry-001",
+        scenario_id="scenario-001",
+        source_name="security-export.xml",
+        source_format="xml",
+        canonical_record_sha256="1" * 64,
+        category="authentication",
+    )
+    unrelated = SecurityTelemetryEvent(
+        event_id="source-telemetry-002",
+        scenario_id="scenario-001",
+        source_name="other.xml",
+        source_format="xml",
+        canonical_record_sha256="2" * 64,
+        category="authentication",
+    )
+    match = sigma_match()
+
+    incident = ProvenanceCorrelator().correlate(
+        [source, unrelated, match], "scenario-001"
+    )
+
+    assert incident.sigma_match_ids == ["sigma-match-001"]
+    assert incident.linked_alert_ids == ["sigma-match-001"]
+    assert len(incident.edges) == 1
+    assert incident.edges[0].matched_keys == ["sigma.source_event_id"]
+    assert incident.edges[0].relation_type == "evidence_reference"
+    assert {incident.edges[0].source_record_id, incident.edges[0].target_record_id} == {
+        "source-telemetry-001", "sigma-match-001"
+    }
+
+
+def test_sigma_match_with_missing_source_event_remains_unlinked_context():
+    from shared.schemas import SecurityTelemetryEvent
+
+    source = SecurityTelemetryEvent(
+        event_id="actual-source-event",
+        scenario_id="scenario-001",
+        source_name="security-export.xml",
+        source_format="xml",
+        canonical_record_sha256="3" * 64,
+        category="authentication",
+    )
+    match = sigma_match(source_event_id="different-event-id")
+
+    incident = ProvenanceCorrelator().correlate([source, match], "scenario-001")
+
+    assert incident.edges == []
+    assert incident.sigma_match_ids == ["sigma-match-001"]

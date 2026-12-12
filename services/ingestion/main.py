@@ -315,9 +315,12 @@ def create_app(
         scanned, matches_created = (0, 0)
         if metadata["enabled"]:
             scanned, matches_created = _replay_sigma_rule(compiled, metadata, store)
+        _dispatch_pending(store, configured_publisher)
         return {
             "rule": metadata, "records_scanned": scanned,
             "matches_created": matches_created, "evaluation": "context_only",
+            "sigma_match_relay_configured": configured_publisher is not None,
+            "outbox_pending": store.pending_count(),
         }
 
     @app.post("/api/v1/rules/{rule_id}/enabled")
@@ -344,9 +347,12 @@ def create_app(
             if stored is not None:
                 compiled = compile_sigma_rule(stored["yaml_text"])
                 scanned, matches_created = _replay_sigma_rule(compiled, metadata, store)
+        _dispatch_pending(store, configured_publisher)
         return {
             "rule": metadata, "records_scanned": scanned,
             "matches_created": matches_created, "evaluation": "context_only",
+            "sigma_match_relay_configured": configured_publisher is not None,
+            "outbox_pending": store.pending_count(),
         }
 
     @app.get("/api/v1/outbox/status")
@@ -375,6 +381,14 @@ def create_app(
             )
             if not duplicate:
                 rule_matches_created = _evaluate_sigma_event(event, store)
+                if rule_matches_created:
+                    _dispatch_pending(store, configured_publisher)
+                    pending = store.pending_count()
+                    delivery_status = (
+                        "published" if configured_publisher is not None and pending == 0
+                        else "pending" if configured_publisher is not None
+                        else "not_configured"
+                    )
         except EventConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -388,6 +402,8 @@ def create_app(
             "duplicate": duplicate,
             "delivery_status": delivery_status,
             "rule_matches_created": rule_matches_created,
+            "sigma_match_relay_configured": configured_publisher is not None,
+            "outbox_pending": store.pending_count(),
         }
 
     @app.post("/webhooks/github", response_model=dict, status_code=status.HTTP_202_ACCEPTED)

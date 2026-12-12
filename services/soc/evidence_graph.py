@@ -70,6 +70,13 @@ def build_evidence_graph(
     edges: list[dict[str, Any]] = []
     reference_members: dict[str, set[str]] = {}
 
+    sigma_source_ids = {
+        value for item in selected
+        if get_record_type(item) == "sigma_rule_match"
+        for value in [_safe_reference(getattr(item, "source_event_id", None))]
+        if value is not None
+    }
+
     for record in selected:
         record_id = get_record_id(record)
         record_type = get_record_type(record)
@@ -98,6 +105,16 @@ def build_evidence_graph(
             value = _safe_reference(reference)
             if value:
                 references.append(("evidence_ref", value))
+
+        # Sigma-derived records identify their parent telemetry by exact event
+        # ID. Represent both sides with the same reference key so the global
+        # bipartite graph can display the precise source-event relationship.
+        if record_type == "sigma_rule_match":
+            source_event_id = _safe_reference(getattr(record, "source_event_id", None))
+            if source_event_id:
+                references.append(("event_id", source_event_id))
+        elif record_id in sigma_source_ids:
+            references.append(("event_id", record_id))
 
         seen: set[tuple[str, str]] = set()
         for kind, value in references:
@@ -157,7 +174,7 @@ def build_evidence_graph(
         "shared_references": shared_references,
         "truncated": bool(truncated),
         "graph_policy": {
-            "edge_basis": "exact shared PR/commit/build/container identifiers or exact evidence references",
+            "edge_basis": "exact shared PR/commit/build/container identifiers, exact evidence references, or an exact Sigma source event ID",
             "scenario_id_is_not_a_link": True,
             "timestamp_proximity_is_not_a_link": True,
             "host_or_ip_coincidence_is_not_a_link": True,

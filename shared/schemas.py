@@ -281,6 +281,41 @@ class SecurityTelemetryEvent(EventEnvelope):
         return value
 
 
+class SigmaTechniqueReference(StrictModel):
+    """Bounded MITRE ATT&CK reference copied from a validated Sigma rule tag."""
+
+    tag: str = Field(min_length=1, max_length=128)
+    technique_id: str = Field(pattern=r"^T[0-9]{4}(\.[0-9]{3})?$")
+    url: str = Field(min_length=1, max_length=256)
+    source: Literal["sigma_rule_tag"] = "sigma_rule_tag"
+
+
+class SigmaRuleMatchEvent(EventEnvelope):
+    """Derived rule-match evidence; never accepted as raw external ingestion."""
+
+    event_type: Literal["sigma_rule_match"] = "sigma_rule_match"
+    source: LayerSource = LayerSource.TELEMETRY
+    source_event_id: str = Field(min_length=1, max_length=512)
+    rule_id: str = Field(min_length=1, max_length=128)
+    rule_version: int = Field(ge=1)
+    rule_title: str = Field(min_length=1, max_length=256)
+    rule_level: Literal["informational", "low", "medium", "high", "critical"]
+    rule_status: Literal["stable", "test", "experimental", "deprecated", "unsupported"]
+    rule_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    rule_tags: list[str] = Field(default_factory=list, max_length=100)
+    matched_selections: list[str] = Field(min_length=1, max_length=20)
+    attack_tactics: list[str] = Field(default_factory=list, max_length=50)
+    attack_techniques: list[SigmaTechniqueReference] = Field(default_factory=list, max_length=50)
+    source_name: str = Field(min_length=1, max_length=256)
+    source_format: str = Field(min_length=1, max_length=64)
+    source_timestamp: datetime | None = None
+    source_category: str = Field(default="unknown", min_length=1, max_length=64)
+    source_action: str | None = Field(default=None, max_length=256)
+    source_severity: int | None = Field(default=None, ge=0, le=10)
+    source_host_name: str | None = Field(default=None, max_length=256)
+
+
+
 IngestionEvent = Annotated[
     Union[
         PullRequestEvent,

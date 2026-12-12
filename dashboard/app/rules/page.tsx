@@ -48,6 +48,27 @@ type RuleMatch = {
   };
 };
 
+type SocSigmaMatch = {
+  record_id: string;
+  alert_id?: string;
+  details: {
+    source_event_id: string;
+    rule_id: string;
+    rule_version: number;
+    rule_title: string;
+    rule_level: string;
+    rule_status: string;
+    rule_sha256: string;
+    matched_selections: string[];
+    source_name: string;
+    source_format: string;
+    source_timestamp?: string | null;
+    source_category: string;
+    source_action?: string | null;
+    source_host_name?: string | null;
+  };
+};
+
 type LoadState = "loading" | "ready" | "offline";
 
 function dateText(value: string | null | undefined): string {
@@ -59,6 +80,9 @@ function dateText(value: string | null | undefined): string {
 export default function RulesPage() {
   const [rules, setRules] = useState<Rule[]>([]);
   const [matches, setMatches] = useState<RuleMatch[]>([]);
+  const [socMatches, setSocMatches] = useState<SocSigmaMatch[]>([]);
+  const [socState, setSocState] = useState<"loading" | "ready" | "offline">("loading");
+  const [socError, setSocError] = useState("");
   const [state, setState] = useState<LoadState>("loading");
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -83,6 +107,20 @@ export default function RulesPage() {
     } catch (cause) {
       setState("offline");
       setError(cause instanceof Error ? cause.message : "Could not reach the local rule API.");
+    }
+
+    setSocState("loading");
+    setSocError("");
+    try {
+      const response = await fetch("/api/telemetry/sigma-matches?limit=200", { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "SOC evidence API is unavailable.");
+      setSocMatches(Array.isArray(payload) ? payload : []);
+      setSocState("ready");
+    } catch (cause) {
+      setSocMatches([]);
+      setSocState("offline");
+      setSocError(cause instanceof Error ? cause.message : "Could not reach the SOC evidence API.");
     }
   }
 
@@ -281,6 +319,42 @@ export default function RulesPage() {
                   ))}
                 </div>
               )}
+            </section>
+
+            <section className="panel incident-panel">
+              <div className="panel-header">
+                <div><div className="eyebrow">DOWNSTREAM SOC EVIDENCE</div><h2>Forwarded rule matches <span className="count-chip">{socMatches.length}</span></h2></div>
+                <span className="field-help">Latest 200 · exact source-event links</span>
+              </div>
+              {socState === "loading" && <div className="empty-state">Checking downstream SOC evidence store…</div>}
+              {socState === "offline" && (
+                <div className="empty-state error-state">
+                  <strong>SOC relay status unavailable</strong>
+                  <span>{socError}</span>
+                  <span>Local Sigma matches remain available above. Check the SOC API and authenticated relay configuration.</span>
+                </div>
+              )}
+              {socState === "ready" && socMatches.length === 0 && (
+                <div className="empty-state">No Sigma rule-match records have reached the SOC evidence store yet. A local rule match is not proof that the broker relay delivered it.</div>
+              )}
+              {socState === "ready" && socMatches.length > 0 && (
+                <div className="incident-list">
+                  {socMatches.map((item) => (
+                    <article className="incident-row" key={item.record_id}>
+                      <div className="incident-main">
+                        <strong>{item.details.rule_title}</strong>
+                        <span className="incident-meta">{item.details.rule_level.toUpperCase()} · rule v{item.details.rule_version} · {item.details.rule_status}</span>
+                        <span className="field-help">Source event {item.details.source_event_id} · {item.details.source_name} · {item.details.source_format}</span>
+                        <span className="field-help">Host: {item.details.source_host_name || "unknown"} · Category: {item.details.source_category} · Action: {item.details.source_action || "unknown"}</span>
+                        <span className="field-help">Matched selections: {item.details.matched_selections.join(", ")}</span>
+                        <span className="field-help">Rule SHA-256: {item.details.rule_sha256}</span>
+                      </div>
+                      <span className="count-chip">CONTEXT ONLY</span>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <p className="field-help">A forwarded Sigma match is a versioned, rule-derived evidence signal. It is not independent proof of malicious activity and cannot, by itself, escalate, dismiss or trigger response.</p>
             </section>
           </>}
           <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>SIGMA SUBSET · NO AUTOMATED RESPONSE</span></footer>

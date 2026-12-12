@@ -9,7 +9,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from shared.schemas import IngestionEvent
+from shared.schemas import IngestionEvent, SecurityTelemetryEvent, SigmaRuleMatchEvent
 from shared.sqlite_security import open_database
 
 
@@ -19,6 +19,7 @@ TOPICS = {
     "zeek_connection": "zeek.flows",
     "flow_drift_observation": "wire.drift",
     "security_telemetry": "security.telemetry",
+    "sigma_rule_match": "security.sigma.matches",
 }
 
 
@@ -109,7 +110,7 @@ class EventStore:
                 """
             )
 
-    def add_event(self, event: IngestionEvent) -> bool:
+    def add_event(self, event: IngestionEvent | SigmaRuleMatchEvent) -> bool:
         """Persist event and outbox record atomically; return True if duplicate."""
         event_payload = event.model_dump(mode="json")
         payload = json.dumps(
@@ -393,7 +394,85 @@ class EventStore:
         rule_version: int,
         match: dict[str, Any],
     ) -> bool:
+        """Persist a rule match and enqueue its typed SOC evidence event.
+
+        The derived event is created only from a stored, schema-validated source
+        telemetry record and a previously compiled rule. It is not accepted by
+        the public raw-event ingestion contract.
+        """
         rendered = json.dumps(match, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        with self._lock:
+            existing = self._connection.execute(
+                """SELECT match_json FROM sigma_matches
+                WHERE event_id=? AND rule_id=? AND rule_version=?""",
+                (event_id, rule_id, int(rule_version)),
+            ).fetchone()
+            if existing is not None:
+                if existing["match_json"] != rendered:
+                    raise EventConflictError(
+                        "the same source event and Sigma rule version produced different match evidence"
+                    )
+                return False
+            source_row = self._connection.execute(
+                "SELECT payload_json FROM events WHERE event_id=? AND event_type='security_telemetry'",
+                (event_id,),
+            ).fetchone()
+            rule_row = self._connection.execute(
+                "SELECT sha256 FROM sigma_rules WHERE rule_id=? AND rule_version=?",
+                (rule_id, int(rule_version)),
+            ).fetchone()
+
+        if source_row is None:
+            raise ValueError("Sigma match source telemetry event is unavailable")
+        if rule_row is None:
+            raise ValueError("Sigma match rule version is unavailable")
+
+        source_event = SecurityTelemetryEvent.model_validate(
+            json.loads(source_row["payload_json"])
+        )
+        digest = hashlib.sha256(
+            f"{event_id}\\0{rule_id}\\0{int(rule_version)}".encode("utf-8")
+        ).hexdigest()
+        match_event_id = "sigma-" + digest[:32]
+        match_event = SigmaRuleMatchEvent(
+            event_id=match_event_id,
+            alert_id=match_event_id,
+            source_event_id=source_event.event_id,
+            scenario_id=source_event.scenario_id,
+            pr_id=source_event.pr_id,
+            commit_sha=source_event.commit_sha,
+            build_id=source_event.build_id,
+            container_id=source_event.container_id,
+            evidence_refs=sorted(set([
+                *source_event.evidence_refs,
+                f"event:{source_event.event_id}",
+            ])),
+            rule_id=rule_id,
+            rule_version=int(rule_version),
+            rule_title=str(match.get("title") or "Untitled Sigma rule"),
+            rule_level=str(match.get("level") or "medium"),
+            rule_status=str(match.get("status") or "test"),
+            rule_sha256=str(rule_row["sha256"]),
+            rule_tags=list(match.get("tags") or []),
+            matched_selections=list(match.get("matched_selections") or []),
+            attack_tactics=list(match.get("attack_tactics") or []),
+            attack_techniques=list(match.get("attack_techniques") or []),
+            source_name=source_event.source_name,
+            source_format=source_event.source_format,
+            source_timestamp=source_event.timestamp,
+            source_category=source_event.category,
+            source_action=source_event.action,
+            source_severity=source_event.severity,
+            source_host_name=source_event.host_name,
+        )
+
+        # add_event writes the derived event and durable outbox row atomically.
+        # The match index is inserted afterwards; a retry is safe because the
+        # derived event ID is deterministic and the source/rule/version key is
+        # idempotent. A crash between these operations may leave a valid queued
+        # SOC evidence event but never drops the durable publication intent.
+        self.add_event(match_event)
+
         with self._lock:
             cursor = self._connection.execute(
                 """INSERT OR IGNORE INTO sigma_matches

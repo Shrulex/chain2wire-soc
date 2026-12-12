@@ -289,6 +289,19 @@ def create_app(
             "records": [summarize_record(record) for record in records],
         }
 
+    @app.get("/api/v1/telemetry/sigma-matches")
+    def list_sigma_rule_matches(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        require_readable(request, authorization)
+        try:
+            records = app.state.store.records_by_type("sigma_rule_match", limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return [summarize_record(record) for record in records]
+
     @app.get("/api/v1/telemetry/events")
     def list_security_telemetry(
         request: Request,
@@ -443,7 +456,7 @@ def create_app(
             raise HTTPException(status_code=422, detail="scenario_id must be 1–128 printable characters")
         if record_type is not None and record_type not in {
             "pull_request", "build_scenario", "zeek_connection", "code_alert",
-            "flow_alert", "flow_drift_observation", "security_telemetry", "sandbox_verdict",
+            "flow_alert", "flow_drift_observation", "security_telemetry", "sigma_rule_match", "sandbox_verdict",
         }:
             raise HTTPException(status_code=422, detail="unsupported record_type filter")
         try:

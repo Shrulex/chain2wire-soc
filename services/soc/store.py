@@ -405,7 +405,7 @@ class SQLiteSocStore:
             raise ValueError("scenario_id must be 1–128 printable characters")
         supported_types = {
             "pull_request", "build_scenario", "zeek_connection", "code_alert",
-            "flow_alert", "flow_drift_observation", "security_telemetry", "sandbox_verdict",
+            "flow_alert", "flow_drift_observation", "security_telemetry", "sigma_rule_match", "sandbox_verdict",
         }
         if record_type is not None and record_type not in supported_types:
             raise ValueError("unsupported record_type filter")

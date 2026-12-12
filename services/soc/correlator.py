@@ -11,6 +11,7 @@ from shared.schemas import (
     EncryptedFlowAlert,
     FlowDriftObservation,
     SandboxVerdict,
+    SigmaRuleMatchEvent,
 )
 from services.soc.models import (
     CorrelatedIncident,
@@ -36,7 +37,7 @@ def _relation_type(matched_keys: list[str]) -> str:
         return "execution_lineage"
     if keys & SOURCE_LINEAGE_FIELDS:
         return "source_lineage"
-    if "evidence_refs" in keys:
+    if "evidence_refs" in keys or "sigma.source_event_id" in keys:
         return "evidence_reference"
     raise ValueError("cannot classify an edge without an explicit match key")
 
@@ -52,6 +53,11 @@ def _explicit_matches(left: SocRecord, right: SocRecord) -> tuple[list[str], lis
 
     if shared_refs:
         matched.append("evidence_refs")
+
+    if isinstance(left, SigmaRuleMatchEvent) and left.source_event_id == getattr(right, "event_id", None):
+        matched.append("sigma.source_event_id")
+    if isinstance(right, SigmaRuleMatchEvent) and right.source_event_id == getattr(left, "event_id", None):
+        matched.append("sigma.source_event_id")
 
     # A deterministic verifier must point to a specific source alert/event.
     if isinstance(left, SandboxVerdict):
@@ -90,9 +96,10 @@ class ProvenanceCorrelator:
         drift_observations = [
             r for r in scenario_records if isinstance(r, FlowDriftObservation)
         ]
-        linked_alerts = [*code_alerts, *flow_alerts]
+        sigma_matches = [r for r in scenario_records if isinstance(r, SigmaRuleMatchEvent)]
+        linked_alerts = [*code_alerts, *flow_alerts, *sigma_matches]
         if not linked_alerts:
-            raise ValueError("at least one code or encrypted-flow alert is required")
+            raise ValueError("at least one code or encrypted-flow alert (or Sigma rule-match alert) is required")
 
         edges: list[CorrelationEdge] = []
         for left, right in combinations(scenario_records, 2):
@@ -151,6 +158,7 @@ class ProvenanceCorrelator:
             drift_observation_ids=sorted({
                 r.event_id for r in drift_observations
             }),
+            sigma_match_ids=sorted({r.event_id for r in sigma_matches}),
             edges=sorted(edges, key=lambda edge: edge.edge_id),
             evidence_refs=evidence_refs,
         )

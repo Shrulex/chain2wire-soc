@@ -8,7 +8,7 @@ rpk_admin() {
 rpk_admin cluster config set superusers '["CN=chain2wire-admin"]'
 rpk_admin cluster config set kafka_enable_authorization true
 
-for topic in pr.events build.events zeek.flows wire.drift security.telemetry chain2wire.soc.quarantine; do
+for topic in pr.events build.events zeek.flows wire.drift security.telemetry security.sigma.matches chain2wire.soc.quarantine; do
   rpk_admin topic create "$topic" --if-not-exists --partitions 1 --replicas 1
 done
 
@@ -20,7 +20,7 @@ acl_group() {
   rpk_admin security acl create --allow-principal "$1" --operation "$2" --group "$3"
 }
 
-for topic in pr.events build.events zeek.flows wire.drift security.telemetry; do
+for topic in pr.events build.events zeek.flows wire.drift security.telemetry security.sigma.matches; do
   acl_topic "CN=chain2wire-ingestion" "write,describe" "$topic"
   acl_topic "CN=chain2wire-relay" "read,describe" "$topic"
   acl_topic "CN=chain2wire-runtime-test" "read,write,describe" "$topic"

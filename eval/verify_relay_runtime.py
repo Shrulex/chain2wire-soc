@@ -23,6 +23,7 @@ from shared.schemas import (
     BuildScenarioEvent,
     FlowDriftObservation,
     PullRequestEvent,
+    SigmaRuleMatchEvent,
     ZeekConnectionEvent,
 )
 
@@ -590,6 +591,98 @@ def run() -> None:
 
     outage_recovery = _verify_soc_api_outage_recovery()
 
+    # Exercise the dedicated Sigma-derived-evidence topic under the
+    # runtime-test mTLS identity. This fixture validates transport and policy
+    # plumbing only; it is not a detection benchmark or maliciousness label.
+    sigma_event = SigmaRuleMatchEvent(
+        event_id="relay-runtime-sigma-match-001",
+        alert_id="relay-runtime-sigma-match-001",
+        scenario_id=real_telemetry["scenario_id"],
+        timestamp=FIXED_TIME,
+        evidence_refs=[f"event:{real_telemetry_id}"],
+        source_event_id=real_telemetry_id,
+        rule_id="9eb99343-d336-4020-a3cd-67f3819e68ee",
+        rule_version=1,
+        rule_title="Synthetic runtime Sigma transport check",
+        rule_level="medium",
+        rule_status="test",
+        rule_sha256="a" * 64,
+        rule_tags=["attack.execution"],
+        matched_selections=["selection_runtime_smoke"],
+        source_name="runtime-smoke.xml",
+        source_format="windows_event_xml",
+        source_timestamp=FIXED_TIME,
+        source_category="authentication",
+        source_action="logon_failure",
+        source_severity=4,
+        source_host_name="runtime-smoke-host",
+    )
+    sigma_producer = KafkaProducer(
+        bootstrap_servers=[KAFKA_BOOTSTRAP],
+        **kafka_client_security_options([KAFKA_BOOTSTRAP]),
+        acks="all",
+        retries=3,
+        max_in_flight_requests_per_connection=1,
+    )
+    try:
+        sigma_meta = sigma_producer.send(
+            "security.sigma.matches",
+            key=sigma_event.event_id.encode("utf-8"),
+            value=json.dumps(
+                sigma_event.model_dump(mode="json"),
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8"),
+        ).get(timeout=15)
+    finally:
+        sigma_producer.close(timeout=10)
+
+    sigma_rows = _wait_records(
+        {sigma_event.event_id: "sigma_rule_match"},
+        timeout=45.0,
+    )
+    if len([row for row in sigma_rows if row[0] == sigma_event.event_id]) != 1:
+        raise AssertionError("Sigma evidence did not arrive exactly once in SOC storage")
+
+    sigma_feed = _http_json(SOC_URL + "/api/v1/telemetry/sigma-matches?limit=100")
+    sigma_visible = [
+        item for item in sigma_feed
+        if item.get("details", {}).get("rule_id") == sigma_event.rule_id
+        and item.get("details", {}).get("source_event_id") == real_telemetry_id
+    ]
+    if len(sigma_visible) != 1:
+        raise AssertionError("Sigma-derived record is not visible through the authenticated SOC read route")
+
+    # Source-only events above were confirmed to create zero incidents before
+    # this derived match. A Sigma-only case must remain manual review.
+    correlated_sigma = _http_json(
+        SOC_URL + "/api/v1/incidents/correlate",
+        {"scenario_id": real_telemetry["scenario_id"]},
+    )
+    if (
+        "sigma_match_ids" not in correlated_sigma
+        or sigma_event.event_id not in correlated_sigma["sigma_match_ids"]
+        or real_telemetry_id not in correlated_sigma.get("record_ids", [])
+    ):
+        raise AssertionError(f"Sigma match was not attached to the correlated evidence case: {correlated_sigma!r}")
+    if not any(
+        "sigma.source_event_id" in edge.get("matched_keys", [])
+        for edge in correlated_sigma.get("edges", [])
+    ):
+        raise AssertionError("Sigma match did not link through its exact source event ID")
+
+    sigma_decision = _http_json(
+        SOC_URL + f"/api/v1/incidents/{correlated_sigma['incident_id']}/triage",
+        {},
+    )
+    if sigma_decision.get("final_verdict") != "NEEDS_HUMAN":
+        raise AssertionError(f"Sigma-only signal escaped human review: {sigma_decision!r}")
+
+    incidents_after_sigma = _http_json(SOC_URL + "/api/v1/incidents")
+    if len(incidents_after_sigma) != 1:
+        raise AssertionError("Expected exactly one human-review candidate after the Sigma-only event")
+
+
     poison_id = "relay-runtime-poison-001"
     sentinel = "RAW_PAYLOAD_MUST_NOT_ENTER_QUARANTINE"
     poison_payload = {
@@ -690,7 +783,15 @@ def run() -> None:
                     "parser_only_not_detection_evidence": True,
                 },
                 "drift_is_context_only": True,
-                "incidents_created_from_source_events": len(incidents),
+                "source_only_incidents_before_sigma_match": len(incidents),
+                "sigma_match_topic": "security.sigma.matches",
+                "sigma_record_id": sigma_event.event_id,
+                "sigma_topic_partition": sigma_meta.partition,
+                "sigma_topic_offset": sigma_meta.offset,
+                "sigma_visible_in_soc_read_api": len(sigma_visible) == 1,
+                "sigma_exact_source_event_link_verified": True,
+                "sigma_only_triage_verdict": sigma_decision["final_verdict"],
+                "sigma_match_transport_fixture_only_not_detection_benchmark": True,
                 "duplicate_topic": topic,
                 "duplicate_record_id": "relay-runtime-pr-001",
                 "duplicate_committed_offset": duplicate_offset,

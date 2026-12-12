@@ -341,3 +341,101 @@ def test_soc_app_factory_enforces_default_write_burst():
     assert statuses[:30] == [200] * 30
     assert statuses[30] == 429
 
+
+
+def test_soc_sigma_match_read_route_requires_read_token_and_returns_context_only_record():
+    app = create_app(
+        store=SQLiteSocStore(),
+        api_token="soc-write-secret",
+        read_api_token="soc-read-secret",
+    )
+    payload = {
+        "event_id": "api-sigma-match-001",
+        "alert_id": "api-sigma-match-001",
+        "source_event_id": "api-source-event-001",
+        "scenario_id": "api-sigma-scenario",
+        "rule_id": "9eb99343-d336-4020-a3cd-67f3819e68ee",
+        "rule_version": 3,
+        "rule_title": "Account Tampering",
+        "rule_level": "high",
+        "rule_status": "stable",
+        "rule_sha256": "c" * 64,
+        "rule_tags": ["attack.execution"],
+        "matched_selections": ["selection_eid"],
+        "source_name": "security.xml",
+        "source_format": "windows_event_xml",
+        "source_category": "authentication",
+    }
+    with TestClient(app) as client:
+        inserted = client.post(
+            "/api/v1/records",
+            json={"record_type": "sigma_rule_match", "payload": payload},
+            headers={"Authorization": "Bearer soc-write-secret"},
+        )
+        missing = client.get("/api/v1/telemetry/sigma-matches")
+        allowed = client.get(
+            "/api/v1/telemetry/sigma-matches?limit=20",
+            headers={"Authorization": "Bearer soc-read-secret"},
+        )
+
+    assert inserted.status_code == 200
+    assert inserted.json()["record_type"] == "sigma_rule_match"
+    assert missing.status_code == 401
+    assert allowed.status_code == 200
+    assert len(allowed.json()) == 1
+    assert allowed.json()[0]["details"]["source_event_id"] == "api-source-event-001"
+    assert allowed.json()[0]["details"]["interpretation"] == (
+        "Sigma rule match context only; not independent proof of malicious activity"
+    )
+
+
+def test_sigma_match_is_included_in_bounded_provenance_graph():
+    app = create_app(store=SQLiteSocStore())
+    source_payload = {
+        "event_id": "graph-source-event",
+        "scenario_id": "graph-sigma-scenario",
+        "source_name": "security.xml",
+        "source_format": "xml",
+        "canonical_record_sha256": "e" * 64,
+        "category": "authentication",
+    }
+    payload = {
+        "event_id": "graph-sigma-match",
+        "alert_id": "graph-sigma-match",
+        "source_event_id": "graph-source-event",
+        "scenario_id": "graph-sigma-scenario",
+        "rule_id": "rule-graph-1",
+        "rule_version": 1,
+        "rule_title": "Graph Sigma",
+        "rule_level": "medium",
+        "rule_status": "test",
+        "rule_sha256": "d" * 64,
+        "matched_selections": ["selection"],
+        "source_name": "event.json",
+        "source_format": "json",
+        "source_category": "process",
+    }
+    with TestClient(app) as client:
+        source = client.post(
+            "/api/v1/records",
+            json={"record_type": "security_telemetry", "payload": source_payload},
+        )
+        inserted = client.post(
+            "/api/v1/records",
+            json={"record_type": "sigma_rule_match", "payload": payload},
+        )
+        graph = client.get(
+            "/api/v1/provenance/graph?scenario_id=graph-sigma-scenario&limit=100"
+        )
+
+    assert source.status_code == 200
+    assert inserted.status_code == 200
+    assert graph.status_code == 200
+    nodes = graph.json()["nodes"]
+    assert any(item["record_type"] == "sigma_rule_match" for item in nodes)
+    assert any(item["record_type"] == "security_telemetry" for item in nodes)
+    assert any(
+        item["reference_type"] == "event_id"
+        and item["value"] == "graph-source-event"
+        for item in graph.json()["shared_references"]
+    )

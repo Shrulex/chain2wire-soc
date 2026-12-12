@@ -13,6 +13,7 @@ from shared.schemas import (
     PullRequestEvent,
     SandboxVerdict,
     SecurityTelemetryEvent,
+    SigmaRuleMatchEvent,
     ZeekConnectionEvent,
 )
 
@@ -25,6 +26,7 @@ RECORD_MODELS = {
     "flow_alert": EncryptedFlowAlert,
     "flow_drift_observation": FlowDriftObservation,
     "security_telemetry": SecurityTelemetryEvent,
+    "sigma_rule_match": SigmaRuleMatchEvent,
     "sandbox_verdict": SandboxVerdict,
 }
 
@@ -36,6 +38,7 @@ SocRecord = Union[
     EncryptedFlowAlert,
     FlowDriftObservation,
     SecurityTelemetryEvent,
+    SigmaRuleMatchEvent,
     SandboxVerdict,
 ]
 
@@ -51,6 +54,7 @@ class RecordInput(BaseModel):
         "flow_alert",
         "flow_drift_observation",
         "security_telemetry",
+        "sigma_rule_match",
         "sandbox_verdict",
     ]
     payload: dict[str, Any]
@@ -94,6 +98,7 @@ class CorrelatedIncident(BaseModel):
     flow_alert_ids: list[str] = Field(default_factory=list)
     sandbox_verdict_ids: list[str] = Field(default_factory=list)
     drift_observation_ids: list[str] = Field(default_factory=list)
+    sigma_match_ids: list[str] = Field(default_factory=list)
     edges: list[CorrelationEdge] = Field(default_factory=list)
     evidence_refs: list[str] = Field(default_factory=list)
 
@@ -131,7 +136,7 @@ def get_scenario_id(record: SocRecord) -> str:
     return record.scenario_id
 
 
-def get_alert_id(record: CodeSliceAlert | EncryptedFlowAlert) -> str:
+def get_alert_id(record: CodeSliceAlert | EncryptedFlowAlert | SigmaRuleMatchEvent) -> str:
     return record.alert_id or record.event_id
 
 
@@ -195,6 +200,34 @@ def summarize_record(record: SocRecord) -> dict[str, Any]:
             "attack_labels_present": record.attack_labels_present,
             "online_model_adaptation": record.online_model_adaptation,
             "interpretation": "distribution change only; not an attack verdict",
+        }
+    elif isinstance(record, SigmaRuleMatchEvent):
+        result["alert_id"] = get_alert_id(record)
+        result["details"] = {
+            "source_event_id": record.source_event_id,
+            "rule_id": record.rule_id,
+            "rule_version": record.rule_version,
+            "rule_title": record.rule_title,
+            "rule_level": record.rule_level,
+            "rule_status": record.rule_status,
+            "rule_sha256": record.rule_sha256,
+            "rule_tags": list(record.rule_tags),
+            "matched_selections": list(record.matched_selections),
+            "attack_tactics": list(record.attack_tactics),
+            "attack_techniques": [
+                item.model_dump(mode="json") for item in record.attack_techniques
+            ],
+            "source_name": record.source_name,
+            "source_format": record.source_format,
+            "source_timestamp": (
+                record.source_timestamp.isoformat()
+                if record.source_timestamp is not None else None
+            ),
+            "source_category": record.source_category,
+            "source_action": record.source_action,
+            "source_severity": record.source_severity,
+            "source_host_name": record.source_host_name,
+            "interpretation": "Sigma rule match context only; not independent proof of malicious activity",
         }
     elif isinstance(record, SecurityTelemetryEvent):
         result["details"] = {

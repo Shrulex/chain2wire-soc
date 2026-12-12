@@ -5,7 +5,7 @@ from typing import Any
 
 from shared.schemas import (
     CodeSliceAlert, DialecticalDecision, EncryptedFlowAlert,
-    FlowDriftObservation, SandboxVerdict, VerificationVerdict,
+    FlowDriftObservation, SandboxVerdict, SigmaRuleMatchEvent, VerificationVerdict,
 )
 from services.soc.models import CorrelatedIncident, SocRecord, get_alert_id
 
@@ -23,6 +23,7 @@ def build_sarif(
         {"id": "C2W.FLOW.ENCRYPTED_ANOMALY", "shortDescription": {"text": "Encrypted-flow anomaly"}},
         {"id": "C2W.SANDBOX.VERIFICATION", "shortDescription": {"text": "Deterministic verification result"}},
         {"id": "C2W.FLOW.DISTRIBUTION_DRIFT_CONTEXT", "shortDescription": {"text": "Flow distribution drift context (not an attack verdict)"}},
+        {"id": "C2W.SIGMA.RULE_MATCH_CONTEXT", "shortDescription": {"text": "Sigma rule match context (not independently verified malicious activity)"}},
     ]
     results: list[dict[str, Any]] = []
     for record in records:
@@ -81,6 +82,37 @@ def build_sarif(
                     "attackLabelsPresent": False,
                     "onlineModelAdaptation": False,
                     "datasetId": record.dataset_id,
+                    "evidenceRefs": record.evidence_refs,
+                },
+            })
+        elif isinstance(record, SigmaRuleMatchEvent):
+            results.append({
+                "ruleId": "C2W.SIGMA.RULE_MATCH_CONTEXT",
+                "level": "note",
+                "message": {
+                    "text": (
+                        f"Sigma rule {record.rule_title!r} matched normalized source "
+                        f"event {record.source_event_id}. This is rule-derived context "
+                        "only, not independent proof of malicious activity."
+                    )
+                },
+                "properties": {
+                    "scenarioId": incident.scenario_id,
+                    "incidentId": incident.incident_id,
+                    "alertId": get_alert_id(record),
+                    "sourceEventId": record.source_event_id,
+                    "ruleId": record.rule_id,
+                    "ruleVersion": record.rule_version,
+                    "ruleSha256": record.rule_sha256,
+                    "ruleLevel": record.rule_level,
+                    "ruleStatus": record.rule_status,
+                    "matchedSelections": record.matched_selections,
+                    "attackTacticsFromRule": record.attack_tactics,
+                    "attackTechniquesFromRule": [
+                        item.model_dump(mode="json") for item in record.attack_techniques
+                    ],
+                    "contextOnly": True,
+                    "independentMaliciousnessVerdict": False,
                     "evidenceRefs": record.evidence_refs,
                 },
             })
