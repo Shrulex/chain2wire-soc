@@ -94,9 +94,7 @@ def create_app(
         if candidate_write_token is not None
         else os.getenv("SOC_CANDIDATE_WRITE_TOKEN")
     )
-    configured_candidate_token = (
-        raw_candidate_token if raw_candidate_token else configured_api_token
-    )
+    configured_candidate_token = raw_candidate_token if raw_candidate_token else None
     configured_read_token = (
         read_api_token
         if read_api_token is not None
@@ -148,6 +146,7 @@ def create_app(
     )
     app.state.correlator = ProvenanceCorrelator()
     app.state.read_only = readonly_mode
+    app.state.candidate_write_token = configured_candidate_token
     app.state.demo_mode = demo_mode
     app.state.demo_seed_summary = None
     metrics = install_http_metrics(
@@ -242,9 +241,18 @@ def create_app(
             )
         expected = app.state.candidate_write_token
         if expected is None:
-            # Preserve the local-only developer workflow when no bearer token
-            # is configured; remote writes remain blocked by require_writable.
-            require_writable(request, authorization)
+            # Candidate ingestion has its own least-privilege token. Do not
+            # silently reuse SOC_API_TOKEN; without the dedicated token only
+            # loopback/local test clients may publish candidates.
+            peer = request.client.host if request.client else ""
+            if peer not in {"127.0.0.1", "::1", "testclient"}:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "remote static-candidate ingestion is disabled until "
+                        "SOC_CANDIDATE_WRITE_TOKEN is configured"
+                    ),
+                )
             return
         if not authorization or not authorization.lower().startswith("bearer "):
             raise HTTPException(status_code=401, detail="valid candidate write bearer token required")
