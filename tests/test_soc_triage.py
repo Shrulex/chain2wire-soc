@@ -281,3 +281,13 @@ def test_sigma_only_signal_always_requires_human_review():
     assert decision.final_verdict == "NEEDS_HUMAN"
     assert "rule-based telemetry signal" in decision.challenger_rebuttal
     assert decision.final_verdict not in {"ESCALATE_BLOCK", "DISMISS_FP"}
+
+    sarif = build_sarif(incident, decision, [match])
+    sigma_results = [
+        result for result in sarif["runs"][0]["results"]
+        if result["ruleId"] == "C2W.SIGMA.RULE_MATCH_CONTEXT"
+    ]
+    assert len(sigma_results) == 1
+    assert sigma_results[0]["level"] == "note"
+    assert sigma_results[0]["properties"]["contextOnly"] is True
+    assert sigma_results[0]["properties"]["independentMaliciousnessVerdict"] is False
