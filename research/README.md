@@ -71,3 +71,7 @@ No paid compute, cloud database, model/API service, subscription, payment method
 
 ## Solidity API verification — PR #125
 PR #125 merged the end-to-end regression for the generic `POST /analyze/code` Solidity path. The tests verify `.sol` extension inference, explicit `language=solidity`, and the conservative `address.call`, `delegatecall`, and `selfdestruct` sink candidates with source locations. Exact-head CI passed 546 tests, 11 skipped and 1 warning, with both dependency audits green. These are static operation indicators only—not exploitability or DIVE labels. No symbolic execution, reentrancy proof, DIVE data adapter, dataset acquisition, or Chain2Wire metric is present.
+
+## DIVE split feasibility
+
+A pinned ephemeral-runner audit (main run `49003497954`) validated all 22,330 timestamps and identified 19,516 conservative opcode-feature families. The frozen chronological split is train through 2020 (8,480 contracts/6,200 families), validation 2021–2023 (9,634/9,120), and test 2024 (4,216/4,196). The family key uses exact opcode-metric vectors across both pre/post feature views; it prevents identical vectors crossing splits but can over-merge and does not establish source/proxy clone lineage. This supports only an exploratory tabular model of agreement with DIVE's tool-consensus labels, not true vulnerability detection; Front Running has only 9 validation and 11 test positive families. No model is trained yet.
