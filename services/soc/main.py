@@ -456,7 +456,7 @@ def create_app(
             raise HTTPException(status_code=422, detail="scenario_id must be 1–128 printable characters")
         if record_type is not None and record_type not in {
             "pull_request", "build_scenario", "zeek_connection", "code_alert",
-            "flow_alert", "flow_drift_observation", "security_telemetry", "sandbox_verdict",
+            "flow_alert", "flow_drift_observation", "security_telemetry", "sigma_rule_match", "sandbox_verdict",
         }:
             raise HTTPException(status_code=422, detail="unsupported record_type filter")
         try:
