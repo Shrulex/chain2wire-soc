@@ -42,26 +42,26 @@ Free services may spin down after inactivity, use ephemeral storage, and share w
 - Flow drift observations remain informational context and cannot create an incident or change disposition.
 - No model is trained or loaded, and synthetic M8 scenarios are not detection-performance evidence.
 
-## Current deployment (12 December 2026)
+## Current deployment snapshot (12 December 2026, 15:19 UTC)
 
-Both existing Chain2Wire services are deployed from main commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d after PR #110 (bounded request-body limits) and PR #112 (dashboard same-origin POST boundary). No additional Render resource or paid service was created.
+Both existing Chain2Wire services are on their one-instance Free plans in Singapore. Render reported the API and dashboard deploys from main commit `9a5d14a729dcbf1295074587288e65164c8272e4` as `live`:
 
 - **API:** https://chain2wire-soc-api-y299.onrender.com  
-  Service ID: srv-dcd9udbl550s73cnj040 · plan: Free · region: Singapore  
-  Live deploy: dep-dcef16p5efls738otgng · commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d
+  Service ID: `srv-dcd9udbl550s73cnj040` · Free · Singapore  
+  Live deploy: `dep-dcemb8ifngtc73din7b0`
 - **Dashboard:** https://chain2wire-soc-dashboard-y299.onrender.com  
-  Service ID: srv-dcd9ut3l550s73cnl4mg · plan: Free · region: Singapore  
-  Live deploy: dep-dcef16p5efls738otgrg · commit: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d
+  Service ID: `srv-dcd9ut3l550s73cnl4mg` · Free · Singapore  
+  Live deploy: `dep-dcemba6gekts73cbg9og`
 
-Render recorded both deploys as live. The API logs show Uvicorn startup complete and the service live; the dashboard logs show Next.js 16.5.1 ready and the service live. Both remain one-instance Free services in Singapore.
+The Render environment-variable **name** inventory at this snapshot contains `SOC_API_READ_TOKEN` on both services and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Values were not read. This confirms configured names, not that an authenticated public-browser session has been exercised. A public HTTP check from the current execution environment could not reach the Render host; do not describe this as an authenticated live smoke test.
 
-The API has SOC_READ_ONLY=true, SOC_DEMO_MODE=false and SOC_PUBLIC_READ_ONLY=true. The public read opt-in is limited to this intentionally empty demonstration; SOC mutation endpoints return HTTP 405. The dashboard has no public ingestion service or backend write credential, and its telemetry, SBOM and Sigma-rule POST proxy routes now apply a same-origin Origin/Fetch Metadata check before reading or forwarding request data.
+PR #116's private `/code-candidates` read-only dashboard route is therefore configured to use the dashboard UI token and server-side SOC read token. It is an operator-facing read surface only. The SOC API has `SOC_READ_ONLY=true` and no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are rejected. The graph-analysis service is not hosted on Render. The hosted inventory may be empty and must not be presented as an automatically populated code-scanning feed.
 
-The hosted API still uses SQLite at /tmp/chain2wire-soc.sqlite3. Local encrypted backup/restore tooling does not make Render ephemeral storage durable. Do not import real or irreplaceable telemetry into the hosted service. The public verification below checks current empty/read-only behavior; it is not production evidence retention.
+The dashboard environment also has no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`. Telemetry file ingestion remains disabled on the hosted dashboard; run the local ingestion service for file imports. The API is not a general-purpose telemetry collector. Do not send real or irreplaceable evidence to the ephemeral hosted store.
 
-Both services may spin down when idle. The local Redpanda broker, SQLCipher full lab, ingestion API and sandbox are not hosted on Render. The Blueprint has autoSync=false; code deploys from main after repository checks pass, while infrastructure changes require explicit review.
+The API remains configured with `SOC_DEMO_MODE=false`, `SOC_READ_ONLY=true` and `SOC_PUBLIC_READ_ONLY=true`. The database remains SQLite at `/tmp/chain2wire-soc.sqlite3`; it is ephemeral, and no automatic/off-host backup is configured. No Render resource, database, queue, worker, model service, paid plan or billing setting was added or changed.
 
-## Operational verification (12 December 2026)
+## Historical operational verification before PR #116 (12 December 2026)
 
 The latest public verification ran from GitHub-hosted Ubuntu after both services deployed main commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d:
 

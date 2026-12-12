@@ -3,9 +3,13 @@
 
 ## Current release — 12 December 2026
 
-Production main is `c9c5020e9806806ca6068c29b1f41a865d34b03b`. PR #116 adds a private read-only `/code-candidates` inventory for context-only static analysis records. The page requires independent `SOC_CANDIDATES_UI_TOKEN` and `SOC_API_READ_TOKEN` values; the SOC credential remains server-side and the operator token is held only in page memory. The endpoint returns 503 if either credential is absent, and returned records are checked to remain source-free, unverified, unscored and without alert IDs.
+Production `main` includes PR #116's private, read-only `/code-candidates` inventory and PR #117's release-documentation reconciliation. The route is intended for source-free static-analysis candidate records only. The browser holds the operator token in page memory; the dashboard server forwards a separate SOC read token to the API. The API validates candidate records as unverified, unscored and without alert IDs.
 
-PR #116 exact-head validation passed the CPU/application suite, dashboard production build and full-stack smoke in both authorized and disabled configurations, Python/dashboard dependency audits and CISA compatibility. The merge-triggered main CI groups are green. Existing API and dashboard Render services have deployed main commit `c9c5020` and report `live` on their existing one-instance Free plans. No candidate access credentials were added to Render, so the hosted candidate inventory remains disabled. No billing or payment settings were changed.
+The latest checked main push (commit `9a5d14a`) had successful results for the application CI, dependency audit, live relay runtime smoke, public telemetry compatibility and CISA KEV compatibility workflows. Render reported both existing one-instance Free services as `live` on that main commit. Its environment-variable name inventory confirms `SOC_API_READ_TOKEN` on the API and dashboard, and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Only names were inspected; secret values were not read, and an authenticated public HTTP session was not independently verified from this environment.
+
+**Hosted boundary:** the dashboard's private candidate-read page is deployed, but the SOC API remains read-only and has no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are therefore not enabled on Render. The graph-analysis publisher is not deployed there. The hosted candidate inventory can consequently be empty until records are produced and stored through the separately configured local writer path. The dashboard's telemetry-ingestion proxy is also disabled because no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN` is configured. The hosted page is an operator view, not a live ingestion or detection service.
+
+The Render services remain on their existing Free plans. No paid resources, billing or payment settings were added or changed.
 
 **Cross-layer AI-assisted security operations for software supply-chain and DeFi threat detection.**
 

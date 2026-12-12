@@ -1,6 +1,6 @@
 # Static code candidate evidence integration
 
-**Status:** implementation branch; exact-head CI and hosted integration verification pending.  
+**Status:** merged implementation; private hosted read surface configured, but hosted candidate writes remain disabled. The local graph-to-SOC publisher path is covered by its loopback HTTP integration test.  
 **Scope:** connect existing Tree-sitter sink candidates to the SOC evidence store without promoting them into alerts, model scores, vulnerability verdicts, or automatic incident decisions.
 
 ## Data path
@@ -21,7 +21,7 @@ Set both ends of the dedicated path; do not reuse `SOC_API_TOKEN`:
 
 Candidate ingestion is rejected while `SOC_READ_ONLY` is enabled. If the dedicated write token is absent, remote candidate writes fail closed; only loopback/local test clients retain the development path. Candidate reads likewise fail closed for non-loopback clients when no read token is configured.
 
-The graph service is loopback-only by default. Set `GRAPH_API_TOKEN` for any use behind a remote or reverse-proxy path, and use HTTPS termination at a trusted proxy. This implementation does not add a new public Render service or change Render resources. Existing Render API and dashboard services remain read-only; this feature is not enabled in the hosted demo by this change.
+The graph service is loopback-only by default. Set `GRAPH_API_TOKEN` for any use behind a remote or reverse-proxy path, and use HTTPS termination at a trusted proxy. This implementation does not add a public graph-analysis service or change Render resources. PR #116 separately added a private read-only `/code-candidates` page; Render currently has the dashboard UI/read credentials configured, while the SOC API remains `SOC_READ_ONLY=true` and has no `SOC_CANDIDATE_WRITE_TOKEN`. Candidate writes are therefore disabled on Render and the hosted inventory can be empty. The graph-analysis publisher remains local-only. Telemetry file ingestion is also disabled in the hosted dashboard because `INGEST_API_BASE_URL` and `INGEST_API_TOKEN` are absent. Do not interpret the private read page as a live scanner, ingestion endpoint, or detector.
 
 
 ### Local loopback setup (Windows PowerShell)
