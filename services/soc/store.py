@@ -234,6 +234,77 @@ class SQLiteSocStore:
                 cursor.execute("ROLLBACK")
                 raise
 
+    def add_records_atomic(
+        self,
+        records: list[tuple[str, SocRecord, dict[str, Any]]],
+    ) -> tuple[int, int]:
+        """Atomically insert a bounded batch of validated records.
+
+        Each tuple contains the explicit record type, typed record, and original
+        request payload used for stable idempotency hashing. A conflict rolls
+        back the entire batch; exact retries count as duplicates.
+        """
+        if not records:
+            raise ValueError("records batch must not be empty")
+        if len(records) > 100:
+            raise ValueError("records batch exceeds 100 items")
+
+        prepared: list[tuple[str, str, str, str, str]] = []
+        for record_type, record, idempotency_payload in records:
+            actual_type = get_record_type(record)
+            if record_type != actual_type:
+                raise ValueError(
+                    f"record_type {record_type!r} does not match payload type {actual_type!r}"
+                )
+            record_id = get_record_id(record)
+            scenario_id = get_scenario_id(record)
+            payload_json = self._canonical_json(record.model_dump(mode="json"))
+            digest_json = self._canonical_json({
+                "record_type": record_type,
+                "payload": idempotency_payload,
+            })
+            digest = hashlib.sha256(digest_json.encode("utf-8")).hexdigest()
+            prepared.append((
+                record_id,
+                record_type,
+                scenario_id,
+                payload_json,
+                digest,
+            ))
+
+        inserted = 0
+        duplicates = 0
+        with self._lock:
+            cursor = self._connection.cursor()
+            cursor.execute("BEGIN IMMEDIATE")
+            try:
+                for record_id, record_type, scenario_id, payload_json, digest in prepared:
+                    existing = cursor.execute(
+                        "SELECT payload_sha256 FROM records WHERE record_id = ?",
+                        (record_id,),
+                    ).fetchone()
+                    if existing:
+                        if existing["payload_sha256"] != digest:
+                            raise RecordConflictError(
+                                f"record_id {record_id!r} already exists with different content"
+                            )
+                        duplicates += 1
+                        continue
+                    cursor.execute(
+                        """
+                        INSERT INTO records (
+                            record_id, record_type, scenario_id, payload_json, payload_sha256
+                        ) VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (record_id, record_type, scenario_id, payload_json, digest),
+                    )
+                    inserted += 1
+                cursor.execute("COMMIT")
+            except Exception:
+                cursor.execute("ROLLBACK")
+                raise
+        return inserted, duplicates
+
     def records_for_scenario(self, scenario_id: str) -> list[SocRecord]:
         with self._lock:
             rows = self._connection.execute(
@@ -405,7 +476,7 @@ class SQLiteSocStore:
             raise ValueError("scenario_id must be 1–128 printable characters")
         supported_types = {
             "pull_request", "build_scenario", "zeek_connection", "code_alert",
-            "flow_alert", "flow_drift_observation", "security_telemetry", "sigma_rule_match", "sandbox_verdict",
+            "flow_alert", "code_static_candidate", "flow_drift_observation", "security_telemetry", "sigma_rule_match", "sandbox_verdict",
         }
         if record_type is not None and record_type not in supported_types:
             raise ValueError("unsupported record_type filter")
