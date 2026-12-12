@@ -455,3 +455,34 @@ The `feature/static-code-candidate-evidence` branch adds an opt-in connection fr
 ### Graph-analysis API exposure boundary — PR #114 validation pending
 
 The local graph-analysis API receives source text, so its trust boundary is separate from the SOC writer. The implementation branch makes `/analyze/code` and `/score/code` loopback-only when `GRAPH_API_TOKEN` is unset and requires a bearer token on remote requests when configured. It applies streamed body caps (16 MiB for source endpoints, 1 MiB default elsewhere), privacy-safe request logging and the shared bounded per-process mutation limiter. Remote use still requires HTTPS termination at a trusted proxy, and the token must remain configured behind any proxy even when the local proxy hop appears as loopback. This is not a WAF, distributed quota, sandbox or protection against parser vulnerabilities. Exact-head CI is required before marking the change verified.
+
+
+
+## Current-state reconciliation — main e5a0c72 (12 December 2026)
+
+This addendum supersedes the earlier active-main and deployment snapshots above. Older commit IDs and checks remain historical records, not the current release state.
+
+### Main branch and production verification
+
+- Current main at review time: `e5a0c72d522393d9f042eeafb353900450a98ae4`.
+- Exact-main push workflows passed: CPU/application CI [48945144427](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144427), dependency audit [48945144462](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144462), live Redpanda relay [48945144421](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144421), CISA KEV compatibility [48945144424](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144424), and Sigstore provenance preparation [48945144445](https://github.com/Shrulex/chain2wire-soc/actions/runs/48945144445). Public Rekor signing remains opt-in and is not claimed as published.
+- PR #110 body-size limits and PR #112 dashboard same-origin/Fetch Metadata guards remain in main. These are bounded request protections, not user identity, RBAC, a distributed WAF or DDoS protection.
+- Render API and dashboard deployment records both report `live` on exact commit `e5a0c72`. Both remain one-instance Free web services in Singapore. The public demo is empty/read-only and its SQLite store is ephemeral. This check is based on Render deploy records; no fresh external HTTP request/response probe was completed in this execution.
+
+### Current candidate evidence integration review — PR #114
+
+The separate `feature/static-code-candidate-evidence` branch adds an opt-in link from local Tree-sitter/static sink candidates to typed SOC candidate records. It is designed to store bounded provenance and hashes only, use a dedicated candidate-write credential and private read path, reject remote graph API analysis without `GRAPH_API_TOKEN`, and use bounded HTTP bodies, privacy-safe logs, and process-local rate limiting. Candidate records are fixed to `static_candidate_not_a_verdict`, `verified=false`, `model_scored=false`, and no `alert_id`; they cannot independently create a correlated incident or alter triage. The candidate ID includes PR/commit/build/container identity, source and extractor versions, source/evidence hashes, graph/node/rule/sink identity.
+
+At this snapshot, the latest PR #114 head has passed CPU/application tests, both dependency audits, live Redpanda relay smoke, public telemetry compatibility, CISA KEV compatibility and malicious-package feed compatibility. The exact-head OpenSSF dataset-admission workflow is still pending, so the change is not yet marked merge-ready or deployed. The candidate-publisher-to-SOC checks are local/in-process test coverage, not an externally deployed graph-to-SOC integration. The graph service is not added to Render or public Compose exposure.
+
+### Evidence and remaining acceptance gaps
+
+- OpenSSF and Datadog malicious-package feeds remain positive-only SBOM analyst context. They do not provide benign controls or valid classifier precision/recall/F1/FPR estimates.
+- Static parser candidates are not vulnerability labels; no trained graph scorer or ML classifier performance is claimed.
+- Exact-reference graph edges are not causal attack-path reconstruction. M4 remains fixed-fixture verification, not VM-grade arbitrary-code isolation; untrusted third-party packages are not executed.
+- The research branch remains isolated and draft. No balanced, independently adjudicated, rights-cleared public benchmark or leakage-safe split has been admitted for model-performance evaluation.
+- No fully orchestrated live code/flow/model/verifier pipeline, durable hosted evidence retention, tamper-evident audit ledger or actual firewall/quarantine action is claimed.
+
+### Cost and data-handling boundary
+
+No payment method, billing setting, paid tier, paid API, paid hardware, extra Render resource or local laptop installation was introduced. Keep the public Render demo empty/read-only; do not send private incident evidence, verifier secrets or untrusted package source to it.
