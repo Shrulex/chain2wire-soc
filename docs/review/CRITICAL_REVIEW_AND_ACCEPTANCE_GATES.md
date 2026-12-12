@@ -1,6 +1,6 @@
 # Chain2Wire-SOC Critical Examiner Review and Acceptance Gates
 
-**Revision:** 1.2  
+**Revision:** 1.3  
 **Audit date:** 12 December 2026  
 **Applies to:** application, research, dataset/evaluation, documentation, dashboard, integration, deployment and publication tracks  
 **Source frameworks:**  
@@ -404,3 +404,37 @@ The Next.js/React patch set is consolidated and merged. The remaining open major
 ### Mandatory operating constraints
 
 No paid tier, payment method, billing action, additional Render resource, paid API, hardware purchase or laptop installation was introduced. Render stays Free; the public demo remains empty/read-only. Do not place customer evidence, verifier secrets or untrusted package code in the hosted demo.
+
+
+## Current-state reconciliation — PRs #110 and #112 (12 December 2026)
+
+This addendum supersedes earlier active-main snapshots above; previous entries remain historical evidence.
+
+### Current main and verified checks
+
+- Main: bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d.
+- PR #110: bounded ASGI body limits on SOC and ingestion write routes, preserved route-specific upload caps, and a separate 1 KiB dashboard rule-toggle cap. Nine middleware tests cover declared length, chunked bodies, malformed/duplicate/very long length headers and path normalization.
+- PR #112: strict Origin/Fetch Metadata verification before dashboard POST routes read or forward telemetry import, SBOM analysis, Sigma rule import and rule enable/disable. The hosted triage POST remains 405.
+- Exact PR-head evidence: PR #110 and PR #112 each passed 504 CPU/application tests with 11 skipped; both included dashboard production build/full-stack local smoke. PR #112's origin regression step passed before dashboard build.
+- Exact post-merge main checks: CPU/application CI 48944297649, dependency audits 48944297635, live Redpanda relay 48944297656, CISA KEV compatibility 48944297762, and Sigstore preparation 48944297772 are successful. Sigstore public signing was skipped by policy and is not claimed as published.
+
+### Security acceptance
+
+- VERIFIED (bounded): request body byte caps on API and dashboard routes; same-origin Origin/Fetch Metadata guard on the named credentialed POST proxies; exact-main CPU, dependency, relay and catalog checks.
+- NOT PROVIDED: distributed WAF/rate quotas, DDoS protection, identity/RBAC, tenant isolation, multi-replica state coordination or tamper-evident audit retention.
+- CSRF caveat: the origin guard verifies the browser-origin boundary. It is not an authorization decision; backend bearer-token checks remain required.
+- Public demo: Render remains read-only and empty; no ingestion API is provisioned. This does not validate a writable public deployment.
+
+### Deployment state
+
+Both Render services remain one-instance Free in Singapore. New deployment records for main bb12b3b had entered build-in-progress at this snapshot; the previous ca103da deployment was still live. Do not report bb12b3b as deployed until both new deployments are recorded live. An external public HTTP request/response probe was not available from this execution environment.
+
+### Scientific and architecture acceptance limits remain unchanged
+
+- M7 public training/evaluation remains blocked on a rights-cleared, independently label-audited balanced dataset with leakage-safe grouping and immutable hashes.
+- OpenSSF/Datadog positive-only malicious-package corpora are SBOM investigation context, not balanced detection ground truth.
+- Fixed fixtures and synthetic M6/M8 ablations verify branches/mechanisms only; they do not establish real-world detection accuracy or false-positive reduction.
+- The evidence graph is exact-reference correlation, not causal attack-path reconstruction or a trained graph anomaly model.
+- M4 fixed fixtures are not VM-grade arbitrary hostile-code isolation; untrusted packages are never executed.
+- No fully orchestrated live code/flow/model/verifier pipeline or automatic containment action is claimed.
+- Render SQLite under /tmp is ephemeral and unsuitable for irreplaceable/customer evidence retention.
