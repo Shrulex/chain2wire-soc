@@ -67,6 +67,10 @@ jobs:
 
           total_expanded = 0
           table_counter = 0
+          # SHA-256 digests of identifiers exist only in runner memory. Never
+          # include the digests themselves or the source identifiers in reports.
+          table_identifier_hash_sets = {}
+          table_metadata = []
 
           def fetch_json(url):
               request = urllib.request.Request(
@@ -195,7 +199,7 @@ jobs:
                       sheets.append(item)
                   return {"status": "metadata_only", "sheets": sheets}
 
-          def inspect_csv(zf, info, file_type):
+          def inspect_csv(zf, info, file_type, archive_label):
               global table_counter
               table_counter += 1
               delimiter = "\t" if file_type == ".tsv" else ","
@@ -239,8 +243,21 @@ jobs:
                               positives[category] += 1
                           elif value not in {"0", "false", "no"}:
                               value_errors[category] += 1
+                  if id_index is not None:
+                      table_identifier_hash_sets[table_counter] = unique_ids
+                      table_metadata.append({
+                          "table_index": table_counter,
+                          "archive_label": archive_label,
+                          "file_type": file_type,
+                          "header_column_count": len(headers),
+                          "row_count": row_count,
+                          "unique_identifier_count": len(unique_ids),
+                          "duplicate_identifier_rows": duplicate_id_rows,
+                          "blank_identifier_rows": blank_id_rows,
+                      })
                   return {
                       "table_index": table_counter,
+                      "archive_label": archive_label,
                       "archive_depth": None,
                       "file_type": file_type,
                       "uncompressed_bytes": info.file_size,
@@ -332,7 +349,7 @@ jobs:
                                           "schema": {"status": "schema_parse_unavailable"},
                                       })
                       elif file_type in {".csv", ".tsv"}:
-                          table = inspect_csv(zf, info, file_type)
+                          table = inspect_csv(zf, info, file_type, archive_label)
                           table["archive_depth"] = depth
                           table_rows.append(table)
                       elif file_type == ".xlsx":
@@ -377,11 +394,53 @@ jobs:
                   "structure": structure,
               })
 
+          # Compare only in-memory SHA-256 identifier digests. The report
+          # contains counts and equality flags, never raw contract IDs or digests.
+          consensus_candidates = [
+              item for item in table_metadata
+              if item["archive_label"] == "DIVE_Labels.zip"
+              and item["header_column_count"] == 9
+          ]
+          feature_candidates = [
+              item for item in table_metadata
+              if item["archive_label"].startswith("DIVE_Preprocessed_Data.zip/")
+              and item["file_type"] == ".csv"
+          ]
+          if len(consensus_candidates) != 1 or len(feature_candidates) != 2:
+              raise RuntimeError(
+                  "Expected exactly one 9-column consensus-label CSV and two feature CSVs; "
+                  f"found labels={len(consensus_candidates)}, features={len(feature_candidates)}"
+              )
+          consensus = consensus_candidates[0]
+          consensus_ids = table_identifier_hash_sets[consensus["table_index"]]
+          cross_table_joins = []
+          for feature in sorted(feature_candidates, key=lambda item: item["table_index"]):
+              feature_ids = table_identifier_hash_sets[feature["table_index"]]
+              intersection = consensus_ids & feature_ids
+              union = consensus_ids | feature_ids
+              cross_table_joins.append({
+                  "label_table_index": consensus["table_index"],
+                  "feature_table_index": feature["table_index"],
+                  "label_unique_identifier_count": len(consensus_ids),
+                  "feature_unique_identifier_count": len(feature_ids),
+                  "shared_identifier_count": len(intersection),
+                  "label_identifier_coverage": (
+                      len(intersection) / len(consensus_ids) if consensus_ids else 0.0
+                  ),
+                  "feature_identifier_coverage": (
+                      len(intersection) / len(feature_ids) if feature_ids else 0.0
+                  ),
+                  "jaccard_similarity": len(intersection) / len(union) if union else 0.0,
+                  "identifier_sets_equal": consensus_ids == feature_ids,
+                  "raw_identifiers_or_hashes_persisted": False,
+              })
+
           summary = {
               "record_id": RECORD_ID,
               "doi": metadata.get("doi"),
               "dataset_license_id": license_id,
               "selected_archives": summaries,
+              "cross_table_identifier_joins": cross_table_joins,
               "acquisition_boundary": {
                   "raw_archive_downloaded": False,
                   "eda_archive_downloaded": False,
