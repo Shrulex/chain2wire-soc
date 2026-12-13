@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from shared.http_security import WriteRateLimitMiddleware
+from shared.jwt_rbac import JwtAuthError, SocPrincipal, verify_authorization_header
 from shared.request_body_limits import RequestBodyLimitMiddleware
 from shared.request_logging import SafeRequestLoggingMiddleware
 from services.soc.correlator import ProvenanceCorrelator
