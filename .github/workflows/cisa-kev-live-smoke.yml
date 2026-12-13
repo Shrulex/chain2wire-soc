@@ -16,7 +16,6 @@ on:
       - "dashboard/components/Sidebar.tsx"
       - "docs/security/THREAT_INTEL_SOURCES.md"
       - "README.md"
-      - ".github/workflows/cisa-kev-live-smoke.yml"
   workflow_dispatch:
 
 # Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
