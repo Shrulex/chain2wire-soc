@@ -64,29 +64,40 @@ class LiveSettings:
             max_event_bytes=integer("LIVE_MAX_UPLOAD_BYTES", 10 * 1024 * 1024, 1024, 100 * 1024 * 1024),
         )
 
-    def validate(self) -> None:
-        required = {
-            "CHAIN2WIRE_MODE=LIVE": self.mode == "LIVE",
-            "LIVE_DATABASE_URL": bool(self.database_url),
-            "LIVE_MIGRATION_DATABASE_URL": bool(self.migration_database_url),
-            "LIVE_KAFKA_BOOTSTRAP_SERVERS": bool(self.kafka_bootstrap_servers),
-            "LIVE_S3_ENDPOINT_URL": bool(self.s3_endpoint_url),
-            "LIVE_S3_ACCESS_KEY_ID": bool(self.s3_access_key_id),
-            "LIVE_S3_SECRET_ACCESS_KEY": bool(self.s3_secret_access_key),
-            "LIVE_RAW_BUCKET": bool(self.raw_bucket),
-            "LIVE_EVIDENCE_BUCKET": bool(self.evidence_bucket),
-            "LIVE_INGEST_TOKEN": bool(self.ingest_token),
-            "LIVE_ALERT_TOKEN": bool(self.alert_token),
-            "LIVE_READ_TOKEN": bool(self.read_token),
-        }
+    def validate(self, role: str = "api") -> None:
+        if role not in {"api", "worker", "migrate"}:
+            raise ValueError("LIVE runtime role must be api, worker, or migrate")
+        required = {"CHAIN2WIRE_MODE=LIVE": self.mode == "LIVE"}
+        if role == "migrate":
+            required["LIVE_MIGRATION_DATABASE_URL"] = bool(self.migration_database_url)
+        else:
+            required.update({
+                "LIVE_DATABASE_URL": bool(self.database_url),
+                "LIVE_KAFKA_BOOTSTRAP_SERVERS": bool(self.kafka_bootstrap_servers),
+                "LIVE_S3_ENDPOINT_URL": bool(self.s3_endpoint_url),
+                "LIVE_S3_ACCESS_KEY_ID": bool(self.s3_access_key_id),
+                "LIVE_S3_SECRET_ACCESS_KEY": bool(self.s3_secret_access_key),
+                "LIVE_RAW_BUCKET": bool(self.raw_bucket),
+                "LIVE_EVIDENCE_BUCKET": bool(self.evidence_bucket),
+            })
+        if role == "api":
+            required.update({
+                "LIVE_INGEST_TOKEN": bool(self.ingest_token),
+                "LIVE_ALERT_TOKEN": bool(self.alert_token),
+                "LIVE_READ_TOKEN": bool(self.read_token),
+            })
         missing = [name for name, present in required.items() if not present]
         if missing:
             raise RuntimeError(
                 "LIVE service refuses to start; missing required configuration: "
                 + ", ".join(missing)
             )
-        if self.database_url.startswith("sqlite") or self.migration_database_url.startswith("sqlite"):
-            raise RuntimeError("LIVE database URLs must use PostgreSQL; SQLite is demo/local-only")
+        if role != "migrate" and self.database_url.startswith("sqlite"):
+            raise RuntimeError("LIVE_DATABASE_URL must use PostgreSQL; SQLite is demo/local-only")
+        if role == "migrate" and self.migration_database_url.startswith("sqlite"):
+            raise RuntimeError("LIVE_MIGRATION_DATABASE_URL must use PostgreSQL")
+        if role == "migrate":
+            return
         if self.raw_bucket == self.evidence_bucket:
             raise RuntimeError("LIVE raw telemetry and forensic evidence must use separate buckets")
         if len({self.ingest_token, self.alert_token, self.read_token}) != 3:
