@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Callable
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from services.ingestion.normalization import ParseError, TelemetryInputError, normalize_batch
 from services.live.kafka_io import LiveKafkaPublisher
@@ -30,6 +30,12 @@ from services.soc.models import RecordInput, parse_soc_record
 
 class LiveRateLimitExceeded(Exception):
     pass
+
+
+class SoarPlanInput(BaseModel):
+    playbook_id: str = Field(min_length=3, max_length=64)
+    incident_id: str = Field(min_length=1, max_length=128)
+    targets: list[str] = Field(min_length=1, max_length=10)
 
 
 def _token_fingerprint(token: str) -> str:
@@ -334,6 +340,51 @@ def create_app(
         authenticate(authorization, "live:read")
         repo, _objects, _bus = state(request)
         return {"mode": "LIVE", "tenant_id": "LIVE", "items": repo.list_events(limit)}
+
+
+
+    @app.post("/v1/soar/plans", status_code=201)
+    def create_soar_plan(
+        plan_request: SoarPlanInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        if auth_mode != "jwt":
+            raise HTTPException(status_code=503, detail="LIVE SOAR planning requires JWT RBAC")
+        try:
+            principal = verify_authorization_header(
+                authorization,
+                tenant_id="LIVE",
+                allowed_roles=("Analyst",),
+            )
+        except JwtAuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+        repo, _objects, _bus = state(request)
+        if not repo.get_incident(plan_request.incident_id):
+            raise HTTPException(status_code=404, detail="LIVE incident not found")
+
+        from services.live.soar import SoarPolicyError, build_live_soar_engine
+        actor_role = "security_admin" if principal.role == "Admin" else "analyst"
+        try:
+            engine = build_live_soar_engine(repo)
+            plan = engine.plan(
+                playbook_id=plan_request.playbook_id,
+                incident_id=plan_request.incident_id,
+                tenant_id="LIVE",
+                actor_id=principal.subject,
+                actor_role=actor_role,
+                targets=plan_request.targets,
+            )
+        except SoarPolicyError as exc:
+            status = 429 if "rate limit" in str(exc).lower() else 403
+            raise HTTPException(status_code=status, detail=str(exc)) from exc
+        return {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "execution_performed": False,
+            "plan": plan,
+        }
 
     return app
 
