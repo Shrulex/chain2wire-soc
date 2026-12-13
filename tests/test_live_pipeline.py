@@ -153,6 +153,16 @@ def test_live_settings_are_role_scoped_and_strict(monkeypatch):
         replace(settings, kafka_topic="security.telemetry").validate(role="worker")
     with pytest.raises(RuntimeError, match="unless CHAIN2WIRE_MODE=LIVE"):
         replace(settings, mode="DEMO").validate(role="migrate")
+
+    with pytest.raises(RuntimeError, match="SOAR operator credentials must contain"):
+        replace(settings, soar_analyst_token="short").validate(role="api")
+    with pytest.raises(RuntimeError, match="SOAR operator credentials must be distinct"):
+        replace(settings, soar_analyst_token=settings.ingest_token).validate(role="api")
+    replace(
+        settings,
+        soar_analyst_token="s" * 48,
+        soar_commander_token="c" * 48,
+    ).validate(role="api")
     with pytest.raises(RuntimeError, match="PostgreSQL"):
         replace(settings, database_url="sqlite:///demo.db").validate(role="worker")
     with pytest.raises(RuntimeError, match="HTTPS outside"):
