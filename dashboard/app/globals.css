@@ -381,3 +381,45 @@ h1 { font-size: clamp(24px, 3vw, 31px); letter-spacing: -.045em; line-height: 1.
   .candidate-controls { align-items: stretch; flex-direction: column; }
   .candidate-search { width: 100%; }
 }
+
+
+/* In-app operator guide */
+.manual-section { margin-top: 15px; }
+.manual-section-body {
+  padding: 0 18px 18px;
+  color: #a8bac5;
+  font-size: 11px;
+  line-height: 1.75;
+}
+.manual-section-body p { margin: 0 0 12px; }
+.manual-section-body strong { color: #d5e3e9; }
+.manual-section-body a { color: #78c2d0; text-decoration: none; }
+.manual-section-body a:hover { text-decoration: underline; }
+.manual-section-body code,
+.manual-code {
+  color: #a9d7de;
+  background: #09141c;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font: 10px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.manual-code {
+  display: block;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.manual-steps {
+  margin: 0 0 14px;
+  padding-left: 22px;
+  color: #a8bac5;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.manual-steps li { padding-left: 3px; margin: 5px 0; }
+@media (max-width: 780px) {
+  .manual-section-body { padding: 0 14px 14px; }
+}
