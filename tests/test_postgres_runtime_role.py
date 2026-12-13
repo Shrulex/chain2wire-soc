@@ -48,6 +48,8 @@ def test_runtime_rls_policies_are_not_controlled_by_a_client_mutable_guc():
     migration = RLS_MIGRATION.read_text(encoding="utf-8")
 
     assert "__SOC_TENANT__" in migration
+    assert "__SOC_SCHEMA__" in migration
+    assert "schema_value TEXT := '__SOC_SCHEMA__'" in migration
     assert "USING (tenant_id = %L)" in migration
     assert "WITH CHECK (tenant_id = %L)" in migration
     assert "current_setting('app.soc_tenant'" not in migration
