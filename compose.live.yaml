@@ -1,0 +1,204 @@
+# Isolated local LIVE data plane. Use together with docker-compose.yml:
+# docker compose -f docker-compose.yml -f compose.live.yaml --profile live up --build
+services:
+  redpanda-config-init:
+    profiles: ["full-lab", "live"]
+
+  redpanda:
+    profiles: ["full-lab", "live"]
+
+  kafka-acl-init:
+    profiles: ["full-lab", "live"]
+
+  live-postgres:
+    image: postgres:17.6-alpine
+    profiles: ["live"]
+    environment:
+      POSTGRES_DB: "${LIVE_POSTGRES_DB:-chain2wire_live}"
+      POSTGRES_USER: "${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER in .env}"
+      POSTGRES_PASSWORD: "${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD in .env}"
+    volumes:
+      - live_postgres_data:/var/lib/postgresql/data
+    networks: ["live_private"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  live-minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    profiles: ["live"]
+    command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}"
+    volumes:
+      - live_object_data:/data
+    networks: ["live_private"]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  live-storage-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    profiles: ["live"]
+    entrypoint: ["/bin/sh", "/scripts/bootstrap_live_storage.sh"]
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}"
+      LIVE_S3_ACCESS_KEY_ID: "${LIVE_S3_ACCESS_KEY_ID:?Set LIVE_S3_ACCESS_KEY_ID in .env}"
+      LIVE_S3_SECRET_ACCESS_KEY: "${LIVE_S3_SECRET_ACCESS_KEY:?Set LIVE_S3_SECRET_ACCESS_KEY in .env}"
+      LIVE_RAW_BUCKET: "${LIVE_RAW_BUCKET:-chain2wire-live-raw}"
+      LIVE_EVIDENCE_BUCKET: "${LIVE_EVIDENCE_BUCKET:-chain2wire-live-evidence}"
+      LIVE_RAW_RETENTION_DAYS: "${LIVE_RAW_RETENTION_DAYS:-180}"
+      LIVE_RAW_NONCURRENT_RETENTION_DAYS: "${LIVE_RAW_NONCURRENT_RETENTION_DAYS:-30}"
+      LIVE_EVIDENCE_RETENTION_DAYS: "${LIVE_EVIDENCE_RETENTION_DAYS:-365}"
+      LIVE_EVIDENCE_NONCURRENT_RETENTION_DAYS: "${LIVE_EVIDENCE_NONCURRENT_RETENTION_DAYS:-90}"
+    volumes:
+      - ./scripts/bootstrap_live_storage.sh:/scripts/bootstrap_live_storage.sh:ro
+      - ./config/live-s3-policy.json:/policy/live-s3-policy.json:ro
+    networks: ["live_private"]
+    depends_on:
+      live-minio:
+        condition: service_started
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+
+  live-migrate:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["live"]
+    command: ["python", "-m", "services.live.migrate"]
+    environment:
+      CHAIN2WIRE_MODE: LIVE
+      LIVE_MIGRATION_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
+    networks: ["live_private"]
+    depends_on:
+      live-postgres:
+        condition: service_healthy
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+
+  live-api:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["live"]
+    command: ["uvicorn", "services.live.main:app", "--host", "0.0.0.0", "--port", "8010", "--no-access-log"]
+    environment:
+      CHAIN2WIRE_MODE: LIVE
+      LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
+      LIVE_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      LIVE_KAFKA_TOPIC: chain2wire.live.events.v1
+      LIVE_KAFKA_DLQ_TOPIC: chain2wire.live.quarantine.v1
+      LIVE_S3_ENDPOINT_URL: http://live-minio:9000
+      LIVE_S3_REGION: us-east-1
+      LIVE_S3_ACCESS_KEY_ID: "${LIVE_S3_ACCESS_KEY_ID:?Set LIVE_S3_ACCESS_KEY_ID in .env}"
+      LIVE_S3_SECRET_ACCESS_KEY: "${LIVE_S3_SECRET_ACCESS_KEY:?Set LIVE_S3_SECRET_ACCESS_KEY in .env}"
+      LIVE_RAW_BUCKET: "${LIVE_RAW_BUCKET:-chain2wire-live-raw}"
+      LIVE_EVIDENCE_BUCKET: "${LIVE_EVIDENCE_BUCKET:-chain2wire-live-evidence}"
+      LIVE_INGEST_TOKEN: "${LIVE_INGEST_TOKEN:?Set LIVE_INGEST_TOKEN in .env}"
+      LIVE_ALERT_TOKEN: "${LIVE_ALERT_TOKEN:?Set LIVE_ALERT_TOKEN in .env}"
+      LIVE_READ_TOKEN: "${LIVE_READ_TOKEN:?Set LIVE_READ_TOKEN in .env}"
+      LIVE_TELEMETRY_WRITE_RPM: "${LIVE_TELEMETRY_WRITE_RPM:-120}"
+      LIVE_ALERT_WRITE_RPM: "${LIVE_ALERT_WRITE_RPM:-60}"
+      LIVE_WORKER_STALE_SECONDS: "${LIVE_WORKER_STALE_SECONDS:-90}"
+      LIVE_MAX_UPLOAD_BYTES: "${LIVE_MAX_UPLOAD_BYTES:-10485760}"
+      KAFKA_SECURITY_PROTOCOL: SSL
+      KAFKA_SSL_CAFILE: /etc/chain2wire/kafka/ca.crt
+      KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/live-api.crt
+      KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/live-api.key
+      PYTHONDONTWRITEBYTECODE: "1"
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
+    ports: ["127.0.0.1:8010:8010"]
+    volumes:
+      - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
+      - ./.local-secrets/kafka/chain2wire-live-api.crt:/etc/chain2wire/kafka/live-api.crt:ro
+      - ./.local-secrets/kafka/chain2wire-live-api.key:/etc/chain2wire/kafka/live-api.key:ro
+    networks: ["default", "live_private"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      kafka-acl-init:
+        condition: service_completed_successfully
+      live-migrate:
+        condition: service_completed_successfully
+      live-storage-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid,nodev"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+  live-worker:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["live"]
+    command: ["python", "-m", "services.live.worker"]
+    environment:
+      CHAIN2WIRE_MODE: LIVE
+      LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
+      LIVE_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      LIVE_KAFKA_TOPIC: chain2wire.live.events.v1
+      LIVE_KAFKA_DLQ_TOPIC: chain2wire.live.quarantine.v1
+      LIVE_S3_ENDPOINT_URL: http://live-minio:9000
+      LIVE_S3_REGION: us-east-1
+      LIVE_S3_ACCESS_KEY_ID: "${LIVE_S3_ACCESS_KEY_ID:?Set LIVE_S3_ACCESS_KEY_ID in .env}"
+      LIVE_S3_SECRET_ACCESS_KEY: "${LIVE_S3_SECRET_ACCESS_KEY:?Set LIVE_S3_SECRET_ACCESS_KEY in .env}"
+      LIVE_RAW_BUCKET: "${LIVE_RAW_BUCKET:-chain2wire-live-raw}"
+      LIVE_EVIDENCE_BUCKET: "${LIVE_EVIDENCE_BUCKET:-chain2wire-live-evidence}"
+      LIVE_WORKER_STALE_SECONDS: "${LIVE_WORKER_STALE_SECONDS:-90}"
+      LIVE_MAX_UPLOAD_BYTES: "${LIVE_MAX_UPLOAD_BYTES:-10485760}"
+      KAFKA_SECURITY_PROTOCOL: SSL
+      KAFKA_SSL_CAFILE: /etc/chain2wire/kafka/ca.crt
+      KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/live-worker.crt
+      KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/live-worker.key
+      PYTHONDONTWRITEBYTECODE: "1"
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
+    volumes:
+      - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
+      - ./.local-secrets/kafka/chain2wire-live-worker.crt:/etc/chain2wire/kafka/live-worker.crt:ro
+      - ./.local-secrets/kafka/chain2wire-live-worker.key:/etc/chain2wire/kafka/live-worker.key:ro
+    networks: ["default", "live_private"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      kafka-acl-init:
+        condition: service_completed_successfully
+      live-migrate:
+        condition: service_completed_successfully
+      live-storage-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid,nodev"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+networks:
+  live_private:
+    internal: true
+
+volumes:
+  live_postgres_data:
+  live_object_data:
