@@ -44,6 +44,8 @@ This is reproducible in-stack acceptance evidence for restricted-role behaviour,
 
 These results extend the evidence for DEMO database isolation/reset and LIVE object integrity. The PR #159 object restore was in the **same ephemeral Silo instance**; it is not off-host backup, independent media, PITR, replication or full disaster recovery. The test volumes and synthetic artifacts were destroyed after the job.
 
+The exact merged `main` commit `75889cac4c018e304398e09e527381763b482d9f` then passed [post-merge Dual-runtime Compose integration run #49161175556](https://github.com/Shrulex/chain2wire-soc/actions/runs/49161175556); both DEMO and LIVE jobs succeeded. The full evidence bundle remains a short-lived GitHub Actions artifact, not permanent evidence storage.
+
 
 ### Research-report findings translated into priorities
 
