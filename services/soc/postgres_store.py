@@ -45,12 +45,16 @@ class PostgresSocStore:
         database_url: str,
         *,
         tenant: str,
+        schema: str | None = None,
         pool: Any | None = None,
     ) -> None:
         normalized = tenant.strip().lower()
         if normalized not in {"demo", "live"}:
             raise ValueError("SOC tenant must be exactly 'demo' or 'live'")
         self.tenant = normalized.upper()
+        self.schema = (schema or normalized).strip().lower()
+        if not self.schema.isidentifier():
+            raise ValueError("SOC PostgreSQL schema must be a safe SQL identifier")
         if pool is None:
             try:
                 from psycopg_pool import ConnectionPool
@@ -71,8 +75,9 @@ class PostgresSocStore:
         self.pool.close()
 
     def _set_tenant(self, conn: Any) -> None:
-        # SET LOCAL is transaction scoped and cannot bleed through a pooled
-        # connection into another tenant's request.
+        # Search path and tenant context are transaction scoped and cannot
+        # bleed through a pooled connection into another tenant's request.
+        conn.execute(f"SET LOCAL search_path TO {self.schema}, public")
         conn.execute(
             "SELECT set_config('app.soc_tenant', %s, true)",
             (self.tenant,),
