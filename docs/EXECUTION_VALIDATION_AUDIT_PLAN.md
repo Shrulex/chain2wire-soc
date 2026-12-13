@@ -2,7 +2,7 @@
 
 **Revision:** 1.0  
 **Date:** 13 December 2026  
-**Baseline:** main `64fb55baa1f933d681799072f58a5f68121e5fc1`  
+**Baseline:** main `0c9409bf3dcfe273fbf49011e593b3a506f90705` (PR #146 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,21 +10,23 @@
 
 ### Main branch and existing service
 
-- The repository's current default branch is `main`, at commit `64fb55baa1f933d681799072f58a5f68121e5fc1`.
-- The existing hosted Render dashboard/API are a read-only synthetic showcase. The operator manual states that the hosted sample is fixture data, the SQLite path is ephemeral, upload/mutation routes are disabled, and the page is not a live detector.
-- The current main branch already contains substantial M1–M8 code, a dashboard, research protocols, dataset audits, CPU tests, and operator documentation. Those assets are to be retained and reconciled, not replaced with a second implementation.
-- The research manifest explicitly says that no balanced, independently label-audited public dataset has been approved for model training or performance evaluation. Positive-only package threat-intelligence feeds are analyst context, not benchmark datasets.
+- The default branch `main` is at `0c9409bf3dcfe273fbf49011e593b3a506f90705`, the squash merge of PR #146.
+- PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
+- The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
+- The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
+- No balanced, independently label-audited dataset has passed admission for model training or performance evaluation. Positive-only threat-intelligence feeds remain enrichment context, not balanced benchmark datasets.
 
-### Consolidated dual-mode implementation
+### Consolidated dual-mode implementation — merged
 
-- **PR #146** ([consolidated implementation](https://github.com/Shrulex/chain2wire-soc/pull/146)) is the single implementation PR against `main`. It consolidates the earlier #143/#144 stack and contains the unified DEMO/LIVE runtime, scoped configuration and storage, PostgreSQL/S3-compatible evidence, Kafka workers, normalization adapters, JWT/RBAC, audit chain, case workflow, dry-run SOAR planning, deployment profiles and evaluation admission controls.
-- Earlier PRs #143 and #144 are no longer the review target; their historical workflow results must not be presented as the status of PR #146.
-- During the 13 December validation cycle, an earlier PR #146 head reported **644 passed, 11 skipped and 3 failed**. The three failures were traced to the package-analysis response builder reading `graph_id` from the wrapper rather than its nested graph. That lookup has since been corrected. A relay recovery test also assumed the PR topic's committed offset would always be in partition 0; the verifier now selects a partition with an observed committed offset and sends the outage fixture to that same partition.
-- A later PR #146 head has fresh workflows running. The exact tested head must pass the required CI and relay checks before code merge; do not treat the fixes as verified until those results complete.
+- **PR #146** ([merged implementation](https://github.com/Shrulex/chain2wire-soc/pull/146)) consolidated the earlier implementation work and is merged into `main` as `0c9409b`.
+- It adds a shared typed SOC engine with isolated `SOC_MODE=demo` and `SOC_MODE=live` adapters; DEMO-only inert scenario simulation and epoch-fenced reset; LIVE PostgreSQL/S3-compatible evidence storage and continuous Kafka worker; mTLS/ACL and role-scoped database configuration; JWT/RBAC; case workflow; DRY_RUN-only SOAR planning; static artifact inspection; separate Compose profiles; and operating/readiness documentation.
+- The exact PR head `788a24dd3ddf51cb0131a98bf85db877ec972b4d` passed all eight configured workflows. The CPU/contract CI reported **652 passed, 11 skipped, 1 warning**. The eight runs are linked in [the LIVE readiness ledger](live/PRODUCTION_READINESS.md#exact-head-ci-evidence).
+- The skipped CPU tests require optional PyTorch/LangGraph packages or separate Docker/Foundry integration execution. Green CI is not evidence that the complete multi-container topology, browser workflow, backup recovery, sandbox escape resistance or real-world detection performance has been validated.
+- The final CI failures on earlier heads were not hidden or waived: the stale health-mode contract and the empty-demo verifier assumption were corrected, then the entire exact-head workflow set passed.
 
 ### Research-report findings translated into priorities
 
-The report identifies the system as a research demo rather than a hardened SOC product. Its main blockers are durable/recoverable storage, tested event transport, authentication and tenant boundaries, encrypted transport/storage, input normalization, tamper-evident audit, observability, sandbox isolation, real-data evaluation and measured performance. The plan prioritises these foundations before adding more detection features.
+The baseline research review identifies this system as a research and controlled-lab implementation, not a hardened production SOC product. Durable/recoverable storage, tested transport, trust boundaries, transport/storage encryption, input normalization, auditability, observability, sandbox isolation and real-data evaluation remain separate acceptance gates. The implementation now contains substantially more of these primitives, but end-to-end operational proof and research evaluation remain outstanding.
 
 ## 2. Execution sequence and exit gates
 
@@ -178,21 +180,25 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 5. Current go/no-go decision
 
-**Current main:** suitable for a read-only synthetic demonstration and research/lab development, not an operational production SOC.
+**Main branch:** the consolidated interactive DEMO/LIVE implementation is merged at `0c9409bf3dcfe273fbf49011e593b3a506f90705`. The exact PR #146 head passed all eight configured GitHub Actions workflows. Its CPU/contract job reported 652 passed, 11 skipped and 1 warning.
 
-**PR #146:** consolidated implementation is under review. Its 13 December head contains source fixes for the previously observed graph package-analysis and relay partition-assumption failures. Required workflows for the latest exact head must finish successfully before merge; a prior head's results do not prove the current head.
+**Hosted Render:** the existing Free deployment remains a read-only synthetic showcase. No LIVE telemetry is sent to it. Hosted LIVE is NO-GO under the zero-purchase constraint and because durable infrastructure, identity, monitoring, backups and recovery have not been supplied.
 
-**Hosted LIVE:** NO-GO under the current free-tier/no-purchase environment. The existing Render Free services remain the read-only synthetic showcase and must not receive real telemetry.
+**Interactive DEMO:** the isolated Compose profile and epoch-fenced simulator are implemented and CI/config validation passed. Full multi-container startup and browser acceptance still need a Docker-capable host.
 
-**Local interactive DEMO / LIVE lab:** implementation and deployment profiles are present in PR #146. Clean Compose startup, broker/database/object-store fault injection, PostgreSQL TLS verification, backup/restore and full end-to-end operation still require execution and recorded evidence on a Docker-capable host.
+**LIVE lab:** the LIVE API, worker, PostgreSQL/S3-compatible evidence path, JWT/RBAC, case workflow and DRY_RUN SOAR plan code are merged. The full Compose data path, inter-container TLS, actual PostgreSQL runtime-role execution, cross-mode fault injection, broker/database/object-store recovery and verified backup restore remain unproven.
 
-**Production-ready claim:** NO-GO until all applicable Phase 0/1 gates pass, the production trust boundaries and recovery paths are independently reviewed, and a licensed/authorised real-data evaluation supports the specific claims made. The included single-node Compose topology is a lab, not HA. Enterprise HA, compliance certification and arbitrary hostile-code execution remain outside this zero-purchase charter.
+**Research evaluation:** no primary real-world dataset has passed the licence/label admission gates; no public-data model is trained and no real-world detection metric is claimed. SmartBugs parser compatibility and positive-only threat-intelligence admission checks do not establish classifier performance.
+
+**Production-ready claim:** NO-GO. The local single-node Compose deployment is a lab, not HA. Independent security review, externally trusted identity, off-host backup/recovery, hardened object retention, production monitoring, VM-grade hostile-code isolation and authorised labelled-data evaluation remain mandatory before operational production use.
 
 ## 6. Immediate next actions
 
-1. Finish review of consolidated PR #146, including API, worker, migrations, dashboard, environment templates and both Compose profiles.
-2. Inspect the exact latest PR #146 workflow results; classify any remaining failure from its job log before changing code.
-3. Keep the CPU and dependency workflows as the primary inexpensive validation; do not rerun successful or superseded jobs.
-4. Run interactive DEMO and LIVE Compose startup, cross-mode negative tests, broker/API outage recovery, object-store tampering, PostgreSQL TLS and backup/restore on a Docker-capable host.
-5. Update the acceptance matrix and operator manual with exact commit/run evidence and known limitations.
-6. Keep hosted LIVE and all production claims blocked until identity provider, verified TLS, durable encrypted storage, off-host backup, observability and independent security review are in place.
+1. Use the updated [operator manual](USER_OPERATOR_MANUAL.md) and [LIVE operations guide](live/OPERATIONS.md) to prepare separate DEMO and LIVE profiles; do not combine their credentials or storage.
+2. On a Docker-capable Linux/WSL host with sufficient free resources, validate and start the interactive DEMO profile, then the LIVE profile independently.
+3. Exercise cross-mode access denial, epoch reset, PostgreSQL runtime roles/RLS, object bucket/prefix policy and broker topic/ACL/mTLS behaviour against the running services.
+4. Inject Postgres, MinIO and Redpanda outages/restarts; verify no source offset advances before durable persistence, replay remains idempotent and quarantine contains metadata only.
+5. Restore PostgreSQL and object-store backups to a separate destination and compare hashes, counts and audit-chain integrity.
+6. Validate JWT issuer/audience/tenant/role/expiry/key rotation against a real trusted identity provider; do not use the placeholder identity URL or signing key from the template.
+7. Complete browser acceptance and independent security review. Keep production LIVE blocked until all required identity, TLS, durability, recovery, monitoring and security gates are evidenced.
+8. Continue dataset source/license/label review before any training or public detection-performance claim. Record experiment commits, manifests, hashes, commands, predictions, metrics and limitations.
