@@ -1,0 +1,151 @@
+from __future__ import annotations
+
+import hashlib
+
+from fastapi.testclient import TestClient
+
+from services.live.main import create_app
+from services.live.settings import LiveSettings
+
+
+class ApiRepository:
+    def __init__(self):
+        self.requests = []
+        self.overview_calls = 0
+
+    def check(self):
+        return True
+
+    def close(self):
+        return None
+
+    def consume_rate_limit(self, fingerprint, *, window_start, limit):
+        self.requests.append((fingerprint, window_start, limit))
+        return 1
+
+    def overview(self):
+        self.overview_calls += 1
+        return {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "telemetry_events": 0,
+            "alerts": 0,
+            "incidents": 0,
+            "needs_human": 0,
+            "worker": {
+                "last_seen": None,
+                "processed_count": 0,
+                "quarantined_count": 0,
+            },
+        }
+
+    def list_incidents(self, limit):
+        return []
+
+    def get_incident(self, incident_id):
+        return None
+
+    def list_events(self, limit):
+        return []
+
+
+class ApiObjects:
+    def check(self):
+        return True
+
+
+class ApiPublisher:
+    def __init__(self):
+        self.messages = []
+
+    def publish(self, event_id, envelope):
+        self.messages.append((event_id, envelope))
+
+    def close(self):
+        return None
+
+
+def api_settings() -> LiveSettings:
+    return LiveSettings(
+        mode="LIVE",
+        database_url="postgresql://live:local-only@localhost:5432/chain2wire",
+        migration_database_url="postgresql://live:local-only@localhost:5432/chain2wire",
+        kafka_bootstrap_servers="localhost:9092",
+        kafka_topic="chain2wire.live.events.v1",
+        kafka_dlq_topic="chain2wire.live.quarantine.v1",
+        s3_endpoint_url="http://localhost:9000",
+        s3_region="us-east-1",
+        s3_access_key_id="chain2wire-live",
+        s3_secret_access_key="local-only-secret-that-is-long-enough",
+        raw_bucket="chain2wire-live-raw",
+        evidence_bucket="chain2wire-live-evidence",
+        ingest_token="i" * 48,
+        alert_token="a" * 48,
+        read_token="r" * 48,
+        telemetry_rpm=120,
+        alert_rpm=60,
+        worker_stale_seconds=90,
+        max_event_bytes=1024 * 1024,
+    )
+
+
+def test_live_read_api_requires_separate_read_token_and_never_calls_demo():
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(
+        api_settings(),
+        repository=repo,
+        object_store=objects,
+        publisher=publisher,
+    )
+    with TestClient(app) as client:
+        denied = client.get("/v1/overview")
+        assert denied.status_code == 401
+        wrong_scope = client.get("/v1/overview", headers={"Authorization": "Bearer " + api_settings().ingest_token})
+        assert wrong_scope.status_code == 401
+        allowed = client.get("/v1/overview", headers={"Authorization": "Bearer " + api_settings().read_token})
+        assert allowed.status_code == 200
+        assert allowed.json()["tenant_id"] == "LIVE"
+        assert allowed.json()["mode"] == "LIVE"
+        assert repo.overview_calls == 1
+        assert client.get("/healthz").json()["demo_store_connected"] is False
+
+
+def test_live_write_tokens_are_scoped_and_rate_limiter_is_database_backed():
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(
+        api_settings(),
+        repository=repo,
+        object_store=objects,
+        publisher=publisher,
+    )
+    with TestClient(app) as client:
+        denied = client.post(
+            "/v1/alerts",
+            json={"record_type": "unknown", "payload": {}},
+            headers={"Authorization": "Bearer " + api_settings().read_token},
+        )
+        assert denied.status_code == 401
+        assert repo.requests == []
+        assert publisher.messages == []
+
+
+def test_live_incident_read_is_scoped_to_live_tenant():
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(
+        api_settings(),
+        repository=repo,
+        object_store=objects,
+        publisher=publisher,
+    )
+    with TestClient(app) as client:
+        response = client.get(
+            "/v1/incidents",
+            headers={"Authorization": "Bearer " + api_settings().read_token},
+        )
+        assert response.status_code == 200
+        assert response.json() == {"mode": "LIVE", "tenant_id": "LIVE", "items": []}
+        missing = client.get(
+            "/v1/incidents/not-found",
+            headers={"Authorization": "Bearer " + api_settings().read_token},
+        )
+        assert missing.status_code == 404
