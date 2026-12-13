@@ -58,13 +58,7 @@ openssl rand -hex 32
 
 Keep database owner/runtime passwords, MinIO root password, S3 application secret, API credentials, UI token, operator token, reset token and verifier/candidate tokens distinct. The template marks legacy full-lab values that are not mounted into DEMO/LIVE services; do not reuse them as active credentials. Set `KAFKA_CERT_GID` in `.env.demo` to the output of `id -g`.
 
-Copy the dashboard proxy template and populate its values from the matching DEMO credentials in `.env.demo`:
-
-```bash
-cp dashboard/.env.demo.example dashboard/.env.local
-```
-
-Keep this file local and untracked. Its API URL should point to the local DEMO API at `http://127.0.0.1:8002`. Never place backend credentials in `NEXT_PUBLIC_*` variables or client-side source.
+The Compose dashboard receives its server-side proxy credentials directly from the root `.env.demo` file; the values `DEMO_UI_ACCESS_TOKEN`, `DEMO_READ_TOKEN`, `DEMO_OPERATOR_TOKEN` and `DEMO_RESET_TOKEN` must match the backend values in that same file. You do **not** need `dashboard/.env.local` when using the Compose profile. The separate `dashboard/.env.demo.example` template is only for a standalone Next.js dashboard process outside Compose. Never place backend credentials in `NEXT_PUBLIC_*` variables or client-side source.
 
 Generate the local broker/API certificates once:
 
