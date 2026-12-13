@@ -11,7 +11,7 @@ from services.live.soar import PlaybookPolicy, SoarConfig, SoarPolicyEngine, Soa
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "live-soar-playbooks.json"
 
 
-def _engine(*, audit=None, clock=lambda: 1000.0, enforcement=False, approval_verifier=None):
+def _engine(*, audit=None, clock=lambda: 1000.0, enforcement=False, approval_verifier=None, rate_limit_consumer=None):
     config = SoarConfig(
         planning_enabled=True,
         enforcement_enabled=enforcement,
@@ -32,7 +32,13 @@ def _engine(*, audit=None, clock=lambda: 1000.0, enforcement=False, approval_ver
             ),
         },
     )
-    return SoarPolicyEngine(\n        config, audit_sink=audit if audit is not None else (lambda _plan: None),\n        approval_verifier=approval_verifier, clock=clock,\n    )
+    return SoarPolicyEngine(
+        config,
+        audit_sink=audit if audit is not None else (lambda _plan: None),
+        approval_verifier=approval_verifier,
+        rate_limit_consumer=rate_limit_consumer or (lambda _playbook, _operation, _now, _limit: True),
+        clock=clock,
+    )
 
 
 def test_checked_in_soar_config_is_dry_run_and_high_impact_playbooks_are_off():
@@ -111,7 +117,11 @@ def test_broad_or_duplicate_targets_are_rejected():
 
 def test_playbook_plan_rate_limit_fails_closed():
     times = iter([1000.0, 1001.0, 1002.0])
-    engine = _engine(clock=lambda: next(times))
+    reservations = []
+    def limiter(playbook_id, operation, now_epoch, limit):
+        reservations.append((playbook_id, operation, now_epoch, limit))
+        return sum(1 for item in reservations if item[0] == playbook_id and item[1] == operation) <= limit
+    engine = _engine(clock=lambda: next(times), rate_limit_consumer=limiter)
     for _ in range(2):
         engine.plan(
             playbook_id="evidence-enrichment", incident_id="inc-1",
@@ -238,6 +248,7 @@ def test_enforcement_without_durable_audit_sink_is_blocked():
     engine = SoarPolicyEngine(
         config,
         approval_verifier=lambda _plan, _ids: True,
+        rate_limit_consumer=lambda _playbook, _operation, _now, _limit: True,
     )
     with pytest.raises(SoarPolicyError, match="durable audit sink"):
         engine.plan(
