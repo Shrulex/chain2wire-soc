@@ -44,3 +44,19 @@ def test_obfuscated_payload_example_is_never_executed():
     assert "eval(" in code["sliced_code"]
     assert telemetry["attributes"]["execution_performed"] is False
     assert "DRY_RUN" not in code["sliced_code"]
+
+
+
+def test_demo_soar_plan_is_auditable_and_never_executes_actions():
+    from services.soc.demo_simulator import build_demo_soar_dry_run
+
+    plan = build_demo_soar_dry_run(
+        run_id="123e4567-e89b-12d3-a456-426614174000",
+        scenario_id="demo-scenario",
+        incident_id="incident-demo-1",
+    )
+    assert plan["tenant_id"] == "DEMO"
+    assert plan["mode"] == "DRY_RUN"
+    assert plan["execution_performed"] is False
+    assert plan["external_webhook_calls"] == 0
+    assert all(action["execution"] == "NOT_EXECUTED" for action in plan["actions"])
