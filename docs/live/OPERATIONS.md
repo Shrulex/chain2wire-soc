@@ -76,13 +76,15 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
 ## Read-only operator endpoints
 
-All data-returning endpoints require Authorization: Bearer LIVE_READ_TOKEN:
+In the production LIVE profile, all protected endpoints require a short-lived operator JWT in Authorization: Bearer <token>. The API verifies HS256 signature, kid, issuer, audience, expiry, not-before, subject, jti, role and tenant_id=LIVE. Accepted roles are Admin, Analyst, Ingestor and Read-Only. Admin may perform all API roles; Ingestor may submit telemetry/alerts; Analyst may submit typed alerts and use analyst-only capabilities; Read-Only can only read. No DEMO-tenant JWT is accepted by LIVE.
 
 - GET /v1/overview — durable counts and worker heartbeat.
 - GET /v1/events?limit=100 — recent persisted telemetry/alert events.
 - GET /v1/incidents?limit=100 — incident queue.
 - GET /v1/incidents/{incident_id} — incident evidence lineage.
 - GET /healthz — readiness summary only.
+
+The dashboard prompts for the operator JWT and forwards it to the LIVE API. It keeps the token in page memory only; it is not written to localStorage or cookies.
 
 The /live dashboard is read-only. It has no triage disposition buttons, SOAR switches or containment actions.
 
@@ -121,3 +123,20 @@ The exact runtime variables are named in .env.live.example and compose.live.yaml
 The existing two Render Free services stay unchanged and continue to serve the synthetic DEMO. Render's Free tier is unsuitable for a continuous consumer and durable incident/evidence retention: Free web services spin down after 15 minutes without inbound traffic and have ephemeral local filesystems; Free Postgres is limited to 1 GB, expires after 30 days and has no backups. Render does not offer a Free background-worker plan. See the official [Free instance limits](https://render.com/docs/free), [pricing](https://render.com/pricing), and [private-network limits](https://render.com/docs/private-network).
 
 No paid service, Postgres, worker, Key Value, object store, plan upgrade, payment method or billing setting has been provisioned or changed for this branch. The production topology is documented and locally runnable, but hosted LIVE activation is intentionally blocked under the existing no-purchase constraint.
+
+
+## LIVE JWT authentication and key rotation
+
+The production Compose profile sets SOC_AUTH_MODE=jwt. Configure SOC_JWT_ISSUER and SOC_JWT_AUDIENCE to match the trusted identity provider, and SOC_JWT_SIGNING_KEYS as a JSON object mapping key IDs to independent high-entropy HS256 secrets. The trusted identity provider must authenticate users and issue tokens containing:
+
+- iss: the configured SOC_JWT_ISSUER.
+- aud: the configured SOC_JWT_AUDIENCE.
+- sub: stable user/service identity.
+- tenant_id: exactly LIVE.
+- role: Admin, Analyst, Ingestor or Read-Only.
+- jti: unique token identifier for revocation/audit correlation.
+- iat, nbf, exp: numeric Unix timestamps; maximum lifetime is one hour.
+
+The repository verifies these claims but does not host a user directory, sign tokens or implement an OIDC login page. Connect a trusted identity provider that can issue the configured HS256 format; do not hand out a shared long-lived bearer token. The local static bearer-token mode exists only for test/legacy compatibility and the LIVE API refuses to start in deployed mode unless SOC_AUTH_MODE=jwt.
+
+To rotate: add a new kid and a new random signing secret to SOC_JWT_SIGNING_KEYS while retaining the old kid; roll the API; configure the identity provider to issue new tokens with the new kid; wait for all old one-hour tokens to expire (plus clock skew); then remove the old kid and roll again. Keep signing secrets in a secret manager, never in source control or build arguments.
