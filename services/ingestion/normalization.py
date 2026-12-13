@@ -400,7 +400,7 @@ def _ci_webhook_record(record: dict[str, Any]) -> dict[str, Any]:
         or head_commit.get("id") or first_commit.get("id")
     )
     conclusion = run.get("conclusion") or record.get("conclusion")
-    action = record.get("action") or run.get("event") or record.get("ref_type") or "webhook"
+    action = record.get("action") or run.get("event") or record.get("ref") or record.get("ref_type") or "webhook"
     outcome = (
         "failure" if str(conclusion).lower() in {"failure", "timed_out", "cancelled", "startup_failure", "action_required"}
         else "success" if str(conclusion).lower() in {"success", "neutral", "skipped"}
@@ -728,7 +728,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                 detected = "zeek-jsonl"
             elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
                 detected = "ecs-json"
-            elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample) and ("src_ip" in sample or "dest_ip" in sample):
+            elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample or "proto" in sample) and ("src_ip" in sample or "dest_ip" in sample or "dst_ip" in sample):
                 detected = "suricata-eve-json"
             elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
                 detected = "ci-webhook-json"
@@ -766,7 +766,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                         detected = "ocsf-json"
                     elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
                         detected = "ecs-json"
-                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample) and ("src_ip" in sample or "dest_ip" in sample):
+                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample or "proto" in sample) and ("src_ip" in sample or "dest_ip" in sample or "dst_ip" in sample):
                         detected = "suricata-eve-json"
                     elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
                         detected = "ci-webhook-json"
@@ -779,7 +779,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                         detected = "zeek-jsonl"
                     elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
                         detected = "ecs-json"
-                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample) and ("src_ip" in sample or "dest_ip" in sample):
+                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample or "proto" in sample) and ("src_ip" in sample or "dest_ip" in sample or "dst_ip" in sample):
                         detected = "suricata-eve-json"
                     elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
                         detected = "ci-webhook-json"
