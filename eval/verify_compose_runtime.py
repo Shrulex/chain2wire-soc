@@ -23,16 +23,26 @@ def _b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
-def make_ci_jwt(role: str) -> str:
-    keys = json.loads(os.environ["SOC_JWT_SIGNING_KEYS"])
+def read_dotenv(path: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line or line.lstrip().startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key] = value
+    return values
+
+
+def make_ci_jwt(role: str, settings: dict[str, str]) -> str:
+    keys = json.loads(settings["SOC_JWT_SIGNING_KEYS"])
     kid, secret = next(iter(keys.items()))
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT", "kid": kid}
     claims = {
         "sub": "chain2wire-compose-ci",
         "jti": f"compose-ci-{role.lower()}-{now}",
-        "iss": os.environ["SOC_JWT_ISSUER"],
-        "aud": os.environ["SOC_JWT_AUDIENCE"],
+        "iss": settings["SOC_JWT_ISSUER"],
+        "aud": settings["SOC_JWT_AUDIENCE"],
         "tenant_id": "LIVE",
         "role": role,
         "iat": now,
@@ -57,19 +67,18 @@ def request(
     headers: dict[str, str] | None = None,
 ) -> tuple[int, Any]:
     request_headers = {"Accept": "application/json"}
+    if payload is not None:
+        request_headers["Content-Type"] = "application/json"
     if headers:
         request_headers.update(headers)
     if token:
         request_headers["Authorization"] = "Bearer " + token
-    if payload is not None:
-        request_headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=payload, method=method, headers=request_headers)
     try:
         with urllib.request.urlopen(req, timeout=10) as response:
             status, raw = response.status, response.read(4 * 1024 * 1024)
     except urllib.error.HTTPError as exc:
         status, raw = exc.code, exc.read(4 * 1024 * 1024)
-    content_type = ""
     try:
         decoded = raw.decode("utf-8")
         if decoded:
@@ -91,8 +100,9 @@ def expect(url: str, *, token: str | None = None, status: int = 200) -> Any:
 
 def verify_demo(timeout: int = 150) -> dict[str, Any]:
     base = os.getenv("DEMO_CI_API_URL", "http://127.0.0.1:8002").rstrip("/")
-    read_token = os.environ["DEMO_READ_TOKEN"]
-    operator_token = os.environ["DEMO_OPERATOR_TOKEN"]
+    demo_env = read_dotenv(".env.demo")
+    read_token = demo_env["DEMO_READ_TOKEN"]
+    operator_token = demo_env["DEMO_OPERATOR_TOKEN"]
 
     deadline = time.monotonic() + 120
     health: dict[str, Any] | None = None
@@ -180,8 +190,9 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
 
 def verify_live(timeout: int = 180) -> dict[str, Any]:
     base = os.getenv("LIVE_CI_API_URL", "http://127.0.0.1:8010").rstrip("/")
-    ingest_token = make_ci_jwt("Ingestor")
-    read_token = make_ci_jwt("Read-Only")
+    live_env = read_dotenv(".env.live")
+    ingest_token = make_ci_jwt("Ingestor", live_env)
+    read_token = make_ci_jwt("Read-Only", live_env)
 
     deadline = time.monotonic() + 120
     initial_health: dict[str, Any] | None = None
