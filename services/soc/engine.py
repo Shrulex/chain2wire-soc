@@ -30,10 +30,18 @@ class SharedSocEngine:
             "decision": None,
             "graph": None,
         }
-        # Raw telemetry and context events remain context only. Any explicit
-        # code/flow/Sigma alert enters the same provenance graph and I-C-J flow.
-        if record_type in {"code_alert", "flow_alert", "sigma_rule_match"}:
-            result.update(self.analyze_scenario(record.scenario_id))
+        # Raw telemetry and context events remain context only. Correlation
+        # starts once there is an explicit code+flow pair or Sigma match. New
+        # verifier evidence re-runs the judge over the complete scenario.
+        if record_type in {"code_alert", "flow_alert", "sigma_rule_match", "sandbox_verdict"}:
+            scenario_records = self.store.records_for_scenario(record.scenario_id)
+            types = {getattr(item, "event_type", "") for item in scenario_records}
+            has_code = "code_alert" in types
+            has_flow = "flow_alert" in types
+            has_sigma = "sigma_rule_match" in types
+            has_alert = has_code or has_flow or has_sigma
+            if (has_code and has_flow) or has_sigma or (record_type == "sandbox_verdict" and has_alert):
+                result.update(self.analyze_scenario(record.scenario_id))
         return result
 
     def analyze_scenario(self, scenario_id: str) -> dict[str, Any]:
