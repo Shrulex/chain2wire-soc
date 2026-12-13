@@ -284,8 +284,11 @@ def verify_role_and_rls(settings: dict[str, str]) -> dict[str, Any]:
                 "COMMIT"
             ),
         ).stdout.strip().splitlines()
-        result_row = spoofed_read[-1] if spoofed_read else ""
-        result_fields = result_row.split("|")
+        # psql -A -t still emits command-status lines for BEGIN/SET/COMMIT.
+        # Select the actual pipe-delimited SELECT row instead of the trailing COMMIT.
+        result_rows = [line for line in spoofed_read if line.count("|") == 4]
+        result_row = result_rows[-1] if len(result_rows) == 1 else ""
+        result_fields = result_row.split("|") if result_row else []
         if len(result_fields) != 5 or result_fields[0] != runtime or result_fields[1] != runtime or result_fields[2] != "on" or result_fields[3] != "0" or result_fields[4] != "":
             raise RuntimeError(
                 "LIVE RLS read-isolation probe did not hide the DEMO sentinel; "
