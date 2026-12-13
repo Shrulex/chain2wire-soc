@@ -31,6 +31,7 @@ class FakeRuntime:
             "sha256": hashlib.sha256(payload).hexdigest(),
             "input_bytes": len(payload),
             "findings": [],
+            "blocked": False,
             "execution_performed": False,
             "extraction_performed": False,
         }
