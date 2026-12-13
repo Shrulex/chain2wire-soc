@@ -18,7 +18,6 @@ function configuredBase(): URL | null {
   const configured = (
     process.env.DEMO_SOC_API_BASE_URL
     || process.env.SOC_API_BASE_URL
-    || process.env.SOC_API_BASE_URL
   )?.trim();
   if (!configured) return null;
   try {
