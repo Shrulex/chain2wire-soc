@@ -110,7 +110,7 @@ The Admin API is intentionally bound to loopback inside the Redpanda network nam
 
 - Keep the SOC API private to the Compose network and loopback host binding. Do not expose this writable SOC API to the public internet.
 - Configure SOC_API_TOKEN independently from INGEST_API_TOKEN. When the relay sends that credential over HTTP, SOC_API_ALLOW_INSECURE_HTTP must be deliberately enabled only for the isolated local Compose network. Remote deployments must use HTTPS.
-- The Compose fallback token string is a local development convenience only. Replace it with a high-entropy secret before any shared environment; never reuse the fallback value.
+- The full-lab Compose profile has no bearer-token fallback: it refuses configuration unless `INGEST_API_TOKEN`, `SOC_API_TOKEN` and `SOC_API_READ_TOKEN` are set explicitly in the untracked `.env` file. Generate independent high-entropy values and keep them local. The event and SOC databases also require separate SQLCipher keys. Do not reuse any local credentials remotely.
 - Do not put credentials or raw log bodies into event fields. The relay logs offsets and error types, not raw messages or response bodies.
 - The 1 MiB message cap is a relay boundary, not a substitute for broker-side quotas.
 - Strict Pydantic validation prevents unknown fields from being forwarded to SOC.
