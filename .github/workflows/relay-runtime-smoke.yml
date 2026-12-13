@@ -76,7 +76,7 @@ jobs:
           )
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as stream:
               for name in names:
-                  stream.write(f"{name}={secrets.token_hex(32)}\\n")
+                  print(f"{name}={secrets.token_hex(32)}", file=stream)
           PY
       - name: Pull Redpanda image with bounded registry retry
         shell: bash
