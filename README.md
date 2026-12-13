@@ -5,7 +5,7 @@
 
 ## Current release — 13 December 2026
 
-The unified interactive DEMO/LIVE implementation merged to `main` in PR [#146](https://github.com/Shrulex/chain2wire-soc/pull/146), squash commit `0c9409bf3dcfe273fbf49011e593b3a506f90705`. Project charter and execution audit plan are in main from PR #145.
+The unified interactive DEMO/LIVE implementation merged to `main` in PR [#146](https://github.com/Shrulex/chain2wire-soc/pull/146), squash commit `0c9409bf3dcfe273fbf49011e593b3a506f90705`. Database security hardening, fixed-tenant RLS and LIVE restart/restore acceptance merged in PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155), squash commit `1aed46f8045548c8f220298e4ae8ba7b93dedc7a`. Project charter and execution audit plan are in main from PR #145.
 
 The merged codebase supports one shared typed SOC processing engine with separate `SOC_MODE=demo` and `SOC_MODE=live` runtime boundaries. DEMO has an inert scenario simulator and epoch-fenced DEMO-only reset. LIVE has a separate API/worker, PostgreSQL evidence store, S3-compatible raw/evidence buckets, Kafka transport, JWT/RBAC, case workflow and DRY_RUN-only SOAR planning. Each mode has separate environment configuration, database/schema, buckets, topics and operator paths.
 
@@ -21,7 +21,16 @@ All eight configured GitHub Actions workflows passed on the exact PR #146 head `
 - [OpenSSF malicious package dataset admission](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100277): success.
 - [SmartBugs Curated parser preflight](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100255): success.
 
-The CPU-job skips cover optional PyTorch/LangGraph and Foundry tests assigned to separate execution paths. A distinct post-merge [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) run subsequently started both full Compose profiles on ephemeral GitHub-hosted Linux runners and passed end-to-end synthetic smoke checks. DEMO completed an inert scenario through simulator, broker and worker/ingestion stages while retaining `DRY_RUN`; LIVE accepted a CI-generated-JWT synthetic Suricata record, stored its raw object with SHA-256, observed worker persistence in the LIVE PostgreSQL event store and confirmed `/live` returned HTTP 200. Both API/dashboard ports were restricted to loopback, and ephemeral credentials and volumes were destroyed after each run. This proves the tested happy paths on the recorded commit—not outage/restart recovery, independent backup restore, production identity-provider integration, cross-mode penetration testing, browser-level interaction, hostile-code isolation or real-world detection quality.
+The CPU-job skips cover optional PyTorch/LangGraph and Foundry tests assigned to separate execution paths. A distinct post-merge [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) run subsequently started both full Compose profiles on ephemeral GitHub-hosted Linux runners and passed end-to-end synthetic smoke checks. DEMO completed an inert scenario through simulator, broker and worker/ingestion stages while retaining `DRY_RUN`; LIVE accepted a CI-generated-JWT synthetic Suricata record, stored its raw object with SHA-256, observed worker persistence in the LIVE PostgreSQL event store and confirmed `/live` returned HTTP 200. Both API/dashboard ports were restricted to loopback, and ephemeral credentials and volumes were destroyed after each run. The PR #146 run proves the tested happy paths. PR #155 added separate restart, least-privilege, fixed-tenant RLS and scratch-restore acceptance; see below. These checks still do not prove abrupt-outage recovery, off-host disaster recovery, production identity-provider integration, cross-mode penetration testing across every service boundary, browser-level interaction, hostile-code isolation or real-world detection quality.
+
+### Database security and recovery acceptance — PR #155
+
+PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155) merged a forward-only migration that pins SOC row-level security policies to the deployment tenant and removes legacy permissive policies. All three configured PR workflows passed on exact head `f85d89aff3325675b0636488e5ab82b63c5f566d`:
+- [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385209): success.
+- [Dependency Security Audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385076): success.
+- [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150): both DEMO and LIVE jobs passed.
+
+The LIVE verifier checked 75 table privileges, six explicit forbidden operations, denial of both spoofed-tenant RLS reads and writes, and a custom-format PostgreSQL dump restored into a temporary database with matching table-count and audit-chain-continuity snapshots. The LIVE ingest verifier also restarted PostgreSQL, MinIO, Redpanda, the worker and API, then re-checked the persisted event, raw-object SHA-256, worker heartbeat and dashboard response. The scratch restore is an ephemeral in-stack test; it is not an off-host backup or disaster-recovery exercise.
 
 ### Current operational boundary
 
@@ -345,7 +354,7 @@ The token split is not a signed attestation or proof of trusted execution. It na
 
 ## Current repository state — 13 December 2026
 
-- **Main:** `088ced9d199626fb23a1506ff7f4cc794d3e3ffa`; PR #146 merged the isolated dual-runtime implementation, followed by a network-hardening commit that limits host-published services to loopback.
+- **Main:** `1aed46f8045548c8f220298e4ae8ba7b93dedc7a`; PR #146 merged the isolated dual-runtime implementation, followed by loopback network hardening and PR #155 database security/recovery acceptance.
 - **Validation:** PR #146 exact-head CPU/contract CI reported 652 passed, 11 skipped and one warning; all eight configured PR workflows passed. The post-merge [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) also passed both complete profile smoke tests.
 - **Interactive DEMO/LIVE:** both Compose stacks successfully started PostgreSQL, S3-compatible object storage, Redpanda, their API/worker and dashboard on ephemeral GitHub-hosted runners. DEMO's inert scenario completed; LIVE synthetic telemetry was persisted by the worker and visible through the LIVE API. Cross-mode adversarial tests, outage/restart recovery, explicit runtime-role/RLS denial tests and backup/restore remain outstanding.
 - **Render:** the pre-existing API and dashboard remain a read-only synthetic showcase on Free services. They are not the new interactive DEMO profile or a LIVE endpoint.
