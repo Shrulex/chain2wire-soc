@@ -42,24 +42,27 @@ Free services may spin down after inactivity, use ephemeral storage, and share w
 - Flow drift observations remain informational context and cannot create an incident or change disposition.
 - No model is trained or loaded, and synthetic M8 scenarios are not detection-performance evidence.
 
-## Current deployment snapshot (12 December 2026, 16:21 UTC)
+## Current deployment snapshot (13 December 2026, 06:44 UTC)
 
-Both existing Chain2Wire services are on their one-instance Free plans in Singapore. Render reports the API and dashboard deploys from main commit `72190e4bfa69bb5ce41d988b7c411e9407cb1377` as `live`:
+Both existing Chain2Wire services are one-instance Free web services in Singapore and Render reports both as `live`:
 
 - **API:** https://chain2wire-soc-api-y299.onrender.com  
   Service ID: `srv-dcd9udbl550s73cnj040` · Free · Singapore  
-  Live deploy: `dep-dcen840jo6nc73c8oha0`
+  Live deploy: `dep-dcf3q76tlv9c73caaf9g` · API code commit `5ae4927`  
+  Runtime configuration: `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true`, `SOC_PUBLIC_READ_ONLY=true`. The demo-mode setting was applied to this existing service and its deploy log records application startup and `Your service is live`.
+
 - **Dashboard:** https://chain2wire-soc-dashboard-y299.onrender.com  
   Service ID: `srv-dcd9ut3l550s73cnl4mg` · Free · Singapore  
-  Live deploy: `dep-dcen848jo6nc73c8oheg`
+  Live deploy: `dep-dcf3t1dg1s2s739bugag` · merged main commit `1949371`  
+  Render logs record a successful Next.js production build, `Ready`, and `Your service is live`.
 
-The Render environment-variable **name** inventory contains `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Secret values were not read. This confirms variable names are configured; it does not establish that an authenticated public-browser session has been exercised. A public HTTP check from the current execution environment could not reach the Render host; do not describe this as an authenticated live smoke test.
+The hosted API seeds eight synthetic scenarios, seven correlated incidents and one drift-only observation. These are walkthrough fixtures, not real detections or model outputs. The public API remains read-only; the hosted SQLite database is `/tmp/chain2wire-soc.sqlite3` and is ephemeral.
 
-PR #116's private `/code-candidates` dashboard route is configured as an operator-facing read surface only. The SOC API remains `SOC_READ_ONLY=true` and has no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are rejected. The graph-analysis service is not hosted on Render. The hosted inventory may be empty and must not be presented as an automatically populated code-scanning feed.
+The Render environment-variable **name** inventory contains `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Secret values were not read. The dashboard does not have `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`, and the API does not have `SOC_CANDIDATE_WRITE_TOKEN`; hosted telemetry uploads and candidate writes remain disabled. The graph-analysis and npm package-analysis services are local-only.
 
-The dashboard environment also has no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`. Telemetry file ingestion remains disabled on the hosted dashboard. The API is not a general-purpose telemetry collector. Do not send real or irreplaceable evidence to the ephemeral hosted store.
+The updated verifier passed in GitHub PR CI against local production API/dashboard processes, including the seeded and empty data-mode contracts and blocked mutations. A fresh public-URL smoke was not executed from this environment because the Render host was not reachable from the web/runtime network; Render deployment logs verify service startup, not external HTTP reachability. Do not describe this as a fresh public-route smoke test.
 
-The API now runs with `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true` and `SOC_PUBLIC_READ_ONLY=true`. The database remains SQLite at `/tmp/chain2wire-soc.sqlite3`; it is ephemeral, and no automatic/off-host backup is configured. No Render resource, database, queue, worker, model service, paid plan or billing setting was added or changed.
+No Render resource, database, queue, worker, model service, paid plan, payment method or billing setting was added or changed.
 
 ## Historical operational verification before PR #116 (12 December 2026)
 
