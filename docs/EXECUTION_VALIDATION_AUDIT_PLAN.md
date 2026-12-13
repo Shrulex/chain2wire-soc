@@ -15,11 +15,12 @@
 - The current main branch already contains substantial M1–M8 code, a dashboard, research protocols, dataset audits, CPU tests, and operator documentation. Those assets are to be retained and reconciled, not replaced with a second implementation.
 - The research manifest explicitly says that no balanced, independently label-audited public dataset has been approved for model training or performance evaluation. Positive-only package threat-intelligence feeds are analyst context, not benchmark datasets.
 
-### Open dual-mode implementation work
+### Consolidated dual-mode implementation
 
-- **PR #143** (`5238bce876f0a67b59c100e63a25ad45391e61bb`) proposes the unified DEMO/LIVE engine, PostgreSQL/S3-compatible evidence storage, Kafka worker, normalization adapters, JWT/RBAC, audit chain, case workflow, dry-run SOAR planning, and an evaluation admission gate. It is a draft with 76 changed files and 7,933 additions. Eight reported check runs are failed.
-- **PR #144** (`8102abc37431024098f7c15efc8f8be912f611d3`) is stacked on #143 and adds mode-scoped configuration/credential hardening and deployment wrappers. It is a draft with 10 changed files. No check runs were reported for its head.
-- For the failed #143 jobs, the available job-step query returned no steps and the log download returned a missing artifact. The failure cause is therefore **unresolved**, not proven to be either code failure or runner/quota failure. Do not merge either PR until the exact tested head has trustworthy required-check evidence.
+- **PR #146** ([consolidated implementation](https://github.com/Shrulex/chain2wire-soc/pull/146)) is the single implementation PR against `main`. It consolidates the earlier #143/#144 stack and contains the unified DEMO/LIVE runtime, scoped configuration and storage, PostgreSQL/S3-compatible evidence, Kafka workers, normalization adapters, JWT/RBAC, audit chain, case workflow, dry-run SOAR planning, deployment profiles and evaluation admission controls.
+- Earlier PRs #143 and #144 are no longer the review target; their historical workflow results must not be presented as the status of PR #146.
+- During the 13 December validation cycle, an earlier PR #146 head reported **644 passed, 11 skipped and 3 failed**. The three failures were traced to the package-analysis response builder reading `graph_id` from the wrapper rather than its nested graph. That lookup has since been corrected. A relay recovery test also assumed the PR topic's committed offset would always be in partition 0; the verifier now selects a partition with an observed committed offset and sends the outage fixture to that same partition.
+- A later PR #146 head has fresh workflows running. The exact tested head must pass the required CI and relay checks before code merge; do not treat the fixes as verified until those results complete.
 
 ### Research-report findings translated into priorities
 
@@ -179,19 +180,19 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 **Current main:** suitable for a read-only synthetic demonstration and research/lab development, not an operational production SOC.
 
-**PR #143/#144:** do not merge yet. #143 has eight failed check runs with no retrievable step/log evidence; #144 has no reported check runs. The exact code and deployment changes remain implemented-but-not-verified until test evidence is available.
+**PR #146:** consolidated implementation is under review. Its 13 December head contains source fixes for the previously observed graph package-analysis and relay partition-assumption failures. Required workflows for the latest exact head must finish successfully before merge; a prior head's results do not prove the current head.
 
-**Hosted LIVE:** NO-GO under the current free-tier/no-purchase environment. The existing Render Free services are not the full LIVE data plane and must not receive real telemetry.
+**Hosted LIVE:** NO-GO under the current free-tier/no-purchase environment. The existing Render Free services remain the read-only synthetic showcase and must not receive real telemetry.
 
-**Local interactive DEMO / LIVE lab:** configuration and code are present on the open implementation branches; clean Compose startup, broker/database/object-store fault injection, TLS, restore and end-to-end operation still require execution on a Docker-capable host.
+**Local interactive DEMO / LIVE lab:** implementation and deployment profiles are present in PR #146. Clean Compose startup, broker/database/object-store fault injection, PostgreSQL TLS verification, backup/restore and full end-to-end operation still require execution and recorded evidence on a Docker-capable host.
 
-**Production-ready claim:** NO-GO until every applicable Phase 0/1 gate passes, security and recovery evidence is independently reviewed, and a real-data evaluation supports only the specific claims made. Enterprise HA, compliance and arbitrary hostile-code execution remain outside this charter unless separately resourced and reviewed.
+**Production-ready claim:** NO-GO until all applicable Phase 0/1 gates pass, the production trust boundaries and recovery paths are independently reviewed, and a licensed/authorised real-data evaluation supports the specific claims made. The included single-node Compose topology is a lab, not HA. Enterprise HA, compliance certification and arbitrary hostile-code execution remain outside this zero-purchase charter.
 
 ## 6. Immediate next actions
 
-1. Finish static review of #143/#144 and reconcile mode configuration across API, worker, migrations, dashboard and Compose.
-2. Obtain a trustworthy explanation for the failed #143 checks without spending additional Actions minutes.
-3. Run the CPU suite and targeted mode tests on a no-cost environment when one is available.
-4. Run DEMO and LIVE Compose configuration/startup and isolation tests on a Docker-capable host; capture logs and recovery evidence.
-5. Fix failures at source, update the acceptance matrix, and only then request required CI checks on the final PR head.
-6. Keep LIVE deployment and production claims blocked until the listed external operational requirements are satisfied.
+1. Finish review of consolidated PR #146, including API, worker, migrations, dashboard, environment templates and both Compose profiles.
+2. Inspect the exact latest PR #146 workflow results; classify any remaining failure from its job log before changing code.
+3. Keep the CPU and dependency workflows as the primary inexpensive validation; do not rerun successful or superseded jobs.
+4. Run interactive DEMO and LIVE Compose startup, cross-mode negative tests, broker/API outage recovery, object-store tampering, PostgreSQL TLS and backup/restore on a Docker-capable host.
+5. Update the acceptance matrix and operator manual with exact commit/run evidence and known limitations.
+6. Keep hosted LIVE and all production claims blocked until identity provider, verified TLS, durable encrypted storage, off-host backup, observability and independent security review are in place.
