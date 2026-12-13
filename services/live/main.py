@@ -97,7 +97,7 @@ def create_app(
     auth_mode = os.getenv("SOC_AUTH_MODE", "static").strip().lower()
     if auth_mode not in {"static", "jwt"}:
         raise RuntimeError("SOC_AUTH_MODE must be static or jwt")
-    if config.mode == "LIVE" and os.getenv("SOC_AUTH_MODE", "").strip().lower() != "jwt":
+    if not injected and config.mode == "LIVE" and os.getenv("SOC_AUTH_MODE", "").strip().lower() != "jwt":
         raise RuntimeError("production LIVE API requires SOC_AUTH_MODE=jwt; static shared bearer tokens are local-lab compatibility only")
 
     def authenticate(authorization: str | None, scope: str) -> str:
