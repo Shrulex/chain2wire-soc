@@ -104,3 +104,44 @@ def test_demo_reset_and_run_state_are_refused_by_live_repository():
         repo.get_demo_epoch()
     with pytest.raises(PermissionError, match="disabled outside DEMO"):
         repo.create_demo_run("id", "scenario", "key", epoch=1)
+
+
+
+def test_mode_settings_ignore_generic_soc_and_opposite_mode_infrastructure_fallbacks():
+    demo_env = {
+        "SOC_MODE": "demo",
+        "SOC_DATABASE_URL": "postgresql://wrong-live-host/live",
+        "SOC_KAFKA_BOOTSTRAP_SERVERS": "wrong-live-broker:9092",
+        "SOC_S3_ENDPOINT_URL": "https://wrong-live-objects.example.test",
+        "SOC_INGEST_TOKEN": "wrong-live-ingest-token",
+        "LIVE_DATABASE_URL": "postgresql://live-host/live",
+        "LIVE_KAFKA_BOOTSTRAP_SERVERS": "live-broker:9092",
+        "LIVE_S3_ENDPOINT_URL": "https://live-objects.example.test",
+        "LIVE_S3_SECRET_ACCESS_KEY": "l" * 48,
+        "LIVE_S3_ACCESS_KEY_ID": "live-access",
+        "LIVE_RAW_BUCKET": "live-raw",
+        "LIVE_EVIDENCE_BUCKET": "live-evidence",
+    }
+    settings = SocModeSettings.from_env(environ=demo_env)
+    assert settings.database_url == ""
+    assert settings.kafka_bootstrap_servers == ""
+    assert settings.s3_endpoint_url == ""
+    assert settings.ingest_token == ""
+    with pytest.raises(RuntimeError, match="PostgreSQL"):
+        settings.validate(role="api")
+
+
+def test_live_mode_ignores_generic_soc_database_and_demo_secrets():
+    env = {
+        "SOC_MODE": "live",
+        "SOC_DATABASE_URL": "postgresql://shared-db/shared",
+        "SOC_INGEST_TOKEN": "shared-token",
+        "DEMO_DATABASE_URL": "postgresql://demo-db/demo",
+        "DEMO_OPERATOR_TOKEN": "d" * 48,
+        "DEMO_RESET_TOKEN": "r" * 48,
+    }
+    settings = SocModeSettings.from_env(environ=env)
+    assert settings.database_url == ""
+    assert settings.ingest_token == ""
+    assert settings.demo_operator_token == ""
+    assert settings.demo_reset_token == ""
