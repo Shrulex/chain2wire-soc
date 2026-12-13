@@ -58,7 +58,7 @@ class PostgresLiveRepository:
         if pool is None:
             try:
                 from psycopg_pool import ConnectionPool
-            from psycopg.rows import dict_row
+                from psycopg.rows import dict_row
             except ImportError as exc:
                 raise RuntimeError("install the live extra (psycopg[pool]) for PostgreSQL support") from exc
             pool = ConnectionPool(
