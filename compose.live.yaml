@@ -73,6 +73,7 @@ services:
     profiles: ["live"]
     command: ["python", "-m", "services.live.migrate"]
     environment:
+      SOC_MODE: live
       CHAIN2WIRE_MODE: LIVE
       LIVE_MIGRATION_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
     networks: ["live_private"]
@@ -92,6 +93,7 @@ services:
     profiles: ["live"]
     command: ["uvicorn", "services.live.main:app", "--host", "0.0.0.0", "--port", "8010", "--no-access-log"]
     environment:
+      SOC_MODE: live
       CHAIN2WIRE_MODE: LIVE
       LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
       LIVE_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
@@ -153,6 +155,7 @@ services:
     profiles: ["live"]
     command: ["python", "-m", "services.live.worker"]
     environment:
+      SOC_MODE: live
       CHAIN2WIRE_MODE: LIVE
       LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
       LIVE_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
