@@ -43,7 +43,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   demo-storage-init:
-        image: chain2wire-object-store-init:2026.12.07
+    image: chain2wire-object-store-init:2026.12.07
     build:
       context: .
       dockerfile: docker/object-store-init.Dockerfile
