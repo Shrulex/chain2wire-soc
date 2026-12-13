@@ -44,7 +44,7 @@ class FakeRuntime:
 def test_scanner_requires_digest_pinned_image_and_bounded_limits():
     with pytest.raises(ValueError, match="immutable sha256 digest"):
         LiveArtifactScanner(image="latest")
-    with pytest.raises(ValueError, match="input size bound"):
+    with pytest.raises(ValueError, match="between 1 KiB and 16 MiB"):
         LiveArtifactScanner(image=IMAGE, max_input_bytes=1024 * 1024 * 32)
     with pytest.raises(ValueError, match="timeout_seconds"):
         LiveArtifactScanner(image=IMAGE, timeout_seconds=60)
