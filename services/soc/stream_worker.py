@@ -9,10 +9,12 @@ import threading
 import time
 from typing import Any
 
+from pydantic import ValidationError
+
 from services.live.object_store import S3ObjectStore
 from services.soc.engine import SharedSocEngine
 from services.soc.kafka_io import create_consumer, SocKafkaPublisher
-from services.soc.postgres_store import PostgresSocStore
+from services.soc.postgres_store import PostgresSocStore, SocRecordConflictError
 from services.soc.runtime import SocModeSettings
 
 logger = logging.getLogger("chain2wire.soc.stream_worker")
@@ -53,16 +55,20 @@ def _quarantine(
     ).get(timeout=15)
     store.audit("stream.quarantined", metadata, actor="stream_worker")
     run_id = data.get("run_id")
-    if settings.mode == "demo" and isinstance(run_id, str):
-        store.update_demo_run(
-            run_id,
-            status="FAILED",
-            result={"reason_code": reason, "message_sha256": metadata["message_sha256"]},
-        )
-        store.record_demo_event(
-            run_id, stage="quarantine", status="FAILED",
-            payload={"reason_code": reason, "message_sha256": metadata["message_sha256"]},
-        )
+    # Do not trust the unvalidated run_id to create or mutate demo state.
+    # Only update a run that already exists in the DEMO schema.
+    if settings.mode == "demo" and isinstance(run_id, str) and hasattr(store, "get_demo_run"):
+        existing_run = store.get_demo_run(run_id)
+        if existing_run is not None:
+            store.update_demo_run(
+                run_id,
+                status="FAILED",
+                result={"reason_code": reason, "message_sha256": metadata["message_sha256"]},
+            )
+            store.record_demo_event(
+                run_id, stage="quarantine", status="FAILED",
+                payload={"reason_code": reason, "message_sha256": metadata["message_sha256"]},
+            )
     return {"quarantined": True, "reason_code": reason}
 
 
@@ -107,30 +113,14 @@ def process_soc_message(
             settings=settings, store=store, dlq=dlq,
         )
 
-    raw_ref = envelope.get("raw_object")
-    if raw_ref is not None:
-        if not isinstance(raw_ref, dict):
-            return _quarantine(raw_value, message, envelope, "raw_object_invalid", settings=settings, store=store, dlq=dlq)
-        if raw_ref.get("bucket") not in {settings.raw_bucket, settings.evidence_bucket}:
-            return _quarantine(raw_value, message, envelope, "raw_object_wrong_tenant_bucket", settings=settings, store=store, dlq=dlq)
-        try:
-            object_store.verify(
-                str(raw_ref["bucket"]),
-                str(raw_ref["key"]),
-                str(raw_ref["sha256"]),
-                expected_size=int(raw_ref["size_bytes"]),
-                max_bytes=settings.max_event_bytes,
-            )
-        except (KeyError, TypeError, ValueError, RuntimeError):
-            return _quarantine(raw_value, message, envelope, "raw_object_integrity_check_failed", settings=settings, store=store, dlq=dlq)
-    elif settings.mode == "live":
-        return _quarantine(raw_value, message, envelope, "live_raw_object_required", settings=settings, store=store, dlq=dlq)
-
     run_id = envelope.get("run_id")
     if settings.mode == "demo":
         if not isinstance(run_id, str) or not run_id:
             return _quarantine(raw_value, message, envelope, "demo_run_id_required", settings=settings, store=store, dlq=dlq)
         try:
+            # Check the reset epoch before looking up evidence. Reset deliberately
+            # deletes all DEMO object versions; stale broker messages are discarded
+            # cleanly rather than being misreported as missing-evidence poison.
             if int(envelope.get("demo_epoch", -1)) != store.get_demo_epoch():
                 store.audit(
                     "demo.stale_message_discarded",
@@ -141,10 +131,34 @@ def process_soc_message(
         except (TypeError, ValueError):
             return _quarantine(raw_value, message, envelope, "demo_epoch_invalid", settings=settings, store=store, dlq=dlq)
 
+    if getattr(message, "topic", settings.kafka_topic) != settings.kafka_topic:
+        return _quarantine(raw_value, message, envelope, "source_topic_mismatch", settings=settings, store=store, dlq=dlq)
+
+    raw_ref = envelope.get("raw_object")
+    if not isinstance(raw_ref, dict):
+        return _quarantine(raw_value, message, envelope, "raw_object_required", settings=settings, store=store, dlq=dlq)
+    size_bytes = raw_ref.get("size_bytes")
+    if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or not 1 <= size_bytes <= settings.max_event_bytes:
+        return _quarantine(raw_value, message, envelope, "raw_object_size_invalid", settings=settings, store=store, dlq=dlq)
+    if raw_ref.get("bucket") not in {settings.raw_bucket, settings.evidence_bucket}:
+        return _quarantine(raw_value, message, envelope, "raw_object_wrong_tenant_bucket", settings=settings, store=store, dlq=dlq)
+    try:
+        object_store.verify(
+            str(raw_ref["bucket"]),
+            str(raw_ref["key"]),
+            str(raw_ref["sha256"]),
+            expected_size=size_bytes,
+            max_bytes=settings.max_event_bytes,
+        )
+    except (KeyError, TypeError, ValueError, RuntimeError):
+        return _quarantine(raw_value, message, envelope, "raw_object_integrity_check_failed", settings=settings, store=store, dlq=dlq)
+
     try:
         result = engine.ingest(record_type, payload)
-    except Exception as exc:
-        # Schema failures and idempotency conflicts are poison messages.
+    except (ValidationError, SocRecordConflictError, ValueError, TypeError):
+        # Permanently invalid schemas and idempotency conflicts are poison
+        # messages. Database/network/storage failures deliberately propagate so
+        # the outer loop retains the broker offset and retries after recovery.
         return _quarantine(
             raw_value, message, envelope,
             "record_validation_or_idempotency_conflict",
