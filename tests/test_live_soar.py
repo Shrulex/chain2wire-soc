@@ -32,7 +32,7 @@ def _engine(*, audit=None, clock=lambda: 1000.0, enforcement=False, approval_ver
             ),
         },
     )
-    return SoarPolicyEngine(\n        config, audit_sink=audit or (lambda _plan: None),\n        approval_verifier=approval_verifier, clock=clock,\n    )
+    return SoarPolicyEngine(\n        config, audit_sink=audit if audit is not None else (lambda _plan: None),\n        approval_verifier=approval_verifier, clock=clock,\n    )
 
 
 def test_checked_in_soar_config_is_dry_run_and_high_impact_playbooks_are_off():
