@@ -94,6 +94,57 @@ jobs:
           LIVE_READ_TOKEN: "ci-live-read-token-only-0123456789abcdef"
         run: docker compose -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
 
+      - name: Validate isolated interactive DEMO Compose configuration
+        env:
+          NEO4J_PASSWORD: "ci-compose-validation-only"
+          INGEST_API_TOKEN: "ci-ingest-validation-only"
+          EVENT_DATABASE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          SOC_DATABASE_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+          SOC_API_TOKEN: "ci-soc-write-validation-only"
+          SOC_API_READ_TOKEN: "ci-soc-read-validation-only"
+          KAFKA_CERT_GID: "1000"
+          DEMO_POSTGRES_USER: "ci-demo-owner"
+          DEMO_POSTGRES_PASSWORD: "ci-demo-owner-password-only"
+          DEMO_POSTGRES_RUNTIME_USER: "ci-demo-app"
+          DEMO_POSTGRES_RUNTIME_PASSWORD: "ci-demo-app-password-only"
+          DEMO_MINIO_ROOT_USER: "ci-demo-minio-root"
+          DEMO_MINIO_ROOT_PASSWORD: "ci-demo-minio-root-password-only"
+          DEMO_S3_ACCESS_KEY_ID: "ci-demo-app"
+          DEMO_S3_SECRET_ACCESS_KEY: "ci-demo-object-secret-only"
+          DEMO_INGEST_TOKEN: "ci-demo-ingest-token-only-0123456789abcdef"
+          DEMO_READ_TOKEN: "ci-demo-read-token-only-0123456789abcdef"
+          DEMO_OPERATOR_TOKEN: "ci-demo-operator-token-only-0123456789abcdef"
+          DEMO_RESET_TOKEN: "ci-demo-reset-token-only-0123456789abcdef"
+          DEMO_UI_ACCESS_TOKEN: "ci-demo-ui-token-only-0123456789abcdef"
+          DEMO_DOMAIN: "demo.example.invalid"
+          DEMO_ACME_EMAIL: "ci@example.invalid"
+        run: docker compose -f docker-compose.yml -f compose.demo.yaml --profile demo config --quiet
+      - name: Validate public TLS examiner overlay without starting services
+        env:
+          NEO4J_PASSWORD: "ci-compose-validation-only"
+          INGEST_API_TOKEN: "ci-ingest-validation-only"
+          EVENT_DATABASE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          SOC_DATABASE_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+          SOC_API_TOKEN: "ci-soc-write-validation-only"
+          SOC_API_READ_TOKEN: "ci-soc-read-validation-only"
+          KAFKA_CERT_GID: "1000"
+          DEMO_POSTGRES_USER: "ci-demo-owner"
+          DEMO_POSTGRES_PASSWORD: "ci-demo-owner-password-only"
+          DEMO_POSTGRES_RUNTIME_USER: "ci-demo-app"
+          DEMO_POSTGRES_RUNTIME_PASSWORD: "ci-demo-app-password-only"
+          DEMO_MINIO_ROOT_USER: "ci-demo-minio-root"
+          DEMO_MINIO_ROOT_PASSWORD: "ci-demo-minio-root-password-only"
+          DEMO_S3_ACCESS_KEY_ID: "ci-demo-app"
+          DEMO_S3_SECRET_ACCESS_KEY: "ci-demo-object-secret-only"
+          DEMO_INGEST_TOKEN: "ci-demo-ingest-token-only-0123456789abcdef"
+          DEMO_READ_TOKEN: "ci-demo-read-token-only-0123456789abcdef"
+          DEMO_OPERATOR_TOKEN: "ci-demo-operator-token-only-0123456789abcdef"
+          DEMO_RESET_TOKEN: "ci-demo-reset-token-only-0123456789abcdef"
+          DEMO_UI_ACCESS_TOKEN: "ci-demo-ui-token-only-0123456789abcdef"
+          DEMO_DOMAIN: "demo.example.invalid"
+          DEMO_ACME_EMAIL: "ci@example.invalid"
+        run: docker compose -f docker-compose.yml -f compose.demo.yaml -f compose.demo.public.yaml --profile demo --profile demo-public config --quiet
+
       - name: Run synthetic M8 end-to-end SOC demo
         run: python -m eval.run_soc_demo --output-dir artifacts/demo/m8
       - name: Upload synthetic M8 SOC demo artifacts
