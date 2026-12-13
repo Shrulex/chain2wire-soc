@@ -39,14 +39,14 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live up -d --build
 
-   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, MinIO, bucket/ACL/migration bootstrap, LIVE API, continuous LIVE worker and the Next.js LIVE dashboard. The dashboard binds to host loopback on port 3000 by default. It does not start Neo4j, Anvil, the legacy ingestion service or the DEMO SOC stack.
+   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, PGSTY SILO (a community-maintained MinIO fork) for S3-compatible object storage, bucket/ACL/migration bootstrap, LIVE API, continuous LIVE worker and the Next.js LIVE dashboard. The pinned SILO server and MCLI client release is 2026-12-07; the bootstrap helper copies the matching MCLI binary into a shell-capable Alpine image. The dashboard binds to host loopback on port 3000 by default. It does not start Neo4j, Anvil, the legacy ingestion service or the DEMO SOC stack.
 
 5. Check startup and the worker heartbeat:
 
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live ps
        curl --fail http://127.0.0.1:8010/healthz
 
-   The health endpoint returns degraded until the worker heartbeat is fresh. It is a readiness signal, not proof that a detector has high accuracy. The API listens on host loopback port 8010, and the dashboard listens on host loopback port 3000. PostgreSQL, Redpanda and MinIO have no host-published ports.
+   The health endpoint returns degraded until the worker heartbeat is fresh. It is a readiness signal, not proof that a detector has high accuracy. The API listens on host loopback port 8010, and the dashboard listens on host loopback port 3000. PostgreSQL, Redpanda and SILO have no host-published ports.
 
 6. Open the LIVE workspace at http://127.0.0.1:3000/live. Enter a short-lived operator JWT minted by the configured trusted identity issuer. The JWT is held in page memory and forwarded by the Next.js server route to the LIVE API. The API validates issuer, audience, signature, tenant and role; the browser never receives database, object-store, broker or signing-key credentials. The dashboard container shares a dedicated internal network with the API only and cannot directly reach PostgreSQL, Redpanda or MinIO. No static LIVE UI token or backend read token is needed in the dashboard environment.
 
@@ -88,9 +88,9 @@ The /live dashboard supports read-only telemetry review and analyst case-workflo
 
 ## Retention, backups and shutdown
 
-The local MinIO bootstrap creates separate versioned buckets, grants the application user only list/get/put access to those buckets/prefixes, and installs configurable lifecycle expiry (default: 180 days for raw telemetry, 365 days for evidence; noncurrent versions have shorter grace periods). These are operational defaults only. Confirm legal, privacy and incident-retention requirements before using real data. Versioning plus lifecycle is not immutable/WORM storage; the local administrator can still change policy or delete data.
+The local SILO bootstrap creates separate versioned buckets, grants the application user only list/get/put access to those buckets/prefixes, and installs configurable lifecycle expiry (default: 180 days for raw telemetry, 365 days for evidence; noncurrent versions have shorter grace periods). These are operational defaults only. Confirm legal, privacy and incident-retention requirements before using real data. Versioning plus lifecycle is not immutable/WORM storage; the local administrator can still change policy or delete data.
 
-The PostgreSQL and MinIO data volumes survive normal container recreation. They do not protect against host loss. Back up the PostgreSQL database and object buckets to a separate, access-controlled destination and test restoration before relying on them. Do not use the Render DEMO SQLite filesystem for LIVE evidence.
+The PostgreSQL and SILO data volumes survive normal container recreation. They do not protect against host loss. Back up the PostgreSQL database and object buckets to a separate, access-controlled destination and test restoration before relying on them. Do not use the Render DEMO SQLite filesystem for LIVE evidence.
 
 Stop services without deleting data:
 
@@ -100,7 +100,7 @@ Destructive: adding -v deletes the separate LIVE PostgreSQL and object-store vol
 
 ## Security and production deployment requirements
 
-The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a separate PostgreSQL migration owner and runtime application role, and MinIO on an internal Docker network. The LIVE dashboard is loopback-bound and can reach only the API through a dedicated private frontend network. The topology is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
+The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a separate PostgreSQL migration owner and runtime application role, and SILO on an internal Docker network. The LIVE dashboard is loopback-bound and can reach only the API through a dedicated private frontend network. The topology is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
 
 A production deployment must provide separate runtime and migration Postgres roles; database TLS, managed backups/PITR and restore exercises; S3 IAM scoped per role/bucket with server-side encryption, versioning, immutable retention/object-lock where required and off-site replication; a multi-node Kafka/Redpanda cluster with production mTLS/ACLs and topic replication; secret-manager-backed token rotation; HTTPS ingress, WAF/abuse controls and an external identity provider/RBAC; central monitoring/alerting; and a tested incident response process. Set LIVE_DATABASE_URL to a TLS-enforced PostgreSQL connection string and LIVE_S3_ENDPOINT_URL to an HTTPS endpoint outside local Compose.
 
