@@ -19,6 +19,11 @@ on:
       - ".github/workflows/cisa-kev-live-smoke.yml"
   workflow_dispatch:
 
+# Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
+concurrency:
+  group: chain2wire-cisa-kev-live-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
