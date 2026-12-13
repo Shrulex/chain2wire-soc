@@ -414,6 +414,12 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         "accepted": accepted.get("accepted"),
         "raw_sha256": raw_sha,
         "persisted_event_id": found.get("event_id"),
+        "raw_object": {
+            "bucket": raw_object["bucket"],
+            "key": raw_object["key"],
+            "sha256": raw_object["sha256"],
+            "size_bytes": raw_object["size_bytes"],
+        },
         "worker_ready": recovered_health.get("worker_ready"),
         "dashboard_http_status": recovered_dashboard_status,
         "restart_recovery": {
