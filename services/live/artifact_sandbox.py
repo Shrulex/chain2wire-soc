@@ -109,6 +109,7 @@ class LiveArtifactScanner:
             or report.get("execution_performed") is not False
             or report.get("extraction_performed") is not False
             or not isinstance(report.get("findings"), list)
+            or type(report.get("blocked")) is not bool
         ):
             raise LiveArtifactScanError("static artifact scanner output failed integrity validation")
         return report
