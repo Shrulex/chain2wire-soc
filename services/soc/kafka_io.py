@@ -50,7 +50,7 @@ def create_consumer(settings: Any, *, consumer: Any | None = None) -> Any:
         settings.kafka_topic,
         bootstrap_servers=settings.kafka_bootstrap_servers.split(","),
         **kafka_client_security_options(settings.kafka_bootstrap_servers),
-        group_id=f"chain2wire-{settings.mode}-soc-engine-v1",
+        group_id=f"chain2wire-{settings.mode}-worker-v1",
         enable_auto_commit=False,
         auto_offset_reset="earliest",
         max_poll_records=1,
