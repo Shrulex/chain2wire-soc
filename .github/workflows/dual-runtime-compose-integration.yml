@@ -21,6 +21,9 @@ on:
       - "eval/verify_demo_postgres_runtime.py"
       - "eval/verify_data_plane_isolation.py"
       - "eval/verify_kafka_acl_denial.py"
+      - "eval/verify_s3_object_restore.py"
+      - "eval/s3_object_restore_worker.py"
+      - "tests/test_s3_object_restore.py"
       - "tests/test_compose_runtime_smoke.py"
       - "tests/test_data_plane_isolation.py"
       - "tests/test_demo_postgres_runtime.py"
@@ -44,6 +47,9 @@ on:
       - "eval/verify_demo_postgres_runtime.py"
       - "eval/verify_data_plane_isolation.py"
       - "eval/verify_kafka_acl_denial.py"
+      - "eval/verify_s3_object_restore.py"
+      - "eval/s3_object_restore_worker.py"
+      - "tests/test_s3_object_restore.py"
       - "tests/test_compose_runtime_smoke.py"
       - "tests/test_data_plane_isolation.py"
       - "tests/test_demo_postgres_runtime.py"
@@ -170,6 +176,10 @@ jobs:
       - name: Verify JWT ingestion, durable worker persistence and dashboard
         run: |
           python -m eval.verify_compose_runtime live
+
+      - name: Verify LIVE S3 backup and delete-marker restore
+        run: |
+          python -m eval.verify_s3_object_restore
 
       - name: Verify LIVE runtime grants, fixed-tenant RLS and scratch restore
         run: |
