@@ -102,25 +102,23 @@ def create_app(
         os.getenv("DEMO_INGEST_TOKEN") if selected_mode.demo_enabled
         else os.getenv("LIVE_INGEST_TOKEN")
     )
-    configured_api_token = api_token if api_token is not None else (mode_write_token or os.getenv("SOC_API_TOKEN"))
-    raw_verifier_token = (
-        verifier_token if verifier_token is not None else os.getenv("SOC_VERIFIER_TOKEN")
+    configured_api_token = api_token if api_token is not None else (mode_write_token or "")
+    mode_verifier_token = os.getenv(
+        "DEMO_VERIFIER_TOKEN" if selected_mode.demo_enabled else "LIVE_VERIFIER_TOKEN"
     )
+    raw_verifier_token = verifier_token if verifier_token is not None else mode_verifier_token
     configured_verifier_token = raw_verifier_token if raw_verifier_token else None
-    raw_candidate_token = (
-        candidate_write_token
-        if candidate_write_token is not None
-        else os.getenv("SOC_CANDIDATE_WRITE_TOKEN")
+    mode_candidate_token = os.getenv(
+        "DEMO_CANDIDATE_WRITE_TOKEN" if selected_mode.demo_enabled else "LIVE_CANDIDATE_WRITE_TOKEN"
     )
+    raw_candidate_token = candidate_write_token if candidate_write_token is not None else mode_candidate_token
     configured_candidate_token = raw_candidate_token if raw_candidate_token else None
     mode_read_token = (
         os.getenv("DEMO_READ_TOKEN") if selected_mode.demo_enabled
         else os.getenv("LIVE_READ_TOKEN")
     )
     configured_read_token = (
-        read_api_token
-        if read_api_token is not None
-        else (mode_read_token or os.getenv("SOC_API_READ_TOKEN") or configured_api_token)
+        read_api_token if read_api_token is not None else (mode_read_token or "")
     )
     public_read_only = _env_flag("SOC_PUBLIC_READ_ONLY", False)
     if seed_fixtures and selected_mode.live_enabled:
@@ -169,9 +167,12 @@ def create_app(
     app.add_middleware(SafeRequestLoggingMiddleware)
     configured_database = database_path or os.getenv("SOC_DATABASE_PATH", ":memory:")
     database_url = (
-        os.getenv("LIVE_DATABASE_URL") or os.getenv("SOC_DATABASE_URL")
-        if selected_mode.live_enabled
-        else os.getenv("DEMO_DATABASE_URL") or os.getenv("SOC_DATABASE_URL")
+        os.getenv("LIVE_DATABASE_URL") if selected_mode.live_enabled
+        else os.getenv("DEMO_DATABASE_URL")
+    )
+    database_schema = os.getenv(
+        "LIVE_DATABASE_SCHEMA" if selected_mode.live_enabled else "DEMO_DATABASE_SCHEMA",
+        selected_mode.name,
     )
     if store is not None:
         app.state.store = store
@@ -179,7 +180,7 @@ def create_app(
         app.state.store = PostgresSocStore(
             database_url,
             tenant=selected_mode.tenant_id,
-            schema=os.getenv("SOC_DATABASE_SCHEMA", selected_mode.name),
+            schema=database_schema,
         )
     elif selected_mode.live_enabled:
         raise RuntimeError("SOC_DATABASE_URL is required when SOC_MODE=live")
@@ -208,7 +209,7 @@ def create_app(
     app.state.owns_demo_publisher = demo_publisher is None
 
     if selected_mode.demo_enabled and (demo_publisher is None or demo_object_store is None):
-        if os.getenv("DEMO_KAFKA_BOOTSTRAP_SERVERS") or os.getenv("SOC_KAFKA_BOOTSTRAP_SERVERS"):
+        if os.getenv("DEMO_KAFKA_BOOTSTRAP_SERVERS"):
             settings = SocModeSettings.from_env(selected_mode)
             settings.validate(role="api")
             app.state.demo_publisher = demo_publisher or SocKafkaPublisher(settings)
