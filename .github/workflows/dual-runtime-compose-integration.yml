@@ -63,8 +63,8 @@ jobs:
 
       - name: Verify DEMO loopback-only published ports
         run: |
-          docker compose --project-name chain2wire-demo-ci --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo port demo-api 8002 | grep -Eq '^127\\.0\\.0\\.1:'
-          docker compose --project-name chain2wire-demo-ci --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo port demo-dashboard 3000 | grep -Eq '^127\\.0\\.0\\.1:'
+          docker compose --project-name chain2wire-demo-ci --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo port demo-api 8002 | grep -Eq '^127\.0\.0\.1:'
+          docker compose --project-name chain2wire-demo-ci --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo port demo-dashboard 3000 | grep -Eq '^127\.0\.0\.1:'
 
       - name: Verify DEMO scenario through the real worker pipeline
         run: |
@@ -127,8 +127,8 @@ jobs:
 
       - name: Verify LIVE loopback-only published ports
         run: |
-          docker compose --project-name chain2wire-live-ci --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live port live-api 8010 | grep -Eq '^127\\.0\\.0\\.1:'
-          docker compose --project-name chain2wire-live-ci --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live port live-dashboard 3000 | grep -Eq '^127\\.0\\.0\\.1:'
+          docker compose --project-name chain2wire-live-ci --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live port live-api 8010 | grep -Eq '^127\.0\.0\.1:'
+          docker compose --project-name chain2wire-live-ci --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live port live-dashboard 3000 | grep -Eq '^127\.0\.0\.1:'
 
       - name: Verify JWT ingestion, durable worker persistence and dashboard
         run: |
