@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import signal
 import threading
 import time
@@ -16,8 +17,7 @@ from services.live.object_store import S3ObjectStore
 from services.live.postgres import LiveRecordConflict, PostgresLiveRepository
 from services.live.settings import LiveSettings
 from services.soc.models import parse_soc_record
-from shared.schemas import CodeSliceAlert, EncryptedFlowAlert
-from shared.schemas import SecurityTelemetryEvent
+from shared.schemas import CodeSliceAlert, EncryptedFlowAlert, SecurityTelemetryEvent
 
 logger = logging.getLogger("chain2wire.live.worker")
 STOP = threading.Event()
@@ -93,13 +93,25 @@ def validate_envelope(envelope: Any, *, settings: LiveSettings, object_store: An
     key = str(raw.get("key", ""))
     sha256 = str(raw.get("sha256", ""))
     size_bytes = raw.get("size_bytes")
-    if not isinstance(size_bytes, int) or size_bytes <= 0 or len(sha256) != 64:
+    if (
+        isinstance(size_bytes, bool)
+        or not isinstance(size_bytes, int)
+        or size_bytes <= 0
+        or size_bytes > settings.max_event_bytes
+        or not re.fullmatch(r"[0-9a-f]{64}", sha256)
+    ):
         raise InvalidLiveEnvelope("raw_object_reference_invalid")
     expected_bucket = settings.raw_bucket if record_type == "security_telemetry" else settings.evidence_bucket
     if bucket != expected_bucket:
         raise InvalidLiveEnvelope("raw_object_wrong_bucket")
     try:
-        object_store.verify(bucket, key, sha256)
+        object_store.verify(
+            bucket,
+            key,
+            sha256,
+            expected_size=size_bytes,
+            max_bytes=settings.max_event_bytes,
+        )
     except (ValueError, RuntimeError) as exc:
         raise InvalidLiveEnvelope("raw_object_integrity_check_failed") from exc
     return {
@@ -132,6 +144,27 @@ def _dlq_envelope(metadata: dict[str, Any], reason_code: str) -> dict[str, Any]:
     }
 
 
+def _send_to_quarantine(
+    raw_value: bytes,
+    message: Any,
+    envelope: Any,
+    reason_code: str,
+    *,
+    settings: LiveSettings,
+    repository: Any,
+    dlq_producer: Any,
+) -> dict[str, Any]:
+    metadata = _quarantine_metadata(raw_value, message, envelope, reason_code)
+    key = f"{metadata['source_partition']}:{metadata['source_offset']}"
+    dlq_producer.send(
+        settings.kafka_dlq_topic,
+        key=key,
+        value=_dlq_envelope(metadata, reason_code),
+    ).get(timeout=15)
+    repository.quarantine(metadata, reason_code=reason_code)
+    return {"quarantined": True, "reason_code": reason_code}
+
+
 def process_envelope(
     raw_value: bytes,
     message: Any,
@@ -144,25 +177,27 @@ def process_envelope(
     envelope: Any = None
     try:
         envelope = json.loads(raw_value)
-    except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as exc:
-        envelope = None
-        reason = "message_json_invalid"
-        metadata = _quarantine_metadata(raw_value, message, envelope, reason)
-        dlq_producer.send(settings.kafka_dlq_topic, key=f"{metadata['source_partition']}:{metadata['source_offset']}", value=_dlq_envelope(metadata, reason)).get(timeout=15)
-        repository.quarantine(metadata, reason_code=reason)
-        return {"quarantined": True, "reason_code": reason}
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+        return _send_to_quarantine(
+            raw_value, message, None, "message_json_invalid",
+            settings=settings, repository=repository, dlq_producer=dlq_producer,
+        )
 
     try:
         validated = validate_envelope(envelope, settings=settings, object_store=object_store)
-    except (InvalidLiveEnvelope, LiveRecordConflict) as exc:
-        reason = str(exc) if isinstance(exc, InvalidLiveEnvelope) else "event_id_payload_conflict"
-        metadata = _quarantine_metadata(raw_value, message, envelope, reason)
-        dlq_producer.send(settings.kafka_dlq_topic, key=f"{metadata['source_partition']}:{metadata['source_offset']}", value=_dlq_envelope(metadata, reason)).get(timeout=15)
-        repository.quarantine(metadata, reason_code=reason)
-        return {"quarantined": True, "reason_code": reason}
+        result = repository.persist_message(validated)
+        return {"quarantined": False, **result}
+    except InvalidLiveEnvelope as exc:
+        reason = str(exc)
+    except LiveRecordConflict:
+        # A reused idempotency key with different content is poison, not a
+        # transient database failure. Quarantine it so the partition progresses.
+        reason = "event_id_payload_conflict"
 
-    result = repository.persist_message(validated)
-    return {"quarantined": False, **result}
+    return _send_to_quarantine(
+        raw_value, message, envelope, reason,
+        settings=settings, repository=repository, dlq_producer=dlq_producer,
+    )
 
 
 def run_worker(
@@ -221,7 +256,9 @@ def run_worker(
                         processed=not result.get("quarantined", False),
                         event_id=result.get("event_id"),
                     )
-                    bus.commit()
+                    # kafka-python commits asynchronously by default. Wait for
+                    # broker acknowledgement before polling the next record.
+                    bus.commit(asynchronous=False)
                 except Exception as exc:
                     # Transient PostgreSQL/S3/Kafka failures do not advance
                     # the Kafka offset. The same event is replayed on recovery.
