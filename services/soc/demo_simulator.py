@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timezone
 from copy import deepcopy
 from typing import Any
 from uuid import uuid4
@@ -246,7 +247,7 @@ def build_demo_soar_dry_run(
         ],
         "execution_performed": False,
         "external_webhook_calls": 0,
-        "created_at": "synthetic-demo-time",
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
