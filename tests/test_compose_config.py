@@ -226,3 +226,22 @@ def test_demo_and_live_object_store_use_pinned_silo_with_shell_capable_mc_init()
     assert "FROM docker.io/library/alpine:3.25.0" in dockerfile
     assert "COPY --from=mcli /usr/bin/mc /usr/local/bin/mc" in dockerfile
     assert 'ENTRYPOINT ["/bin/sh"]' in dockerfile
+
+
+def test_demo_and_live_storage_bootstrap_retry_alias_creation_until_object_store_is_ready():
+    cases = {
+        "demo": "http://demo-minio:9000",
+        "live": "http://live-minio:9000",
+    }
+    for mode, endpoint in cases.items():
+        script = (
+            ROOT / "scripts" / f"bootstrap_{mode}_storage.sh"
+        ).read_text(encoding="utf-8")
+        alias = mode
+        retry_block = script.split(f"until mc alias set {alias} ", 1)[1].split("done", 1)[0]
+        assert endpoint in retry_block
+        assert '"$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"' in retry_block
+        assert f"&& mc ls {alias} >/dev/null 2>&1" in retry_block
+        assert 'if [ "$attempt" -ge 60 ]; then' in retry_block
+        assert "sleep 2" in retry_block
+        assert f"mc alias set {alias} " not in script.split("attempt=0", 1)[0]
