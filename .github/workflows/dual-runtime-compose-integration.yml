@@ -18,6 +18,10 @@ on:
       - "eval/create_compose_smoke_env.py"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
+      - "eval/verify_demo_postgres_runtime.py"
+      - "eval/verify_object_store_acl.py"
+      - "eval/verify_kafka_cross_mode_acls.py"
+      - "tests/test_cross_mode_acceptance.py"
       - "tests/test_compose_runtime_smoke.py"
   push:
     branches: [main]
@@ -89,6 +93,19 @@ jobs:
         run: |
           python -m eval.verify_compose_runtime demo
 
+      - name: Verify DEMO PostgreSQL grants and fixed-tenant RLS
+        run: |
+          python -m eval.verify_demo_postgres_runtime
+
+      - name: Verify DEMO object-store prefix permissions
+        run: |
+          python -m eval.verify_object_store_acl demo
+
+      - name: Verify broker cross-mode topic and consumer ACLs
+        run: |
+          python -m pip install "kafka-python>=2.0.2,<3"
+          python -m eval.verify_kafka_cross_mode_acls
+
       - name: Capture DEMO diagnostics on failure
         if: failure()
         run: |
@@ -156,6 +173,10 @@ jobs:
       - name: Verify LIVE runtime grants, fixed-tenant RLS and scratch restore
         run: |
           python -m eval.verify_postgres_runtime
+
+      - name: Verify LIVE object-store prefix permissions and immutable objects
+        run: |
+          python -m eval.verify_object_store_acl live
 
       - name: Capture LIVE diagnostics on failure
         if: failure()
