@@ -107,7 +107,11 @@ def process_soc_message(
             raw_value, message, envelope, "record_envelope_invalid",
             settings=settings, store=store, dlq=dlq,
         )
-    if payload.get("event_id") != record_id and payload.get("verdict_id") != record_id:
+    if (
+        payload.get("event_id") != record_id
+        and payload.get("verdict_id") != record_id
+        and payload.get("candidate_id") != record_id
+    ):
         return _quarantine(
             raw_value, message, envelope, "record_id_mismatch",
             settings=settings, store=store, dlq=dlq,
