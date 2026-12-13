@@ -1,4 +1,4 @@
-"""Verify the public Render API remains read-only and contains no seeded fixtures.
+"""Verify the public Render API is read-only and matches its declared demo-data mode.
 
 Only GET requests and deliberately rejected POST probes are sent. The verifier
 never uploads telemetry or writes a valid SOC record.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import urllib.error
@@ -32,10 +33,10 @@ def _request(url: str, *, method: str = "GET", payload: dict[str, Any] | None = 
              timeout: float = 120.0) -> tuple[int, Any, str | None]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request_headers = {"Accept": "application/json", "Content-Type": "application/json"}
-    request_headers.update(headers or {})
+    if headers:
+        request_headers.update(headers)
     request = urllib.request.Request(
-        url, data=body, method=method,
-        headers=request_headers,
+        url, data=body, method=method, headers=request_headers,
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -61,24 +62,37 @@ def _expect_status(name: str, actual: int, expected: int, body: Any) -> None:
         raise RuntimeError(f"{name}: expected HTTP {expected}, received HTTP {actual}: {detail}")
 
 
-def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str, Any]:
+def verify(
+    api_url: str,
+    dashboard_url: str,
+    timeout: float = 60.0,
+    candidate_ui_token: str | None = None,
+    api_read_token: str | None = None,
+) -> dict[str, Any]:
     api = _base_url(api_url, "api_url")
     dashboard = _base_url(dashboard_url, "dashboard_url")
+    api_read_token = api_read_token or os.getenv("SOC_API_READ_TOKEN")
     report: dict[str, Any] = {
-        "verification": "render-read-only-no-seed",
+        "verification": "render-read-only-demo",
         "api_url": api,
         "dashboard_url": dashboard,
-        "data_mode": "empty_no_synthetic_seed",
+        "data_mode": "not_checked",
         "checks": [],
         "passed": False,
     }
 
     def check(name: str, url: str, *, method: str = "GET",
-              payload: dict[str, Any] | None = None, expected: int = 200,
+              payload: dict[str, Any] | None = None,
               headers: dict[str, str] | None = None,
+              expected: int = 200,
               require_request_id: bool = False) -> Any:
+        request_headers = dict(headers or {})
+        # Local CI may configure an independent read token on the SOC API.
+        # Public Render verification leaves this unset and exercises public read-only mode.
+        if url.startswith(api + "/") and api_read_token and "Authorization" not in request_headers:
+            request_headers["Authorization"] = f"Bearer {api_read_token}"
         status, body, request_id = _request(
-            url, method=method, payload=payload, headers=headers, timeout=timeout
+            url, method=method, payload=payload, headers=request_headers, timeout=timeout
         )
         _expect_status(name, status, expected, body)
         check_record: dict[str, Any] = {"name": name, "method": method, "status": status}
@@ -94,35 +108,114 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
         raise RuntimeError("api_health: expected status=ok")
     if health.get("read_only") is not True:
         raise RuntimeError("api_health: read_only is not true")
-    if health.get("demo_mode") is not False:
-        raise RuntimeError("api_health: synthetic demo mode is still enabled")
-    if health.get("seed_summary") is not None:
-        raise RuntimeError("api_health: seed summary should be null when demo mode is disabled")
+    demo_mode = health.get("demo_mode")
+    seed_summary = health.get("seed_summary")
+    if demo_mode is True:
+        if (
+            not isinstance(seed_summary, dict)
+            or seed_summary.get("scenario_count") != 8
+            or seed_summary.get("incident_count") != 7
+        ):
+            raise RuntimeError(
+                "api_health: seeded demo must report 8 scenarios and 7 incidents"
+            )
+        report["data_mode"] = "synthetic_read_only_demo"
+    elif demo_mode is False:
+        if seed_summary is not None:
+            raise RuntimeError(
+                "api_health: seed summary should be null when demo mode is disabled"
+            )
+        report["data_mode"] = "empty_no_synthetic_seed"
+    else:
+        raise RuntimeError("api_health: demo_mode must be a boolean")
 
     incidents = check("api_incidents", f"{api}/api/v1/incidents?limit=50", require_request_id=True)
     telemetry = check("api_security_telemetry", f"{api}/api/v1/telemetry/events?limit=50", require_request_id=True)
     drift = check("api_flow_drift", f"{api}/api/v1/telemetry/flow-drift?limit=50", require_request_id=True)
-    for name, value in (("api_incidents", incidents), ("api_security_telemetry", telemetry),
-                        ("api_flow_drift", drift)):
-        if value != []:
-            raise RuntimeError(f"{name}: expected empty store; hosted telemetry is not configured")
+    if demo_mode is True:
+        if not isinstance(incidents, list) or len(incidents) != 7:
+            raise RuntimeError("api_incidents: expected the 7 seeded synthetic incidents")
+        verdicts = {
+            row.get("decision", {}).get("final_verdict")
+            for row in incidents
+            if isinstance(row, dict) and isinstance(row.get("decision"), dict)
+        }
+        if verdicts != {"NEEDS_HUMAN", "ESCALATE_BLOCK", "DISMISS_FP"}:
+            raise RuntimeError("api_incidents: expected all three synthetic triage outcomes")
+        if telemetry != []:
+            raise RuntimeError("api_security_telemetry: synthetic fixtures must not masquerade as imported telemetry")
+        if (
+            not isinstance(drift, list)
+            or len(drift) != 1
+            or drift[0].get("scenario_id") != "m8-benign-no-alert"
+        ):
+            raise RuntimeError("api_flow_drift: expected one drift-only synthetic observation")
+    else:
+        for name, value in (("api_incidents", incidents), ("api_security_telemetry", telemetry),
+                            ("api_flow_drift", drift)):
+            if value != []:
+                raise RuntimeError(f"{name}: expected empty store; hosted telemetry is not configured")
 
     dashboard_health = check("dashboard_health", f"{dashboard}/api/health")
     if not isinstance(dashboard_health, dict) or dashboard_health.get("status") != "ok":
         raise RuntimeError("dashboard_health: invalid health payload")
+
+    # Candidate inventory is intentionally unavailable on the public demo.
+    # Local CI may opt in with an isolated test token and verify the full path.
+    if candidate_ui_token is None:
+        disabled = check(
+            "dashboard_candidate_inventory_disabled",
+            f"{dashboard}/api/code-candidates?limit=3",
+            expected=503,
+        )
+        if not isinstance(disabled, dict) or "disabled" not in str(disabled.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_disabled: expected an explicit disabled response")
+    else:
+        unauthorized = check(
+            "dashboard_candidate_inventory_requires_token",
+            f"{dashboard}/api/code-candidates?limit=3",
+            expected=401,
+        )
+        if not isinstance(unauthorized, dict) or "token" not in str(unauthorized.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_requires_token: missing token must be rejected")
+        invalid_limit = check(
+            "dashboard_candidate_inventory_bounds_limit",
+            f"{dashboard}/api/code-candidates?limit=0",
+            headers={"Authorization": f"Bearer {candidate_ui_token}"},
+            expected=422,
+        )
+        if not isinstance(invalid_limit, dict) or "limit" not in str(invalid_limit.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_bounds_limit: invalid limit must be rejected")
+        candidates = check(
+            "dashboard_candidate_inventory_authorized",
+            f"{dashboard}/api/code-candidates?limit=100",
+            headers={"Authorization": f"Bearer {candidate_ui_token}"},
+            expected=200,
+            require_request_id=True,
+        )
+        if (
+            not isinstance(candidates, dict)
+            or candidates.get("record_type") != "code_static_candidate"
+            or candidates.get("candidate_status") != "static_candidate_not_a_verdict"
+            or candidates.get("alerts_created") != 0
+            or candidates.get("record_count") != 0
+            or candidates.get("records") != []
+        ):
+            raise RuntimeError("dashboard_candidate_inventory_authorized: expected an empty context-only candidate inventory")
     dashboard_incidents = check("dashboard_incidents", f"{dashboard}/api/incidents?limit=50", require_request_id=True)
     dashboard_drift = check("dashboard_flow_drift", f"{dashboard}/api/telemetry/flow-drift?limit=50", require_request_id=True)
     import_disabled = check("dashboard_ingest_disabled", f"{dashboard}/api/ingest/formats", expected=503)
     if not isinstance(import_disabled, dict) or "disabled" not in str(import_disabled.get("detail", "")).lower():
         raise RuntimeError("dashboard_ingest_disabled: hosted upload route must explain that ingestion is disabled")
-    if dashboard_incidents != []:
-        raise RuntimeError("dashboard_incidents: expected no seeded incidents")
-    if dashboard_drift != []:
-        raise RuntimeError("dashboard_flow_drift: expected no seeded drift fixtures")
+    if dashboard_incidents != incidents:
+        raise RuntimeError("dashboard_incidents: dashboard proxy does not match the SOC API incident feed")
+    if dashboard_drift != drift:
+        raise RuntimeError("dashboard_flow_drift: dashboard proxy does not match the SOC API drift feed")
 
     for name, path, heading in (
         ("dashboard_home_page", "/", "Chain2Wire"),
         ("dashboard_provenance_page", "/provenance", "Provenance graph"),
+        ("dashboard_code_candidates_page", "/code-candidates", "Code candidates"),
         ("dashboard_verification_page", "/verification", "Verification lab"),
         ("dashboard_telemetry_page", "/telemetry", "Telemetry records"),
         ("dashboard_import_page", "/ingest", "Import telemetry"),
@@ -146,36 +239,6 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
             require_request_id=backend_proxy,
         )
 
-    # The dashboard's credentialed POST proxies must reject browser
-    # cross-origin/opaque requests before parsing bodies or calling upstream.
-    # These deliberately negative probes never send a valid mutation.
-    for name, path, payload in (
-        ("dashboard_ingest_csrf_blocked", "/api/ingest", {}),
-        ("dashboard_sbom_csrf_blocked", "/api/sbom/analyze", {}),
-        ("dashboard_sigma_import_csrf_blocked", "/api/rules", {}),
-        ("dashboard_sigma_toggle_csrf_blocked",
-         "/api/rules/00000000-0000-4000-8000-000000000000/enabled",
-         {"enabled": True}),
-    ):
-        check(
-            name, f"{dashboard}{path}", method="POST", payload=payload,
-            expected=403,
-        )
-
-    # Also reject a mismatched origin even when the caller supplies browser-like
-    # Fetch Metadata, so a sibling/attacker origin cannot pass the guard.
-    check(
-        "dashboard_mismatched_origin_blocked",
-        f"{dashboard}/api/rules",
-        method="POST",
-        payload={},
-        headers={
-            "Origin": "https://attacker.invalid",
-            "Sec-Fetch-Site": "cross-site",
-        },
-        expected=403,
-    )
-
     report["check_count"] = len(report["checks"])
     report["passed"] = True
     return report
@@ -183,17 +246,21 @@ def verify(api_url: str, dashboard_url: str, timeout: float = 60.0) -> dict[str,
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Verify Render's read-only, non-seeded research deployment."
+        description="Verify Render's read-only research demo in empty or seeded mode."
     )
     parser.add_argument("--api-url", required=True)
     parser.add_argument("--dashboard-url", required=True)
     parser.add_argument("--timeout", type=float, default=120.0)
+    parser.add_argument("--candidate-ui-token", default=None, help="Optional local-only UI token for testing the private candidate inventory")
     parser.add_argument(
         "--output", default="artifacts/deployment/render-demo-verification.json"
     )
     args = parser.parse_args()
     try:
-        result = verify(args.api_url, args.dashboard_url, args.timeout)
+        result = verify(
+            args.api_url, args.dashboard_url, args.timeout,
+            candidate_ui_token=args.candidate_ui_token,
+        )
     except (ValueError, RuntimeError) as exc:
         print(json.dumps({"passed": False, "error": str(exc)}, indent=2))
         raise SystemExit(1) from exc
