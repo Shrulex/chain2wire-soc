@@ -1,6 +1,6 @@
 # LIVE operations and local deployment
 
-**Status:** isolated LIVE implementation branch. It is not yet merged, run against the full local dependency stack, or deployed to a cloud environment. The existing hosted service remains the synthetic, read-only DEMO.
+**Status:** LIVE implementation merged into `main` by PR #146 (squash commit `0c9409bf3dcfe273fbf49011e593b3a506f90705`). The exact PR head passed all eight configured GitHub Actions workflows (CPU/contract suite: 652 passed, 11 skipped, 1 warning). The full multi-container LIVE stack has not yet been exercised end-to-end on a Docker-capable host and is not deployed to a cloud environment. The existing hosted Render service remains the separate synthetic, read-only showcase.
 
 ## Isolation contract
 
@@ -26,7 +26,7 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
        openssl rand -hex 32
 
-   Set LIVE_POSTGRES_PASSWORD, MINIO_ROOT_PASSWORD, LIVE_S3_SECRET_ACCESS_KEY, LIVE_INGEST_TOKEN, LIVE_ALERT_TOKEN and LIVE_READ_TOKEN to different values. Keep the MinIO root credential separate from the limited LIVE object-store credential. The six legacy NEO4J / ingestion / DEMO values in the template only satisfy Compose interpolation in inactive full-lab services; they are not mounted into LIVE containers.
+   Set LIVE_POSTGRES_PASSWORD, LIVE_POSTGRES_RUNTIME_PASSWORD, MINIO_ROOT_PASSWORD and LIVE_S3_SECRET_ACCESS_KEY to different values. Keep the MinIO root credential separate from the limited LIVE object-store credential. The template configures SOC_AUTH_MODE=jwt; LIVE_INGEST_TOKEN, LIVE_ALERT_TOKEN and LIVE_READ_TOKEN may remain blank because the Compose profile uses JWT/RBAC. Those static tokens are only for local compatibility mode. Configure SOC_JWT_SIGNING_KEYS, SOC_JWT_ISSUER and SOC_JWT_AUDIENCE to match a trusted issuer that can mint the required HS256 tokens. The six legacy NEO4J / ingestion / DEMO values in the template only satisfy Compose interpolation in inactive full-lab services; they are not mounted into LIVE containers.
 
 3. In WSL, set KAFKA_CERT_GID to the output of id -g in .env.live. Generate the local broker and dedicated LIVE API/worker certificates:
 
@@ -53,14 +53,14 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 7. Submit an authorised telemetry file through the API using the dedicated ingestion identity:
 
        curl --fail-with-body -X POST http://127.0.0.1:8010/v1/telemetry \
-         -H "Authorization: Bearer $LIVE_INGEST_TOKEN" \
+         -H "Authorization: Bearer $LIVE_INGESTOR_JWT" \
          -H "X-Source-Format: jsonl" \
          -H "Content-Type: application/x-ndjson" \
          --data-binary @telemetry.jsonl
 
    Only submit telemetry you are authorised to process. The API stores the original upload as a content-addressed raw object and then publishes normalised records. A response of 202 means all accepted records were queued; 207 indicates row-level parse errors. On an ambiguous broker-delivery failure, retry the exact same input file; IDs are stable for a given raw-object hash and row index. A different file reusing an event ID is a conflict and is quarantined.
 
-   Typed code/flow alerts use POST /v1/alerts with the separate LIVE_ALERT_TOKEN. They must match the strict CodeSliceAlert or EncryptedFlowAlert schemas. Ordinary telemetry by itself does not create an incident.
+   Typed code/flow alerts use POST /v1/alerts with a short-lived LIVE JWT carrying Admin, Ingestor or Analyst role. They must match the strict CodeSliceAlert or EncryptedFlowAlert schemas. Ordinary telemetry by itself does not create an incident. Static LIVE_ALERT_TOKEN is used only when manually selecting local static-token compatibility mode, not in this JWT profile.
 
 ## Read-only operator endpoints
 
