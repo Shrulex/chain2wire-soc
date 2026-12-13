@@ -127,7 +127,7 @@ class SoarPolicyEngine:
         self.clock = clock
         self._plan_windows: dict[str, deque[float]] = defaultdict(deque)
         self._execution_windows: dict[str, deque[float]] = defaultdict(deque)
-        self._issued_plans: dict[str, dict[str, Any]] = {}
+        self._issued_plans: dict[str, str] = {}
 
     def plan(
         self,
@@ -212,7 +212,7 @@ class SoarPolicyEngine:
         if self.audit_sink is None:
             raise SoarPolicyError("SOAR planning requires a durable audit sink")
         self.audit_sink(plan)
-        self._issued_plans[plan["plan_id"]] = plan
+        self._issued_plans[plan["plan_id"]] = json.dumps(plan, sort_keys=True, separators=(",", ":"))
         return plan
 
     def execute(
@@ -234,7 +234,7 @@ class SoarPolicyEngine:
             raise SoarPolicyError("only a LIVE plan can be enforced")
         plan_id = str(plan.get("plan_id", ""))
         issued = self._issued_plans.get(plan_id)
-        if issued is None or json.dumps(issued, sort_keys=True) != json.dumps(plan, sort_keys=True):
+        if issued is None or issued != json.dumps(plan, sort_keys=True, separators=(",", ":")):
             raise SoarPolicyError("plan was not issued by this active policy engine or was modified")
         if plan.get("mode") != "DRY_RUN" or plan.get("execution_occurred") is not False:
             raise SoarPolicyError("plan is not in an enforceable pre-execution state")
