@@ -1,13 +1,24 @@
 name: Chain2Wire-SOC Dependency Security Audit
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-  schedule:
-    - cron: "21 4 * * 1"
+    paths-ignore:
+      - "docs/**"
+      - "research/**"
+      - "**/*.md"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/dive-*.yml"
+      - ".github/workflows/smartbugs-curated-preflight.yml"
   workflow_dispatch:
+
+# Dependency and static-security audits run before merge or on demand.
+# The weekly schedule and duplicate post-merge execution are paused while the
+# included Actions allowance is near exhaustion.
+concurrency:
+  group: chain2wire-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

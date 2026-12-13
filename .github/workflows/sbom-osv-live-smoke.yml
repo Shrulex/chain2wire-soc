@@ -1,21 +1,18 @@
 name: Live OSV SBOM compatibility
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "services/soc/sbom.py"
-      - "eval/verify_public_sbom_osv.py"
-      - "tests/test_sbom_analysis.py"
-      - ".github/workflows/sbom-osv-live-smoke.yml"
   pull_request:
     branches: [main]
     paths:
       - "services/soc/sbom.py"
       - "eval/verify_public_sbom_osv.py"
       - "tests/test_sbom_analysis.py"
-      - ".github/workflows/sbom-osv-live-smoke.yml"
   workflow_dispatch:
+
+# Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
+concurrency:
+  group: chain2wire-sbom-osv-live-smoke-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
