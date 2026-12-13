@@ -16,6 +16,11 @@ on:
       - ".github/workflows/malicious-package-manifest-smoke.yml"
   workflow_dispatch:
 
+# Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
+concurrency:
+  group: chain2wire-malicious-package-manifest-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
