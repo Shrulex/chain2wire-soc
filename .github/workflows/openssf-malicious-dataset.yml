@@ -19,6 +19,11 @@ on:
       - ".github/workflows/openssf-malicious-dataset.yml"
   workflow_dispatch:
 
+# Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
+concurrency:
+  group: chain2wire-openssf-malicious-dataset-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
