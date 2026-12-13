@@ -85,6 +85,8 @@ jobs:
           SOC_API_READ_TOKEN: "ci-soc-read-validation-only"
           LIVE_POSTGRES_USER: "ci-live-owner"
           LIVE_POSTGRES_PASSWORD: "ci-live-postgres-password-only"
+          LIVE_POSTGRES_RUNTIME_USER: "ci-live-app"
+          LIVE_POSTGRES_RUNTIME_PASSWORD: "ci-live-runtime-password-only"
           MINIO_ROOT_USER: "ci-minio-root"
           MINIO_ROOT_PASSWORD: "ci-minio-root-password-only"
           LIVE_S3_ACCESS_KEY_ID: "ci-live-app"
@@ -92,6 +94,10 @@ jobs:
           LIVE_INGEST_TOKEN: "ci-live-ingest-token-only-0123456789abcdef"
           LIVE_ALERT_TOKEN: "ci-live-alert-token-only-0123456789abcdef"
           LIVE_READ_TOKEN: "ci-live-read-token-only-0123456789abcdef"
+          SOC_AUTH_MODE: "jwt"
+          SOC_JWT_SIGNING_KEYS: '{"ci-k1":"ci-live-jwt-signing-secret-only-0123456789abcdef0123456789"}'
+          SOC_JWT_ISSUER: "https://identity.example.test/"
+          SOC_JWT_AUDIENCE: "chain2wire-live"
         run: docker compose -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
 
       - name: Validate isolated interactive DEMO Compose configuration
