@@ -605,6 +605,7 @@ class PostgresSocStore:
                     """
                     UPDATE soc_demo_runs SET status=%s, result=%s::jsonb, updated_at=now()
                     WHERE tenant_id='DEMO' AND run_id=%s
+                      AND status IN ('QUEUED', 'RUNNING')
                     RETURNING run_id
                     """,
                     (status, payload, run_id),
