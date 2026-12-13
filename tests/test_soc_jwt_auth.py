@@ -55,6 +55,7 @@ def _code_record():
             "file_path": "index.js",
             "language": "javascript",
             "sink_symbol": "child_process.exec",
+            "gnn_score": 0.6,
             "sliced_code": "exec(input)",
             "evidence_refs": ["code://jwt/demo"],
         },

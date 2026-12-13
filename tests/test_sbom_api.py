@@ -5,6 +5,7 @@ import json
 from fastapi.testclient import TestClient
 
 from services.soc import main as soc_main
+from services.soc.store import SQLiteSocStore
 from services.soc.malicious_package_feed import DATASET_COMMIT, parse_datadog_manifest, sync_datadog_manifests
 
 
@@ -23,7 +24,7 @@ def bom_bytes():
 
 
 def test_sbom_endpoint_parses_locally_without_external_lookup_or_persistence(tmp_path, monkeypatch):
-    app = soc_main.create_app(database_path=str(tmp_path / "soc.sqlite3"))
+    app = soc_main.create_app(store=SQLiteSocStore(str(tmp_path / "soc.sqlite3")))
     monkeypatch.setattr(
         soc_main,
         "query_osv",
@@ -54,7 +55,7 @@ def test_sbom_endpoint_parses_locally_without_external_lookup_or_persistence(tmp
 
 
 def test_sbom_endpoint_requires_explicit_external_lookup_and_marks_kev_unavailable(tmp_path, monkeypatch):
-    app = soc_main.create_app(database_path=str(tmp_path / "soc.sqlite3"))
+    app = soc_main.create_app(store=SQLiteSocStore(str(tmp_path / "soc.sqlite3")))
 
     def fake_lookup(packages):
         assert len(packages) == 1
@@ -98,7 +99,7 @@ def test_sbom_endpoint_requires_explicit_external_lookup_and_marks_kev_unavailab
 
 
 def test_sbom_endpoint_is_authenticated_for_remote_clients_and_bounds_upload(tmp_path):
-    app = soc_main.create_app(database_path=str(tmp_path / "soc.sqlite3"), api_token="secret")
+    app = soc_main.create_app(store=SQLiteSocStore(str(tmp_path / "soc.sqlite3")), api_token="secret")
     with TestClient(app) as client:
         denied = client.post(
             "/api/v1/sbom/analyze",
@@ -116,7 +117,7 @@ def test_sbom_endpoint_is_authenticated_for_remote_clients_and_bounds_upload(tmp
 
 
 def test_sbom_endpoint_rejects_invalid_bom(tmp_path):
-    app = soc_main.create_app(database_path=str(tmp_path / "soc.sqlite3"))
+    app = soc_main.create_app(store=SQLiteSocStore(str(tmp_path / "soc.sqlite3")))
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/sbom/analyze",
@@ -128,7 +129,7 @@ def test_sbom_endpoint_rejects_invalid_bom(tmp_path):
 
 
 def test_sbom_local_mode_cross_checks_imported_datadog_manifest_without_external_lookup(tmp_path):
-    app = soc_main.create_app(database_path=str(tmp_path / "soc.sqlite3"))
+    app = soc_main.create_app(store=SQLiteSocStore(str(tmp_path / "soc.sqlite3")))
     npm = parse_datadog_manifest(
         b'{"unused-package":null}',
         "npm",
@@ -173,7 +174,7 @@ def test_sbom_local_mode_cross_checks_imported_datadog_manifest_without_external
 
 
 def test_sbom_local_mode_cross_checks_imported_openssf_exact_version_without_creating_incident(tmp_path):
-    app = soc_main.create_app(database_path=str(tmp_path / "soc.sqlite3"))
+    app = soc_main.create_app(store=SQLiteSocStore(str(tmp_path / "soc.sqlite3")))
     app.state.store.replace_openssf_malicious_package_catalog(
         [{
             "report_id": "MAL-2024-88",

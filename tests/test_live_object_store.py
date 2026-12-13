@@ -37,7 +37,7 @@ class FakeS3:
 
     def get_object(self, *, Bucket, Key):
         try:
-            body, _metadata = self.objects[(Bucket, Key)]
+            body = self.objects[(Bucket, Key)][0]
         except KeyError as exc:
             raise MissingObject() from exc
         return {"Body": io.BytesIO(body)}

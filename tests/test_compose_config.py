@@ -181,7 +181,7 @@ def test_dashboard_container_build_excludes_env_files_and_prunes_dev_dependencie
     ignore = (docker_context / ".dockerignore").read_text(encoding="utf-8")
     dockerfile = (docker_context / "Dockerfile").read_text(encoding="utf-8")
 
-    assert ".env*" in ignore
+    assert ".env.*" in ignore
     assert "node_modules" in ignore
     assert "COPY package.json ./" in dockerfile
     assert "npm prune --omit=dev" in dockerfile
