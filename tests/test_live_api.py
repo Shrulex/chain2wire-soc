@@ -12,6 +12,8 @@ class ApiRepository:
     def __init__(self):
         self.requests = []
         self.overview_calls = 0
+        self.soar_audit = []
+        self.soar_limits = []
 
     def check(self):
         return True
@@ -43,7 +45,16 @@ class ApiRepository:
         return []
 
     def get_incident(self, incident_id):
+        if incident_id == "live-inc-1":
+            return {"incident_id": incident_id, "status": "NEEDS_HUMAN"}
         return None
+
+    def record_soar_audit(self, plan):
+        self.soar_audit.append(plan)
+
+    def consume_soar_rate_limit(self, playbook_id, operation, now_epoch, limit):
+        self.soar_limits.append((playbook_id, operation, now_epoch, limit))
+        return True
 
     def list_events(self, limit):
         return []
@@ -149,3 +160,83 @@ def test_live_incident_read_is_scoped_to_live_tenant():
             headers={"Authorization": "Bearer " + api_settings().read_token},
         )
         assert missing.status_code == 404
+
+
+
+def test_live_soar_api_creates_audited_dry_run_plan_only():
+    from dataclasses import replace
+
+    settings = replace(
+        api_settings(),
+        soar_analyst_token="s" * 48,
+        soar_commander_token="c" * 48,
+    )
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(settings, repository=repo, object_store=objects, publisher=publisher)
+    with TestClient(app) as client:
+        denied = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "live-inc-1",
+                "targets": ["asset:host-1"],
+            },
+        )
+        assert denied.status_code == 401
+        response = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "live-inc-1",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + settings.soar_analyst_token},
+        )
+        assert response.status_code == 201
+        body = response.json()
+        assert body["mode"] == "LIVE"
+        assert body["tenant_id"] == "LIVE"
+        assert body["execution_performed"] is False
+        assert body["plan"]["mode"] == "DRY_RUN"
+        assert body["plan"]["execution_occurred"] is False
+        assert body["plan"]["actions"][0]["execution"] == "NOT_EXECUTED"
+        assert repo.soar_audit == [body["plan"]]
+        assert repo.soar_limits[0][0:2] == ("evidence-enrichment", "plan")
+        assert client.post(
+            "/v1/soar/execute",
+            json={"plan_id": body["plan"]["plan_id"]},
+            headers={"Authorization": "Bearer " + settings.soar_commander_token},
+        ).status_code == 404
+
+
+def test_live_soar_api_requires_existing_incident_and_role():
+    from dataclasses import replace
+
+    settings = replace(
+        api_settings(),
+        soar_analyst_token="s" * 48,
+        soar_commander_token="c" * 48,
+    )
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(settings, repository=repo, object_store=objects, publisher=publisher)
+    with TestClient(app) as client:
+        unknown_incident = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "missing",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + settings.soar_analyst_token},
+        )
+        assert unknown_incident.status_code == 404
+        role_denied = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "endpoint-containment",
+                "incident_id": "live-inc-1",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + settings.soar_analyst_token},
+        )
+        assert role_denied.status_code == 403
