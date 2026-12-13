@@ -131,3 +131,22 @@ def test_full_lab_refuses_known_fallback_credentials_and_requires_separate_secre
     compose_text = COMPOSE_PATH.read_text(encoding="utf-8")
     assert "chain2wire-local-development-only" not in compose_text
     assert "chain2wire_local_only" not in compose_text
+
+
+
+def test_relay_runtime_workflow_generates_required_compose_secrets_ephemerally():
+    workflow_path = ROOT / ".github" / "workflows" / "relay-runtime-smoke.yml"
+    workflow = workflow_path.read_text(encoding="utf-8")
+
+    assert "secrets.token_hex(32)" in workflow
+    assert "GITHUB_ENV" in workflow
+    for name in (
+        "NEO4J_PASSWORD",
+        "INGEST_API_TOKEN",
+        "EVENT_DATABASE_ENCRYPTION_KEY",
+        "SOC_DATABASE_ENCRYPTION_KEY",
+        "SOC_API_TOKEN",
+        "SOC_API_READ_TOKEN",
+    ):
+        assert name in workflow
+    assert "chain2wire-local-development-only" not in workflow
