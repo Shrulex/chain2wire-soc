@@ -33,7 +33,7 @@ class SharedSocEngine:
         # Raw telemetry and context events remain context only. Correlation
         # starts once there is an explicit code+flow pair or Sigma match. New
         # verifier evidence re-runs the judge over the complete scenario.
-        if record_type in {"code_alert", "flow_alert", "sigma_rule_match", "sandbox_verdict"}:
+        if record_type in {"code_alert", "flow_alert", "sigma_rule_match", "sandbox_verdict", "code_static_candidate"}:
             scenario_records = self.store.records_for_scenario(record.scenario_id)
             types = {getattr(item, "event_type", "") for item in scenario_records}
             has_code = "code_alert" in types
