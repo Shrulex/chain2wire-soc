@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from typing import Mapping
+from urllib.parse import parse_qs, urlsplit
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,17 +116,36 @@ class SocModeSettings:
             s3_kms_key_id=value("S3_KMS_KEY_ID"),
         )
 
+    def _validate_database_url(self) -> None:
+        parsed = urlsplit(self.database_url)
+        if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
+            raise RuntimeError("SOC_DATABASE_URL must be a PostgreSQL connection URL with a host")
+
+        # Only the mode's own Compose database and loopback are exempt from
+        # remote TLS requirements. A DEMO runtime cannot use the LIVE service
+        # hostname as a local exception (or vice versa).
+        local_hosts = {"localhost", "127.0.0.1", "::1", f"{self.mode}-postgres"}
+        if parsed.hostname.lower() in local_hosts:
+            return
+
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        sslmode = (query.get("sslmode") or [""])[-1].strip().lower()
+        sslrootcert = (query.get("sslrootcert") or [""])[-1].strip()
+        if sslmode != "verify-full":
+            raise RuntimeError(
+                "SOC_DATABASE_URL must set sslmode=verify-full for non-local PostgreSQL"
+            )
+        if not sslrootcert:
+            raise RuntimeError(
+                "SOC_DATABASE_URL must set sslrootcert for verified PostgreSQL TLS"
+            )
+
     def validate(self, *, role: str) -> None:
         if role not in {"api", "worker", "migrate"}:
             raise ValueError("role must be api, worker, or migrate")
+        self._validate_database_url()
         if role == "migrate":
-            from urllib.parse import urlsplit
-            if urlsplit(self.database_url).scheme not in {"postgres", "postgresql"}:
-                raise RuntimeError("SOC_DATABASE_URL must be PostgreSQL")
             return
-        from urllib.parse import urlsplit
-        if urlsplit(self.database_url).scheme not in {"postgres", "postgresql"}:
-            raise RuntimeError("SOC_DATABASE_URL must be PostgreSQL in demo and live runtimes")
         if not self.database_schema.replace("_", "").isalnum() or not self.database_schema[0].isalpha():
             raise RuntimeError("SOC_DATABASE_SCHEMA must be a safe schema identifier")
         if not self.kafka_bootstrap_servers or ":" not in self.kafka_bootstrap_servers:
