@@ -157,27 +157,40 @@ def verify_role_and_rls(settings: dict[str, str]) -> dict[str, Any]:
     policy_rows = _psql(
         user=owner, password=admin_password, database=database,
         sql=(
-            "SELECT tablename || '|' || COALESCE(qual, '') || '|' || COALESCE(with_check, '') "
+            "SELECT tablename || '|' || policyname || '|' || permissive || '|' "
+            "|| COALESCE(qual, '') || '|' || COALESCE(with_check, '') "
             "FROM pg_policies WHERE schemaname='live' "
-            "AND policyname='soc_tenant_isolation' ORDER BY tablename"
+            "AND tablename = ANY (ARRAY["
+            "'soc_records','soc_incidents','soc_decisions','soc_audit_log',"
+            "'soc_demo_runs','soc_demo_run_events','soc_demo_state']) "
+            "ORDER BY tablename, policyname"
         ),
     ).stdout.strip().splitlines()
     if len(policy_rows) != len(expected_rls_tables):
         raise RuntimeError(
-            f"LIVE schema has {len(policy_rows)} tenant policies, expected seven: {policy_rows!r}"
+            "LIVE schema must have exactly one policy per SOC table, with no "
+            f"additional permissive policies: {policy_rows!r}"
         )
+    policy_tables = set()
     for policy in policy_rows:
-        table, using_clause, check_clause = policy.split("|", 2)
+        table, policy_name, permissive, using_clause, check_clause = policy.split("|", 4)
+        policy_tables.add(table)
         if (
             table not in expected_rls_tables
+            or policy_name != "soc_tenant_isolation"
+            or permissive != "PERMISSIVE"
             or "'LIVE'" not in using_clause
             or "'LIVE'" not in check_clause
             or "app.soc_tenant" in using_clause.lower()
             or "app.soc_tenant" in check_clause.lower()
         ):
             raise RuntimeError(
-                f"LIVE RLS policy is not pinned to tenant LIVE: {policy!r}"
+                f"LIVE RLS policy set is not exclusively fixed to tenant LIVE: {policy!r}"
             )
+    if policy_tables != expected_rls_tables:
+        raise RuntimeError(
+            f"LIVE RLS policy table coverage mismatch: {policy_tables!r}"
+        )
     rls_flags = _psql(
         user=owner, password=admin_password, database=database,
         sql=(
