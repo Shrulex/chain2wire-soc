@@ -68,6 +68,7 @@ def verify(
     timeout: float = 60.0,
     candidate_ui_token: str | None = None,
     api_read_token: str | None = None,
+    candidate_inventory_disabled: bool = False,
 ) -> dict[str, Any]:
     api = _base_url(api_url, "api_url")
     dashboard = _base_url(dashboard_url, "dashboard_url")
@@ -162,7 +163,15 @@ def verify(
 
     # Candidate inventory is intentionally unavailable on the public demo.
     # Local CI may opt in with an isolated test token and verify the full path.
-    if candidate_ui_token is None:
+    if candidate_inventory_disabled:
+        disabled = check(
+            "dashboard_candidate_inventory_disabled",
+            f"{dashboard}/api/code-candidates?limit=3",
+            expected=503,
+        )
+        if not isinstance(disabled, dict) or "disabled" not in str(disabled.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_disabled: expected an explicit disabled response")
+    elif candidate_ui_token is None:
         unauthorized = check(
             "dashboard_candidate_inventory_requires_token",
             f"{dashboard}/api/code-candidates?limit=3",
@@ -219,6 +228,7 @@ def verify(
         ("dashboard_verification_page", "/verification", "Verification lab"),
         ("dashboard_telemetry_page", "/telemetry", "Telemetry records"),
         ("dashboard_import_page", "/ingest", "Import telemetry"),
+        ("dashboard_manual_page", "/manual", "Operator manual"),
     ):
         page = check(name, f"{dashboard}{path}")
         if not isinstance(page, str) or heading.lower() not in page.lower():
@@ -252,6 +262,7 @@ def main() -> None:
     parser.add_argument("--dashboard-url", required=True)
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--candidate-ui-token", default=None, help="Optional local-only UI token for testing the private candidate inventory")
+    parser.add_argument("--candidate-inventory-disabled", action="store_true", help="Expect HTTP 503 when candidate access is deliberately unconfigured")
     parser.add_argument(
         "--output", default="artifacts/deployment/render-demo-verification.json"
     )
@@ -260,6 +271,7 @@ def main() -> None:
         result = verify(
             args.api_url, args.dashboard_url, args.timeout,
             candidate_ui_token=args.candidate_ui_token,
+            candidate_inventory_disabled=args.candidate_inventory_disabled,
         )
     except (ValueError, RuntimeError) as exc:
         print(json.dumps({"passed": False, "error": str(exc)}, indent=2))
