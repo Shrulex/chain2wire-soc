@@ -1,13 +1,6 @@
 name: Real public telemetry input smoke
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "services/ingestion/**"
-      - "shared/schemas.py"
-      - "eval/verify_public_pcap.py"
-      - ".github/workflows/real-public-telemetry-smoke.yml"
   pull_request:
     paths:
       - "services/ingestion/**"
