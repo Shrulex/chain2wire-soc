@@ -1,338 +1,225 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
-**Status:** operator guide for the read-only hosted demonstration and the local engineering lab.  
-**Audience:** project demonstrators, student operators, reviewers and developers.  
-**Last checked:** 13 December 2026.
+**Status:** operator guide for the merged dual-runtime implementation on `main`.  
+**Last checked:** 13 December 2026.  
+**Release commit:** `0c9409bf3dcfe273fbf49011e593b3a506f90705` (squash merge of PR #146).
 
----
+This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
-## 1. Choose the mode before using the service
+## 1. Choose the operating mode
 
-Chain2Wire-SOC has two deliberately separate operating modes.
+| Mode | Purpose | Data allowed | Persistence |
+|---|---|---|---|
+| Public Render demonstration | Examiner/reviewer walkthrough of synthetic incidents and evidence | Synthetic fixtures only; no real uploads | Read-only; SQLite is under ephemeral `/tmp` |
+| Local interactive DEMO | Run inert scenarios, inspect processing stages and reset DEMO-only state | Synthetic test data only | Dedicated local PostgreSQL, MinIO and Redpanda services/volumes |
+| Local LIVE lab | Process authorised telemetry and typed code/flow alerts | Only data you are authorised to process | Separate LIVE PostgreSQL, MinIO and Redpanda services/volumes |
+| Research evaluation | Reproducible experiments after dataset admission | Only rights-cleared, reviewed datasets | Explicit manifests, hashes and experiment outputs |
 
-| Mode | What it is for | Accepts real telemetry? | Persistence |
-|---|---|---:|---|
-| Hosted Render demo | Demonstrating the dashboard, evidence links and deterministic triage examples | **No** | Synthetic fixtures are recreated at startup; /tmp SQLite is ephemeral |
-| Local ingestion / relay lab | Testing parsers, local ingestion, Redpanda delivery and SOC evidence storage | **Yes, for controlled test data you are authorised to process** | Local SQLite/SQLCipher files and Docker named volumes |
+**Do not send real, confidential, personal or irreplaceable telemetry to the public Render deployment or to the interactive DEMO profile.** A successful page load or green CI job is not proof of real-world detection effectiveness.
 
-**Do not upload real, personal, confidential or irreplaceable telemetry to the hosted Render demo.** Its upload proxy and public mutation routes are intentionally disabled. A successful dashboard page load is not evidence that a live detector is running.
-
-## 2. Open the hosted demonstration
+## 2. Public Render demonstration
 
 - **Dashboard:** https://chain2wire-soc-dashboard-y299.onrender.com
-- **SOC API health:** https://chain2wire-soc-api-y299.onrender.com/healthz
+- **API health:** https://chain2wire-soc-api-y299.onrender.com/healthz
 
-The public dashboard is a read-only demonstration backed by synthetic M8 fixtures. The expected sample has eight scenarios, seven correlated incidents and one drift-only observation. All displayed incidents are test fixtures—not events detected from a live network, source repository or package registry.
+This is the older, public, read-only synthetic showcase. It is not the newly merged interactive DEMO profile and it is not a LIVE ingestion service.
 
 ### Suggested walkthrough
 
-1. Open the dashboard and inspect the **Incident overview**. Use the disposition filter to select each triage outcome.
-2. Open an **ESCALATE_BLOCK** example. Inspect the linked code alert, flow alert, shared provenance references and positive verifier fixture.
-3. Open a **DISMISS_FP** example. Confirm the low detector scores and linked **NO_EXPLOIT** fixture. This is a deterministic fixture-policy example, not proof that an external event was harmless.
-4. Open a **NEEDS_HUMAN** example. Inspect the missing, timed-out, orphaned or contradictory evidence that prevents a confident disposition.
-5. Open **Provenance graph** to inspect exact PR, commit, build, container and evidence-reference relationships. Scenario membership, timestamps, matching IPs and host coincidence are not causal links.
-6. Open **Verification lab** to inspect stored verifier records. This page does not start Docker, Foundry, strace or any remote execution job.
-7. Open **Telemetry records** to inspect the seeded drift-only context. Drift is informational context; it is not automatically an alert or an attack label.
-8. Open **Import telemetry** to see the import contract. The hosted environment reports uploads as disabled; this is expected.
-9. Open **Operator manual** from the left navigation for this quick guide, or follow the full instructions below.
+1. Open **Incident overview** and filter the sample dispositions.
+2. Open an `ESCALATE_BLOCK` fixture and inspect its linked code/flow evidence, exact provenance identifiers and positive verifier fixture.
+3. Open a `DISMISS_FP` fixture and confirm that the outcome is derived from the synthetic policy example; it is not a general benign verdict.
+4. Open a `NEEDS_HUMAN` fixture and inspect missing, timed-out or contradictory evidence.
+5. Inspect **Provenance graph**, **Verification lab**, **Telemetry records**, and **Operator manual**.
 
-### What the dispositions mean in this demonstration
+The currently documented sample contains eight synthetic scenarios, seven correlated incidents and one drift-only observation. All are fixtures, not events detected from a live network or software supply chain. Public write attempts are rejected, telemetry upload is disabled, candidate publishing is disabled, and the private candidate inventory may be empty. Do not try to enable public writes as a workaround.
 
-- **ESCALATE_BLOCK:** the fixture contains explicit code-to-flow provenance and a linked positive verification result. The label illustrates the policy's high-confidence escalation branch. **It does not block traffic, disable an account, quarantine a package or execute a response action.**
-- **DISMISS_FP:** the fixture satisfies the configured low-score and linked negative-verification policy without an unresolved challenge. It demonstrates a rule branch; it is not a general claim that a matching real event is benign.
-- **NEEDS_HUMAN:** evidence is missing, timed out, orphaned or contradictory. The system does not convert uncertainty into a benign verdict.
+## 3. Local interactive DEMO profile
 
-The public demo cannot create records, correlate new incidents or change triage. Expected write attempts return HTTP 405. The private candidate inventory separately requires the dashboard operator token; a normal public visitor is expected to receive HTTP 401. The hosted candidate write path is disabled, and the inventory can therefore be empty.
-
-## 3. Understand the dashboard sections
-
-| Page | What to use it for | Important boundary |
-|---|---|---|
-| Incident overview | Search/filter correlated incidents and open their evidence | A dashboard count is not a live detection rate |
-| Incident detail | Read linked records, evidence references, provenance and triage reasoning | Triage is not a response control |
-| Provenance graph | Trace exact shared identity references | No timestamp-only or IP-only links are inferred |
-| Code candidates | Inspect private, source-free static-analysis candidate metadata | Candidate is not a vulnerability verdict or alert |
-| Verification lab | Read stored verifier-result evidence | It does not execute a verifier |
-| Import telemetry | Upload supported files when connected to a local ingestion API | Hosted uploads are disabled |
-| Telemetry records | Inspect stored normalized security telemetry and drift context | Telemetry context does not independently create incidents |
-| Detection rules | Inspect imported/evaluated Sigma rule state where configured | A rule match is evidence context, not a confirmed attacker |
-| Threat intelligence | Inspect local CISA KEV context where available | A KEV match is prioritisation context, not proof of exploitation |
-| SBOM assessment | Analyse an inventory and optionally query OSV after operator consent | The uploaded SBOM is not saved as a persistent incident by default |
-| Operator manual | Follow this usage and operations guide | Full local setup is documented below |
-
-## 4. Lightweight local telemetry parser mode
-
-Use this mode to validate file normalization and ingestion storage without running Redpanda. It is suitable for small, authorised test exports. It **does not** relay events into the SOC database because no broker publisher is configured.
+Use this profile for an examiner demonstration of the simulator, queue/worker stages, provenance and deterministic triage. It is separate from both Render and LIVE.
 
 ### Requirements
 
-- Python 3.11 or newer.
-- A local checkout of this repository.
-- No Docker, GPU, hosted API key or paid service is required.
+A Linux/WSL host with Docker Engine and Docker Compose v2, OpenSSL, Python 3.11+ and Node.js only if you also run local developer utilities. The profile builds several containers and needs adequate free disk/RAM. Do not try to run the full stack on a constrained machine; the GitHub-hosted CPU checks do not require it.
 
-### Windows PowerShell setup
+### Setup
 
-Run from the repository root:
+From the repository root in WSL/Linux:
 
-~~~powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev,service,graph,drift]"
-New-Item -ItemType Directory -Force .\data | Out-Null
-$env:EVENT_DB_PATH = "$PWD\data\events.sqlite3"
-uvicorn services.ingestion.main:app --host 127.0.0.1 --port 8001 --no-access-log
-~~~
+```bash
+cp .env.demo.example .env.demo
+```
 
-Keep the ingestion API bound to **127.0.0.1**. With no INGEST_API_TOKEN configured, remote writes are refused; loopback-only development writes remain available.
+Replace every `replace_with...` value in `.env.demo` with a different high-entropy random value. Generate each value independently with:
 
-Check the service in a second PowerShell window:
+```bash
+openssl rand -hex 32
+```
 
-~~~powershell
-Invoke-RestMethod http://127.0.0.1:8001/healthz
-Invoke-RestMethod http://127.0.0.1:8001/api/v1/ingest/formats
-~~~
+Keep database owner/runtime passwords, MinIO root password, S3 application secret, API credentials, UI token, operator token, reset token and verifier/candidate tokens distinct. The template marks legacy full-lab values that are not mounted into DEMO/LIVE services; do not reuse them as active credentials. Set `KAFKA_CERT_GID` in `.env.demo` to the output of `id -g`.
 
-For a local dashboard view, start the SOC API in another PowerShell window:
+Copy the dashboard proxy template and populate its values from the matching DEMO credentials in `.env.demo`:
 
-~~~powershell
-New-Item -ItemType Directory -Force .\\data | Out-Null
-$env:SOC_DATABASE_PATH = "$PWD\\data\\soc.sqlite3"
-uvicorn services.soc.main:app --host 127.0.0.1 --port 8002 --no-access-log
-~~~
+```bash
+cp dashboard/.env.demo.example dashboard/.env.local
+```
 
-Then start the dashboard from a third window (Node.js 24.22.1 is specified in .node-version):
+Keep this file local and untracked. Its API URL should point to the local DEMO API at `http://127.0.0.1:8002`. Never place backend credentials in `NEXT_PUBLIC_*` variables or client-side source.
 
-~~~powershell
-cd dashboard
-npm install --no-audit --no-fund
-$env:SOC_API_BASE_URL = "http://127.0.0.1:8002"
-$env:INGEST_API_BASE_URL = "http://127.0.0.1:8001"
-npm run dev -- --hostname 127.0.0.1 --port 3000
-~~~
+Generate the local broker/API certificates once:
 
-Open http://127.0.0.1:3000 and use Import telemetry. The incident/evidence pages will be empty until the SOC API receives typed records. This simple mode has no broker, so accepted imports remain in the ingestion database/outbox and are not forwarded into the SOC database.
+```bash
+./scripts/generate_local_kafka_pki.sh
+```
 
-### Import a file
+The generator refuses to overwrite an existing private-key directory. Reuse the existing test PKI if present; only rotate disposable test certificates deliberately, after backing up/removing the old `.local-secrets/kafka` directory.
 
-The dashboard's Import telemetry page can upload a local file when its server-side ingestion proxy is configured. For a direct API test, use curl.exe:
+Validate the merged Compose configuration, then start the DEMO profile:
 
-~~~powershell
-curl.exe --fail-with-body -X POST "http://127.0.0.1:8001/api/v1/ingest" `
-  -H "X-Source-Format: auto" `
-  -H "X-Source-Name: authorised-test-export.jsonl" `
-  --data-binary "@C:\path\to\test-export.jsonl"
-~~~
+```bash
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo config --quiet
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo up -d --build
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo ps
+```
 
-When you explicitly configure INGEST_API_TOKEN, add -H "Authorization: Bearer $env:INGEST_API_TOKEN" to the request. Keep the token in a local secret store; do not commit it or paste it into logs.
+Open **http://127.0.0.1:3000/demo-lab**.
 
-Supported formats and all size/record limits are defined in [the telemetry import contract](integration/TELEMETRY_INPUTS.md). In particular:
+### Run a scenario
 
-- Maximum upload: 10 MiB.
-- Maximum normalized records: 5,000.
-- Maximum text record: 256 KiB.
-- PCAP/PCAPNG: bounded IPv4/IPv6 flow summaries only; packet payloads and application content are not retained.
-- One gzip wrapper is supported within the expanded-size limit; ZIP, tar, nested archives and binary EVTX are not supported.
-- Raw source lines are not persisted by the normalizer. Redacted metadata and hashes are retained; IP addresses, usernames and host/process fields can still be sensitive.
+For the CLI, export the local API URL and the separate read/operator/reset credentials from `.env.demo`:
 
-The ingestion API writes accepted records and an outbox entry to its own SQLite store. Without a configured publisher, the response reports delivery_status: not_configured. In this mode, do not expect the SOC dashboard's incident or telemetry feed to update.
+```bash
+export DEMO_SOC_API_BASE_URL=http://127.0.0.1:8002
+export DEMO_READ_TOKEN='value-from-.env.demo'
+export DEMO_OPERATOR_TOKEN='value-from-.env.demo'
+export DEMO_RESET_TOKEN='value-from-.env.demo'
 
-## 5. Full local ingestion-to-SOC relay lab
+python -m services.soc.demo_cli scenarios
+python -m services.soc.demo_cli run unsigned-container-deployment
+python -m services.soc.demo_cli status <run-id>
+```
 
-Use this mode when you need the full path:
+Use the exact scenario identifier printed by `scenarios`; the sample above is one available scenario. Reset is destructive to DEMO state only:
 
-**file / typed event → ingestion API → SQLite outbox → mTLS Redpanda → SOC relay → SOC API → dashboard**.
+```bash
+python -m services.soc.demo_cli reset
+```
 
-It requires Docker Compose, OpenSSL, Python 3.11+, Node.js 24.22.1 (the version in .node-version) and enough disk/RAM for the container images and local databases. The Compose profile is opt-in. It is a **single-node local integration lab**, not a high-availability or production deployment.
+The DEMO reset increments an epoch and is restricted to DEMO-owned records, runs, object prefixes and topics. Do not use reset as a generic database-cleanup command. Demo events are inert synthetic records. No real-world block, quarantine or containment is performed; SOAR remains dry-run only.
 
-The last recorded workstation notes for this project said Docker Desktop was not installed and free system-disk space was limited. Do not install or start the full container stack on a constrained device without first checking available storage. A free Linux/WSL environment with sufficient resources can be used instead; no paid Render resource is required.
+Stop without deleting volumes:
 
-### 5.1 Prepare local secrets
+```bash
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo down
+```
 
-From WSL/Linux at the repository root:
+Do not add `-v` unless you intentionally want to delete the DEMO databases and object-store volume.
 
-~~~bash
-cp .env.example .env
-python -c "import secrets; print(secrets.token_hex(32))"
-~~~
+## 4. Local LIVE profile
 
-Generate **six independent values** and place them in the untracked .env file:
+The LIVE profile is a controlled single-host research/integration lab. It is not deployed to Render. It accepts authorised telemetry and typed alerts through a dedicated API and worker path. It does not use DEMO credentials or DEMO storage.
 
-~~~dotenv
-NEO4J_PASSWORD=<random-password>
-INGEST_API_TOKEN=<random-ingestion-api-token>
-EVENT_DATABASE_ENCRYPTION_KEY=<64-hex-event-database-key>
-SOC_DATABASE_ENCRYPTION_KEY=<64-hex-soc-database-key>
-SOC_API_TOKEN=<random-soc-write-token>
-SOC_API_READ_TOKEN=<random-soc-read-token>
-KAFKA_CERT_GID=<numeric-primary-group-id>
-~~~
+### Identity prerequisite
 
-Each 64-hex database key must be a separate 32-byte random value. Do not reuse the ingestion token, SOC tokens or database keys. The full Compose configuration now **fails closed** when the required variables are empty; it no longer supplies known fallback credentials.
+The production-style LIVE profile uses `SOC_AUTH_MODE=jwt`. You must configure a trusted external identity provider that can issue the repository's expected HS256 JWT format with the correct issuer, audience, key ID, tenant and role claims. The repository validates tokens; it does not host a user directory, operate an OIDC login page or issue tokens. Do not invent an issuer or use placeholder signing keys as a real identity configuration.
 
-The SOC relay uses the SOC write token inside the private Compose network. The relay's explicit HTTP allowance is only for that isolated local network. Do not publish the SOC API or reuse these credentials remotely.
+The required JWT claims and rotation procedure are in [LIVE operations](live/OPERATIONS.md#live-jwt-authentication-and-key-rotation). Use tenant `LIVE` and only the intended roles: `Admin`, `Analyst`, `Ingestor` or `Read-Only`. A LIVE JWT is not accepted by DEMO and a DEMO credential is not accepted by LIVE.
 
-### 5.2 Generate local mTLS certificates
+### Setup
 
-~~~bash
-export KAFKA_CERT_GID="$(id -g)"
-bash scripts/generate_local_kafka_pki.sh
-~~~
+From the repository root:
 
-The generated keys live under .local-secrets/kafka/, are excluded from Git and are short-lived test credentials. The CA private key stays on the host. Never commit or share this directory.
+```bash
+cp .env.live.example .env.live
+```
 
-### 5.3 Validate and start only the relay services
+Replace every active `replace_with...` placeholder with independent random values. Configure the PostgreSQL owner/runtime passwords, MinIO root password, S3 application secret and all storage/broker settings. Keep `SOC_JWT_SIGNING_KEYS`, `SOC_JWT_ISSUER` and `SOC_JWT_AUDIENCE` consistent with the trusted identity provider. `LIVE_INGEST_TOKEN`, `LIVE_ALERT_TOKEN` and `LIVE_READ_TOKEN` may remain blank in this JWT profile; they are only for local static-token compatibility mode and are not the JWT credentials.
 
-~~~bash
-docker compose --profile full-lab config --quiet
-python -m pip install -e ".[dev,service,encrypted-storage]"
-docker compose --profile full-lab up --build --detach --wait --wait-timeout 360 redpanda ingestion-api soc-api soc-relay
-~~~
+Set `KAFKA_CERT_GID` to `id -g`. Generate the local test certificates if they do not already exist (the generator refuses to overwrite existing keys):
 
-Only the named broker, ingestion API, SOC API and relay services start. Neo4j, Anvil and the offline Zeek sensor are not started by this command. The APIs are published only to host loopback:
+```bash
+./scripts/generate_local_kafka_pki.sh
+```
 
-- Ingestion API: http://127.0.0.1:8001
-- SOC API: http://127.0.0.1:8002
-- Redpanda host Kafka listener: 127.0.0.1:19092
+Validate and start only the LIVE overlay:
 
-The local SOC and ingestion databases use separate SQLCipher keys and named Docker volumes. If a service fails to start, inspect the first failing dependency before retrying:
+```bash
+docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
+docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live up -d --build
+docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live ps
+curl --fail http://127.0.0.1:8010/healthz
+```
 
-~~~bash
-docker compose --profile full-lab ps
-docker compose --profile full-lab logs --no-color --tail 160 redpanda kafka-acl-init ingestion-api soc-api soc-relay
-~~~
+The LIVE API is loopback-published on port 8010 and the dashboard on port 3000. PostgreSQL, MinIO and Redpanda are not host-published. The health endpoint reports degraded until the worker heartbeat is fresh. Open **http://127.0.0.1:3000/live** and paste a short-lived LIVE operator JWT; the dashboard holds it in page memory and forwards it server-side.
 
-### 5.4 Start the local dashboard
+### Submit telemetry and inspect results
 
-In another terminal, from the repository root:
+Use a JWT issued for tenant `LIVE` with role `Ingestor` or `Admin` to submit an authorised JSONL file:
 
-~~~bash
-cd dashboard
-npm install --no-audit --no-fund
-~~~
+```bash
+curl --fail-with-body -X POST http://127.0.0.1:8010/v1/telemetry \
+  -H "Authorization: Bearer $LIVE_INGESTOR_JWT" \
+  -H "X-Source-Format: jsonl" \
+  -H "Content-Type: application/x-ndjson" \
+  --data-binary @telemetry.jsonl
+```
 
-Configure these environment values in the dashboard process using the matching values from your local .env file. The values are server-side only:
+A response of 202 means accepted records were queued; 207 indicates row-level parse errors. On an ambiguous broker-delivery failure, retry the exact same file for idempotent replay. Do not assume that telemetry alone creates an incident.
 
-~~~text
-SOC_API_BASE_URL=http://127.0.0.1:8002
-SOC_API_TOKEN=<same SOC_API_TOKEN value as .env>
-SOC_API_READ_TOKEN=<same SOC_API_READ_TOKEN value as .env>
-INGEST_API_BASE_URL=http://127.0.0.1:8001
-INGEST_API_TOKEN=<same INGEST_API_TOKEN value as .env>
-~~~
+Typed code/flow alerts must be submitted to `POST /v1/alerts` and pass strict schemas. Use a LIVE JWT with role `Admin`, `Ingestor` or `Analyst`. Read roles and endpoints are documented in [LIVE operations](live/OPERATIONS.md#read-only-operator-endpoints). Incidents require explicit code/flow provenance or evidence-reference relationships. Case-workflow changes are separate from the machine I-C-J verdict and are audited.
 
-For PowerShell, set them as $env:NAME = "value"; for a WSL shell, use export NAME="value". Then start the dashboard:
+Static `LIVE_INGEST_TOKEN`/alert/read tokens are a local compatibility mechanism only; the production-style profile uses JWT/RBAC. Do not replace JWTs with shared long-lived static values.
 
-~~~bash
-npm run dev -- --hostname 127.0.0.1 --port 3000
-~~~
+Stop without deleting the stored LIVE volumes:
 
-Open http://127.0.0.1:3000. Do not bind the local dashboard or APIs to 0.0.0.0 on an untrusted network.
+```bash
+docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live down
+```
 
-### 5.5 Import and inspect telemetry
+Do not add `-v` unless you deliberately intend to delete the LIVE PostgreSQL and object-store volumes.
 
-1. Open **Import telemetry** in the local dashboard.
-2. Select an authorised JSONL, CSV, Zeek or other supported file. Keep within the documented limits.
-3. Give the source a meaningful label. Use the investigation-scope field only to group related imports; it is not an evidence link.
-4. Review the accepted, duplicate, conflict and rejected-record counts in the response.
-5. Open **Telemetry records** to inspect the SOC records after the broker relay delivers them.
-6. Open **Provenance graph** to inspect only exact identifiers shared across the stored records.
+## 5. Understand the processing and decision boundaries
 
-The relay stores validated source records. It does not run a code detector, train or score a flow model, execute a package/contract verifier, infer an incident from an IP coincidence, or create a triage verdict from telemetry alone. A SOC incident requires separate code/flow alert records and explicit evidence relationships.
+- The system correlates records through exact shared identifiers and evidence references, not coincident timestamps, IPs or hostnames.
+- The shared deterministic Investigator/Challenger/Judge logic keeps missing, contradictory or timed-out evidence in `NEEDS_HUMAN`.
+- A telemetry event or Sigma/threat-intelligence match is context; it does not independently create an incident or prove malicious activity.
+- The optional graph/model path is not a deployed, trained real-world detector. No real-data precision, recall, FPR, AUROC or production time-to-detect claim is available.
+- SOAR plan generation is DRY_RUN. There is no active automatic firewall block, account disablement, host quarantine or vendor action adapter.
+- Static ZIP/TAR inspection is bounded metadata/source inspection. It does not execute the contents and is not a malware verdict or a VM-grade hostile-code isolation boundary.
 
-For the controlled broker-to-relay regression check, export the local secrets first so the verifier uses the distinct ingestion and SOC read/write credentials, then run:
+## 6. Backups, retention and recovery
 
-~~~bash
-set -a
-source .env
-set +a
-KAFKA_SECURITY_PROTOCOL=SSL \
-KAFKA_SSL_CAFILE=.local-secrets/kafka/ca.crt \
-KAFKA_SSL_CERTFILE=.local-secrets/kafka/chain2wire-runtime-test.crt \
-KAFKA_SSL_KEYFILE=.local-secrets/kafka/chain2wire-runtime-test.key \
-python -m eval.verify_relay_runtime
-~~~
+The local LIVE Compose topology uses one Redpanda broker, PostgreSQL and MinIO volumes. Normal container recreation preserves volumes, but does not protect against host loss. Back up PostgreSQL and object buckets to a separate access-controlled destination and prove restore before processing valuable data. Versioning/lifecycle rules are not immutable/WORM storage.
 
-This produces fixed protocol regression records and a documented trace-derived Zeek example. It is an integration test, not evidence of attack detection accuracy.
+Use [LIVE operations](live/OPERATIONS.md#retention-backups-and-shutdown) and [SQLite backup/restore](operations/SQLITE_BACKUP_RESTORE.md) for the relevant runbooks. Do not use Render `/tmp` as durable evidence storage.
 
-## 6. Stop, restart and preserve data
+## 7. Security, privacy and troubleshooting
 
-To stop the local lab while preserving named Docker volumes:
+- Keep `.env.demo`, `.env.live`, `dashboard/.env.local`, `.local-secrets/`, signing keys and JWTs out of Git, screenshots, logs and chat.
+- Do not expose PostgreSQL, MinIO, Redpanda, Prometheus, Grafana or worker control ports to the public internet.
+- Do not run DEMO and LIVE against shared databases, buckets, topics, identities or credentials.
+- HTTP 401: missing/invalid credential or JWT claim; verify issuer, audience, tenant, role, expiry and key ID.
+- HTTP 403: authenticated principal lacks the required role or the browser request failed an origin/CSRF rule.
+- HTTP 405: expected on public Render write paths; hosted mutations are disabled.
+- HTTP 413: reduce the request to the documented size limit.
+- HTTP 422: fix the source format/schema or field mapping.
+- HTTP 429: per-principal or per-scope write limit was reached.
+- HTTP 503: a dependency/feature is unavailable, disabled or not ready; inspect the service logs and health state.
+- A LIVE API health state of `degraded` usually means database/object-store/worker readiness is not yet satisfied; inspect the worker heartbeat and container logs.
 
-~~~bash
-docker compose --profile full-lab down --remove-orphans
-~~~
+## 8. Production-readiness boundary
 
-To start it again, repeat the up command in section 5.3. Do **not** add --volumes unless you deliberately intend to delete the local ingestion and SOC databases.
+The implementation is merged and the exact PR head passed the configured GitHub Actions suite. That does **not** mean it is production-ready. Full Compose end-to-end operation, inter-container TLS, outage/restart fault injection, actual PostgreSQL runtime-role execution, verified backup restoration, a trusted production identity provider, off-host recovery, independent security review, adversarial sandbox escape testing and an authorised labelled real-telemetry evaluation remain outstanding.
 
-Create and verify independent encrypted backups using the commands in [the SQLite backup/restore runbook](operations/SQLITE_BACKUP_RESTORE.md). Keep the event key, SOC key and backup files under separate access controls. Test restore to a new file before relying on a backup.
+See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [SOAR/evaluation/sandbox boundaries](live/SOAR_EVALUATION_AND_SANDBOX.md), [project charter](PROJECT_CHARTER.md) and [execution/audit plan](EXECUTION_VALIDATION_AUDIT_PLAN.md).
 
-## 7. Access control and error meanings
+## 9. Reference documents
 
-| HTTP status | Meaning | Operator action |
-|---:|---|---|
-| 200 | Read or health request succeeded | Inspect the returned mode and data, not only the status |
-| 202 | Ingestion batch accepted for processing | Check delivery_status and outbox count |
-| 207 | Partial batch accepted; row errors also exist | Review record_errors; accepted rows remain stored |
-| 401 | Missing or invalid bearer token | Check that the intended token matches the server configuration |
-| 403 | Browser mutation failed the same-origin/CSRF check | Use the dashboard origin; do not bypass the check |
-| 405 | Hosted SOC mutation is disabled by read-only mode | Expected on Render; use a separately reviewed local environment for writes |
-| 413 | Request or file exceeds a size limit | Reduce/split the input within the documented limits |
-| 422 | Schema, mapping or record validation failed | Fix the source format or field mapping and retry |
-| 503 | Upstream service or feature is not configured/available | Check the mode and server configuration; hosted ingestion is intentionally disabled |
-
-### Credential roles
-
-- INGEST_API_TOKEN: authorises ingestion API writes.
-- SOC_API_TOKEN: authorises SOC write endpoints and is used by the local relay.
-- SOC_API_READ_TOKEN: authorises private SOC reads; the dashboard keeps it server-side.
-- SOC_VERIFIER_TOKEN: separate credential for non-loopback verifier-result submissions.
-- SOC_CANDIDATE_WRITE_TOKEN: separate least-privilege static-candidate publishing credential.
-- SOC_CANDIDATES_UI_TOKEN: dashboard operator token for the private candidate-inventory page; it is not a SOC API or candidate-write token.
-- INGEST_WEBHOOK_SECRET: GitHub webhook HMAC secret; it is not an API bearer token.
-
-Do not put credentials in URLs, committed files, screenshots, artifacts or browser-visible configuration. Never forward the SOC write credential to a client.
-
-## 8. Troubleshooting
-
-**The hosted Import telemetry page says uploads are disabled.**  
-This is the intended Render configuration. Use the local parser mode or the full local relay lab. Do not add a hosted upload token or enable a public write route as a quick workaround.
-
-**The dashboard reports that the SOC API is unavailable.**  
-Check /healthz on the SOC API, confirm the local dashboard's SOC_API_BASE_URL, and inspect the SOC API logs. Render Free services may spin down while idle; the first request can be slow.
-
-**An API returns 401.**  
-The bearer token sent by the dashboard/relay does not match the configured token, or the correct token is missing. Check the variable names and restart the process after changing local environment variables. Do not paste secret values into a ticket or chat.
-
-**An API returns 405 on Render.**  
-The hosted SOC service is read-only. This is expected and should not be changed to make the public demonstration accept writes.
-
-**An import is accepted but no SOC telemetry appears.**  
-In parser-only mode the ingestion publisher is not configured. In the full lab, check pending_outbox, docker compose status, broker health, the ACL initializer and relay logs. A pending outbox item is a delivery issue, not proof that the record was lost.
-
-**The candidate inventory is empty.**  
-The Render graph-analysis and candidate-write services are not hosted. The public inventory is read-only and can correctly be empty. A static candidate also remains unverified context, not an alert.
-
-**Docker Compose reports a required variable is missing.**  
-Populate every required variable in the local, untracked .env file. Generate each value independently. Do not restore the old fallback strings.
-
-## 9. Operational and safety limits
-
-- Render is a Free, one-instance demonstration deployment with ephemeral /tmp storage. It is not durable evidence storage or a continuously available monitoring service.
-- The hosted dashboard is read-only and only displays synthetic fixtures. It does not accept real telemetry.
-- The local relay is a single-node integration lab, not a highly available broker cluster.
-- SQLite is a single-file, single-writer database. Backup/restore is operator-managed.
-- Rate limiting is per process; the project does not provide a distributed WAF, enterprise SSO, multi-tenant RBAC or a production identity lifecycle.
-- The M4 verifier integration tests do not prove VM-grade isolation for arbitrary hostile code. Do not upload or execute untrusted packages/contracts outside the specifically documented safe workflows.
-- The current system does not automatically block network traffic, quarantine hosts, disable accounts or execute response playbooks.
-- Synthetic M6/M8 results and public parser-compatibility tests are not independently audited detection-performance benchmarks. No production SOC SLA or measured real-world false-positive rate is claimed.
-
-## 10. Reference documentation
-
-- [Telemetry input formats and limits](integration/TELEMETRY_INPUTS.md)
+- [Telemetry inputs and limits](integration/TELEMETRY_INPUTS.md)
 - [Ingestion-to-SOC relay contract](integration/INGESTION_TO_SOC_RELAY.md)
-- [API access controls and rate limits](security/API_ACCESS_AND_RATE_LIMITS.md)
+- [API access control and rate limits](security/API_ACCESS_AND_RATE_LIMITS.md)
 - [Redpanda mTLS and ACL runbook](security/REDPANDA_MTLS_AND_ACLS.md)
-- [SQLite encryption, backup and restore](operations/SQLITE_BACKUP_RESTORE.md)
-- [Hosted demo operations](operations/HOSTED_DEMO_OPERATIONS.md)
-- [Render deployment boundary](deployment/RENDER_RESEARCH_DEMO.md)
+- [SQLite backup and restore](operations/SQLITE_BACKUP_RESTORE.md)
+- [LIVE operations and deployment](live/OPERATIONS.md)
+- [LIVE production readiness](live/PRODUCTION_READINESS.md)
+- [SOAR, artifact inspection and real-data evaluation](live/SOAR_EVALUATION_AND_SANDBOX.md)
