@@ -100,6 +100,8 @@ def _report(raw: bytes) -> dict:
         except (tarfile.TarError, OSError, ValueError):
             finding("malformed_tar_archive", severity="high")
 
+    if archive_type == "opaque":
+        finding("unsupported_non_archive_format", severity="warning")
     if expanded > MAX_EXPANDED_BYTES:
         finding("expanded_size_limit_exceeded", severity="high")
     if entries_seen > MAX_ENTRIES:
