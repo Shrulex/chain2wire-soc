@@ -232,6 +232,14 @@ def test_enforcement_audits_approval_before_side_effect_and_hashes_result():
     assert "sensitive-ref" not in json.dumps(audit[2])
     assert len(audit[2]["adapter_result_sha256"]) == 64
     assert result["mode"] == "ENFORCED"
+    with pytest.raises(SoarPolicyError, match="not issued"):
+        engine.execute(
+            plan,
+            actor_id="security-admin",
+            actor_role="security_admin",
+            approval_ids=["approver-1", "approver-2"],
+            adapter=Adapter(),
+        )
 
 
 def test_enforcement_without_durable_audit_sink_is_blocked():
