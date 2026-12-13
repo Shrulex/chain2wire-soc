@@ -16,7 +16,9 @@ The policy engine is in `services/live/soar.py`, with default rules in `config/l
 - Enforcement also requires a reviewed action adapter. No production adapter or approval authority is registered by this repository. The engine therefore refuses enforcement by default even if someone changes a config flag.
 - When an adapter is eventually introduced, the approved intent is appended to the audit hash chain before invoking the external action. Success or failure is then recorded. Only a result status and digest are stored, not the adapter's raw output.
 
-No HTTP SOAR route or clickable control is provided in the LIVE dashboard. These controls remain a tested backend policy library until a real RBAC identity provider, approval service, per-vendor adapter, rollback plan and operator test harness exist. A future adapter must be idempotent, scoped to one tenant, narrowly targeted and tested against a non-production lab.
+A dry-run-only API is available at POST /v1/soar/plans. It accepts playbook_id, an existing incident_id, and explicit targets. Configure two independent secrets LIVE_SOAR_ANALYST_TOKEN and LIVE_SOAR_COMMANDER_TOKEN; each bearer maps to a fixed role and cannot select a role in the request body. The endpoint verifies the incident exists in the LIVE database, writes the plan to the hash-chained audit ledger, and returns a DRY_RUN plan with execution_performed=false. It has no execution route. Leave these secrets unset to disable SOAR planning at the API boundary.
+
+No clickable SOAR execution control is provided in the LIVE dashboard. The policy engine remains a backend dry-run feature until a real RBAC identity provider, approval service, per-vendor adapter, rollback plan and operator test harness exist. A future adapter must be idempotent, scoped to one tenant, narrowly targeted and tested against a non-production lab.
 
 ## Bounded static artifact inspection
 
