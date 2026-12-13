@@ -76,6 +76,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             "https://api.example.test",
             "https://dashboard.example.test",
             timeout=12,
+            candidate_inventory_disabled=True,
         )
 
     assert report["passed"] is True
@@ -146,8 +147,8 @@ def test_hosted_verifier_accepts_seeded_read_only_demo():
             )
         if url.endswith("/api/code-candidates?limit=3"):
             raise urllib.error.HTTPError(
-                url, 503, "Service Unavailable", {},
-                io.BytesIO(b'{"detail":"Private code-candidate inventory is disabled in this dashboard environment."}'),
+                url, 401, "Unauthorized", {},
+                io.BytesIO(b'{"detail":"Valid local dashboard operator token required."}'),
             )
         for page, heading in (
             ("/", "Chain2Wire"), ("/provenance", "Provenance graph"),
@@ -184,7 +185,7 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
     output = tmp_path / "evidence" / "render-check.json"
     calls = {}
 
-    def fake_verify(api_url, dashboard_url, timeout, candidate_ui_token=None):
+    def fake_verify(api_url, dashboard_url, timeout, candidate_ui_token=None, candidate_inventory_disabled=False):
         calls.update({
             "api_url": api_url,
             "dashboard_url": dashboard_url,
