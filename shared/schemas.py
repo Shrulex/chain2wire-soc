@@ -172,13 +172,22 @@ class CodeStaticCandidate(EventEnvelope):
     candidate_status: Literal["static_candidate_not_a_verdict"] = (
         "static_candidate_not_a_verdict"
     )
-    model_scored: Literal[False] = False
+    # Optional trained GNN output is a secondary probability only. A candidate
+    # remains unverified and is never promoted to a detector alert by its score.
+    model_scored: bool = False
+    gnn_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    model_version: str | None = Field(default=None, min_length=1, max_length=128)
     verified: Literal[False] = False
 
     @model_validator(mode="after")
     def enforce_candidate_only_contract(self) -> "CodeStaticCandidate":
         if self.alert_id is not None:
             raise ValueError("static code candidates must not carry alert_id")
+        if self.model_scored:
+            if self.gnn_score is None or not self.model_version:
+                raise ValueError("a scored candidate requires gnn_score and model_version")
+        elif self.gnn_score is not None or self.model_version is not None:
+            raise ValueError("unscored candidates must not carry model outputs")
         if self.source not in {
             LayerSource.NPM_PKG.value,
             LayerSource.PYPI_PKG.value,
