@@ -11,8 +11,8 @@ This guide separates the existing public Render demonstration from the new local
 | Mode | Purpose | Data allowed | Persistence |
 |---|---|---|---|
 | Public Render demonstration | Examiner/reviewer walkthrough of synthetic incidents and evidence | Synthetic fixtures only; no real uploads | Read-only; SQLite is under ephemeral `/tmp` |
-| Local interactive DEMO | Run inert scenarios, inspect processing stages and reset DEMO-only state | Synthetic test data only | Dedicated local PostgreSQL, MinIO and Redpanda services/volumes |
-| Local LIVE lab | Process authorised telemetry and typed code/flow alerts | Only data you are authorised to process | Separate LIVE PostgreSQL, MinIO and Redpanda services/volumes |
+| Local interactive DEMO | Run inert scenarios, inspect processing stages and reset DEMO-only state | Synthetic test data only | Dedicated local PostgreSQL, SILO (MinIO-compatible S3 fork) and Redpanda services/volumes |
+| Local LIVE lab | Process authorised telemetry and typed code/flow alerts | Only data you are authorised to process | Separate LIVE PostgreSQL, SILO and Redpanda services/volumes |
 | Research evaluation | Reproducible experiments after dataset admission | Only rights-cleared, reviewed datasets | Explicit manifests, hashes and experiment outputs |
 
 **Do not send real, confidential, personal or irreplaceable telemetry to the public Render deployment or to the interactive DEMO profile.** A successful page load or green CI job is not proof of real-world detection effectiveness.
@@ -56,7 +56,7 @@ Replace every `replace_with...` value in `.env.demo` with a different high-entro
 openssl rand -hex 32
 ```
 
-Keep database owner/runtime passwords, MinIO root password, S3 application secret, API credentials, UI token, operator token, reset token and verifier/candidate tokens distinct. The template marks legacy full-lab values that are not mounted into DEMO/LIVE services; do not reuse them as active credentials. Set `KAFKA_CERT_GID` in `.env.demo` to the output of `id -g`.
+Keep database owner/runtime passwords, SILO root password, S3 application secret, API credentials, UI token, operator token, reset token and verifier/candidate tokens distinct. The template marks legacy full-lab values that are not mounted into DEMO/LIVE services; do not reuse them as active credentials. Set `KAFKA_CERT_GID` in `.env.demo` to the output of `id -g`.
 
 The Compose dashboard receives its server-side proxy credentials directly from the root `.env.demo` file; the values `DEMO_UI_ACCESS_TOKEN`, `DEMO_READ_TOKEN`, `DEMO_OPERATOR_TOKEN` and `DEMO_RESET_TOKEN` must match the backend values in that same file. You do **not** need `dashboard/.env.local` when using the Compose profile. The separate `dashboard/.env.demo.example` template is only for a standalone Next.js dashboard process outside Compose. Never place backend credentials in `NEXT_PUBLIC_*` variables or client-side source.
 
@@ -127,7 +127,7 @@ From the repository root:
 cp .env.live.example .env.live
 ```
 
-Replace every active `replace_with...` placeholder with independent random values. Configure the PostgreSQL owner/runtime passwords, MinIO root password, S3 application secret and all storage/broker settings. Keep `SOC_JWT_SIGNING_KEYS`, `SOC_JWT_ISSUER` and `SOC_JWT_AUDIENCE` consistent with the trusted identity provider. `LIVE_INGEST_TOKEN`, `LIVE_ALERT_TOKEN` and `LIVE_READ_TOKEN` may remain blank in this JWT profile; they are only for local static-token compatibility mode and are not the JWT credentials.
+Replace every active `replace_with...` placeholder with independent random values. Configure the PostgreSQL owner/runtime passwords, SILO root password, S3 application secret and all storage/broker settings. Keep `SOC_JWT_SIGNING_KEYS`, `SOC_JWT_ISSUER` and `SOC_JWT_AUDIENCE` consistent with the trusted identity provider. `LIVE_INGEST_TOKEN`, `LIVE_ALERT_TOKEN` and `LIVE_READ_TOKEN` may remain blank in this JWT profile; they are only for local static-token compatibility mode and are not the JWT credentials.
 
 Set `KAFKA_CERT_GID` to `id -g`. Generate the local test certificates if they do not already exist (the generator refuses to overwrite existing keys):
 
@@ -144,7 +144,7 @@ docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml -
 curl --fail http://127.0.0.1:8010/healthz
 ```
 
-The LIVE API is loopback-published on port 8010 and the dashboard on port 3000. PostgreSQL, MinIO and Redpanda are not host-published. The health endpoint reports degraded until the worker heartbeat is fresh. Open **http://127.0.0.1:3000/live** and paste a short-lived LIVE operator JWT; the dashboard holds it in page memory and forwards it server-side.
+The LIVE API is loopback-published on port 8010 and the dashboard on port 3000. PostgreSQL, SILO and Redpanda are not host-published. The health endpoint reports degraded until the worker heartbeat is fresh. Open **http://127.0.0.1:3000/live** and paste a short-lived LIVE operator JWT; the dashboard holds it in page memory and forwards it server-side.
 
 ### Submit telemetry and inspect results
 

@@ -196,3 +196,33 @@ def test_dashboard_container_build_excludes_env_files_and_prunes_dev_dependencie
     assert "node_modules" in ignore
     assert "COPY package.json ./" in dockerfile
     assert "npm prune --omit=dev" in dockerfile
+
+
+def test_demo_and_live_object_store_use_pinned_silo_with_shell_capable_mc_init():
+    expected_silo = (
+        "docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z"
+        "@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293"
+    )
+    helper_image = "chain2wire-object-store-init:2026.12.07"
+    dockerfile = (ROOT / "docker" / "object-store-init.Dockerfile").read_text(encoding="utf-8")
+
+    for mode in ("demo", "live"):
+        overlay = yaml.safe_load(
+            (ROOT / f"compose.{mode}.yaml").read_text(encoding="utf-8")
+        )
+        services = overlay["services"]
+        assert services[f"{mode}-minio"]["image"] == expected_silo
+        init = services[f"{mode}-storage-init"]
+        assert init["image"] == helper_image
+        assert init["build"] == {
+            "context": ".",
+            "dockerfile": "docker/object-store-init.Dockerfile",
+        }
+        assert init["entrypoint"][0:2] == ["/bin/sh", f"/scripts/bootstrap_{mode}_storage.sh"]
+        assert "minio/minio:" not in (ROOT / f"compose.{mode}.yaml").read_text(encoding="utf-8")
+        assert "minio/mc:" not in (ROOT / f"compose.{mode}.yaml").read_text(encoding="utf-8")
+
+    assert "FROM docker.io/pgsty/mc:RELEASE.2026-12-07T07-00-00Z@" in dockerfile
+    assert "FROM docker.io/library/alpine:3.25.0" in dockerfile
+    assert "COPY --from=mcli /usr/bin/mc /usr/local/bin/mc" in dockerfile
+    assert 'ENTRYPOINT ["/bin/sh"]' in dockerfile
