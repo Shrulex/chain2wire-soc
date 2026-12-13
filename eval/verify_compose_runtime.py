@@ -228,7 +228,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     }
     raw = (json.dumps(record, separators=(",", ":")) + "\n").encode("utf-8")
     ingest_headers = {
-        "X-Source-Format": "jsonl",
+        "X-Source-Format": "auto",
         "X-Source-Name": "chain2wire-compose-ci-suricata.jsonl",
         "Content-Type": "application/x-ndjson",
     }
