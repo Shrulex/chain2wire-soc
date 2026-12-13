@@ -1,14 +1,14 @@
 # LIVE production readiness and acceptance gates
 
-**Current status:** LIVE and interactive DEMO source/configuration are merged into `main` by PR #146 (squash commit `0c9409bf3dcfe273fbf49011e593b3a506f90705`). All eight configured GitHub Actions workflows passed on exact PR head `788a24dd3ddf51cb0131a98bf85db877ec972b4d`; the CPU/contract suite reported **652 passed, 11 skipped, 1 warning**. Post-merge [Dual-runtime Compose integration run #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) started both full profiles on ephemeral GitHub-hosted Linux runners and passed the synthetic DEMO scenario and LIVE ingest→object-store→broker→worker→PostgreSQL→dashboard smoke paths. This raises the status from source-only validation to basic end-to-end lab acceptance, but it does not establish recovery, adversarial isolation or production readiness. LIVE is not deployed to a cloud environment and remains **NO-GO for production**.
+**Current status:** LIVE and interactive DEMO source/configuration are merged into `main` (PR #146); PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155) merged fixed-tenant RLS and database/restart acceptance as `1aed46f8045548c8f220298e4ae8ba7b93dedc7a`. PR #155 passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385209), [Dependency Security Audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385076) and [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150). The full Compose jobs passed; LIVE also verified 75 actual PostgreSQL table privileges, six explicit denials, spoofed-tenant RLS read/write denial, a scratch PostgreSQL restore with matching table-count/audit-chain snapshots, and event/object integrity across orderly dependency restarts. This is basic security and recovery acceptance for the synthetic lab, not production readiness. LIVE is not hosted and remains **NO-GO for production**.
 
 | Gate | Current evidence | Acceptance still required |
 |---|---|---|
-| DEMO/LIVE isolation | Shared engine; mode-scoped credentials; separate schemas/roles, buckets/prefixes, Kafka topics/ACLs/mTLS identities and DEMO epoch fencing. The post-merge Compose workflow started each profile separately and verified loopback-only API/dashboard ports and its intended tenant/mode. | Cross-mode penetration/fault injection against running services; verify denial of cross-tenant DB, object, topic, API and reset access; inspect ACL/RLS effects. |
-| Durable ingestion | Compose smoke submitted synthetic LIVE telemetry through the JWT-protected API, verified raw-object SHA-256 metadata, observed the matching event persisted by the LIVE worker in PostgreSQL and confirmed the LIVE dashboard route. | Verify event/object persistence across worker, API, broker, database and object-store restart; test duplicate/replay and ambiguous delivery after outages. |
-| Continuous processing | The post-merge LIVE Compose smoke observed a worker-persisted event and a healthy worker heartbeat after a real in-stack synthetic ingest. The separate relay runtime smoke also passed. | Inject broker/database/object-store outages and worker restarts; prove offset ordering, no acknowledged-event loss, idempotent replay and metadata-only quarantine. |
+| DEMO/LIVE isolation | Shared engine; mode-scoped credentials; separate schemas/roles, buckets/prefixes, Kafka topics/ACLs/mTLS identities and DEMO epoch fencing. PR #155 added schema-bound fixed-tenant RLS, removed legacy permissive policies, and proved with the actual LIVE runtime role that session-tenant spoofing cannot read a DEMO row or insert a DEMO row into LIVE. | Cross-mode penetration/fault injection across object-store, broker/ACL, API/dashboard, simulator/reset and network paths; independent review of ACL/RLS/IAM configuration. |
+| Durable ingestion | PR #155 restarted PostgreSQL, MinIO, Redpanda, worker and API after synthetic ingest; the persisted LIVE event remained readable, the raw object SHA-256 re-verified, the worker heartbeat recovered and `/live` returned HTTP 200. | Test abrupt process/container kill, power-loss equivalents, broker/database/object-store unavailability, uncertain acknowledgements, duplicate/replay and backpressure. |
+| Continuous processing | The LIVE worker persisted the accepted event before the restart sequence; after Redpanda and worker restart the service recovered and the event remained visible. The separate relay runtime smoke also passed. | Abrupt outage/backpressure and duplicate delivery tests; prove offset ordering and idempotent replay across failures; inspect quarantine under malformed and poison-message loads. |
 | Evidence integrity | Separate versioned buckets, content addressing, byte re-download verification and metadata-only quarantine are implemented. | Validate real provider checksums, access policies, retention approval, object version recovery and restore from an independent backup destination. |
-| Database security | PostgreSQL migrations and runtime-role initialization were exercised during both Compose stack starts; application/worker connections completed the synthetic happy paths. Static least-privilege regression tests passed. Remote PostgreSQL requires `sslmode=verify-full` plus a CA certificate. | Assert explicit denied operations and tenant RLS boundaries using the actual restricted runtime identities; verify remote certificate/hostname validation and backup/PITR restore. |
+| Database security | PR #155 tested the actual restricted LIVE role: 75 table privileges matched the expected matrix; six explicit forbidden operations were denied; fixed-tenant RLS denied spoofed read and insert attempts. A custom-format `pg_dump` restored to an ephemeral scratch database with matching table-count and audit-chain-continuity snapshots. Remote PostgreSQL requires `sslmode=verify-full` plus a CA certificate. | Validate CA/hostname enforcement against an external PostgreSQL endpoint; test independent off-host backups, PITR, encrypted key custody and disaster restoration. Repeat the privilege/RLS tests for DEMO and in deployment-specific production IAM. |
 | Sandbox isolation | Bounded static ZIP/TAR inspection does not extract or execute package contents. | This is not arbitrary hostile-code execution, a malware verdict or an escape-proof sandbox. A production code-execution boundary needs an independently reviewed microVM/gVisor-class design and adversarial escape testing. |
 | Case management | LIVE case fields are separate from the immutable machine I-C-J verdict; role-gated case updates are audited. | Validate full case lifecycle, concurrent updates, audit behaviour and the UI against a running LIVE database. |
 | SOAR | JWT-gated plan generation, per-playbook controls, rate limits and audit hooks are implemented; plans are DRY_RUN and no execution adapter is enabled. | External approval authority, vendor adapters, rollback/kill-switch tests and operator approval are missing. No response action is executed. |
@@ -40,6 +40,21 @@ Run [#49124257318](https://github.com/Shrulex/chain2wire-soc/actions/runs/491242
 
 **What this proves:** the declared local deployment profiles can build, start and complete these bounded synthetic happy paths on the recorded runner. It does not prove cross-tenant attack resistance, outage recovery, backup restore, long-duration reliability, browser interaction, external identity integration or real-data detection performance.
 
+## PR #155 security and recovery acceptance
+
+The following results passed on exact PR #155 head `f85d89aff3325675b0636488e5ab82b63c5f566d`:
+
+- [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385209) — success.
+- [Dependency Security Audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385076) — success.
+- [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150) — DEMO and LIVE jobs both successful.
+- The new checksum-pinned migration drops legacy policies and hard-binds each SOC schema's RLS policy to its selected tenant; RLS is enabled and forced on seven SOC tables.
+- The LIVE verifier confirmed the runtime role is not superuser, cannot create databases or roles, does not inherit another role and cannot bypass RLS. It checked 75 table privilege combinations and confirmed six forbidden operations fail.
+- With the actual LIVE runtime role, a transaction that changed `app.soc_tenant` to DEMO still could not read the DEMO sentinel or insert a DEMO-tagged row into LIVE.
+- A PostgreSQL custom-format dump was restored into a temporary scratch database. The source/restore table-count snapshot and audit-chain continuity snapshot matched; the dump was SHA-256 recorded. This is not an off-host backup, independent storage restore, PITR or disaster-recovery proof.
+- After LIVE ingestion, PostgreSQL, MinIO, Redpanda, worker and API were restarted. The event survived, the content-addressed raw object's SHA-256 re-verified, the worker heartbeat recovered and `/live` returned HTTP 200. DEMO's complete integration job passed in the same run.
+
+The evidence is recorded by [workflow run #49147385150](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150). All CI databases, credentials, test PKI and Compose volumes were ephemeral and destroyed after each job.
+
 ## Important claims boundary
 
 Do not report production telemetry coverage, real-world detection precision/recall/FPR, malicious-code isolation, autonomous remediation, enterprise availability, HA or compliance certification. The system has no customer telemetry, no hosted durable database/object store/worker, no production identity provider configured, no independently audited LIVE benchmark corpus, no VM-grade hostile-code sandbox and no executing response adapters.
@@ -48,13 +63,12 @@ The zero-purchase constraint is preserved. No paid Render resources, managed dat
 
 ## Remaining acceptance work
 
-1. On a Docker-capable Linux/WSL host with adequate disk and RAM, start the interactive DEMO and LIVE profiles separately using `docs/live/OPERATIONS.md`.
-2. Execute cross-mode access-denial tests against running databases, buckets, topics, dashboard routes and reset operations.
-3. Run the LIVE API/worker against real local PostgreSQL, MinIO and Redpanda containers; inject DB, object-store and broker outages, then restart services and inspect offsets/replay.
-4. Execute `scripts/create_soc_runtime_role.sh` against PostgreSQL and test the grants with actual runtime credentials; verify external PostgreSQL CA/hostname enforcement.
-5. Perform backup and restore to a separate destination and compare database/object integrity and audit-chain verification.
-6. Validate a real trusted identity-provider JWT flow; verify issuer, audience, tenant, role, expiry, not-before, key rotation and revocation handling.
-7. Run browser-level DEMO/LIVE acceptance tests and independent security review.
-8. Admit a licensed, authorised and independently labelled dataset before training or reporting detection metrics; preserve negative results and limitations.
+1. Perform cross-mode denial testing across the full broker/ACL, object-store, API/dashboard, simulator/reset and network boundaries, extending beyond the already verified PostgreSQL RLS controls.
+2. Inject abrupt DB, object-store and broker outages, duplicate delivery, worker termination and backpressure; verify replay/idempotency and offset ordering.
+3. Validate remote PostgreSQL CA/hostname enforcement and production-specific grants/RLS using deployment identities.
+4. Test off-host encrypted backups, object-store backup/restore, PITR and complete disaster recovery into an independent environment; preserve key custody and recovery-point evidence.
+5. Validate a trusted external identity-provider JWT flow, including issuer, audience, tenant, role, expiry, not-before, JWKS/key rotation and revocation.
+6. Run browser-level DEMO/LIVE acceptance and independent security review.
+7. Admit a licensed, authorised and independently labelled dataset before training or reporting detection metrics; preserve negative results and limitations.
 
 **Go/no-go:** the merged codebase is suitable for continued research development and controlled lab validation. It is not approved for production use until the applicable gates above are demonstrated with reproducible evidence.

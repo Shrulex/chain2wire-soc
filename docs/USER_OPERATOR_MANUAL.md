@@ -2,7 +2,7 @@
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
 **Last checked:** 13 December 2026.  
-**Release commit:** `0c9409bf3dcfe273fbf49011e593b3a506f90705` (squash merge of PR #146).
+**Runtime release:** `0c9409bf3dcfe273fbf49011e593b3a506f90705` (PR #146). **Latest security/recovery hardening:** `1aed46f8045548c8f220298e4ae8ba7b93dedc7a` (PR #155).
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
@@ -203,7 +203,11 @@ Use [LIVE operations](live/OPERATIONS.md#retention-backups-and-shutdown) and [SQ
 
 ## 8. Production-readiness boundary
 
-The implementation is merged and the exact PR head passed the configured GitHub Actions suite. In addition, the post-merge [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) successfully started both complete profiles on ephemeral GitHub-hosted Linux runners. The DEMO smoke completed an inert scenario through its simulator/broker/worker path; the LIVE smoke submitted a synthetic telemetry event with a CI-generated JWT, verified its raw-object SHA-256 and observed the event persisted by the LIVE worker in PostgreSQL, with the LIVE dashboard route returning HTTP 200. These are repeatable happy-path integration checks, not a production deployment. Cross-mode adversarial tests, outage/restart fault injection, explicit PostgreSQL privilege/RLS denial tests, verified independent backup restoration, a trusted production identity provider, off-host recovery, independent security review, adversarial sandbox escape testing and an authorised labelled real-telemetry evaluation remain outstanding.
+The implementation is merged and the exact PR #146 head passed all eight configured GitHub Actions workflows. The post-merge [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) started both complete profiles and passed their synthetic scenario/telemetry paths. PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155) then passed its [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385209), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385076) and [dual-runtime Compose acceptance](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150).
+
+The PR #155 LIVE verifier exercised the actual restricted PostgreSQL runtime role: 75 table privileges were checked; six forbidden operations were denied; spoofing the session tenant did not reveal or permit inserting a cross-tenant row; and a PostgreSQL dump was restored into a scratch database with matching table counts and audit-chain continuity. The LIVE event and content-addressed raw object also survived restarts of PostgreSQL, MinIO, Redpanda, the worker and API. DEMO and LIVE jobs both passed on ephemeral GitHub-hosted runners. These are controlled synthetic integration/security checks, not production operation.
+
+Still outstanding are cross-mode adversarial testing across the broker/object/API/dashboard/reset boundaries, abrupt outage/replay/backpressure tests, off-host and object-store disaster recovery, a trusted external identity provider and key lifecycle, independent security review, adversarial sandbox escape testing, browser-level examiner acceptance and an authorised independently labelled real-telemetry evaluation.
 
 See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [SOAR/evaluation/sandbox boundaries](live/SOAR_EVALUATION_AND_SANDBOX.md), [project charter](PROJECT_CHARTER.md) and [execution/audit plan](EXECUTION_VALIDATION_AUDIT_PLAN.md).
 
