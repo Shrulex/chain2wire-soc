@@ -121,7 +121,7 @@ def test_live_write_tokens_are_scoped_and_rate_limiter_is_database_backed():
     with TestClient(app) as client:
         denied = client.post(
             "/v1/alerts",
-            json={"record_type": "unknown", "payload": {}},
+            json={"record_type": "code_alert", "payload": {}},
             headers={"Authorization": "Bearer " + api_settings().read_token},
         )
         assert denied.status_code == 401
