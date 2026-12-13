@@ -240,9 +240,12 @@ Open http://127.0.0.1:3000. Do not bind the local dashboard or APIs to 0.0.0.0 o
 
 The relay stores validated source records. It does not run a code detector, train or score a flow model, execute a package/contract verifier, infer an incident from an IP coincidence, or create a triage verdict from telemetry alone. A SOC incident requires separate code/flow alert records and explicit evidence relationships.
 
-For the controlled broker-to-relay regression check, run:
+For the controlled broker-to-relay regression check, export the local secrets first so the verifier uses the distinct ingestion and SOC read/write credentials, then run:
 
 ~~~bash
+set -a
+source .env
+set +a
 KAFKA_SECURITY_PROTOCOL=SSL \
 KAFKA_SSL_CAFILE=.local-secrets/kafka/ca.crt \
 KAFKA_SSL_CERTFILE=.local-secrets/kafka/chain2wire-runtime-test.crt \
