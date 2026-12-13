@@ -151,15 +151,17 @@ services:
     profiles: ["full-lab"]
     command: ["uvicorn", "services.soc.main:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
     environment:
+      SOC_MODE: demo
       SOC_DATABASE_PATH: /app/data/soc.sqlite3
       SOC_DATABASE_ENCRYPTION_KEY: "${SOC_DATABASE_ENCRYPTION_KEY:?Set SOC_DATABASE_ENCRYPTION_KEY in .env}"
       SOC_DATABASE_ENCRYPTION_REQUIRED: "true"
-      SOC_API_TOKEN: "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
-      SOC_API_READ_TOKEN: "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
-      # Separate verifier identity; blank means loopback-only verifier writes.
-      SOC_VERIFIER_TOKEN: "${SOC_VERIFIER_TOKEN:-}"
-      # Dedicated, least-privilege static-candidate ingestion identity.
-      SOC_CANDIDATE_WRITE_TOKEN: "${SOC_CANDIDATE_WRITE_TOKEN:-}"
+      # The legacy full-lab profile runs a local DEMO tenant. Map its existing
+      # local credentials explicitly into DEMO-scoped names; application code
+      # does not fall back to shared SOC_* credentials across runtime modes.
+      DEMO_INGEST_TOKEN: "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
+      DEMO_READ_TOKEN: "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
+      DEMO_VERIFIER_TOKEN: "${SOC_VERIFIER_TOKEN:-}"
+      DEMO_CANDIDATE_WRITE_TOKEN: "${SOC_CANDIDATE_WRITE_TOKEN:-}"
     ports:
       - "127.0.0.1:8002:8002"
     volumes:

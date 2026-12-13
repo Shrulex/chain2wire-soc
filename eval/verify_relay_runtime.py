@@ -377,10 +377,19 @@ def _events() -> list[tuple[str, Any, str]]:
 def _verify_soc_api_outage_recovery() -> dict[str, Any]:
     """Stop the SOC API and prove a failed relay delivery is retried after recovery."""
     outage_id = "relay-runtime-soc-outage-recovery-001"
-    source_partition = 0
-    committed_before = _group_committed_offset("pr.events", source_partition)
-    if committed_before is None:
-        raise AssertionError("relay consumer group has no committed pr.events offset before outage")
+    # The full-lab topics use three partitions and source keys are hashed. Do
+    # not assume partition 0 contains a committed PR event: select a partition
+    # that the relay has actually advanced, then pin the outage record to it.
+    source_partition: int | None = None
+    committed_before: int | None = None
+    for candidate_partition in range(3):
+        candidate_offset = _group_committed_offset("pr.events", candidate_partition)
+        if candidate_offset is not None:
+            source_partition = candidate_partition
+            committed_before = candidate_offset
+            break
+    if source_partition is None or committed_before is None:
+        raise AssertionError("relay consumer group has no committed pr.events offset on any partition")
 
     outage_event = PullRequestEvent(
         event_id=outage_id,
@@ -409,6 +418,7 @@ def _verify_soc_api_outage_recovery() -> dict[str, Any]:
         try:
             outage_meta = outage_producer.send(
                 "pr.events",
+                partition=source_partition,
                 key=outage_id.encode("utf-8"),
                 value=json.dumps(
                     outage_event.model_dump(mode="json"),

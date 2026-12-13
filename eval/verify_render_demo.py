@@ -112,15 +112,20 @@ def verify(
     demo_mode = health.get("demo_mode")
     seed_summary = health.get("seed_summary")
     if demo_mode is True:
-        if (
-            not isinstance(seed_summary, dict)
-            or seed_summary.get("scenario_count") != 8
-            or seed_summary.get("incident_count") != 7
+        if seed_summary is None:
+            # SOC_MODE=demo selects the isolated runtime; the legacy
+            # SOC_DEMO_MODE flag independently controls synthetic fixture seeding.
+            report["data_mode"] = "empty_no_synthetic_seed"
+        elif (
+            isinstance(seed_summary, dict)
+            and seed_summary.get("scenario_count") == 8
+            and seed_summary.get("incident_count") == 7
         ):
+            report["data_mode"] = "synthetic_read_only_demo"
+        else:
             raise RuntimeError(
                 "api_health: seeded demo must report 8 scenarios and 7 incidents"
             )
-        report["data_mode"] = "synthetic_read_only_demo"
     elif demo_mode is False:
         if seed_summary is not None:
             raise RuntimeError(
@@ -133,7 +138,7 @@ def verify(
     incidents = check("api_incidents", f"{api}/api/v1/incidents?limit=50", require_request_id=True)
     telemetry = check("api_security_telemetry", f"{api}/api/v1/telemetry/events?limit=50", require_request_id=True)
     drift = check("api_flow_drift", f"{api}/api/v1/telemetry/flow-drift?limit=50", require_request_id=True)
-    if demo_mode is True:
+    if report["data_mode"] == "synthetic_read_only_demo":
         if not isinstance(incidents, list) or len(incidents) != 7:
             raise RuntimeError("api_incidents: expected the 7 seeded synthetic incidents")
         verdicts = {

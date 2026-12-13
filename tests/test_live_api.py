@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
 
 from fastapi.testclient import TestClient
@@ -12,6 +13,9 @@ class ApiRepository:
     def __init__(self):
         self.requests = []
         self.overview_calls = 0
+        self.soar_audit = []
+        self.soar_limits = []
+        self.case_updates = []
 
     def check(self):
         return True
@@ -43,7 +47,31 @@ class ApiRepository:
         return []
 
     def get_incident(self, incident_id):
+        if incident_id == "live-inc-1":
+            return {"incident_id": incident_id, "tenant_id": "LIVE", "status": "NEEDS_HUMAN"}
         return None
+
+    def record_soar_audit(self, plan):
+        self.soar_audit.append(plan)
+
+    def update_case(self, incident_id, *, actor_id, actor_role, case_status=None, assigned_to=None):
+        if incident_id != "live-inc-1":
+            return None
+        self.case_updates.append({
+            "incident_id": incident_id,
+            "actor_id": actor_id,
+            "actor_role": actor_role,
+            "case_status": case_status or "NEW",
+            "assigned_to": assigned_to,
+            "status": "NEEDS_HUMAN",
+            "severity": "high",
+            "sla_due_at": "2026-12-13T12:00:00+00:00",
+        })
+        return self.case_updates[-1]
+
+    def consume_soar_rate_limit(self, playbook_id, operation, now_epoch, limit):
+        self.soar_limits.append((playbook_id, operation, now_epoch, limit))
+        return True
 
     def list_events(self, limit):
         return []
@@ -87,6 +115,50 @@ def api_settings() -> LiveSettings:
         worker_stale_seconds=90,
         max_event_bytes=1024 * 1024,
     )
+
+
+def test_live_settings_require_verified_tls_for_remote_postgres(monkeypatch):
+    import pytest
+    monkeypatch.setenv("SOC_AUTH_MODE", "static")
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    insecure = replace(
+        api_settings(),
+        database_url="postgresql://live:secret@db.example.test:5432/chain2wire",
+    )
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        insecure.validate()
+    encrypted_without_identity = replace(
+        api_settings(),
+        database_url=(
+            "postgresql://live:secret@db.example.test:5432/chain2wire"
+            "?sslmode=require"
+        ),
+    )
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        encrypted_without_identity.validate()
+    verified = replace(
+        api_settings(),
+        database_url=(
+            "postgresql://live:secret@db.example.test:5432/chain2wire"
+            "?sslmode=verify-full&sslrootcert=%2Fetc%2Fssl%2Fca.pem"
+        ),
+    )
+    verified.validate()
+
+
+def test_live_migration_settings_require_verified_tls_for_remote_postgres():
+    import pytest
+    insecure = replace(
+        api_settings(),
+        migration_database_url="postgresql://owner:secret@db.example.test:5432/chain2wire",
+    )
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        insecure.validate(role="migrate")
+    local_compose = replace(
+        api_settings(),
+        migration_database_url="postgresql://owner:secret@live-postgres:5432/chain2wire",
+    )
+    local_compose.validate(role="migrate")
 
 
 def test_live_read_api_requires_separate_read_token_and_never_calls_demo():
@@ -149,3 +221,243 @@ def test_live_incident_read_is_scoped_to_live_tenant():
             headers={"Authorization": "Bearer " + api_settings().read_token},
         )
         assert missing.status_code == 404
+
+
+
+def _jwt_for_test(*, tenant="LIVE", role="Read-Only"):
+    import base64
+    import hashlib
+    import hmac
+    import json
+    import time
+
+    secret = "ci-live-test-jwt-secret-0123456789abcdef"
+    header = {"alg": "HS256", "typ": "JWT", "kid": "test-live"}
+    now = int(time.time())
+    claims = {
+        "iss": "https://identity.example.test/",
+        "aud": "chain2wire-live",
+        "sub": "test-operator",
+        "tenant_id": tenant,
+        "role": role,
+        "jti": "test-jti-" + tenant.lower() + "-" + role.lower(),
+        "iat": now,
+        "nbf": now - 1,
+        "exp": now + 300,
+    }
+    encode = lambda value: base64.urlsafe_b64encode(
+        json.dumps(value, separators=(",", ":")).encode()
+    ).rstrip(b"=").decode()
+    signing_input = encode(header) + "." + encode(claims)
+    signature = hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest()
+    return signing_input + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode()
+
+
+def test_live_jwt_rbac_enforces_role_and_tenant(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        readonly = _jwt_for_test(role="Read-Only")
+        allowed = client.get(
+            "/v1/overview",
+            headers={"Authorization": "Bearer " + readonly},
+        )
+        assert allowed.status_code == 200
+        assert allowed.json()["tenant_id"] == "LIVE"
+
+        denied_write = client.post(
+            "/v1/alerts",
+            json={"record_type": "code_alert", "payload": {}},
+            headers={"Authorization": "Bearer " + readonly},
+        )
+        assert denied_write.status_code == 401
+
+        demo_token = _jwt_for_test(tenant="DEMO", role="Read-Only")
+        denied_cross_tenant = client.get(
+            "/v1/overview",
+            headers={"Authorization": "Bearer " + demo_token},
+        )
+        assert denied_cross_tenant.status_code == 401
+        assert "tenant mismatch" in denied_cross_tenant.json()["detail"]
+
+
+
+def test_live_soar_endpoint_returns_only_audited_dry_run_plan(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "live-inc-1",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        assert response.status_code == 201
+        body = response.json()
+        assert body["mode"] == "LIVE"
+        assert body["tenant_id"] == "LIVE"
+        assert body["execution_performed"] is False
+        assert body["plan"]["mode"] == "DRY_RUN"
+        assert body["plan"]["execution_occurred"] is False
+        assert all(item["execution"] == "NOT_EXECUTED" for item in body["plan"]["actions"])
+        assert repo.soar_audit == [body["plan"]]
+        assert repo.soar_limits[0][0:2] == ("evidence-enrichment", "plan")
+        assert client.post(
+            "/v1/soar/execute",
+            json={"plan_id": body["plan"]["plan_id"]},
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Admin")},
+        ).status_code == 404
+
+
+def test_live_soar_endpoint_rejects_read_only_and_missing_incident(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        denied = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "live-inc-1",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Read-Only")},
+        )
+        assert denied.status_code == 401
+
+        missing = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "missing",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        assert missing.status_code == 404
+
+
+
+def test_live_case_update_preserves_machine_verdict_and_audits_analyst_action(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        response = client.patch(
+            "/v1/incidents/live-inc-1/case",
+            json={"case_status": "ACKNOWLEDGED", "assigned_to": "analyst@example.test"},
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["mode"] == "LIVE"
+        assert body["tenant_id"] == "LIVE"
+        assert body["machine_verdict"] == "NEEDS_HUMAN"
+        assert body["case"]["status"] == "NEEDS_HUMAN"
+        assert body["case"]["case_status"] == "ACKNOWLEDGED"
+        assert body["case"]["assigned_to"] == "analyst@example.test"
+        assert repo.case_updates[0]["actor_role"] == "Analyst"
+
+
+def test_live_case_update_denies_read_only_and_invalid_empty_changes(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        denied = client.patch(
+            "/v1/incidents/live-inc-1/case",
+            json={"case_status": "RESOLVED"},
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Read-Only")},
+        )
+        assert denied.status_code == 401
+        invalid = client.patch(
+            "/v1/incidents/live-inc-1/case",
+            json={},
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        assert invalid.status_code == 422
+
+def test_live_admin_has_documented_read_and_case_management_permissions(monkeypatch):
+    import json
+
+    secret = "ci-live-test-jwt-secret-0123456789abcdef"
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", json.dumps({"test-live": secret}))
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(
+        api_settings(),
+        repository=repo,
+        object_store=objects,
+        publisher=publisher,
+    )
+    admin = _jwt_for_test(role="Admin")
+    with TestClient(app) as client:
+        overview = client.get(
+            "/v1/overview",
+            headers={"Authorization": "Bearer " + admin},
+        )
+        assert overview.status_code == 200
+        assert overview.json()["tenant_id"] == "LIVE"
+
+        case = client.patch(
+            "/v1/incidents/live-inc-1/case",
+            json={"case_status": "ACKNOWLEDGED"},
+            headers={"Authorization": "Bearer " + admin},
+        )
+        assert case.status_code == 200
+        assert case.json()["mode"] == "LIVE"
+        assert case.json()["case"]["actor_role"] == "Admin"
+        assert repo.case_updates[0]["actor_id"] == "test-operator"

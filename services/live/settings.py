@@ -5,7 +5,7 @@ import os
 import re
 from dataclasses import dataclass
 from typing import Mapping
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +29,8 @@ class LiveSettings:
     alert_rpm: int
     worker_stale_seconds: int
     max_event_bytes: int
+    s3_server_side_encryption: str = "none"
+    s3_kms_key_id: str = ""
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "LiveSettings":
@@ -45,7 +47,7 @@ class LiveSettings:
             return value
 
         return cls(
-            mode=env.get("CHAIN2WIRE_MODE", "").strip().upper(),
+            mode=env.get("SOC_MODE", env.get("CHAIN2WIRE_MODE", "")).strip().upper(),
             database_url=env.get("LIVE_DATABASE_URL", "").strip(),
             migration_database_url=env.get("LIVE_MIGRATION_DATABASE_URL", "").strip(),
             kafka_bootstrap_servers=env.get("LIVE_KAFKA_BOOTSTRAP_SERVERS", "").strip(),
@@ -64,11 +66,36 @@ class LiveSettings:
             alert_rpm=integer("LIVE_ALERT_WRITE_RPM", 60, 1, 100_000),
             worker_stale_seconds=integer("LIVE_WORKER_STALE_SECONDS", 90, 10, 3600),
             max_event_bytes=integer("LIVE_MAX_UPLOAD_BYTES", 10 * 1024 * 1024, 1024, 100 * 1024 * 1024),
+            s3_server_side_encryption=env.get("LIVE_S3_SERVER_SIDE_ENCRYPTION", "none").strip(),
+            s3_kms_key_id=env.get("LIVE_S3_KMS_KEY_ID", "").strip(),
         )
 
     @staticmethod
-    def _is_postgres_url(value: str) -> bool:
-        return urlsplit(value).scheme in {"postgres", "postgresql"} and bool(urlsplit(value).hostname)
+    def _validate_postgres_url(value: str, *, setting: str) -> None:
+        """Require authenticated TLS for remote PostgreSQL, while permitting the
+        private, single-host Compose database to use its isolated local network.
+        External URLs must verify the server certificate and hostname; encrypted
+        transport without peer verification is not sufficient for LIVE evidence.
+        """
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
+            raise RuntimeError(f"{setting} must be a PostgreSQL connection URL with a host")
+
+        local_hosts = {"localhost", "127.0.0.1", "::1", "live-postgres"}
+        if parsed.hostname.lower() in local_hosts:
+            return
+
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        sslmode = (query.get("sslmode") or [""])[-1].strip().lower()
+        sslrootcert = (query.get("sslrootcert") or [""])[-1].strip()
+        if sslmode != "verify-full":
+            raise RuntimeError(
+                f"{setting} must set sslmode=verify-full for non-local PostgreSQL"
+            )
+        if not sslrootcert:
+            raise RuntimeError(
+                f"{setting} must set sslrootcert for verified PostgreSQL TLS"
+            )
 
     def validate(self, role: str = "api") -> None:
         if role not in {"api", "worker", "migrate"}:
@@ -77,12 +104,16 @@ class LiveSettings:
             raise RuntimeError("LIVE service refuses to start unless CHAIN2WIRE_MODE=LIVE")
 
         if role == "migrate":
-            if not self._is_postgres_url(self.migration_database_url):
-                raise RuntimeError("LIVE_MIGRATION_DATABASE_URL must be a PostgreSQL connection URL")
+            self._validate_postgres_url(
+                self.migration_database_url,
+                setting="LIVE_MIGRATION_DATABASE_URL",
+            )
             return
 
-        if not self._is_postgres_url(self.database_url):
-            raise RuntimeError("LIVE_DATABASE_URL must be a PostgreSQL connection URL")
+        self._validate_postgres_url(
+            self.database_url,
+            setting="LIVE_DATABASE_URL",
+        )
         if not self.kafka_bootstrap_servers:
             raise RuntimeError("LIVE_KAFKA_BOOTSTRAP_SERVERS is required")
         brokers = [part.strip() for part in self.kafka_bootstrap_servers.split(",")]
@@ -96,6 +127,11 @@ class LiveSettings:
         if endpoint.scheme != "https" and endpoint.hostname not in local_s3_hosts:
             raise RuntimeError("LIVE_S3_ENDPOINT_URL must use HTTPS outside the local Compose lab")
 
+        if endpoint.hostname not in local_s3_hosts:
+            if self.s3_server_side_encryption not in {"AES256", "aws:kms"}:
+                raise RuntimeError("external LIVE S3 requires LIVE_S3_SERVER_SIDE_ENCRYPTION=AES256 or aws:kms")
+            if self.s3_server_side_encryption == "aws:kms" and not self.s3_kms_key_id:
+                raise RuntimeError("LIVE_S3_KMS_KEY_ID is required when SSE mode is aws:kms")
         bucket_pattern = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
         if not bucket_pattern.fullmatch(self.raw_bucket) or not bucket_pattern.fullmatch(self.evidence_bucket):
             raise RuntimeError("LIVE S3 bucket names must be valid 3-63 character lowercase names")
@@ -113,8 +149,21 @@ class LiveSettings:
             raise RuntimeError("LIVE Kafka must use SSL/mTLS; plaintext is development-only")
 
         if role == "api":
-            tokens = (self.ingest_token, self.alert_token, self.read_token)
-            if any(len(token) < 32 for token in tokens):
-                raise RuntimeError("LIVE API credentials must each contain at least 32 characters")
-            if len(set(tokens)) != 3:
-                raise RuntimeError("LIVE ingestion, alert, and read credentials must be distinct")
+            auth_mode = os.getenv("SOC_AUTH_MODE", "static").strip().lower()
+            if auth_mode == "jwt":
+                from shared.jwt_rbac import JwtAuthError, load_jwt_keys
+                try:
+                    if not os.getenv("SOC_JWT_ISSUER", "").strip() or not os.getenv("SOC_JWT_AUDIENCE", "").strip():
+                        raise RuntimeError("SOC_JWT_ISSUER and SOC_JWT_AUDIENCE are required for JWT auth")
+                    if not load_jwt_keys():
+                        raise RuntimeError("SOC_JWT_SIGNING_KEYS must contain at least one active key")
+                except JwtAuthError as exc:
+                    raise RuntimeError(str(exc)) from exc
+            elif auth_mode == "static":
+                tokens = (self.ingest_token, self.alert_token, self.read_token)
+                if any(len(token) < 32 for token in tokens):
+                    raise RuntimeError("LIVE static API credentials must each contain at least 32 characters")
+                if len(set(tokens)) != 3:
+                    raise RuntimeError("LIVE static ingestion, alert, and read credentials must be distinct")
+            else:
+                raise RuntimeError("SOC_AUTH_MODE must be static or jwt")

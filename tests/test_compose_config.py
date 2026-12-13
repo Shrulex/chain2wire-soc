@@ -121,9 +121,14 @@ def test_full_lab_refuses_known_fallback_credentials_and_requires_separate_secre
     neo4j_env = services["neo4j"]["environment"]
 
     assert ingestion_env["INGEST_API_TOKEN"] == "${INGEST_API_TOKEN:?Set INGEST_API_TOKEN in .env}"
-    assert soc_env["SOC_API_TOKEN"] == "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
-    assert soc_env["SOC_API_READ_TOKEN"] == "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
-    assert relay_env["SOC_API_TOKEN"] == soc_env["SOC_API_TOKEN"]
+    assert soc_env["SOC_MODE"] == "demo"
+    assert soc_env["DEMO_INGEST_TOKEN"] == "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
+    assert soc_env["DEMO_READ_TOKEN"] == "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
+    assert soc_env["DEMO_VERIFIER_TOKEN"] == "${SOC_VERIFIER_TOKEN:-}"
+    assert soc_env["DEMO_CANDIDATE_WRITE_TOKEN"] == "${SOC_CANDIDATE_WRITE_TOKEN:-}"
+    assert "SOC_API_TOKEN" not in soc_env
+    assert "SOC_API_READ_TOKEN" not in soc_env
+    assert relay_env["SOC_API_TOKEN"] == soc_env["DEMO_INGEST_TOKEN"]
     assert ingestion_env["EVENT_DATABASE_ENCRYPTION_KEY"] == "${EVENT_DATABASE_ENCRYPTION_KEY:?Set EVENT_DATABASE_ENCRYPTION_KEY in .env}"
     assert soc_env["SOC_DATABASE_ENCRYPTION_KEY"] == "${SOC_DATABASE_ENCRYPTION_KEY:?Set SOC_DATABASE_ENCRYPTION_KEY in .env}"
     assert neo4j_env["NEO4J_PASSWORD"] == "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
@@ -150,3 +155,44 @@ def test_relay_runtime_workflow_generates_required_compose_secrets_ephemerally()
     ):
         assert name in workflow
     assert "chain2wire-local-development-only" not in workflow
+
+
+def test_demo_compose_validation_provides_distinct_verifier_and_candidate_tokens():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert workflow.count('DEMO_VERIFIER_TOKEN: "ci-demo-verifier-token-only-0123456789abcdef"') == 2
+    assert workflow.count('DEMO_CANDIDATE_WRITE_TOKEN: "ci-demo-candidate-write-only-0123456789abcdef"') == 2
+
+
+def test_live_overlay_starts_dashboard_on_a_separate_loopback_only_network():
+    overlay_path = ROOT / "compose.live.yaml"
+    overlay = yaml.safe_load(overlay_path.read_text(encoding="utf-8"))
+    services = overlay["services"]
+    dashboard = services["live-dashboard"]
+    api = services["live-api"]
+
+    assert dashboard["profiles"] == ["live"]
+    assert dashboard["build"]["context"] == "./dashboard"
+    assert dashboard["environment"] == {
+        "NODE_ENV": "production",
+        "LIVE_SOC_API_BASE_URL": "http://live-api:8010",
+    }
+    assert dashboard["ports"] == ["127.0.0.1:${LIVE_DASHBOARD_PORT:-3000}:3000"]
+    assert dashboard["depends_on"]["live-api"]["condition"] == "service_healthy"
+    assert dashboard["networks"] == ["live_dashboard_private"]
+    assert api["networks"] == ["live_private", "live_dashboard_private"]
+    assert overlay["networks"]["live_dashboard_private"]["internal"] is True
+    assert overlay["networks"]["live_private"]["internal"] is True
+    assert "LIVE_POSTGRES_PASSWORD" not in dashboard["environment"]
+    assert "LIVE_S3_SECRET_ACCESS_KEY" not in dashboard["environment"]
+    assert "SOC_JWT_SIGNING_KEYS" not in dashboard["environment"]
+
+
+def test_dashboard_container_build_excludes_env_files_and_prunes_dev_dependencies():
+    docker_context = ROOT / "dashboard"
+    ignore = (docker_context / ".dockerignore").read_text(encoding="utf-8")
+    dockerfile = (docker_context / "Dockerfile").read_text(encoding="utf-8")
+
+    assert ".env.*" in ignore
+    assert "node_modules" in ignore
+    assert "COPY package.json ./" in dockerfile
+    assert "npm prune --omit=dev" in dockerfile

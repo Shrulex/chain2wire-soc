@@ -6,6 +6,7 @@ services:
 
   redpanda:
     profiles: ["full-lab", "live"]
+    networks: ["default", "live_private"]
 
   kafka-acl-init:
     profiles: ["full-lab", "live"]
@@ -73,6 +74,7 @@ services:
     profiles: ["live"]
     command: ["python", "-m", "services.live.migrate"]
     environment:
+      SOC_MODE: live
       CHAIN2WIRE_MODE: LIVE
       LIVE_MIGRATION_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
     networks: ["live_private"]
@@ -85,6 +87,25 @@ services:
     read_only: true
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
 
+  live-runtime-role-init:
+    image: postgres:17.6-alpine
+    profiles: ["live"]
+    entrypoint: ["/bin/sh", "/scripts/create_soc_runtime_role.sh"]
+    environment:
+      SOC_DATABASE_ADMIN_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
+      SOC_DATABASE_RUNTIME_USER: "${LIVE_POSTGRES_RUNTIME_USER:?Set LIVE_POSTGRES_RUNTIME_USER}"
+      SOC_DATABASE_RUNTIME_PASSWORD: "${LIVE_POSTGRES_RUNTIME_PASSWORD:?Set LIVE_POSTGRES_RUNTIME_PASSWORD}"
+      SOC_DATABASE_SCHEMA: live
+      SOC_DATABASE_MIGRATION_OWNER: "${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}"
+    volumes:
+      - ./scripts/create_soc_runtime_role.sh:/scripts/create_soc_runtime_role.sh:ro
+    networks: ["live_private"]
+    depends_on:
+      live-migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+
   live-api:
     build:
       context: .
@@ -92,20 +113,27 @@ services:
     profiles: ["live"]
     command: ["uvicorn", "services.live.main:app", "--host", "0.0.0.0", "--port", "8010", "--no-access-log"]
     environment:
+      SOC_MODE: live
       CHAIN2WIRE_MODE: LIVE
-      LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
+      SOC_AUTH_MODE: jwt
+      SOC_JWT_SIGNING_KEYS: "${SOC_JWT_SIGNING_KEYS:?Set SOC_JWT_SIGNING_KEYS in .env.live}"
+      SOC_JWT_ISSUER: "${SOC_JWT_ISSUER:?Set SOC_JWT_ISSUER in .env.live}"
+      SOC_JWT_AUDIENCE: "${SOC_JWT_AUDIENCE:?Set SOC_JWT_AUDIENCE in .env.live}"
+      LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_RUNTIME_USER:?Set LIVE_POSTGRES_RUNTIME_USER}:${LIVE_POSTGRES_RUNTIME_PASSWORD:?Set LIVE_POSTGRES_RUNTIME_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
       LIVE_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       LIVE_KAFKA_TOPIC: chain2wire.live.events.v1
       LIVE_KAFKA_DLQ_TOPIC: chain2wire.live.quarantine.v1
       LIVE_S3_ENDPOINT_URL: http://live-minio:9000
       LIVE_S3_REGION: us-east-1
+      LIVE_S3_SERVER_SIDE_ENCRYPTION: "${LIVE_S3_SERVER_SIDE_ENCRYPTION:-none}"
+      LIVE_S3_KMS_KEY_ID: "${LIVE_S3_KMS_KEY_ID:-}"
       LIVE_S3_ACCESS_KEY_ID: "${LIVE_S3_ACCESS_KEY_ID:?Set LIVE_S3_ACCESS_KEY_ID in .env}"
       LIVE_S3_SECRET_ACCESS_KEY: "${LIVE_S3_SECRET_ACCESS_KEY:?Set LIVE_S3_SECRET_ACCESS_KEY in .env}"
       LIVE_RAW_BUCKET: "${LIVE_RAW_BUCKET:-chain2wire-live-raw}"
       LIVE_EVIDENCE_BUCKET: "${LIVE_EVIDENCE_BUCKET:-chain2wire-live-evidence}"
-      LIVE_INGEST_TOKEN: "${LIVE_INGEST_TOKEN:?Set LIVE_INGEST_TOKEN in .env}"
-      LIVE_ALERT_TOKEN: "${LIVE_ALERT_TOKEN:?Set LIVE_ALERT_TOKEN in .env}"
-      LIVE_READ_TOKEN: "${LIVE_READ_TOKEN:?Set LIVE_READ_TOKEN in .env}"
+      LIVE_INGEST_TOKEN: "${LIVE_INGEST_TOKEN:-}"
+      LIVE_ALERT_TOKEN: "${LIVE_ALERT_TOKEN:-}"
+      LIVE_READ_TOKEN: "${LIVE_READ_TOKEN:-}"
       LIVE_TELEMETRY_WRITE_RPM: "${LIVE_TELEMETRY_WRITE_RPM:-120}"
       LIVE_ALERT_WRITE_RPM: "${LIVE_ALERT_WRITE_RPM:-60}"
       LIVE_WORKER_STALE_SECONDS: "${LIVE_WORKER_STALE_SECONDS:-90}"
@@ -121,13 +149,15 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.crt:/etc/chain2wire/kafka/live-api.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.key:/etc/chain2wire/kafka/live-api.key:ro
-    networks: ["default", "live_private"]
+    networks: ["live_private", "live_dashboard_private"]
     depends_on:
       redpanda:
         condition: service_healthy
       kafka-acl-init:
         condition: service_completed_successfully
       live-migrate:
+        condition: service_completed_successfully
+      live-runtime-role-init:
         condition: service_completed_successfully
       live-storage-init:
         condition: service_completed_successfully
@@ -153,8 +183,9 @@ services:
     profiles: ["live"]
     command: ["python", "-m", "services.live.worker"]
     environment:
+      SOC_MODE: live
       CHAIN2WIRE_MODE: LIVE
-      LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_USER:?Set LIVE_POSTGRES_USER}:${LIVE_POSTGRES_PASSWORD:?Set LIVE_POSTGRES_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
+      LIVE_DATABASE_URL: "postgresql://${LIVE_POSTGRES_RUNTIME_USER:?Set LIVE_POSTGRES_RUNTIME_USER}:${LIVE_POSTGRES_RUNTIME_PASSWORD:?Set LIVE_POSTGRES_RUNTIME_PASSWORD}@live-postgres:5432/${LIVE_POSTGRES_DB:-chain2wire_live}"
       LIVE_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       LIVE_KAFKA_TOPIC: chain2wire.live.events.v1
       LIVE_KAFKA_DLQ_TOPIC: chain2wire.live.quarantine.v1
@@ -176,13 +207,15 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-worker.crt:/etc/chain2wire/kafka/live-worker.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-worker.key:/etc/chain2wire/kafka/live-worker.key:ro
-    networks: ["default", "live_private"]
+    networks: ["live_private"]
     depends_on:
       redpanda:
         condition: service_healthy
       kafka-acl-init:
         condition: service_completed_successfully
       live-migrate:
+        condition: service_completed_successfully
+      live-runtime-role-init:
         condition: service_completed_successfully
       live-storage-init:
         condition: service_completed_successfully
@@ -195,8 +228,34 @@ services:
     mem_limit: 512m
     cpus: 1.0
 
+  live-dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    profiles: ["live"]
+    environment:
+      NODE_ENV: production
+      LIVE_SOC_API_BASE_URL: http://live-api:8010
+    ports: ["127.0.0.1:${LIVE_DASHBOARD_PORT:-3000}:3000"]
+    networks: ["live_dashboard_private"]
+    depends_on:
+      live-api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=128m,noexec,nosuid,nodev"]
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+
 networks:
   live_private:
+    internal: true
+  # Only the API and dashboard share this private frontend path. The dashboard
+  # cannot directly reach Postgres, Redpanda or MinIO.
+  live_dashboard_private:
     internal: true
 
 volumes:

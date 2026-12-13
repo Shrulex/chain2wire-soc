@@ -11,8 +11,8 @@
 | Objects | No durable object store | Separate raw and evidence S3 buckets |
 | Broker | Existing SOC topics | chain2wire.live.events.v1 and chain2wire.live.quarantine.v1 |
 | Broker identity | Existing ingestion/relay identities | Dedicated LIVE API and worker mTLS principals |
-| API credentials | DEMO/read-only settings | Three distinct ingestion, alert and read tokens |
-| Operator view | Existing synthetic dashboard | Separate /live view behind its own UI token |
+| API credentials | DEMO-only settings | Short-lived tenant-bound JWTs from the configured trusted issuer |
+| Operator view | Existing synthetic dashboard | /live frontend in the LIVE Compose profile, forwarding operator JWTs server-side |
 
 The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-LIVE envelopes. PostgreSQL rows have a tenant_id='LIVE' constraint. Object references must resolve inside the configured LIVE bucket and prefix. The LIVE dashboard never queries the DEMO API. Do not point either runtime at the other's database, bucket or broker topics.
 
@@ -34,33 +34,21 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
    This script refuses to overwrite an existing local private-key directory. To deliberately rotate the disposable local test PKI, back up or remove .local-secrets/kafka first. Private keys remain local and are ignored by Git.
 
-4. Start only the secured broker dependencies and LIVE services:
+4. Validate and start the secured LIVE stack:
 
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live up -d --build
 
-   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, MinIO, a one-shot bucket/ACL/migration bootstrap, the isolated LIVE API and the continuous LIVE worker. It does not start the unrelated Neo4j, Anvil, ingestion or DEMO SOC services.
+   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, MinIO, bucket/ACL/migration bootstrap, LIVE API, continuous LIVE worker and the Next.js LIVE dashboard. The dashboard binds to host loopback on port 3000 by default. It does not start Neo4j, Anvil, the legacy ingestion service or the DEMO SOC stack.
 
 5. Check startup and the worker heartbeat:
 
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live ps
        curl --fail http://127.0.0.1:8010/healthz
-       curl --fail -H "Authorization: Bearer $LIVE_READ_TOKEN" http://127.0.0.1:8010/v1/overview
 
-   /healthz returns degraded until the worker heartbeat is fresh. It is a readiness signal, not proof that a detector has high accuracy. The API listens only on host loopback port 8010. The broker, database and MinIO API/console have no host-published ports.
+   The health endpoint returns degraded until the worker heartbeat is fresh. It is a readiness signal, not proof that a detector has high accuracy. The API listens on host loopback port 8010, and the dashboard listens on host loopback port 3000. PostgreSQL, Redpanda and MinIO have no host-published ports.
 
-6. Start the separate dashboard locally. Configure dashboard/.env.local with the local API URL, the LIVE_READ_TOKEN from .env.live, and a different LIVE_UI_ACCESS_TOKEN generated with openssl rand -hex 32:
-
-       LIVE_SOC_API_BASE_URL=http://127.0.0.1:8010
-       LIVE_READ_TOKEN=<the LIVE_READ_TOKEN from .env.live>
-       LIVE_UI_ACCESS_TOKEN=<a different random 64-hex-character secret>
-
-   Then run:
-
-       cd dashboard
-       npm install
-       npm run dev
-
-   Open http://localhost:3000/live. Enter LIVE_UI_ACCESS_TOKEN in the page. That UI token stays in page memory only; the backend LIVE_READ_TOKEN is used only by the Next.js server proxy and is never sent to the browser. The hosted Render dashboard does not have these variables, so its LIVE view remains disabled by default.
+6. Open the LIVE workspace at http://127.0.0.1:3000/live. Enter a short-lived operator JWT minted by the configured trusted identity issuer. The JWT is held in page memory and forwarded by the Next.js server route to the LIVE API. The API validates issuer, audience, signature, tenant and role; the browser never receives database, object-store, broker or signing-key credentials. The dashboard container shares a dedicated internal network with the API only and cannot directly reach PostgreSQL, Redpanda or MinIO. No static LIVE UI token or backend read token is needed in the dashboard environment.
 
 7. Submit an authorised telemetry file through the API using the dedicated ingestion identity:
 
@@ -76,7 +64,7 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
 ## Read-only operator endpoints
 
-All data-returning endpoints require Authorization: Bearer LIVE_READ_TOKEN:
+In the production LIVE profile, all protected endpoints require a short-lived operator JWT in Authorization: Bearer <token>. The API verifies HS256 signature, kid, issuer, audience, expiry, not-before, subject, jti, role and tenant_id=LIVE. Accepted roles are Admin, Analyst, Ingestor and Read-Only. Admin may perform all API roles; Ingestor may submit telemetry/alerts; Analyst may submit typed alerts and use analyst-only capabilities; Read-Only can only read. No DEMO-tenant JWT is accepted by LIVE.
 
 - GET /v1/overview — durable counts and worker heartbeat.
 - GET /v1/events?limit=100 — recent persisted telemetry/alert events.
@@ -84,7 +72,9 @@ All data-returning endpoints require Authorization: Bearer LIVE_READ_TOKEN:
 - GET /v1/incidents/{incident_id} — incident evidence lineage.
 - GET /healthz — readiness summary only.
 
-The /live dashboard is read-only. It has no triage disposition buttons, SOAR switches or containment actions.
+The dashboard prompts for the operator JWT and forwards it to the LIVE API. It keeps the token in page memory only; it is not written to localStorage or cookies.
+
+The /live dashboard supports read-only telemetry review and analyst case-workflow updates for Analyst/Admin JWTs. Case status, assignee, severity and SLA are separate from the machine I-C-J verdict. Case changes are audited. The dashboard has no SOAR enforcement or containment controls.
 
 ## Processing and evidence guarantees
 
@@ -110,7 +100,7 @@ Destructive: adding -v deletes the separate LIVE PostgreSQL and object-store vol
 
 ## Security and production deployment requirements
 
-The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a local PostgreSQL owner account shared by the local API/worker/migrator, and MinIO on an internal Docker network. It is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
+The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a separate PostgreSQL migration owner and runtime application role, and MinIO on an internal Docker network. The LIVE dashboard is loopback-bound and can reach only the API through a dedicated private frontend network. The topology is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
 
 A production deployment must provide separate runtime and migration Postgres roles; database TLS, managed backups/PITR and restore exercises; S3 IAM scoped per role/bucket with server-side encryption, versioning, immutable retention/object-lock where required and off-site replication; a multi-node Kafka/Redpanda cluster with production mTLS/ACLs and topic replication; secret-manager-backed token rotation; HTTPS ingress, WAF/abuse controls and an external identity provider/RBAC; central monitoring/alerting; and a tested incident response process. Set LIVE_DATABASE_URL to a TLS-enforced PostgreSQL connection string and LIVE_S3_ENDPOINT_URL to an HTTPS endpoint outside local Compose.
 
@@ -121,3 +111,67 @@ The exact runtime variables are named in .env.live.example and compose.live.yaml
 The existing two Render Free services stay unchanged and continue to serve the synthetic DEMO. Render's Free tier is unsuitable for a continuous consumer and durable incident/evidence retention: Free web services spin down after 15 minutes without inbound traffic and have ephemeral local filesystems; Free Postgres is limited to 1 GB, expires after 30 days and has no backups. Render does not offer a Free background-worker plan. See the official [Free instance limits](https://render.com/docs/free), [pricing](https://render.com/pricing), and [private-network limits](https://render.com/docs/private-network).
 
 No paid service, Postgres, worker, Key Value, object store, plan upgrade, payment method or billing setting has been provisioned or changed for this branch. The production topology is documented and locally runnable, but hosted LIVE activation is intentionally blocked under the existing no-purchase constraint.
+
+
+## LIVE JWT authentication and key rotation
+
+The production Compose profile sets SOC_AUTH_MODE=jwt. Configure SOC_JWT_ISSUER and SOC_JWT_AUDIENCE to match the trusted identity provider, and SOC_JWT_SIGNING_KEYS as a JSON object mapping key IDs to independent high-entropy HS256 secrets. The trusted identity provider must authenticate users and issue tokens containing:
+
+- iss: the configured SOC_JWT_ISSUER.
+- aud: the configured SOC_JWT_AUDIENCE.
+- sub: stable user/service identity.
+- tenant_id: exactly LIVE.
+- role: Admin, Analyst, Ingestor or Read-Only.
+- jti: unique token identifier for revocation/audit correlation.
+- iat, nbf, exp: numeric Unix timestamps; maximum lifetime is one hour.
+
+The repository verifies these claims but does not host a user directory, sign tokens or implement an OIDC login page. Connect a trusted identity provider that can issue the configured HS256 format; do not hand out a shared long-lived bearer token. The local static bearer-token mode exists only for test/legacy compatibility and the LIVE API refuses to start in deployed mode unless SOC_AUTH_MODE=jwt.
+
+To rotate: add a new kid and a new random signing secret to SOC_JWT_SIGNING_KEYS while retaining the old kid; roll the API; configure the identity provider to issue new tokens with the new kid; wait for all old one-hour tokens to expire (plus clock skew); then remove the old kid and roll again. Keep signing secrets in a secret manager, never in source control or build arguments.
+
+
+## LIVE case management
+
+Incident rows preserve the detector's `status` as the machine I-C-J verdict. The separate `case_status` workflow accepts NEW, ACKNOWLEDGED, INVESTIGATING, ESCALATED, RESOLVED and CLOSED with constrained transitions. Analysts or Admins can update workflow state and assign an analyst with:
+
+```bash
+curl --fail-with-body -X PATCH \
+  http://127.0.0.1:8010/v1/incidents/<incident-id>/case \
+  -H "Authorization: Bearer $LIVE_ANALYST_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"case_status":"ACKNOWLEDGED","assigned_to":"analyst@example.com"}'
+```
+
+Severity and SLA deadlines are initially derived from the strongest normalized evidence severity (critical 15 min, high 60 min, medium 8 hours, low 24 hours). These are starting policy defaults, not an externally approved service-level agreement. Each case update is appended to the LIVE audit hash chain; the original I-C-J verdict is not rewritten.
+
+
+## Separate interactive DEMO profile
+
+The examiner Demo stack is intentionally a different Compose overlay and credential set. It is not the hosted Render read-only showcase. From WSL 2 with Docker available:
+
+```bash
+cp .env.demo.example .env.demo
+# Replace every placeholder with distinct random values (openssl rand -hex 32).
+./scripts/generate_local_kafka_pki.sh
+
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo up -d --build
+```
+
+Open the local Dashboard at `http://127.0.0.1:3000/demo-lab`. Configure `dashboard/.env.local` from `dashboard/.env.demo.example` and keep `DEMO_UI_ACCESS_TOKEN`, `DEMO_READ_TOKEN`, `DEMO_OPERATOR_TOKEN`, and `DEMO_RESET_TOKEN` distinct. The dashboard proxy sends the backend credentials from the server only. The public TLS overlay is optional and requires an owned domain and ACME email:
+
+```bash
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml -f compose.demo.public.yaml --profile demo --profile demo-public up -d --build
+```
+
+For an examiner CLI session, export the separate `DEMO_SOC_API_BASE_URL`, `DEMO_READ_TOKEN`, `DEMO_OPERATOR_TOKEN`, and `DEMO_RESET_TOKEN` values, then run:
+
+```bash
+python -m services.soc.demo_cli scenarios
+python -m services.soc.demo_cli run unsigned-container-deployment
+python -m services.soc.demo_cli status <run-id>
+python -m services.soc.demo_cli reset
+```
+
+Each scenario emits inert, schema-validated synthetic records through the DEMO Kafka topic and object bucket. The dashboard timeline shows the broker/worker ingestion and I-C-J/provenance stages when the worker completes them. The reset increments a DEMO epoch, clears only DEMO records/incidents/runs and deletes only the DEMO prefix from the DEMO buckets. Any already queued message from an earlier epoch is discarded by the worker. It cannot address LIVE database tables, buckets, topics, credentials or SOAR actions.
+
+The DEMO profile retains static, distinct local operator tokens for the examiner lab. For public exposure, put the dashboard behind the provided HTTPS ingress and do not publish the API, PostgreSQL, MinIO or Redpanda ports. The existing Render Free dashboard remains the older read-only synthetic showcase; it is not this interactive profile.

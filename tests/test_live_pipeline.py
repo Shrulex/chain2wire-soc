@@ -162,7 +162,7 @@ def test_live_settings_are_role_scoped_and_strict(monkeypatch):
 def test_migration_role_does_not_require_runtime_secrets():
     settings = LiveSettings.from_env({
         "CHAIN2WIRE_MODE": "LIVE",
-        "LIVE_MIGRATION_DATABASE_URL": "postgresql://migrator:secret@db.example:5432/live",
+        "LIVE_MIGRATION_DATABASE_URL": "postgresql://migrator:secret@db.example:5432/live?sslmode=verify-full&sslrootcert=%2Fetc%2Fssl%2Fca.pem",
     })
     settings.validate(role="migrate")
     with pytest.raises(RuntimeError, match="LIVE_MIGRATION_DATABASE_URL"):

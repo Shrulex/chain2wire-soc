@@ -26,7 +26,8 @@ MAX_RECORDS = 5_000
 MAX_ATTRIBUTES = 40
 MAX_ATTRIBUTE_CHARS = 512
 SUPPORTED_FORMATS = (
-    "auto", "json", "jsonl", "ocsf-json", "gelf-json", "csv", "tsv",
+    "auto", "json", "jsonl", "ocsf-json", "ecs-json", "gelf-json",
+    "suricata-eve-json", "ci-webhook-json", "csv", "tsv",
     "zeek-jsonl", "zeek-tsv", "cef", "syslog-rfc5424", "xml", "pcap",
 )
 PCAP_MAGIC = {
@@ -317,6 +318,121 @@ def _gelf_record(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _ecs_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Flatten common ECS nested fields while preserving unknown source context."""
+    result = dict(record)
+    event = record.get("event") if isinstance(record.get("event"), dict) else {}
+    source = record.get("source") if isinstance(record.get("source"), dict) else {}
+    destination = record.get("destination") if isinstance(record.get("destination"), dict) else {}
+    host = record.get("host") if isinstance(record.get("host"), dict) else {}
+    user = record.get("user") if isinstance(record.get("user"), dict) else {}
+    process = record.get("process") if isinstance(record.get("process"), dict) else {}
+    network = record.get("network") if isinstance(record.get("network"), dict) else {}
+    container = record.get("container") if isinstance(record.get("container"), dict) else {}
+    category = event.get("category")
+    if isinstance(category, list):
+        category = next((item for item in category if isinstance(item, str) and item.strip()), "unknown")
+    result["event"] = {**event, "category": category} if event else {}
+    result.update({
+        "timestamp": record.get("@timestamp") or event.get("created") or event.get("start"),
+        "category": category or "unknown",
+        "action": event.get("action"),
+        "severity": event.get("severity", event.get("risk_score")),
+        "outcome": event.get("outcome"),
+        "host_name": host.get("name"),
+        "user_name": user.get("name"),
+        "process_name": process.get("name"),
+        "process_id": process.get("pid"),
+        "parent_process_id": (process.get("parent") or {}).get("pid") if isinstance(process.get("parent"), dict) else None,
+        "executable": process.get("executable"),
+        "command_line": process.get("command_line"),
+        "src_ip": source.get("ip"),
+        "dst_ip": destination.get("ip"),
+        "src_port": source.get("port"),
+        "dst_port": destination.get("port"),
+        "protocol": network.get("transport") or network.get("protocol"),
+        "container_id": container.get("id"),
+        "message": record.get("message") or event.get("reason"),
+    })
+    return result
+
+
+def _suricata_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Map a Suricata EVE JSON event to common telemetry fields."""
+    alert = record.get("alert") if isinstance(record.get("alert"), dict) else {}
+    severity_code = alert.get("severity")
+    severity = {1: "high", 2: "medium", 3: "low"}.get(severity_code)
+    if severity is None and severity_code not in (None, ""):
+        severity = severity_code
+    event_type = str(record.get("event_type") or "suricata")
+    signature = alert.get("signature") or alert.get("category") or event_type
+    return {
+        **record,
+        "timestamp": record.get("timestamp"),
+        "category": "network" if event_type in {"alert", "flow", "dns", "http", "tls", "fileinfo"} else event_type,
+        "action": signature,
+        "severity": severity,
+        "outcome": "failure" if event_type == "alert" else "unknown",
+        "src_ip": record.get("src_ip"),
+        "dst_ip": record.get("dest_ip") or record.get("dst_ip"),
+        "src_port": record.get("src_port"),
+        "dst_port": record.get("dest_port") or record.get("dst_port"),
+        "protocol": record.get("proto") or record.get("app_proto"),
+        "message": signature,
+        "suricata_event_type": event_type,
+    }
+
+
+def _ci_webhook_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Normalize GitHub-style push, pull_request, workflow_run and deployment webhooks."""
+    run = record.get("workflow_run") if isinstance(record.get("workflow_run"), dict) else {}
+    pull_request = record.get("pull_request") if isinstance(record.get("pull_request"), dict) else {}
+    repository = record.get("repository") if isinstance(record.get("repository"), dict) else {}
+    head_commit = record.get("head_commit") if isinstance(record.get("head_commit"), dict) else {}
+    deployment = record.get("deployment") if isinstance(record.get("deployment"), dict) else {}
+    commits = record.get("commits") if isinstance(record.get("commits"), list) else []
+    first_commit = commits[0] if commits and isinstance(commits[0], dict) else {}
+    pr_head = pull_request.get("head") if isinstance(pull_request.get("head"), dict) else {}
+    check_suite = record.get("check_suite") if isinstance(record.get("check_suite"), dict) else {}
+    deploy_payload = deployment.get("payload") if isinstance(deployment.get("payload"), dict) else {}
+    commit_sha = (
+        run.get("head_sha") or pr_head.get("sha") or record.get("after")
+        or head_commit.get("id") or first_commit.get("id")
+    )
+    conclusion = run.get("conclusion") or record.get("conclusion")
+    action = record.get("action") or run.get("event") or record.get("ref") or record.get("ref_type") or "webhook"
+    outcome = (
+        "failure" if str(conclusion).lower() in {"failure", "timed_out", "cancelled", "startup_failure", "action_required"}
+        else "success" if str(conclusion).lower() in {"success", "neutral", "skipped"}
+        else "unknown"
+    )
+    build_id = run.get("id") or record.get("run_id") or check_suite.get("id")
+    container_id = deployment.get("sha") or deploy_payload.get("image_digest")
+    message = (
+        str(run.get("name") or run.get("workflow_id") or "workflow") + ": " + str(conclusion)
+        if run or conclusion
+        else str(head_commit.get("message") or first_commit.get("message") or action)
+    )
+    return {
+        **record,
+        "timestamp": run.get("updated_at") or run.get("created_at") or pull_request.get("updated_at") or head_commit.get("timestamp") or record.get("created_at"),
+        "category": "ci_cd",
+        "action": action,
+        "severity": "high" if outcome == "failure" else "low" if outcome == "success" else "unknown",
+        "outcome": outcome,
+        "message": message,
+        "repository": repository.get("full_name") or record.get("repository"),
+        "pr_number": pull_request.get("number"),
+        "commit_sha": commit_sha,
+        "build_id": build_id,
+        "container_id": container_id,
+        "ci_provider": "github",
+        "ci_workflow": run.get("name") or run.get("path"),
+        "ci_ref": run.get("head_branch") or record.get("ref"),
+        "ci_conclusion": conclusion,
+    }
+
+
 def _xml_local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
@@ -602,6 +718,25 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     detected = file_format
     csv_delimiter = "\t" if file_format == "tsv" else ","
 
+    if file_format == "jsonl":
+        first_json = next((line.strip() for line in text.splitlines() if line.strip()), "")
+        try:
+            sample = json.loads(first_json)
+            if isinstance(sample, dict) and "version" in sample and "short_message" in sample and "host" in sample:
+                detected = "gelf-json"
+            elif isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
+                detected = "zeek-jsonl"
+            elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
+                detected = "ecs-json"
+            elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample or "proto" in sample) and ("src_ip" in sample or "dest_ip" in sample or "dst_ip" in sample):
+                detected = "suricata-eve-json"
+            elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
+                detected = "ci-webhook-json"
+            elif isinstance(sample, dict) and "class_uid" in sample:
+                detected = "ocsf-json"
+        except json.JSONDecodeError:
+            pass
+
     if file_format == "auto":
         first = next((line.lstrip() for line in text.splitlines() if line.strip()), "")
         if first.startswith("#separator") or first.startswith("#fields"):
@@ -629,6 +764,12 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                         isinstance(sample, list) and any(isinstance(item, dict) and "class_uid" in item for item in sample)
                     ):
                         detected = "ocsf-json"
+                    elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
+                        detected = "ecs-json"
+                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample or "proto" in sample) and ("src_ip" in sample or "dest_ip" in sample or "dst_ip" in sample):
+                        detected = "suricata-eve-json"
+                    elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
+                        detected = "ci-webhook-json"
             except json.JSONDecodeError:
                 try:
                     sample = json.loads(first)
@@ -636,6 +777,12 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                         detected = "gelf-json"
                     elif isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
                         detected = "zeek-jsonl"
+                    elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
+                        detected = "ecs-json"
+                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample or "proto" in sample) and ("src_ip" in sample or "dest_ip" in sample or "dst_ip" in sample):
+                        detected = "suricata-eve-json"
+                    elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
+                        detected = "ci-webhook-json"
                 except json.JSONDecodeError:
                     pass
         else:
@@ -673,19 +820,34 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
             except (ValueError, TypeError) as exc:
                 errors.append(ParseError(record_number, str(exc)[:240]))
         return detected, records, errors
-    if detected in {"json", "jsonl", "ocsf-json", "zeek-jsonl"}:
-        if detected in {"json", "ocsf-json"}:
+    if detected in {"json", "jsonl", "ocsf-json", "ecs-json", "suricata-eve-json", "ci-webhook-json", "zeek-jsonl"}:
+        def adapt(item: dict[str, Any]) -> dict[str, Any]:
+            if detected == "ecs-json":
+                return _ecs_record(item)
+            if detected == "suricata-eve-json":
+                return _suricata_record(item)
+            if detected == "ci-webhook-json":
+                return _ci_webhook_record(item)
+            return item
+
+        # Structured documents may be a JSON object/array. EVE exports may
+        # alternatively be one JSON event per line; accept both losslessly.
+        if detected in {"json", "ocsf-json", "ecs-json", "suricata-eve-json", "ci-webhook-json"}:
             try:
                 parsed = json.loads(text)
+            except json.JSONDecodeError:
+                if detected in {"json", "ocsf-json"}:
+                    raise TelemetryInputError("invalid JSON document; use JSONL for one-object-per-line input")
+                parsed = None
+            if parsed is not None:
                 items = parsed if isinstance(parsed, list) else [parsed]
                 for item in items:
                     if isinstance(item, dict):
-                        records.append(item)
+                        records.append(adapt(item))
                     else:
                         errors.append(ParseError(len(records) + len(errors) + 1, "JSON array entries must be objects"))
                 return detected, records, errors
-            except json.JSONDecodeError as exc:
-                raise TelemetryInputError("invalid JSON document; use JSONL for one-object-per-line input") from exc
+
         for line_number, line in enumerate(text.splitlines(), 1):
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
@@ -696,9 +858,9 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                 item = json.loads(line)
                 if not isinstance(item, dict):
                     raise ValueError("JSON record must be an object")
-                records.append(item)
-            except (json.JSONDecodeError, ValueError):
-                errors.append(ParseError(line_number, "invalid JSON object"))
+                records.append(adapt(item))
+            except (json.JSONDecodeError, ValueError, TypeError):
+                errors.append(ParseError(line_number, "invalid JSON object or schema adapter input"))
         return detected, records, errors
     if detected in {"csv", "tsv"}:
         reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=csv_delimiter)

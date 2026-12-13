@@ -34,6 +34,9 @@ class S3ObjectStore:
         self.client = client
         self.raw_bucket = settings.raw_bucket
         self.evidence_bucket = settings.evidence_bucket
+        self.tenant_id = str(getattr(settings, "tenant_id", getattr(settings, "mode", "LIVE"))).upper()
+        self.sse_mode = str(getattr(settings, "s3_server_side_encryption", "none") or "none")
+        self.sse_kms_key_id = str(getattr(settings, "s3_kms_key_id", "") or "")
 
     def check(self) -> bool:
         self.client.head_bucket(Bucket=self.raw_bucket)
@@ -47,10 +50,10 @@ class S3ObjectStore:
         return code in {"404", "NoSuchKey", "NotFound", "NoSuchObject"}
 
     def put_raw(self, body: bytes, *, content_type: str = "application/octet-stream") -> StoredObject:
-        return self._put(self.raw_bucket, "LIVE/raw/sha256/", body, content_type)
+        return self._put(self.raw_bucket, f"{self.tenant_id}/raw/sha256/", body, content_type)
 
     def put_evidence(self, body: bytes, *, content_type: str = "application/json") -> StoredObject:
-        return self._put(self.evidence_bucket, "LIVE/evidence/sha256/", body, content_type)
+        return self._put(self.evidence_bucket, f"{self.tenant_id}/evidence/sha256/", body, content_type)
 
     def _put(self, bucket: str, prefix: str, body: bytes, content_type: str) -> StoredObject:
         if not isinstance(body, bytes) or not body:
@@ -68,15 +71,47 @@ class S3ObjectStore:
             self.verify(bucket, key, digest, expected_size=len(body), max_bytes=len(body))
             return StoredObject(bucket, key, digest, len(body))
 
-        self.client.put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=body,
-            ContentType=content_type,
-            Metadata={"sha256": digest, "tenant": "LIVE"},
-        )
+        put_args = {
+            "Bucket": bucket,
+            "Key": key,
+            "Body": body,
+            "ContentType": content_type,
+            "Metadata": {"sha256": digest, "tenant": self.tenant_id},
+        }
+        if self.sse_mode in {"AES256", "aws:kms"}:
+            put_args["ServerSideEncryption"] = self.sse_mode
+        if self.sse_mode == "aws:kms":
+            if not self.sse_kms_key_id:
+                raise RuntimeError("S3 KMS key ID is required for aws:kms server-side encryption")
+            put_args["SSEKMSKeyId"] = self.sse_kms_key_id
+        self.client.put_object(**put_args)
         self.verify(bucket, key, digest, expected_size=len(body), max_bytes=len(body))
         return StoredObject(bucket, key, digest, len(body))
+
+    def delete_tenant_objects(self, *, prefix: str | None = None) -> int:
+        """Delete current and noncurrent object versions in this tenant bucket only."""
+        tenant_prefix = f"{self.tenant_id}/"
+        if prefix is not None:
+            if not prefix.startswith(tenant_prefix):
+                raise ValueError("object deletion prefix is outside the configured tenant")
+            tenant_prefix = prefix
+        deleted = 0
+        for bucket in (self.raw_bucket, self.evidence_bucket):
+            paginator = self.client.get_paginator("list_object_versions")
+            for page in paginator.paginate(Bucket=bucket, Prefix=tenant_prefix):
+                objects = [
+                    {"Key": item["Key"], "VersionId": item["VersionId"]}
+                    for item in [*page.get("Versions", []), *page.get("DeleteMarkers", [])]
+                ]
+                for start in range(0, len(objects), 1000):
+                    batch = objects[start:start + 1000]
+                    if batch:
+                        self.client.delete_objects(
+                            Bucket=bucket,
+                            Delete={"Objects": batch, "Quiet": True},
+                        )
+                        deleted += len(batch)
+        return deleted
 
     def verify(
         self,
@@ -88,9 +123,9 @@ class S3ObjectStore:
         max_bytes: int = 100 * 1024 * 1024,
     ) -> bool:
         if bucket == self.raw_bucket:
-            expected_prefix = "LIVE/raw/sha256/"
+            expected_prefix = f"{self.tenant_id}/raw/sha256/"
         elif bucket == self.evidence_bucket:
-            expected_prefix = "LIVE/evidence/sha256/"
+            expected_prefix = f"{self.tenant_id}/evidence/sha256/"
         else:
             raise ValueError("LIVE object reference is outside the configured tenant buckets")
         if not re.fullmatch(r"[0-9a-f]{64}", sha256):
@@ -104,8 +139,13 @@ class S3ObjectStore:
             head = self.client.head_object(Bucket=bucket, Key=key)
             metadata = {str(k).lower(): str(v) for k, v in head.get("Metadata", {}).items()}
             stored_length = int(head.get("ContentLength", -1))
-            if metadata.get("tenant") != "LIVE" or metadata.get("sha256") != sha256:
+            if metadata.get("tenant") != self.tenant_id or metadata.get("sha256") != sha256:
                 raise RuntimeError("forensic object failed tenant or SHA-256 metadata verification")
+            if self.sse_mode in {"AES256", "aws:kms"}:
+                if head.get("ServerSideEncryption") != self.sse_mode:
+                    raise RuntimeError("forensic object did not retain the configured server-side encryption")
+                if self.sse_mode == "aws:kms" and head.get("SSEKMSKeyId") != self.sse_kms_key_id:
+                    raise RuntimeError("forensic object does not use the configured KMS key")
             if stored_length < 1 or stored_length > max_bytes:
                 raise RuntimeError("forensic object length is outside the configured verification bound")
             if expected_size is not None and stored_length != expected_size:

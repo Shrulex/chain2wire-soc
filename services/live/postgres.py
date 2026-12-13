@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from services.soc.models import parse_soc_record
+from services.soc.models import parse_soc_record, get_record_id, get_record_type
+from services.soc.engine import SharedSocEngine
+from services.soc.postgres_store import PostgresSocStore
 from shared.schemas import SecurityTelemetryEvent
 
 
@@ -70,6 +72,15 @@ class PostgresLiveRepository:
                 open=True,
             )
         self.pool = pool
+        # The same typed record/correlation/graph/I-C-J engine used by DEMO is
+        # active for LIVE; it writes to the dedicated live PostgreSQL schema.
+        self.soc_store = PostgresSocStore(
+            database_url,
+            tenant="LIVE",
+            schema="live",
+            pool=self.pool,
+        )
+        self.soc_engine = SharedSocEngine(self.soc_store)
 
     def close(self) -> None:
         self.pool.close()
@@ -81,6 +92,7 @@ class PostgresLiveRepository:
                 "SELECT version FROM live_schema_migrations "
                 "WHERE version = '0001_live_durable_ingestion'"
             ).fetchone()
+        self.soc_store.check()
         return True
 
     def consume_rate_limit(self, scope_fingerprint: str, *, window_start: int, limit: int) -> int:
@@ -192,9 +204,8 @@ class PostgresLiveRepository:
             else parse_soc_record(record_type, payload)
         )
         canonical_payload = record.model_dump(mode="json")
-        event_id = str(canonical_payload["event_id"])
+        event_id = str(canonical_payload.get("event_id") or get_record_id(record))
         inserted = False
-        linked_incidents: list[str] = []
         actor_scope = "alert:write" if record_type in {"code_alert", "flow_alert"} else "telemetry:write"
 
         with self.pool.connection() as conn:
@@ -218,41 +229,182 @@ class PostgresLiveRepository:
                         payload_sha256=str(raw["sha256"]),
                         details={"record_type": record_type},
                     )
-                    return {"duplicate": True, "event_id": event_id, "incidents_created": []}
+                else:
+                    if record_type in {"code_alert", "flow_alert"}:
+                        alert_id = str(getattr(record, "alert_id", None) or event_id)
+                        dedup_payload = {
+                            key: value
+                            for key, value in canonical_payload.items()
+                            if key not in {"event_id", "alert_id", "timestamp", "created_at", "updated_at"}
+                        }
+                        dedup_key = hashlib.sha256(
+                            _canonical({"alert_type": record_type, "payload": dedup_payload}).encode("utf-8")
+                        ).hexdigest()
+                        duplicate_alert = conn.execute(
+                            """
+                            SELECT alert_id FROM live_alerts
+                            WHERE tenant_id='LIVE' AND dedup_key=%s
+                            """,
+                            (dedup_key,),
+                        ).fetchone()
+                        if duplicate_alert:
+                            self._append_audit(
+                                conn,
+                                action="alert.deduplicated",
+                                actor_scope="worker",
+                                actor_fingerprint=None,
+                                event_id=event_id,
+                                payload_sha256=str(raw["sha256"]),
+                                details={
+                                    "alert_id": str(duplicate_alert["alert_id"]),
+                                    "dedup_key": dedup_key,
+                                    "alert_type": record_type,
+                                },
+                            )
+                        else:
+                            conn.execute(
+                                """
+                                INSERT INTO live_alerts(
+                                    tenant_id, alert_id, event_id, alert_type, scenario_id,
+                                    payload, raw_bucket, raw_object_key, raw_sha256, dedup_key
+                                ) VALUES ('LIVE', %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s)
+                                ON CONFLICT (tenant_id, dedup_key) DO NOTHING
+                                """,
+                                (
+                                    alert_id, event_id, record_type, record.scenario_id,
+                                    _canonical(canonical_payload), raw["bucket"], raw["key"],
+                                    raw["sha256"], dedup_key,
+                                ),
+                            )
+                    elif record_type == "security_telemetry":
+                        self._attach_telemetry_context(conn, canonical_payload, event_id)
 
-                if record_type in {"code_alert", "flow_alert"}:
-                    alert_id = str(getattr(record, "alert_id", None) or event_id)
+                    self._append_audit(
+                        conn,
+                        action="event.processed",
+                        actor_scope="worker",
+                        actor_fingerprint=None,
+                        event_id=event_id,
+                        payload_sha256=str(raw["sha256"]),
+                        details={
+                            "record_type": record_type,
+                            "scenario_id": canonical_payload["scenario_id"],
+                            "shared_engine": True,
+                        },
+                    )
+
+        # Deliberately run after the durable LIVE event transaction. If the
+        # shared engine fails, the worker does not commit the Kafka offset; on
+        # replay this idempotent call is attempted again even for an existing
+        # live_events row.
+        shared_result = self.soc_engine.ingest(record_type, canonical_payload)
+        shared_incident = shared_result.get("incident")
+        shared_decision = shared_result.get("decision")
+        if shared_incident and shared_decision:
+            self._persist_shared_incident(shared_incident, shared_decision)
+        return {
+            "duplicate": not inserted,
+            "event_id": event_id,
+            "incidents_created": [shared_incident["incident_id"]] if shared_incident else [],
+            "shared_engine": {
+                "incident_id": shared_incident["incident_id"] if shared_incident else None,
+                "final_verdict": shared_decision["final_verdict"] if shared_decision else None,
+                "graph_edges": len((shared_incident or {}).get("edges", [])),
+            },
+        }
+
+    def _persist_shared_incident(
+        self,
+        incident: dict[str, Any],
+        decision: dict[str, Any],
+    ) -> None:
+        incident_id = str(incident["incident_id"])
+        scenario_id = str(incident["scenario_id"])
+        matched_keys = sorted({
+            key
+            for edge in incident.get("edges", [])
+            for key in edge.get("matched_keys", [])
+        })
+        rationale = (
+            str(decision.get("investigator_hypothesis", ""))
+            + "\\nChallenge: "
+            + str(decision.get("challenger_rebuttal", ""))
+        )[:4000]
+        confidence = float(decision.get("confidence", 0.5))
+        status = str(decision.get("final_verdict", "NEEDS_HUMAN"))
+        if status not in {"NEEDS_HUMAN", "ESCALATE_BLOCK", "DISMISS_FP"}:
+            status = "NEEDS_HUMAN"
+
+        records = self.soc_store.records_by_ids(incident.get("record_ids", []))
+        severity_rank = {
+            "informational": 1, "low": 2, "medium": 5, "high": 8, "critical": 10,
+        }
+        strongest_score = 0.5
+        for record in records:
+            raw_severity = getattr(record, "severity", None)
+            if isinstance(raw_severity, bool):
+                continue
+            if isinstance(raw_severity, (int, float)):
+                strongest_score = max(strongest_score, min(1.0, max(0.0, float(raw_severity) / 10.0)))
+            elif isinstance(raw_severity, str):
+                strongest_score = max(
+                    strongest_score,
+                    severity_rank.get(raw_severity.strip().lower(), 0) / 10.0,
+                )
+        severity = (
+            "critical" if strongest_score >= 0.95 else
+            "high" if strongest_score >= 0.75 else
+            "medium" if strongest_score >= 0.4 else
+            "low"
+        )
+        sla_minutes = {"critical": 15, "high": 60, "medium": 480, "low": 1440}[severity]
+        sla_due_at = datetime.now(timezone.utc) + timedelta(minutes=sla_minutes)
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                conn.execute(
+                    """
+                    INSERT INTO live_incidents(
+                        tenant_id, incident_id, scenario_id, status, title,
+                        rationale, confidence, matched_keys, severity,
+                        severity_score, case_status, sla_due_at, updated_at
+                    ) VALUES (
+                        'LIVE', %s, %s, %s,
+                        'Shared provenance and dialectical SOC analysis',
+                        %s, %s, %s::jsonb, %s, %s, 'NEW', %s, now()
+                    )
+                    ON CONFLICT (tenant_id, incident_id) DO UPDATE SET
+                        status=EXCLUDED.status,
+                        rationale=EXCLUDED.rationale,
+                        confidence=EXCLUDED.confidence,
+                        matched_keys=EXCLUDED.matched_keys,
+                        severity=EXCLUDED.severity,
+                        severity_score=GREATEST(live_incidents.severity_score, EXCLUDED.severity_score),
+                        sla_due_at=LEAST(COALESCE(live_incidents.sla_due_at, EXCLUDED.sla_due_at), EXCLUDED.sla_due_at),
+                        updated_at=now()
+                    """,
+                    (
+                        incident_id, scenario_id, status, rationale,
+                        confidence, _canonical(matched_keys), severity,
+                        strongest_score, sla_due_at,
+                    ),
+                )
+                for record in records:
+                    record_type = get_record_type(record)
+                    role = (
+                        "code_alert" if record_type == "code_alert"
+                        else "flow_alert" if record_type == "flow_alert"
+                        else "telemetry_context"
+                    )
+                    record_id = get_record_id(record)
                     conn.execute(
                         """
-                        INSERT INTO live_alerts(
-                            tenant_id, alert_id, event_id, alert_type, scenario_id,
-                            payload, raw_bucket, raw_object_key, raw_sha256
-                        ) VALUES ('LIVE', %s, %s, %s, %s, %s::jsonb, %s, %s, %s)
-                        ON CONFLICT (tenant_id, alert_id) DO NOTHING
+                        INSERT INTO live_incident_evidence(
+                            tenant_id, incident_id, event_id, evidence_role, matched_keys
+                        ) VALUES ('LIVE', %s, %s, %s, %s::jsonb)
+                        ON CONFLICT (tenant_id, incident_id, event_id) DO NOTHING
                         """,
-                        (
-                            alert_id, event_id, record_type, record.scenario_id,
-                            _canonical(canonical_payload), raw["bucket"], raw["key"], raw["sha256"],
-                        ),
+                        (incident_id, record_id, role, _canonical(matched_keys)),
                     )
-                    linked_incidents = self._correlate_alert(conn, record_type, canonical_payload, event_id)
-                elif record_type == "security_telemetry":
-                    linked_incidents = self._attach_telemetry_context(conn, canonical_payload, event_id)
-
-                self._append_audit(
-                    conn,
-                    action="event.processed",
-                    actor_scope="worker",
-                    actor_fingerprint=None,
-                    event_id=event_id,
-                    payload_sha256=str(raw["sha256"]),
-                    details={
-                        "record_type": record_type,
-                        "scenario_id": canonical_payload["scenario_id"],
-                        "incidents_created": linked_incidents,
-                    },
-                )
-        return {"duplicate": False, "event_id": event_id, "incidents_created": linked_incidents}
 
     def _correlate_alert(
         self, conn: Any, record_type: str, payload: dict[str, Any], event_id: str
@@ -419,7 +571,9 @@ class PostgresLiveRepository:
             rows = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, created_at, updated_at
+                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       assigned_by, sla_due_at, acknowledged_at, resolved_at,
+                       last_operator_update_at, created_at, updated_at
                 FROM live_incidents
                 WHERE tenant_id='LIVE'
                 ORDER BY created_at DESC
@@ -434,7 +588,9 @@ class PostgresLiveRepository:
             incident = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, created_at, updated_at
+                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       assigned_by, sla_due_at, acknowledged_at, resolved_at,
+                       last_operator_update_at, created_at, updated_at
                 FROM live_incidents
                 WHERE tenant_id='LIVE' AND incident_id=%s
                 """,
@@ -457,6 +613,115 @@ class PostgresLiveRepository:
             result["evidence"] = [dict(row) for row in evidence]
             return result
 
+    def update_case(
+        self,
+        incident_id: str,
+        *,
+        actor_id: str,
+        actor_role: str,
+        case_status: str | None = None,
+        assigned_to: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Update analyst workflow fields without changing the detector verdict."""
+        allowed = {
+            "NEW", "ACKNOWLEDGED", "INVESTIGATING",
+            "ESCALATED", "RESOLVED", "CLOSED",
+        }
+        if case_status is not None and case_status not in allowed:
+            raise ValueError("unsupported LIVE case status")
+        if assigned_to is not None:
+            assigned_to = assigned_to.strip()
+            if not assigned_to or len(assigned_to) > 256:
+                raise ValueError("assigned_to must contain 1-256 non-whitespace characters")
+        if not actor_id.strip() or len(actor_id) > 256:
+            raise ValueError("actor_id must contain 1-256 characters")
+        transitions = {
+            "NEW": {"ACKNOWLEDGED", "INVESTIGATING", "ESCALATED", "RESOLVED"},
+            "ACKNOWLEDGED": {"INVESTIGATING", "ESCALATED", "RESOLVED"},
+            "INVESTIGATING": {"ACKNOWLEDGED", "ESCALATED", "RESOLVED"},
+            "ESCALATED": {"ACKNOWLEDGED", "INVESTIGATING", "RESOLVED"},
+            "RESOLVED": {"INVESTIGATING", "CLOSED"},
+            "CLOSED": set(),
+        }
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                current = conn.execute(
+                    """
+                    SELECT incident_id, scenario_id, status, title, rationale,
+                           confidence, matched_keys, severity, severity_score,
+                           case_status, assigned_to, assigned_by, sla_due_at,
+                           acknowledged_at, resolved_at, last_operator_update_at,
+                           created_at, updated_at
+                    FROM live_incidents
+                    WHERE tenant_id='LIVE' AND incident_id=%s
+                    FOR UPDATE
+                    """,
+                    (incident_id,),
+                ).fetchone()
+                if not current:
+                    return None
+                previous_case_status = str(current["case_status"])
+                next_case_status = case_status or previous_case_status
+                if case_status and case_status != previous_case_status:
+                    if case_status not in transitions.get(previous_case_status, set()):
+                        raise ValueError(
+                            f"invalid case transition {previous_case_status} -> {case_status}"
+                        )
+                if previous_case_status == "CLOSED" and assigned_to is not None:
+                    raise ValueError("a CLOSED case cannot be reassigned")
+                actor_fingerprint = hashlib.sha256(actor_id.encode("utf-8")).hexdigest()
+                updated = conn.execute(
+                    """
+                    UPDATE live_incidents
+                    SET case_status=%s,
+                        assigned_to=COALESCE(%s, assigned_to),
+                        assigned_by=CASE WHEN %s IS NULL THEN assigned_by ELSE %s END,
+                        acknowledged_at=CASE
+                            WHEN %s='ACKNOWLEDGED' AND acknowledged_at IS NULL THEN now()
+                            ELSE acknowledged_at END,
+                        resolved_at=CASE
+                            WHEN %s IN ('RESOLVED', 'CLOSED') AND resolved_at IS NULL THEN now()
+                            WHEN %s='INVESTIGATING' THEN NULL
+                            ELSE resolved_at END,
+                        last_operator_update_at=now(),
+                        updated_at=now()
+                    WHERE tenant_id='LIVE' AND incident_id=%s
+                    RETURNING incident_id, scenario_id, status, title, rationale,
+                              confidence, matched_keys, severity, severity_score,
+                              case_status, assigned_to, assigned_by, sla_due_at,
+                              acknowledged_at, resolved_at, last_operator_update_at,
+                              created_at, updated_at
+                    """,
+                    (
+                        next_case_status,
+                        assigned_to,
+                        assigned_to,
+                        actor_id,
+                        next_case_status,
+                        next_case_status,
+                        next_case_status,
+                        incident_id,
+                    ),
+                ).fetchone()
+                details = {
+                    "machine_verdict": current["status"],
+                    "previous_case_status": previous_case_status,
+                    "case_status": next_case_status,
+                    "assigned_to": updated["assigned_to"],
+                    "assigned_by": updated["assigned_by"],
+                    "actor_role": actor_role,
+                }
+                self._append_audit(
+                    conn,
+                    action="case.updated",
+                    actor_scope=f"case:{actor_role.lower()}",
+                    actor_fingerprint=actor_fingerprint,
+                    event_id=incident_id,
+                    payload_sha256=hashlib.sha256(_canonical(details).encode()).hexdigest(),
+                    details=details,
+                )
+                return dict(updated)
+
     def list_events(self, limit: int = 100) -> list[dict[str, Any]]:
         bounded = max(1, min(int(limit), 500))
         with self.pool.connection() as conn:
@@ -472,6 +737,73 @@ class PostgresLiveRepository:
                 (bounded,),
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def consume_soar_rate_limit(
+        self,
+        playbook_id: str,
+        operation: str,
+        now_epoch: int,
+        limit: int,
+    ) -> bool:
+        """Atomically reserve one LIVE SOAR slot per rolling hour."""
+        if operation not in {"plan", "execute"}:
+            raise ValueError("SOAR operation must be plan or execute")
+        if not 1 <= int(limit) <= 120:
+            raise ValueError("SOAR rate limit must be between 1 and 120")
+        window_start = datetime.fromtimestamp(int(now_epoch) - 3600, timezone.utc)
+        with self.pool.connection() as conn:
+            lock_key = int.from_bytes(
+                hashlib.sha256(f"LIVE:{playbook_id}:{operation}".encode()).digest()[:8],
+                "big",
+                signed=True,
+            )
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (lock_key,))
+            conn.execute(
+                "DELETE FROM live_soar_rate_limits WHERE tenant_id='LIVE' "
+                "AND playbook_id=%s AND operation=%s AND created_at < %s",
+                (playbook_id, operation, window_start),
+            )
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS request_count
+                FROM live_soar_rate_limits
+                WHERE tenant_id='LIVE' AND playbook_id=%s AND operation=%s
+                  AND created_at >= %s
+                """,
+                (playbook_id, operation, window_start),
+            ).fetchone()
+            if int(row["request_count"]) >= limit:
+                return False
+            conn.execute(
+                """
+                INSERT INTO live_soar_rate_limits(
+                    tenant_id, playbook_id, operation, created_at
+                ) VALUES ('LIVE', %s, %s, %s)
+                """,
+                (playbook_id, operation, datetime.fromtimestamp(int(now_epoch), timezone.utc)),
+            )
+            return True
+
+    def record_soar_audit(self, plan: dict[str, Any]) -> None:
+        """Persist a LIVE SOAR plan or enforcement state in the audit hash chain."""
+        if not isinstance(plan, dict) or plan.get("tenant_id") != "LIVE":
+            raise ValueError("SOAR audit records must be pinned to LIVE")
+        action = f"soar.{str(plan.get('mode', 'unknown')).lower()}.{str(plan.get('status', 'unknown')).lower()}"[:128]
+        actor_scope = str(plan.get("actor_role", "system"))[:64]
+        fingerprint = plan.get("executed_by_sha256") or plan.get("actor_id_sha256")
+        event_id = str(plan.get("incident_id", ""))[:128] or None
+        payload_digest = hashlib.sha256(_canonical(plan).encode("utf-8")).hexdigest()
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                self._append_audit(
+                    conn,
+                    action=action,
+                    actor_scope=actor_scope,
+                    actor_fingerprint=fingerprint,
+                    event_id=event_id,
+                    payload_sha256=payload_digest,
+                    details=plan,
+                )
 
     def verify_audit_chain(self) -> dict[str, Any]:
         """Verify the append-only audit hash chain against stored row values."""

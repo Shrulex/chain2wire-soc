@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from shared.http_security import WriteRateLimitMiddleware
+from shared.jwt_rbac import JwtAuthError, SocPrincipal, verify_authorization_header
 from shared.request_body_limits import RequestBodyLimitMiddleware
 from shared.request_logging import SafeRequestLoggingMiddleware
 from services.soc.correlator import ProvenanceCorrelator
@@ -29,6 +30,12 @@ from services.soc.sbom import (
     OsvLookupError, SbomError, build_unscanned_report, match_kev_context,
     parse_sbom, query_osv, MAX_SBOM_BYTES,
 )
+from services.soc.engine import SharedSocEngine
+from services.soc.runtime import SocMode, SocModeSettings
+from services.soc.postgres_store import PostgresSocStore
+from services.soc.kafka_io import SocKafkaPublisher
+from services.live.object_store import S3ObjectStore
+from services.soc.demo_simulator import SCENARIOS, build_demo_scenario, list_demo_scenarios, new_run_id
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -81,45 +88,67 @@ def create_app(
     verifier_token: str | None = None,
     candidate_write_token: str | None = None,
     enable_write_rate_limit: bool = True,
+    runtime_mode: SocMode | None = None,
+    demo_publisher: Any | None = None,
+    demo_object_store: Any | None = None,
 ) -> FastAPI:
-    demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
+    selected_mode = runtime_mode or SocMode.from_env()
+    # The old SOC_DEMO_MODE flag only requests the legacy seeded fixture set;
+    # SOC_MODE=demo is the new interactive examiner runtime.
+    seed_fixtures = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
+    demo_mode = selected_mode.demo_enabled
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
-    configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
-    raw_verifier_token = (
-        verifier_token if verifier_token is not None else os.getenv("SOC_VERIFIER_TOKEN")
+    mode_write_token = (
+        os.getenv("DEMO_INGEST_TOKEN") if selected_mode.demo_enabled
+        else os.getenv("LIVE_INGEST_TOKEN")
     )
+    configured_api_token = api_token if api_token is not None else (mode_write_token or "")
+    mode_verifier_token = os.getenv(
+        "DEMO_VERIFIER_TOKEN" if selected_mode.demo_enabled else "LIVE_VERIFIER_TOKEN"
+    )
+    raw_verifier_token = verifier_token if verifier_token is not None else mode_verifier_token
     configured_verifier_token = raw_verifier_token if raw_verifier_token else None
-    raw_candidate_token = (
-        candidate_write_token
-        if candidate_write_token is not None
-        else os.getenv("SOC_CANDIDATE_WRITE_TOKEN")
+    mode_candidate_token = os.getenv(
+        "DEMO_CANDIDATE_WRITE_TOKEN" if selected_mode.demo_enabled else "LIVE_CANDIDATE_WRITE_TOKEN"
     )
+    raw_candidate_token = candidate_write_token if candidate_write_token is not None else mode_candidate_token
     configured_candidate_token = raw_candidate_token if raw_candidate_token else None
+    mode_read_token = (
+        os.getenv("DEMO_READ_TOKEN") if selected_mode.demo_enabled
+        else os.getenv("LIVE_READ_TOKEN")
+    )
     configured_read_token = (
-        read_api_token
-        if read_api_token is not None
-        else (os.getenv("SOC_API_READ_TOKEN") or configured_api_token)
+        read_api_token if read_api_token is not None else (mode_read_token or "")
     )
     public_read_only = _env_flag("SOC_PUBLIC_READ_ONLY", False)
-    if demo_mode and not readonly_mode:
-        # A hosted seeded demo must never expose public mutation endpoints.
-        readonly_mode = True
+    if seed_fixtures and selected_mode.live_enabled:
+        raise RuntimeError("synthetic fixture seeding is forbidden when SOC_MODE=live")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        if application.state.demo_mode:
-            application.state.demo_seed_summary = seed_demo_store(
-                application.state.store,
-                application.state.correlator,
-            )
-        yield
+        try:
+            if hasattr(application.state.store, "check"):
+                application.state.store.check()
+            if application.state.demo_object_store is not None:
+                application.state.demo_object_store.check()
+            if application.state.seed_demo_fixtures:
+                application.state.demo_seed_summary = seed_demo_store(
+                    application.state.store,
+                    application.state.correlator,
+                )
+            yield
+        finally:
+            if application.state.owns_demo_publisher and application.state.demo_publisher is not None:
+                application.state.demo_publisher.close()
+            if application.state.owns_store and hasattr(application.state.store, "close"):
+                application.state.store.close()
 
     app = FastAPI(
         title="Chain2Wire-SOC Provenance and Dialectical SOC",
         version="0.1.0",
         description=(
-            "Evidence-gated SOC API. Hosted demo mode serves deterministic synthetic "
-            "evidence read-only; it is not a production monitoring service."
+            "One shared Chain2Wire SOC engine with strictly isolated interactive DEMO "
+            "and production LIVE runtime modes."
         ),
         docs_url=None if readonly_mode else "/docs",
         redoc_url=None if readonly_mode else "/redoc",
@@ -136,24 +165,83 @@ def create_app(
     if enable_write_rate_limit:
         app.add_middleware(WriteRateLimitMiddleware)
     app.add_middleware(SafeRequestLoggingMiddleware)
-    configured_database = database_path or os.getenv(
-        "SOC_DATABASE_PATH", ":memory:"
+    configured_database = database_path or os.getenv("SOC_DATABASE_PATH", ":memory:")
+    database_url = (
+        os.getenv("LIVE_DATABASE_URL") if selected_mode.live_enabled
+        else os.getenv("DEMO_DATABASE_URL")
     )
-    app.state.store = store or SQLiteSocStore(
-        configured_database,
-        encryption_key=os.getenv("SOC_DATABASE_ENCRYPTION_KEY"),
-        require_encryption=os.getenv("SOC_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true",
+    database_schema = os.getenv(
+        "LIVE_DATABASE_SCHEMA" if selected_mode.live_enabled else "DEMO_DATABASE_SCHEMA",
+        selected_mode.name,
     )
+    if store is not None:
+        app.state.store = store
+    elif database_url:
+        app.state.store = PostgresSocStore(
+            database_url,
+            tenant=selected_mode.tenant_id,
+            schema=database_schema,
+        )
+    elif selected_mode.live_enabled:
+        raise RuntimeError("SOC_DATABASE_URL is required when SOC_MODE=live")
+    else:
+        # In-memory SQLite is retained only for unit tests and explicitly local
+        # CPU development. Compose/demo and live service profiles use PostgreSQL.
+        app.state.store = SQLiteSocStore(
+            configured_database,
+            encryption_key=os.getenv("SOC_DATABASE_ENCRYPTION_KEY"),
+            require_encryption=os.getenv("SOC_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true",
+        )
+
+    app.state.owns_store = store is None
     app.state.correlator = ProvenanceCorrelator()
+    app.state.engine = SharedSocEngine(app.state.store)
+    app.state.runtime_mode = selected_mode
+    app.state.mode = selected_mode.name
+    app.state.tenant_id = selected_mode.tenant_id
     app.state.read_only = readonly_mode
     app.state.candidate_write_token = configured_candidate_token
     app.state.demo_mode = demo_mode
+    app.state.seed_demo_fixtures = seed_fixtures
     app.state.demo_seed_summary = None
+    app.state.demo_publisher = demo_publisher
+    app.state.demo_object_store = demo_object_store
+    app.state.owns_demo_publisher = demo_publisher is None
+
+    if selected_mode.demo_enabled and (demo_publisher is None or demo_object_store is None):
+        if os.getenv("DEMO_KAFKA_BOOTSTRAP_SERVERS"):
+            settings = SocModeSettings.from_env(selected_mode)
+            settings.validate(role="api")
+            app.state.demo_publisher = demo_publisher or SocKafkaPublisher(settings)
+            app.state.demo_object_store = demo_object_store or S3ObjectStore(settings)
+    if selected_mode.live_enabled:
+        # No demo routes, simulator publisher, reset token or DEMO bucket are
+        # loaded into the LIVE process.
+        app.state.demo_publisher = None
+        app.state.demo_object_store = None
     metrics = install_http_metrics(
         app,
         service="soc",
         default_enabled=not readonly_mode,
     )
+
+    auth_mode = os.getenv("SOC_AUTH_MODE", "static").strip().lower()
+    if auth_mode not in {"static", "jwt"}:
+        raise RuntimeError("SOC_AUTH_MODE must be static or jwt")
+
+    def require_jwt(
+        authorization: str | None,
+        *,
+        roles: tuple[str, ...],
+    ) -> SocPrincipal:
+        try:
+            return verify_authorization_header(
+                authorization,
+                tenant_id=app.state.tenant_id,
+                allowed_roles=roles,
+            )
+        except JwtAuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
 
     def require_writable(request: Request, authorization: str | None) -> None:
         if app.state.read_only:
@@ -162,6 +250,9 @@ def create_app(
                 detail="This hosted SOC demo is read-only; mutation endpoints are disabled.",
                 headers={"Allow": "GET"},
             )
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Ingestor", "Analyst"))
+            return
         if configured_api_token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
@@ -181,6 +272,7 @@ def create_app(
     def require_verifier_writable(
         request: Request,
         supplied_verifier_token: str | None,
+        authorization: str | None = None,
     ) -> None:
         """Require a credential separate from the general SOC write token.
 
@@ -188,6 +280,9 @@ def create_app(
         may submit verdict records. This preserves CPU-only local development
         while failing closed for remote peers.
         """
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Analyst",))
+            return
         if configured_verifier_token:
             supplied = supplied_verifier_token or ""
             if not supplied or not hmac.compare_digest(
@@ -214,6 +309,9 @@ def create_app(
         # demonstration. Any non-demo deployment must authenticate private data.
         if app.state.read_only and public_read_only:
             return
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Read-Only", "Ingestor", "Analyst"))
+            return
         if configured_read_token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
@@ -239,6 +337,9 @@ def create_app(
                 status_code=405,
                 detail="static candidate ingestion is disabled in read-only mode",
             )
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Analyst",))
+            return
         expected = app.state.candidate_write_token
         if expected is None:
             # Candidate ingestion has its own least-privilege token. Do not
@@ -266,6 +367,9 @@ def create_app(
     ) -> None:
         # Unlike ordinary health/demo reads, candidate metadata is never
         # exposed to anonymous public-demo traffic.
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Read-Only", "Analyst"))
+            return
         if configured_read_token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
@@ -290,10 +394,15 @@ def create_app(
         return {
             "status": "ok",
             "service": "soc-orchestrator",
-            "backend": "sqlite",
+            "backend": "postgresql" if isinstance(app.state.store, PostgresSocStore) else "sqlite-test-only",
             "langgraph_available": _langgraph_available(),
             "read_only": app.state.read_only,
+            "mode": app.state.mode,
+            "tenant_id": app.state.tenant_id,
             "demo_mode": app.state.demo_mode,
+            "interactive_demo": app.state.demo_mode and not app.state.read_only,
+            "live_mode": app.state.runtime_mode.live_enabled,
+            "demo_simulator_available": app.state.demo_publisher is not None and app.state.demo_object_store is not None,
             "seed_summary": app.state.demo_seed_summary,
         }
 
@@ -317,7 +426,7 @@ def create_app(
             )
         require_writable(request, authorization)
         if record_request.record_type == "sandbox_verdict":
-            require_verifier_writable(request, verifier_authorization)
+            require_verifier_writable(request, verifier_authorization, authorization)
         try:
             record = parse_soc_record(record_request.record_type, record_request.payload)
             inserted = app.state.store.add_record(
@@ -402,13 +511,11 @@ def create_app(
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
         require_writable(request, authorization)
-        records = app.state.store.records_for_scenario(correlate_request.scenario_id)
         try:
-            incident = app.state.correlator.correlate(records, correlate_request.scenario_id)
+            result = app.state.engine.analyze_scenario(correlate_request.scenario_id)
+            return result["incident"]
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        app.state.store.save_incident(incident)
-        return incident.model_dump(mode="json")
 
     @app.post("/api/v1/incidents/{incident_id}/triage")
     def triage(
@@ -417,18 +524,12 @@ def create_app(
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
         require_writable(request, authorization)
-        incident = app.state.store.get_incident(incident_id)
-        if incident is None:
-            raise HTTPException(status_code=404, detail="incident not found")
-        records = app.state.store.records_by_ids(incident.record_ids)
-        if not records:
-            raise HTTPException(status_code=409, detail="incident evidence is unavailable")
         try:
-            decision = run_dialectical_triage(incident, records)
+            return app.state.engine.triage(incident_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="incident not found") from exc
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        app.state.store.save_decision(decision)
-        return decision.model_dump(mode="json")
 
     @app.get("/api/v1/incidents")
     def list_incidents(
@@ -729,6 +830,229 @@ def create_app(
             content=build_sarif(incident, decision, records),
             media_type="application/sarif+json",
         )
+
+
+
+    def require_demo_mode() -> None:
+        if not app.state.runtime_mode.demo_enabled:
+            raise HTTPException(
+                status_code=404,
+                detail="interactive demo routes do not exist when SOC_MODE=live",
+            )
+
+    def require_demo_operator(
+        request: Request,
+        authorization: str | None,
+        *,
+        reset: bool = False,
+    ) -> None:
+        require_demo_mode()
+        settings_token = (
+            os.getenv("DEMO_RESET_TOKEN") if reset else os.getenv("DEMO_OPERATOR_TOKEN")
+        )
+        expected = settings_token or ""
+        if auth_mode == "jwt":
+            require_jwt(
+                authorization,
+                roles=("Admin",) if reset else ("Analyst",),
+            )
+            return
+        if expected:
+            supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+            if (
+                not authorization
+                or not authorization.startswith("Bearer ")
+                or not hmac.compare_digest(supplied, expected)
+            ):
+                raise HTTPException(status_code=401, detail="valid dedicated DEMO operator credential required")
+            return
+        peer = request.client.host if request.client else ""
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail="set DEMO_OPERATOR_TOKEN / DEMO_RESET_TOKEN before exposing the interactive demo",
+            )
+
+    @app.get("/api/v1/demo/scenarios")
+    def demo_scenarios(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_mode()
+        require_readable(request, authorization)
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "scenarios": list_demo_scenarios(),
+            "simulation_policy": {
+                "payload_execution": False,
+                "external_network_activity": False,
+                "soar_mode": "DRY_RUN",
+            },
+        }
+
+    @app.post("/api/v1/demo/scenarios/{scenario_key}/run", status_code=202)
+    def trigger_demo_scenario(
+        scenario_key: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_operator(request, authorization)
+        if app.state.read_only:
+            raise HTTPException(status_code=405, detail="interactive demo mutations are disabled in read-only mode")
+        if app.state.demo_publisher is None or app.state.demo_object_store is None:
+            raise HTTPException(status_code=503, detail="DEMO Kafka or evidence bucket is not configured")
+        if not isinstance(app.state.store, PostgresSocStore):
+            raise HTTPException(status_code=503, detail="interactive DEMO requires its isolated PostgreSQL schema")
+        if scenario_key not in SCENARIOS:
+            raise HTTPException(status_code=404, detail="unknown interactive demo scenario")
+
+        run_id = new_run_id()
+        scenario = build_demo_scenario(scenario_key, run_id)
+        epoch = app.state.store.get_demo_epoch()
+        app.state.store.create_demo_run(
+            run_id, scenario["scenario_id"], scenario_key, epoch=epoch
+        )
+        app.state.store.record_demo_event(
+            run_id,
+            stage="simulator",
+            status="QUEUED",
+            payload={
+                "scenario": scenario_key,
+                "title": SCENARIOS[scenario_key]["title"],
+                "attack_tags": scenario["attack_tags"],
+                "record_count": len(scenario["records"]),
+            },
+        )
+
+        accepted: list[str] = []
+        try:
+            total = len(scenario["records"])
+            for sequence, item in enumerate(scenario["records"]):
+                record_type = item["record_type"]
+                payload = item["payload"]
+                typed = parse_soc_record(record_type, payload)
+                record_id = get_record_id(typed)
+                body = (
+                    __import__("json").dumps(
+                        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                    ).encode("utf-8")
+                )
+                raw = app.state.demo_object_store.put_evidence(
+                    body, content_type="application/json"
+                )
+                envelope = {
+                    "mode": "demo",
+                    "tenant_id": "DEMO",
+                    "record_type": record_type,
+                    "event_id": record_id,
+                    "payload": payload,
+                    "raw_object": {
+                        "bucket": raw.bucket,
+                        "key": raw.key,
+                        "sha256": raw.sha256,
+                        "size_bytes": raw.size_bytes,
+                    },
+                    "run_id": run_id,
+                    "scenario_id": scenario["scenario_id"],
+                    "demo_epoch": epoch,
+                    "sequence": sequence,
+                    "total_records": total,
+                    "attack_tags": scenario["attack_tags"],
+                }
+                app.state.demo_publisher.publish(record_id, envelope)
+                accepted.append(record_id)
+        except Exception as exc:
+            app.state.store.update_demo_run(
+                run_id,
+                status="FAILED",
+                result={
+                    "accepted_records": len(accepted),
+                    "error_class": type(exc).__name__,
+                    "attack_tags": scenario["attack_tags"],
+                },
+            )
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "message": "DEMO scenario publication failed; run is marked failed",
+                    "run_id": run_id,
+                    "accepted_records": len(accepted),
+                    "error_class": type(exc).__name__,
+                },
+            ) from exc
+
+        app.state.store.record_demo_event(
+            run_id,
+            stage="broker",
+            status="PUBLISHED",
+            payload={"topic": os.getenv("DEMO_KAFKA_TOPIC", "chain2wire.demo.events.v1"), "record_ids": accepted},
+        )
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "run_id": run_id,
+            "scenario_id": scenario["scenario_id"],
+            "scenario": scenario_key,
+            "status": "QUEUED",
+            "accepted_records": len(accepted),
+            "record_ids": accepted,
+            "attack_tags": scenario["attack_tags"],
+            "soar": {"mode": "DRY_RUN", "execution_performed": False},
+        }
+
+    @app.get("/api/v1/demo/runs/{run_id}")
+    def get_demo_run(
+        run_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_mode()
+        require_readable(request, authorization)
+        if not isinstance(app.state.store, PostgresSocStore):
+            raise HTTPException(status_code=503, detail="DEMO run state requires PostgreSQL")
+        result = app.state.store.get_demo_run(run_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="DEMO run not found")
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "run": result,
+        }
+
+    @app.post("/api/v1/demo/reset")
+    def reset_demo_state(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_operator(request, authorization, reset=True)
+        if app.state.read_only:
+            raise HTTPException(status_code=405, detail="DEMO reset is disabled in read-only mode")
+        if not isinstance(app.state.store, PostgresSocStore) or app.state.demo_object_store is None:
+            raise HTTPException(status_code=503, detail="DEMO reset requires PostgreSQL and its isolated evidence bucket")
+        summary = app.state.store.reset_demo_state()
+        try:
+            summary["objects_deleted"] = app.state.demo_object_store.delete_tenant_objects()
+        except Exception as exc:
+            app.state.store.audit(
+                "demo.reset.object_store_error",
+                {"error_class": type(exc).__name__, "epoch": summary["new_epoch"]},
+                actor="demo_operator",
+            )
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "message": "DEMO database reset completed, but object-store cleanup failed",
+                    "new_epoch": summary["new_epoch"],
+                    "error_class": type(exc).__name__,
+                },
+            ) from exc
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "status": "RESET",
+            **summary,
+        }
 
     return app
 
