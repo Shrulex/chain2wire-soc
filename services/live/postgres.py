@@ -58,6 +58,7 @@ class PostgresLiveRepository:
         if pool is None:
             try:
                 from psycopg_pool import ConnectionPool
+            from psycopg.rows import dict_row
             except ImportError as exc:
                 raise RuntimeError("install the live extra (psycopg[pool]) for PostgreSQL support") from exc
             pool = ConnectionPool(
@@ -65,7 +66,7 @@ class PostgresLiveRepository:
                 min_size=1,
                 max_size=12,
                 timeout=10,
-                kwargs={"autocommit": False},
+                kwargs={"autocommit": False, "row_factory": dict_row},
                 open=True,
             )
         self.pool = pool
@@ -84,6 +85,7 @@ class PostgresLiveRepository:
 
     def consume_rate_limit(self, scope_fingerprint: str, *, window_start: int, limit: int) -> int:
         with self.pool.connection() as conn:
+            conn.execute("DELETE FROM live_rate_limits WHERE window_start < %s", (window_start - 5,))
             row = conn.execute(
                 """
                 INSERT INTO live_rate_limits(scope_fingerprint, window_start, request_count)
