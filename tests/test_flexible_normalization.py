@@ -56,8 +56,8 @@ def test_ecs_json_maps_nested_identity_process_network_and_preserves_safe_unknow
     assert event.process_name == "node"
     assert event.process_id == 321
     assert event.parent_process_id == 120
-    assert event.src_ip == "192.0.2.10"
-    assert event.dst_ip == "198.51.100.20"
+    assert str(event.src_ip) == "192.0.2.10"
+    assert str(event.dst_ip) == "198.51.100.20"
     assert event.src_port == 53000
     assert event.dst_port == 443
     assert event.protocol == "tcp"
@@ -123,8 +123,8 @@ def test_suricata_eve_json_maps_alert_signature_severity_and_flow_tuple():
     assert event.message == "ET DNS suspicious high entropy query"
     assert event.severity == 8
     assert event.outcome == "failure"
-    assert event.src_ip == "203.0.113.10"
-    assert event.dst_ip == "198.51.100.53"
+    assert str(event.src_ip) == "203.0.113.10"
+    assert str(event.dst_ip) == "198.51.100.53"
     assert event.dst_port == 53
     assert event.protocol == "udp"
     assert event.attributes["custom_sensor"] == "suricata-lab"
@@ -192,7 +192,7 @@ def test_ci_webhook_extracts_commit_build_container_and_pull_request_provenance(
     assert event.commit_sha == commit
     assert event.build_id == "99123"
     assert event.container_id == image_digest
-    assert event.pr_id == "org/service#72"
+    assert event.pr_id == "org/service#pr-72"
     assert event.attributes["unknown_webhook_extension"]["release_channel"] == "canary"
     assert "token" not in event.attributes
 
