@@ -277,13 +277,20 @@ def verify_role_and_rls(settings: dict[str, str]) -> dict[str, Any]:
             sql=(
                 "BEGIN; SET LOCAL search_path TO live, public; "
                 "SELECT set_config('app.soc_tenant', 'DEMO', true); "
-                f"SELECT count(*) FROM live.soc_records WHERE record_id={_literal(sentinel)}; "
+                "SELECT current_user || '|' || session_user || '|' "
+                "|| current_setting('row_security') || '|' || count(*)::text "
+                "|| '|' || COALESCE(string_agg(tenant_id, ','), '') "
+                f"FROM live.soc_records WHERE record_id={_literal(sentinel)}; "
                 "COMMIT"
             ),
         ).stdout.strip().splitlines()
-        if not spoofed_read or spoofed_read[-1] != "0":
+        result_row = spoofed_read[-1] if spoofed_read else ""
+        result_fields = result_row.split("|")
+        if len(result_fields) != 5 or result_fields[0] != runtime or result_fields[1] != runtime or result_fields[2] != "on" or result_fields[3] != "0" or result_fields[4] != "":
             raise RuntimeError(
-                "LIVE runtime role read a DEMO tenant row after spoofing app.soc_tenant"
+                "LIVE RLS read-isolation probe did not hide the DEMO sentinel; "
+                f"runtime={runtime!r}, output={spoofed_read!r}, "
+                f"policies={policy_rows!r}, rls_flags={rls_flags!r}"
             )
 
         _expect_denied(
