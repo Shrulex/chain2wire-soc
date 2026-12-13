@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAllowedLiveApiBase } from "@/lib/live-auth";
 
 function privateJson(detail: string, status: number): NextResponse {
   return NextResponse.json(
@@ -14,20 +15,16 @@ function privateJson(detail: string, status: number): NextResponse {
 }
 
 function configuredBase(): URL | null {
-  const configured = process.env.LIVE_SOC_API_BASE_URL?.trim();
-  if (!configured) return null;
-  try {
-    const base = new URL(configured);
-    const local = new Set(["localhost", "127.0.0.1", "[::1]"]);
-    if (!["http:", "https:"].includes(base.protocol)) return null;
-    if (base.protocol !== "https:" && !local.has(base.hostname)) return null;
-    return base;
-  } catch {
-    return null;
-  }
+  const configured = process.env.LIVE_SOC_API_BASE_URL;
+  if (!isAllowedLiveApiBase(configured)) return null;
+  return new URL(configured);
 }
 
-export async function proxyLiveRead(\n  request: Request,\n  path: string,\n  method: "GET" | "PATCH" = "GET",\n): Promise<NextResponse> {
+export async function proxyLiveRead(
+  request: Request,
+  path: string,
+  method: "GET" | "PATCH" = "GET",
+): Promise<NextResponse> {
   const authorization = request.headers.get("authorization") || "";
   if (!/^Bearer [A-Za-z0-9._~-]{40,16384}$/.test(authorization)) {
     return privateJson("A valid operator JWT is required.", 401);
