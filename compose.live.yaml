@@ -125,6 +125,7 @@ services:
       LIVE_KAFKA_DLQ_TOPIC: chain2wire.live.quarantine.v1
       LIVE_S3_ENDPOINT_URL: http://live-minio:9000
       LIVE_S3_REGION: us-east-1
+      LIVE_S3_SERVER_SIDE_ENCRYPTION: "${LIVE_S3_SERVER_SIDE_ENCRYPTION:-none}"
       LIVE_S3_ACCESS_KEY_ID: "${LIVE_S3_ACCESS_KEY_ID:?Set LIVE_S3_ACCESS_KEY_ID in .env}"
       LIVE_S3_SECRET_ACCESS_KEY: "${LIVE_S3_SECRET_ACCESS_KEY:?Set LIVE_S3_SECRET_ACCESS_KEY in .env}"
       LIVE_RAW_BUCKET: "${LIVE_RAW_BUCKET:-chain2wire-live-raw}"
