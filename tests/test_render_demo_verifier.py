@@ -54,8 +54,8 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             )
         if url.endswith("/api/code-candidates?limit=3"):
             raise urllib.error.HTTPError(
-                url, 503, "Service Unavailable", {},
-                io.BytesIO(b'{"detail":"Private code-candidate inventory is disabled in this dashboard environment."}'),
+                url, 401, "Unauthorized", {},
+                io.BytesIO(b'{"detail":"Valid local dashboard operator token required."}'),
             )
         if url.endswith("/"):
             return _Response("<html><h1>Chain2Wire</h1></html>")
@@ -146,8 +146,8 @@ def test_hosted_verifier_accepts_seeded_read_only_demo():
             )
         if url.endswith("/api/code-candidates?limit=3"):
             raise urllib.error.HTTPError(
-                url, 503, "Service Unavailable", {},
-                io.BytesIO(b'{"detail":"Private code-candidate inventory is disabled in this dashboard environment."}'),
+                url, 401, "Unauthorized", {},
+                io.BytesIO(b'{"detail":"Valid local dashboard operator token required."}'),
             )
         for page, heading in (
             ("/", "Chain2Wire"), ("/provenance", "Provenance graph"),
