@@ -86,7 +86,7 @@ In the production LIVE profile, all protected endpoints require a short-lived op
 
 The dashboard prompts for the operator JWT and forwards it to the LIVE API. It keeps the token in page memory only; it is not written to localStorage or cookies.
 
-The /live dashboard is read-only. It has no triage disposition buttons, SOAR switches or containment actions.
+The /live dashboard supports read-only telemetry review and analyst case-workflow updates for Analyst/Admin JWTs. Case status, assignee, severity and SLA are separate from the machine I-C-J verdict. Case changes are audited. The dashboard has no SOAR enforcement or containment controls.
 
 ## Processing and evidence guarantees
 
@@ -140,3 +140,18 @@ The production Compose profile sets SOC_AUTH_MODE=jwt. Configure SOC_JWT_ISSUER 
 The repository verifies these claims but does not host a user directory, sign tokens or implement an OIDC login page. Connect a trusted identity provider that can issue the configured HS256 format; do not hand out a shared long-lived bearer token. The local static bearer-token mode exists only for test/legacy compatibility and the LIVE API refuses to start in deployed mode unless SOC_AUTH_MODE=jwt.
 
 To rotate: add a new kid and a new random signing secret to SOC_JWT_SIGNING_KEYS while retaining the old kid; roll the API; configure the identity provider to issue new tokens with the new kid; wait for all old one-hour tokens to expire (plus clock skew); then remove the old kid and roll again. Keep signing secrets in a secret manager, never in source control or build arguments.
+
+
+## LIVE case management
+
+Incident rows preserve the detector's `status` as the machine I-C-J verdict. The separate `case_status` workflow accepts NEW, ACKNOWLEDGED, INVESTIGATING, ESCALATED, RESOLVED and CLOSED with constrained transitions. Analysts or Admins can update workflow state and assign an analyst with:
+
+```bash
+curl --fail-with-body -X PATCH \
+  http://127.0.0.1:8010/v1/incidents/<incident-id>/case \
+  -H "Authorization: Bearer $LIVE_ANALYST_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"case_status":"ACKNOWLEDGED","assigned_to":"analyst@example.com"}'
+```
+
+Severity and SLA deadlines are initially derived from the strongest normalized evidence severity (critical 15 min, high 60 min, medium 8 hours, low 24 hours). These are starting policy defaults, not an externally approved service-level agreement. Each case update is appended to the LIVE audit hash chain; the original I-C-J verdict is not rewritten.
