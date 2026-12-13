@@ -42,7 +42,7 @@ def test_neo4j_healthcheck_uses_the_configured_password():
     environment = neo4j["environment"]
     healthcheck = " ".join(neo4j["healthcheck"]["test"])
 
-    expected_password = "${NEO4J_PASSWORD:-chain2wire_local_only}"
+    expected_password = "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
     assert environment["NEO4J_AUTH"] == f"neo4j/{expected_password}"
     assert environment["NEO4J_PASSWORD"] == expected_password
     assert "$$NEO4J_PASSWORD" in healthcheck
