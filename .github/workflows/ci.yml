@@ -199,6 +199,7 @@ jobs:
         env:
           SOC_READ_ONLY: "true"
           SOC_MODE: "demo"
+          SOC_DEMO_MODE: "false"
           SOC_DATABASE_PATH: /tmp/chain2wire-ci-smoke.sqlite3
         run: |
           nohup python -m uvicorn services.soc.main:app --host 127.0.0.1 --port 8004 --no-access-log > /tmp/chain2wire-api.log 2>&1 &
