@@ -1,22 +1,6 @@
 name: OpenSSF malicious package dataset admission
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "eval/openssf_malicious_dataset.py"
-      - "eval/match_sbom_openssf.py"
-      - "eval/verify_openssf_dataset.py"
-      - "tests/test_openssf_malicious_dataset.py"
-      - "tests/test_match_sbom_openssf.py"
-      - "tests/test_openssf_package_feed.py"
-      - "tests/test_sbom_api.py"
-      - "services/soc/openssf_package_feed.py"
-      - "services/soc/store.py"
-      - "services/soc/main.py"
-      - "dashboard/app/sbom/page.tsx"
-      - "eval/verify_openssf_soc_integration.py"
-      - ".github/workflows/openssf-malicious-dataset.yml"
   pull_request:
     branches: [main]
     paths:
