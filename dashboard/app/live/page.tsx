@@ -110,7 +110,7 @@ export default function LiveWorkspacePage() {
           <section className="panel mini-panel" style={{ marginBottom: 20 }}>
             <div className="eyebrow">OPERATOR ACCESS</div>
             <h3>Unlock LIVE read view</h3>
-            <p className="policy-line">Enter the separate dashboard access token. It is held in page memory only and is not saved to browser storage. The backend read token remains on the dashboard server.</p>
+            <p className="policy-line">Enter an operator JWT issued by the configured identity provider. It remains in page memory only and is forwarded to the LIVE API, which enforces signature, tenant and role claims.</p>
             <div className="table-actions" style={{ justifyContent: "flex-start", marginTop: 14 }}>
               <input
                 className="search-input"
@@ -120,7 +120,7 @@ export default function LiveWorkspacePage() {
                 value={token}
                 onChange={(event) => setToken(event.target.value)}
                 onKeyDown={(event) => { if (event.key === "Enter" && token.length >= 32) void load(); }}
-                placeholder="LIVE dashboard access token"
+                placeholder="LIVE operator JWT"
                 aria-label="LIVE dashboard access token"
               />
               <button className="secondary-button" onClick={() => void load()} disabled={token.length < 32 || state === "loading"}>
