@@ -155,3 +155,35 @@ curl --fail-with-body -X PATCH \
 ```
 
 Severity and SLA deadlines are initially derived from the strongest normalized evidence severity (critical 15 min, high 60 min, medium 8 hours, low 24 hours). These are starting policy defaults, not an externally approved service-level agreement. Each case update is appended to the LIVE audit hash chain; the original I-C-J verdict is not rewritten.
+
+
+## Separate interactive DEMO profile
+
+The examiner Demo stack is intentionally a different Compose overlay and credential set. It is not the hosted Render read-only showcase. From WSL 2 with Docker available:
+
+```bash
+cp .env.demo.example .env.demo
+# Replace every placeholder with distinct random values (openssl rand -hex 32).
+./scripts/generate_local_kafka_pki.sh
+
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo up -d --build
+```
+
+Open the local Dashboard at `http://127.0.0.1:3000/demo-lab`. Configure `dashboard/.env.local` from `dashboard/.env.demo.example` and keep `DEMO_UI_ACCESS_TOKEN`, `DEMO_READ_TOKEN`, `DEMO_OPERATOR_TOKEN`, and `DEMO_RESET_TOKEN` distinct. The dashboard proxy sends the backend credentials from the server only. The public TLS overlay is optional and requires an owned domain and ACME email:
+
+```bash
+docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml -f compose.demo.public.yaml --profile demo --profile demo-public up -d --build
+```
+
+For an examiner CLI session, export the separate `DEMO_SOC_API_BASE_URL`, `DEMO_READ_TOKEN`, `DEMO_OPERATOR_TOKEN`, and `DEMO_RESET_TOKEN` values, then run:
+
+```bash
+python -m services.soc.demo_cli scenarios
+python -m services.soc.demo_cli run unsigned-container-deployment
+python -m services.soc.demo_cli status <run-id>
+python -m services.soc.demo_cli reset
+```
+
+Each scenario emits inert, schema-validated synthetic records through the DEMO Kafka topic and object bucket. The dashboard timeline shows the broker/worker ingestion and I-C-J/provenance stages when the worker completes them. The reset increments a DEMO epoch, clears only DEMO records/incidents/runs and deletes only the DEMO prefix from the DEMO buckets. Any already queued message from an earlier epoch is discarded by the worker. It cannot address LIVE database tables, buckets, topics, credentials or SOAR actions.
+
+The DEMO profile retains static, distinct local operator tokens for the examiner lab. For public exposure, put the dashboard behind the provided HTTPS ingress and do not publish the API, PostgreSQL, MinIO or Redpanda ports. The existing Render Free dashboard remains the older read-only synthetic showcase; it is not this interactive profile.
