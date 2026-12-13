@@ -45,7 +45,7 @@ class LiveSettings:
             return value
 
         return cls(
-            mode=env.get("CHAIN2WIRE_MODE", "").strip().upper(),
+            mode=env.get("SOC_MODE", env.get("CHAIN2WIRE_MODE", "")).strip().upper(),
             database_url=env.get("LIVE_DATABASE_URL", "").strip(),
             migration_database_url=env.get("LIVE_MIGRATION_DATABASE_URL", "").strip(),
             kafka_bootstrap_servers=env.get("LIVE_KAFKA_BOOTSTRAP_SERVERS", "").strip(),
