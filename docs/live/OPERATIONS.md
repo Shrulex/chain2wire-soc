@@ -121,3 +121,17 @@ The exact runtime variables are named in .env.live.example and compose.live.yaml
 The existing two Render Free services stay unchanged and continue to serve the synthetic DEMO. Render's Free tier is unsuitable for a continuous consumer and durable incident/evidence retention: Free web services spin down after 15 minutes without inbound traffic and have ephemeral local filesystems; Free Postgres is limited to 1 GB, expires after 30 days and has no backups. Render does not offer a Free background-worker plan. See the official [Free instance limits](https://render.com/docs/free), [pricing](https://render.com/pricing), and [private-network limits](https://render.com/docs/private-network).
 
 No paid service, Postgres, worker, Key Value, object store, plan upgrade, payment method or billing setting has been provisioned or changed for this branch. The production topology is documented and locally runnable, but hosted LIVE activation is intentionally blocked under the existing no-purchase constraint.
+
+
+## Optional LIVE SOAR dry-run planning
+
+Set independent LIVE_SOAR_ANALYST_TOKEN and LIVE_SOAR_COMMANDER_TOKEN values in .env.live, then recreate the LIVE API. These credentials provide fixed analyst/incident-commander roles; there is no client-supplied role field. The API supports only POST /v1/soar/plans for an existing LIVE incident. It returns an auditable DRY_RUN plan and cannot execute response actions. Example:
+
+```bash
+curl --fail-with-body -X POST http://127.0.0.1:8010/v1/soar/plans \
+  -H "Authorization: Bearer $LIVE_SOAR_ANALYST_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"playbook_id":"evidence-enrichment","incident_id":"<existing-live-incident-id>","targets":["asset:example"]}'
+```
+
+The plan request is rate-limited in PostgreSQL and recorded in the LIVE audit chain. The endpoint-containment and indicator-blocking playbooks remain disabled. No execution endpoint or vendor adapter exists. Leave both operator credentials unset to keep the API route disabled.
