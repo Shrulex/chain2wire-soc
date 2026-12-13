@@ -273,9 +273,10 @@ def test_demo_loopback_ports_use_a_host_access_bridge_without_changing_private_d
 
     assert api["ports"] == ["127.0.0.1:${DEMO_API_PORT:-8002}:8002"]
     assert dashboard["ports"] == ["${DEMO_DASHBOARD_BIND:-127.0.0.1}:${DEMO_DASHBOARD_PORT:-3000}:3000"]
-    assert api["networks"] == ["demo_private", "demo_host_access"]
-    assert dashboard["networks"] == ["demo_private", "demo_host_access"]
+    assert api["networks"] == ["demo_private", "demo_dashboard_private", "demo_host_access"]
+    assert dashboard["networks"] == ["demo_dashboard_private", "demo_host_access"]
     assert overlay["networks"]["demo_private"]["internal"] is True
+    assert overlay["networks"]["demo_dashboard_private"]["internal"] is True
     host_access = overlay["networks"]["demo_host_access"]
     assert host_access["driver"] == "bridge"
     assert host_access["driver_opts"]["com.docker.network.bridge.enable_ip_masquerade"] == "false"
