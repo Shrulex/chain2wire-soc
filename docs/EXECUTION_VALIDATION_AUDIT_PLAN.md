@@ -1,8 +1,8 @@
 # Chain2Wire-SOC Execution, Testing, Validation and Audit Plan
 
-**Revision:** 1.0  
-**Date:** 13 December 2026  
-**Baseline:** main `1aed46f8045548c8f220298e4ae8ba7b93dedc7a` (PR #155 merged)  
+**Revision:** 1.1  
+**Date:** 14 December 2026  
+**Baseline:** main `75889cac4c018e304398e09e527381763b482d9f` (PR #159 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,7 +10,7 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `1aed46f8045548c8f220298e4ae8ba7b93dedc7a`, the squash merge of PR #155. PR #146 is the consolidated runtime implementation; PR #155 adds tenant-bound RLS and real PostgreSQL role/recovery acceptance.
+- The default branch `main` is at `75889cac4c018e304398e09e527381763b482d9f`, the squash merge of PR #159. PR #146 is the consolidated runtime implementation; PR #155 adds LIVE database security/recovery acceptance; PR #158 adds DEMO RLS/reset acceptance; PR #159 adds LIVE object-store backup/restore acceptance.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
@@ -34,6 +34,16 @@ PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155) is merged as `1aed
 The LIVE job applied migrations and runtime role setup, then verified 75 table privileges with the actual restricted database role; six forbidden database operations were denied. The RLS probe verified that a session trying to change the tenant setting could neither read a DEMO row nor insert one into LIVE. A custom-format PostgreSQL dump was restored to an ephemeral scratch database, and table counts plus audit-chain continuity matched the source. The same run restarted PostgreSQL, MinIO, Redpanda, the worker and API, then confirmed the synthetic event survived in PostgreSQL, the raw object's SHA-256 still verified, the worker heartbeat recovered and `/live` returned HTTP 200.
 
 This is reproducible in-stack acceptance evidence for restricted-role behaviour, fixed-tenant RLS, a scratch PostgreSQL restore and orderly service restart. It is not off-host backup/restore, point-in-time recovery, abrupt-failure/backpressure testing, external IdP acceptance, a cross-mode penetration test of every service boundary, production reliability or detection-quality evaluation.
+
+
+### Post-merge DEMO and object-store recovery acceptance — PRs #158 and #159
+
+**PR #158** ([merged](https://github.com/Shrulex/chain2wire-soc/pull/158), commit `36cf12fe211a13054eaad07e9fcef5562a46e5dc)) passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49153104823), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49153104900) and [full Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49153104822). The DEMO runtime role was checked against 40 table privileges; seven RLS tables were forced; seven explicit permission denials succeeded; a spoofed LIVE tenant context could not read, insert or delete the LIVE sentinel. The distinct DEMO reset token was required; reset advanced the epoch, hid the previous run and deleted six DEMO evidence objects.
+
+**PR #159** ([merged](https://github.com/Shrulex/chain2wire-soc/pull/159), commit `75889cac4c018e304398e09e527381763b482d9f)) passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897783) with **690 passed, 11 skipped, 1 warning**, [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897707) and [full Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897709). The LIVE job backed up a 352-byte synthetic raw object with SHA-256 `0fb002dea7c757ece52ad6978524529643312d34ea0de21b994e9f4bb911beb3` into the distinct evidence bucket using the restricted application identity. A Silo administrator utility placed a versioned delete marker on the raw key. The same restricted application identity restored the original canonical raw key from the evidence copy; source, backup and restored bytes all passed SHA-256 verification.
+
+These results extend the evidence for DEMO database isolation/reset and LIVE object integrity. The PR #159 object restore was in the **same ephemeral Silo instance**; it is not off-host backup, independent media, PITR, replication or full disaster recovery. The test volumes and synthetic artifacts were destroyed after the job.
+
 
 ### Research-report findings translated into priorities
 
@@ -191,13 +201,13 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 5. Current go/no-go decision
 
-**Main branch:** PR #146 merged the consolidated interactive DEMO/LIVE implementation as `0c9409bf3dcfe273fbf49011e593b3a506f90705`; PR #155 merged schema-bound tenant RLS and LIVE database/restart acceptance as `1aed46f8045548c8f220298e4ae8ba7b93dedc7a`. PR #146 passed all eight configured workflows. PR #155 passed its [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385209), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385076) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150).
+**Main branch:** PR #146 merged the consolidated DEMO/LIVE runtime; PR #155 merged LIVE PostgreSQL/RLS/restart acceptance; PR #158 merged DEMO forced-RLS/reset authorization; and PR #159 merged the LIVE S3 application-role backup/restore drill. Main is `75889cac4c018e304398e09e527381763b482d9f`. PR #159 passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897783), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897707) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897709).
 
 **Hosted Render:** the existing Free deployment remains a read-only synthetic showcase. No LIVE telemetry is sent to it. Hosted LIVE is NO-GO under the zero-purchase constraint and because durable infrastructure, identity, monitoring, backups and recovery have not been supplied.
 
-**Interactive DEMO:** the isolated Compose profile and epoch-fenced simulator are implemented. Post-merge [Dual-runtime Compose integration run #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) successfully started the full DEMO Compose stack on an ephemeral GitHub-hosted Docker runner and completed an inert scenario through simulator, broker and worker/ingestion stages. The run also confirmed the DRY_RUN/no-execution guarantee and loopback-only API/dashboard publication. This is HTTP/runtime acceptance, not browser-level manual acceptance or fault-injection proof.
+**Interactive DEMO:** the isolated Compose profile and epoch-fenced simulator are implemented. PR #158 verified the actual DEMO database privilege matrix, fixed-tenant RLS, cross-tenant sentinel isolation and the dedicated reset token/epoch/object cleanup path. PR #159's full Compose run also started the stack, completed the inert scenario through simulator/broker/worker ingestion, verified DRY_RUN/no execution, loopback-only API/dashboard publication and S3/Kafka prefix/ACL isolation. This is ephemeral Linux-runner acceptance, not a browser-level manual examiner sign-off or independent penetration test.
 
-**LIVE lab:** the full Compose stack, synthetic JWT ingest, object-store SHA-256 verification, worker persistence and dashboard route were verified in the PR #146 post-merge run. PR #155 extended acceptance: the actual restricted role was checked against 75 table privileges and six forbidden operations; fixed-tenant RLS blocked spoofed-tenant reads and inserts; `pg_dump`/`pg_restore` to a temporary scratch database matched table-count and audit-chain snapshots; and an orderly restart of PostgreSQL, MinIO, Redpanda, worker and API retained the event/object and restored worker health. Still unproven: cross-mode denial across broker/object/API/dashboard/reset/network boundaries, abrupt outage/backpressure/ambiguous-ack replay testing, off-host independent backup/PITR and object-store recovery, production IdP/JWKS lifecycle, browser acceptance and independent security review.
+**LIVE lab:** PR #159's full Compose run validated the synthetic JWT→API→Redpanda→worker→PostgreSQL/object-store path, dashboard route, service restart and event/object integrity. PR #155 verified 75 LIVE database privileges, six denials, fixed-tenant RLS, scratch PostgreSQL restore and orderly service restart. PR #159's app-role S3 drill copied a 352-byte raw object into the distinct evidence bucket, simulated a versioned delete marker, then restored the raw key from the evidence copy with source/backup/restored SHA-256 checks passing. PR #158 separately completed DEMO RLS/reset validation. Still unproven: off-host/independent object backups, PITR and full disaster recovery; abrupt power-loss/backpressure/ambiguous-ack replay testing; production IdP/JWKS lifecycle; browser acceptance and independent security review.
 
 **Research evaluation:** no primary real-world dataset has passed the licence/label admission gates; no public-data model is trained and no real-world detection metric is claimed. SmartBugs parser compatibility and positive-only threat-intelligence admission checks do not establish classifier performance.
 
@@ -209,7 +219,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 2. Treat the post-merge Compose run as the verified baseline; perform the optional local examiner walkthrough only on a Docker-capable host with sufficient free resources. Do not require the constrained Windows laptop for CI smoke validation.
 3. Extend cross-mode access-denial testing beyond the already verified PostgreSQL RLS boundary: object bucket/prefix policy, broker topic/ACL/mTLS identity, API/dashboard route, epoch reset and network reachability.
 4. Inject abrupt Postgres, MinIO and Redpanda outages, worker/container termination, uncertain acknowledgements, duplicate delivery and backpressure; verify no source offset advances before durable persistence, replay remains idempotent and quarantine contains metadata only.
-5. Validate independently stored encrypted PostgreSQL and object-store backups, off-host restore, point-in-time recovery, key custody and complete disaster recovery into a separate environment. The PR #155 scratch restore is only an in-stack PostgreSQL restore.
+5. Validate independently stored encrypted PostgreSQL and object-store backups, off-host restore, point-in-time recovery, key custody and complete disaster recovery into a separate environment. PR #155 verified PostgreSQL scratch restore; PR #159 verified an in-stack object-store restore in the same ephemeral Silo instance. Neither is an off-host disaster-recovery exercise.
 6. Validate JWT issuer/audience/tenant/role/expiry/key rotation against a real trusted identity provider; do not use the placeholder identity URL or signing key from the template.
 7. Complete browser acceptance and independent security review. Keep production LIVE blocked until all required identity, TLS, durability, recovery, monitoring and security gates are evidenced.
 8. Continue dataset source/license/label review before any training or public detection-performance claim. Record experiment commits, manifests, hashes, commands, predictions, metrics and limitations.
