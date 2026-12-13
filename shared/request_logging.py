@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import traceback
 import uuid
 from typing import Any
 
@@ -41,6 +42,7 @@ class SafeRequestLoggingMiddleware:
         started = time.perf_counter()
         status_code = 500
         exception_type: str | None = None
+        exception_location: str | None = None
         response_started = False
         response_completed = False
         response_truncated = False
@@ -72,6 +74,15 @@ class SafeRequestLoggingMiddleware:
             # For an already-started stream, the status cannot be changed; close
             # the stream cleanly and mark the access record as truncated.
             exception_type = type(exc).__name__
+            # Record only the innermost application module and line. Exception
+            # messages, stack locals, source snippets, request data and absolute
+            # filesystem paths are intentionally excluded from access logs.
+            for frame, line_number in traceback.walk_tb(exc.__traceback__):
+                module_name = frame.f_globals.get("__name__")
+                if isinstance(module_name, str) and module_name.startswith(
+                    ("services.", "shared.", "eval.", "tests.")
+                ):
+                    exception_location = f"{module_name}:{line_number}"
             if not response_started:
                 body = b'{"detail":"Internal Server Error"}'
                 await send_with_request_id({
@@ -110,6 +121,8 @@ class SafeRequestLoggingMiddleware:
             }
             if exception_type is not None:
                 record["exception_type"] = exception_type
+            if exception_location is not None:
+                record["exception_location"] = exception_location
             if response_truncated:
                 record["response_truncated"] = True
 
