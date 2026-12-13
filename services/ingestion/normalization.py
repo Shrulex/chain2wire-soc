@@ -745,6 +745,12 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                         isinstance(sample, list) and any(isinstance(item, dict) and "class_uid" in item for item in sample)
                     ):
                         detected = "ocsf-json"
+                    elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
+                        detected = "ecs-json"
+                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample) and ("src_ip" in sample or "dest_ip" in sample):
+                        detected = "suricata-eve-json"
+                    elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
+                        detected = "ci-webhook-json"
             except json.JSONDecodeError:
                 try:
                     sample = json.loads(first)
@@ -789,19 +795,34 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
             except (ValueError, TypeError) as exc:
                 errors.append(ParseError(record_number, str(exc)[:240]))
         return detected, records, errors
-    if detected in {"json", "jsonl", "ocsf-json", "zeek-jsonl"}:
-        if detected in {"json", "ocsf-json"}:
+    if detected in {"json", "jsonl", "ocsf-json", "ecs-json", "suricata-eve-json", "ci-webhook-json", "zeek-jsonl"}:
+        def adapt(item: dict[str, Any]) -> dict[str, Any]:
+            if detected == "ecs-json":
+                return _ecs_record(item)
+            if detected == "suricata-eve-json":
+                return _suricata_record(item)
+            if detected == "ci-webhook-json":
+                return _ci_webhook_record(item)
+            return item
+
+        # Structured documents may be a JSON object/array. EVE exports may
+        # alternatively be one JSON event per line; accept both losslessly.
+        if detected in {"json", "ocsf-json", "ecs-json", "suricata-eve-json", "ci-webhook-json"}:
             try:
                 parsed = json.loads(text)
+            except json.JSONDecodeError:
+                if detected in {"json", "ocsf-json"}:
+                    raise TelemetryInputError("invalid JSON document; use JSONL for one-object-per-line input")
+                parsed = None
+            if parsed is not None:
                 items = parsed if isinstance(parsed, list) else [parsed]
                 for item in items:
                     if isinstance(item, dict):
-                        records.append(item)
+                        records.append(adapt(item))
                     else:
                         errors.append(ParseError(len(records) + len(errors) + 1, "JSON array entries must be objects"))
                 return detected, records, errors
-            except json.JSONDecodeError as exc:
-                raise TelemetryInputError("invalid JSON document; use JSONL for one-object-per-line input") from exc
+
         for line_number, line in enumerate(text.splitlines(), 1):
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
@@ -812,9 +833,9 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                 item = json.loads(line)
                 if not isinstance(item, dict):
                     raise ValueError("JSON record must be an object")
-                records.append(item)
-            except (json.JSONDecodeError, ValueError):
-                errors.append(ParseError(line_number, "invalid JSON object"))
+                records.append(adapt(item))
+            except (json.JSONDecodeError, ValueError, TypeError):
+                errors.append(ParseError(line_number, "invalid JSON object or schema adapter input"))
         return detected, records, errors
     if detected in {"csv", "tsv"}:
         reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=csv_delimiter)
