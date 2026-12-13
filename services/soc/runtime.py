@@ -63,6 +63,8 @@ class SocModeSettings:
     read_token: str
     demo_operator_token: str
     demo_reset_token: str
+    s3_server_side_encryption: str = "none"
+    s3_kms_key_id: str = ""
 
     @classmethod
     def from_env(
@@ -106,6 +108,8 @@ class SocModeSettings:
             # process never resolves or imports these environment variables.
             demo_operator_token=env.get("DEMO_OPERATOR_TOKEN", "").strip() if selected.demo_enabled else "",
             demo_reset_token=env.get("DEMO_RESET_TOKEN", "").strip() if selected.demo_enabled else "",
+            s3_server_side_encryption=value("S3_SERVER_SIDE_ENCRYPTION", "none"),
+            s3_kms_key_id=value("S3_KMS_KEY_ID"),
         )
 
     def validate(self, *, role: str) -> None:
@@ -134,6 +138,11 @@ class SocModeSettings:
             raise RuntimeError("SOC_S3_ENDPOINT_URL must be an absolute HTTP(S) URL")
         if endpoint.scheme != "https" and endpoint.hostname not in local:
             raise RuntimeError("SOC object storage must use HTTPS outside local Compose")
+        if endpoint.hostname not in local:
+            if self.s3_server_side_encryption not in {"AES256", "aws:kms"}:
+                raise RuntimeError("external SOC object storage requires SSE AES256 or aws:kms")
+            if self.s3_server_side_encryption == "aws:kms" and not self.s3_kms_key_id:
+                raise RuntimeError("SOC_S3_KMS_KEY_ID is required when SSE mode is aws:kms")
         if not self.s3_access_key_id or len(self.s3_secret_access_key) < 24:
             raise RuntimeError("dedicated SOC object-store credentials are required")
         if not self.raw_bucket or not self.evidence_bucket or self.raw_bucket == self.evidence_bucket:
