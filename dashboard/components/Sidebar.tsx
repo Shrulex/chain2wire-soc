@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export type SidebarPage = "overview" | "provenance" | "code-candidates" | "verification" | "telemetry" | "ingest" | "rules" | "intel" | "sbom" | "detail";
+export type SidebarPage = "overview" | "provenance" | "code-candidates" | "verification" | "telemetry" | "ingest" | "rules" | "intel" | "sbom" | "manual" | "detail";
 type SidebarState = "ready" | "loading" | "error";
 
 export default function Sidebar({
@@ -27,6 +27,10 @@ export default function Sidebar({
       <div className="side-label">WORKSPACE</div>
       <Link href="/" className={active === "overview" ? "nav-item active" : "nav-item"} aria-current={active === "overview" ? "page" : undefined}>
         <span className="nav-glyph">▦</span> Incident overview
+      </Link>
+      <div className="side-label">OPERATIONS</div>
+      <Link href="/manual" className={active === "manual" ? "nav-item active" : "nav-item"} aria-current={active === "manual" ? "page" : undefined}>
+        <span className="nav-glyph">?</span> Operator manual
       </Link>
       <div className="side-label">DATA & ANALYSIS</div>
       <Link href="/provenance" className={active === "provenance" ? "nav-item active" : "nav-item"} aria-current={active === "provenance" ? "page" : undefined}>

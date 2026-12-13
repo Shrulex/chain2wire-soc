@@ -67,6 +67,8 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             return _Response("<html><h1>Telemetry records</h1></html>")
         if url.endswith("/ingest"):
             return _Response("<html><h1>Import telemetry</h1></html>")
+        if url.endswith("/manual"):
+            return _Response("<html><h1>Operator manual</h1></html>")
         if url.endswith("/code-candidates"):
             return _Response("<html><h1>Code candidates</h1></html>")
         return _Response({"detail": "not found"})
@@ -81,7 +83,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
 
     assert report["passed"] is True
     assert report["data_mode"] == "empty_no_synthetic_seed"
-    assert report["check_count"] == 19
+    assert report["check_count"] == 20
     assert [
         {key: value for key, value in check.items() if key != "request_id"}
         for check in report["checks"][-4:]
@@ -98,7 +100,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
         and all(character in "0123456789abcdef" for character in check["request_id"])
         for check in checks_with_ids
     )
-    assert mocked.call_count == 19
+    assert mocked.call_count == 20
 
 
 def test_hosted_verifier_rejects_inconsistent_seed_summary():
@@ -154,6 +156,7 @@ def test_hosted_verifier_accepts_seeded_read_only_demo():
             ("/", "Chain2Wire"), ("/provenance", "Provenance graph"),
             ("/verification", "Verification lab"), ("/telemetry", "Telemetry records"),
             ("/ingest", "Import telemetry"), ("/code-candidates", "Code candidates"),
+            ("/manual", "Operator manual"),
         ):
             if url.endswith(page):
                 return _Response(f"<html><h1>{heading}</h1></html>")
@@ -168,7 +171,7 @@ def test_hosted_verifier_accepts_seeded_read_only_demo():
 
     assert report["passed"] is True
     assert report["data_mode"] == "synthetic_read_only_demo"
-    assert report["check_count"] == 19
+    assert report["check_count"] == 20
     assert report["checks"][1]["name"] == "api_incidents"
 
 

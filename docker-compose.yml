@@ -74,8 +74,8 @@ services:
     image: neo4j:5.24-community
     profiles: ["full-lab"]
     environment:
-      NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD:-chain2wire_local_only}"
-      NEO4J_PASSWORD: "${NEO4J_PASSWORD:-chain2wire_local_only}"
+      NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
     ports:
       - "127.0.0.1:7474:7474"
       - "127.0.0.1:7687:7687"
@@ -116,10 +116,10 @@ services:
       KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/ingestion.crt
       KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/ingestion.key
       EVENT_DB_PATH: /app/data/events.sqlite3
-      EVENT_DATABASE_ENCRYPTION_KEY: "${EVENT_DATABASE_ENCRYPTION_KEY:-}"
+      EVENT_DATABASE_ENCRYPTION_KEY: "${EVENT_DATABASE_ENCRYPTION_KEY:?Set EVENT_DATABASE_ENCRYPTION_KEY in .env}"
       EVENT_DATABASE_ENCRYPTION_REQUIRED: "true"
       INGEST_WEBHOOK_SECRET: "${INGEST_WEBHOOK_SECRET:-}"
-      INGEST_API_TOKEN: "${INGEST_API_TOKEN:-chain2wire-local-development-only}"
+      INGEST_API_TOKEN: "${INGEST_API_TOKEN:?Set INGEST_API_TOKEN in .env}"
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
@@ -152,10 +152,10 @@ services:
     command: ["uvicorn", "services.soc.main:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
     environment:
       SOC_DATABASE_PATH: /app/data/soc.sqlite3
-      SOC_DATABASE_ENCRYPTION_KEY: "${SOC_DATABASE_ENCRYPTION_KEY:-}"
+      SOC_DATABASE_ENCRYPTION_KEY: "${SOC_DATABASE_ENCRYPTION_KEY:?Set SOC_DATABASE_ENCRYPTION_KEY in .env}"
       SOC_DATABASE_ENCRYPTION_REQUIRED: "true"
-      SOC_API_TOKEN: "${SOC_API_TOKEN:-chain2wire-local-development-only}"
-      SOC_API_READ_TOKEN: "${SOC_API_READ_TOKEN:-${SOC_API_TOKEN:-chain2wire-local-development-only}}"
+      SOC_API_TOKEN: "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
+      SOC_API_READ_TOKEN: "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
       # Separate verifier identity; blank means loopback-only verifier writes.
       SOC_VERIFIER_TOKEN: "${SOC_VERIFIER_TOKEN:-}"
       # Dedicated, least-privilege static-candidate ingestion identity.
@@ -190,7 +190,7 @@ services:
       KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/relay.crt
       KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/relay.key
       SOC_API_URL: http://soc-api:8002
-      SOC_API_TOKEN: "${SOC_API_TOKEN:-chain2wire-local-development-only}"
+      SOC_API_TOKEN: "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
       SOC_API_ALLOW_INSECURE_HTTP: "true"
       SOC_RELAY_OFFSET_RESET: earliest
       SOC_RELAY_GROUP_ID: chain2wire-soc-relay-v1

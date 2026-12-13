@@ -42,7 +42,7 @@ def test_neo4j_healthcheck_uses_the_configured_password():
     environment = neo4j["environment"]
     healthcheck = " ".join(neo4j["healthcheck"]["test"])
 
-    expected_password = "${NEO4J_PASSWORD:-chain2wire_local_only}"
+    expected_password = "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
     assert environment["NEO4J_AUTH"] == f"neo4j/{expected_password}"
     assert environment["NEO4J_PASSWORD"] == expected_password
     assert "$$NEO4J_PASSWORD" in healthcheck
@@ -110,3 +110,43 @@ def test_redpanda_requires_mtls_and_does_not_publish_admin_api():
     assert broker["group_add"] == ["${KAFKA_CERT_GID:-1000}"]
     assert "redpanda_config:/etc/redpanda" in broker["volumes"]
     assert "9644" not in " ".join(broker["ports"])
+
+
+
+def test_full_lab_refuses_known_fallback_credentials_and_requires_separate_secrets():
+    services = load_compose()["services"]
+    ingestion_env = services["ingestion-api"]["environment"]
+    soc_env = services["soc-api"]["environment"]
+    relay_env = services["soc-relay"]["environment"]
+    neo4j_env = services["neo4j"]["environment"]
+
+    assert ingestion_env["INGEST_API_TOKEN"] == "${INGEST_API_TOKEN:?Set INGEST_API_TOKEN in .env}"
+    assert soc_env["SOC_API_TOKEN"] == "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
+    assert soc_env["SOC_API_READ_TOKEN"] == "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
+    assert relay_env["SOC_API_TOKEN"] == soc_env["SOC_API_TOKEN"]
+    assert ingestion_env["EVENT_DATABASE_ENCRYPTION_KEY"] == "${EVENT_DATABASE_ENCRYPTION_KEY:?Set EVENT_DATABASE_ENCRYPTION_KEY in .env}"
+    assert soc_env["SOC_DATABASE_ENCRYPTION_KEY"] == "${SOC_DATABASE_ENCRYPTION_KEY:?Set SOC_DATABASE_ENCRYPTION_KEY in .env}"
+    assert neo4j_env["NEO4J_PASSWORD"] == "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
+
+    compose_text = COMPOSE_PATH.read_text(encoding="utf-8")
+    assert "chain2wire-local-development-only" not in compose_text
+    assert "chain2wire_local_only" not in compose_text
+
+
+
+def test_relay_runtime_workflow_generates_required_compose_secrets_ephemerally():
+    workflow_path = ROOT / ".github" / "workflows" / "relay-runtime-smoke.yml"
+    workflow = workflow_path.read_text(encoding="utf-8")
+
+    assert "secrets.token_hex(32)" in workflow
+    assert "GITHUB_ENV" in workflow
+    for name in (
+        "NEO4J_PASSWORD",
+        "INGEST_API_TOKEN",
+        "EVENT_DATABASE_ENCRYPTION_KEY",
+        "SOC_DATABASE_ENCRYPTION_KEY",
+        "SOC_API_TOKEN",
+        "SOC_API_READ_TOKEN",
+    ):
+        assert name in workflow
+    assert "chain2wire-local-development-only" not in workflow

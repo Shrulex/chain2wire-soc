@@ -228,6 +228,7 @@ def verify(
         ("dashboard_verification_page", "/verification", "Verification lab"),
         ("dashboard_telemetry_page", "/telemetry", "Telemetry records"),
         ("dashboard_import_page", "/ingest", "Import telemetry"),
+        ("dashboard_manual_page", "/manual", "Operator manual"),
     ):
         page = check(name, f"{dashboard}{path}")
         if not isinstance(page, str) or heading.lower() not in page.lower():
