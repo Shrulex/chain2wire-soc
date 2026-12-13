@@ -29,6 +29,8 @@ class LiveSettings:
     alert_rpm: int
     worker_stale_seconds: int
     max_event_bytes: int
+    soar_analyst_token: str = ""
+    soar_commander_token: str = ""
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "LiveSettings":
@@ -64,6 +66,8 @@ class LiveSettings:
             alert_rpm=integer("LIVE_ALERT_WRITE_RPM", 60, 1, 100_000),
             worker_stale_seconds=integer("LIVE_WORKER_STALE_SECONDS", 90, 10, 3600),
             max_event_bytes=integer("LIVE_MAX_UPLOAD_BYTES", 10 * 1024 * 1024, 1024, 100 * 1024 * 1024),
+            soar_analyst_token=env.get("LIVE_SOAR_ANALYST_TOKEN", "").strip(),
+            soar_commander_token=env.get("LIVE_SOAR_COMMANDER_TOKEN", "").strip(),
         )
 
     @staticmethod
@@ -118,3 +122,10 @@ class LiveSettings:
                 raise RuntimeError("LIVE API credentials must each contain at least 32 characters")
             if len(set(tokens)) != 3:
                 raise RuntimeError("LIVE ingestion, alert, and read credentials must be distinct")
+            soar_tokens = tuple(
+                token for token in (self.soar_analyst_token, self.soar_commander_token) if token
+            )
+            if any(len(token) < 32 for token in soar_tokens):
+                raise RuntimeError("LIVE SOAR operator credentials must contain at least 32 characters")
+            if len(set(tokens + soar_tokens)) != len(tokens + soar_tokens):
+                raise RuntimeError("LIVE SOAR operator credentials must be distinct from all other LIVE credentials")
