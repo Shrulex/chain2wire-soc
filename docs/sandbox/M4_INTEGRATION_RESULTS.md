@@ -54,11 +54,11 @@ This uses a local Foundry EVM only. No public chain, RPC endpoint, wallet, trans
 
 ## Reproduction
 
-The dedicated branch `verification/m4-integration` contains the two opt-in workflows:
+The two workflows are:
 - `.github/workflows/m4-docker-sandbox.yml`
 - `.github/workflows/m4-foundry-verification.yml`
 
-Both can be run through GitHub Actions `workflow_dispatch`. Their branch-push trigger is restricted to the verification branch so these checks do not gate the Render deployment. They use fixed repository-owned fixtures only.
+Both can be run through GitHub Actions `workflow_dispatch`. They also run on pushes to `main` when their path filters match the corresponding workflow, test, verifier or fixture files. The dedicated `verification/m4-integration` branch remains an isolated trigger for the same checks. They use fixed repository-owned fixtures only on ephemeral GitHub-hosted Linux runners; they do not contact Render or any public chain.
 
 ## Security and research limitations
 
