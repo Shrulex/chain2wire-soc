@@ -1,6 +1,24 @@
 name: Dual-runtime Compose integration
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/dual-runtime-compose-integration.yml"
+      - "docker-compose.yml"
+      - "compose.demo.yaml"
+      - "compose.live.yaml"
+      - "services/ingestion/**"
+      - "services/soc/**"
+      - "services/live/**"
+      - "shared/**"
+      - "dashboard/**"
+      - "scripts/**"
+      - "config/**"
+      - "eval/create_compose_smoke_env.py"
+      - "eval/verify_compose_runtime.py"
+      - "eval/verify_postgres_runtime.py"
+      - "tests/test_compose_runtime_smoke.py"
   push:
     branches: [main]
     paths:
@@ -18,7 +36,6 @@ on:
       - "eval/create_compose_smoke_env.py"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
-      - "services/soc/migrations/**"
       - "tests/test_compose_runtime_smoke.py"
   workflow_dispatch:
 
