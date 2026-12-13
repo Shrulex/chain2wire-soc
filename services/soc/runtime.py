@@ -137,10 +137,19 @@ class SocModeSettings:
         if not self.raw_bucket or not self.evidence_bucket or self.raw_bucket == self.evidence_bucket:
             raise RuntimeError("SOC raw and evidence buckets must be separate")
         if role == "api" and self.mode == "live":
-            for name, token in (("SOC_INGEST_TOKEN", self.ingest_token), ("SOC_READ_TOKEN", self.read_token)):
+            for name, token in (("LIVE_INGEST_TOKEN", self.ingest_token), ("LIVE_READ_TOKEN", self.read_token)):
                 if len(token) < 32:
                     raise RuntimeError(f"{name} must contain at least 32 characters")
             if self.ingest_token == self.read_token:
                 raise RuntimeError("LIVE ingest and read tokens must be distinct")
-        if role == "api" and self.mode == "demo" and self.demo_reset_token and len(self.demo_reset_token) < 32:
-            raise RuntimeError("DEMO_RESET_TOKEN must contain at least 32 characters when configured")
+        if role == "api" and self.mode == "demo":
+            demo_tokens = (
+                self.ingest_token,
+                self.read_token,
+                self.demo_operator_token,
+                self.demo_reset_token,
+            )
+            if any(len(token) < 32 for token in demo_tokens):
+                raise RuntimeError("DEMO ingest, read, operator and reset credentials must each contain at least 32 characters")
+            if len(set(demo_tokens)) != len(demo_tokens):
+                raise RuntimeError("DEMO ingest, read, operator and reset credentials must be distinct")
