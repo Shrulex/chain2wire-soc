@@ -118,3 +118,26 @@ DROP TRIGGER IF EXISTS soc_audit_no_update ON soc_audit_log;
 CREATE TRIGGER soc_audit_no_update
     BEFORE UPDATE OR DELETE ON soc_audit_log
     FOR EACH ROW EXECUTE FUNCTION soc_audit_append_only();
+
+CREATE TABLE IF NOT EXISTS soc_demo_state (
+    tenant_id TEXT PRIMARY KEY DEFAULT 'DEMO' CHECK (tenant_id = 'DEMO'),
+    epoch BIGINT NOT NULL DEFAULT 1 CHECK (epoch >= 1),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO soc_demo_state(tenant_id, epoch)
+VALUES ('DEMO', 1)
+ON CONFLICT (tenant_id) DO NOTHING;
+ALTER TABLE soc_demo_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE soc_demo_state FORCE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname=current_schema() AND tablename='soc_demo_state'
+          AND policyname='soc_tenant_isolation'
+    ) THEN
+        CREATE POLICY soc_tenant_isolation ON soc_demo_state
+        USING (tenant_id = current_setting('app.soc_tenant', true))
+        WITH CHECK (tenant_id = current_setting('app.soc_tenant', true));
+    END IF;
+END $$;
