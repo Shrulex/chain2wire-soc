@@ -18,10 +18,12 @@ on:
       - "eval/create_compose_smoke_env.py"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
+      - "eval/verify_demo_postgres_runtime.py"
       - "eval/verify_data_plane_isolation.py"
       - "eval/verify_kafka_acl_denial.py"
       - "tests/test_compose_runtime_smoke.py"
       - "tests/test_data_plane_isolation.py"
+      - "tests/test_demo_postgres_runtime.py"
   push:
     branches: [main]
     paths:
@@ -39,10 +41,12 @@ on:
       - "eval/create_compose_smoke_env.py"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
+      - "eval/verify_demo_postgres_runtime.py"
       - "eval/verify_data_plane_isolation.py"
       - "eval/verify_kafka_acl_denial.py"
       - "tests/test_compose_runtime_smoke.py"
       - "tests/test_data_plane_isolation.py"
+      - "tests/test_demo_postgres_runtime.py"
   workflow_dispatch:
 
 permissions:
@@ -98,6 +102,10 @@ jobs:
       - name: Verify DEMO dashboard, S3 prefix and Kafka ACL isolation
         run: |
           python -m eval.verify_data_plane_isolation demo
+
+      - name: Verify DEMO runtime grants, fixed-tenant RLS and reset
+        run: |
+          python -m eval.verify_demo_postgres_runtime
 
       - name: Capture DEMO diagnostics on failure
         if: failure()
