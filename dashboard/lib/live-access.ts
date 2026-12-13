@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { isLiveUiSecretConfigured, matchesLiveUiBearer } from "@/lib/live-auth";
 
 function privateJson(detail: string, status: number): NextResponse {
   return NextResponse.json(
@@ -8,40 +7,35 @@ function privateJson(detail: string, status: number): NextResponse {
       status,
       headers: {
         "Cache-Control": "private, no-store, max-age=0",
-        "Vary": "Authorization",
+        Vary: "Authorization",
       },
     },
   );
 }
 
-export async function proxyLiveRead(request: Request, path: string): Promise<NextResponse> {
-  const uiToken = process.env.LIVE_UI_ACCESS_TOKEN;
-  const apiToken = process.env.LIVE_READ_TOKEN;
-  const configuredBase = process.env.LIVE_SOC_API_BASE_URL?.trim();
-
-  if (
-    !isLiveUiSecretConfigured(uiToken)
-    || !isLiveUiSecretConfigured(apiToken)
-    || !configuredBase
-  ) {
-    return privateJson("LIVE dashboard is not configured in this environment.", 503);
-  }
-  if (!matchesLiveUiBearer(request.headers.get("authorization"), uiToken)) {
-    return privateJson("A valid LIVE dashboard access token is required.", 401);
-  }
-
-  let base: URL;
+function configuredBase(): URL | null {
+  const configured = process.env.LIVE_SOC_API_BASE_URL?.trim();
+  if (!configured) return null;
   try {
-    base = new URL(configuredBase);
+    const base = new URL(configured);
+    const local = new Set(["localhost", "127.0.0.1", "[::1]"]);
+    if (!["http:", "https:"].includes(base.protocol)) return null;
+    if (base.protocol !== "https:" && !local.has(base.hostname)) return null;
+    return base;
   } catch {
-    return privateJson("LIVE backend URL is invalid.", 503);
+    return null;
   }
-  const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-  if (
-    !["https:", "http:"].includes(base.protocol)
-    || (base.protocol !== "https:" && !localHosts.has(base.hostname))
-  ) {
-    return privateJson("LIVE backend must use HTTPS outside the local development host.", 503);
+}
+
+export async function proxyLiveRead(request: Request, path: string): Promise<NextResponse> {
+  const authorization = request.headers.get("authorization") || "";
+  if (!/^Bearer [A-Za-z0-9._~-]{40,16384}$/.test(authorization)) {
+    return privateJson("A valid operator JWT is required.", 401);
+  }
+
+  const base = configuredBase();
+  if (!base) {
+    return privateJson("LIVE backend URL is not configured or is not HTTPS.", 503);
   }
 
   let upstream: Response;
@@ -50,7 +44,7 @@ export async function proxyLiveRead(request: Request, path: string): Promise<Nex
       method: "GET",
       headers: {
         accept: "application/json",
-        authorization: "Bearer " + apiToken,
+        authorization,
       },
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
@@ -65,7 +59,7 @@ export async function proxyLiveRead(request: Request, path: string): Promise<Nex
     headers: {
       "content-type": upstream.headers.get("content-type") || "application/json",
       "Cache-Control": "private, no-store, max-age=0",
-      "Vary": "Authorization",
+      Vary: "Authorization",
     },
   });
 }
