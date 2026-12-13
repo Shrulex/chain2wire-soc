@@ -53,3 +53,12 @@ def test_runtime_rls_policies_are_not_controlled_by_a_client_mutable_guc():
     assert "USING (tenant_id = %L)" in migration
     assert "WITH CHECK (tenant_id = %L)" in migration
     assert "current_setting('app.soc_tenant'" not in migration
+
+
+
+def test_runtime_rls_migration_removes_legacy_permissive_policies():
+    migration = RLS_MIGRATION.read_text(encoding="utf-8")
+
+    assert "FROM pg_policies" in migration
+    assert "DROP POLICY %I ON %I.%I" in migration
+    assert "PostgreSQL OR-combines permissive policies" in migration
