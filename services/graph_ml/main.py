@@ -544,12 +544,12 @@ def create_app(
                     "node_id": item.node_id,
                     "file_path": item.file_path,
                     "line_start": item.line_start,
-                    "model_scored": (item.node_id, next((graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), "")) in candidate_scores_by_file_node,
+                    "model_scored": (item.node_id, next((graph.graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), "")) in candidate_scores_by_file_node,
                     "gnn_score": candidate_scores_by_file_node.get((
                         item.node_id,
-                        next((graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), ""),
+                        next((graph.graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), ""),
                     )),
-                    "model_version": app.state.model_version if (item.node_id, next((graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), "")) in candidate_scores_by_file_node else None,
+                    "model_version": app.state.model_version if (item.node_id, next((graph.graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), "")) in candidate_scores_by_file_node else None,
                     "candidate_status": "static_candidate_not_a_verdict",
                 }
                 for item in candidates
