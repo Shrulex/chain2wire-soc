@@ -60,6 +60,8 @@ def build_candidate_payloads(
     candidates: list[Any],
     *,
     source: str,
+    candidate_scores: dict[tuple[str, str], float] | None = None,
+    model_version: str | None = None,
 ) -> list[dict[str, Any]]:
     """Build typed records without including source code or candidate snippets."""
     if len(candidates) > MAX_CANDIDATES_PER_BATCH:
@@ -73,6 +75,14 @@ def build_candidate_payloads(
         evidence_sha256 = hashlib.sha256(
             candidate.evidence.encode("utf-8", errors="strict")
         ).hexdigest()
+        score = (candidate_scores or {}).get((graph_id, candidate.node_id))
+        scored = score is not None
+        if scored:
+            if model_version is None or not model_version.strip():
+                raise ValueError("GNN-scored candidates require a non-empty model_version")
+            if not isinstance(score, (int, float)) or not 0.0 <= float(score) <= 1.0:
+                raise ValueError("GNN candidate scores must be finite probabilities in [0, 1]")
+            score = round(float(score), 8)
         identity = {
             "scenario_id": request_context.scenario_id,
             "pr_id": request_context.pr_id,
@@ -91,6 +101,9 @@ def build_candidate_payloads(
             "category": candidate.category,
             "candidate_evidence_sha256": evidence_sha256,
             "extractor_version": graph.extractor_version,
+            "model_scored": scored,
+            "gnn_score": score,
+            "model_version": model_version if scored else None,
         }
         payloads.append({
             "event_id": _stable_event_id(identity),
@@ -114,7 +127,8 @@ def build_candidate_payloads(
             "candidate_evidence_sha256": evidence_sha256,
             "extractor_version": graph.extractor_version,
             "candidate_status": "static_candidate_not_a_verdict",
-            "model_scored": False,
+            "model_scored": scored,
+            **({"gnn_score": score, "model_version": model_version} if scored else {}),
             "verified": False,
             "evidence_refs": [
                 f"codegraph:{graph_id}",
