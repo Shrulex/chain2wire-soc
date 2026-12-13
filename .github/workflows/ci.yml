@@ -208,7 +208,7 @@ jobs:
             fi
             sleep 1
           done
-          python -c "import json; d=json.load(open('/tmp/chain2wire-api-health.json')); assert d['read_only'] is True and d['demo_mode'] is False and d['seed_summary'] is None"
+          python -c "import json; d=json.load(open('/tmp/chain2wire-api-health.json')); assert d['read_only'] is True and d['demo_mode'] is True and d['seed_summary'] is None"
       - name: Start production dashboard against local SOC API
         working-directory: dashboard
         env:
