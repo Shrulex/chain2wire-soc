@@ -2,7 +2,7 @@
 
 **Revision:** 1.0  
 **Date:** 13 December 2026  
-**Baseline:** main `0c9409bf3dcfe273fbf49011e593b3a506f90705` (PR #146 merged)  
+**Baseline:** main `1aed46f8045548c8f220298e4ae8ba7b93dedc7a` (PR #155 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,7 +10,7 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `0c9409bf3dcfe273fbf49011e593b3a506f90705`, the squash merge of PR #146.
+- The default branch `main` is at `1aed46f8045548c8f220298e4ae8ba7b93dedc7a`, the squash merge of PR #155. PR #146 is the consolidated runtime implementation; PR #155 adds tenant-bound RLS and real PostgreSQL role/recovery acceptance.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
@@ -23,6 +23,17 @@
 - The exact PR head `788a24dd3ddf51cb0131a98bf85db877ec972b4d` passed all eight configured workflows. The CPU/contract CI reported **652 passed, 11 skipped, 1 warning**. The eight runs are linked in [the LIVE readiness ledger](live/PRODUCTION_READINESS.md#exact-head-ci-evidence).
 - The skipped CPU tests require optional PyTorch/LangGraph packages or separate Docker/Foundry integration execution. Green CI is not evidence that the complete multi-container topology, browser workflow, backup recovery, sandbox escape resistance or real-world detection performance has been validated.
 - The final CI failures on earlier heads were not hidden or waived: the stale health-mode contract and the empty-demo verifier assumption were corrected, then the entire exact-head workflow set passed.
+
+### Post-merge security and recovery acceptance — PR #155
+
+PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155) is merged as `1aed46f8045548c8f220298e4ae8ba7b93dedc7a`. Its exact head `f85d89aff3325675b0636488e5ab82b63c5f566d` passed:
+- [Chain2Wire-SOC CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385209).
+- [Dependency Security Audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385076).
+- [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150), with both isolated Compose jobs successful.
+
+The LIVE job applied migrations and runtime role setup, then verified 75 table privileges with the actual restricted database role; six forbidden database operations were denied. The RLS probe verified that a session trying to change the tenant setting could neither read a DEMO row nor insert one into LIVE. A custom-format PostgreSQL dump was restored to an ephemeral scratch database, and table counts plus audit-chain continuity matched the source. The same run restarted PostgreSQL, MinIO, Redpanda, the worker and API, then confirmed the synthetic event survived in PostgreSQL, the raw object's SHA-256 still verified, the worker heartbeat recovered and `/live` returned HTTP 200.
+
+This is reproducible in-stack acceptance evidence for restricted-role behaviour, fixed-tenant RLS, a scratch PostgreSQL restore and orderly service restart. It is not off-host backup/restore, point-in-time recovery, abrupt-failure/backpressure testing, external IdP acceptance, a cross-mode penetration test of every service boundary, production reliability or detection-quality evaluation.
 
 ### Research-report findings translated into priorities
 
