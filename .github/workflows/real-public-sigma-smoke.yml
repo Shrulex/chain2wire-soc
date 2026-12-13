@@ -1,12 +1,6 @@
 name: Real public Sigma rule compatibility smoke
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "services/ingestion/sigma.py"
-      - "eval/verify_public_sigma_rule.py"
-      - ".github/workflows/real-public-sigma-smoke.yml"
   pull_request:
     paths:
       - "services/ingestion/sigma.py"
