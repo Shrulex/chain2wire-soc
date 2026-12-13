@@ -191,6 +191,7 @@ def create_app(
             require_encryption=os.getenv("SOC_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true",
         )
 
+    app.state.owns_store = store is None
     app.state.correlator = ProvenanceCorrelator()
     app.state.engine = SharedSocEngine(app.state.store)
     app.state.runtime_mode = selected_mode
