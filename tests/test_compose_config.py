@@ -150,3 +150,38 @@ def test_relay_runtime_workflow_generates_required_compose_secrets_ephemerally()
     ):
         assert name in workflow
     assert "chain2wire-local-development-only" not in workflow
+
+
+def test_live_overlay_starts_dashboard_on_a_separate_loopback_only_network():
+    overlay_path = ROOT / "compose.live.yaml"
+    overlay = yaml.safe_load(overlay_path.read_text(encoding="utf-8"))
+    services = overlay["services"]
+    dashboard = services["live-dashboard"]
+    api = services["live-api"]
+
+    assert dashboard["profiles"] == ["live"]
+    assert dashboard["build"]["context"] == "./dashboard"
+    assert dashboard["environment"] == {
+        "NODE_ENV": "production",
+        "LIVE_SOC_API_BASE_URL": "http://live-api:8010",
+    }
+    assert dashboard["ports"] == ["127.0.0.1:${LIVE_DASHBOARD_PORT:-3000}:3000"]
+    assert dashboard["depends_on"]["live-api"]["condition"] == "service_healthy"
+    assert dashboard["networks"] == ["live_dashboard_private"]
+    assert api["networks"] == ["live_private", "live_dashboard_private"]
+    assert overlay["networks"]["live_dashboard_private"]["internal"] is True
+    assert overlay["networks"]["live_private"]["internal"] is True
+    assert "LIVE_POSTGRES_PASSWORD" not in dashboard["environment"]
+    assert "LIVE_S3_SECRET_ACCESS_KEY" not in dashboard["environment"]
+    assert "SOC_JWT_SIGNING_KEYS" not in dashboard["environment"]
+
+
+def test_dashboard_container_build_excludes_env_files_and_prunes_dev_dependencies():
+    docker_context = ROOT / "dashboard"
+    ignore = (docker_context / ".dockerignore").read_text(encoding="utf-8")
+    dockerfile = (docker_context / "Dockerfile").read_text(encoding="utf-8")
+
+    assert ".env*" in ignore
+    assert "node_modules" in ignore
+    assert "COPY package.json ./" in dockerfile
+    assert "npm prune --omit=dev" in dockerfile
