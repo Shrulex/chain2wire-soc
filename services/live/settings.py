@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Mapping
+from urllib.parse import urlsplit
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,45 +66,55 @@ class LiveSettings:
             max_event_bytes=integer("LIVE_MAX_UPLOAD_BYTES", 10 * 1024 * 1024, 1024, 100 * 1024 * 1024),
         )
 
+    @staticmethod
+    def _is_postgres_url(value: str) -> bool:
+        return urlsplit(value).scheme in {"postgres", "postgresql"} and bool(urlsplit(value).hostname)
+
     def validate(self, role: str = "api") -> None:
         if role not in {"api", "worker", "migrate"}:
             raise ValueError("LIVE runtime role must be api, worker, or migrate")
-        required = {"CHAIN2WIRE_MODE=LIVE": self.mode == "LIVE"}
+        if self.mode != "LIVE":
+            raise RuntimeError("LIVE service refuses to start unless CHAIN2WIRE_MODE=LIVE")
+
         if role == "migrate":
-            required["LIVE_MIGRATION_DATABASE_URL"] = bool(self.migration_database_url)
-        else:
-            required.update({
-                "LIVE_DATABASE_URL": bool(self.database_url),
-                "LIVE_KAFKA_BOOTSTRAP_SERVERS": bool(self.kafka_bootstrap_servers),
-                "LIVE_S3_ENDPOINT_URL": bool(self.s3_endpoint_url),
-                "LIVE_S3_ACCESS_KEY_ID": bool(self.s3_access_key_id),
-                "LIVE_S3_SECRET_ACCESS_KEY": bool(self.s3_secret_access_key),
-                "LIVE_RAW_BUCKET": bool(self.raw_bucket),
-                "LIVE_EVIDENCE_BUCKET": bool(self.evidence_bucket),
-            })
-        if role == "api":
-            required.update({
-                "LIVE_INGEST_TOKEN": bool(self.ingest_token),
-                "LIVE_ALERT_TOKEN": bool(self.alert_token),
-                "LIVE_READ_TOKEN": bool(self.read_token),
-            })
-        missing = [name for name, present in required.items() if not present]
-        if missing:
-            raise RuntimeError(
-                "LIVE service refuses to start; missing required configuration: "
-                + ", ".join(missing)
-            )
-        if role != "migrate" and self.database_url.startswith("sqlite"):
-            raise RuntimeError("LIVE_DATABASE_URL must use PostgreSQL; SQLite is demo/local-only")
-        if role == "migrate" and self.migration_database_url.startswith("sqlite"):
-            raise RuntimeError("LIVE_MIGRATION_DATABASE_URL must use PostgreSQL")
-        if role == "migrate":
+            if not self._is_postgres_url(self.migration_database_url):
+                raise RuntimeError("LIVE_MIGRATION_DATABASE_URL must be a PostgreSQL connection URL")
             return
+
+        if not self._is_postgres_url(self.database_url):
+            raise RuntimeError("LIVE_DATABASE_URL must be a PostgreSQL connection URL")
+        if not self.kafka_bootstrap_servers:
+            raise RuntimeError("LIVE_KAFKA_BOOTSTRAP_SERVERS is required")
+        brokers = [part.strip() for part in self.kafka_bootstrap_servers.split(",")]
+        if any(not part or ":" not in part or any(ch.isspace() for ch in part) for part in brokers):
+            raise RuntimeError("LIVE_KAFKA_BOOTSTRAP_SERVERS must contain comma-separated host:port values")
+
+        endpoint = urlsplit(self.s3_endpoint_url)
+        local_s3_hosts = {"localhost", "127.0.0.1", "::1", "live-minio"}
+        if endpoint.scheme not in {"https", "http"} or not endpoint.hostname:
+            raise RuntimeError("LIVE_S3_ENDPOINT_URL must be an absolute HTTP(S) URL")
+        if endpoint.scheme != "https" and endpoint.hostname not in local_s3_hosts:
+            raise RuntimeError("LIVE_S3_ENDPOINT_URL must use HTTPS outside the local Compose lab")
+
+        bucket_pattern = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+        if not bucket_pattern.fullmatch(self.raw_bucket) or not bucket_pattern.fullmatch(self.evidence_bucket):
+            raise RuntimeError("LIVE S3 bucket names must be valid 3-63 character lowercase names")
         if self.raw_bucket == self.evidence_bucket:
             raise RuntimeError("LIVE raw telemetry and forensic evidence must use separate buckets")
-        if len({self.ingest_token, self.alert_token, self.read_token}) != 3:
-            raise RuntimeError("LIVE ingestion, alert, and read credentials must be distinct")
+        if not self.s3_region or not self.s3_access_key_id or len(self.s3_secret_access_key) < 24:
+            raise RuntimeError("LIVE S3 region and dedicated credentials are required")
+
+        if not self.kafka_topic.startswith("chain2wire.live.") or not self.kafka_dlq_topic.startswith("chain2wire.live."):
+            raise RuntimeError("LIVE Kafka topics must use the isolated chain2wire.live.* namespace")
         if self.kafka_topic == self.kafka_dlq_topic:
             raise RuntimeError("LIVE Kafka source and quarantine topics must be distinct")
+
         if os.getenv("KAFKA_SECURITY_PROTOCOL", "SSL").strip().upper() != "SSL":
             raise RuntimeError("LIVE Kafka must use SSL/mTLS; plaintext is development-only")
+
+        if role == "api":
+            tokens = (self.ingest_token, self.alert_token, self.read_token)
+            if any(len(token) < 32 for token in tokens):
+                raise RuntimeError("LIVE API credentials must each contain at least 32 characters")
+            if len(set(tokens)) != 3:
+                raise RuntimeError("LIVE ingestion, alert, and read credentials must be distinct")
