@@ -62,9 +62,6 @@ jobs:
 
       - name: Verify DEMO scenario through the real worker pipeline
         run: |
-          set -a
-          . ./.env.demo
-          set +a
           python -m eval.verify_compose_runtime demo
 
       - name: Capture DEMO diagnostics on failure
@@ -125,9 +122,6 @@ jobs:
 
       - name: Verify JWT ingestion, durable worker persistence and dashboard
         run: |
-          set -a
-          . ./.env.live
-          set +a
           python -m eval.verify_compose_runtime live
 
       - name: Capture LIVE diagnostics on failure
