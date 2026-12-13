@@ -6,7 +6,7 @@
 DO $$
 DECLARE
     tenant_value TEXT := '__SOC_TENANT__';
-    schema_value TEXT := current_schema();
+    schema_value TEXT := '__SOC_SCHEMA__';
     table_name TEXT;
 BEGIN
     IF tenant_value NOT IN ('DEMO', 'LIVE') THEN
