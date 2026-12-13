@@ -101,3 +101,9 @@ def test_broker_acl_script_keeps_demo_and_live_api_writes_on_their_own_topics():
     )
     for line in forbidden_global_allow:
         assert line not in script
+
+
+def test_runtime_probe_recognises_explicit_silo_permission_denials():
+    probe = (ROOT / "eval/verify_data_plane_isolation.py").read_text(encoding="utf-8")
+    expected = "Access Denied|AccessDenied|Forbidden|Insufficient permissions|not authorized"
+    assert probe.count(expected) == 2
