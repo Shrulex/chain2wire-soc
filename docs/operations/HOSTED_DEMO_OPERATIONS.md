@@ -1,5 +1,7 @@
 # Hosted demo operations
 
+For end-to-end usage instructions, see the [Chain2Wire-SOC service user and operator manual](../USER_OPERATOR_MANUAL.md).
+
 ## Open the dashboard
 
 - Dashboard: https://chain2wire-soc-dashboard-y299.onrender.com
