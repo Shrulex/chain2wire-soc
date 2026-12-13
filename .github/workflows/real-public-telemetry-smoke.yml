@@ -7,7 +7,6 @@ on:
       - "shared/schemas.py"
       - "tests/test_real_telemetry_ingestion.py"
       - "eval/verify_public_pcap.py"
-      - ".github/workflows/real-public-telemetry-smoke.yml"
   workflow_dispatch:
 
 # Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
