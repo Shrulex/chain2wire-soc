@@ -80,7 +80,7 @@ def build_candidate_payloads(
         if scored:
             if model_version is None or not model_version.strip():
                 raise ValueError("GNN-scored candidates require a non-empty model_version")
-            if not isinstance(score, (int, float)) or not 0.0 <= float(score) <= 1.0:
+            if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0.0 <= float(score) <= 1.0:
                 raise ValueError("GNN candidate scores must be finite probabilities in [0, 1]")
             score = round(float(score), 8)
         identity = {
