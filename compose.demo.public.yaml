@@ -1,0 +1,29 @@
+# Optional public HTTPS ingress for the interactive DEMO.
+# Run with both profiles: --profile demo --profile demo-public.
+# Set DEMO_DOMAIN DNS to this host and DEMO_ACME_EMAIL to an operator mailbox.
+services:
+  demo-caddy:
+    image: caddy:2.10-alpine
+    profiles: ["demo-public"]
+    environment:
+      DEMO_DOMAIN: "${DEMO_DOMAIN:?Set DEMO_DOMAIN in .env.demo}"
+      DEMO_ACME_EMAIL: "${DEMO_ACME_EMAIL:?Set DEMO_ACME_EMAIL in .env.demo}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.demo:/etc/caddy/Caddyfile:ro
+      - demo_caddy_data:/data
+      - demo_caddy_config:/config
+    networks: ["default", "demo_private"]
+    depends_on:
+      demo-dashboard:
+        condition: service_started
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+volumes:
+  demo_caddy_data:
+  demo_caddy_config:
