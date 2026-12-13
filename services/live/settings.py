@@ -29,6 +29,8 @@ class LiveSettings:
     alert_rpm: int
     worker_stale_seconds: int
     max_event_bytes: int
+    s3_server_side_encryption: str = "none"
+    s3_kms_key_id: str = ""
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "LiveSettings":
@@ -64,6 +66,8 @@ class LiveSettings:
             alert_rpm=integer("LIVE_ALERT_WRITE_RPM", 60, 1, 100_000),
             worker_stale_seconds=integer("LIVE_WORKER_STALE_SECONDS", 90, 10, 3600),
             max_event_bytes=integer("LIVE_MAX_UPLOAD_BYTES", 10 * 1024 * 1024, 1024, 100 * 1024 * 1024),
+            s3_server_side_encryption=env.get("LIVE_S3_SERVER_SIDE_ENCRYPTION", "none").strip(),
+            s3_kms_key_id=env.get("LIVE_S3_KMS_KEY_ID", "").strip(),
         )
 
     @staticmethod
@@ -96,6 +100,11 @@ class LiveSettings:
         if endpoint.scheme != "https" and endpoint.hostname not in local_s3_hosts:
             raise RuntimeError("LIVE_S3_ENDPOINT_URL must use HTTPS outside the local Compose lab")
 
+        if endpoint.hostname not in local_s3_hosts:
+            if self.s3_server_side_encryption not in {"AES256", "aws:kms"}:
+                raise RuntimeError("external LIVE S3 requires LIVE_S3_SERVER_SIDE_ENCRYPTION=AES256 or aws:kms")
+            if self.s3_server_side_encryption == "aws:kms" and not self.s3_kms_key_id:
+                raise RuntimeError("LIVE_S3_KMS_KEY_ID is required when SSE mode is aws:kms")
         bucket_pattern = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
         if not bucket_pattern.fullmatch(self.raw_bucket) or not bucket_pattern.fullmatch(self.evidence_bucket):
             raise RuntimeError("LIVE S3 bucket names must be valid 3-63 character lowercase names")
