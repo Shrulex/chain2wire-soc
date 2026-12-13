@@ -11,7 +11,7 @@ import json
 import os
 import time
 from contextlib import asynccontextmanager
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, ValidationError
@@ -36,6 +36,13 @@ class SoarPlanInput(BaseModel):
     playbook_id: str = Field(min_length=3, max_length=64)
     incident_id: str = Field(min_length=1, max_length=128)
     targets: list[str] = Field(min_length=1, max_length=10)
+
+
+class CaseUpdateInput(BaseModel):
+    case_status: Literal[
+        "ACKNOWLEDGED", "INVESTIGATING", "ESCALATED", "RESOLVED", "CLOSED"
+    ] | None = None
+    assigned_to: str | None = Field(default=None, min_length=1, max_length=256)
 
 
 def _token_fingerprint(token: str) -> str:
@@ -384,6 +391,47 @@ def create_app(
             "tenant_id": "LIVE",
             "execution_performed": False,
             "plan": plan,
+        }
+
+
+
+    @app.patch("/v1/incidents/{incident_id}/case")
+    def update_incident_case(
+        incident_id: str,
+        update: CaseUpdateInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        if auth_mode != "jwt":
+            raise HTTPException(status_code=503, detail="LIVE case management requires JWT RBAC")
+        if update.case_status is None and update.assigned_to is None:
+            raise HTTPException(status_code=422, detail="at least one case field must be updated")
+        try:
+            principal = verify_authorization_header(
+                authorization,
+                tenant_id="LIVE",
+                allowed_roles=("Analyst",),
+            )
+        except JwtAuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        repo, _objects, _bus = state(request)
+        try:
+            changed = repo.update_case(
+                incident_id,
+                actor_id=principal.subject,
+                actor_role=principal.role,
+                case_status=update.case_status,
+                assigned_to=update.assigned_to,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if changed is None:
+            raise HTTPException(status_code=404, detail="LIVE incident not found")
+        return {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "machine_verdict": changed["status"],
+            "case": changed,
         }
 
     return app
