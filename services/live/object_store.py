@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -39,6 +40,12 @@ class S3ObjectStore:
         self.client.head_bucket(Bucket=self.evidence_bucket)
         return True
 
+    @staticmethod
+    def _is_not_found(exc: Exception) -> bool:
+        response = getattr(exc, "response", {})
+        code = str(response.get("Error", {}).get("Code", "")) if isinstance(response, dict) else ""
+        return code in {"404", "NoSuchKey", "NotFound", "NoSuchObject"}
+
     def put_raw(self, body: bytes, *, content_type: str = "application/octet-stream") -> StoredObject:
         return self._put(self.raw_bucket, "LIVE/raw/sha256/", body, content_type)
 
@@ -52,15 +59,15 @@ class S3ObjectStore:
         key = f"{prefix}{digest[:2]}/{digest}"
         try:
             existing = self.client.head_object(Bucket=bucket, Key=key)
-            metadata = {str(k).lower(): str(v) for k, v in existing.get("Metadata", {}).items()}
-            if metadata.get("sha256") != digest or int(existing.get("ContentLength", -1)) != len(body):
-                raise RuntimeError("content-addressed object metadata does not match its SHA-256 key")
-            return StoredObject(bucket, key, digest, len(body))
         except Exception as exc:
-            response = getattr(exc, "response", {})
-            code = str(response.get("Error", {}).get("Code", ""))
-            if code not in {"404", "NoSuchKey", "NotFound", "NoSuchObject"}:
+            if not self._is_not_found(exc):
                 raise
+        else:
+            if int(existing.get("ContentLength", -1)) != len(body):
+                raise RuntimeError("content-addressed object length does not match its SHA-256 key")
+            self.verify(bucket, key, digest, expected_size=len(body), max_bytes=len(body))
+            return StoredObject(bucket, key, digest, len(body))
+
         self.client.put_object(
             Bucket=bucket,
             Key=key,
@@ -68,20 +75,60 @@ class S3ObjectStore:
             ContentType=content_type,
             Metadata={"sha256": digest, "tenant": "LIVE"},
         )
-        stored = self.client.head_object(Bucket=bucket, Key=key)
-        metadata = {str(k).lower(): str(v) for k, v in stored.get("Metadata", {}).items()}
-        if metadata.get("sha256") != digest or int(stored.get("ContentLength", -1)) != len(body):
-            raise RuntimeError("S3-compatible store failed post-upload integrity verification")
+        self.verify(bucket, key, digest, expected_size=len(body), max_bytes=len(body))
         return StoredObject(bucket, key, digest, len(body))
 
-    def verify(self, bucket: str, key: str, sha256: str) -> bool:
-        expected_prefix = "LIVE/raw/sha256/" if bucket == self.raw_bucket else "LIVE/evidence/sha256/"
-        if bucket not in {self.raw_bucket, self.evidence_bucket} or not key.startswith(expected_prefix):
-            raise ValueError("LIVE object reference is outside the configured tenant bucket/prefix")
-        head = self.client.head_object(Bucket=bucket, Key=key)
-        metadata = {str(k).lower(): str(v) for k, v in head.get("Metadata", {}).items()}
-        if metadata.get("tenant") != "LIVE" or metadata.get("sha256") != sha256:
-            raise RuntimeError("forensic object failed tenant or SHA-256 integrity verification")
-        if not key.endswith("/" + sha256):
-            raise RuntimeError("forensic object key does not match its SHA-256 digest")
+    def verify(
+        self,
+        bucket: str,
+        key: str,
+        sha256: str,
+        *,
+        expected_size: int | None = None,
+        max_bytes: int = 100 * 1024 * 1024,
+    ) -> bool:
+        if bucket == self.raw_bucket:
+            expected_prefix = "LIVE/raw/sha256/"
+        elif bucket == self.evidence_bucket:
+            expected_prefix = "LIVE/evidence/sha256/"
+        else:
+            raise ValueError("LIVE object reference is outside the configured tenant buckets")
+        if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+            raise ValueError("LIVE object SHA-256 must be 64 lowercase hexadecimal characters")
+        if key != f"{expected_prefix}{sha256[:2]}/{sha256}":
+            raise ValueError("LIVE object key does not match its tenant prefix and SHA-256 digest")
+        if max_bytes < 1 or (expected_size is not None and (expected_size < 1 or expected_size > max_bytes)):
+            raise ValueError("LIVE object size exceeds the configured verification bound")
+
+        try:
+            head = self.client.head_object(Bucket=bucket, Key=key)
+            metadata = {str(k).lower(): str(v) for k, v in head.get("Metadata", {}).items()}
+            stored_length = int(head.get("ContentLength", -1))
+            if metadata.get("tenant") != "LIVE" or metadata.get("sha256") != sha256:
+                raise RuntimeError("forensic object failed tenant or SHA-256 metadata verification")
+            if stored_length < 1 or stored_length > max_bytes:
+                raise RuntimeError("forensic object length is outside the configured verification bound")
+            if expected_size is not None and stored_length != expected_size:
+                raise RuntimeError("forensic object length does not match the event envelope")
+            response = self.client.get_object(Bucket=bucket, Key=key)
+        except Exception as exc:
+            if self._is_not_found(exc):
+                raise RuntimeError("forensic object is missing from the configured LIVE bucket") from exc
+            raise
+
+        body = response.get("Body")
+        if body is None or not hasattr(body, "read"):
+            raise RuntimeError("forensic object store returned no readable object body")
+        try:
+            content = body.read(max_bytes + 1)
+        finally:
+            close = getattr(body, "close", None)
+            if callable(close):
+                close()
+        if not isinstance(content, bytes) or not content or len(content) > max_bytes:
+            raise RuntimeError("forensic object body is empty or exceeds the verification bound")
+        if expected_size is not None and len(content) != expected_size:
+            raise RuntimeError("forensic object body length does not match the event envelope")
+        if len(content) != stored_length or hashlib.sha256(content).hexdigest() != sha256:
+            raise RuntimeError("forensic object bytes failed SHA-256 integrity verification")
         return True
