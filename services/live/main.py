@@ -115,10 +115,11 @@ def create_app(
 
     def authenticate(authorization: str | None, scope: str) -> str:
         if auth_mode == "jwt":
+            # Admin is explicitly additive across LIVE API scopes.
             allowed_roles = {
-                "telemetry:write": ("Ingestor",),
-                "alert:write": ("Ingestor", "Analyst"),
-                "live:read": ("Read-Only", "Ingestor", "Analyst"),
+                "telemetry:write": ("Admin", "Ingestor"),
+                "alert:write": ("Admin", "Ingestor", "Analyst"),
+                "live:read": ("Admin", "Read-Only", "Ingestor", "Analyst"),
             }[scope]
             try:
                 principal = verify_authorization_header(
@@ -362,7 +363,7 @@ def create_app(
             principal = verify_authorization_header(
                 authorization,
                 tenant_id="LIVE",
-                allowed_roles=("Analyst",),
+                allowed_roles=("Admin", "Analyst"),
             )
         except JwtAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
@@ -410,7 +411,7 @@ def create_app(
             principal = verify_authorization_header(
                 authorization,
                 tenant_id="LIVE",
-                allowed_roles=("Analyst",),
+                allowed_roles=("Admin", "Analyst"),
             )
         except JwtAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
