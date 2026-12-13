@@ -271,6 +271,7 @@ def create_app(
     def require_verifier_writable(
         request: Request,
         supplied_verifier_token: str | None,
+        authorization: str | None = None,
     ) -> None:
         """Require a credential separate from the general SOC write token.
 
@@ -279,7 +280,7 @@ def create_app(
         while failing closed for remote peers.
         """
         if auth_mode == "jwt":
-            require_jwt(supplied_verifier_token, roles=("Analyst",))
+            require_jwt(authorization, roles=("Analyst",))
             return
         if configured_verifier_token:
             supplied = supplied_verifier_token or ""
@@ -424,7 +425,7 @@ def create_app(
             )
         require_writable(request, authorization)
         if record_request.record_type == "sandbox_verdict":
-            require_verifier_writable(request, verifier_authorization)
+            require_verifier_writable(request, verifier_authorization, authorization)
         try:
             record = parse_soc_record(record_request.record_type, record_request.payload)
             inserted = app.state.store.add_record(
