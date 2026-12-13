@@ -204,9 +204,15 @@ def process_soc_message(
                     },
                 },
             )
-        if int(envelope.get("sequence", -1)) + 1 >= int(envelope.get("total_records", 0)):
-            store.update_demo_run(
-                run_id, status="COMPLETED",
+        expected_records = envelope.get("total_records")
+        if (
+            isinstance(expected_records, int)
+            and not isinstance(expected_records, bool)
+            and 1 <= expected_records <= 100
+        ):
+            store.complete_demo_run_if_ready(
+                run_id,
+                expected_records=expected_records,
                 result={
                     "last_record_id": result["record_id"],
                     "scenario_id": envelope.get("scenario_id"),
