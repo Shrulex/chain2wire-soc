@@ -58,8 +58,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Validate full-lab Compose configuration without starting services
+        env:
+          NEO4J_PASSWORD: "ci-compose-validation-only"
+          INGEST_API_TOKEN: "ci-ingest-validation-only"
+          EVENT_DATABASE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          SOC_DATABASE_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+          SOC_API_TOKEN: "ci-soc-write-validation-only"
+          SOC_API_READ_TOKEN: "ci-soc-read-validation-only"
         run: docker compose --profile full-lab config --quiet
       - name: Validate Zeek offline Compose configuration without starting services
+        env:
+          NEO4J_PASSWORD: "ci-compose-validation-only"
+          INGEST_API_TOKEN: "ci-ingest-validation-only"
+          EVENT_DATABASE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          SOC_DATABASE_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+          SOC_API_TOKEN: "ci-soc-write-validation-only"
+          SOC_API_READ_TOKEN: "ci-soc-read-validation-only"
         run: docker compose --profile zeek-offline config --quiet
       - name: Run synthetic M8 end-to-end SOC demo
         run: python -m eval.run_soc_demo --output-dir artifacts/demo/m8
