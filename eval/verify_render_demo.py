@@ -1,4 +1,4 @@
-"""Verify the public Render API remains read-only and contains no seeded fixtures.
+"""Verify the public Render API is read-only and matches its declared demo-data mode.
 
 Only GET requests and deliberately rejected POST probes are sent. The verifier
 never uploads telemetry or writes a valid SOC record.
@@ -73,10 +73,10 @@ def verify(
     dashboard = _base_url(dashboard_url, "dashboard_url")
     api_read_token = api_read_token or os.getenv("SOC_API_READ_TOKEN")
     report: dict[str, Any] = {
-        "verification": "render-read-only-no-seed",
+        "verification": "render-read-only-demo",
         "api_url": api,
         "dashboard_url": dashboard,
-        "data_mode": "empty_no_synthetic_seed",
+        "data_mode": "not_checked",
         "checks": [],
         "passed": False,
     }
@@ -108,18 +108,53 @@ def verify(
         raise RuntimeError("api_health: expected status=ok")
     if health.get("read_only") is not True:
         raise RuntimeError("api_health: read_only is not true")
-    if health.get("demo_mode") is not False:
-        raise RuntimeError("api_health: synthetic demo mode is still enabled")
-    if health.get("seed_summary") is not None:
-        raise RuntimeError("api_health: seed summary should be null when demo mode is disabled")
+    demo_mode = health.get("demo_mode")
+    seed_summary = health.get("seed_summary")
+    if demo_mode is True:
+        if (
+            not isinstance(seed_summary, dict)
+            or seed_summary.get("scenario_count") != 8
+            or seed_summary.get("incident_count") != 7
+        ):
+            raise RuntimeError(
+                "api_health: seeded demo must report 8 scenarios and 7 incidents"
+            )
+        report["data_mode"] = "synthetic_read_only_demo"
+    elif demo_mode is False:
+        if seed_summary is not None:
+            raise RuntimeError(
+                "api_health: seed summary should be null when demo mode is disabled"
+            )
+        report["data_mode"] = "empty_no_synthetic_seed"
+    else:
+        raise RuntimeError("api_health: demo_mode must be a boolean")
 
     incidents = check("api_incidents", f"{api}/api/v1/incidents?limit=50", require_request_id=True)
     telemetry = check("api_security_telemetry", f"{api}/api/v1/telemetry/events?limit=50", require_request_id=True)
     drift = check("api_flow_drift", f"{api}/api/v1/telemetry/flow-drift?limit=50", require_request_id=True)
-    for name, value in (("api_incidents", incidents), ("api_security_telemetry", telemetry),
-                        ("api_flow_drift", drift)):
-        if value != []:
-            raise RuntimeError(f"{name}: expected empty store; hosted telemetry is not configured")
+    if demo_mode is True:
+        if not isinstance(incidents, list) or len(incidents) != 7:
+            raise RuntimeError("api_incidents: expected the 7 seeded synthetic incidents")
+        verdicts = {
+            row.get("decision", {}).get("final_verdict")
+            for row in incidents
+            if isinstance(row, dict) and isinstance(row.get("decision"), dict)
+        }
+        if verdicts != {"NEEDS_HUMAN", "ESCALATE_BLOCK", "DISMISS_FP"}:
+            raise RuntimeError("api_incidents: expected all three synthetic triage outcomes")
+        if telemetry != []:
+            raise RuntimeError("api_security_telemetry: synthetic fixtures must not masquerade as imported telemetry")
+        if (
+            not isinstance(drift, list)
+            or len(drift) != 1
+            or drift[0].get("scenario_id") != "m8-benign-no-alert"
+        ):
+            raise RuntimeError("api_flow_drift: expected one drift-only synthetic observation")
+    else:
+        for name, value in (("api_incidents", incidents), ("api_security_telemetry", telemetry),
+                            ("api_flow_drift", drift)):
+            if value != []:
+                raise RuntimeError(f"{name}: expected empty store; hosted telemetry is not configured")
 
     dashboard_health = check("dashboard_health", f"{dashboard}/api/health")
     if not isinstance(dashboard_health, dict) or dashboard_health.get("status") != "ok":
@@ -172,10 +207,10 @@ def verify(
     import_disabled = check("dashboard_ingest_disabled", f"{dashboard}/api/ingest/formats", expected=503)
     if not isinstance(import_disabled, dict) or "disabled" not in str(import_disabled.get("detail", "")).lower():
         raise RuntimeError("dashboard_ingest_disabled: hosted upload route must explain that ingestion is disabled")
-    if dashboard_incidents != []:
-        raise RuntimeError("dashboard_incidents: expected no seeded incidents")
-    if dashboard_drift != []:
-        raise RuntimeError("dashboard_flow_drift: expected no seeded drift fixtures")
+    if dashboard_incidents != incidents:
+        raise RuntimeError("dashboard_incidents: dashboard proxy does not match the SOC API incident feed")
+    if dashboard_drift != drift:
+        raise RuntimeError("dashboard_flow_drift: dashboard proxy does not match the SOC API drift feed")
 
     for name, path, heading in (
         ("dashboard_home_page", "/", "Chain2Wire"),
@@ -211,7 +246,7 @@ def verify(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Verify Render's read-only, non-seeded research deployment."
+        description="Verify Render's read-only research demo in empty or seeded mode."
     )
     parser.add_argument("--api-url", required=True)
     parser.add_argument("--dashboard-url", required=True)
