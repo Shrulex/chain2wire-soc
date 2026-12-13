@@ -121,9 +121,14 @@ def test_full_lab_refuses_known_fallback_credentials_and_requires_separate_secre
     neo4j_env = services["neo4j"]["environment"]
 
     assert ingestion_env["INGEST_API_TOKEN"] == "${INGEST_API_TOKEN:?Set INGEST_API_TOKEN in .env}"
-    assert soc_env["SOC_API_TOKEN"] == "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
-    assert soc_env["SOC_API_READ_TOKEN"] == "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
-    assert relay_env["SOC_API_TOKEN"] == soc_env["SOC_API_TOKEN"]
+    assert soc_env["SOC_MODE"] == "demo"
+    assert soc_env["DEMO_INGEST_TOKEN"] == "${SOC_API_TOKEN:?Set SOC_API_TOKEN in .env}"
+    assert soc_env["DEMO_READ_TOKEN"] == "${SOC_API_READ_TOKEN:?Set SOC_API_READ_TOKEN in .env}"
+    assert soc_env["DEMO_VERIFIER_TOKEN"] == "${SOC_VERIFIER_TOKEN:-}"
+    assert soc_env["DEMO_CANDIDATE_WRITE_TOKEN"] == "${SOC_CANDIDATE_WRITE_TOKEN:-}"
+    assert "SOC_API_TOKEN" not in soc_env
+    assert "SOC_API_READ_TOKEN" not in soc_env
+    assert relay_env["SOC_API_TOKEN"] == soc_env["DEMO_INGEST_TOKEN"]
     assert ingestion_env["EVENT_DATABASE_ENCRYPTION_KEY"] == "${EVENT_DATABASE_ENCRYPTION_KEY:?Set EVENT_DATABASE_ENCRYPTION_KEY in .env}"
     assert soc_env["SOC_DATABASE_ENCRYPTION_KEY"] == "${SOC_DATABASE_ENCRYPTION_KEY:?Set SOC_DATABASE_ENCRYPTION_KEY in .env}"
     assert neo4j_env["NEO4J_PASSWORD"] == "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
