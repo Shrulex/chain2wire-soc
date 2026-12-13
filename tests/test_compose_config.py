@@ -178,10 +178,14 @@ def test_live_overlay_starts_dashboard_on_a_separate_loopback_only_network():
     }
     assert dashboard["ports"] == ["127.0.0.1:${LIVE_DASHBOARD_PORT:-3000}:3000"]
     assert dashboard["depends_on"]["live-api"]["condition"] == "service_healthy"
-    assert dashboard["networks"] == ["live_dashboard_private"]
-    assert api["networks"] == ["live_private", "live_dashboard_private"]
+    assert dashboard["networks"] == ["live_dashboard_private", "live_host_access"]
+    assert api["networks"] == ["live_private", "live_dashboard_private", "live_host_access"]
     assert overlay["networks"]["live_dashboard_private"]["internal"] is True
     assert overlay["networks"]["live_private"]["internal"] is True
+    host_access = overlay["networks"]["live_host_access"]
+    assert host_access["driver"] == "bridge"
+    assert host_access["driver_opts"]["com.docker.network.bridge.enable_ip_masquerade"] == "false"
+    assert "internal" not in host_access
     assert "LIVE_POSTGRES_PASSWORD" not in dashboard["environment"]
     assert "LIVE_S3_SECRET_ACCESS_KEY" not in dashboard["environment"]
     assert "SOC_JWT_SIGNING_KEYS" not in dashboard["environment"]
@@ -258,3 +262,20 @@ def test_demo_api_receives_all_mode_scoped_runtime_credentials():
         "DEMO_RESET_TOKEN",
     ):
         assert environment[name] == f"${{{name}:?Set {name}}}"
+
+
+def test_demo_loopback_ports_use_a_host_access_bridge_without_changing_private_data_network():
+    overlay = yaml.safe_load((ROOT / "compose.demo.yaml").read_text(encoding="utf-8"))
+    services = overlay["services"]
+    api = services["demo-api"]
+    dashboard = services["demo-dashboard"]
+
+    assert api["ports"] == ["127.0.0.1:${DEMO_API_PORT:-8002}:8002"]
+    assert dashboard["ports"] == ["${DEMO_DASHBOARD_BIND:-127.0.0.1}:${DEMO_DASHBOARD_PORT:-3000}:3000"]
+    assert api["networks"] == ["demo_private", "demo_host_access"]
+    assert dashboard["networks"] == ["demo_private", "demo_host_access"]
+    assert overlay["networks"]["demo_private"]["internal"] is True
+    host_access = overlay["networks"]["demo_host_access"]
+    assert host_access["driver"] == "bridge"
+    assert host_access["driver_opts"]["com.docker.network.bridge.enable_ip_masquerade"] == "false"
+    assert "internal" not in host_access
