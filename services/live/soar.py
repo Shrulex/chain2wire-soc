@@ -118,12 +118,16 @@ class SoarPolicyEngine:
         config: SoarConfig,
         *,
         audit_sink: Callable[[dict[str, Any]], None] | None = None,
+        approval_verifier: Callable[[dict[str, Any], list[str]], bool] | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.config = config
         self.audit_sink = audit_sink
+        self.approval_verifier = approval_verifier
         self.clock = clock
         self._plan_windows: dict[str, deque[float]] = defaultdict(deque)
+        self._execution_windows: dict[str, deque[float]] = defaultdict(deque)
+        self._issued_plans: dict[str, dict[str, Any]] = {}
 
     def plan(
         self,
@@ -203,9 +207,12 @@ class SoarPolicyEngine:
             "execution_occurred": False,
             "created_at": datetime.fromtimestamp(now, timezone.utc).isoformat(),
         }
-        # Audit is written before a plan is returned to the caller.
-        if self.audit_sink is not None:
-            self.audit_sink(plan)
+        # Plan generation is fail-closed: a caller never receives an
+        # unaudited plan, and only this process can later execute the issued ID.
+        if self.audit_sink is None:
+            raise SoarPolicyError("SOAR planning requires a durable audit sink")
+        self.audit_sink(plan)
+        self._issued_plans[plan["plan_id"]] = plan
         return plan
 
     def execute(
@@ -225,6 +232,10 @@ class SoarPolicyEngine:
             raise SoarPolicyError("a non-empty executing operator identity is required")
         if not isinstance(plan, dict) or plan.get("tenant_id") != "LIVE":
             raise SoarPolicyError("only a LIVE plan can be enforced")
+        plan_id = str(plan.get("plan_id", ""))
+        issued = self._issued_plans.get(plan_id)
+        if issued is None or json.dumps(issued, sort_keys=True) != json.dumps(plan, sort_keys=True):
+            raise SoarPolicyError("plan was not issued by this active policy engine or was modified")
         if plan.get("mode") != "DRY_RUN" or plan.get("execution_occurred") is not False:
             raise SoarPolicyError("plan is not in an enforceable pre-execution state")
         policy = self.config.playbooks.get(str(plan.get("playbook_id", "")))
@@ -239,23 +250,62 @@ class SoarPolicyEngine:
         required = 2 if plan.get("requires_two_person_approval") else 1
         if len(distinct_approvals) < required:
             raise SoarPolicyError(f"at least {required} distinct operator approval(s) are required")
+        if self.approval_verifier is None or not self.approval_verifier(plan, sorted(distinct_approvals)):
+            raise SoarPolicyError("approvals must be verified by the configured approval authority")
         if adapter is None:
             raise SoarPolicyError("no reviewed SOAR action adapter is registered")
         if self.audit_sink is None:
             raise SoarPolicyError("SOAR enforcement requires a durable audit sink")
-        result = adapter.execute(plan)
-        audited = {
+
+        now = self.clock()
+        window = self._execution_windows[policy.playbook_id]
+        while window and now - window[0] >= 3600:
+            window.popleft()
+        if len(window) >= policy.max_plans_per_hour:
+            raise SoarPolicyError("SOAR execution rate limit exceeded")
+        window.append(now)
+
+        actor_hash = hashlib.sha256(actor_id.encode("utf-8")).hexdigest()
+        approval_hashes = sorted(
+            hashlib.sha256(item.encode("utf-8")).hexdigest()
+            for item in distinct_approvals
+        )
+        intent = {
             **plan,
+            "mode": "ENFORCEMENT_REQUESTED",
+            "status": "APPROVED_PENDING_EXECUTION",
+            "executed_by_sha256": actor_hash,
+            "approvals_sha256": approval_hashes,
+            "execution_requested_at": datetime.now(timezone.utc).isoformat(),
+        }
+        # Persist the approved intent before invoking any external side effect.
+        self.audit_sink(intent)
+        try:
+            result = adapter.execute(plan)
+            if not isinstance(result, dict):
+                raise TypeError("SOAR adapter must return a JSON object")
+            result_digest = hashlib.sha256(
+                json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+            ).hexdigest()
+        except Exception as exc:
+            self.audit_sink({
+                **intent,
+                "mode": "ENFORCEMENT_FAILED",
+                "status": "FAILED",
+                "adapter_error_class": type(exc).__name__,
+                "failed_at": datetime.now(timezone.utc).isoformat(),
+            })
+            raise SoarPolicyError("SOAR adapter execution failed; inspect the durable action audit") from exc
+
+        audited = {
+            **intent,
             "mode": "ENFORCED",
             "status": "EXECUTED",
             "execution_occurred": True,
-            "executed_by_sha256": hashlib.sha256(actor_id.encode("utf-8")).hexdigest(),
-            "approvals_sha256": sorted(
-                hashlib.sha256(item.encode("utf-8")).hexdigest()
-                for item in distinct_approvals
-            ),
-            "adapter_result": result,
+            "adapter_result_sha256": result_digest,
+            "adapter_result_status": str(result.get("status", "unknown"))[:64],
             "executed_at": datetime.now(timezone.utc).isoformat(),
         }
         self.audit_sink(audited)
+        self._issued_plans.pop(plan_id, None)
         return audited
