@@ -718,6 +718,25 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
     detected = file_format
     csv_delimiter = "\t" if file_format == "tsv" else ","
 
+    if file_format == "jsonl":
+        first_json = next((line.strip() for line in text.splitlines() if line.strip()), "")
+        try:
+            sample = json.loads(first_json)
+            if isinstance(sample, dict) and "version" in sample and "short_message" in sample and "host" in sample:
+                detected = "gelf-json"
+            elif isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
+                detected = "zeek-jsonl"
+            elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
+                detected = "ecs-json"
+            elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample) and ("src_ip" in sample or "dest_ip" in sample):
+                detected = "suricata-eve-json"
+            elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
+                detected = "ci-webhook-json"
+            elif isinstance(sample, dict) and "class_uid" in sample:
+                detected = "ocsf-json"
+        except json.JSONDecodeError:
+            pass
+
     if file_format == "auto":
         first = next((line.lstrip() for line in text.splitlines() if line.strip()), "")
         if first.startswith("#separator") or first.startswith("#fields"):
