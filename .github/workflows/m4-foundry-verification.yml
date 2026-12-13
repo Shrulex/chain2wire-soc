@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - verification/m4-integration
+      - main
     paths:
       - .github/workflows/m4-foundry-verification.yml
       - tests/test_sandbox_foundry.py
