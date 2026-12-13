@@ -11,8 +11,8 @@
 | Objects | No durable object store | Separate raw and evidence S3 buckets |
 | Broker | Existing SOC topics | chain2wire.live.events.v1 and chain2wire.live.quarantine.v1 |
 | Broker identity | Existing ingestion/relay identities | Dedicated LIVE API and worker mTLS principals |
-| API credentials | DEMO/read-only settings | Three distinct ingestion, alert and read tokens |
-| Operator view | Existing synthetic dashboard | Separate /live view behind its own UI token |
+| API credentials | DEMO-only settings | Short-lived tenant-bound JWTs from the configured trusted issuer |
+| Operator view | Existing synthetic dashboard | /live frontend in the LIVE Compose profile, forwarding operator JWTs server-side |
 
 The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-LIVE envelopes. PostgreSQL rows have a tenant_id='LIVE' constraint. Object references must resolve inside the configured LIVE bucket and prefix. The LIVE dashboard never queries the DEMO API. Do not point either runtime at the other's database, bucket or broker topics.
 
@@ -34,33 +34,21 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
    This script refuses to overwrite an existing local private-key directory. To deliberately rotate the disposable local test PKI, back up or remove .local-secrets/kafka first. Private keys remain local and are ignored by Git.
 
-4. Start only the secured broker dependencies and LIVE services:
+4. Validate and start the secured LIVE stack:
 
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live up -d --build
 
-   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, MinIO, a one-shot bucket/ACL/migration bootstrap, the isolated LIVE API and the continuous LIVE worker. It does not start the unrelated Neo4j, Anvil, ingestion or DEMO SOC services.
+   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, MinIO, bucket/ACL/migration bootstrap, LIVE API, continuous LIVE worker and the Next.js LIVE dashboard. The dashboard binds to host loopback on port 3000 by default. It does not start Neo4j, Anvil, the legacy ingestion service or the DEMO SOC stack.
 
 5. Check startup and the worker heartbeat:
 
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live ps
        curl --fail http://127.0.0.1:8010/healthz
-       curl --fail -H "Authorization: Bearer $LIVE_READ_TOKEN" http://127.0.0.1:8010/v1/overview
 
-   /healthz returns degraded until the worker heartbeat is fresh. It is a readiness signal, not proof that a detector has high accuracy. The API listens only on host loopback port 8010. The broker, database and MinIO API/console have no host-published ports.
+   The health endpoint returns degraded until the worker heartbeat is fresh. It is a readiness signal, not proof that a detector has high accuracy. The API listens on host loopback port 8010, and the dashboard listens on host loopback port 3000. PostgreSQL, Redpanda and MinIO have no host-published ports.
 
-6. Start the separate dashboard locally. Configure dashboard/.env.local with the local API URL, the LIVE_READ_TOKEN from .env.live, and a different LIVE_UI_ACCESS_TOKEN generated with openssl rand -hex 32:
-
-       LIVE_SOC_API_BASE_URL=http://127.0.0.1:8010
-       LIVE_READ_TOKEN=<the LIVE_READ_TOKEN from .env.live>
-       LIVE_UI_ACCESS_TOKEN=<a different random 64-hex-character secret>
-
-   Then run:
-
-       cd dashboard
-       npm install
-       npm run dev
-
-   Open http://localhost:3000/live. Enter LIVE_UI_ACCESS_TOKEN in the page. That UI token stays in page memory only; the backend LIVE_READ_TOKEN is used only by the Next.js server proxy and is never sent to the browser. The hosted Render dashboard does not have these variables, so its LIVE view remains disabled by default.
+6. Open the LIVE workspace at http://127.0.0.1:3000/live. Enter a short-lived operator JWT minted by the configured trusted identity issuer. The JWT is held in page memory and forwarded by the Next.js server route to the LIVE API. The API validates issuer, audience, signature, tenant and role; the browser never receives database, object-store, broker or signing-key credentials. The dashboard container shares a dedicated internal network with the API only and cannot directly reach PostgreSQL, Redpanda or MinIO. No static LIVE UI token or backend read token is needed in the dashboard environment.
 
 7. Submit an authorised telemetry file through the API using the dedicated ingestion identity:
 
@@ -112,7 +100,7 @@ Destructive: adding -v deletes the separate LIVE PostgreSQL and object-store vol
 
 ## Security and production deployment requirements
 
-The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a local PostgreSQL owner account shared by the local API/worker/migrator, and MinIO on an internal Docker network. It is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
+The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a separate PostgreSQL migration owner and runtime application role, and MinIO on an internal Docker network. The LIVE dashboard is loopback-bound and can reach only the API through a dedicated private frontend network. The topology is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
 
 A production deployment must provide separate runtime and migration Postgres roles; database TLS, managed backups/PITR and restore exercises; S3 IAM scoped per role/bucket with server-side encryption, versioning, immutable retention/object-lock where required and off-site replication; a multi-node Kafka/Redpanda cluster with production mTLS/ACLs and topic replication; secret-manager-backed token rotation; HTTPS ingress, WAF/abuse controls and an external identity provider/RBAC; central monitoring/alerting; and a tested incident response process. Set LIVE_DATABASE_URL to a TLS-enforced PostgreSQL connection string and LIVE_S3_ENDPOINT_URL to an HTTPS endpoint outside local Compose.
 
