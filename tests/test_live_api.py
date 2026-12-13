@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
 
 from fastapi.testclient import TestClient
@@ -114,6 +115,50 @@ def api_settings() -> LiveSettings:
         worker_stale_seconds=90,
         max_event_bytes=1024 * 1024,
     )
+
+
+def test_live_settings_require_verified_tls_for_remote_postgres(monkeypatch):
+    import pytest
+    monkeypatch.setenv("SOC_AUTH_MODE", "static")
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    insecure = replace(
+        api_settings(),
+        database_url="postgresql://live:secret@db.example.test:5432/chain2wire",
+    )
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        insecure.validate()
+    encrypted_without_identity = replace(
+        api_settings(),
+        database_url=(
+            "postgresql://live:secret@db.example.test:5432/chain2wire"
+            "?sslmode=require"
+        ),
+    )
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        encrypted_without_identity.validate()
+    verified = replace(
+        api_settings(),
+        database_url=(
+            "postgresql://live:secret@db.example.test:5432/chain2wire"
+            "?sslmode=verify-full&sslrootcert=%2Fetc%2Fssl%2Fca.pem"
+        ),
+    )
+    verified.validate()
+
+
+def test_live_migration_settings_require_verified_tls_for_remote_postgres():
+    import pytest
+    insecure = replace(
+        api_settings(),
+        migration_database_url="postgresql://owner:secret@db.example.test:5432/chain2wire",
+    )
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        insecure.validate(role="migrate")
+    local_compose = replace(
+        api_settings(),
+        migration_database_url="postgresql://owner:secret@live-postgres:5432/chain2wire",
+    )
+    local_compose.validate(role="migrate")
 
 
 def test_live_read_api_requires_separate_read_token_and_never_calls_demo():
