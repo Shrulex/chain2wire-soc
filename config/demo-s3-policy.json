@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListDemoBucketsAndVersions",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:ListBucketVersions"],
+      "Resource": [
+        "arn:aws:s3:::chain2wire-demo-raw",
+        "arn:aws:s3:::chain2wire-demo-evidence"
+      ]
+    },
+    {
+      "Sid": "DemoRawEvidenceReadWriteAndReset",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"],
+      "Resource": [
+        "arn:aws:s3:::chain2wire-demo-raw/DEMO/*",
+        "arn:aws:s3:::chain2wire-demo-evidence/DEMO/*"
+      ]
+    }
+  ]
+}
