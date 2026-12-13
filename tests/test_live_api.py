@@ -149,3 +149,71 @@ def test_live_incident_read_is_scoped_to_live_tenant():
             headers={"Authorization": "Bearer " + api_settings().read_token},
         )
         assert missing.status_code == 404
+
+
+
+def _jwt_for_test(*, tenant="LIVE", role="Read-Only"):
+    import base64
+    import hashlib
+    import hmac
+    import json
+    import time
+
+    secret = "ci-live-test-jwt-secret-0123456789abcdef"
+    header = {"alg": "HS256", "typ": "JWT", "kid": "test-live"}
+    now = int(time.time())
+    claims = {
+        "iss": "https://identity.example.test/",
+        "aud": "chain2wire-live",
+        "sub": "test-operator",
+        "tenant_id": tenant,
+        "role": role,
+        "jti": "test-jti-" + tenant.lower() + "-" + role.lower(),
+        "iat": now,
+        "nbf": now - 1,
+        "exp": now + 300,
+    }
+    encode = lambda value: base64.urlsafe_b64encode(
+        json.dumps(value, separators=(",", ":")).encode()
+    ).rstrip(b"=").decode()
+    signing_input = encode(header) + "." + encode(claims)
+    signature = hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest()
+    return signing_input + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode()
+
+
+def test_live_jwt_rbac_enforces_role_and_tenant(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        readonly = _jwt_for_test(role="Read-Only")
+        allowed = client.get(
+            "/v1/overview",
+            headers={"Authorization": "Bearer " + readonly},
+        )
+        assert allowed.status_code == 200
+        assert allowed.json()["tenant_id"] == "LIVE"
+
+        denied_write = client.post(
+            "/v1/alerts",
+            json={"record_type": "code_alert", "payload": {}},
+            headers={"Authorization": "Bearer " + readonly},
+        )
+        assert denied_write.status_code == 401
+
+        demo_token = _jwt_for_test(tenant="DEMO", role="Read-Only")
+        denied_cross_tenant = client.get(
+            "/v1/overview",
+            headers={"Authorization": "Bearer " + demo_token},
+        )
+        assert denied_cross_tenant.status_code == 401
+        assert "tenant mismatch" in denied_cross_tenant.json()["detail"]
