@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -97,6 +98,88 @@ def expect(url: str, *, token: str | None = None, status: int = 200) -> Any:
         raise RuntimeError(f"{url.rsplit('/', 1)[-1]} returned HTTP {actual}, expected {status}: {body}")
     return body
 
+
+
+def _restart_live_services(services: tuple[str, ...]) -> None:
+    compose = [
+        "docker", "compose",
+        "--project-name", "chain2wire-live-ci",
+        "--env-file", ".env.live",
+        "-f", "docker-compose.yml",
+        "-f", "compose.live.yaml",
+        "--profile", "live",
+    ]
+    for service in services:
+        result = subprocess.run(
+            [*compose, "restart", service],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=150,
+        )
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout)[-1500:]
+            raise RuntimeError(
+                f"LIVE service restart failed for {service}: {detail}"
+            )
+
+
+def _verify_live_raw_object_after_restart(
+    *, bucket: str, key: str, sha256: str, size_bytes: int
+) -> None:
+    verifier = (
+        "from services.live.settings import LiveSettings; "
+        "from services.live.object_store import S3ObjectStore; "
+        "import sys; "
+        "s=LiveSettings.from_env(); "
+        "ok=S3ObjectStore(s).verify("
+        "sys.argv[1], sys.argv[2], sys.argv[3], "
+        "expected_size=int(sys.argv[4]), max_bytes=s.max_event_bytes); "
+        "print('OBJECT_OK' if ok else 'OBJECT_FAILED')"
+    )
+    command = [
+        "docker", "compose",
+        "--project-name", "chain2wire-live-ci",
+        "--env-file", ".env.live",
+        "-f", "docker-compose.yml",
+        "-f", "compose.live.yaml",
+        "--profile", "live",
+        "exec", "-T", "live-api",
+        "python", "-c", verifier, bucket, key, sha256, str(size_bytes),
+    ]
+    result = subprocess.run(
+        command, check=False, capture_output=True, text=True, timeout=45
+    )
+    if result.returncode != 0 or "OBJECT_OK" not in result.stdout:
+        detail = (result.stderr or result.stdout)[-1500:]
+        raise RuntimeError(
+            f"LIVE raw object could not be re-verified after restart: {detail}"
+        )
+
+
+def _wait_for_live_recovery(base: str, *, timeout: int = 180) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    latest: dict[str, Any] | None = None
+    while time.monotonic() < deadline:
+        try:
+            candidate = expect(base + "/healthz")
+            latest = candidate if isinstance(candidate, dict) else None
+            if (
+                isinstance(candidate, dict)
+                and candidate.get("status") == "ok"
+                and candidate.get("mode") == "LIVE"
+                and candidate.get("tenant_id") == "LIVE"
+                and candidate.get("database_ready") is True
+                and candidate.get("worker_ready") is True
+            ):
+                return candidate
+        except Exception:
+            pass
+        time.sleep(3)
+    raise RuntimeError(
+        "LIVE services did not recover after dependency restart; "
+        f"last_health={latest!r}"
+    )
 
 def verify_demo(timeout: int = 150) -> dict[str, Any]:
     base = os.getenv("DEMO_CI_API_URL", "http://127.0.0.1:8002").rstrip("/")
@@ -284,6 +367,46 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if dashboard_status != 200:
         raise RuntimeError(f"LIVE dashboard /live returned HTTP {dashboard_status}")
 
+    raw_object = accepted.get("raw_object")
+    if (
+        not isinstance(raw_object, dict)
+        or not isinstance(raw_object.get("bucket"), str)
+        or not isinstance(raw_object.get("key"), str)
+        or raw_object.get("sha256") != raw_sha
+        or not isinstance(raw_object.get("size_bytes"), int)
+    ):
+        raise RuntimeError("LIVE API returned an incomplete raw-object reference")
+
+    # Exercise service recovery with real container restarts after the test
+    # event has been durably acknowledged. Volumes must retain the event and
+    # the content-addressed raw object, and the worker must heartbeat again.
+    restarted_services = (
+        "live-postgres", "live-minio", "redpanda", "live-worker", "live-api"
+    )
+    _restart_live_services(restarted_services)
+    recovered_health = _wait_for_live_recovery(base, timeout=max(timeout, 180))
+
+    restored_events = expect(base + "/v1/events?limit=100", token=read_token)
+    restored_items = restored_events.get("items") if isinstance(restored_events, dict) else None
+    restored_record = (
+        next((item for item in restored_items if item.get("raw_sha256") == raw_sha), None)
+        if isinstance(restored_items, list) else None
+    )
+    if restored_record is None:
+        raise RuntimeError("LIVE PostgreSQL event was not present after database and worker restart")
+
+    _verify_live_raw_object_after_restart(
+        bucket=raw_object["bucket"],
+        key=raw_object["key"],
+        sha256=raw_sha,
+        size_bytes=raw_object["size_bytes"],
+    )
+    recovered_dashboard_status, _ = request("http://127.0.0.1:3000/live")
+    if recovered_dashboard_status != 200:
+        raise RuntimeError(
+            f"LIVE dashboard /live returned HTTP {recovered_dashboard_status} after restart"
+        )
+
     return {
         "passed": True,
         "mode": "LIVE",
@@ -291,8 +414,15 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         "accepted": accepted.get("accepted"),
         "raw_sha256": raw_sha,
         "persisted_event_id": found.get("event_id"),
-        "worker_ready": health.get("worker_ready"),
-        "dashboard_http_status": dashboard_status,
+        "worker_ready": recovered_health.get("worker_ready"),
+        "dashboard_http_status": recovered_dashboard_status,
+        "restart_recovery": {
+            "services_restarted": list(restarted_services),
+            "postgres_event_survived": True,
+            "object_sha256_reverified": True,
+            "worker_heartbeat_recovered": True,
+            "dashboard_http_status": recovered_dashboard_status,
+        },
     }
 
 
