@@ -75,7 +75,7 @@ def test_metadata_spoof_does_not_hide_corrupted_stored_bytes():
     payload = b"forensic evidence"
     reference = store.put_evidence(payload)
     client.objects[(reference.bucket, reference.key)] = (
-        b"tampered bytes",
+        b"tampered evidence",
         {"sha256": reference.sha256, "tenant": "LIVE"},
     )
 
