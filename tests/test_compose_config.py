@@ -157,6 +157,12 @@ def test_relay_runtime_workflow_generates_required_compose_secrets_ephemerally()
     assert "chain2wire-local-development-only" not in workflow
 
 
+def test_demo_compose_validation_provides_distinct_verifier_and_candidate_tokens():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert workflow.count('DEMO_VERIFIER_TOKEN: "ci-demo-verifier-token-only-0123456789abcdef"') == 2
+    assert workflow.count('DEMO_CANDIDATE_WRITE_TOKEN: "ci-demo-candidate-write-only-0123456789abcdef"') == 2
+
+
 def test_live_overlay_starts_dashboard_on_a_separate_loopback_only_network():
     overlay_path = ROOT / "compose.live.yaml"
     overlay = yaml.safe_load(overlay_path.read_text(encoding="utf-8"))
