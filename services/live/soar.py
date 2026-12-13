@@ -279,6 +279,9 @@ class SoarPolicyEngine:
         }
         # Persist the approved intent before invoking any external side effect.
         self.audit_sink(intent)
+        # Consume the one-shot plan before the adapter call. Even if the adapter
+        # partially executes and then times out, this plan cannot be replayed.
+        self._issued_plans.pop(plan_id, None)
         try:
             result = adapter.execute(plan)
             if not isinstance(result, dict):
@@ -306,7 +309,6 @@ class SoarPolicyEngine:
             "executed_at": datetime.now(timezone.utc).isoformat(),
         }
         self.audit_sink(audited)
-        self._issued_plans.pop(plan_id, None)
         return audited
 
 def build_live_soar_engine(
