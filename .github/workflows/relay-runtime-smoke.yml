@@ -6,11 +6,9 @@ on:
     branches:
       - verification/relay-runtime-smoke
       - verification/p0-real-telemetry-runtime
-      - main
   pull_request:
     branches: [main]
     paths:
-      - .github/workflows/relay-runtime-smoke.yml
       - docker-compose.yml
       - services/ingestion/Dockerfile
       - eval/verify_relay_runtime.py
@@ -32,6 +30,12 @@ on:
       - scripts/prepare_redpanda_config.sh
       - shared/kafka_security.py
       - tests/test_kafka_security.py
+
+# The broker integration is a targeted pre-merge/manual gate, not a duplicate
+# post-merge run. Rapid superseding updates cancel the older run.
+concurrency:
+  group: chain2wire-relay-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
