@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   isLiveUiSecretConfigured,
   matchesLiveUiBearer,
-} from "../lib/live-access.ts";
+} from "../lib/live-auth.ts";
 
 const token = "x".repeat(64);
 assert.equal(isLiveUiSecretConfigured(token), true);
