@@ -21,10 +21,10 @@ class FakeS3:
 
     def head_object(self, *, Bucket, Key):
         try:
-            body, metadata = self.objects[(Bucket, Key)]
+            stored = self.objects[(Bucket, Key)]
+            body, metadata = stored[0], stored[1]
         except KeyError as exc:
             raise MissingObject() from exc
-        stored = self.objects[(Bucket, Key)]
         return {
             "ContentLength": len(body),
             "Metadata": metadata,
