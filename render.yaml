@@ -14,7 +14,7 @@ services:
       - key: SOC_PUBLIC_READ_ONLY
         value: "true"
       - key: SOC_DEMO_MODE
-        value: "false"
+        value: "true"
       - key: SOC_DATABASE_PATH
         value: /tmp/chain2wire-soc.sqlite3
 
