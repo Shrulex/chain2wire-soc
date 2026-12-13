@@ -1,0 +1,257 @@
+# Interactive examiner DEMO profile.
+# Local: docker compose --env-file .env.demo -f docker-compose.yml -f compose.demo.yaml --profile demo up -d --build
+services:
+  redpanda-config-init:
+    profiles: ["full-lab", "live", "demo"]
+
+  redpanda:
+    profiles: ["full-lab", "live", "demo"]
+    networks: ["default", "demo_private"]
+
+  kafka-acl-init:
+    profiles: ["full-lab", "live", "demo"]
+
+  demo-postgres:
+    image: postgres:17.6-alpine
+    profiles: ["demo"]
+    environment:
+      POSTGRES_DB: "${DEMO_POSTGRES_DB:-chain2wire_demo}"
+      POSTGRES_USER: "${DEMO_POSTGRES_USER:?Set DEMO_POSTGRES_USER in .env.demo}"
+      POSTGRES_PASSWORD: "${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD in .env.demo}"
+    volumes:
+      - demo_postgres_data:/var/lib/postgresql/data
+    networks: ["demo_private"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  demo-minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    profiles: ["demo"]
+    command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: "${DEMO_MINIO_ROOT_USER:?Set DEMO_MINIO_ROOT_USER in .env.demo}"
+      MINIO_ROOT_PASSWORD: "${DEMO_MINIO_ROOT_PASSWORD:?Set DEMO_MINIO_ROOT_PASSWORD in .env.demo}"
+    volumes:
+      - demo_object_data:/data
+    networks: ["demo_private"]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  demo-storage-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    profiles: ["demo"]
+    entrypoint: ["/bin/sh", "/scripts/bootstrap_demo_storage.sh"]
+    environment:
+      MINIO_ROOT_USER: "${DEMO_MINIO_ROOT_USER:?Set DEMO_MINIO_ROOT_USER in .env.demo}"
+      MINIO_ROOT_PASSWORD: "${DEMO_MINIO_ROOT_PASSWORD:?Set DEMO_MINIO_ROOT_PASSWORD in .env.demo}"
+      DEMO_S3_ACCESS_KEY_ID: "${DEMO_S3_ACCESS_KEY_ID:?Set DEMO_S3_ACCESS_KEY_ID in .env.demo}"
+      DEMO_S3_SECRET_ACCESS_KEY: "${DEMO_S3_SECRET_ACCESS_KEY:?Set DEMO_S3_SECRET_ACCESS_KEY in .env.demo}"
+      DEMO_RAW_BUCKET: "${DEMO_RAW_BUCKET:-chain2wire-demo-raw}"
+      DEMO_EVIDENCE_BUCKET: "${DEMO_EVIDENCE_BUCKET:-chain2wire-demo-evidence}"
+      DEMO_RAW_RETENTION_DAYS: "${DEMO_RAW_RETENTION_DAYS:-7}"
+      DEMO_RAW_NONCURRENT_RETENTION_DAYS: "${DEMO_RAW_NONCURRENT_RETENTION_DAYS:-1}"
+      DEMO_EVIDENCE_RETENTION_DAYS: "${DEMO_EVIDENCE_RETENTION_DAYS:-14}"
+      DEMO_EVIDENCE_NONCURRENT_RETENTION_DAYS: "${DEMO_EVIDENCE_NONCURRENT_RETENTION_DAYS:-2}"
+    volumes:
+      - ./scripts/bootstrap_demo_storage.sh:/scripts/bootstrap_demo_storage.sh:ro
+      - ./config/demo-s3-policy.json:/policy/demo-s3-policy.json:ro
+    networks: ["demo_private"]
+    depends_on:
+      demo-minio:
+        condition: service_started
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+
+  demo-migrate:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["demo"]
+    command: ["python", "-m", "services.soc.migrate"]
+    environment:
+      SOC_MODE: demo
+      SOC_DATABASE_URL: "postgresql://${DEMO_POSTGRES_USER:?Set DEMO_POSTGRES_USER}:${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD}@demo-postgres:5432/${DEMO_POSTGRES_DB:-chain2wire_demo}"
+      SOC_DATABASE_SCHEMA: demo
+    networks: ["demo_private"]
+    depends_on:
+      demo-postgres:
+        condition: service_healthy
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+
+  demo-runtime-role-init:
+    image: postgres:17.6-alpine
+    profiles: ["demo"]
+    entrypoint: ["/bin/sh", "/scripts/create_soc_runtime_role.sh"]
+    environment:
+      SOC_DATABASE_ADMIN_URL: "postgresql://${DEMO_POSTGRES_USER:?Set DEMO_POSTGRES_USER}:${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD}@demo-postgres:5432/${DEMO_POSTGRES_DB:-chain2wire_demo}"
+      SOC_DATABASE_RUNTIME_USER: "${DEMO_POSTGRES_RUNTIME_USER:?Set DEMO_POSTGRES_RUNTIME_USER}"
+      SOC_DATABASE_RUNTIME_PASSWORD: "${DEMO_POSTGRES_RUNTIME_PASSWORD:?Set DEMO_POSTGRES_RUNTIME_PASSWORD}"
+      SOC_DATABASE_SCHEMA: demo
+      SOC_DATABASE_MIGRATION_OWNER: "${DEMO_POSTGRES_USER:?Set DEMO_POSTGRES_USER}"
+    volumes:
+      - ./scripts/create_soc_runtime_role.sh:/scripts/create_soc_runtime_role.sh:ro
+    networks: ["demo_private"]
+    depends_on:
+      demo-migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+
+  demo-api:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["demo"]
+    command: ["uvicorn", "services.soc.main:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
+    environment:
+      SOC_MODE: demo
+      SOC_DATABASE_URL: "postgresql://${DEMO_POSTGRES_RUNTIME_USER:?Set DEMO_POSTGRES_RUNTIME_USER}:${DEMO_POSTGRES_RUNTIME_PASSWORD:?Set DEMO_POSTGRES_RUNTIME_PASSWORD}@demo-postgres:5432/${DEMO_POSTGRES_DB:-chain2wire_demo}"
+      SOC_DATABASE_SCHEMA: demo
+      SOC_API_TOKEN: "${DEMO_INGEST_TOKEN:?Set DEMO_INGEST_TOKEN}"
+      SOC_API_READ_TOKEN: "${DEMO_READ_TOKEN:?Set DEMO_READ_TOKEN}"
+      SOC_VERIFIER_TOKEN: "${DEMO_OPERATOR_TOKEN:?Set DEMO_OPERATOR_TOKEN}"
+      DEMO_OPERATOR_TOKEN: "${DEMO_OPERATOR_TOKEN:?Set DEMO_OPERATOR_TOKEN}"
+      DEMO_RESET_TOKEN: "${DEMO_RESET_TOKEN:?Set DEMO_RESET_TOKEN}"
+      DEMO_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      DEMO_KAFKA_TOPIC: chain2wire.demo.events.v1
+      DEMO_KAFKA_DLQ_TOPIC: chain2wire.demo.quarantine.v1
+      DEMO_DATABASE_URL: "postgresql://${DEMO_POSTGRES_RUNTIME_USER:?Set DEMO_POSTGRES_RUNTIME_USER}:${DEMO_POSTGRES_RUNTIME_PASSWORD:?Set DEMO_POSTGRES_RUNTIME_PASSWORD}@demo-postgres:5432/${DEMO_POSTGRES_DB:-chain2wire_demo}"
+      DEMO_DATABASE_SCHEMA: demo
+      DEMO_S3_ENDPOINT_URL: http://demo-minio:9000
+      DEMO_S3_REGION: us-east-1
+      DEMO_S3_ACCESS_KEY_ID: "${DEMO_S3_ACCESS_KEY_ID:?Set DEMO_S3_ACCESS_KEY_ID}"
+      DEMO_S3_SECRET_ACCESS_KEY: "${DEMO_S3_SECRET_ACCESS_KEY:?Set DEMO_S3_SECRET_ACCESS_KEY}"
+      DEMO_RAW_BUCKET: "${DEMO_RAW_BUCKET:-chain2wire-demo-raw}"
+      DEMO_EVIDENCE_BUCKET: "${DEMO_EVIDENCE_BUCKET:-chain2wire-demo-evidence}"
+      DEMO_MAX_UPLOAD_BYTES: "${DEMO_MAX_UPLOAD_BYTES:-10485760}"
+      KAFKA_SECURITY_PROTOCOL: SSL
+      KAFKA_SSL_CAFILE: /etc/chain2wire/kafka/ca.crt
+      KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/demo-api.crt
+      KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/demo-api.key
+      PYTHONDONTWRITEBYTECODE: "1"
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
+    ports: ["127.0.0.1:${DEMO_API_PORT:-8002}:8002"]
+    volumes:
+      - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
+      - ./.local-secrets/kafka/chain2wire-demo-api.crt:/etc/chain2wire/kafka/demo-api.crt:ro
+      - ./.local-secrets/kafka/chain2wire-demo-api.key:/etc/chain2wire/kafka/demo-api.key:ro
+    networks: ["demo_private"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      kafka-acl-init:
+        condition: service_completed_successfully
+      demo-migrate:
+        condition: service_completed_successfully
+      demo-runtime-role-init:
+        condition: service_completed_successfully
+      demo-storage-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid,nodev"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+  demo-worker:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    profiles: ["demo"]
+    command: ["python", "-m", "services.soc.stream_worker"]
+    environment:
+      SOC_MODE: demo
+      DEMO_DATABASE_URL: "postgresql://${DEMO_POSTGRES_RUNTIME_USER:?Set DEMO_POSTGRES_RUNTIME_USER}:${DEMO_POSTGRES_RUNTIME_PASSWORD:?Set DEMO_POSTGRES_RUNTIME_PASSWORD}@demo-postgres:5432/${DEMO_POSTGRES_DB:-chain2wire_demo}"
+      DEMO_DATABASE_SCHEMA: demo
+      DEMO_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      DEMO_KAFKA_TOPIC: chain2wire.demo.events.v1
+      DEMO_KAFKA_DLQ_TOPIC: chain2wire.demo.quarantine.v1
+      DEMO_S3_ENDPOINT_URL: http://demo-minio:9000
+      DEMO_S3_REGION: us-east-1
+      DEMO_S3_ACCESS_KEY_ID: "${DEMO_S3_ACCESS_KEY_ID:?Set DEMO_S3_ACCESS_KEY_ID}"
+      DEMO_S3_SECRET_ACCESS_KEY: "${DEMO_S3_SECRET_ACCESS_KEY:?Set DEMO_S3_SECRET_ACCESS_KEY}"
+      DEMO_RAW_BUCKET: "${DEMO_RAW_BUCKET:-chain2wire-demo-raw}"
+      DEMO_EVIDENCE_BUCKET: "${DEMO_EVIDENCE_BUCKET:-chain2wire-demo-evidence}"
+      DEMO_MAX_UPLOAD_BYTES: "${DEMO_MAX_UPLOAD_BYTES:-10485760}"
+      KAFKA_SECURITY_PROTOCOL: SSL
+      KAFKA_SSL_CAFILE: /etc/chain2wire/kafka/ca.crt
+      KAFKA_SSL_CERTFILE: /etc/chain2wire/kafka/demo-worker.crt
+      KAFKA_SSL_KEYFILE: /etc/chain2wire/kafka/demo-worker.key
+      PYTHONDONTWRITEBYTECODE: "1"
+    group_add: ["${KAFKA_CERT_GID:-1000}"]
+    volumes:
+      - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
+      - ./.local-secrets/kafka/chain2wire-demo-worker.crt:/etc/chain2wire/kafka/demo-worker.crt:ro
+      - ./.local-secrets/kafka/chain2wire-demo-worker.key:/etc/chain2wire/kafka/demo-worker.key:ro
+    networks: ["demo_private"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      kafka-acl-init:
+        condition: service_completed_successfully
+      demo-migrate:
+        condition: service_completed_successfully
+      demo-runtime-role-init:
+        condition: service_completed_successfully
+      demo-storage-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid,nodev"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+  demo-dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    profiles: ["demo"]
+    environment:
+      NODE_ENV: production
+      DEMO_SOC_API_BASE_URL: http://demo-api:8002
+      DEMO_UI_ACCESS_TOKEN: "${DEMO_UI_ACCESS_TOKEN:?Set DEMO_UI_ACCESS_TOKEN}"
+      DEMO_READ_TOKEN: "${DEMO_READ_TOKEN:?Set DEMO_READ_TOKEN}"
+      DEMO_OPERATOR_TOKEN: "${DEMO_OPERATOR_TOKEN:?Set DEMO_OPERATOR_TOKEN}"
+      DEMO_RESET_TOKEN: "${DEMO_RESET_TOKEN:?Set DEMO_RESET_TOKEN}"
+    ports: ["${DEMO_DASHBOARD_BIND:-127.0.0.1}:${DEMO_DASHBOARD_PORT:-3000}:3000"]
+    networks: ["demo_private"]
+    depends_on:
+      demo-api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=128m,noexec,nosuid,nodev"]
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+
+networks:
+  demo_private:
+    internal: true
+
+volumes:
+  demo_postgres_data:
+  demo_object_data:
