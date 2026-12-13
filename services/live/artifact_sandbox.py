@@ -16,7 +16,7 @@ from typing import Any
 from services.sandbox.runtime import DockerRuntime, DockerRuntimeError
 
 
-IMAGE_DIGEST_RE = re.compile(r"^[A-Za-z0-9./_-]+@sha256:[0-9a-f]{64}$")
+IMAGE_DIGEST_RE = re.compile(r"^(?:[A-Za-z0-9./_-]+@)?sha256:[0-9a-f]{64}$")
 FORBIDDEN_ARGUMENTS = {
     "--mount", "-v", "--volume", "--privileged", "--cap-add",
     "--publish", "-p", "--network=host",
@@ -40,7 +40,7 @@ class LiveArtifactScanner:
         timeout_seconds: float = 8.0,
     ) -> None:
         if not IMAGE_DIGEST_RE.fullmatch(image):
-            raise ValueError("scanner image must be pinned by an immutable sha256 digest")
+            raise ValueError("scanner image must be pinned by an immutable sha256 image ID or registry digest")
         if not 1024 <= max_input_bytes <= 16 * 1024 * 1024:
             raise ValueError("max_input_bytes must be between 1 KiB and 16 MiB")
         if not 32 <= memory_mb <= 256:
