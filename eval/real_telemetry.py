@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +97,26 @@ def run_real_telemetry_benchmark(
         raise ValueError(
             "real-telemetry benchmark requires measured inference_latency_ms for every prediction row"
         )
+    if manifest.get("temporal_split_policy") != "strict_chronological":
+        raise ValueError("real-telemetry manifest must declare temporal_split_policy=strict_chronological")
+
+    split_times: dict[str, list[datetime]] = {"train": [], "validation": [], "test": []}
+    for row in predictions:
+        raw_timestamp = row.get("timestamp")
+        if not isinstance(raw_timestamp, str) or not raw_timestamp.strip():
+            raise ValueError("real-telemetry predictions require an ISO-8601 timestamp for every row")
+        try:
+            parsed_timestamp = datetime.fromisoformat(raw_timestamp.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("real-telemetry prediction timestamp is invalid") from exc
+        if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
+            raise ValueError("real-telemetry prediction timestamp must include a timezone")
+        split_times[row["split"]].append(parsed_timestamp.astimezone(timezone.utc))
+    if not (
+        max(split_times["train"]) < min(split_times["validation"])
+        and max(split_times["validation"]) < min(split_times["test"])
+    ):
+        raise ValueError("real-telemetry splits must be strictly chronological and non-overlapping")
 
     result = run_benchmark(
         predictions_path,
@@ -116,6 +137,7 @@ def run_real_telemetry_benchmark(
         "manifest_sha256": manifest_digest,
     })
     result["held_out_test"]["inference_latency"] = summarize_latency(test_rows)
+    result["split_integrity"]["temporal_ordered"] = True
     result["evaluation_gate"] = {
         "passed": True,
         "synthetic_data_rejected": True,
