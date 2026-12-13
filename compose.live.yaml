@@ -152,7 +152,7 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.crt:/etc/chain2wire/kafka/live-api.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.key:/etc/chain2wire/kafka/live-api.key:ro
-    networks: ["live_private", "live_dashboard_private"]
+    networks: ["live_private", "live_dashboard_private", "live_host_access"]
     depends_on:
       redpanda:
         condition: service_healthy
@@ -240,7 +240,7 @@ services:
       NODE_ENV: production
       LIVE_SOC_API_BASE_URL: http://live-api:8010
     ports: ["127.0.0.1:${LIVE_DASHBOARD_PORT:-3000}:3000"]
-    networks: ["live_dashboard_private"]
+    networks: ["live_dashboard_private", "live_host_access"]
     depends_on:
       live-api:
         condition: service_healthy
@@ -260,6 +260,12 @@ networks:
   # cannot directly reach Postgres, Redpanda or MinIO.
   live_dashboard_private:
     internal: true
+  # Only API/dashboard attach here for localhost-published ports. Disable
+  # masquerading to avoid general outbound NAT from the host-access network.
+  live_host_access:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 
 volumes:
   live_postgres_data:
