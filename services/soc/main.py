@@ -82,8 +82,25 @@ def create_app(
     candidate_write_token: str | None = None,
     enable_write_rate_limit: bool = True,
 ) -> FastAPI:
-    demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
+    configured_mode = os.getenv("SOC_MODE", "").strip().lower()
+    if configured_mode not in {"", "demo", "live"}:
+        raise ValueError("SOC_MODE must be either 'demo' or 'live'")
+    if configured_mode == "live":
+        raise RuntimeError(
+            "SOC_MODE=live must start services.live.main:app; "
+            "the SQLite SOC API is DEMO/local-only"
+        )
+    legacy_demo_mode = _env_flag("SOC_DEMO_MODE", False)
+    demo_mode = (
+        configured_mode == "demo" or legacy_demo_mode
+        if seed_demo is None
+        else seed_demo
+    )
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
+    # Preserve the historical hosted-demo safety default, while allowing the
+    # explicitly selected SOC_MODE=demo examiner profile to be interactive.
+    if legacy_demo_mode and not configured_mode and not readonly_mode:
+        readonly_mode = True
     configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
     raw_verifier_token = (
         verifier_token if verifier_token is not None else os.getenv("SOC_VERIFIER_TOKEN")
