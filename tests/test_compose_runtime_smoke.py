@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import stat
 
 from eval.create_compose_smoke_env import create
