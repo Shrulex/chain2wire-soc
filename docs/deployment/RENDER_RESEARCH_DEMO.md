@@ -4,16 +4,16 @@
 
 The Blueprint provisions exactly two **free** Render Web Services in Singapore:
 
-1. `chain2wire-soc-api` — FastAPI SOC API, configured with `SOC_DEMO_MODE=false` and `SOC_READ_ONLY=true`. It starts without synthetic seed incidents and exposes read-only GET routes. Record ingestion, correlation, and triage POST routes return HTTP 405.
+1. `chain2wire-soc-api` — FastAPI SOC API, configured with `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true` and `SOC_PUBLIC_READ_ONLY=true`. It seeds deterministic synthetic M8 evidence on startup and exposes read-only GET routes. Record ingestion, correlation, and triage POST routes return HTTP 405.
 2. `chain2wire-soc-dashboard` — the Next.js dashboard. It calls the API's Render-generated external HTTPS URL from a server-side Next.js route handler; the browser never receives the backend URL. This is deliberate: Render Free web services can initiate private-network requests but cannot receive them, so the API cannot accept a private-network request from the free dashboard service. See [Render's private-network limits](https://render.com/docs/private-network).
 
 It does **not** provision Postgres, Redis/Key Value, a queue, a worker, a model service, or the Docker/Foundry lab. No LLM, model checkpoint, external API key, dataset download, or paid resource is required.
 
 ## Persistence and availability
 
-The two Free web services communicate through the API's generated public HTTPS URL. Only server-side Next.js route handlers use this URL; the browser calls same-origin dashboard endpoints. The API is intentionally public but read-only and starts with an empty ephemeral store. It is not an ingestion endpoint. Requests from the dashboard consume outbound bandwidth, so keep demo traffic within the workspace's included allowance.
+The two Free web services communicate through the API's generated public HTTPS URL. Only server-side Next.js route handlers use this URL; the browser calls same-origin dashboard endpoints. The API is intentionally public but read-only and seeds deterministic M8 fixtures into its ephemeral store at startup. It is not an ingestion endpoint. Requests from the dashboard consume outbound bandwidth, so keep demo traffic within the workspace's included allowance.
 
-The API uses SQLite at `/tmp/chain2wire-soc.sqlite3`. A consistent online backup/restore CLI is documented in `docs/operations/SQLITE_BACKUP_RESTORE.md`, but this does not make `/tmp` durable or move backups off-host. This is intentionally ephemeral storage: a new instance/redeploy may clear it, and the store starts empty on restart because synthetic startup seeding is disabled. This is suitable for an academic demonstration, not production incident retention. Do not import real or irreplaceable telemetry here; no automatic or off-host backup is configured. Do not treat this hosted API as a telemetry collector: ingestion is not exposed and there is no durable evidence storage.
+The API uses SQLite at `/tmp/chain2wire-soc.sqlite3`. A consistent online backup/restore CLI is documented in `docs/operations/SQLITE_BACKUP_RESTORE.md`, but this does not make `/tmp` durable or move backups off-host. This is intentionally ephemeral storage: a new instance/redeploy may clear it, and startup seeding recreates the same synthetic fixtures after a restart. This is suitable for an academic walkthrough, not production incident retention. Do not import real or irreplaceable telemetry here; no automatic or off-host backup is configured. Do not treat this hosted API as a telemetry collector: ingestion is not exposed and there is no durable evidence storage.
 
 Free web services may spin down when idle, so the first request after inactivity can be slow. This is a cost-free demonstration trade-off. If durable storage, continuous uptime, authentication, custom access control, or real telemetry is required, treat that as a separate production-readiness project and cost review; do not silently attach paid infrastructure.
 
@@ -33,7 +33,7 @@ Free services may spin down after inactivity, use ephemeral storage, and share w
 
 ## Safety boundary
 
-- `SOC_DEMO_MODE=false` disables synthetic startup seeding in the hosted deployment.
+- `SOC_DEMO_MODE=true` seeds deterministic synthetic incidents and drift context; all seeded records are explicitly synthetic.
 - `SOC_READ_ONLY=true` blocks all SOC mutation routes, hides FastAPI documentation/OpenAPI, and leaves only the read API available.
 - The dashboard contains no triage mutation control. Its triage route also returns 405.
 - SARIF export remains read-only.
@@ -59,7 +59,7 @@ PR #116's private `/code-candidates` dashboard route is configured as an operato
 
 The dashboard environment also has no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`. Telemetry file ingestion remains disabled on the hosted dashboard. The API is not a general-purpose telemetry collector. Do not send real or irreplaceable evidence to the ephemeral hosted store.
 
-The API remains configured with `SOC_DEMO_MODE=false`, `SOC_READ_ONLY=true` and `SOC_PUBLIC_READ_ONLY=true`. The database remains SQLite at `/tmp/chain2wire-soc.sqlite3`; it is ephemeral, and no automatic/off-host backup is configured. No Render resource, database, queue, worker, model service, paid plan or billing setting was added or changed.
+The API now runs with `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true` and `SOC_PUBLIC_READ_ONLY=true`. The database remains SQLite at `/tmp/chain2wire-soc.sqlite3`; it is ephemeral, and no automatic/off-host backup is configured. No Render resource, database, queue, worker, model service, paid plan or billing setting was added or changed.
 
 ## Historical operational verification before PR #116 (12 December 2026)
 
@@ -81,7 +81,7 @@ The dashboard's TypeScript compiler and React/Node type packages are declared in
 
 ## Local validation
 
-The repository CI validates the Blueprint's critical shape, non-seeded read-only startup tests, the dashboard production build, and a full HTTP smoke test that starts the production FastAPI and Next.js servers together, exercises the dashboard proxy, checks empty initial incident/telemetry feeds, and confirms every mutation route returns HTTP 405. The CI smoke test uses loopback services and does not create Render resources. If Render CLI is available, also run:
+The repository CI validates the Blueprint's critical shape, both seeded and non-seeded read-only startup modes, the dashboard production build, and a full HTTP smoke test that starts the production FastAPI and Next.js servers together, exercises the dashboard proxy, checks the empty default path, and confirms every mutation route returns HTTP 405. The CI smoke test uses loopback services and does not create Render resources. If Render CLI is available, also run:
 
 ```bash
 render blueprints validate render.yaml
@@ -92,7 +92,7 @@ The Blueprint does not cause a deployment until its initial sync is explicitly a
 
 ## Local real-telemetry ingestion boundary (not hosted)
 
-The optional full-lab Compose profile includes the ingestion API. It accepts bounded UTF-8 JSON, JSONL, CSV, TSV, Zeek JSONL/TSV, CEF and RFC5424 syslog, with optional canonical field-to-source-path mapping. The API is bound to loopback in Compose. If remote access is explicitly introduced in a separately reviewed deployment, INGEST_API_TOKEN must be set; it is distinct from the GitHub webhook HMAC secret INGEST_WEBHOOK_SECRET. No new Render service or external collector is provisioned by this change. The hosted dashboard/API remains an empty read-only research view because adding a remotely reachable ingestion service would require a separate security design and secret provision step.
+The optional full-lab Compose profile includes the ingestion API. It accepts bounded UTF-8 JSON, JSONL, CSV, TSV, Zeek JSONL/TSV, CEF and RFC5424 syslog, with optional canonical field-to-source-path mapping. The API is bound to loopback in Compose. If remote access is explicitly introduced in a separately reviewed deployment, INGEST_API_TOKEN must be set; it is distinct from the GitHub webhook HMAC secret INGEST_WEBHOOK_SECRET. No new Render service or external collector is provisioned by this change. The hosted dashboard/API now exposes seeded, synthetic read-only walkthrough records. Adding a remotely reachable ingestion service would require a separate security design and secret provision step.
 
 
 The local Compose profile uses the fixed development-only value `chain2wire-local-development-only` solely because host-loopback-published traffic is source-address-translated to a Docker bridge address inside the container. It is not a production credential, is never configured in Render, and must be replaced with a long random secret before any independently designed remote deployment. The ingestion service remains unpublished by the Render Blueprint.
