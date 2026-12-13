@@ -7,10 +7,6 @@ concurrency:
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/dive-record-preflight.yml"
 
 permissions:
   contents: read
