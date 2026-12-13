@@ -1,6 +1,6 @@
 # LIVE operations and local deployment
 
-**Status:** LIVE implementation merged into `main` by PR #146 (squash commit `0c9409bf3dcfe273fbf49011e593b3a506f90705`). The exact PR head passed all eight configured GitHub Actions workflows (CPU/contract suite: 652 passed, 11 skipped, 1 warning). The full multi-container LIVE stack has not yet been exercised end-to-end on a Docker-capable host and is not deployed to a cloud environment. The existing hosted Render service remains the separate synthetic, read-only showcase.
+**Status:** LIVE implementation merged into `main` by PR #146 (squash commit `0c9409bf3dcfe273fbf49011e593b3a506f90705`). All eight configured PR workflows passed on the exact head (CPU/contract suite: 652 passed, 11 skipped, 1 warning). The post-merge [Dual-runtime Compose integration run #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) also started both complete Compose profiles on ephemeral GitHub-hosted Linux runners. Its LIVE smoke submitted a synthetic record using a CI-generated JWT, verified raw-object SHA-256 metadata, observed worker persistence in LIVE PostgreSQL and confirmed the LIVE dashboard route. Its DEMO smoke completed an inert scenario through the simulator/broker/worker path. This is repeatable happy-path integration evidence, not recovery or production acceptance. The profiles are not deployed to a cloud environment; the existing hosted Render service remains the separate synthetic, read-only showcase.
 
 ## Isolation contract
 
