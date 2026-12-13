@@ -571,7 +571,9 @@ class PostgresLiveRepository:
             rows = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, created_at, updated_at
+                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       assigned_by, sla_due_at, acknowledged_at, resolved_at,
+                       last_operator_update_at, created_at, updated_at
                 FROM live_incidents
                 WHERE tenant_id='LIVE'
                 ORDER BY created_at DESC
@@ -586,7 +588,9 @@ class PostgresLiveRepository:
             incident = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, created_at, updated_at
+                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       assigned_by, sla_due_at, acknowledged_at, resolved_at,
+                       last_operator_update_at, created_at, updated_at
                 FROM live_incidents
                 WHERE tenant_id='LIVE' AND incident_id=%s
                 """,
@@ -608,6 +612,115 @@ class PostgresLiveRepository:
             result = dict(incident)
             result["evidence"] = [dict(row) for row in evidence]
             return result
+
+    def update_case(
+        self,
+        incident_id: str,
+        *,
+        actor_id: str,
+        actor_role: str,
+        case_status: str | None = None,
+        assigned_to: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Update analyst workflow fields without changing the detector verdict."""
+        allowed = {
+            "NEW", "ACKNOWLEDGED", "INVESTIGATING",
+            "ESCALATED", "RESOLVED", "CLOSED",
+        }
+        if case_status is not None and case_status not in allowed:
+            raise ValueError("unsupported LIVE case status")
+        if assigned_to is not None:
+            assigned_to = assigned_to.strip()
+            if not assigned_to or len(assigned_to) > 256:
+                raise ValueError("assigned_to must contain 1-256 non-whitespace characters")
+        if not actor_id.strip() or len(actor_id) > 256:
+            raise ValueError("actor_id must contain 1-256 characters")
+        transitions = {
+            "NEW": {"ACKNOWLEDGED", "INVESTIGATING", "ESCALATED", "RESOLVED"},
+            "ACKNOWLEDGED": {"INVESTIGATING", "ESCALATED", "RESOLVED"},
+            "INVESTIGATING": {"ACKNOWLEDGED", "ESCALATED", "RESOLVED"},
+            "ESCALATED": {"ACKNOWLEDGED", "INVESTIGATING", "RESOLVED"},
+            "RESOLVED": {"INVESTIGATING", "CLOSED"},
+            "CLOSED": set(),
+        }
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                current = conn.execute(
+                    """
+                    SELECT incident_id, scenario_id, status, title, rationale,
+                           confidence, matched_keys, severity, severity_score,
+                           case_status, assigned_to, assigned_by, sla_due_at,
+                           acknowledged_at, resolved_at, last_operator_update_at,
+                           created_at, updated_at
+                    FROM live_incidents
+                    WHERE tenant_id='LIVE' AND incident_id=%s
+                    FOR UPDATE
+                    """,
+                    (incident_id,),
+                ).fetchone()
+                if not current:
+                    return None
+                previous_case_status = str(current["case_status"])
+                next_case_status = case_status or previous_case_status
+                if case_status and case_status != previous_case_status:
+                    if case_status not in transitions.get(previous_case_status, set()):
+                        raise ValueError(
+                            f"invalid case transition {previous_case_status} -> {case_status}"
+                        )
+                if previous_case_status == "CLOSED" and assigned_to is not None:
+                    raise ValueError("a CLOSED case cannot be reassigned")
+                actor_fingerprint = hashlib.sha256(actor_id.encode("utf-8")).hexdigest()
+                updated = conn.execute(
+                    """
+                    UPDATE live_incidents
+                    SET case_status=%s,
+                        assigned_to=COALESCE(%s, assigned_to),
+                        assigned_by=CASE WHEN %s IS NULL THEN assigned_by ELSE %s END,
+                        acknowledged_at=CASE
+                            WHEN %s='ACKNOWLEDGED' AND acknowledged_at IS NULL THEN now()
+                            ELSE acknowledged_at END,
+                        resolved_at=CASE
+                            WHEN %s IN ('RESOLVED', 'CLOSED') AND resolved_at IS NULL THEN now()
+                            WHEN %s='INVESTIGATING' THEN NULL
+                            ELSE resolved_at END,
+                        last_operator_update_at=now(),
+                        updated_at=now()
+                    WHERE tenant_id='LIVE' AND incident_id=%s
+                    RETURNING incident_id, scenario_id, status, title, rationale,
+                              confidence, matched_keys, severity, severity_score,
+                              case_status, assigned_to, assigned_by, sla_due_at,
+                              acknowledged_at, resolved_at, last_operator_update_at,
+                              created_at, updated_at
+                    """,
+                    (
+                        next_case_status,
+                        assigned_to,
+                        assigned_to,
+                        actor_id,
+                        next_case_status,
+                        next_case_status,
+                        next_case_status,
+                        incident_id,
+                    ),
+                ).fetchone()
+                details = {
+                    "machine_verdict": current["status"],
+                    "previous_case_status": previous_case_status,
+                    "case_status": next_case_status,
+                    "assigned_to": updated["assigned_to"],
+                    "assigned_by": updated["assigned_by"],
+                    "actor_role": actor_role,
+                }
+                self._append_audit(
+                    conn,
+                    action="case.updated",
+                    actor_scope=f"case:{actor_role.lower()}",
+                    actor_fingerprint=actor_fingerprint,
+                    event_id=incident_id,
+                    payload_sha256=hashlib.sha256(_canonical(details).encode()).hexdigest(),
+                    details=details,
+                )
+                return dict(updated)
 
     def list_events(self, limit: int = 100) -> list[dict[str, Any]]:
         bounded = max(1, min(int(limit), 500))
