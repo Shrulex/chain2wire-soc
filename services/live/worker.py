@@ -16,6 +16,7 @@ from services.live.object_store import S3ObjectStore
 from services.live.postgres import LiveRecordConflict, PostgresLiveRepository
 from services.live.settings import LiveSettings
 from services.soc.models import parse_soc_record
+from shared.schemas import CodeSliceAlert, EncryptedFlowAlert
 from shared.schemas import SecurityTelemetryEvent
 
 logger = logging.getLogger("chain2wire.live.worker")
@@ -77,9 +78,9 @@ def validate_envelope(envelope: Any, *, settings: LiveSettings, object_store: An
         raise InvalidLiveEnvelope("record_schema_validation_failed") from exc
     if record_type == "security_telemetry" and not isinstance(record, SecurityTelemetryEvent):
         raise InvalidLiveEnvelope("wrong_record_type")
-    if record_type == "code_alert" and record.__class__.__name__ != "CodeSliceAlert":
+    if record_type == "code_alert" and not isinstance(record, CodeSliceAlert):
         raise InvalidLiveEnvelope("wrong_alert_schema")
-    if record_type == "flow_alert" and record.__class__.__name__ != "EncryptedFlowAlert":
+    if record_type == "flow_alert" and not isinstance(record, EncryptedFlowAlert):
         raise InvalidLiveEnvelope("wrong_alert_schema")
 
     event_id = str(record.event_id)
@@ -99,7 +100,7 @@ def validate_envelope(envelope: Any, *, settings: LiveSettings, object_store: An
         raise InvalidLiveEnvelope("raw_object_wrong_bucket")
     try:
         object_store.verify(bucket, key, sha256)
-    except Exception as exc:
+    except (ValueError, RuntimeError) as exc:
         raise InvalidLiveEnvelope("raw_object_integrity_check_failed") from exc
     return {
         "mode": "LIVE",
@@ -153,8 +154,8 @@ def process_envelope(
 
     try:
         validated = validate_envelope(envelope, settings=settings, object_store=object_store)
-    except InvalidLiveEnvelope as exc:
-        reason = str(exc)
+    except (InvalidLiveEnvelope, LiveRecordConflict) as exc:
+        reason = str(exc) if isinstance(exc, InvalidLiveEnvelope) else "event_id_payload_conflict"
         metadata = _quarantine_metadata(raw_value, message, envelope, reason)
         dlq_producer.send(settings.kafka_dlq_topic, key=f"{metadata['source_partition']}:{metadata['source_offset']}", value=_dlq_envelope(metadata, reason)).get(timeout=15)
         repository.quarantine(metadata, reason_code=reason)
@@ -190,15 +191,19 @@ def run_worker(
     objects.check()
     repo.check()
     logger.info("LIVE consumer started topic=%s tenant=LIVE", config.kafka_topic)
+    last_heartbeat = 0.0
     try:
         while not stop.is_set():
             batches = bus.poll(timeout_ms=1000, max_records=1)
             messages = [message for records in batches.values() for message in records]
             if not messages:
-                try:
-                    repo.heartbeat()
-                except Exception:
-                    logger.exception("LIVE heartbeat persistence failed")
+                now = time.monotonic()
+                if now - last_heartbeat >= 15:
+                    try:
+                        repo.heartbeat()
+                        last_heartbeat = now
+                    except Exception:
+                        logger.exception("LIVE heartbeat persistence failed")
                 continue
             for message in messages:
                 if stop.is_set():
