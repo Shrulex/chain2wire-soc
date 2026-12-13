@@ -27,7 +27,7 @@ function configuredBase(): URL | null {
   }
 }
 
-export async function proxyLiveRead(request: Request, path: string): Promise<NextResponse> {
+export async function proxyLiveRead(\n  request: Request,\n  path: string,\n  method: "GET" | "PATCH" = "GET",\n): Promise<NextResponse> {
   const authorization = request.headers.get("authorization") || "";
   if (!/^Bearer [A-Za-z0-9._~-]{40,16384}$/.test(authorization)) {
     return privateJson("A valid operator JWT is required.", 401);
@@ -40,12 +40,26 @@ export async function proxyLiveRead(request: Request, path: string): Promise<Nex
 
   let upstream: Response;
   try {
+    let body: string | undefined;
+    if (method === "PATCH") {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return privateJson("Case update body must be a JSON object.", 422);
+      }
+      const keys = Object.keys(parsed as Record<string, unknown>);
+      if (keys.some((key) => !["case_status", "assigned_to"].includes(key))) {
+        return privateJson("Unsupported case update field.", 422);
+      }
+      body = JSON.stringify(parsed);
+    }
     upstream = await fetch(new URL(path, base), {
-      method: "GET",
+      method,
       headers: {
         accept: "application/json",
         authorization,
+        ...(method === "PATCH" ? { "content-type": "application/json" } : {}),
       },
+      ...(body !== undefined ? { body } : {}),
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
     });
