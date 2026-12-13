@@ -1,6 +1,6 @@
 # LIVE production readiness and acceptance gates
 
-**Current status:** the unified DEMO/LIVE implementation and acceptance hardening are merged into `main` through PRs [#146](https://github.com/Shrulex/chain2wire-soc/pull/146), [#155](https://github.com/Shrulex/chain2wire-soc/pull/155), [#158](https://github.com/Shrulex/chain2wire-soc/pull/158) and [#159](https://github.com/Shrulex/chain2wire-soc/pull/159). Current main is `75889cac4c018e304398e09e527381763b482d9f`. PR #155 verified the actual LIVE runtime role and PostgreSQL scratch restore/restart path; PR #158 verified DEMO grants/RLS/reset; PR #159 verified an S3-compatible application-role backup/delete-marker/restore workflow. PR #159 passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897783) (690 passed, 11 skipped, 1 warning), [Dependency Security Audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897707) and [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897709), with both DEMO and LIVE jobs successful. These are controlled synthetic lab checks, not production readiness. LIVE remains **NO-GO for production**.
+**Current status:** the unified DEMO/LIVE implementation and acceptance hardening are merged into `main` through PRs [#146](https://github.com/Shrulex/chain2wire-soc/pull/146), [#155](https://github.com/Shrulex/chain2wire-soc/pull/155), [#158](https://github.com/Shrulex/chain2wire-soc/pull/158) and [#159](https://github.com/Shrulex/chain2wire-soc/pull/159). Current main is `75889cac4c018e304398e09e527381763b482d9f`. PR #155 verified the actual LIVE runtime role and PostgreSQL scratch restore/restart path; PR #158 verified DEMO grants/RLS/reset; PR #159 verified an S3-compatible application-role backup/delete-marker/restore workflow. PR #159 passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897783) (690 passed, 11 skipped, 1 warning), [Dependency Security Audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897707) and [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897709), with both DEMO and LIVE jobs successful. The merged main commit also passed the [post-merge full Compose run](https://github.com/Shrulex/chain2wire-soc/actions/runs/49161175556), with both jobs successful. These are controlled synthetic lab checks, not production readiness. LIVE remains **NO-GO for production**.
 
 | Gate | Current evidence | Acceptance still required |
 |---|---|---|
@@ -55,6 +55,14 @@ The following results passed on exact PR #155 head `f85d89aff3325675b0636488e5ab
 
 The evidence is recorded by [workflow run #49147385150](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150). All CI databases, credentials, test PKI and Compose volumes were ephemeral and destroyed after each job.
 
+
+## Post-merge Compose integration evidence — current main
+
+The merge commit `75889cac4c018e304398e09e527381763b482d9f` passed [Dual-runtime Compose integration run #49161175556](https://github.com/Shrulex/chain2wire-soc/actions/runs/49161175556). Both jobs completed successfully:
+- Interactive DEMO Postgres + S3-compatible object storage + Redpanda + API/worker + dashboard.
+- LIVE JWT + PostgreSQL + S3-compatible object storage + Redpanda + worker + dashboard, including the new object-store backup/delete-marker/restore drill, PostgreSQL role/RLS/scratch restore and S3/Kafka cross-tenant isolation checks.
+
+The associated PR #159 run [#49160897709](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897709) also passed both jobs and retained seven-day synthetic evidence artifacts. These tests run on ephemeral GitHub-hosted Linux runners; their data and credentials are destroyed after each job. The post-merge run demonstrates the same acceptance on the merged default-branch commit, not a hosted LIVE deployment or production certification.
 
 ## PR #158 DEMO security and PR #159 object-store recovery acceptance
 
