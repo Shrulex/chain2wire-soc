@@ -43,6 +43,7 @@ const stageLabels: Record<string, string> = {
   ingestion: "Schema validation & ingestion",
   provenance: "Provenance graph",
   investigate_challenge_judge: "Investigate · Challenge · Judge",
+  soar_dry_run: "SOAR dry-run response",
   quarantine: "Quarantine",
 };
 
