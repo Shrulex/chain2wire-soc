@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test:security": "node --experimental-strip-types scripts/test-request-origin.mjs && node --experimental-strip-types scripts/test-code-candidate-access.mjs"
+    "test:security": "node --experimental-strip-types scripts/test-request-origin.mjs && node --experimental-strip-types scripts/test-code-candidate-access.mjs && node --experimental-strip-types scripts/test-live-access.mjs"
   },
   "engines": {
     "node": ">=24.22.1 <25"
