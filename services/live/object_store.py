@@ -35,6 +35,8 @@ class S3ObjectStore:
         self.raw_bucket = settings.raw_bucket
         self.evidence_bucket = settings.evidence_bucket
         self.tenant_id = str(getattr(settings, "tenant_id", getattr(settings, "mode", "LIVE"))).upper()
+        self.sse_mode = str(getattr(settings, "s3_server_side_encryption", "none") or "none")
+        self.sse_kms_key_id = str(getattr(settings, "s3_kms_key_id", "") or "")
 
     def check(self) -> bool:
         self.client.head_bucket(Bucket=self.raw_bucket)
@@ -69,13 +71,20 @@ class S3ObjectStore:
             self.verify(bucket, key, digest, expected_size=len(body), max_bytes=len(body))
             return StoredObject(bucket, key, digest, len(body))
 
-        self.client.put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=body,
-            ContentType=content_type,
-            Metadata={"sha256": digest, "tenant": self.tenant_id},
-        )
+        put_args = {
+            "Bucket": bucket,
+            "Key": key,
+            "Body": body,
+            "ContentType": content_type,
+            "Metadata": {"sha256": digest, "tenant": self.tenant_id},
+        }
+        if self.sse_mode in {"AES256", "aws:kms"}:
+            put_args["ServerSideEncryption"] = self.sse_mode
+        if self.sse_mode == "aws:kms":
+            if not self.sse_kms_key_id:
+                raise RuntimeError("S3 KMS key ID is required for aws:kms server-side encryption")
+            put_args["SSEKMSKeyId"] = self.sse_kms_key_id
+        self.client.put_object(**put_args)
         self.verify(bucket, key, digest, expected_size=len(body), max_bytes=len(body))
         return StoredObject(bucket, key, digest, len(body))
 
@@ -132,6 +141,11 @@ class S3ObjectStore:
             stored_length = int(head.get("ContentLength", -1))
             if metadata.get("tenant") != self.tenant_id or metadata.get("sha256") != sha256:
                 raise RuntimeError("forensic object failed tenant or SHA-256 metadata verification")
+            if self.sse_mode in {"AES256", "aws:kms"}:
+                if head.get("ServerSideEncryption") != self.sse_mode:
+                    raise RuntimeError("forensic object did not retain the configured server-side encryption")
+                if self.sse_mode == "aws:kms" and head.get("SSEKMSKeyId") != self.sse_kms_key_id:
+                    raise RuntimeError("forensic object does not use the configured KMS key")
             if stored_length < 1 or stored_length > max_bytes:
                 raise RuntimeError("forensic object length is outside the configured verification bound")
             if expected_size is not None and stored_length != expected_size:
