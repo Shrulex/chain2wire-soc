@@ -336,10 +336,15 @@ def create_app(
         return {
             "status": "ok",
             "service": "soc-orchestrator",
-            "backend": "sqlite",
+            "backend": "postgresql" if isinstance(app.state.store, PostgresSocStore) else "sqlite-test-only",
             "langgraph_available": _langgraph_available(),
             "read_only": app.state.read_only,
+            "mode": app.state.mode,
+            "tenant_id": app.state.tenant_id,
             "demo_mode": app.state.demo_mode,
+            "interactive_demo": app.state.demo_mode and not app.state.read_only,
+            "live_mode": app.state.runtime_mode.live_enabled,
+            "demo_simulator_available": app.state.demo_publisher is not None and app.state.demo_object_store is not None,
             "seed_summary": app.state.demo_seed_summary,
         }
 
@@ -448,13 +453,11 @@ def create_app(
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
         require_writable(request, authorization)
-        records = app.state.store.records_for_scenario(correlate_request.scenario_id)
         try:
-            incident = app.state.correlator.correlate(records, correlate_request.scenario_id)
+            result = app.state.engine.analyze_scenario(correlate_request.scenario_id)
+            return result["incident"]
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        app.state.store.save_incident(incident)
-        return incident.model_dump(mode="json")
 
     @app.post("/api/v1/incidents/{incident_id}/triage")
     def triage(
@@ -463,18 +466,12 @@ def create_app(
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
         require_writable(request, authorization)
-        incident = app.state.store.get_incident(incident_id)
-        if incident is None:
-            raise HTTPException(status_code=404, detail="incident not found")
-        records = app.state.store.records_by_ids(incident.record_ids)
-        if not records:
-            raise HTTPException(status_code=409, detail="incident evidence is unavailable")
         try:
-            decision = run_dialectical_triage(incident, records)
+            return app.state.engine.triage(incident_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="incident not found") from exc
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        app.state.store.save_decision(decision)
-        return decision.model_dump(mode="json")
 
     @app.get("/api/v1/incidents")
     def list_incidents(
