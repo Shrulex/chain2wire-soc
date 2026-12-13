@@ -17,6 +17,7 @@ on:
       - "config/**"
       - "eval/create_compose_smoke_env.py"
       - "eval/verify_compose_runtime.py"
+      - "tests/test_compose_runtime_smoke.py"
   workflow_dispatch:
 
 permissions:
