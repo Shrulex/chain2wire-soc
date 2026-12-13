@@ -113,8 +113,21 @@ class LiveSettings:
             raise RuntimeError("LIVE Kafka must use SSL/mTLS; plaintext is development-only")
 
         if role == "api":
-            tokens = (self.ingest_token, self.alert_token, self.read_token)
-            if any(len(token) < 32 for token in tokens):
-                raise RuntimeError("LIVE API credentials must each contain at least 32 characters")
-            if len(set(tokens)) != 3:
-                raise RuntimeError("LIVE ingestion, alert, and read credentials must be distinct")
+            auth_mode = os.getenv("SOC_AUTH_MODE", "static").strip().lower()
+            if auth_mode == "jwt":
+                from shared.jwt_rbac import JwtAuthError, load_jwt_keys
+                try:
+                    if not os.getenv("SOC_JWT_ISSUER", "").strip() or not os.getenv("SOC_JWT_AUDIENCE", "").strip():
+                        raise RuntimeError("SOC_JWT_ISSUER and SOC_JWT_AUDIENCE are required for JWT auth")
+                    if not load_jwt_keys():
+                        raise RuntimeError("SOC_JWT_SIGNING_KEYS must contain at least one active key")
+                except JwtAuthError as exc:
+                    raise RuntimeError(str(exc)) from exc
+            elif auth_mode == "static":
+                tokens = (self.ingest_token, self.alert_token, self.read_token)
+                if any(len(token) < 32 for token in tokens):
+                    raise RuntimeError("LIVE static API credentials must each contain at least 32 characters")
+                if len(set(tokens)) != 3:
+                    raise RuntimeError("LIVE static ingestion, alert, and read credentials must be distinct")
+            else:
+                raise RuntimeError("SOC_AUTH_MODE must be static or jwt")
