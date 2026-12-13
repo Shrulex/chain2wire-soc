@@ -140,7 +140,8 @@ def test_static_inspector_marks_opaque_file_as_not_executed():
     )
     report = json.loads(result.stdout)
     assert report["archive_type"] == "opaque"
-    assert report["status"] == "metadata_clean"
+    assert report["status"] == "requires_review"
+    assert any(item["code"] == "unsupported_non_archive_format" for item in report["findings"])
     assert report["execution_performed"] is False
     assert report["extraction_performed"] is False
 
