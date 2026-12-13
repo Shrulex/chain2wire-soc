@@ -478,7 +478,7 @@ class PostgresLiveRepository:
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT tenant_id, action, actor_scope, actor_fingerprint, event_id,
+                SELECT audit_id, tenant_id, action, actor_scope, actor_fingerprint, event_id,
                        payload_sha256, details, previous_hash, entry_hash, created_at
                 FROM live_audit_log
                 ORDER BY audit_id
@@ -501,7 +501,7 @@ class PostgresLiveRepository:
             actual_previous = row["previous_hash"]
             expected_hash = hashlib.sha256(_canonical(body).encode("utf-8")).hexdigest()
             if actual_previous != previous_hash or row["entry_hash"] != expected_hash:
-                return {"valid": False, "entries": len(rows), "failed_audit_id": row.get("audit_id")}
+                return {"valid": False, "entries": len(rows), "failed_audit_id": row["audit_id"]}
             previous_hash = row["entry_hash"]
         return {"valid": True, "entries": len(rows), "head_hash": previous_hash}
 
