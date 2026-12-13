@@ -6,7 +6,7 @@ services:
 
   redpanda:
     profiles: ["full-lab", "live"]
-    networks: ["live_private"]
+    networks: ["default", "live_private"]
 
   kafka-acl-init:
     profiles: ["full-lab", "live"]
@@ -143,7 +143,7 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.crt:/etc/chain2wire/kafka/live-api.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.key:/etc/chain2wire/kafka/live-api.key:ro
-    networks: ["default", "live_private"]
+    networks: ["live_private"]
     depends_on:
       redpanda:
         condition: service_healthy
@@ -201,13 +201,15 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-worker.crt:/etc/chain2wire/kafka/live-worker.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-worker.key:/etc/chain2wire/kafka/live-worker.key:ro
-    networks: ["default", "live_private"]
+    networks: ["live_private"]
     depends_on:
       redpanda:
         condition: service_healthy
       kafka-acl-init:
         condition: service_completed_successfully
       live-migrate:
+        condition: service_completed_successfully
+      live-runtime-role-init:
         condition: service_completed_successfully
       live-storage-init:
         condition: service_completed_successfully
