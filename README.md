@@ -3,7 +3,7 @@
 
 ## Current release — 13 December 2026
 
-Production `main` is at `19493710fcaf4d7d230bbb82b95b2ab9d0d63d03`. PR #135 tightened Actions usage; PR #136 made the hosted synthetic read-only demo inspectable. Recent engineering changes also include:
+Latest runtime/application change on `main` is `19493710fcaf4d7d230bbb82b95b2ab9d0d63d03` (PR #136); subsequent commits only refreshed deployment documentation. PR #135 tightened Actions usage. Recent engineering changes also include:
 - PR #126: deterministic ingestion write-burst regression test using an injectable monotonic clock. Runtime rate-limit defaults are unchanged.
 - PR #127/#128: pinned, aggregate-only SmartBugs Curated parser/localization preflight workflow with explicit run identity and serialized concurrency.
 - PR #136: seeded hosted read-only walkthrough, dashboard synthetic-data labels, and a deployment verifier that accepts seeded or empty mode while checking API/dashboard parity.
