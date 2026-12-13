@@ -70,7 +70,7 @@ const dns = require("node:dns").promises;
       await dns.lookup(host);
       resolved.push(host);
     } catch (error) {
-      if (error.code !== "ENOTFOUND") throw error;
+      if (!["ENOTFOUND", "EAI_AGAIN"].includes(error.code)) throw error;
     }
   }
   if (resolved.length) {
