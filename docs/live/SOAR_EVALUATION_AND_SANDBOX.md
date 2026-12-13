@@ -1,0 +1,76 @@
+# LIVE SOAR, static artifact inspection and real-telemetry evaluation
+
+This is a constrained Phase 2 implementation. It adds policy and measurement primitives; it does **not** switch on autonomous response or claim measured results from a real customer dataset.
+
+## SOAR policy boundary
+
+The policy engine is in `services/live/soar.py`, with default rules in `config/live-soar-playbooks.json`.
+
+- Planning is explicitly tenant-pinned to LIVE. Plans are immutable snapshots held by the active engine, and callers cannot alter targets after approval.
+- Each playbook has its own enable switch, minimum role, maximum target count and per-hour plan/execution limit.
+- Roles are `viewer`, `analyst`, `incident_commander` and `security_admin`.
+- All plans are `DRY_RUN`; their actions are marked `NOT_EXECUTED`.
+- Containment and indicator-blocking playbooks ship disabled; the global enforcement switch ships false.
+- A plan cannot be created without a durable audit sink and a PostgreSQL rolling-hour rate-limit consumer. `build_live_soar_engine(repository)` binds those to the LIVE repository.
+- A high-impact action requires two distinct approval references. The caller must inject an `approval_verifier` backed by a real identity/approval authority. Merely supplying two strings is not enough.
+- Enforcement also requires a reviewed action adapter. No production adapter or approval authority is registered by this repository. The engine therefore refuses enforcement by default even if someone changes a config flag.
+- When an adapter is eventually introduced, the approved intent is appended to the audit hash chain before invoking the external action. Success or failure is then recorded. Only a result status and digest are stored, not the adapter's raw output.
+
+No HTTP SOAR route or clickable control is provided in the LIVE dashboard. These controls remain a tested backend policy library until a real RBAC identity provider, approval service, per-vendor adapter, rollback plan and operator test harness exist. A future adapter must be idempotent, scoped to one tenant, narrowly targeted and tested against a non-production lab.
+
+## Bounded static artifact inspection
+
+The static metadata scanner is in `lab/artifact-sandbox/scan_artifact.py`, invoked through `services/live/artifact_sandbox.py`. It accepts bytes on stdin only and limits input to 16 MiB. For ZIP and TAR it inspects path names, declared sizes, symlinks/special entries, entry counts and compression ratios. It never extracts an archive, invokes package managers, imports supplied code, launches subprocesses from an artifact, or executes a file. Unknown formats are marked `requires_review`, not clean.
+
+Example local build (replace the base tag with a verified immutable digest before building):
+
+```bash
+docker build \
+  --build-arg PYTHON_BASE_IMAGE='python:3.11-slim-bookworm@sha256:<verified-base-image-digest>' \
+  -t chain2wire-static-scan:local \
+  lab/artifact-sandbox
+
+docker image inspect --format '{{.Id}}' chain2wire-static-scan:local
+```
+
+Pass the final local image ID in the `image` argument to `LiveArtifactScanner`, or use a registry reference in `name@sha256:<digest>` format. The runner uses `--network none`, read-only root filesystem, no Linux capabilities, non-root UID, CPU/memory/PID/file-size limits, no-exec tmpfs and a strict timeout. The artifact is delivered via stdin; the invocation contains no host bind mounts, Docker socket or arbitrary user command.
+
+This is **static inspection only**. It is not a full malware scanner, it does not prove an artifact is benign, and its output must not be treated as a sandbox execution verdict. The current Docker implementation still shares the host kernel. It is not a safe boundary for running hostile binaries or customer-supplied package hooks.
+
+### Production hostile-code isolation requirement
+
+Before any untrusted code is executed, move the execution plane to isolated disposable microVMs (e.g. a reviewed Firecracker/Kata-class design) or an equivalently hardened, independently assessed runtime. Require default-deny egress enforced outside the guest, immutable base snapshots, per-job ephemeral disks, no host/control-plane mounts, hardware virtualisation boundaries, strict CPU/memory/process/deadline limits, signed image provenance, operator-controlled kill switches, adversarial escape testing and independent security review. Docker flags in this repository are defense in depth, not a substitute for those controls.
+
+## Real-telemetry evaluation gate
+
+The evaluation CLI is `python -m eval.real_telemetry`. It reuses the existing group-disjoint training/validation/test benchmark and adds stricter admission:
+
+1. Manifest must set `dataset_kind=real_telemetry`, `authorised_use=true`, `license_verified=true` and `labels_verified=true`.
+2. A reviewed authorisation record must name the basis, approval reference, reviewer and review timestamp.
+3. Label provenance must name the label source, annotation protocol, adjudication policy, review reference and at least two distinct independent reviewers, with an agreement statistic.
+4. The data file SHA-256 must match the reviewed manifest.
+5. Every prediction must have a timezone-aware timestamp and measured non-negative `inference_latency_ms`.
+6. Train, validation and test timestamp windows must be strictly chronological and non-overlapping. Groups must remain disjoint; the threshold is selected only on validation, then held-out test precision, recall, false-positive rate and group-bootstrap confidence intervals are reported.
+7. Latency coverage, mean and nearest-rank p50/p95/p99/max are reported for held-out test predictions.
+
+Run only after the data owner and institutional/legal reviewer have authorised the exact purpose and retention:
+
+```bash
+python -m eval.real_telemetry \
+  --manifest /secure/path/dataset-manifest.json \
+  --dataset /secure/path/authorised-telemetry.jsonl \
+  --predictions /secure/path/model-predictions.jsonl \
+  --source-commit <40-character-git-sha> \
+  --output artifacts/real-telemetry/benchmark.json
+```
+
+The gate validates the submitted manifest and files; it cannot independently certify that the licence grants the claimed rights, that the authorisation is genuine, or that labels are objectively correct. Those remain external review responsibilities. The current test fixtures are deliberately tiny software tests and are **not** a real-world benchmark corpus. No customer dataset or independently approved real labels were supplied, so this repository currently reports no real-production precision/recall/FPR/latency results.
+
+## Still required for production
+
+- External identity and approval authority; actual vendor-specific SOAR adapters; two-person approval evidence; signed/idempotent actions and tested rollback.
+- Independent microVM sandbox design and escape tests before executing untrusted code.
+- A genuinely authorised, licensed and independently labelled real telemetry corpus; time-ordered held-out test data; reviewed data retention policy and reproducible prediction export.
+- Production managed database/broker/object-store services, secret rotation, monitoring, tested restore and failover. The free hosted DEMO is not the LIVE runtime.
+
+See [LIVE operations](OPERATIONS.md) and the [production readiness gates](PRODUCTION_READINESS.md).
