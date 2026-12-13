@@ -365,3 +365,15 @@ Dashboard POST proxies for telemetry ingestion, SBOM assessment and Sigma rule a
 ## Separate LIVE data plane (in progress)
 
 The isolated LIVE implementation has its own PostgreSQL/S3/Kafka services, continuous worker, scoped tokens and read-only operator view. It is not deployed on Render; the public hosted experience remains the synthetic DEMO. See [LIVE operations](docs/live/OPERATIONS.md) and the [production-readiness gate register](docs/live/PRODUCTION_READINESS.md). Do not send real telemetry to the public demo.
+
+
+## Unified DEMO and LIVE runtimes
+
+The active engineering branch now provides a single typed SOC engine with two isolated runtime modes:
+
+- `SOC_MODE=demo`: the interactive examiner stack, with separate PostgreSQL schema, MinIO buckets/prefix, Redpanda topics and mTLS identities; scenario simulator in the Dashboard at `/demo-lab`; CLI `python -m services.soc.demo_cli`; and epoch-fenced DEMO-only reset. Scenarios are synthetic inert events and SOAR stays DRY_RUN.
+- `SOC_MODE=live`: the separate LIVE API/continuous worker, PostgreSQL/S3 evidence pipeline, tenant-bound JWT/RBAC, analyst case workflow and guarded DRY_RUN SOAR planning. It does not load DEMO credentials or expose Demo triggers/reset.
+
+Deployment instructions and the current acceptance gates are in [LIVE and Demo operations](docs/live/OPERATIONS.md), [Production readiness](docs/live/PRODUCTION_READINESS.md), and [SOAR/evaluation/sandbox controls](docs/live/SOAR_EVALUATION_AND_SANDBOX.md). The Compose overlays are `compose.demo.yaml`, optional `compose.demo.public.yaml`, and `compose.live.yaml`.
+
+**Engineering status:** implementation is under review in draft [PR #143](https://github.com/Shrulex/chain2wire-soc/pull/143). The existing Render Free services remain the legacy read-only synthetic showcase; they are not the new interactive Demo or a LIVE service. Do not send real telemetry to those public Demo services. CI runner attempts on the current branch have not yet produced executable step logs, and the full multi-container startup/fault-injection test remains outstanding. No production SLA, real-data detection metrics, HA, KMS-backed local evidence vault, VM-grade hostile-code sandbox or autonomous enforcement is claimed.
