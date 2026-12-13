@@ -163,13 +163,13 @@ def verify(
     # Candidate inventory is intentionally unavailable on the public demo.
     # Local CI may opt in with an isolated test token and verify the full path.
     if candidate_ui_token is None:
-        disabled = check(
-            "dashboard_candidate_inventory_disabled",
+        unauthorized = check(
+            "dashboard_candidate_inventory_requires_token",
             f"{dashboard}/api/code-candidates?limit=3",
-            expected=503,
+            expected=401,
         )
-        if not isinstance(disabled, dict) or "disabled" not in str(disabled.get("detail", "")).lower():
-            raise RuntimeError("dashboard_candidate_inventory_disabled: expected an explicit disabled response")
+        if not isinstance(unauthorized, dict) or "token" not in str(unauthorized.get("detail", "")).lower():
+            raise RuntimeError("dashboard_candidate_inventory_requires_token: missing operator token must be rejected")
     else:
         unauthorized = check(
             "dashboard_candidate_inventory_requires_token",
