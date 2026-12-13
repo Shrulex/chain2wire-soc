@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from services.live.kafka_io import create_consumer, create_dlq_producer
 from services.live.object_store import S3ObjectStore
 from services.live.postgres import LiveRecordConflict, PostgresLiveRepository
+from services.soc.postgres_store import SocRecordConflictError
 from services.live.settings import LiveSettings
 from services.soc.models import parse_soc_record
 from shared.schemas import CodeSliceAlert, EncryptedFlowAlert, SecurityTelemetryEvent
@@ -189,7 +190,7 @@ def process_envelope(
         return {"quarantined": False, **result}
     except InvalidLiveEnvelope as exc:
         reason = str(exc)
-    except LiveRecordConflict:
+    except (LiveRecordConflict, SocRecordConflictError):
         # A reused idempotency key with different content is poison, not a
         # transient database failure. Quarantine it so the partition progresses.
         reason = "event_id_payload_conflict"
