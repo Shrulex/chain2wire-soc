@@ -419,6 +419,8 @@ def create_app(
 
         try:
             analyzed_files = analyze_npm_package_sources(analysis_inputs)
+            candidate_scores_by_file_node: dict[tuple[str, str], float] = {}
+            gnn_graph_results: list[dict[str, Any]] = []
             candidates = [
                 candidate
                 for item in analyzed_files
@@ -438,6 +440,23 @@ def create_app(
                 if not item.candidates:
                     continue
                 graph = item.graph
+                graph_scores, graph_gnn_result = _score_graph_candidates(
+                    app.state.scorer,
+                    graph,
+                    item.candidates,
+                    model_version=app.state.model_version,
+                )
+                candidate_scores_by_file_node.update({
+                    (candidate.node_id, graph.graph_id): score
+                    for (_graph_id, candidate_node_id), score in graph_scores.items()
+                    for candidate in item.candidates
+                    if candidate.node_id == candidate_node_id
+                })
+                gnn_graph_results.append({
+                    "file_path": graph.file_path,
+                    "graph_id": graph.graph_id,
+                    **graph_gnn_result,
+                })
                 context = CodeAnalysisRequest(
                     scenario_id=request.scenario_id,
                     repository=request.repository,
@@ -457,6 +476,8 @@ def create_app(
                         graph,
                         item.candidates,
                         source=_layer_source(graph.language).value,
+                        candidate_scores=graph_scores,
+                        model_version=app.state.model_version,
                     )
                 )
         except HTTPException:
@@ -523,14 +544,28 @@ def create_app(
                     "node_id": item.node_id,
                     "file_path": item.file_path,
                     "line_start": item.line_start,
+                    "model_scored": (item.node_id, next((graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), "")) in candidate_scores_by_file_node,
+                    "gnn_score": candidate_scores_by_file_node.get((
+                        item.node_id,
+                        next((graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), ""),
+                    )),
+                    "model_version": app.state.model_version if (item.node_id, next((graph.graph_id for graph in analyzed_files if graph.graph.file_path == item.file_path), "")) in candidate_scores_by_file_node else None,
                     "candidate_status": "static_candidate_not_a_verdict",
                 }
                 for item in candidates
             ],
+            "gnn": {
+                "status": "scored" if candidate_scores_by_file_node else (
+                    "disabled" if app.state.scorer is None else "no_candidate_alignment"
+                ),
+                "graphs": gnn_graph_results,
+                "model_version": app.state.model_version,
+                "interpretation": "GNN probabilities are secondary context and never an independent vulnerability verdict.",
+            },
             "soc_candidate_persistence": persistence,
             "soc_candidate_contract": {
                 "stored_record_type": "code_static_candidate",
-                "model_scored": False,
+                "model_scored": bool(candidate_scores_by_file_node),
                 "verified": False,
                 "creates_detector_alert": False,
             },
