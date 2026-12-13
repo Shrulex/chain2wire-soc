@@ -77,10 +77,12 @@ class PostgresLiveRepository:
     def check(self) -> bool:
         with self.pool.connection() as conn:
             conn.execute("SELECT 1").fetchone()
-            conn.execute(
-                "SELECT version FROM live_schema_migrations "
-                "WHERE version = '0001_live_durable_ingestion'"
+            migrations = conn.execute(
+                "SELECT COUNT(*) AS migration_count FROM live_schema_migrations "
+                "WHERE version IN ('0001_live_durable_ingestion', '0002_live_soar_rate_limits')"
             ).fetchone()
+            if int(migrations["migration_count"]) != 2:
+                raise RuntimeError("LIVE PostgreSQL schema migrations are incomplete")
         return True
 
     def consume_rate_limit(self, scope_fingerprint: str, *, window_start: int, limit: int) -> int:
@@ -472,6 +474,52 @@ class PostgresLiveRepository:
                 (bounded,),
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def consume_soar_rate_limit(
+        self,
+        playbook_id: str,
+        operation: str,
+        now_epoch: int,
+        limit: int,
+    ) -> bool:
+        """Atomically reserve one LIVE SOAR plan/execution slot per rolling hour."""
+        if operation not in {"plan", "execute"}:
+            raise ValueError("SOAR rate-limit operation must be plan or execute")
+        if not 1 <= int(limit) <= 120:
+            raise ValueError("SOAR per-hour rate limit must be between 1 and 120")
+        window_start = datetime.fromtimestamp(int(now_epoch) - 3600, timezone.utc)
+        with self.pool.connection() as conn:
+            # Serialise checks by playbook and operation across all API workers.
+            lock_key = int.from_bytes(
+                hashlib.sha256(f"LIVE:{playbook_id}:{operation}".encode()).digest()[:8],
+                "big",
+                signed=True,
+            )
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (lock_key,))
+            conn.execute(
+                "DELETE FROM live_soar_rate_limits "
+                "WHERE tenant_id='LIVE' AND playbook_id=%s AND operation=%s AND created_at < %s",
+                (playbook_id, operation, window_start),
+            )
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS request_count
+                FROM live_soar_rate_limits
+                WHERE tenant_id='LIVE' AND playbook_id=%s AND operation=%s
+                  AND created_at >= %s
+                """,
+                (playbook_id, operation, window_start),
+            ).fetchone()
+            if int(row["request_count"]) >= limit:
+                return False
+            conn.execute(
+                """
+                INSERT INTO live_soar_rate_limits(tenant_id, playbook_id, operation, created_at)
+                VALUES ('LIVE', %s, %s, %s)
+                """,
+                (playbook_id, operation, datetime.fromtimestamp(int(now_epoch), timezone.utc)),
+            )
+            return True
 
     def record_soar_audit(self, plan: dict[str, Any]) -> None:
         """Persist a SOAR plan/intent/result into the tamper-evident LIVE audit chain."""
