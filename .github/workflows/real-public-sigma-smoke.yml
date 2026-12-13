@@ -5,7 +5,6 @@ on:
     paths:
       - "services/ingestion/sigma.py"
       - "eval/verify_public_sigma_rule.py"
-      - ".github/workflows/real-public-sigma-smoke.yml"
   workflow_dispatch:
 
 # Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
