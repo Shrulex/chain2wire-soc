@@ -157,6 +157,7 @@ def create_app(
     @app.post("/v1/telemetry")
     async def ingest_telemetry(
         request: Request,
+        response: Response,
         x_source_format: str = Header(default="auto"),
         x_source_name: str = Header(default="uploaded-live-telemetry"),
         x_scenario_id: str | None = Header(default=None),
@@ -222,10 +223,10 @@ def create_app(
                     "raw_sha256": raw.sha256,
                 },
             )
+        response.status_code = 202 if not parsed.errors else 207
         return {
             "mode": "LIVE",
             "tenant_id": "LIVE",
-            "status_code": 202 if not parsed.errors else 207,
             "raw_object": {"bucket": raw.bucket, "key": raw.key, "sha256": raw.sha256, "size_bytes": raw.size_bytes},
             "accepted": len(accepted),
             "rejected": len(parsed.errors),
