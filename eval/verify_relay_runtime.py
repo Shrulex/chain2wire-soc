@@ -31,25 +31,40 @@ INGESTION_URL = "http://127.0.0.1:8001"
 SOC_URL = "http://127.0.0.1:8002"
 KAFKA_BOOTSTRAP = "127.0.0.1:19092"
 RELAY_GROUP = "chain2wire-soc-relay-v1"
-LOCAL_COMPOSE_INGEST_TOKEN = "chain2wire-local-development-only"
 DLQ_TOPIC = "chain2wire.soc.quarantine"
 SCENARIO = "relay-live-runtime-smoke"
 FIXED_TIME = datetime(2026, 12, 11, 7, 0, 0, tzinfo=timezone.utc)
+
+
+def _api_bearer_token(url: str, method: str) -> str:
+    """Select the least-privilege token for the target API and HTTP method."""
+    if url.startswith(INGESTION_URL + "/"):
+        variable = "INGEST_API_TOKEN"
+    elif url.startswith(SOC_URL + "/"):
+        variable = "SOC_API_TOKEN" if method.upper() not in {"GET", "HEAD"} else "SOC_API_READ_TOKEN"
+    else:
+        raise RuntimeError("refusing to attach a service credential to an unknown API origin")
+
+    token = os.getenv(variable)
+    if not token:
+        raise RuntimeError(f"{variable} is required by the relay runtime verifier")
+    return token
 
 
 def _http_json(url: str, payload: dict[str, Any] | None = None) -> Any:
     data = None if payload is None else json.dumps(
         payload, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
+    method = "GET" if data is None else "POST"
     request = urllib.request.Request(
         url,
         data=data,
         headers={
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "Authorization": "Bearer " + (os.getenv("INGEST_API_TOKEN") or LOCAL_COMPOSE_INGEST_TOKEN),
+            "Authorization": "Bearer " + _api_bearer_token(url, method),
         },
-        method="GET" if data is None else "POST",
+        method=method,
     )
     with urllib.request.urlopen(request, timeout=10) as response:
         raw = response.read()
@@ -61,7 +76,7 @@ def _http_bytes(url: str, body: bytes, headers: dict[str, str]) -> Any:
     request_headers = {
         "Content-Type": "application/x-ndjson",
         "Accept": "application/json",
-        "Authorization": "Bearer " + (os.getenv("INGEST_API_TOKEN") or LOCAL_COMPOSE_INGEST_TOKEN),
+        "Authorization": "Bearer " + _api_bearer_token(url, "POST"),
         **headers,
     }
     request = urllib.request.Request(
