@@ -16,6 +16,7 @@ def _mode_env(prefix: str) -> dict[str, str]:
         f"{prefix}_KAFKA_DLQ_TOPIC": f"chain2wire.{prefix.lower()}.quarantine.v1",
         f"{prefix}_S3_ENDPOINT_URL": f"https://{prefix.lower()}-objects.example.test",
         f"{prefix}_S3_REGION": "us-east-1",
+        f"{prefix}_S3_SERVER_SIDE_ENCRYPTION": "AES256",
         f"{prefix}_S3_ACCESS_KEY_ID": f"{prefix.lower()}-application",
         f"{prefix}_S3_SECRET_ACCESS_KEY": "s" * 48,
         f"{prefix}_RAW_BUCKET": f"chain2wire-{prefix.lower()}-raw",
