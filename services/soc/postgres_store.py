@@ -618,6 +618,71 @@ class PostgresSocStore:
                         details={"status": status},
                     )
 
+    def complete_demo_run_if_ready(
+        self,
+        run_id: str,
+        *,
+        expected_records: int,
+        result: dict[str, Any] | None = None,
+    ) -> bool:
+        """Mark a DEMO run complete only after every distinct event is durably ingested."""
+        if self.tenant != "DEMO":
+            raise PermissionError("demo run completion is disabled outside DEMO")
+        if not 1 <= int(expected_records) <= 100:
+            raise ValueError("expected_records must be between 1 and 100")
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                self._set_tenant(conn)
+                run = conn.execute(
+                    """
+                    SELECT status, result->>'epoch' AS run_epoch
+                    FROM soc_demo_runs
+                    WHERE tenant_id='DEMO' AND run_id=%s
+                    FOR UPDATE
+                    """,
+                    (run_id,),
+                ).fetchone()
+                if not run or run["status"] not in {"QUEUED", "RUNNING"}:
+                    return False
+                state = conn.execute(
+                    "SELECT epoch FROM soc_demo_state WHERE tenant_id='DEMO'"
+                ).fetchone()
+                if not state or str(run["run_epoch"]) != str(state["epoch"]):
+                    return False
+                count = conn.execute(
+                    """
+                    SELECT COUNT(DISTINCT payload->>'record_id') AS persisted_count
+                    FROM soc_demo_run_events
+                    WHERE tenant_id='DEMO' AND run_id=%s
+                      AND stage='ingestion' AND status='COMPLETED'
+                    """,
+                    (run_id,),
+                ).fetchone()
+                if int(count["persisted_count"]) < expected_records:
+                    return False
+                payload = _canonical(result or {})
+                updated = conn.execute(
+                    """
+                    UPDATE soc_demo_runs
+                    SET status='COMPLETED', result=%s::jsonb, updated_at=now()
+                    WHERE tenant_id='DEMO' AND run_id=%s
+                      AND status IN ('QUEUED', 'RUNNING')
+                    RETURNING run_id
+                    """,
+                    (payload, run_id),
+                ).fetchone()
+                if updated:
+                    self._audit(
+                        conn,
+                        action="demo.scenario.completed",
+                        actor="demo_worker",
+                        record_id=run_id,
+                        payload_sha256=hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+                        details={"persisted_records": int(count["persisted_count"]), "expected_records": expected_records},
+                    )
+                    return True
+                return False
+
     def get_demo_run(self, run_id: str) -> dict[str, Any] | None:
         if self.tenant != "DEMO":
             raise PermissionError("demo run state is not available in LIVE")
