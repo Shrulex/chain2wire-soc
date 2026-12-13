@@ -150,6 +150,52 @@ def verify_role_and_rls(settings: dict[str, str]) -> dict[str, Any]:
     if membership_count != "0":
         raise RuntimeError("LIVE runtime role unexpectedly inherits or can assume another role")
 
+    expected_rls_tables = {
+        "soc_records", "soc_incidents", "soc_decisions", "soc_audit_log",
+        "soc_demo_runs", "soc_demo_run_events", "soc_demo_state",
+    }
+    policy_rows = _psql(
+        user=owner, password=admin_password, database=database,
+        sql=(
+            "SELECT tablename || '|' || COALESCE(qual, '') || '|' || COALESCE(with_check, '') "
+            "FROM pg_policies WHERE schemaname='live' "
+            "AND policyname='soc_tenant_isolation' ORDER BY tablename"
+        ),
+    ).stdout.strip().splitlines()
+    if len(policy_rows) != len(expected_rls_tables):
+        raise RuntimeError(
+            f"LIVE schema has {len(policy_rows)} tenant policies, expected seven: {policy_rows!r}"
+        )
+    for policy in policy_rows:
+        table, using_clause, check_clause = policy.split("|", 2)
+        if (
+            table not in expected_rls_tables
+            or "'LIVE'" not in using_clause
+            or "'LIVE'" not in check_clause
+            or "app.soc_tenant" in using_clause.lower()
+            or "app.soc_tenant" in check_clause.lower()
+        ):
+            raise RuntimeError(
+                f"LIVE RLS policy is not pinned to tenant LIVE: {policy!r}"
+            )
+    rls_flags = _psql(
+        user=owner, password=admin_password, database=database,
+        sql=(
+            "SELECT c.relname || '|' || c.relrowsecurity::text || '|' || c.relforcerowsecurity::text "
+            "FROM pg_class AS c JOIN pg_namespace AS n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='live' AND c.relname = ANY (ARRAY["
+            "'soc_records','soc_incidents','soc_decisions','soc_audit_log',"
+            "'soc_demo_runs','soc_demo_run_events','soc_demo_state']) "
+            "ORDER BY c.relname"
+        ),
+    ).stdout.strip().splitlines()
+    if len(rls_flags) != len(expected_rls_tables) or any(
+        not line.endswith("|true|true") for line in rls_flags
+    ):
+        raise RuntimeError(
+            f"LIVE SOC tables must all ENABLE and FORCE RLS: {rls_flags!r}"
+        )
+
     expected: dict[str, dict[str, bool]] = {
         "public.live_events": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False, "TRUNCATE": False},
         "public.live_alerts": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False, "TRUNCATE": False},
@@ -253,6 +299,8 @@ def verify_role_and_rls(settings: dict[str, str]) -> dict[str, Any]:
         "role_memberships": int(membership_count),
         "table_privileges_checked": checked,
         "explicit_permission_denials": len(denied),
+        "rls_policies_checked": len(policy_rows),
+        "rls_tables_forced": len(rls_flags),
         "spoofed_tenant_read_denied": True,
         "spoofed_tenant_insert_denied": True,
     }
