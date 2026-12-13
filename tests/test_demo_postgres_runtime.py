@@ -40,6 +40,7 @@ def test_demo_reset_acceptance_requires_separate_reset_token_and_removes_old_run
     assert 'settings["DEMO_RESET_TOKEN"]' in source
     assert "token=reset_token" in source
     assert "wrong_token_status != 401" in source
+    assert "operator_status != 401" in source
     assert "after_status != 404" in source
     assert "objects_deleted" in source
     assert "new_epoch" in source
