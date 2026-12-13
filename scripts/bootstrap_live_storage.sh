@@ -8,6 +8,14 @@ set -eu
 : "${LIVE_RAW_BUCKET:?LIVE_RAW_BUCKET is required}"
 : "${LIVE_EVIDENCE_BUCKET:?LIVE_EVIDENCE_BUCKET is required}"
 
+# The checked-in MinIO least-privilege policy intentionally names these two
+# buckets. Reject custom names rather than silently provisioning a bucket the
+# application IAM policy cannot access.
+if [ "$LIVE_RAW_BUCKET" != "chain2wire-live-raw" ] || [ "$LIVE_EVIDENCE_BUCKET" != "chain2wire-live-evidence" ]; then
+  echo "LIVE bucket names must remain chain2wire-live-raw and chain2wire-live-evidence; update the IAM policy explicitly before renaming." >&2
+  exit 1
+fi
+
 mc alias set live http://live-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
 attempt=0
 until mc ls live >/dev/null 2>&1; do
