@@ -115,6 +115,13 @@ def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> 
             score = float(score)
             if not math.isfinite(score) or not 0.0 <= score <= 1.0:
                 raise ValueError(f"predictions line {line_number}: score must be finite in [0, 1]")
+            latency = row.get("inference_latency_ms")
+            if latency is not None:
+                if isinstance(latency, bool) or not isinstance(latency, (int, float)):
+                    raise ValueError(f"predictions line {line_number}: inference_latency_ms must be numeric")
+                latency = float(latency)
+                if not math.isfinite(latency) or latency < 0:
+                    raise ValueError(f"predictions line {line_number}: inference_latency_ms must be finite and non-negative")
             model_id = _require_text(row.get("model_id", "unspecified"), "model_id")
             group_splits[group_id].add(split)
             split_counts[split] += 1
@@ -124,7 +131,8 @@ def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> 
                          "split": split, "label": label, "score": score, "model_id": model_id,
                          "source_commit": row_source_commit.lower(),
                          "dataset_sha256": row_dataset_sha,
-                         "family": row.get("family"), "timestamp": row.get("timestamp")})
+                         "family": row.get("family"), "timestamp": row.get("timestamp"),
+                         "inference_latency_ms": latency})
     if not rows:
         raise ValueError("predictions file contains no rows")
     leaking = {group: sorted(splits) for group, splits in group_splits.items() if len(splits) > 1}
@@ -214,6 +222,34 @@ def compute_metrics(labels: list[int], scores: list[float], threshold: float) ->
             "roc_auc": _roc_auc(labels, scores), "threshold": threshold}
 
 
+def summarize_latency(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarise explicitly measured per-sample inference latency."""
+    measured = sorted(
+        float(row["inference_latency_ms"])
+        for row in rows
+        if row.get("inference_latency_ms") is not None
+    )
+    total = len(rows)
+
+    def percentile(probability: float) -> float | None:
+        if not measured:
+            return None
+        rank = max(1, math.ceil(probability * len(measured)))
+        return measured[rank - 1]
+
+    return {
+        "unit": "milliseconds",
+        "samples": total,
+        "measured_samples": len(measured),
+        "coverage": len(measured) / total if total else 0.0,
+        "mean_ms": sum(measured) / len(measured) if measured else None,
+        "p50_ms": percentile(0.50),
+        "p95_ms": percentile(0.95),
+        "p99_ms": percentile(0.99),
+        "max_ms": measured[-1] if measured else None,
+    }
+
+
 def select_threshold(labels: list[int], scores: list[float], target_recall: float) -> dict[str, float]:
     if not 0.0 < target_recall <= 1.0: raise ValueError("target_recall must be in (0, 1]")
     if len(labels) != len(scores) or set(labels) != {0, 1}:
@@ -299,6 +335,7 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
                                    [row["score"] for row in test_rows], threshold["threshold"])
     bootstrap = group_bootstrap_intervals(test_rows, threshold["threshold"],
                                            iterations=bootstrap_iterations, seed=seed)
+    latency = summarize_latency(test_rows)
     model_ids = sorted({row["model_id"] for row in rows})
     if len(model_ids) != 1: raise ValueError("one benchmark run must contain exactly one model_id")
     config = {"target_recall": target_recall, "bootstrap_iterations": bootstrap_iterations,
@@ -324,6 +361,7 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
             "runtime": {"python": platform.python_version(), "platform": platform.platform()},
             "threshold_selection": threshold,
             "held_out_test": {"metrics": test_metrics, "group_bootstrap": bootstrap,
+                              "inference_latency": latency,
                               "interpretation": "Test metrics use a threshold selected on validation; they are dataset- and split-specific, not production performance."},
             "split_integrity": {"group_disjoint": True, "train_validation_test_all_present": True,
                                 "minimum_independent_groups_per_class_per_split": 2,
