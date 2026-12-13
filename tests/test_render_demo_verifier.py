@@ -32,7 +32,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             raise urllib.error.HTTPError(url, 405, "Method Not Allowed", {"X-Request-ID": "b" * 32}, None)
         if url.endswith("/healthz"):
             return _Response({
-                "status": "ok", "read_only": True, "demo_mode": False,
+                "status": "ok", "read_only": True, "demo_mode": True,
                 "seed_summary": None,
             })
         if url.endswith("/api/health"):
