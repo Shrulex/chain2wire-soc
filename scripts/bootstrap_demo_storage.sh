@@ -13,12 +13,12 @@ if [ "$DEMO_RAW_BUCKET" != "chain2wire-demo-raw" ] || [ "$DEMO_EVIDENCE_BUCKET" 
   exit 1
 fi
 
-mc alias set demo http://demo-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
 attempt=0
-until mc ls demo >/dev/null 2>&1; do
+until mc alias set demo http://demo-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 \
+  && mc ls demo >/dev/null 2>&1; do
   attempt=$((attempt + 1))
-  if [ "$attempt" -ge 40 ]; then
-    echo "DEMO MinIO did not become ready" >&2
+  if [ "$attempt" -ge 60 ]; then
+    echo "DEMO S3 object store did not become ready after 120 seconds" >&2
     exit 1
   fi
   sleep 2

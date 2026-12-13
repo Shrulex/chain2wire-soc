@@ -8,12 +8,12 @@ set -eu
 : "${LIVE_RAW_BUCKET:?LIVE_RAW_BUCKET is required}"
 : "${LIVE_EVIDENCE_BUCKET:?LIVE_EVIDENCE_BUCKET is required}"
 
-mc alias set live http://live-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
 attempt=0
-until mc ls live >/dev/null 2>&1; do
+until mc alias set live http://live-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 \
+  && mc ls live >/dev/null 2>&1; do
   attempt=$((attempt + 1))
-  if [ "$attempt" -ge 40 ]; then
-    echo "MinIO did not become ready" >&2
+  if [ "$attempt" -ge 60 ]; then
+    echo "LIVE S3 object store did not become ready after 120 seconds" >&2
     exit 1
   fi
   sleep 2
