@@ -97,10 +97,7 @@ def create_app(
         else seed_demo
     )
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
-    # Preserve the historical hosted-demo safety default, while allowing the
-    # explicitly selected SOC_MODE=demo examiner profile to be interactive.
-    if legacy_demo_mode and not configured_mode and not readonly_mode:
-        readonly_mode = True
+    interactive_demo_mode = configured_mode == "demo" and not legacy_demo_mode
     configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
     raw_verifier_token = (
         verifier_token if verifier_token is not None else os.getenv("SOC_VERIFIER_TOKEN")
@@ -118,13 +115,13 @@ def create_app(
         else (os.getenv("SOC_API_READ_TOKEN") or configured_api_token)
     )
     public_read_only = _env_flag("SOC_PUBLIC_READ_ONLY", False)
-    if demo_mode and not readonly_mode:
-        # A hosted seeded demo must never expose public mutation endpoints.
+    if demo_mode and not readonly_mode and not interactive_demo_mode:
+        # Legacy seeded demo remains read-only unless SOC_MODE=demo is selected alone.
         readonly_mode = True
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        if application.state.demo_mode:
+        if application.state.demo_mode and not application.state.interactive_demo_mode:
             application.state.demo_seed_summary = seed_demo_store(
                 application.state.store,
                 application.state.correlator,
@@ -165,6 +162,7 @@ def create_app(
     app.state.read_only = readonly_mode
     app.state.candidate_write_token = configured_candidate_token
     app.state.demo_mode = demo_mode
+    app.state.interactive_demo_mode = interactive_demo_mode
     app.state.demo_seed_summary = None
     metrics = install_http_metrics(
         app,
