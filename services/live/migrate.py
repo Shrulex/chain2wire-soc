@@ -9,7 +9,7 @@ from services.live.settings import LiveSettings
 
 def main() -> None:
     settings = LiveSettings.from_env()
-    settings.validate()
+    settings.validate(role="migrate")
     apply_migrations(settings.migration_database_url)
     print("LIVE PostgreSQL schema migrations applied.")
 
