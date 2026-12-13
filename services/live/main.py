@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Callable
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from services.ingestion.normalization import ParseError, TelemetryInputError, normalize_batch
 from services.live.kafka_io import LiveKafkaPublisher
@@ -29,6 +29,12 @@ from services.soc.models import RecordInput, parse_soc_record
 
 class LiveRateLimitExceeded(Exception):
     pass
+
+
+class SoarPlanInput(BaseModel):
+    playbook_id: str = Field(min_length=3, max_length=64)
+    incident_id: str = Field(min_length=1, max_length=128)
+    targets: list[str] = Field(min_length=1, max_length=10)
 
 
 def _token_fingerprint(token: str) -> str:
@@ -311,6 +317,56 @@ def create_app(
         authenticate(authorization, "live:read")
         repo, _objects, _bus = state(request)
         return {"mode": "LIVE", "tenant_id": "LIVE", "items": repo.list_events(limit)}
+
+
+
+    @app.post("/v1/soar/plans", status_code=201)
+    def create_soar_plan(
+        plan_request: SoarPlanInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        # This route only creates audited DRY_RUN plans. There is intentionally
+        # no HTTP execution route in the LIVE API.
+        role_tokens = {
+            "analyst": config.soar_analyst_token,
+            "incident_commander": config.soar_commander_token,
+        }
+        matched_role = None
+        for role, expected in role_tokens.items():
+            if expected and authorization and authorization.startswith("Bearer "):
+                if hmac.compare_digest(authorization.removeprefix("Bearer ").strip(), expected):
+                    matched_role = role
+                    break
+        if matched_role is None:
+            if not any(role_tokens.values()):
+                raise HTTPException(status_code=503, detail="LIVE SOAR operator credentials are not configured")
+            raise HTTPException(status_code=401, detail="valid LIVE SOAR operator credential required")
+
+        repo, _objects, _bus = state(request)
+        incident = repo.get_incident(plan_request.incident_id)
+        if not incident:
+            raise HTTPException(status_code=404, detail="LIVE incident not found")
+        from services.live.soar import SoarPolicyError, build_live_soar_engine
+        try:
+            engine = build_live_soar_engine(repo)
+            plan = engine.plan(
+                playbook_id=plan_request.playbook_id,
+                incident_id=plan_request.incident_id,
+                tenant_id="LIVE",
+                actor_id=hashlib.sha256(authorization.removeprefix("Bearer ").encode("utf-8")).hexdigest(),
+                actor_role=matched_role,
+                targets=plan_request.targets,
+            )
+        except SoarPolicyError as exc:
+            status = 429 if "rate limit" in str(exc).lower() else 403
+            raise HTTPException(status_code=status, detail=str(exc)) from exc
+        return {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "execution_performed": False,
+            "plan": plan,
+        }
 
     return app
 
