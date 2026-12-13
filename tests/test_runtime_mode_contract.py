@@ -19,6 +19,7 @@ def test_explicit_demo_mode_is_interactive_unless_read_only_is_requested(monkeyp
     monkeypatch.delenv("SOC_READ_ONLY", raising=False)
     app = create_app(enable_write_rate_limit=False)
     assert app.state.demo_mode is True
+    assert app.state.interactive_demo_mode is True
     assert app.state.read_only is False
     app.state.store.close()
 
@@ -29,6 +30,7 @@ def test_legacy_hosted_demo_mode_keeps_read_only_default(monkeypatch):
     monkeypatch.delenv("SOC_READ_ONLY", raising=False)
     app = create_app(enable_write_rate_limit=False)
     assert app.state.demo_mode is True
+    assert app.state.interactive_demo_mode is False
     assert app.state.read_only is True
     app.state.store.close()
 
