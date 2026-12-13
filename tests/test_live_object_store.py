@@ -24,10 +24,15 @@ class FakeS3:
             body, metadata = self.objects[(Bucket, Key)]
         except KeyError as exc:
             raise MissingObject() from exc
-        return {"ContentLength": len(body), "Metadata": metadata}
+        stored = self.objects[(Bucket, Key)]
+        return {
+            "ContentLength": len(body),
+            "Metadata": metadata,
+            **(stored[2] if len(stored) > 2 else {}),
+        }
 
-    def put_object(self, *, Bucket, Key, Body, Metadata, **_kwargs):
-        self.objects[(Bucket, Key)] = (Body, Metadata)
+    def put_object(self, *, Bucket, Key, Body, Metadata, **kwargs):
+        self.objects[(Bucket, Key)] = (Body, Metadata, kwargs)
         return {}
 
     def get_object(self, *, Bucket, Key):
@@ -98,3 +103,52 @@ def test_verify_fails_closed_on_missing_object():
     key = f"LIVE/raw/sha256/{digest[:2]}/{digest}"
     with pytest.raises(RuntimeError, match="missing"):
         store.verify(Settings.raw_bucket, key, digest)
+
+
+
+def test_object_store_requests_and_verifies_aes256_server_side_encryption():
+    class EncryptedSettings(Settings):
+        s3_server_side_encryption = "AES256"
+        s3_kms_key_id = ""
+
+    client = FakeS3()
+    store = S3ObjectStore(EncryptedSettings(), client=client)
+    payload = b"encrypted forensic bytes"
+    reference = store.put_evidence(payload)
+
+    saved = client.objects[(reference.bucket, reference.key)]
+    assert saved[2]["ServerSideEncryption"] == "AES256"
+    assert store.verify(
+        reference.bucket, reference.key, reference.sha256,
+        expected_size=len(payload), max_bytes=1024,
+    )
+
+
+def test_object_store_rejects_objects_without_required_server_side_encryption():
+    class EncryptedSettings(Settings):
+        s3_server_side_encryption = "AES256"
+        s3_kms_key_id = ""
+
+    client = FakeS3()
+    store = S3ObjectStore(EncryptedSettings(), client=client)
+    payload = b"forensic evidence"
+    reference = store.put_evidence(payload)
+    key = (reference.bucket, reference.key)
+    body, metadata, _ = client.objects[key]
+    client.objects[key] = (body, metadata, {"ServerSideEncryption": "aws:kms"})
+
+    with pytest.raises(RuntimeError, match="configured server-side encryption"):
+        store.verify(
+            reference.bucket, reference.key, reference.sha256,
+            expected_size=len(payload), max_bytes=1024,
+        )
+
+
+def test_kms_storage_requires_key_id_before_upload():
+    class KmsSettings(Settings):
+        s3_server_side_encryption = "aws:kms"
+        s3_kms_key_id = ""
+
+    store = S3ObjectStore(KmsSettings(), client=FakeS3())
+    with pytest.raises(RuntimeError, match="KMS key ID"):
+        store.put_raw(b"secret bytes")
