@@ -232,19 +232,50 @@ class PostgresLiveRepository:
                 else:
                     if record_type in {"code_alert", "flow_alert"}:
                         alert_id = str(getattr(record, "alert_id", None) or event_id)
-                        conn.execute(
+                        dedup_payload = {
+                            key: value
+                            for key, value in canonical_payload.items()
+                            if key not in {"event_id", "alert_id", "timestamp", "created_at", "updated_at"}
+                        }
+                        dedup_key = hashlib.sha256(
+                            _canonical({"alert_type": record_type, "payload": dedup_payload}).encode("utf-8")
+                        ).hexdigest()
+                        duplicate_alert = conn.execute(
                             """
-                            INSERT INTO live_alerts(
-                                tenant_id, alert_id, event_id, alert_type, scenario_id,
-                                payload, raw_bucket, raw_object_key, raw_sha256
-                            ) VALUES ('LIVE', %s, %s, %s, %s, %s::jsonb, %s, %s, %s)
-                            ON CONFLICT (tenant_id, alert_id) DO NOTHING
+                            SELECT alert_id FROM live_alerts
+                            WHERE tenant_id='LIVE' AND dedup_key=%s
                             """,
-                            (
-                                alert_id, event_id, record_type, record.scenario_id,
-                                _canonical(canonical_payload), raw["bucket"], raw["key"], raw["sha256"],
-                            ),
-                        )
+                            (dedup_key,),
+                        ).fetchone()
+                        if duplicate_alert:
+                            self._append_audit(
+                                conn,
+                                action="alert.deduplicated",
+                                actor_scope="worker",
+                                actor_fingerprint=None,
+                                event_id=event_id,
+                                payload_sha256=str(raw["sha256"]),
+                                details={
+                                    "alert_id": str(duplicate_alert["alert_id"]),
+                                    "dedup_key": dedup_key,
+                                    "alert_type": record_type,
+                                },
+                            )
+                        else:
+                            conn.execute(
+                                """
+                                INSERT INTO live_alerts(
+                                    tenant_id, alert_id, event_id, alert_type, scenario_id,
+                                    payload, raw_bucket, raw_object_key, raw_sha256, dedup_key
+                                ) VALUES ('LIVE', %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s)
+                                ON CONFLICT (tenant_id, dedup_key) DO NOTHING
+                                """,
+                                (
+                                    alert_id, event_id, record_type, record.scenario_id,
+                                    _canonical(canonical_payload), raw["bucket"], raw["key"],
+                                    raw["sha256"], dedup_key,
+                                ),
+                            )
                     elif record_type == "security_telemetry":
                         self._attach_telemetry_context(conn, canonical_payload, event_id)
 
