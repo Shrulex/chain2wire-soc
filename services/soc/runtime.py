@@ -102,8 +102,10 @@ class SocModeSettings:
             max_event_bytes=max_event_bytes,
             ingest_token=value("INGEST_TOKEN", env.get("LIVE_INGEST_TOKEN", "") if selected.live_enabled else ""),
             read_token=value("READ_TOKEN", env.get("LIVE_READ_TOKEN", "") if selected.live_enabled else ""),
-            demo_operator_token=value("DEMO_OPERATOR_TOKEN"),
-            demo_reset_token=value("DEMO_RESET_TOKEN"),
+            # DEMO credentials are read only by the DEMO runtime. A LIVE
+            # process never resolves or imports these environment variables.
+            demo_operator_token=env.get("DEMO_OPERATOR_TOKEN", "").strip() if selected.demo_enabled else "",
+            demo_reset_token=env.get("DEMO_RESET_TOKEN", "").strip() if selected.demo_enabled else "",
         )
 
     def validate(self, *, role: str) -> None:
