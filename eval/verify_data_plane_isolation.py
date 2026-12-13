@@ -146,7 +146,7 @@ if mc cp /tmp/s3-policy-probe.txt "app/$RAW_BUCKET/{forbidden_key}" >/tmp/prefix
   echo "{mode.upper()} application identity unexpectedly wrote to the other tenant prefix" >&2
   exit 41
 fi
-if ! grep -Eiq 'Access Denied|AccessDenied|Forbidden' /tmp/prefix-denial.txt; then
+if ! grep -Eiq 'Access Denied|AccessDenied|Forbidden|Insufficient permissions|not authorized' /tmp/prefix-denial.txt; then
   cat /tmp/prefix-denial.txt >&2
   echo "prefix write failed for a reason other than an explicit access denial" >&2
   exit 42
