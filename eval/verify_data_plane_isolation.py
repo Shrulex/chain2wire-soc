@@ -124,7 +124,7 @@ def _verify_s3_policy(mode: str, compose: list[str]) -> dict[str, Any]:
   echo "LIVE application identity unexpectedly deleted an object" >&2
   exit 43
 fi
-if ! grep -Eiq 'Access Denied|AccessDenied|Forbidden' /tmp/delete-denial.txt; then
+if ! grep -Eiq 'Access Denied|AccessDenied|Forbidden|Insufficient permissions|not authorized' /tmp/delete-denial.txt; then
   cat /tmp/delete-denial.txt >&2
   echo "LIVE delete failed for a reason other than an explicit access denial" >&2
   exit 44
