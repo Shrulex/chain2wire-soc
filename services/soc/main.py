@@ -97,7 +97,11 @@ def create_app(
     seed_fixtures = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
     demo_mode = selected_mode.demo_enabled
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
-    configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
+    mode_write_token = (
+        os.getenv("DEMO_INGEST_TOKEN") if selected_mode.demo_enabled
+        else os.getenv("LIVE_INGEST_TOKEN")
+    )
+    configured_api_token = api_token if api_token is not None else (mode_write_token or os.getenv("SOC_API_TOKEN"))
     raw_verifier_token = (
         verifier_token if verifier_token is not None else os.getenv("SOC_VERIFIER_TOKEN")
     )
@@ -108,10 +112,14 @@ def create_app(
         else os.getenv("SOC_CANDIDATE_WRITE_TOKEN")
     )
     configured_candidate_token = raw_candidate_token if raw_candidate_token else None
+    mode_read_token = (
+        os.getenv("DEMO_READ_TOKEN") if selected_mode.demo_enabled
+        else os.getenv("LIVE_READ_TOKEN")
+    )
     configured_read_token = (
         read_api_token
         if read_api_token is not None
-        else (os.getenv("SOC_API_READ_TOKEN") or configured_api_token)
+        else (mode_read_token or os.getenv("SOC_API_READ_TOKEN") or configured_api_token)
     )
     public_read_only = _env_flag("SOC_PUBLIC_READ_ONLY", False)
     if seed_fixtures and selected_mode.live_enabled:
@@ -120,6 +128,10 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         try:
+            if hasattr(application.state.store, "check"):
+                application.state.store.check()
+            if application.state.demo_object_store is not None:
+                application.state.demo_object_store.check()
             if application.state.seed_demo_fixtures:
                 application.state.demo_seed_summary = seed_demo_store(
                     application.state.store,
@@ -155,9 +167,10 @@ def create_app(
         app.add_middleware(WriteRateLimitMiddleware)
     app.add_middleware(SafeRequestLoggingMiddleware)
     configured_database = database_path or os.getenv("SOC_DATABASE_PATH", ":memory:")
-    database_url = os.getenv("SOC_DATABASE_URL") or (
-        os.getenv("LIVE_DATABASE_URL") if selected_mode.live_enabled
-        else os.getenv("DEMO_DATABASE_URL", "")
+    database_url = (
+        os.getenv("LIVE_DATABASE_URL") or os.getenv("SOC_DATABASE_URL")
+        if selected_mode.live_enabled
+        else os.getenv("DEMO_DATABASE_URL") or os.getenv("SOC_DATABASE_URL")
     )
     if store is not None:
         app.state.store = store
