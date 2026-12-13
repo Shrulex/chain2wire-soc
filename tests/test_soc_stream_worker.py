@@ -47,6 +47,7 @@ class Store:
         self.audit_entries = []
         self.demo_events = []
         self.run_updates = []
+        self.completion_checks = []
 
     def get_demo_epoch(self):
         return self.epoch
@@ -62,6 +63,10 @@ class Store:
 
     def record_demo_event(self, run_id, *, stage, status, payload=None):
         self.demo_events.append((run_id, stage, status, payload))
+
+    def complete_demo_run_if_ready(self, run_id, *, expected_records, result=None):
+        self.completion_checks.append((run_id, expected_records, result))
+        return False
 
 
 class Objects:
@@ -221,3 +226,28 @@ def test_invalid_live_object_bucket_is_quarantined_before_engine_call():
     assert result["reason_code"] == "raw_object_wrong_tenant_bucket"
     assert objects.verified == []
     assert engine.calls == []
+
+
+
+def test_demo_worker_completion_waits_for_distinct_durable_record_count(monkeypatch):
+    settings = _settings("demo")
+    store, objects, dlq, engine = Store(epoch=1), Objects(), DLQ(), Engine()
+    message = Message()
+    message.topic = settings.kafka_topic
+    envelope = _envelope("demo", run_id="123e4567-e89b-12d3-a456-426614174000", epoch=1)
+    envelope["sequence"] = 3
+    envelope["total_records"] = 4
+    raw = json.dumps(envelope).encode()
+
+    result = process_soc_message(
+        raw, message, settings=settings, store=store, engine=engine,
+        object_store=objects, dlq=dlq,
+    )
+
+    assert result["quarantined"] is False
+    assert len(engine.calls) == 1
+    assert any(event[1] == "ingestion" for event in store.demo_events)
+    assert store.completion_checks[0][1] == 4
+    # The store decides from durable distinct event IDs; sequence alone cannot
+    # mark the run complete while events from other partitions are outstanding.
+    assert store.run_updates == []
