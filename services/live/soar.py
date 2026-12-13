@@ -11,7 +11,6 @@ import json
 import re
 import time
 import uuid
-from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -119,14 +118,14 @@ class SoarPolicyEngine:
         *,
         audit_sink: Callable[[dict[str, Any]], None] | None = None,
         approval_verifier: Callable[[dict[str, Any], list[str]], bool] | None = None,
+        rate_limit_consumer: Callable[[str, str, int, int], bool] | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.config = config
         self.audit_sink = audit_sink
         self.approval_verifier = approval_verifier
+        self.rate_limit_consumer = rate_limit_consumer
         self.clock = clock
-        self._plan_windows: dict[str, deque[float]] = defaultdict(deque)
-        self._execution_windows: dict[str, deque[float]] = defaultdict(deque)
         self._issued_plans: dict[str, str] = {}
 
     def plan(
@@ -172,12 +171,12 @@ class SoarPolicyEngine:
             raise SoarPolicyError("duplicate targets are not permitted")
 
         now = self.clock()
-        window = self._plan_windows[playbook_id]
-        while window and now - window[0] >= 3600:
-            window.popleft()
-        if len(window) >= policy.max_plans_per_hour:
+        if self.rate_limit_consumer is None:
+            raise SoarPolicyError("SOAR requires a durable rate-limit store")
+        if not self.rate_limit_consumer(
+            playbook_id, "plan", int(now), policy.max_plans_per_hour
+        ):
             raise SoarPolicyError("playbook planning rate limit exceeded")
-        window.append(now)
 
         actions = [
             {
@@ -258,12 +257,12 @@ class SoarPolicyEngine:
             raise SoarPolicyError("SOAR enforcement requires a durable audit sink")
 
         now = self.clock()
-        window = self._execution_windows[policy.playbook_id]
-        while window and now - window[0] >= 3600:
-            window.popleft()
-        if len(window) >= policy.max_plans_per_hour:
+        if self.rate_limit_consumer is None:
+            raise SoarPolicyError("SOAR requires a durable rate-limit store")
+        if not self.rate_limit_consumer(
+            policy.playbook_id, "execute", int(now), policy.max_plans_per_hour
+        ):
             raise SoarPolicyError("SOAR execution rate limit exceeded")
-        window.append(now)
 
         actor_hash = hashlib.sha256(actor_id.encode("utf-8")).hexdigest()
         approval_hashes = sorted(
@@ -309,3 +308,25 @@ class SoarPolicyEngine:
         self.audit_sink(audited)
         self._issued_plans.pop(plan_id, None)
         return audited
+
+def build_live_soar_engine(
+    repository: Any,
+    *,
+    config_path: str | Path | None = None,
+    approval_verifier: Callable[[dict[str, Any], list[str]], bool] | None = None,
+) -> SoarPolicyEngine:
+    """Bind SOAR planning to the LIVE DB audit/rate stores.
+
+    No adapter or approval verifier is installed by default. Consequently,
+    enforcement remains unavailable until a real identity approval authority
+    and reviewed response adapter are explicitly injected.
+    """
+    path = Path(config_path) if config_path else (
+        Path(__file__).resolve().parents[2] / "config" / "live-soar-playbooks.json"
+    )
+    return SoarPolicyEngine(
+        SoarConfig.from_file(path),
+        audit_sink=repository.record_soar_audit,
+        rate_limit_consumer=repository.consume_soar_rate_limit,
+        approval_verifier=approval_verifier,
+    )
