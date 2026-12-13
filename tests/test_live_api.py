@@ -426,3 +426,38 @@ def test_live_case_update_denies_read_only_and_invalid_empty_changes(monkeypatch
             headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
         )
         assert invalid.status_code == 422
+
+def test_live_admin_has_documented_read_and_case_management_permissions(monkeypatch):
+    import json
+
+    secret = "ci-live-test-jwt-secret-0123456789abcdef"
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", json.dumps({"test-live": secret}))
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(
+        api_settings(),
+        repository=repo,
+        object_store=objects,
+        publisher=publisher,
+    )
+    admin = _jwt_for_test(role="Admin")
+    with TestClient(app) as client:
+        overview = client.get(
+            "/v1/overview",
+            headers={"Authorization": "Bearer " + admin},
+        )
+        assert overview.status_code == 200
+        assert overview.json()["tenant_id"] == "LIVE"
+
+        case = client.patch(
+            "/v1/incidents/live-inc-1/case",
+            json={"case_status": "ACKNOWLEDGED"},
+            headers={"Authorization": "Bearer " + admin},
+        )
+        assert case.status_code == 200
+        assert case.json()["mode"] == "LIVE"
+        assert case.json()["case"]["actor_role"] == "Admin"
+        assert repo.case_updates[0]["actor_id"] == "test-operator"
