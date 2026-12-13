@@ -1,6 +1,6 @@
 # LIVE operations and local deployment
 
-**Status:** isolated LIVE implementation branch. It is not yet merged, run against the full local dependency stack, or deployed to a cloud environment. The existing hosted service remains the synthetic, read-only DEMO.
+**Status (13 Dec 2026):** the initial LIVE durable-ingestion foundation is merged to `main`; the matching PR CI passed CPU/mock tests, dashboard build, security audit and Compose configuration validation. The full local dependency stack has not yet been run end-to-end, and LIVE is not deployed to cloud. The existing hosted Render services remain the synthetic, read-only DEMO.
 
 ## Isolation contract
 
@@ -38,7 +38,7 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live up -d --build
 
-   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, MinIO, a one-shot bucket/ACL/migration bootstrap, the isolated LIVE API and the continuous LIVE worker. It does not start the unrelated Neo4j, Anvil, ingestion or DEMO SOC services.
+   The LIVE profile starts the one-node local Redpanda broker, PostgreSQL, MinIO, a one-shot bucket/ACL/migration bootstrap, the isolated LIVE API and the continuous LIVE worker. Fresh local broker setup creates six partitions for the LIVE source and quarantine topics (replication factor 1); this permits up to six active consumers but is not broker HA. It does not start the unrelated Neo4j, Anvil, ingestion or DEMO SOC services.
 
 5. Check startup and the worker heartbeat:
 
@@ -110,7 +110,7 @@ Destructive: adding -v deletes the separate LIVE PostgreSQL and object-store vol
 
 ## Security and production deployment requirements
 
-The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a local PostgreSQL owner account shared by the local API/worker/migrator, and MinIO on an internal Docker network. It is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
+The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a local PostgreSQL owner account shared by the local API/worker/migrator, and MinIO on an internal Docker network. The database schema currently hard-pins tenant_id=LIVE; it is a separate LIVE workspace, not yet a multi-organisation SaaS tenancy implementation. It is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
 
 A production deployment must provide separate runtime and migration Postgres roles; database TLS, managed backups/PITR and restore exercises; S3 IAM scoped per role/bucket with server-side encryption, versioning, immutable retention/object-lock where required and off-site replication; a multi-node Kafka/Redpanda cluster with production mTLS/ACLs and topic replication; secret-manager-backed token rotation; HTTPS ingress, WAF/abuse controls and an external identity provider/RBAC; central monitoring/alerting; and a tested incident response process. Set LIVE_DATABASE_URL to a TLS-enforced PostgreSQL connection string and LIVE_S3_ENDPOINT_URL to an HTTPS endpoint outside local Compose.
 
