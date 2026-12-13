@@ -1,37 +1,33 @@
 # Chain2Wire-SOC
 
-> **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md) covers the hosted demo, local telemetry import, the optional end-to-end relay lab, security, backup/restore and troubleshooting. The dashboard also includes an **Operator manual** page.
+> **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, the isolated local interactive DEMO, the local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
 ## Current release — 13 December 2026
 
-Latest runtime/application change on `main` is `19493710fcaf4d7d230bbb82b95b2ab9d0d63d03` (PR #136); subsequent commits only refreshed deployment documentation. PR #135 tightened Actions usage. Recent engineering changes also include:
-- PR #126: deterministic ingestion write-burst regression test using an injectable monotonic clock. Runtime rate-limit defaults are unchanged.
-- PR #127/#128: pinned, aggregate-only SmartBugs Curated parser/localization preflight workflow with explicit run identity and serialized concurrency.
-- PR #136: seeded hosted read-only walkthrough, dashboard synthetic-data labels, and a deployment verifier that accepts seeded or empty mode while checking API/dashboard parity.
-- Earlier PRs #116, #119 and #121: private read-only code-candidate inventory, bounded npm multi-file static analysis and bounded in-memory gzip-tar reader.
+The unified interactive DEMO/LIVE implementation merged to `main` in PR [#146](https://github.com/Shrulex/chain2wire-soc/pull/146), squash commit `0c9409bf3dcfe273fbf49011e593b3a506f90705`. Project charter and execution audit plan are in main from PR #145.
 
-The local graph-analysis service exposes `POST /analyze/package` for bounded JavaScript/TypeScript package source analysis and `POST /analyze/package/archive` for bounded gzip-tar input. The archive reader is capped at 10 MiB compressed, 32 MiB expanded tar stream, 24 MiB declared regular-file bytes, 1,000 members, 50 retained source files, 1 MiB/file and 4 MiB aggregate source. It validates package identity and paths, skips links/non-regular members, verifies the gzip footer, keeps selected UTF-8 source in memory, and never extracts files or executes package content. Both paths produce source-free, unverified, unscored `static_candidate_not_a_verdict` context records; optional publishing uses a separate local writer credential. They do not invoke a trained GNN, create detector alerts, or produce vulnerability/malware verdicts.
+The merged codebase supports one shared typed SOC processing engine with separate `SOC_MODE=demo` and `SOC_MODE=live` runtime boundaries. DEMO has an inert scenario simulator and epoch-fenced DEMO-only reset. LIVE has a separate API/worker, PostgreSQL evidence store, S3-compatible raw/evidence buckets, Kafka transport, JWT/RBAC, case workflow and DRY_RUN-only SOAR planning. Each mode has separate environment configuration, database/schema, buckets, topics and operator paths.
 
-### Current validation
+### Exact-head validation
 
-On PR #135 head `1a63e479d2ac056b15fc93812bb7cb0717bfac9c` (merged to main as `5ae4927`):
-- Application/dashboard CI run [#591](https://github.com/Shrulex/chain2wire-soc/actions/runs/49076516641): success.
-- Dependency/security audit run [#387](https://github.com/Shrulex/chain2wire-soc/actions/runs/49076516645): success.
+All eight configured GitHub Actions workflows passed on the exact PR #146 head `788a24dd3ddf51cb0131a98bf85db877ec972b4d`:
+- [Application/CPU contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100249): **652 passed, 11 skipped, 1 warning**.
+- [Dependency Security Audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100222): success.
+- [Live Relay Runtime Smoke](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100219): success.
+- [Real public telemetry input smoke](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100204): success.
+- [Live malicious package manifest compatibility](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100355): success.
+- [Live CISA KEV feed compatibility](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100214): success.
+- [OpenSSF malicious package dataset admission](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100277): success.
+- [SmartBugs Curated parser preflight](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100255): success.
 
-These checks ran on the exact PR head; the merged PR changes workflow policy and documentation, not SOC application behavior.
+The CPU-job skips cover optional PyTorch/LangGraph and separate Docker/Foundry integration tests. The exact-head CI result is code/contract evidence; it does not prove full multi-container startup, browser acceptance, actual PostgreSQL role application, backup recovery, hostile-code isolation or real-world detection quality.
 
-On PR #136 head `f3b27f0` (merged as main `1949371`):
-- Application/dashboard CI run [#49077903635](https://github.com/Shrulex/chain2wire-soc/actions/runs/49077903635): success — **547 passed, 11 skipped, 1 warning**.
-- Dependency/security audit [#49077903653](https://github.com/Shrulex/chain2wire-soc/actions/runs/49077903653): success.
-- Live CISA KEV compatibility [#49077903641](https://github.com/Shrulex/chain2wire-soc/actions/runs/49077903641): success.
-- Application CI run `49000432929`: **546 passed, 11 skipped, 1 warning**.
-- Dependency security audit run `49000432964`: success.
-- Live Redpanda relay runtime smoke run `49000432945`: success.
-- Sigstore source provenance preparation run `49000432984`: success; public signing remains opt-in and was skipped.
-- SmartBugs Curated parser preflight run `49000432978`: success.
+### Current operational boundary
 
-The optional CI skips cover PyTorch/LangGraph-dependent tests and separately enabled ephemeral Docker/Foundry integration suites. These are engineering/integration checks, not real-world detection performance.
+The existing Render Free API/dashboard remain the older read-only synthetic showcase. The newly merged interactive DEMO and LIVE profiles are local Compose targets and have not been deployed to Render. LIVE is not hosted and must not receive real production traffic. The no-purchase constraint remains in force.
+
+See [LIVE operations](docs/live/OPERATIONS.md), [production readiness](docs/live/PRODUCTION_READINESS.md), [the operator manual](docs/USER_OPERATOR_MANUAL.md), and [the execution/audit plan](docs/EXECUTION_VALIDATION_AUDIT_PLAN.md).
 
 ### Render deployment
 
@@ -347,33 +343,27 @@ Main `701ec4faf6b55dd50aa0cd3cd125cba0466320a5` includes PR #106's dedicated ver
 The token split is not a signed attestation or proof of trusted execution. It narrows which clients may submit verdicts; a compromised verifier token can still forge verdicts. See [API access control](docs/security/API_ACCESS_AND_RATE_LIMITS.md) and [the threat model](docs/phase0/THREAT_MODEL.md).
 
 
-## Current repository state — 12 December 2026
+## Current repository state — 13 December 2026
 
-- **Main:** `3bf432f35f7ec20ff9e87af7e1879c1b6263cdac`; PR #114 merged with all eight required merge-triggered workflow groups green.
-- **Render:** API and dashboard both report `live` on `3bf432f`, one-instance Free services in Singapore. The API remains empty/read-only; its SQLite database is ephemeral. Direct public HTTP response testing was inaccessible from this environment.
-- **Research:** PR #100 remains a separate draft branch. It screens 20 IEEE works and candidate datasets; no balanced independently label-audited dataset is admitted and no public-data model or benchmark metric is claimed.
-- **Dependency review:** the consolidated Next.js/React patch update is merged. Major-version proposals for TypeScript, transformers, tree-sitter-language-pack, kafka-python and Node type definitions remain unmerged pending compatibility checks.
-- **Operational limits:** Render SQLite remains ephemeral; the public demo remains empty and read-only; request logs are not a tamper-proof audit trail; M4 is fixed-fixture verification, not arbitrary hostile-code isolation; automatic orchestration of all detector/model/verifier components remains incomplete.
-
+- **Main:** `0c9409bf3dcfe273fbf49011e593b3a506f90705`; PR #146 merged the isolated dual-runtime implementation after all eight exact-head GitHub Actions workflows passed.
+- **Validation:** the CPU/contract suite reported 652 passed, 11 skipped and one warning. Docker/Foundry/optional ML integration skips and unexecuted full-stack acceptance remain explicit.
+- **Render:** the pre-existing API and dashboard remain a read-only synthetic showcase on Free services. They are not the new interactive DEMO profile or a LIVE endpoint.
+- **Interactive DEMO/LIVE:** Compose profiles and operational documentation are merged; clean full-stack startup, cross-mode fault injection, actual PostgreSQL role execution and backup/restore remain to be recorded on a Docker-capable host.
+- **Research:** no balanced, independently label-audited real-data corpus is admitted, no public-data model is trained, and no real-world detection metrics are claimed.
+- **Security/operations:** no production SLA, HA, compliance certification, VM-grade arbitrary-code isolation or autonomous remediation is claimed. Hosted LIVE remains NO-GO under the zero-purchase charter.
 
 The SOC and ingestion APIs now enforce outer request-body limits before parsing/storage. The default mutation-body limit is 1 MiB, with explicit route overrides for telemetry imports (10 MiB), SBOM assessment (2 MiB), Sigma YAML imports (16 KiB), GitHub webhooks (1 MiB), and dashboard rule-toggle JSON (1 KiB). Both declared Content-Length and chunked bodies are counted; see [API access and rate limits](docs/security/API_ACCESS_AND_RATE_LIMITS.md#request-body-size-limits).
 
 
 Dashboard POST proxies for telemetry ingestion, SBOM assessment and Sigma rule administration now reject missing, opaque, mismatched or cross-origin browser requests before reading or forwarding request bodies. The API bearer tokens remain a separate authorization control; this origin check is not RBAC. See [the dashboard CSRF/origin boundary](docs/security/API_ACCESS_AND_RATE_LIMITS.md#dashboard-csrf--origin-boundary).
 
+## Unified DEMO and LIVE runtimes — merged
 
-## Separate LIVE data plane (in progress)
+PR #146 is merged to `main`. The repository now contains one shared typed SOC processing engine with two explicitly isolated runtime modes:
 
-The isolated LIVE implementation has its own PostgreSQL/S3/Kafka services, continuous worker, scoped tokens and read-only operator view. It is not deployed on Render; the public hosted experience remains the synthetic DEMO. See [LIVE operations](docs/live/OPERATIONS.md) and the [production-readiness gate register](docs/live/PRODUCTION_READINESS.md). Do not send real telemetry to the public demo.
+- `SOC_MODE=demo`: interactive examiner stack using separate DEMO Postgres schema/runtime role, MinIO buckets/prefixes, Redpanda topics/ACLs/mTLS identities, inert scenario simulator at Dashboard `/demo-lab`, CLI `python -m services.soc.demo_cli`, and epoch-fenced DEMO-only reset.
+- `SOC_MODE=live`: separate LIVE ingestion API and continuous worker, Postgres/S3 evidence path, tenant-bound JWT/RBAC, LIVE dashboard at `/live`, analyst case workflow and guarded DRY_RUN SOAR planning. The production-style profile uses a trusted external identity issuer; no user directory or token-issuing service is bundled.
 
+Use [LIVE and DEMO operations](docs/live/OPERATIONS.md), [the operator manual](docs/USER_OPERATOR_MANUAL.md), [production-readiness gates](docs/live/PRODUCTION_READINESS.md), and [SOAR/evaluation/sandbox boundaries](docs/live/SOAR_EVALUATION_AND_SANDBOX.md).
 
-## Unified DEMO and LIVE runtimes
-
-The active engineering branch now provides a single typed SOC engine with two isolated runtime modes:
-
-- `SOC_MODE=demo`: the interactive examiner stack, with separate PostgreSQL schema, MinIO buckets/prefix, Redpanda topics and mTLS identities; scenario simulator in the Dashboard at `/demo-lab`; CLI `python -m services.soc.demo_cli`; and epoch-fenced DEMO-only reset. Scenarios are synthetic inert events and SOAR stays DRY_RUN.
-- `SOC_MODE=live`: the separate LIVE API/continuous worker, PostgreSQL/S3 evidence pipeline, tenant-bound JWT/RBAC, analyst case workflow and guarded DRY_RUN SOAR planning. It does not load DEMO credentials or expose Demo triggers/reset.
-
-Deployment instructions and the current acceptance gates are in [LIVE and Demo operations](docs/live/OPERATIONS.md), [Production readiness](docs/live/PRODUCTION_READINESS.md), and [SOAR/evaluation/sandbox controls](docs/live/SOAR_EVALUATION_AND_SANDBOX.md). The Compose overlays are `compose.demo.yaml`, optional `compose.demo.public.yaml`, and `compose.live.yaml`.
-
-**Engineering status:** implementation is under review in draft [PR #143](https://github.com/Shrulex/chain2wire-soc/pull/143). The existing Render Free services remain the legacy read-only synthetic showcase; they are not the new interactive Demo or a LIVE service. Do not send real telemetry to those public Demo services. CI runner attempts on the current branch have not yet produced executable step logs, and the full multi-container startup/fault-injection test remains outstanding. No production SLA, real-data detection metrics, HA, KMS-backed local evidence vault, VM-grade hostile-code sandbox or autonomous enforcement is claimed.
+**Status:** exact PR #146 head passed all eight configured GitHub Actions workflows before merge. The existing Render Free services remain the legacy read-only synthetic showcase; they are not the new interactive DEMO or a LIVE service. Full Compose startup/fault-injection, PostgreSQL role execution, backup/restore, independent security review and real-data detection evaluation remain outstanding. Production LIVE is NO-GO. No production SLA, real-data detection metrics, HA, VM-grade hostile-code sandbox or autonomous enforcement is claimed.
