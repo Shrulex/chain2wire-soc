@@ -365,3 +365,5 @@ Dashboard POST proxies for telemetry ingestion, SBOM assessment and Sigma rule a
 ## Separate LIVE data plane (in progress)
 
 The isolated LIVE implementation has its own PostgreSQL/S3/Kafka services, continuous worker, scoped tokens and read-only operator view. It is not deployed on Render; the public hosted experience remains the synthetic DEMO. See [LIVE operations](docs/live/OPERATIONS.md) and the [production-readiness gate register](docs/live/PRODUCTION_READINESS.md). Do not send real telemetry to the public demo.
+
+Phase 2 safety/evaluation policy library: [SOAR, static artifact inspection and real-telemetry admission](docs/live/SOAR_EVALUATION_AND_SANDBOX.md). SOAR remains dry-run only, the static scanner never executes artifacts, and no genuine real-telemetry benchmark results are available yet.
