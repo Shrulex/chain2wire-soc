@@ -773,6 +773,223 @@ def create_app(
             media_type="application/sarif+json",
         )
 
+
+
+    def require_demo_mode() -> None:
+        if not app.state.runtime_mode.demo_enabled:
+            raise HTTPException(
+                status_code=404,
+                detail="interactive demo routes do not exist when SOC_MODE=live",
+            )
+
+    def require_demo_operator(
+        request: Request,
+        authorization: str | None,
+        *,
+        reset: bool = False,
+    ) -> None:
+        require_demo_mode()
+        settings_token = (
+            os.getenv("DEMO_RESET_TOKEN") if reset else os.getenv("DEMO_OPERATOR_TOKEN")
+        )
+        expected = settings_token or ""
+        if expected:
+            supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+            if (
+                not authorization
+                or not authorization.startswith("Bearer ")
+                or not hmac.compare_digest(supplied, expected)
+            ):
+                raise HTTPException(status_code=401, detail="valid dedicated DEMO operator credential required")
+            return
+        peer = request.client.host if request.client else ""
+        if peer not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(
+                status_code=503,
+                detail="set DEMO_OPERATOR_TOKEN / DEMO_RESET_TOKEN before exposing the interactive demo",
+            )
+
+    @app.get("/api/v1/demo/scenarios")
+    def demo_scenarios(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_mode()
+        require_readable(request, authorization)
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "scenarios": list_demo_scenarios(),
+            "simulation_policy": {
+                "payload_execution": False,
+                "external_network_activity": False,
+                "soar_mode": "DRY_RUN",
+            },
+        }
+
+    @app.post("/api/v1/demo/scenarios/{scenario_key}/run", status_code=202)
+    def trigger_demo_scenario(
+        scenario_key: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_operator(request, authorization)
+        if app.state.read_only:
+            raise HTTPException(status_code=405, detail="interactive demo mutations are disabled in read-only mode")
+        if app.state.demo_publisher is None or app.state.demo_object_store is None:
+            raise HTTPException(status_code=503, detail="DEMO Kafka or evidence bucket is not configured")
+        if not isinstance(app.state.store, PostgresSocStore):
+            raise HTTPException(status_code=503, detail="interactive DEMO requires its isolated PostgreSQL schema")
+        if scenario_key not in SCENARIOS:
+            raise HTTPException(status_code=404, detail="unknown interactive demo scenario")
+
+        run_id = new_run_id()
+        scenario = build_demo_scenario(scenario_key, run_id)
+        epoch = app.state.store.get_demo_epoch()
+        app.state.store.create_demo_run(
+            run_id, scenario["scenario_id"], scenario_key, epoch=epoch
+        )
+        app.state.store.record_demo_event(
+            run_id,
+            stage="simulator",
+            status="QUEUED",
+            payload={
+                "scenario": scenario_key,
+                "title": SCENARIOS[scenario_key]["title"],
+                "attack_tags": scenario["attack_tags"],
+                "record_count": len(scenario["records"]),
+            },
+        )
+
+        accepted: list[str] = []
+        try:
+            total = len(scenario["records"])
+            for sequence, item in enumerate(scenario["records"]):
+                record_type = item["record_type"]
+                payload = item["payload"]
+                typed = parse_soc_record(record_type, payload)
+                record_id = get_record_id(typed)
+                body = (
+                    __import__("json").dumps(
+                        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                    ).encode("utf-8")
+                )
+                raw = app.state.demo_object_store.put_evidence(
+                    body, content_type="application/json"
+                )
+                envelope = {
+                    "mode": "demo",
+                    "tenant_id": "DEMO",
+                    "record_type": record_type,
+                    "event_id": record_id,
+                    "payload": payload,
+                    "raw_object": {
+                        "bucket": raw.bucket,
+                        "key": raw.key,
+                        "sha256": raw.sha256,
+                        "size_bytes": raw.size_bytes,
+                    },
+                    "run_id": run_id,
+                    "scenario_id": scenario["scenario_id"],
+                    "demo_epoch": epoch,
+                    "sequence": sequence,
+                    "total_records": total,
+                    "attack_tags": scenario["attack_tags"],
+                }
+                app.state.demo_publisher.publish(record_id, envelope)
+                accepted.append(record_id)
+        except Exception as exc:
+            app.state.store.update_demo_run(
+                run_id,
+                status="FAILED",
+                result={
+                    "accepted_records": len(accepted),
+                    "error_class": type(exc).__name__,
+                    "attack_tags": scenario["attack_tags"],
+                },
+            )
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "message": "DEMO scenario publication failed; run is marked failed",
+                    "run_id": run_id,
+                    "accepted_records": len(accepted),
+                    "error_class": type(exc).__name__,
+                },
+            ) from exc
+
+        app.state.store.record_demo_event(
+            run_id,
+            stage="broker",
+            status="PUBLISHED",
+            payload={"topic": os.getenv("DEMO_KAFKA_TOPIC", "chain2wire.demo.events.v1"), "record_ids": accepted},
+        )
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "run_id": run_id,
+            "scenario_id": scenario["scenario_id"],
+            "scenario": scenario_key,
+            "status": "QUEUED",
+            "accepted_records": len(accepted),
+            "record_ids": accepted,
+            "attack_tags": scenario["attack_tags"],
+            "soar": {"mode": "DRY_RUN", "execution_performed": False},
+        }
+
+    @app.get("/api/v1/demo/runs/{run_id}")
+    def get_demo_run(
+        run_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_mode()
+        require_readable(request, authorization)
+        if not isinstance(app.state.store, PostgresSocStore):
+            raise HTTPException(status_code=503, detail="DEMO run state requires PostgreSQL")
+        result = app.state.store.get_demo_run(run_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="DEMO run not found")
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "run": result,
+        }
+
+    @app.post("/api/v1/demo/reset")
+    def reset_demo_state(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        require_demo_operator(request, authorization, reset=True)
+        if app.state.read_only:
+            raise HTTPException(status_code=405, detail="DEMO reset is disabled in read-only mode")
+        if not isinstance(app.state.store, PostgresSocStore) or app.state.demo_object_store is None:
+            raise HTTPException(status_code=503, detail="DEMO reset requires PostgreSQL and its isolated evidence bucket")
+        summary = app.state.store.reset_demo_state()
+        try:
+            summary["objects_deleted"] = app.state.demo_object_store.delete_tenant_objects()
+        except Exception as exc:
+            app.state.store.audit(
+                "demo.reset.object_store_error",
+                {"error_class": type(exc).__name__, "epoch": summary["new_epoch"]},
+                actor="demo_operator",
+            )
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "message": "DEMO database reset completed, but object-store cleanup failed",
+                    "new_epoch": summary["new_epoch"],
+                    "error_class": type(exc).__name__,
+                },
+            ) from exc
+        return {
+            "mode": "demo",
+            "tenant_id": "DEMO",
+            "status": "RESET",
+            **summary,
+        }
+
     return app
 
 
