@@ -171,7 +171,7 @@ def test_real_telemetry_benchmark_rejects_overlapping_or_non_chronological_split
 
     rows = [json.loads(line) for line in predictions.read_text().splitlines()]
     rows[-1]["timestamp"] = "2026-12-01T00:00:00+00:00"
-    predictions.write_text("".join(json.dumps(row) + "\\n" for row in rows))
+    predictions.write_text("".join(json.dumps(row) + "\n" for row in rows))
     with pytest.raises(ValueError, match="strictly chronological"):
         run_real_telemetry_benchmark(
             predictions, manifest, dataset,
@@ -189,7 +189,7 @@ def test_real_telemetry_requires_timezone_aware_timestamps(tmp_path):
 
     rows = [json.loads(line) for line in predictions.read_text().splitlines()]
     rows[0]["timestamp"] = "2026-12-01T00:00:00"
-    predictions.write_text("".join(json.dumps(row) + "\\n" for row in rows))
+    predictions.write_text("".join(json.dumps(row) + "\n" for row in rows))
     with pytest.raises(ValueError, match="must include a timezone"):
         run_real_telemetry_benchmark(
             predictions, manifest, dataset,
