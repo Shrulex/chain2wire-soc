@@ -176,7 +176,7 @@ def run_worker(
     sleep: Any = time.sleep,
 ) -> None:
     config = settings or LiveSettings.from_env()
-    config.validate()
+    config.validate(role="worker")
     repo = repository or PostgresLiveRepository(config.database_url)
     objects = object_store or S3ObjectStore(config)
     bus = consumer or create_consumer(config)
