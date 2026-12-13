@@ -180,13 +180,13 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 5. Current go/no-go decision
 
-**Main branch:** the consolidated interactive DEMO/LIVE implementation is merged at `0c9409bf3dcfe273fbf49011e593b3a506f90705`. The exact PR #146 head passed all eight configured GitHub Actions workflows. Its CPU/contract job reported 652 passed, 11 skipped and 1 warning.
+**Main branch:** PR #146 merged the consolidated interactive DEMO/LIVE implementation as `0c9409bf3dcfe273fbf49011e593b3a506f90705`; follow-up network hardening is at `088ced9d199626fb23a1506ff7f4cc794d3e3ffa`. The exact PR #146 head passed all eight configured GitHub Actions workflows. Its CPU/contract job reported 652 passed, 11 skipped and 1 warning. The latest main commit also records a 658-passed/11-skipped CPU suite in its commit message.
 
 **Hosted Render:** the existing Free deployment remains a read-only synthetic showcase. No LIVE telemetry is sent to it. Hosted LIVE is NO-GO under the zero-purchase constraint and because durable infrastructure, identity, monitoring, backups and recovery have not been supplied.
 
-**Interactive DEMO:** the isolated Compose profile and epoch-fenced simulator are implemented and CI/config validation passed. Full multi-container startup and browser acceptance still need a Docker-capable host.
+**Interactive DEMO:** the isolated Compose profile and epoch-fenced simulator are implemented. Post-merge [Dual-runtime Compose integration run #5](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) successfully started the full DEMO Compose stack on an ephemeral GitHub-hosted Docker runner and completed an inert scenario through simulator, broker and worker/ingestion stages. The run also confirmed the DRY_RUN/no-execution guarantee and loopback-only API/dashboard publication. This is HTTP/runtime acceptance, not browser-level manual acceptance or fault-injection proof.
 
-**LIVE lab:** the LIVE API, worker, PostgreSQL/S3-compatible evidence path, JWT/RBAC, case workflow and DRY_RUN SOAR plan code are merged. The full Compose data path, inter-container TLS, actual PostgreSQL runtime-role execution, cross-mode fault injection, broker/database/object-store recovery and verified backup restore remain unproven.
+**LIVE lab:** the LIVE API, worker, PostgreSQL/S3-compatible evidence path, JWT/RBAC, case workflow and DRY_RUN SOAR plan code are merged. The same post-merge Compose run started the full LIVE stack, accepted a synthetic telemetry record using a CI-generated JWT, stored the raw object with SHA-256, observed the matching event persisted in the LIVE PostgreSQL event store after worker processing, confirmed worker health and checked the `/live` dashboard route. Cross-mode fault injection, outage/restart/replay testing, independent backup restore, actual privilege-denial/RLS tests and validation against an external trusted identity provider remain unproven.
 
 **Research evaluation:** no primary real-world dataset has passed the licence/label admission gates; no public-data model is trained and no real-world detection metric is claimed. SmartBugs parser compatibility and positive-only threat-intelligence admission checks do not establish classifier performance.
 
@@ -195,9 +195,9 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 ## 6. Immediate next actions
 
 1. Use the updated [operator manual](USER_OPERATOR_MANUAL.md) and [LIVE operations guide](live/OPERATIONS.md) to prepare separate DEMO and LIVE profiles; do not combine their credentials or storage.
-2. On a Docker-capable Linux/WSL host with sufficient free resources, validate and start the interactive DEMO profile, then the LIVE profile independently.
-3. Exercise cross-mode access denial, epoch reset, PostgreSQL runtime roles/RLS, object bucket/prefix policy and broker topic/ACL/mTLS behaviour against the running services.
-4. Inject Postgres, MinIO and Redpanda outages/restarts; verify no source offset advances before durable persistence, replay remains idempotent and quarantine contains metadata only.
+2. Treat the post-merge Compose run as the verified baseline; perform the optional local examiner walkthrough only on a Docker-capable host with sufficient free resources. Do not require the constrained Windows laptop for CI smoke validation.
+3. Exercise cross-mode access denial, epoch reset, PostgreSQL runtime-role/RLS denials, object bucket/prefix policy and broker topic/ACL/mTLS behaviour against the running services.
+4. Extend or run controlled Postgres, MinIO and Redpanda outage/restart injection; verify no source offset advances before durable persistence, replay remains idempotent and quarantine contains metadata only.
 5. Restore PostgreSQL and object-store backups to a separate destination and compare hashes, counts and audit-chain integrity.
 6. Validate JWT issuer/audience/tenant/role/expiry/key rotation against a real trusted identity provider; do not use the placeholder identity URL or signing key from the template.
 7. Complete browser acceptance and independent security review. Keep production LIVE blocked until all required identity, TLS, durability, recovery, monitoring and security gates are evidenced.
