@@ -6,6 +6,7 @@ services:
 
   redpanda:
     profiles: ["full-lab", "live"]
+    networks: ["default", "live_private"]
 
   kafka-acl-init:
     profiles: ["full-lab", "live"]
@@ -121,7 +122,7 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.crt:/etc/chain2wire/kafka/live-api.crt:ro
       - ./.local-secrets/kafka/chain2wire-live-api.key:/etc/chain2wire/kafka/live-api.key:ro
-    networks: ["default", "live_private"]
+    networks: ["live_private"]
     depends_on:
       redpanda:
         condition: service_healthy
