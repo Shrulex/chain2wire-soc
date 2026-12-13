@@ -93,6 +93,26 @@ Invoke-RestMethod http://127.0.0.1:8001/healthz
 Invoke-RestMethod http://127.0.0.1:8001/api/v1/ingest/formats
 ~~~
 
+For a local dashboard view, start the SOC API in another PowerShell window:
+
+~~~powershell
+New-Item -ItemType Directory -Force .\\data | Out-Null
+$env:SOC_DATABASE_PATH = "$PWD\\data\\soc.sqlite3"
+uvicorn services.soc.main:app --host 127.0.0.1 --port 8002 --no-access-log
+~~~
+
+Then start the dashboard from a third window (Node.js 24.22.1 is specified in .node-version):
+
+~~~powershell
+cd dashboard
+npm install --no-audit --no-fund
+$env:SOC_API_BASE_URL = "http://127.0.0.1:8002"
+$env:INGEST_API_BASE_URL = "http://127.0.0.1:8001"
+npm run dev -- --hostname 127.0.0.1 --port 3000
+~~~
+
+Open http://127.0.0.1:3000 and use Import telemetry. The incident/evidence pages will be empty until the SOC API receives typed records. This simple mode has no broker, so accepted imports remain in the ingestion database/outbox and are not forwarded into the SOC database.
+
 ### Import a file
 
 The dashboard's Import telemetry page can upload a local file when its server-side ingestion proxy is configured. For a direct API test, use curl.exe:
