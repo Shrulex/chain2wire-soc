@@ -126,14 +126,20 @@ def extract_code_graph(
         raise ValueError(f"source file is {len(source)} bytes; limit is {max_source_bytes}")
 
     try:
-        from tree_sitter_language_pack import get_parser
+        from tree_sitter import Parser
+        from tree_sitter_language_pack import get_language
     except ImportError as exc:
         raise RuntimeError(
             "Tree-sitter is optional; install the graph extra with pip install -e .[graph]"
         ) from exc
 
     try:
-        parser = get_parser(lang)
+        # tree-sitter-language-pack 1.9+ ships a native Parser/Node API whose
+        # accessors intentionally differ from py-tree-sitter. This extractor
+        # uses the upstream Node API (.type, .named_children, .start_point,
+        # .root_node), so build the upstream parser from the pack's language
+        # handle rather than mixing the two binding families.
+        parser = Parser(get_language(lang))
     except Exception as exc:
         raise RuntimeError(f"could not initialize Tree-sitter grammar {lang!r}") from exc
 
