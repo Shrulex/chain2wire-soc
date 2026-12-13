@@ -53,6 +53,23 @@ SELECT format(
   'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT USAGE, SELECT ON SEQUENCES TO %I',
   :'migration_owner', :'schema_name', :'runtime_user'
 ) \gexec
+SELECT format('GRANT USAGE ON SCHEMA public TO %I', :'runtime_user') \gexec
+SELECT format(
+  'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I',
+  :'runtime_user'
+) \gexec
+SELECT format(
+  'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I',
+  :'runtime_user'
+) \gexec
+SELECT format(
+  'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I',
+  :'migration_owner', :'runtime_user'
+) \gexec
+SELECT format(
+  'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO %I',
+  :'migration_owner', :'runtime_user'
+) \gexec
 SQL
 
 echo "Runtime role $SOC_DATABASE_RUNTIME_USER is NOBYPASSRLS with schema-scoped grants on $SOC_DATABASE_SCHEMA."
