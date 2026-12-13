@@ -5,7 +5,7 @@ name: chain2wire-soc
 services:
   redpanda-config-init:
     image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
-    profiles: ["full-lab"]
+    profiles: ["full-lab", "live"]
     user: "0:0"
     network_mode: "none"
     entrypoint: ["/bin/sh", "/scripts/prepare_redpanda_config.sh"]
@@ -18,7 +18,7 @@ services:
 
   redpanda:
     image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
-    profiles: ["full-lab"]
+    profiles: ["full-lab", "live"]
     command:
       - redpanda
       - start
@@ -56,7 +56,7 @@ services:
 
   kafka-acl-init:
     image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
-    profiles: ["full-lab"]
+    profiles: ["full-lab", "live"]
     group_add: ["${KAFKA_CERT_GID:-1000}"]
     network_mode: "service:redpanda"
     entrypoint: ["/bin/sh", "/scripts/configure_local_kafka_acls.sh"]
