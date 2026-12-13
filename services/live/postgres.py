@@ -565,6 +565,73 @@ class PostgresLiveRepository:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def consume_soar_rate_limit(
+        self,
+        playbook_id: str,
+        operation: str,
+        now_epoch: int,
+        limit: int,
+    ) -> bool:
+        """Atomically reserve one LIVE SOAR slot per rolling hour."""
+        if operation not in {"plan", "execute"}:
+            raise ValueError("SOAR operation must be plan or execute")
+        if not 1 <= int(limit) <= 120:
+            raise ValueError("SOAR rate limit must be between 1 and 120")
+        window_start = datetime.fromtimestamp(int(now_epoch) - 3600, timezone.utc)
+        with self.pool.connection() as conn:
+            lock_key = int.from_bytes(
+                hashlib.sha256(f"LIVE:{playbook_id}:{operation}".encode()).digest()[:8],
+                "big",
+                signed=True,
+            )
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (lock_key,))
+            conn.execute(
+                "DELETE FROM live_soar_rate_limits WHERE tenant_id='LIVE' "
+                "AND playbook_id=%s AND operation=%s AND created_at < %s",
+                (playbook_id, operation, window_start),
+            )
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS request_count
+                FROM live_soar_rate_limits
+                WHERE tenant_id='LIVE' AND playbook_id=%s AND operation=%s
+                  AND created_at >= %s
+                """,
+                (playbook_id, operation, window_start),
+            ).fetchone()
+            if int(row["request_count"]) >= limit:
+                return False
+            conn.execute(
+                """
+                INSERT INTO live_soar_rate_limits(
+                    tenant_id, playbook_id, operation, created_at
+                ) VALUES ('LIVE', %s, %s, %s)
+                """,
+                (playbook_id, operation, datetime.fromtimestamp(int(now_epoch), timezone.utc)),
+            )
+            return True
+
+    def record_soar_audit(self, plan: dict[str, Any]) -> None:
+        """Persist a LIVE SOAR plan or enforcement state in the audit hash chain."""
+        if not isinstance(plan, dict) or plan.get("tenant_id") != "LIVE":
+            raise ValueError("SOAR audit records must be pinned to LIVE")
+        action = f"soar.{str(plan.get('mode', 'unknown')).lower()}.{str(plan.get('status', 'unknown')).lower()}"[:128]
+        actor_scope = str(plan.get("actor_role", "system"))[:64]
+        fingerprint = plan.get("executed_by_sha256") or plan.get("actor_id_sha256")
+        event_id = str(plan.get("incident_id", ""))[:128] or None
+        payload_digest = hashlib.sha256(_canonical(plan).encode("utf-8")).hexdigest()
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                self._append_audit(
+                    conn,
+                    action=action,
+                    actor_scope=actor_scope,
+                    actor_fingerprint=fingerprint,
+                    event_id=event_id,
+                    payload_sha256=payload_digest,
+                    details=plan,
+                )
+
     def verify_audit_chain(self) -> dict[str, Any]:
         """Verify the append-only audit hash chain against stored row values."""
         with self.pool.connection() as conn:
