@@ -210,5 +210,45 @@ def build_demo_scenario(key: str, run_id: str) -> dict[str, Any]:
     }
 
 
+def build_demo_soar_dry_run(
+    *,
+    run_id: str,
+    scenario_id: str,
+    incident_id: str,
+) -> dict[str, Any]:
+    """Create an auditable, non-executing examiner response proposal."""
+    if not all(isinstance(value, str) and value.strip() for value in (run_id, scenario_id, incident_id)):
+        raise ValueError("DEMO SOAR plan requires run, scenario and incident IDs")
+    plan_id = hashlib.sha256(
+        f"DEMO:{run_id}:{incident_id}:dry-run".encode("utf-8")
+    ).hexdigest()
+    return {
+        "plan_id": plan_id,
+        "tenant_id": "DEMO",
+        "run_id": run_id,
+        "scenario_id": scenario_id,
+        "incident_id": incident_id,
+        "playbook_id": "demo-evidence-enrichment",
+        "mode": "DRY_RUN",
+        "status": "PROPOSED",
+        "approval_status": "NOT_REQUIRED",
+        "actions": [
+            {
+                "action": "collect_evidence",
+                "target_ref": incident_id,
+                "execution": "NOT_EXECUTED",
+            },
+            {
+                "action": "notify_operator",
+                "target_ref": incident_id,
+                "execution": "NOT_EXECUTED",
+            },
+        ],
+        "execution_performed": False,
+        "external_webhook_calls": 0,
+        "created_at": "synthetic-demo-time",
+    }
+
+
 def new_run_id() -> str:
     return str(uuid4())
