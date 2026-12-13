@@ -5,7 +5,7 @@ import os
 import re
 from dataclasses import dataclass
 from typing import Mapping
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,8 +71,26 @@ class LiveSettings:
         )
 
     @staticmethod
-    def _is_postgres_url(value: str) -> bool:
-        return urlsplit(value).scheme in {"postgres", "postgresql"} and bool(urlsplit(value).hostname)
+    def _is_placeholder(value: str) -> bool:
+        lowered = value.strip().lower()
+        return (
+            not lowered
+            or lowered.startswith(("replace_with", "change_me", "changeme", "your_", "example_"))
+            or "placeholder" in lowered
+            or lowered in {"password", "secret", "token", "admin"}
+        )
+
+    @classmethod
+    def _is_postgres_url(cls, value: str) -> bool:
+        parsed = urlsplit(value)
+        password = unquote(parsed.password or "")
+        return (
+            parsed.scheme in {"postgres", "postgresql"}
+            and bool(parsed.hostname)
+            and bool(parsed.username)
+            and bool(password)
+            and not cls._is_placeholder(password)
+        )
 
     def validate(self, role: str = "api") -> None:
         if role not in {"api", "worker", "migrate"}:
@@ -105,8 +123,13 @@ class LiveSettings:
             raise RuntimeError("LIVE S3 bucket names must be valid 3-63 character lowercase names")
         if self.raw_bucket == self.evidence_bucket:
             raise RuntimeError("LIVE raw telemetry and forensic evidence must use separate buckets")
-        if not self.s3_region or not self.s3_access_key_id or len(self.s3_secret_access_key) < 24:
-            raise RuntimeError("LIVE S3 region and dedicated credentials are required")
+        if (
+            not self.s3_region
+            or not self.s3_access_key_id
+            or len(self.s3_secret_access_key) < 24
+            or self._is_placeholder(self.s3_secret_access_key)
+        ):
+            raise RuntimeError("LIVE S3 region and non-placeholder dedicated credentials are required")
 
         if not self.kafka_topic.startswith("chain2wire.live.") or not self.kafka_dlq_topic.startswith("chain2wire.live."):
             raise RuntimeError("LIVE Kafka topics must use the isolated chain2wire.live.* namespace")
@@ -118,14 +141,14 @@ class LiveSettings:
 
         if role == "api":
             tokens = (self.ingest_token, self.alert_token, self.read_token)
-            if any(len(token) < 32 for token in tokens):
-                raise RuntimeError("LIVE API credentials must each contain at least 32 characters")
+            if any(len(token) < 32 or self._is_placeholder(token) for token in tokens):
+                raise RuntimeError("LIVE API credentials must be non-placeholder secrets of at least 32 characters")
             if len(set(tokens)) != 3:
                 raise RuntimeError("LIVE ingestion, alert, and read credentials must be distinct")
             soar_tokens = tuple(
                 token for token in (self.soar_analyst_token, self.soar_commander_token) if token
             )
-            if any(len(token) < 32 for token in soar_tokens):
-                raise RuntimeError("LIVE SOAR operator credentials must contain at least 32 characters")
+            if any(len(token) < 32 or self._is_placeholder(token) for token in soar_tokens):
+                raise RuntimeError("LIVE SOAR operator credentials must be non-placeholder secrets of at least 32 characters")
             if len(set(tokens + soar_tokens)) != len(tokens + soar_tokens):
                 raise RuntimeError("LIVE SOAR operator credentials must be distinct from all other LIVE credentials")
