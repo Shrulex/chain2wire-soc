@@ -16,7 +16,7 @@ function privateJson(detail: string, status: number): NextResponse {
 
 function configuredBase(): URL | null {
   const configured = process.env.LIVE_SOC_API_BASE_URL;
-  if (!isAllowedLiveApiBase(configured)) return null;
+  if (!configured || !isAllowedLiveApiBase(configured)) return null;
   return new URL(configured);
 }
 
