@@ -509,29 +509,48 @@ class PostgresSocStore:
     def lookup_openssf_malicious_package(self, **_kwargs: Any) -> dict[str, Any]:
         return {"matched": False, "source": None}
 
+    def get_demo_epoch(self) -> int:
+        if self.tenant != "DEMO":
+            raise PermissionError("demo state is not available in LIVE")
+        with self.pool.connection() as conn:
+            self._set_tenant(conn)
+            row = conn.execute(
+                "SELECT epoch FROM soc_demo_state WHERE tenant_id='DEMO'"
+            ).fetchone()
+        return int(row["epoch"]) if row else 1
+
     def reset_demo_state(self) -> dict[str, int]:
         if self.tenant != "DEMO":
             raise PermissionError("reset is only permitted for the DEMO tenant")
         with self.pool.connection() as conn:
             with conn.transaction():
                 self._set_tenant(conn)
-                records = conn.execute(
-                    "DELETE FROM soc_records WHERE tenant_id='DEMO'"
-                ).rowcount
-                decisions = conn.execute(
-                    "DELETE FROM soc_decisions WHERE tenant_id='DEMO'"
-                ).rowcount
-                incidents = conn.execute(
-                    "DELETE FROM soc_incidents WHERE tenant_id='DEMO'"
-                ).rowcount
+                records = conn.execute("DELETE FROM soc_records WHERE tenant_id='DEMO'").rowcount
+                decisions = conn.execute("DELETE FROM soc_decisions WHERE tenant_id='DEMO'").rowcount
+                incidents = conn.execute("DELETE FROM soc_incidents WHERE tenant_id='DEMO'").rowcount
+                runs = conn.execute("DELETE FROM soc_demo_runs WHERE tenant_id='DEMO'").rowcount
+                epoch = conn.execute(
+                    """
+                    UPDATE soc_demo_state SET epoch=epoch+1, updated_at=now()
+                    WHERE tenant_id='DEMO' RETURNING epoch
+                    """
+                ).fetchone()["epoch"]
+                summary = {
+                    "records_deleted": records,
+                    "decisions_deleted": decisions,
+                    "incidents_deleted": incidents,
+                    "runs_deleted": runs,
+                    "new_epoch": int(epoch),
+                }
                 self._audit(
                     conn, action="demo.reset", actor="demo_operator",
-                    record_id=None, payload_sha256=None,
-                    details={"records_deleted": records, "decisions_deleted": decisions, "incidents_deleted": incidents},
+                    record_id=None, payload_sha256=None, details=summary,
                 )
-        return {"records_deleted": records, "decisions_deleted": decisions, "incidents_deleted": incidents}
+        return summary
 
-    def create_demo_run(self, run_id: str, scenario_id: str, scenario: str) -> None:
+    def create_demo_run(
+        self, run_id: str, scenario_id: str, scenario: str, *, epoch: int
+    ) -> None:
         if self.tenant != "DEMO":
             raise PermissionError("demo scenarios are disabled outside DEMO")
         with self.pool.connection() as conn:
@@ -539,15 +558,38 @@ class PostgresSocStore:
                 self._set_tenant(conn)
                 conn.execute(
                     """
-                    INSERT INTO soc_demo_runs(tenant_id, run_id, scenario_id, scenario, status)
-                    VALUES ('DEMO', %s, %s, %s, 'QUEUED')
+                    INSERT INTO soc_demo_runs(tenant_id, run_id, scenario_id, scenario, status, result)
+                    VALUES ('DEMO', %s, %s, %s, 'QUEUED', %s::jsonb)
                     """,
-                    (run_id, scenario_id, scenario),
+                    (run_id, scenario_id, scenario, _canonical({"epoch": epoch})),
                 )
                 self._audit(
                     conn, action="demo.scenario.queued", actor="demo_simulator",
                     record_id=run_id, payload_sha256=None,
-                    details={"scenario": scenario, "scenario_id": scenario_id},
+                    details={"scenario": scenario, "scenario_id": scenario_id, "epoch": epoch},
+                )
+
+    def record_demo_event(
+        self, run_id: str, *, stage: str, status: str, payload: dict[str, Any] | None = None
+    ) -> None:
+        if self.tenant != "DEMO":
+            raise PermissionError("demo events are disabled outside DEMO")
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                self._set_tenant(conn)
+                conn.execute(
+                    """
+                    INSERT INTO soc_demo_run_events(tenant_id, run_id, stage, status, payload)
+                    VALUES ('DEMO', %s, %s, %s, %s::jsonb)
+                    """,
+                    (run_id, stage[:64], status[:32], _canonical(payload or {})),
+                )
+                conn.execute(
+                    """
+                    UPDATE soc_demo_runs SET status='RUNNING', updated_at=now()
+                    WHERE tenant_id='DEMO' AND run_id=%s AND status='QUEUED'
+                    """,
+                    (run_id,),
                 )
 
     def update_demo_run(self, run_id: str, *, status: str, result: dict[str, Any] | None = None) -> None:
@@ -559,13 +601,21 @@ class PostgresSocStore:
         with self.pool.connection() as conn:
             with conn.transaction():
                 self._set_tenant(conn)
-                conn.execute(
+                updated = conn.execute(
                     """
                     UPDATE soc_demo_runs SET status=%s, result=%s::jsonb, updated_at=now()
                     WHERE tenant_id='DEMO' AND run_id=%s
+                    RETURNING run_id
                     """,
                     (status, payload, run_id),
-                )
+                ).fetchone()
+                if updated:
+                    self._audit(
+                        conn, action="demo.scenario." + status.lower(), actor="demo_worker",
+                        record_id=run_id,
+                        payload_sha256=hashlib.sha256(payload.encode()).hexdigest(),
+                        details={"status": status},
+                    )
 
     def get_demo_run(self, run_id: str) -> dict[str, Any] | None:
         if self.tenant != "DEMO":
@@ -579,9 +629,17 @@ class PostgresSocStore:
                 """,
                 (run_id,),
             ).fetchone()
-        if not row:
-            return None
-        return {**row, "result": row["result"] or {}}
+            if not row:
+                return None
+            events = conn.execute(
+                """
+                SELECT sequence, stage, status, payload, created_at
+                FROM soc_demo_run_events WHERE tenant_id='DEMO' AND run_id=%s
+                ORDER BY sequence
+                """,
+                (run_id,),
+            ).fetchall()
+        return {**row, "result": row["result"] or {}, "events": events}
 
 
 class SharedSocEngine:
