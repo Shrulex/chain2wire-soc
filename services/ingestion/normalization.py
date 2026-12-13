@@ -758,6 +758,12 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                         detected = "gelf-json"
                     elif isinstance(sample, dict) and {"uid", "id.orig_h", "id.resp_h", "proto"}.issubset(sample):
                         detected = "zeek-jsonl"
+                    elif isinstance(sample, dict) and "event" in sample and "host" in sample and "@timestamp" in sample:
+                        detected = "ecs-json"
+                    elif isinstance(sample, dict) and "event_type" in sample and ("flow_id" in sample or "alert" in sample) and ("src_ip" in sample or "dest_ip" in sample):
+                        detected = "suricata-eve-json"
+                    elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
+                        detected = "ci-webhook-json"
                 except json.JSONDecodeError:
                     pass
         else:
