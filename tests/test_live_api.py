@@ -12,6 +12,8 @@ class ApiRepository:
     def __init__(self):
         self.requests = []
         self.overview_calls = 0
+        self.soar_audit = []
+        self.soar_limits = []
 
     def check(self):
         return True
@@ -43,7 +45,16 @@ class ApiRepository:
         return []
 
     def get_incident(self, incident_id):
+        if incident_id == "live-inc-1":
+            return {"incident_id": incident_id, "tenant_id": "LIVE", "status": "NEEDS_HUMAN"}
         return None
+
+    def record_soar_audit(self, plan):
+        self.soar_audit.append(plan)
+
+    def consume_soar_rate_limit(self, playbook_id, operation, now_epoch, limit):
+        self.soar_limits.append((playbook_id, operation, now_epoch, limit))
+        return True
 
     def list_events(self, limit):
         return []
@@ -217,3 +228,81 @@ def test_live_jwt_rbac_enforces_role_and_tenant(monkeypatch):
         )
         assert denied_cross_tenant.status_code == 401
         assert "tenant mismatch" in denied_cross_tenant.json()["detail"]
+
+
+
+def test_live_soar_endpoint_returns_only_audited_dry_run_plan(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "live-inc-1",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        assert response.status_code == 201
+        body = response.json()
+        assert body["mode"] == "LIVE"
+        assert body["tenant_id"] == "LIVE"
+        assert body["execution_performed"] is False
+        assert body["plan"]["mode"] == "DRY_RUN"
+        assert body["plan"]["execution_occurred"] is False
+        assert all(item["execution"] == "NOT_EXECUTED" for item in body["plan"]["actions"])
+        assert repo.soar_audit == [body["plan"]]
+        assert repo.soar_limits[0][0:2] == ("evidence-enrichment", "plan")
+        assert client.post(
+            "/v1/soar/execute",
+            json={"plan_id": body["plan"]["plan_id"]},
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Admin")},
+        ).status_code == 404
+
+
+def test_live_soar_endpoint_rejects_read_only_and_missing_incident(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        denied = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "live-inc-1",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Read-Only")},
+        )
+        assert denied.status_code == 401
+
+        missing = client.post(
+            "/v1/soar/plans",
+            json={
+                "playbook_id": "evidence-enrichment",
+                "incident_id": "missing",
+                "targets": ["asset:host-1"],
+            },
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        assert missing.status_code == 404
