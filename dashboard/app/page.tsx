@@ -56,7 +56,7 @@ export default function DashboardPage() {
 
   return (
     <main className="app-shell">
-      <Sidebar active="overview" state={state} subtitle={state === "error" ? "Disconnected · retry required" : state === "loading" ? "Loading incident records…" : "Read-only · empty hosted store"} />
+      <Sidebar active="overview" state={state} subtitle={state === "error" ? "Disconnected · retry required" : state === "loading" ? "Loading incident records…" : "Read-only · synthetic demo data"} />
 
       <section className="main-panel">
         <header className="topbar">
@@ -97,7 +97,7 @@ export default function DashboardPage() {
             </div>
             {state === "loading" && <div className="empty-state"><span className="spinner" />Loading incident evidence…</div>}
             {state === "error" && <div className="empty-state error-state"><strong>Could not reach the SOC API</strong><span>{error}</span><button className="secondary-button" onClick={() => void loadIncidents()}>Retry connection</button></div>}
-            {state === "ready" && visible.length === 0 && <div className="empty-state"><div className="empty-icon">⌁</div><strong>No matching incidents</strong><span>The hosted workspace starts empty and read-only. Import telemetry through a local ingestion service to populate the local research workspace; no public uploads are accepted.</span></div>}
+            {state === "ready" && visible.length === 0 && <div className="empty-state"><div className="empty-icon">⌁</div><strong>No matching incidents</strong><span>No synthetic incidents match this filter. The hosted workspace is read-only; real telemetry ingestion and public uploads are disabled here.</span></div>}
             {state === "ready" && visible.length > 0 && (
               <div className="incident-table-wrap">
                 <table className="incident-table">
@@ -124,7 +124,7 @@ export default function DashboardPage() {
             <section className="panel mini-panel"><div className="eyebrow">PIPELINE STATUS</div><h3>Evidence layers</h3><div className="layer-row"><span className="layer-dot code" /> Code graph <span className="layer-detail">M2 · optional checkpoint</span></div><div className="layer-row"><span className="layer-dot flow" /> Encrypted flow <span className="layer-detail">M3 · optional checkpoint</span></div><div className="layer-row"><span className="layer-dot sandbox" /> Deterministic verifier <span className="layer-detail">M4 · synthetic fixtures</span></div><div className="layer-row"><span className="layer-dot soc" /> Dialectical SOC <span className="layer-detail">M5 · active</span></div></section>
             <section className="panel mini-panel"><div className="eyebrow">DECISION POLICY</div><h3>Automatic disposition gates</h3><p className="policy-line"><b className="policy-danger">ESCALATE</b> Explicit code↔flow provenance plus linked positive verification.</p><p className="policy-line"><b className="policy-safe">DISMISS</b> Linked NO_EXPLOIT plus low detector scores and no unresolved challenge.</p><p className="policy-line"><b className="policy-review">HUMAN</b> Missing, orphaned, failed or contradictory evidence.</p></section>
           </div>
-          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>PUBLIC READ-ONLY · NO SEEDED INCIDENTS</span></footer>
+          <footer className="page-footer"><span>CHAIN2WIRE-SOC · RESEARCH PROTOTYPE</span><span>PUBLIC READ-ONLY · SYNTHETIC TEST DATA</span></footer>
         </div>
       </section>
     </main>
