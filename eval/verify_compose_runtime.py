@@ -196,17 +196,32 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
 
     deadline = time.monotonic() + 120
     initial_health: dict[str, Any] | None = None
+    last_health: dict[str, Any] | None = None
+    last_health_error: str | None = None
     while time.monotonic() < deadline:
         try:
             candidate = expect(base + "/healthz")
-            if candidate.get("database_ready") is True:
-                initial_health = candidate
-                break
-        except Exception:
-            pass
+            if isinstance(candidate, dict):
+                last_health = {
+                    key: candidate.get(key)
+                    for key in (
+                        "status", "service", "mode", "tenant_id",
+                        "database_ready", "worker_ready", "demo_store_connected",
+                    )
+                }
+                if candidate.get("database_ready") is True:
+                    initial_health = candidate
+                    break
+            else:
+                last_health_error = f"unexpected health response type: {type(candidate).__name__}"
+        except Exception as exc:
+            last_health_error = f"{type(exc).__name__}: {str(exc)[:180]}"
         time.sleep(3)
     if initial_health is None:
-        raise RuntimeError("LIVE API did not become ready with its isolated database/object store")
+        raise RuntimeError(
+            "LIVE API did not become ready with its isolated database/object store; "
+            f"last_health={last_health!r}; last_error={last_health_error!r}"
+        )
 
     now = datetime.now(timezone.utc).isoformat()
     record = {

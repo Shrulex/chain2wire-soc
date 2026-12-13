@@ -245,3 +245,16 @@ def test_demo_and_live_storage_bootstrap_retry_alias_creation_until_object_store
         assert 'if [ "$attempt" -ge 60 ]; then' in retry_block
         assert "sleep 2" in retry_block
         assert f"mc alias set {alias} " not in script.split("attempt=0", 1)[0]
+
+
+def test_demo_api_receives_all_mode_scoped_runtime_credentials():
+    overlay = yaml.safe_load((ROOT / "compose.demo.yaml").read_text(encoding="utf-8"))
+    environment = overlay["services"]["demo-api"]["environment"]
+
+    for name in (
+        "DEMO_INGEST_TOKEN",
+        "DEMO_READ_TOKEN",
+        "DEMO_OPERATOR_TOKEN",
+        "DEMO_RESET_TOKEN",
+    ):
+        assert environment[name] == f"${{{name}:?Set {name}}}"
