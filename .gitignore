@@ -7,6 +7,7 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.live.example
 
 # Local secrets and generated local certificates (never commit private keys)
 .local-secrets/

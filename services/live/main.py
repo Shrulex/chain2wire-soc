@@ -1,0 +1,318 @@
+"""Dedicated LIVE telemetry and alert ingestion API.
+
+This app is never used for DEMO data. It requires independent scoped bearer
+credentials, durable PostgreSQL, S3-compatible object storage and Kafka.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import time
+from contextlib import asynccontextmanager
+from typing import Any, Callable
+
+from fastapi import FastAPI, Header, HTTPException, Request, Response
+from pydantic import ValidationError
+
+from services.ingestion.normalization import ParseError, TelemetryInputError, normalize_batch
+from services.live.kafka_io import LiveKafkaPublisher
+from services.live.object_store import S3ObjectStore
+from services.live.postgres import PostgresLiveRepository
+from services.live.settings import LiveSettings
+from services.observability import install_http_metrics
+from shared.request_body_limits import RequestBodyLimitMiddleware
+from shared.request_logging import SafeRequestLoggingMiddleware
+from services.soc.models import RecordInput, parse_soc_record
+
+
+class LiveRateLimitExceeded(Exception):
+    pass
+
+
+def _token_fingerprint(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_app(
+    settings: LiveSettings | None = None,
+    *,
+    repository: Any | None = None,
+    object_store: Any | None = None,
+    publisher: Any | None = None,
+    rate_clock: Callable[[], float] = time.time,
+) -> FastAPI:
+    config = settings or LiveSettings.from_env()
+    injected = repository is not None and object_store is not None and publisher is not None
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):
+        if not injected:
+            config.validate()
+        app_repository = repository or PostgresLiveRepository(config.database_url)
+        app_objects = object_store or S3ObjectStore(config)
+        app_publisher = publisher or LiveKafkaPublisher(config)
+        app_repository.check()
+        app_objects.check()
+        application.state.live_repository = app_repository
+        application.state.live_object_store = app_objects
+        application.state.live_publisher = app_publisher
+        try:
+            yield
+        finally:
+            if hasattr(app_repository, "close"):
+                app_repository.close()
+            if hasattr(app_publisher, "close"):
+                app_publisher.close()
+
+    app = FastAPI(
+        title="Chain2Wire LIVE Ingestion API",
+        version="1.0.0",
+        description=(
+            "Isolated LIVE-only telemetry and alert ingestion. This API never reads "
+            "or writes the synthetic DEMO store."
+        ),
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_body_bytes=config.max_event_bytes,
+        path_limits={"/v1/telemetry": config.max_event_bytes, "/v1/alerts": 1024 * 1024},
+    )
+    app.add_middleware(SafeRequestLoggingMiddleware)
+    metrics = install_http_metrics(app, service="live-ingestion", default_enabled=True)
+
+    def state(request: Request) -> tuple[Any, Any, Any]:
+        try:
+            return (
+                request.app.state.live_repository,
+                request.app.state.live_object_store,
+                request.app.state.live_publisher,
+            )
+        except AttributeError as exc:
+            raise HTTPException(status_code=503, detail="LIVE dependencies are not ready") from exc
+
+    def authenticate(authorization: str | None, scope: str) -> str:
+        tokens = {
+            "telemetry:write": config.ingest_token,
+            "alert:write": config.alert_token,
+            "live:read": config.read_token,
+        }
+        expected = tokens[scope]
+        if not expected:
+            raise HTTPException(status_code=503, detail=f"{scope} is not configured")
+        supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+        if not authorization or not authorization.startswith("Bearer ") or not hmac.compare_digest(supplied, expected):
+            raise HTTPException(status_code=401, detail=f"valid {scope} credential required")
+        return _token_fingerprint(expected)
+
+    def rate_limit(repo: Any, scope: str, fingerprint: str, requests_per_minute: int) -> None:
+        window = int(rate_clock() // 60)
+        count = repo.consume_rate_limit(
+            hashlib.sha256(f"{scope}:{fingerprint}".encode("utf-8")).hexdigest(),
+            window_start=window,
+            limit=requests_per_minute,
+        )
+        if count > requests_per_minute:
+            raise LiveRateLimitExceeded()
+
+    @app.exception_handler(LiveRateLimitExceeded)
+    async def rate_limit_handler(_request: Request, _exc: LiveRateLimitExceeded) -> Response:
+        return Response(
+            content=json.dumps({"detail": "LIVE scoped write quota exceeded"}),
+            status_code=429,
+            media_type="application/json",
+            headers={"Retry-After": "60"},
+        )
+
+    @app.get("/healthz")
+    def health(request: Request) -> dict[str, Any]:
+        repo, objects, _publisher = state(request)
+        ready = bool(repo.check() and objects.check())
+        summary = repo.overview()
+        worker = summary["worker"]
+        last_seen = worker["last_seen"]
+        worker_ready = False
+        if last_seen:
+            from datetime import datetime, timezone
+            worker_ready = (datetime.now(timezone.utc) - datetime.fromisoformat(last_seen)).total_seconds() <= config.worker_stale_seconds
+        metrics.set_outbox_pending(0)
+        return {
+            "status": "ok" if ready and worker_ready else "degraded",
+            "service": "chain2wire-live-api",
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "database_ready": ready,
+            "worker_ready": worker_ready,
+            "demo_store_connected": False,
+        }
+
+    @app.get("/v1/overview")
+    def overview(request: Request, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        authenticate(authorization, "live:read")
+        repo, _objects, _publisher = state(request)
+        return repo.overview()
+
+    @app.post("/v1/telemetry")
+    async def ingest_telemetry(
+        request: Request,
+        response: Response,
+        x_source_format: str = Header(default="auto"),
+        x_source_name: str = Header(default="uploaded-live-telemetry"),
+        x_scenario_id: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        fingerprint = authenticate(authorization, "telemetry:write")
+        repo, objects, bus = state(request)
+        rate_limit(repo, "telemetry:write", fingerprint, config.telemetry_rpm)
+        body = await request.body()
+        if not body:
+            raise HTTPException(status_code=422, detail="telemetry upload must not be empty")
+        try:
+            parsed = normalize_batch(
+                body,
+                file_format=x_source_format,
+                source_name=x_source_name,
+                scenario_id=x_scenario_id,
+            )
+        except TelemetryInputError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        raw = objects.put_raw(
+            body,
+            content_type=request.headers.get("content-type", "application/octet-stream"),
+        )
+        accepted: list[str] = []
+        publish_errors: list[str] = []
+        for index, event in enumerate(parsed.events):
+            # A content-derived event ID makes client retries idempotent even
+            # when the normalizer generated a fresh UUID for each parse.
+            stable_id = f"live:{raw.sha256}:{index:05d}"
+            event = event.model_copy(update={"event_id": stable_id})
+            payload = event.model_dump(mode="json")
+            envelope = {
+                "mode": "LIVE",
+                "tenant_id": "LIVE",
+                "schema_version": event.schema_version,
+                "record_type": "security_telemetry",
+                "event_id": stable_id,
+                "payload": payload,
+                "raw_object": {
+                    "bucket": raw.bucket,
+                    "key": raw.key,
+                    "sha256": raw.sha256,
+                    "size_bytes": raw.size_bytes,
+                },
+            }
+            try:
+                bus.publish(stable_id, envelope)
+                accepted.append(stable_id)
+            except Exception as exc:
+                publish_errors.append(type(exc).__name__)
+                break
+        metrics.record_telemetry(parsed.detected_format, "accepted", len(accepted))
+        metrics.record_telemetry(parsed.detected_format, "rejected", len(parsed.errors) + len(publish_errors))
+        if publish_errors:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "message": "LIVE broker delivery was not confirmed; retry the same file for idempotent replay",
+                    "accepted_event_ids": accepted,
+                    "error_class": publish_errors[0],
+                    "raw_sha256": raw.sha256,
+                },
+            )
+        response.status_code = 202 if not parsed.errors else 207
+        return {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "raw_object": {"bucket": raw.bucket, "key": raw.key, "sha256": raw.sha256, "size_bytes": raw.size_bytes},
+            "accepted": len(accepted),
+            "rejected": len(parsed.errors),
+            "event_ids": accepted,
+            "record_errors": [
+                {"record_number": item.record_number, "reason": item.message}
+                for item in parsed.errors[:100]
+            ],
+            "detected_format": parsed.detected_format,
+            "note": "LIVE records are queued for continuous worker processing; incidents are created only from explicit correlated code/flow alerts.",
+        }
+
+    @app.post("/v1/alerts")
+    def ingest_alert(
+        record_request: RecordInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        fingerprint = authenticate(authorization, "alert:write")
+        repo, objects, bus = state(request)
+        rate_limit(repo, "alert:write", fingerprint, config.alert_rpm)
+        if record_request.record_type not in {"code_alert", "flow_alert"}:
+            raise HTTPException(status_code=422, detail="LIVE alert endpoint accepts only typed code_alert or flow_alert records")
+        try:
+            record = parse_soc_record(record_request.record_type, record_request.payload)
+        except (ValidationError, ValueError, TypeError) as exc:
+            raise HTTPException(status_code=422, detail="alert payload failed strict schema validation") from exc
+        body = json.dumps(record.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        raw = objects.put_evidence(body, content_type="application/json")
+        envelope = {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "schema_version": record.schema_version,
+            "record_type": record_request.record_type,
+            "event_id": record.event_id,
+            "payload": record.model_dump(mode="json"),
+            "raw_object": {
+                "bucket": raw.bucket,
+                "key": raw.key,
+                "sha256": raw.sha256,
+                "size_bytes": raw.size_bytes,
+            },
+        }
+        try:
+            bus.publish(record.event_id, envelope)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"message": "LIVE alert was stored as forensic evidence but broker delivery was not confirmed; retry the same event_id", "error_class": type(exc).__name__},
+            ) from exc
+        return {"mode": "LIVE", "tenant_id": "LIVE", "accepted": True, "event_id": record.event_id, "evidence_sha256": raw.sha256, "queued": True}
+
+    @app.get("/v1/incidents")
+    def incidents(
+        request: Request,
+        limit: int = 100,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        authenticate(authorization, "live:read")
+        repo, _objects, _bus = state(request)
+        return {"mode": "LIVE", "tenant_id": "LIVE", "items": repo.list_incidents(limit)}
+
+    @app.get("/v1/incidents/{incident_id}")
+    def incident_detail(
+        incident_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        authenticate(authorization, "live:read")
+        repo, _objects, _bus = state(request)
+        found = repo.get_incident(incident_id)
+        if not found:
+            raise HTTPException(status_code=404, detail="LIVE incident not found")
+        return {"mode": "LIVE", "tenant_id": "LIVE", "incident": found}
+
+    @app.get("/v1/events")
+    def events(
+        request: Request,
+        limit: int = 100,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        authenticate(authorization, "live:read")
+        repo, _objects, _bus = state(request)
+        return {"mode": "LIVE", "tenant_id": "LIVE", "items": repo.list_events(limit)}
+
+    return app
+
+
+app = create_app()

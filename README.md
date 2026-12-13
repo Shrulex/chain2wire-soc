@@ -360,3 +360,8 @@ The SOC and ingestion APIs now enforce outer request-body limits before parsing/
 
 
 Dashboard POST proxies for telemetry ingestion, SBOM assessment and Sigma rule administration now reject missing, opaque, mismatched or cross-origin browser requests before reading or forwarding request bodies. The API bearer tokens remain a separate authorization control; this origin check is not RBAC. See [the dashboard CSRF/origin boundary](docs/security/API_ACCESS_AND_RATE_LIMITS.md#dashboard-csrf--origin-boundary).
+
+
+## Separate LIVE data plane (in progress)
+
+The isolated LIVE implementation has its own PostgreSQL/S3/Kafka services, continuous worker, scoped tokens and read-only operator view. It is not deployed on Render; the public hosted experience remains the synthetic DEMO. See [LIVE operations](docs/live/OPERATIONS.md) and the [production-readiness gate register](docs/live/PRODUCTION_READINESS.md). Do not send real telemetry to the public demo.

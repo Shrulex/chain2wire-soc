@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListOnlyLiveEvidenceBuckets",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": [
+        "arn:aws:s3:::chain2wire-live-raw",
+        "arn:aws:s3:::chain2wire-live-evidence"
+      ]
+    },
+    {
+      "Sid": "ReadWriteLiveObjectsOnly",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": [
+        "arn:aws:s3:::chain2wire-live-raw/LIVE/raw/sha256/*",
+        "arn:aws:s3:::chain2wire-live-evidence/LIVE/evidence/sha256/*"
+      ]
+    }
+  ]
+}

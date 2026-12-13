@@ -16,6 +16,10 @@ dependencies = [
 soc = [
   "langgraph>=1.2,<2",
 ]
+live = [
+  "psycopg[binary,pool]>=3.2,<4",
+  "boto3>=1.35,<2",
+]
 encrypted-storage = [
   "sqlcipher3>=0.6.5,<0.7",
 ]
@@ -65,4 +69,4 @@ python_files = ["test_*.py"]
 addopts = "-ra"
 
 [tool.setuptools]
-packages = ["shared", "services", "services.ingestion", "services.graph_ml", "lab", "lab.chain2wire_bench", "services.wire_ml", "services.sandbox", "services.soc", "eval"]
+packages = ["shared", "services", "services.ingestion", "services.graph_ml", "lab", "lab.chain2wire_bench", "services.wire_ml", "services.sandbox", "services.soc", "services.live", "eval"]

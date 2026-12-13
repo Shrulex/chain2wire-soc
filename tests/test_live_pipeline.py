@@ -1,0 +1,314 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+from dataclasses import replace
+
+import pytest
+
+from services.live.settings import LiveSettings
+from services.live.worker import process_envelope, run_worker
+from shared.schemas import SecurityTelemetryEvent
+
+
+def make_settings() -> LiveSettings:
+    return LiveSettings(
+        mode="LIVE",
+        database_url="postgresql://live:local-only@live-postgres:5432/chain2wire",
+        migration_database_url="postgresql://live:local-only@live-postgres:5432/chain2wire",
+        kafka_bootstrap_servers="redpanda:9092",
+        kafka_topic="chain2wire.live.events.v1",
+        kafka_dlq_topic="chain2wire.live.quarantine.v1",
+        s3_endpoint_url="http://live-minio:9000",
+        s3_region="us-east-1",
+        s3_access_key_id="chain2wire-live",
+        s3_secret_access_key="local-only-secret-that-is-long-enough",
+        raw_bucket="chain2wire-live-raw",
+        evidence_bucket="chain2wire-live-evidence",
+        ingest_token="i" * 48,
+        alert_token="a" * 48,
+        read_token="r" * 48,
+        telemetry_rpm=120,
+        alert_rpm=60,
+        worker_stale_seconds=90,
+        max_event_bytes=1024 * 1024,
+    )
+
+
+def telemetry_payload(event_id: str = "live:test-event") -> dict:
+    return {
+        "event_id": event_id,
+        "schema_version": "0.1.0",
+        "scenario_id": "tenant-scenario-1",
+        "timestamp": "2026-12-13T05:00:00+00:00",
+        "source_name": "unit-test",
+        "source_format": "json",
+        "canonical_record_sha256": hashlib.sha256(b"canonical").hexdigest(),
+        "category": "process",
+        "action": "exec",
+    }
+
+
+def envelope(event_id: str = "live:test-event", *, mode: str = "LIVE", tenant: str = "LIVE") -> dict:
+    digest = hashlib.sha256(b"raw sample").hexdigest()
+    return {
+        "mode": mode,
+        "tenant_id": tenant,
+        "schema_version": "0.1.0",
+        "record_type": "security_telemetry",
+        "event_id": event_id,
+        "payload": telemetry_payload(event_id),
+        "raw_object": {
+            "bucket": "chain2wire-live-raw",
+            "key": f"LIVE/raw/sha256/{digest[:2]}/{digest}",
+            "sha256": digest,
+            "size_bytes": len(b"raw sample"),
+        },
+    }
+
+
+class FakeObjectStore:
+    def __init__(self, fail: bool = False):
+        self.fail = fail
+        self.verified = []
+
+    def check(self):
+        return True
+
+    def verify(self, bucket, key, digest, **kwargs):
+        self.verified.append((bucket, key, digest, kwargs))
+        if self.fail:
+            raise RuntimeError("integrity failure")
+        return True
+
+
+class FakeRepository:
+    def __init__(self, fail_persist: bool = False):
+        self.fail_persist = fail_persist
+        self.persisted = []
+        self.quarantined = []
+        self.heartbeats = []
+
+    def check(self):
+        return True
+
+    def persist_message(self, value):
+        if self.fail_persist:
+            raise RuntimeError("database unavailable")
+        self.persisted.append(value)
+        return {"duplicate": False, "event_id": value["event_id"], "incidents_created": []}
+
+    def quarantine(self, metadata, *, reason_code):
+        self.quarantined.append((metadata, reason_code))
+
+    def heartbeat(self, **kwargs):
+        self.heartbeats.append(kwargs)
+
+
+class FakeFuture:
+    def get(self, timeout=None):
+        return None
+
+
+class FakeDLQ:
+    def __init__(self):
+        self.records = []
+
+    def send(self, topic, *, key, value):
+        self.records.append((topic, key, value))
+        return FakeFuture()
+
+    def flush(self, timeout=None):
+        return None
+
+    def close(self, timeout=None):
+        return None
+
+
+class FakeMessage:
+    topic = "chain2wire.live.events.v1"
+    partition = 0
+    offset = 7
+    topic_partition = ("chain2wire.live.events.v1", 0)
+
+    def __init__(self, value: bytes):
+        self.value = value
+
+
+def test_live_settings_are_role_scoped_and_strict(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    settings = make_settings()
+    settings.validate(role="api")
+    settings.validate(role="worker")
+    settings.validate(role="migrate")
+
+    with pytest.raises(RuntimeError, match="credentials must each contain"):
+        replace(settings, read_token="short").validate(role="api")
+    with pytest.raises(RuntimeError, match="must be distinct"):
+        replace(settings, read_token=settings.ingest_token).validate(role="api")
+    with pytest.raises(RuntimeError, match="separate buckets"):
+        replace(settings, evidence_bucket=settings.raw_bucket).validate(role="worker")
+    with pytest.raises(RuntimeError, match="isolated chain2wire.live"):
+        replace(settings, kafka_topic="security.telemetry").validate(role="worker")
+    with pytest.raises(RuntimeError, match="unless CHAIN2WIRE_MODE=LIVE"):
+        replace(settings, mode="DEMO").validate(role="migrate")
+    with pytest.raises(RuntimeError, match="PostgreSQL"):
+        replace(settings, database_url="sqlite:///demo.db").validate(role="worker")
+    with pytest.raises(RuntimeError, match="HTTPS outside"):
+        replace(settings, s3_endpoint_url="http://objects.example.com").validate(role="worker")
+
+
+def test_migration_role_does_not_require_runtime_secrets():
+    settings = LiveSettings.from_env({
+        "CHAIN2WIRE_MODE": "LIVE",
+        "LIVE_MIGRATION_DATABASE_URL": "postgresql://migrator:secret@db.example:5432/live",
+    })
+    settings.validate(role="migrate")
+    with pytest.raises(RuntimeError, match="LIVE_MIGRATION_DATABASE_URL"):
+        LiveSettings.from_env({"CHAIN2WIRE_MODE": "LIVE"}).validate(role="migrate")
+
+
+def test_live_settings_reject_invalid_numeric_environment():
+    with pytest.raises(ValueError, match="LIVE_MAX_UPLOAD_BYTES"):
+        LiveSettings.from_env({
+            "CHAIN2WIRE_MODE": "LIVE",
+            "LIVE_MAX_UPLOAD_BYTES": "0",
+        })
+
+
+def test_valid_envelope_is_tenant_pinned_and_schema_validated(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    repo, objects, dlq = FakeRepository(), FakeObjectStore(), FakeDLQ()
+    msg = FakeMessage(json.dumps(envelope()).encode())
+
+    result = process_envelope(
+        msg.value, msg, settings=make_settings(), repository=repo,
+        object_store=objects, dlq_producer=dlq,
+    )
+
+    assert result["quarantined"] is False
+    assert result["event_id"] == "live:test-event"
+    assert len(repo.persisted) == 1
+    assert objects.verified[0][3]["expected_size"] == len(b"raw sample")
+    assert dlq.records == []
+    assert isinstance(SecurityTelemetryEvent.model_validate(repo.persisted[0]["payload"]), SecurityTelemetryEvent)
+
+
+def test_wrong_tenant_is_quarantined_without_payload_leak(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    bad = envelope(mode="DEMO", tenant="DEMO")
+    bad["payload"]["message"] = "sensitive-user-data"
+    msg = FakeMessage(json.dumps(bad).encode())
+    repo, dlq = FakeRepository(), FakeDLQ()
+
+    result = process_envelope(
+        msg.value, msg, settings=make_settings(), repository=repo,
+        object_store=FakeObjectStore(), dlq_producer=dlq,
+    )
+
+    assert result["quarantined"] is True
+    assert result["reason_code"] == "cross_tenant_or_mode_message"
+    assert len(repo.quarantined) == 1
+    dlq_json = json.dumps(dlq.records[0][2])
+    assert "sensitive-user-data" not in dlq_json
+    assert "payload" not in dlq.records[0][2]
+
+
+def test_invalid_json_is_quarantined_with_digest_only():
+    raw = b'{"authorization":"secret-do-not-copy"'
+    msg = FakeMessage(raw)
+    repo, dlq = FakeRepository(), FakeDLQ()
+
+    result = process_envelope(
+        raw, msg, settings=make_settings(), repository=repo,
+        object_store=FakeObjectStore(), dlq_producer=dlq,
+    )
+
+    assert result["reason_code"] == "message_json_invalid"
+    assert repo.quarantined[0][0]["payload_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert "secret-do-not-copy" not in json.dumps(dlq.records[0][2])
+
+
+def test_content_conflict_is_quarantined_instead_of_poison_retry():
+    repo, dlq = FakeRepository(), FakeDLQ()
+
+    class ConflictRepository(FakeRepository):
+        def persist_message(self, _value):
+            from services.live.postgres import LiveRecordConflict
+            raise LiveRecordConflict("event id conflict")
+
+    repo = ConflictRepository()
+    msg = FakeMessage(json.dumps(envelope()).encode())
+    result = process_envelope(
+        msg.value, msg, settings=make_settings(), repository=repo,
+        object_store=FakeObjectStore(), dlq_producer=dlq,
+    )
+    assert result == {"quarantined": True, "reason_code": "event_id_payload_conflict"}
+    assert repo.quarantined
+
+
+class FakeConsumer:
+    def __init__(self, msg, stop_event, fail_commit=False):
+        self.msg = msg
+        self.stop_event = stop_event
+        self.commits = []
+        self.seeks = []
+        self.fail_commit = fail_commit
+        self.closed = False
+
+    def poll(self, **_kwargs):
+        if self.msg is None:
+            return {}
+        item, self.msg = self.msg, None
+        return {0: [item]}
+
+    def commit(self, *, asynchronous=True):
+        self.commits.append(asynchronous)
+        if self.fail_commit:
+            raise RuntimeError("broker commit unavailable")
+        self.stop_event.set()
+
+    def seek(self, topic_partition, offset):
+        self.seeks.append((topic_partition, offset))
+        self.stop_event.set()
+
+    def close(self, **_kwargs):
+        self.closed = True
+
+
+def test_worker_commits_only_after_database_persistence(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    stop = threading.Event()
+    msg = FakeMessage(json.dumps(envelope()).encode())
+    consumer = FakeConsumer(msg, stop)
+    repo, objects, dlq = FakeRepository(), FakeObjectStore(), FakeDLQ()
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    run_worker(
+        settings=make_settings(), repository=repo, object_store=objects,
+        consumer=consumer, dlq_producer=dlq, stop_event=stop, sleep=lambda _seconds: None,
+    )
+
+    assert len(repo.persisted) == 1
+    assert consumer.commits == [False]
+    assert consumer.seeks == []
+    assert consumer.closed
+
+
+def test_worker_does_not_commit_when_postgres_persistence_fails(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    stop = threading.Event()
+    msg = FakeMessage(json.dumps(envelope()).encode())
+    consumer = FakeConsumer(msg, stop)
+    repo = FakeRepository(fail_persist=True)
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    run_worker(
+        settings=make_settings(), repository=repo, object_store=FakeObjectStore(),
+        consumer=consumer, dlq_producer=FakeDLQ(), stop_event=stop, sleep=lambda _seconds: None,
+    )
+
+    assert consumer.commits == []
+    assert consumer.seeks == [(msg.topic_partition, msg.offset)]
+    assert consumer.closed
