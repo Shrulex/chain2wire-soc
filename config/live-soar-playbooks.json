@@ -1,0 +1,42 @@
+{
+  "planning_enabled": true,
+  "enforcement_enabled": false,
+  "playbooks": [
+    {
+      "playbook_id": "evidence-enrichment",
+      "enabled": true,
+      "actions": ["collect_evidence"],
+      "min_role": "analyst",
+      "max_targets": 5,
+      "max_plans_per_hour": 30,
+      "two_person_approval": false
+    },
+    {
+      "playbook_id": "operator-notification",
+      "enabled": true,
+      "actions": ["notify_operator"],
+      "min_role": "analyst",
+      "max_targets": 1,
+      "max_plans_per_hour": 20,
+      "two_person_approval": false
+    },
+    {
+      "playbook_id": "endpoint-containment",
+      "enabled": false,
+      "actions": ["isolate_endpoint"],
+      "min_role": "incident_commander",
+      "max_targets": 1,
+      "max_plans_per_hour": 2,
+      "two_person_approval": true
+    },
+    {
+      "playbook_id": "indicator-blocking",
+      "enabled": false,
+      "actions": ["block_indicator"],
+      "min_role": "incident_commander",
+      "max_targets": 1,
+      "max_plans_per_hour": 2,
+      "two_person_approval": true
+    }
+  ]
+}
