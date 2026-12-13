@@ -21,6 +21,7 @@ from services.live.kafka_io import LiveKafkaPublisher
 from services.live.object_store import S3ObjectStore
 from services.live.postgres import PostgresLiveRepository
 from services.live.settings import LiveSettings
+from shared.jwt_rbac import JwtAuthError, verify_authorization_header
 from services.observability import install_http_metrics
 from shared.request_body_limits import RequestBodyLimitMiddleware
 from shared.request_logging import SafeRequestLoggingMiddleware
@@ -93,7 +94,29 @@ def create_app(
         except AttributeError as exc:
             raise HTTPException(status_code=503, detail="LIVE dependencies are not ready") from exc
 
+    auth_mode = os.getenv("SOC_AUTH_MODE", "static").strip().lower()
+    if auth_mode not in {"static", "jwt"}:
+        raise RuntimeError("SOC_AUTH_MODE must be static or jwt")
+    if config.mode == "LIVE" and os.getenv("SOC_AUTH_MODE", "").strip().lower() != "jwt":
+        raise RuntimeError("production LIVE API requires SOC_AUTH_MODE=jwt; static shared bearer tokens are local-lab compatibility only")
+
     def authenticate(authorization: str | None, scope: str) -> str:
+        if auth_mode == "jwt":
+            allowed_roles = {
+                "telemetry:write": ("Ingestor",),
+                "alert:write": ("Ingestor", "Analyst"),
+                "live:read": ("Read-Only", "Ingestor", "Analyst"),
+            }[scope]
+            try:
+                principal = verify_authorization_header(
+                    authorization,
+                    tenant_id="LIVE",
+                    allowed_roles=allowed_roles,
+                )
+            except JwtAuthError as exc:
+                raise HTTPException(status_code=401, detail=str(exc)) from exc
+            return hashlib.sha256(principal.token_id.encode("utf-8")).hexdigest()
+
         tokens = {
             "telemetry:write": config.ingest_token,
             "alert:write": config.alert_token,
