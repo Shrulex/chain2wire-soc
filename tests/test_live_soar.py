@@ -149,7 +149,7 @@ def test_high_impact_plan_requires_two_distinct_approvals_and_adapter():
     )
     assert plan["requires_two_person_approval"] is True
     assert plan["mode"] == "DRY_RUN"
-    with pytest.raises(SoarPolicyError, match="two distinct"):
+    with pytest.raises(SoarPolicyError, match="2 distinct"):
         engine.execute(
             plan,
             actor_id="admin",
