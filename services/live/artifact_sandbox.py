@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 from typing import Any
 
 from services.sandbox.runtime import DockerRuntime, DockerRuntimeError
@@ -92,7 +93,7 @@ class LiveArtifactScanner:
                 payload,
                 timeout_seconds=self.timeout_seconds,
             )
-        except (DockerRuntimeError, OSError, TimeoutError) as exc:
+        except (DockerRuntimeError, OSError, TimeoutError, subprocess.TimeoutExpired) as exc:
             raise LiveArtifactScanError("bounded static artifact inspection did not complete") from exc
         if result.returncode != 0:
             raise LiveArtifactScanError("static artifact scanner exited unsuccessfully")
