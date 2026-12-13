@@ -27,18 +27,25 @@ mc version enable "live/$LIVE_EVIDENCE_BUCKET"
 if ! mc admin user info live "$LIVE_S3_ACCESS_KEY_ID" >/dev/null 2>&1; then
   mc admin user add live "$LIVE_S3_ACCESS_KEY_ID" "$LIVE_S3_SECRET_ACCESS_KEY"
 fi
-mc admin policy create live chain2wire-live-object-access /policy/live-s3-policy.json
+if ! mc admin policy info live chain2wire-live-object-access >/dev/null 2>&1; then
+  mc admin policy create live chain2wire-live-object-access /policy/live-s3-policy.json
+fi
 mc admin policy attach live chain2wire-live-object-access --user "$LIVE_S3_ACCESS_KEY_ID"
 
-# Prefix-scoped lifecycle rules preserve immutable historical versions for a
-# bounded grace period while enforcing the operator-selected current retention.
-mc ilm rule add --prefix "LIVE/raw/sha256/" \
-  --expire-days "${LIVE_RAW_RETENTION_DAYS:-180}" \
-  --noncurrent-expire-days "${LIVE_RAW_NONCURRENT_RETENTION_DAYS:-30}" \
-  "live/$LIVE_RAW_BUCKET"
-mc ilm rule add --prefix "LIVE/evidence/sha256/" \
-  --expire-days "${LIVE_EVIDENCE_RETENTION_DAYS:-365}" \
-  --noncurrent-expire-days "${LIVE_EVIDENCE_NONCURRENT_RETENTION_DAYS:-90}" \
-  "live/$LIVE_EVIDENCE_BUCKET"
+# Prefix-scoped lifecycle rules preserve historical object versions for a
+# bounded grace period. Check the configured prefix before adding each rule so
+# that rerunning this bootstrap does not accumulate duplicate expirations.
+if ! mc ilm rule ls "live/$LIVE_RAW_BUCKET" | grep -F "LIVE/raw/sha256/" >/dev/null 2>&1; then
+  mc ilm rule add --prefix "LIVE/raw/sha256/" \
+    --expire-days "${LIVE_RAW_RETENTION_DAYS:-180}" \
+    --noncurrent-expire-days "${LIVE_RAW_NONCURRENT_RETENTION_DAYS:-30}" \
+    "live/$LIVE_RAW_BUCKET"
+fi
+if ! mc ilm rule ls "live/$LIVE_EVIDENCE_BUCKET" | grep -F "LIVE/evidence/sha256/" >/dev/null 2>&1; then
+  mc ilm rule add --prefix "LIVE/evidence/sha256/" \
+    --expire-days "${LIVE_EVIDENCE_RETENTION_DAYS:-365}" \
+    --noncurrent-expire-days "${LIVE_EVIDENCE_NONCURRENT_RETENTION_DAYS:-90}" \
+    "live/$LIVE_EVIDENCE_BUCKET"
+fi
 
 echo "LIVE buckets, versioning, least-privilege object identity and lifecycle retention are configured."
