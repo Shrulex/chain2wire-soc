@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -336,27 +336,56 @@ class PostgresLiveRepository:
             status = "NEEDS_HUMAN"
 
         records = self.soc_store.records_by_ids(incident.get("record_ids", []))
+        severity_rank = {
+            "informational": 1, "low": 2, "medium": 5, "high": 8, "critical": 10,
+        }
+        strongest_score = 0.5
+        for record in records:
+            raw_severity = getattr(record, "severity", None)
+            if isinstance(raw_severity, bool):
+                continue
+            if isinstance(raw_severity, (int, float)):
+                strongest_score = max(strongest_score, min(1.0, max(0.0, float(raw_severity) / 10.0)))
+            elif isinstance(raw_severity, str):
+                strongest_score = max(
+                    strongest_score,
+                    severity_rank.get(raw_severity.strip().lower(), 0) / 10.0,
+                )
+        severity = (
+            "critical" if strongest_score >= 0.95 else
+            "high" if strongest_score >= 0.75 else
+            "medium" if strongest_score >= 0.4 else
+            "low"
+        )
+        sla_minutes = {"critical": 15, "high": 60, "medium": 480, "low": 1440}[severity]
+        sla_due_at = datetime.now(timezone.utc) + timedelta(minutes=sla_minutes)
         with self.pool.connection() as conn:
             with conn.transaction():
                 conn.execute(
                     """
                     INSERT INTO live_incidents(
                         tenant_id, incident_id, scenario_id, status, title,
-                        rationale, confidence, matched_keys
+                        rationale, confidence, matched_keys, severity,
+                        severity_score, case_status, sla_due_at, updated_at
                     ) VALUES (
                         'LIVE', %s, %s, %s,
                         'Shared provenance and dialectical SOC analysis',
-                        %s, %s, %s::jsonb
+                        %s, %s, %s::jsonb, %s, %s, 'NEW', %s, now()
                     )
                     ON CONFLICT (tenant_id, incident_id) DO UPDATE SET
                         status=EXCLUDED.status,
                         rationale=EXCLUDED.rationale,
                         confidence=EXCLUDED.confidence,
-                        matched_keys=EXCLUDED.matched_keys
+                        matched_keys=EXCLUDED.matched_keys,
+                        severity=EXCLUDED.severity,
+                        severity_score=GREATEST(live_incidents.severity_score, EXCLUDED.severity_score),
+                        sla_due_at=LEAST(COALESCE(live_incidents.sla_due_at, EXCLUDED.sla_due_at), EXCLUDED.sla_due_at),
+                        updated_at=now()
                     """,
                     (
                         incident_id, scenario_id, status, rationale,
-                        confidence, _canonical(matched_keys),
+                        confidence, _canonical(matched_keys), severity,
+                        strongest_score, sla_due_at,
                     ),
                 )
                 for record in records:
