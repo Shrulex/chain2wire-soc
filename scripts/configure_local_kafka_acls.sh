@@ -8,8 +8,14 @@ rpk_admin() {
 rpk_admin cluster config set superusers '["CN=chain2wire-admin"]'
 rpk_admin cluster config set kafka_enable_authorization true
 
-for topic in pr.events build.events zeek.flows wire.drift security.telemetry security.sigma.matches chain2wire.soc.quarantine chain2wire.live.events.v1 chain2wire.live.quarantine.v1; do
+for topic in pr.events build.events zeek.flows wire.drift security.telemetry security.sigma.matches chain2wire.soc.quarantine; do
   rpk_admin topic create "$topic" --if-not-exists --partitions 1 --replicas 1
+done
+
+# Six partitions permit consumer-group scaling in the single-node local lab.
+# Replication remains 1 here; production requires a multi-broker cluster and RF>=3.
+for topic in chain2wire.live.events.v1 chain2wire.live.quarantine.v1; do
+  rpk_admin topic create "$topic" --if-not-exists --partitions 6 --replicas 1
 done
 
 acl_topic() {
