@@ -473,6 +473,31 @@ class PostgresLiveRepository:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def record_soar_audit(self, plan: dict[str, Any]) -> None:
+        """Persist a SOAR plan/intent/result into the tamper-evident LIVE audit chain."""
+        if not isinstance(plan, dict) or plan.get("tenant_id") != "LIVE":
+            raise ValueError("SOAR audit records must be pinned to the LIVE tenant")
+        mode = str(plan.get("mode", "unknown")).lower()
+        status = str(plan.get("status", "unknown")).lower()
+        action = f"soar.{mode}.{status}"[:128]
+        actor_scope = str(plan.get("actor_role", "system"))[:64]
+        actor_fingerprint = (
+            plan.get("executed_by_sha256")
+            or plan.get("actor_id_sha256")
+        )
+        event_id = str(plan.get("incident_id", ""))[:128] or None
+        payload_digest = hashlib.sha256(_canonical(plan).encode("utf-8")).hexdigest()
+        with self.pool.connection() as conn:
+            self._append_audit(
+                conn,
+                action=action,
+                actor_scope=actor_scope,
+                actor_fingerprint=actor_fingerprint,
+                event_id=event_id,
+                payload_sha256=payload_digest,
+                details=plan,
+            )
+
     def verify_audit_chain(self) -> dict[str, Any]:
         """Verify the append-only audit hash chain against stored row values."""
         with self.pool.connection() as conn:
