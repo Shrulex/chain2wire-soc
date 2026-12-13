@@ -119,12 +119,18 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        if application.state.seed_demo_fixtures:
-            application.state.demo_seed_summary = seed_demo_store(
-                application.state.store,
-                application.state.correlator,
-            )
-        yield
+        try:
+            if application.state.seed_demo_fixtures:
+                application.state.demo_seed_summary = seed_demo_store(
+                    application.state.store,
+                    application.state.correlator,
+                )
+            yield
+        finally:
+            if application.state.owns_demo_publisher and application.state.demo_publisher is not None:
+                application.state.demo_publisher.close()
+            if application.state.owns_store and hasattr(application.state.store, "close"):
+                application.state.store.close()
 
     app = FastAPI(
         title="Chain2Wire-SOC Provenance and Dialectical SOC",
@@ -150,7 +156,8 @@ def create_app(
     app.add_middleware(SafeRequestLoggingMiddleware)
     configured_database = database_path or os.getenv("SOC_DATABASE_PATH", ":memory:")
     database_url = os.getenv("SOC_DATABASE_URL") or (
-        os.getenv("LIVE_DATABASE_URL") if selected_mode.live_enabled else ""
+        os.getenv("LIVE_DATABASE_URL") if selected_mode.live_enabled
+        else os.getenv("DEMO_DATABASE_URL", "")
     )
     if store is not None:
         app.state.store = store
@@ -183,6 +190,7 @@ def create_app(
     app.state.demo_seed_summary = None
     app.state.demo_publisher = demo_publisher
     app.state.demo_object_store = demo_object_store
+    app.state.owns_demo_publisher = demo_publisher is None
 
     if selected_mode.demo_enabled and (demo_publisher is None or demo_object_store is None):
         if os.getenv("DEMO_KAFKA_BOOTSTRAP_SERVERS") or os.getenv("SOC_KAFKA_BOOTSTRAP_SERVERS"):
