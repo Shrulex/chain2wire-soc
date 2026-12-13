@@ -74,7 +74,7 @@ class LiveSettings:
         if role not in {"api", "worker", "migrate"}:
             raise ValueError("LIVE runtime role must be api, worker, or migrate")
         if self.mode != "LIVE":
-            raise RuntimeError("LIVE service refuses to start unless SOC_MODE=live")
+            raise RuntimeError("LIVE service refuses to start unless CHAIN2WIRE_MODE=LIVE or SOC_MODE=live")
 
         if role == "migrate":
             if not self._is_postgres_url(self.migration_database_url):
