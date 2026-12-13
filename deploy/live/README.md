@@ -7,6 +7,8 @@ This is a self-hosted integration profile, not a turnkey HA production cluster.
 3. Review `docs/live/OPERATIONS.md` and `docs/live/PRODUCTION_READINESS.md`.
 4. Validate and start: `sh deploy/live/up.sh`.
 
+The wrapper intentionally does not create credentials, register an identity provider, provision cloud services, or enable billing. The operator must supply these independently.
+
 The API binds to loopback on port 8010 by default. Place it behind an operator-managed TLS ingress before remote use. The Compose profile uses one Redpanda broker and local MinIO; replication factor 1, no KMS, no off-host backups and no HA are provided. For production, replace these with independently operated multi-node Redpanda/Kafka, managed or clustered PostgreSQL with PITR, encrypted versioned object storage with Object Lock where required, external secrets, TLS for every service link, monitoring/alerting and rehearsed disaster recovery.
 
 LIVE is one isolated operational tenant in this profile. It is not a multi-customer managed-SOC tenancy implementation. SOAR remains dry-run only; no enforcement adapter is included. Never use demo triggers/reset with LIVE data.
