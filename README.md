@@ -1,9 +1,9 @@
 # Chain2Wire-SOC
 
 
-## Current release — 12 December 2026
+## Current release — 13 December 2026
 
-Production `main` is at `b4e503640252c48781e3378f689b3335e623c18d`. Recent changes include:
+Production `main` is at `5ae4927bea0f21447f0cd647cd1e1dc0bcdf7e74`. PR #135 tightened Actions usage and is the current main commit. Recent engineering changes also include:
 - PR #126: deterministic ingestion write-burst regression test using an injectable monotonic clock. Runtime rate-limit defaults are unchanged.
 - PR #127/#128: pinned, aggregate-only SmartBugs Curated parser/localization preflight workflow with explicit run identity and serialized concurrency.
 - Earlier PRs #116, #119 and #121: private read-only code-candidate inventory, bounded npm multi-file static analysis and bounded in-memory gzip-tar reader.
@@ -12,7 +12,11 @@ The local graph-analysis service exposes `POST /analyze/package` for bounded Jav
 
 ### Current validation
 
-On main `b4e5036`:
+On PR #135 head `1a63e479d2ac056b15fc93812bb7cb0717bfac9c` (merged to main as `5ae4927`):
+- Application/dashboard CI run [#591](https://github.com/Shrulex/chain2wire-soc/actions/runs/49076516641): success.
+- Dependency/security audit run [#387](https://github.com/Shrulex/chain2wire-soc/actions/runs/49076516645): success.
+
+These checks ran on the exact PR head; the merged PR changes workflow policy and documentation, not SOC application behavior.
 - Application CI run `49000432929`: **546 passed, 11 skipped, 1 warning**.
 - Dependency security audit run `49000432964`: success.
 - Live Redpanda relay runtime smoke run `49000432945`: success.
@@ -23,13 +27,13 @@ The optional CI skips cover PyTorch/LangGraph-dependent tests and separately ena
 
 ### Render deployment
 
-Both existing services report one Free instance in Singapore and are live on main `b4e503640252c48781e3378f689b3335e623c18d`:
-- API: [https://chain2wire-soc-api-y299.onrender.com](https://chain2wire-soc-api-y299.onrender.com), deploy `dep-dcenpa95efls7392gdhg`.
-- Dashboard: [https://chain2wire-soc-dashboard-y299.onrender.com](https://chain2wire-soc-dashboard-y299.onrender.com), deploy `dep-dcenpa95efls7392gdm0`.
+Both existing services are one-instance Free web services in Singapore. The API has deployed main commit `5ae4927`; the dashboard remains on the previous runtime commit until the hosted-demo UI-label change is merged and deployed:
+- API: [https://chain2wire-soc-api-y299.onrender.com](https://chain2wire-soc-api-y299.onrender.com), deploy `dep-dcf3q76tlv9c73caaf9g` (Render reports live; app startup completed).
+- Dashboard: [https://chain2wire-soc-dashboard-y299.onrender.com](https://chain2wire-soc-dashboard-y299.onrender.com), deploy `dep-dcf3jhnf3r2c73fk2dog` (live).
 
 The Render environment-variable **name** inventory includes `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard; secret values are not read or written in this repository. An authenticated public-browser session has not been independently verified from this environment.
 
-**Hosted boundary:** the private `/code-candidates` dashboard page is a read-only operator surface. The SOC API remains read-only and has no `SOC_CANDIDATE_WRITE_TOKEN`; candidate writes are disabled on Render. The graph-analysis service and both npm analysis routes are local-only and are not deployed there. The hosted candidate inventory may be empty. Telemetry file ingestion through the dashboard proxy is disabled. Do not treat the hosted page as a live scanner, ingestion endpoint, or detection service.
+**Hosted boundary:** the public SOC API is configured for deterministic synthetic M8 startup seeding while remaining read-only. The hosted sample contains eight scenarios, seven correlated incidents and one drift-only observation; all are fixtures, not live detections. Candidate writes remain disabled, the private candidate inventory may be empty, graph analysis and npm analysis remain local-only, and telemetry file ingestion through the dashboard proxy is disabled. Do not treat the hosted page as a live scanner, ingestion endpoint, or detection service.
 
 ### SmartBugs parser/localization evidence
 
@@ -66,13 +70,13 @@ Does cross-layer provenance correlation combined with deterministic security ver
 - **M3 — Encrypted Flow & TTA:** metadata-only PCAP extraction, flow features, TCN/session-context GraphSAGE training path, KSWIN integration and guarded TTA merged. No approved traffic corpus or trained checkpoint exists.
 - **M4 — Deterministic Verification:** fixed synthetic Docker/strace package fixtures and Foundry local-EVM invariant verifier are now exercised on ephemeral GitHub-hosted Linux runners. The latest Docker integration run passed 20 tests across benign, denied-egress, sinkhole connect-only, sinkhole upload and timeout fixtures; the latest Foundry run passed 10 tests, including the vulnerable-vault `PASS_EXPLOIT` and patched-vault `NO_EXPLOIT` cases. See [M4 integration evidence](docs/sandbox/M4_INTEGRATION_RESULTS.md). This validates fixed fixtures, not arbitrary hostile-code isolation.
 - **M5 — Provenance & Dialectical SOC:** SQLite evidence store, explicit cross-layer correlation, deterministic Investigator/Challenger/Judge policy, and SARIF export merged. External telemetry can join an incident as context only through exact PR/commit/build/container identifiers or shared evidence references; derived Sigma matches link by exact source_event_id. Sigma-only triage remains NEEDS_HUMAN and SARIF treats the match as a context-only note; this path is merged and live-relay verified in PR #98.
-- **M6 — Dashboard & Synthetic Ablations:** the Next.js dashboard provides incident overview/detail, explicit-edge provenance, read-only verification records and flow/drift context. Synthetic scenarios remain regression/ablation inputs, not user telemetry or detection evidence. The hosted Render API is now configured with synthetic startup seeding disabled and remains read-only.
+- **M6 — Dashboard & Synthetic Ablations:** the Next.js dashboard provides incident overview/detail, explicit-edge provenance, read-only verification records and flow/drift context. Synthetic scenarios remain regression/ablation inputs, not user telemetry or detection evidence. The hosted Render API is configured with synthetic startup seeding enabled and remains read-only.
 - **M7 — Research Evaluation:** generic manifest-gated evaluator, SmartBugs Curated weak-localization importer, dataset-agnostic graph-level HeteroGNN head, group-isolated contract loader, and manifest-gated trainer merged to `main` on 2026-12-09 (PR #12). CPU CI passed 167 tests with 8 optional tests skipped on the validated PR head. No primary public dataset has passed license and label review; no public model has been trained.
 - **M7-E1 dataset audit:** the pinned CVE Smart Contracts 2026-08-14 release has 491 selected CVE-linked contracts but only one SWC-107/Iuliano 1A1 Reentrancy case. The upstream says CVE claims are not independently verified, and third-party contract sources are excluded from its repository-wide CC BY 4.0 grant. It is not admitted as the primary Reentrancy benchmark; no archive/source files were downloaded. See `docs/research/CVE_SMART_CONTRACTS_DATASET_AUDIT.md`.
 - **M7-E2 — Source-line localization:** SmartBugs Curated remains weakly supervised exploration only. Its importer now records each source file's SHA-256, size and SPDX declaration(s) in the graph JSONL and sidecar manifest. Missing or multiple declarations are flagged, and every file remains `UNREVIEWED` with `license_verified=false` until human per-file review. No source archive has been downloaded.
 - **M7 evaluation integrity:** held-out predictions are now bound to the evaluated Git source commit, and the evaluator independently requires at least two distinct leakage groups per class in every split. Reports include per-class group counts. This is an input-integrity safeguard, not a dataset-admission or model-performance claim.
 - **M7-E3 — Encrypted-flow drift:** a synthetic-only, payload-free KSWIN experiment exercises the existing flow-summary features, warm-up and family-wise alpha correction. A separate CESNET-QUIC22 XS reader is rights-gated and requires a pre-existing cache; no real cache has been evaluated. Drift signals can now be serialized as typed `FlowDriftObservation` SOC context and published to `wire.drift`. They are not alerts: drift-only input cannot create an incident, drift does not change escalation/dismissal criteria, and SARIF renders it as an informational note. The dataset licence remains unresolved; APP service labels and drift are not malicious-traffic ground truth.
-- **M8 — End-to-End SOC Demo:** an eight-case synthetic metadata runner remains in local/CI regression coverage. Earlier Render runs validated the prior seeded demo (historical check only); the current deployment target intentionally starts empty, read-only and non-seeded. Synthetic policy integration does not demonstrate real-world detection accuracy.
+- **M8 — End-to-End SOC Demo:** an eight-case synthetic metadata runner remains in local/CI regression coverage. The hosted API now starts the same deterministic fixtures in read-only mode so the dashboard can be inspected. Synthetic policy integration does not demonstrate real-world detection accuracy.
 - **Experimental status:** M4 fixed synthetic runtime fixtures, M6 synthetic mechanism results, M7-E3 synthetic distribution-drift smoke test (plus a not-yet-run, rights-gated cached-QUIC22 reader), and M8 synthetic policy-integration results only. No public-dataset training, real-model benchmark, malicious-traffic performance claim, arbitrary malicious-package isolation claim, or production detection result is claimed.
 
 ## Zero-purchase development strategy
@@ -86,12 +90,12 @@ The project must remain buildable without purchasing cloud compute or software:
 
 ## Public deployment target
 
-The repository includes a Render Blueprint for a **free, read-only research demo**, and both services are currently live:
+The repository includes a Render Blueprint for a **free, read-only research demo** with synthetic walkthrough data, and both services are live:
 - **Dashboard:** [Chain2Wire-SOC](https://chain2wire-soc-dashboard-y299.onrender.com)
 - **API:** [Health check](https://chain2wire-soc-api-y299.onrender.com/healthz) · [Read-only incident feed](https://chain2wire-soc-api-y299.onrender.com/api/v1/incidents) · [Flow-drift context](https://chain2wire-soc-api-y299.onrender.com/api/v1/telemetry/flow-drift?limit=50)
 - **Dashboard analysis:** [Provenance graph](https://chain2wire-soc-dashboard-y299.onrender.com/provenance) · [Verification lab](https://chain2wire-soc-dashboard-y299.onrender.com/verification) · [Model telemetry](https://chain2wire-soc-dashboard-y299.onrender.com/telemetry)
 - FastAPI Swagger/OpenAPI endpoints are intentionally disabled in hosted read-only mode; API reference and operational notes are maintained in the repository.
-- The hosted SOC API has SOC_DEMO_MODE=false: it does not seed synthetic incidents and is read-only. It starts empty; the local ingestion service is not exposed by the Render Blueprint. The dashboard /ingest UI is disabled on Render and works only with a configured local/self-hosted ingestion URL.
+- The hosted SOC API has SOC_DEMO_MODE=true and SOC_READ_ONLY=true: it seeds deterministic synthetic incidents but blocks public mutations. The separate local ingestion service is not exposed by the Render Blueprint. The dashboard /ingest UI is disabled on Render and requires a configured local/self-hosted ingestion URL.
 - Next.js dashboard calls the API's public HTTPS URL server-side. Both services are Free in Singapore; Render Free web services cannot receive private-network traffic, so hostport-to-hostport routing is not used.
 - Services deploy after GitHub checks pass; the Blueprint has `autoSync=false`, so infrastructure changes require manual review. Keep usage within included Free quotas; do not add a payment method, paid add-on, or upgrade.
 - All SOC write endpoints are disabled in hosted demo mode; no re-triage control is exposed in the dashboard.
@@ -116,7 +120,7 @@ Both APIs expose bounded-cardinality Prometheus metrics at `/metrics` for local 
 
 ## API access controls and rate limits
 
-Local SOC data-returning endpoints require `SOC_API_READ_TOKEN` (falling back to `SOC_API_TOKEN`) when accessed remotely. Write operations continue to require `SOC_API_TOKEN`; `sandbox_verdict` ingestion also requires the separate `SOC_VERIFIER_TOKEN` via `X-Chain2Wire-Verifier-Token` (otherwise loopback-only); ingestion event detail and outbox status require `INGEST_API_TOKEN`. The Render API explicitly opts into public reads while remaining read-only and empty. Both FastAPI services apply bounded per-peer-IP write rate limits. See [API access controls and rate limits](docs/security/API_ACCESS_AND_RATE_LIMITS.md) for environment variables, proxy credential handling and limitations.
+Local SOC data-returning endpoints require `SOC_API_READ_TOKEN` (falling back to `SOC_API_TOKEN`) when accessed remotely. Write operations continue to require `SOC_API_TOKEN`; `sandbox_verdict` ingestion also requires the separate `SOC_VERIFIER_TOKEN` via `X-Chain2Wire-Verifier-Token` (otherwise loopback-only); ingestion event detail and outbox status require `INGEST_API_TOKEN`. The Render API explicitly opts into public reads while remaining read-only and synthetically seeded. Both FastAPI services apply bounded per-peer-IP write rate limits. See [API access controls and rate limits](docs/security/API_ACCESS_AND_RATE_LIMITS.md) for environment variables, proxy credential handling and limitations.
 
 ## SQLite backup and recovery
 
@@ -231,7 +235,7 @@ See [M5 implementation notes](docs/m5/IMPLEMENTATION.md). Neo4j, LLM providers, 
 
 ## Deployment and research-paper workspace
 
-The Render read-only research demo configuration is documented in [the deployment guide](docs/deployment/RENDER_RESEARCH_DEMO.md). The deployment is not considered complete until the live read-only verifier passes against the actual Render URLs; CI now also exercises the production API and dashboard together over HTTP locally.
+The Render read-only research demo configuration is documented in [the deployment guide](docs/deployment/RENDER_RESEARCH_DEMO.md) and the [hosted demo walkthrough](docs/operations/HOSTED_DEMO_OPERATIONS.md). The live deployment logs confirm API startup, but an external HTTP verification from the current execution environment remains unavailable; do not overstate that as a passed public smoke test.
 
 The separate IEEE research workspace is maintained on the draft branch [`research/base-paper-study-v2`](https://github.com/Shrulex/chain2wire-soc/tree/research/base-paper-study-v2) and tracked in [PR #100](https://github.com/Shrulex/chain2wire-soc/pull/100). It contains a five-paper IEEE shortlist, the CrossHound overall comparator and ProfMal package-analysis sub-base, the rights register, an implementation-to-literature experiment map, dataset candidate screen, and a reproducible research protocol. Restricted publisher papers remain linked rather than copied; no PDF binary is included without confirmed redistribution rights.
 \n## M6 dashboard and synthetic ablations
