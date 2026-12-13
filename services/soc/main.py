@@ -223,6 +223,24 @@ def create_app(
         default_enabled=not readonly_mode,
     )
 
+    auth_mode = os.getenv("SOC_AUTH_MODE", "static").strip().lower()
+    if auth_mode not in {"static", "jwt"}:
+        raise RuntimeError("SOC_AUTH_MODE must be static or jwt")
+
+    def require_jwt(
+        authorization: str | None,
+        *,
+        roles: tuple[str, ...],
+    ) -> SocPrincipal:
+        try:
+            return verify_authorization_header(
+                authorization,
+                tenant_id=app.state.tenant_id,
+                allowed_roles=roles,
+            )
+        except JwtAuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+
     def require_writable(request: Request, authorization: str | None) -> None:
         if app.state.read_only:
             raise HTTPException(
@@ -230,6 +248,9 @@ def create_app(
                 detail="This hosted SOC demo is read-only; mutation endpoints are disabled.",
                 headers={"Allow": "GET"},
             )
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Ingestor", "Analyst"))
+            return
         if configured_api_token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
@@ -256,6 +277,9 @@ def create_app(
         may submit verdict records. This preserves CPU-only local development
         while failing closed for remote peers.
         """
+        if auth_mode == "jwt":
+            require_jwt(supplied_verifier_token, roles=("Analyst",))
+            return
         if configured_verifier_token:
             supplied = supplied_verifier_token or ""
             if not supplied or not hmac.compare_digest(
@@ -282,6 +306,9 @@ def create_app(
         # demonstration. Any non-demo deployment must authenticate private data.
         if app.state.read_only and public_read_only:
             return
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Read-Only", "Ingestor", "Analyst"))
+            return
         if configured_read_token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
@@ -307,6 +334,9 @@ def create_app(
                 status_code=405,
                 detail="static candidate ingestion is disabled in read-only mode",
             )
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Analyst",))
+            return
         expected = app.state.candidate_write_token
         if expected is None:
             # Candidate ingestion has its own least-privilege token. Do not
@@ -334,6 +364,9 @@ def create_app(
     ) -> None:
         # Unlike ordinary health/demo reads, candidate metadata is never
         # exposed to anonymous public-demo traffic.
+        if auth_mode == "jwt":
+            require_jwt(authorization, roles=("Read-Only", "Analyst"))
+            return
         if configured_read_token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
@@ -815,6 +848,12 @@ def create_app(
             os.getenv("DEMO_RESET_TOKEN") if reset else os.getenv("DEMO_OPERATOR_TOKEN")
         )
         expected = settings_token or ""
+        if auth_mode == "jwt":
+            require_jwt(
+                authorization,
+                roles=("Admin",) if reset else ("Analyst",),
+            )
+            return
         if expected:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
