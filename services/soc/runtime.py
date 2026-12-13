@@ -77,7 +77,10 @@ class SocModeSettings:
         prefix = selected.name.upper()
 
         def value(name: str, fallback: str = "") -> str:
-            return env.get(f"{prefix}_{name}", env.get(f"SOC_{name}", fallback)).strip()
+            # Sensitive runtime settings are mode-scoped only. A generic SOC_*
+            # fallback can accidentally bind DEMO to LIVE infrastructure when
+            # both deployments share a host environment.
+            return env.get(f"{prefix}_{name}", fallback).strip()
 
         topic_prefix = "chain2wire." + selected.name
         try:
@@ -90,20 +93,20 @@ class SocModeSettings:
         return cls(
             mode=selected.name,
             tenant_id=selected.tenant_id,
-            database_url=value("DATABASE_URL", env.get("LIVE_DATABASE_URL", "") if selected.live_enabled else ""),
+            database_url=value("DATABASE_URL"),
             database_schema=value("DATABASE_SCHEMA", selected.name),
-            kafka_bootstrap_servers=value("KAFKA_BOOTSTRAP_SERVERS", env.get("LIVE_KAFKA_BOOTSTRAP_SERVERS", "") if selected.live_enabled else ""),
+            kafka_bootstrap_servers=value("KAFKA_BOOTSTRAP_SERVERS"),
             kafka_topic=value("KAFKA_TOPIC", topic_prefix + ".events.v1"),
             kafka_dlq_topic=value("KAFKA_DLQ_TOPIC", topic_prefix + ".quarantine.v1"),
-            s3_endpoint_url=value("S3_ENDPOINT_URL", env.get("LIVE_S3_ENDPOINT_URL", "") if selected.live_enabled else ""),
-            s3_region=value("S3_REGION", env.get("LIVE_S3_REGION", "us-east-1")),
-            s3_access_key_id=value("S3_ACCESS_KEY_ID", env.get("LIVE_S3_ACCESS_KEY_ID", "") if selected.live_enabled else ""),
-            s3_secret_access_key=value("S3_SECRET_ACCESS_KEY", env.get("LIVE_S3_SECRET_ACCESS_KEY", "") if selected.live_enabled else ""),
-            raw_bucket=value("RAW_BUCKET", env.get("LIVE_RAW_BUCKET", "") if selected.live_enabled else ""),
-            evidence_bucket=value("EVIDENCE_BUCKET", env.get("LIVE_EVIDENCE_BUCKET", "") if selected.live_enabled else ""),
+            s3_endpoint_url=value("S3_ENDPOINT_URL"),
+            s3_region=value("S3_REGION", "us-east-1"),
+            s3_access_key_id=value("S3_ACCESS_KEY_ID"),
+            s3_secret_access_key=value("S3_SECRET_ACCESS_KEY"),
+            raw_bucket=value("RAW_BUCKET"),
+            evidence_bucket=value("EVIDENCE_BUCKET"),
             max_event_bytes=max_event_bytes,
-            ingest_token=value("INGEST_TOKEN", env.get("LIVE_INGEST_TOKEN", "") if selected.live_enabled else ""),
-            read_token=value("READ_TOKEN", env.get("LIVE_READ_TOKEN", "") if selected.live_enabled else ""),
+            ingest_token=value("INGEST_TOKEN"),
+            read_token=value("READ_TOKEN"),
             # DEMO credentials are read only by the DEMO runtime. A LIVE
             # process never resolves or imports these environment variables.
             demo_operator_token=env.get("DEMO_OPERATOR_TOKEN", "").strip() if selected.demo_enabled else "",
