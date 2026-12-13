@@ -9,6 +9,8 @@ services:
     startCommand: uvicorn services.soc.main:app --host 0.0.0.0 --port $PORT --no-access-log
     healthCheckPath: /healthz
     envVars:
+      - key: SOC_MODE
+        value: demo
       - key: SOC_READ_ONLY
         value: "true"
       - key: SOC_PUBLIC_READ_ONLY
