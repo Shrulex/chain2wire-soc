@@ -29,6 +29,12 @@ from services.soc.sbom import (
     OsvLookupError, SbomError, build_unscanned_report, match_kev_context,
     parse_sbom, query_osv, MAX_SBOM_BYTES,
 )
+from services.soc.engine import SharedSocEngine
+from services.soc.runtime import SocMode, SocModeSettings
+from services.soc.postgres_store import PostgresSocStore
+from services.soc.kafka_io import SocKafkaPublisher
+from services.live.object_store import S3ObjectStore
+from services.soc.demo_simulator import SCENARIOS, build_demo_scenario, list_demo_scenarios, new_run_id
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -81,8 +87,15 @@ def create_app(
     verifier_token: str | None = None,
     candidate_write_token: str | None = None,
     enable_write_rate_limit: bool = True,
+    runtime_mode: SocMode | None = None,
+    demo_publisher: Any | None = None,
+    demo_object_store: Any | None = None,
 ) -> FastAPI:
-    demo_mode = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
+    selected_mode = runtime_mode or SocMode.from_env()
+    # The old SOC_DEMO_MODE flag only requests the legacy seeded fixture set;
+    # SOC_MODE=demo is the new interactive examiner runtime.
+    seed_fixtures = _env_flag("SOC_DEMO_MODE", False) if seed_demo is None else seed_demo
+    demo_mode = selected_mode.demo_enabled
     readonly_mode = _env_flag("SOC_READ_ONLY", False) if read_only is None else read_only
     configured_api_token = api_token if api_token is not None else os.getenv("SOC_API_TOKEN")
     raw_verifier_token = (
@@ -101,13 +114,12 @@ def create_app(
         else (os.getenv("SOC_API_READ_TOKEN") or configured_api_token)
     )
     public_read_only = _env_flag("SOC_PUBLIC_READ_ONLY", False)
-    if demo_mode and not readonly_mode:
-        # A hosted seeded demo must never expose public mutation endpoints.
-        readonly_mode = True
+    if seed_fixtures and selected_mode.live_enabled:
+        raise RuntimeError("synthetic fixture seeding is forbidden when SOC_MODE=live")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        if application.state.demo_mode:
+        if application.state.seed_demo_fixtures:
             application.state.demo_seed_summary = seed_demo_store(
                 application.state.store,
                 application.state.correlator,
@@ -118,8 +130,8 @@ def create_app(
         title="Chain2Wire-SOC Provenance and Dialectical SOC",
         version="0.1.0",
         description=(
-            "Evidence-gated SOC API. Hosted demo mode serves deterministic synthetic "
-            "evidence read-only; it is not a production monitoring service."
+            "One shared Chain2Wire SOC engine with strictly isolated interactive DEMO "
+            "and production LIVE runtime modes."
         ),
         docs_url=None if readonly_mode else "/docs",
         redoc_url=None if readonly_mode else "/redoc",
@@ -136,19 +148,53 @@ def create_app(
     if enable_write_rate_limit:
         app.add_middleware(WriteRateLimitMiddleware)
     app.add_middleware(SafeRequestLoggingMiddleware)
-    configured_database = database_path or os.getenv(
-        "SOC_DATABASE_PATH", ":memory:"
+    configured_database = database_path or os.getenv("SOC_DATABASE_PATH", ":memory:")
+    database_url = os.getenv("SOC_DATABASE_URL") or (
+        os.getenv("LIVE_DATABASE_URL") if selected_mode.live_enabled else ""
     )
-    app.state.store = store or SQLiteSocStore(
-        configured_database,
-        encryption_key=os.getenv("SOC_DATABASE_ENCRYPTION_KEY"),
-        require_encryption=os.getenv("SOC_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true",
-    )
+    if store is not None:
+        app.state.store = store
+    elif database_url:
+        app.state.store = PostgresSocStore(
+            database_url,
+            tenant=selected_mode.tenant_id,
+            schema=os.getenv("SOC_DATABASE_SCHEMA", selected_mode.name),
+        )
+    elif selected_mode.live_enabled:
+        raise RuntimeError("SOC_DATABASE_URL is required when SOC_MODE=live")
+    else:
+        # In-memory SQLite is retained only for unit tests and explicitly local
+        # CPU development. Compose/demo and live service profiles use PostgreSQL.
+        app.state.store = SQLiteSocStore(
+            configured_database,
+            encryption_key=os.getenv("SOC_DATABASE_ENCRYPTION_KEY"),
+            require_encryption=os.getenv("SOC_DATABASE_ENCRYPTION_REQUIRED", "").lower() == "true",
+        )
+
     app.state.correlator = ProvenanceCorrelator()
+    app.state.engine = SharedSocEngine(app.state.store)
+    app.state.runtime_mode = selected_mode
+    app.state.mode = selected_mode.name
+    app.state.tenant_id = selected_mode.tenant_id
     app.state.read_only = readonly_mode
     app.state.candidate_write_token = configured_candidate_token
     app.state.demo_mode = demo_mode
+    app.state.seed_demo_fixtures = seed_fixtures
     app.state.demo_seed_summary = None
+    app.state.demo_publisher = demo_publisher
+    app.state.demo_object_store = demo_object_store
+
+    if selected_mode.demo_enabled and (demo_publisher is None or demo_object_store is None):
+        if os.getenv("DEMO_KAFKA_BOOTSTRAP_SERVERS") or os.getenv("SOC_KAFKA_BOOTSTRAP_SERVERS"):
+            settings = SocModeSettings.from_env(selected_mode)
+            settings.validate(role="api")
+            app.state.demo_publisher = demo_publisher or SocKafkaPublisher(settings)
+            app.state.demo_object_store = demo_object_store or S3ObjectStore(settings)
+    if selected_mode.live_enabled:
+        # No demo routes, simulator publisher, reset token or DEMO bucket are
+        # loaded into the LIVE process.
+        app.state.demo_publisher = None
+        app.state.demo_object_store = None
     metrics = install_http_metrics(
         app,
         service="soc",
