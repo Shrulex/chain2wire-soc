@@ -3,9 +3,10 @@
 
 ## Current release — 13 December 2026
 
-Production `main` is at `5ae4927bea0f21447f0cd647cd1e1dc0bcdf7e74`. PR #135 tightened Actions usage and is the current main commit. Recent engineering changes also include:
+Production `main` is at `19493710fcaf4d7d230bbb82b95b2ab9d0d63d03`. PR #135 tightened Actions usage; PR #136 made the hosted synthetic read-only demo inspectable. Recent engineering changes also include:
 - PR #126: deterministic ingestion write-burst regression test using an injectable monotonic clock. Runtime rate-limit defaults are unchanged.
 - PR #127/#128: pinned, aggregate-only SmartBugs Curated parser/localization preflight workflow with explicit run identity and serialized concurrency.
+- PR #136: seeded hosted read-only walkthrough, dashboard synthetic-data labels, and a deployment verifier that accepts seeded or empty mode while checking API/dashboard parity.
 - Earlier PRs #116, #119 and #121: private read-only code-candidate inventory, bounded npm multi-file static analysis and bounded in-memory gzip-tar reader.
 
 The local graph-analysis service exposes `POST /analyze/package` for bounded JavaScript/TypeScript package source analysis and `POST /analyze/package/archive` for bounded gzip-tar input. The archive reader is capped at 10 MiB compressed, 32 MiB expanded tar stream, 24 MiB declared regular-file bytes, 1,000 members, 50 retained source files, 1 MiB/file and 4 MiB aggregate source. It validates package identity and paths, skips links/non-regular members, verifies the gzip footer, keeps selected UTF-8 source in memory, and never extracts files or executes package content. Both paths produce source-free, unverified, unscored `static_candidate_not_a_verdict` context records; optional publishing uses a separate local writer credential. They do not invoke a trained GNN, create detector alerts, or produce vulnerability/malware verdicts.
@@ -17,6 +18,11 @@ On PR #135 head `1a63e479d2ac056b15fc93812bb7cb0717bfac9c` (merged to main as `5
 - Dependency/security audit run [#387](https://github.com/Shrulex/chain2wire-soc/actions/runs/49076516645): success.
 
 These checks ran on the exact PR head; the merged PR changes workflow policy and documentation, not SOC application behavior.
+
+On PR #136 head `f3b27f0` (merged as main `1949371`):
+- Application/dashboard CI run [#49077903635](https://github.com/Shrulex/chain2wire-soc/actions/runs/49077903635): success — **547 passed, 11 skipped, 1 warning**.
+- Dependency/security audit [#49077903653](https://github.com/Shrulex/chain2wire-soc/actions/runs/49077903653): success.
+- Live CISA KEV compatibility [#49077903641](https://github.com/Shrulex/chain2wire-soc/actions/runs/49077903641): success.
 - Application CI run `49000432929`: **546 passed, 11 skipped, 1 warning**.
 - Dependency security audit run `49000432964`: success.
 - Live Redpanda relay runtime smoke run `49000432945`: success.
@@ -27,9 +33,9 @@ The optional CI skips cover PyTorch/LangGraph-dependent tests and separately ena
 
 ### Render deployment
 
-Both existing services are one-instance Free web services in Singapore. The API has deployed main commit `5ae4927`; the dashboard remains on the previous runtime commit until the hosted-demo UI-label change is merged and deployed:
-- API: [https://chain2wire-soc-api-y299.onrender.com](https://chain2wire-soc-api-y299.onrender.com), deploy `dep-dcf3q76tlv9c73caaf9g` (Render reports live; app startup completed).
-- Dashboard: [https://chain2wire-soc-dashboard-y299.onrender.com](https://chain2wire-soc-dashboard-y299.onrender.com), deploy `dep-dcf3jhnf3r2c73fk2dog` (live).
+Both existing services are one-instance Free web services in Singapore and report live:
+- API: [https://chain2wire-soc-api-y299.onrender.com](https://chain2wire-soc-api-y299.onrender.com), deploy `dep-dcf3q76tlv9c73caaf9g` (live; deterministic M8 startup seeding enabled, read-only).
+- Dashboard: [https://chain2wire-soc-dashboard-y299.onrender.com](https://chain2wire-soc-dashboard-y299.onrender.com), deploy `dep-dcf3t1dg1s2s739bugag` (live on main `1949371`).
 
 The Render environment-variable **name** inventory includes `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard; secret values are not read or written in this repository. An authenticated public-browser session has not been independently verified from this environment.
 
