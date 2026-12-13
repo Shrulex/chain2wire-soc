@@ -19,6 +19,7 @@ from services.graph_ml.sink_candidates import find_sink_candidates
 from services.graph_ml.package_analysis import analyze_npm_package_sources
 from services.graph_ml.npm_archive import ArchiveLimitError, read_npm_package_archive
 from services.graph_ml.scoring import score_sink_candidates
+from services.graph_ml.pyg_adapter import to_pyg_heterodata
 from services.graph_ml.slices import extract_source_slice
 from shared.schemas import CodeSliceAlert, LayerSource
 from shared.http_security import WriteRateLimitMiddleware
@@ -161,6 +162,72 @@ def _layer_source(language: str) -> LayerSource:
     return LayerSource.NPM_PKG
 
 
+def _score_graph_candidates(
+    scorer: Any,
+    graph: Any,
+    candidates: list[Any],
+    *,
+    model_version: str | None,
+) -> tuple[dict[tuple[str, str], float], dict[str, Any]]:
+    """Run the configured trained GNN as a secondary candidate scorer."""
+    if scorer is None:
+        return {}, {
+            "status": "disabled",
+            "model_loaded": False,
+            "reason": "no reviewed GRAPH_MODEL_CHECKPOINT configured",
+        }
+    try:
+        import torch
+
+        bundle = to_pyg_heterodata(graph)
+        with torch.inference_mode():
+            logits, attention = scorer(bundle.data)
+            syntax_probabilities = (
+                torch.sigmoid(logits["syntax"]).detach().cpu().tolist()
+            )
+            graph_probability = float(
+                torch.sigmoid(logits["graph"]).mean().detach().cpu().item()
+            )
+        scored = score_sink_candidates(
+            graph,
+            candidates,
+            bundle.node_ids_by_type.get("syntax", []),
+            syntax_probabilities,
+        )
+        scores = {
+            (graph.graph_id, item.candidate.node_id): float(item.score)
+            for item in scored
+        }
+        attention_edge_count = 0
+        for weights in attention.values():
+            shape = getattr(weights, "shape", ())
+            if shape:
+                attention_edge_count += int(shape[0])
+        return scores, {
+            "status": "scored" if scores else "no_candidate_alignment",
+            "model_loaded": True,
+            "model_version": model_version,
+            "graph_anomaly_score": graph_probability,
+            "syntax_nodes_scored": len(syntax_probabilities),
+            "sink_candidates_scored": len(scores),
+            "attention_edges": attention_edge_count,
+            "interpretation": (
+                "Secondary model probability only; it is not a vulnerability verdict "
+                "and does not independently create an alert."
+            ),
+        }
+    except Exception as exc:
+        # Static rule candidates remain available when optional GNN runtime
+        # packages/checkpoints are absent or the graph schema is incompatible.
+        return {}, {
+            "status": "unavailable",
+            "model_loaded": True,
+            "model_version": model_version,
+            "reason": type(exc).__name__,
+            "interpretation": "GNN inference unavailable; no model score was emitted.",
+        }
+
+
 def create_app(
     model_checkpoint_path: str | None = None,
     *,
@@ -262,6 +329,12 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         candidates = find_sink_candidates(graph)
+        candidate_scores, gnn_result = _score_graph_candidates(
+            app.state.scorer,
+            graph,
+            candidates,
+            model_version=app.state.model_version,
+        )
         persistence: dict[str, Any] = {"status": "not_requested"}
         if request.persist_candidates:
             if not candidates:
@@ -286,6 +359,8 @@ def create_app(
                         graph,
                         candidates,
                         source=_layer_source(graph.language).value,
+                        candidate_scores=candidate_scores,
+                        model_version=app.state.model_version,
                     )
                     persistence = publish_candidate_payloads(
                         app.state.soc_api_url,
@@ -308,14 +383,18 @@ def create_app(
                     "file_path": item.file_path,
                     "line_start": item.line_start,
                     "evidence": item.evidence,
+                    "model_scored": (graph.graph_id, item.node_id) in candidate_scores,
+                    "gnn_score": candidate_scores.get((graph.graph_id, item.node_id)),
+                    "model_version": app.state.model_version if (graph.graph_id, item.node_id) in candidate_scores else None,
                     "label": "static_candidate_not_a_verdict",
                 }
                 for item in candidates
             ],
+            "gnn": gnn_result,
             "soc_candidate_persistence": persistence,
             "soc_candidate_contract": {
                 "stored_record_type": "code_static_candidate",
-                "model_scored": False,
+                "model_scored": bool(candidate_scores),
                 "verified": False,
                 "creates_detector_alert": False,
             },
