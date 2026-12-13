@@ -13,7 +13,6 @@ on:
       - "tests/test_sbom_api.py"
       - "dashboard/app/sbom/page.tsx"
       - "docs/security/MALICIOUS_PACKAGE_INTEL.md"
-      - ".github/workflows/malicious-package-manifest-smoke.yml"
   workflow_dispatch:
 
 # Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
