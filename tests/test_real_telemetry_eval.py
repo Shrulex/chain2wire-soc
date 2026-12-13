@@ -32,6 +32,7 @@ def _manifest(dataset, *, kind="real_telemetry"):
         "feature_version": "features-v1",
         "label_policy": "independently adjudicated event labels",
         "dataset_kind": kind,
+        "temporal_split_policy": "strict_chronological",
         "authorised_use": True,
         "authorisation_review": {
             "approved": True,
@@ -72,6 +73,8 @@ def _predictions(dataset, path, *, include_latency=True):
                 "model_id": "model-test",
                 "source_commit": COMMIT,
             }
+            split_day = {"train": 1, "validation": 2, "test": 3}[split]
+            row["timestamp"] = f"2026-12-{split_day:02d}T0{i}:00:00+00:00"
             if include_latency:
                 row["inference_latency_ms"] = float(2 + i)
             rows.append(row)
@@ -151,6 +154,43 @@ def test_real_telemetry_benchmark_requires_latency_on_all_rows(tmp_path):
     _predictions(dataset, predictions, include_latency=False)
 
     with pytest.raises(ValueError, match="requires measured inference_latency_ms"):
+        run_real_telemetry_benchmark(
+            predictions, manifest, dataset,
+            source_commit=COMMIT,
+            bootstrap_iterations=20,
+        )
+
+
+
+def test_real_telemetry_benchmark_rejects_overlapping_or_non_chronological_splits(tmp_path):
+    dataset = _dataset(tmp_path)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(_manifest(dataset)))
+    predictions = tmp_path / "predictions.jsonl"
+    _predictions(dataset, predictions)
+
+    rows = [json.loads(line) for line in predictions.read_text().splitlines()]
+    rows[-1]["timestamp"] = "2026-12-01T00:00:00+00:00"
+    predictions.write_text("".join(json.dumps(row) + "\\n" for row in rows))
+    with pytest.raises(ValueError, match="strictly chronological"):
+        run_real_telemetry_benchmark(
+            predictions, manifest, dataset,
+            source_commit=COMMIT,
+            bootstrap_iterations=20,
+        )
+
+
+def test_real_telemetry_requires_timezone_aware_timestamps(tmp_path):
+    dataset = _dataset(tmp_path)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(_manifest(dataset)))
+    predictions = tmp_path / "predictions.jsonl"
+    _predictions(dataset, predictions)
+
+    rows = [json.loads(line) for line in predictions.read_text().splitlines()]
+    rows[0]["timestamp"] = "2026-12-01T00:00:00"
+    predictions.write_text("".join(json.dumps(row) + "\\n" for row in rows))
+    with pytest.raises(ValueError, match="must include a timezone"):
         run_real_telemetry_benchmark(
             predictions, manifest, dataset,
             source_commit=COMMIT,
