@@ -143,7 +143,7 @@ def test_live_settings_are_role_scoped_and_strict(monkeypatch):
     settings.validate(role="worker")
     settings.validate(role="migrate")
 
-    with pytest.raises(RuntimeError, match="credentials must each contain"):
+    with pytest.raises(RuntimeError, match="non-placeholder secrets"):
         replace(settings, read_token="short").validate(role="api")
     with pytest.raises(RuntimeError, match="must be distinct"):
         replace(settings, read_token=settings.ingest_token).validate(role="api")
@@ -154,7 +154,7 @@ def test_live_settings_are_role_scoped_and_strict(monkeypatch):
     with pytest.raises(RuntimeError, match="unless CHAIN2WIRE_MODE=LIVE"):
         replace(settings, mode="DEMO").validate(role="migrate")
 
-    with pytest.raises(RuntimeError, match="SOAR operator credentials must contain"):
+    with pytest.raises(RuntimeError, match="SOAR operator credentials must be non-placeholder secrets"):
         replace(settings, soar_analyst_token="short").validate(role="api")
     with pytest.raises(RuntimeError, match="SOAR operator credentials must be distinct"):
         replace(settings, soar_analyst_token=settings.ingest_token).validate(role="api")
@@ -185,6 +185,11 @@ def test_live_settings_reject_invalid_numeric_environment():
             "CHAIN2WIRE_MODE": "LIVE",
             "LIVE_MAX_UPLOAD_BYTES": "0",
         })
+
+    with pytest.raises(RuntimeError, match="LIVE API credentials must be non-placeholder secrets"):
+        replace(settings, ingest_token="replace_with_64_hex_characters_secret").validate(role="api")
+    with pytest.raises(RuntimeError, match="PostgreSQL connection URL"):
+        replace(settings, migration_database_url="postgresql://migrator:replace_with_secret@db:5432/live").validate(role="migrate")
 
 
 def test_valid_envelope_is_tenant_pinned_and_schema_validated(monkeypatch):
