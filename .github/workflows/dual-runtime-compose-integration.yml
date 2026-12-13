@@ -17,6 +17,8 @@ on:
       - "config/**"
       - "eval/create_compose_smoke_env.py"
       - "eval/verify_compose_runtime.py"
+      - "eval/verify_postgres_runtime.py"
+      - "services/soc/migrations/**"
       - "tests/test_compose_runtime_smoke.py"
   workflow_dispatch:
 
@@ -133,6 +135,10 @@ jobs:
       - name: Verify JWT ingestion, durable worker persistence and dashboard
         run: |
           python -m eval.verify_compose_runtime live
+
+      - name: Verify LIVE runtime grants, fixed-tenant RLS and scratch restore
+        run: |
+          python -m eval.verify_postgres_runtime
 
       - name: Capture LIVE diagnostics on failure
         if: failure()
