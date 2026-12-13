@@ -501,6 +501,13 @@ def verify_reset_endpoint(settings: dict[str, str]) -> dict[str, Any]:
     )
     if wrong_token_status != 401:
         raise RuntimeError(f"DEMO reset with a wrong credential must return 401, got {wrong_token_status}")
+    operator_status, _ = _http_request(
+        reset_url, method="POST", token=operator_token, body=b"{}"
+    )
+    if operator_status != 401:
+        raise RuntimeError(
+            f"DEMO operator credential must not authorize reset, got {operator_status}"
+        )
 
     reset_status, reset = _http_request(
         reset_url,
@@ -526,6 +533,7 @@ def verify_reset_endpoint(settings: dict[str, str]) -> dict[str, Any]:
     return {
         "dedicated_reset_token_required": True,
         "wrong_token_rejected": True,
+        "operator_token_rejected": True,
         "runs_deleted": int(reset["runs_deleted"]),
         "objects_deleted": int(reset["objects_deleted"]),
         "new_epoch": int(reset["new_epoch"]),
