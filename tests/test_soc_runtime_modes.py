@@ -9,7 +9,7 @@ from services.soc.postgres_store import PostgresSocStore
 def _mode_env(prefix: str) -> dict[str, str]:
     return {
         "SOC_MODE": prefix.lower(),
-        f"{prefix}_DATABASE_URL": f"postgresql://{prefix.lower()}_app:password@db.internal:5432/{prefix.lower()}",
+        f"{prefix}_DATABASE_URL": f"postgresql://{prefix.lower()}_app:password@db.internal:5432/{prefix.lower()}?sslmode=verify-full&sslrootcert=%2Fetc%2Fssl%2Fca.pem",
         f"{prefix}_DATABASE_SCHEMA": prefix.lower(),
         f"{prefix}_KAFKA_BOOTSTRAP_SERVERS": "redpanda:9092",
         f"{prefix}_KAFKA_TOPIC": f"chain2wire.{prefix.lower()}.events.v1",
@@ -105,6 +105,48 @@ def test_demo_reset_and_run_state_are_refused_by_live_repository():
     with pytest.raises(PermissionError, match="disabled outside DEMO"):
         repo.create_demo_run("id", "scenario", "key", epoch=1)
 
+
+
+def test_remote_postgres_requires_verified_tls_for_api_worker_and_migration():
+    env = _mode_env("LIVE")
+    env.update({
+        "LIVE_INGEST_TOKEN": "live-ingest-" + "i" * 48,
+        "LIVE_READ_TOKEN": "live-read-" + "r" * 48,
+        "KAFKA_SECURITY_PROTOCOL": "SSL",
+    })
+    env["LIVE_DATABASE_URL"] = "postgresql://live_app:password@db.example.test:5432/live"
+    settings = SocModeSettings.from_env(environ=env)
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        settings.validate(role="api")
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        settings.validate(role="migrate")
+    env["LIVE_DATABASE_URL"] += "?sslmode=require"
+    settings = SocModeSettings.from_env(environ=env)
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        settings.validate(role="worker")
+    env["LIVE_DATABASE_URL"] = (
+        "postgresql://live_app:password@db.example.test:5432/live"
+        "?sslmode=verify-full&sslrootcert=%2Fetc%2Fssl%2Fca.pem"
+    )
+    settings = SocModeSettings.from_env(environ=env)
+    settings.validate(role="api")
+    settings.validate(role="worker")
+    settings.validate(role="migrate")
+
+
+def test_mode_local_compose_postgres_host_is_allowed_but_cross_mode_host_is_not():
+    env = _mode_env("DEMO")
+    env.update({
+        "DEMO_INGEST_TOKEN": "demo-ingest-" + "i" * 48,
+        "DEMO_READ_TOKEN": "demo-read-" + "r" * 48,
+        "DEMO_OPERATOR_TOKEN": "demo-operator-" + "o" * 48,
+        "DEMO_RESET_TOKEN": "demo-reset-" + "x" * 48,
+    })
+    env["DEMO_DATABASE_URL"] = "postgresql://demo_app:password@demo-postgres:5432/demo"
+    SocModeSettings.from_env(environ=env).validate(role="api")
+    env["DEMO_DATABASE_URL"] = "postgresql://demo_app:password@live-postgres:5432/live"
+    with pytest.raises(RuntimeError, match="sslmode=verify-full"):
+        SocModeSettings.from_env(environ=env).validate(role="api")
 
 
 def test_mode_settings_ignore_generic_soc_and_opposite_mode_infrastructure_fallbacks():
