@@ -1,6 +1,24 @@
 name: Dual-runtime Compose integration
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/dual-runtime-compose-integration.yml"
+      - "docker-compose.yml"
+      - "compose.demo.yaml"
+      - "compose.live.yaml"
+      - "services/ingestion/**"
+      - "services/soc/**"
+      - "services/live/**"
+      - "shared/**"
+      - "dashboard/**"
+      - "scripts/**"
+      - "config/**"
+      - "eval/create_compose_smoke_env.py"
+      - "eval/verify_compose_runtime.py"
+      - "eval/verify_postgres_runtime.py"
+      - "tests/test_compose_runtime_smoke.py"
   push:
     branches: [main]
     paths:
@@ -17,6 +35,7 @@ on:
       - "config/**"
       - "eval/create_compose_smoke_env.py"
       - "eval/verify_compose_runtime.py"
+      - "eval/verify_postgres_runtime.py"
       - "tests/test_compose_runtime_smoke.py"
   workflow_dispatch:
 
@@ -133,6 +152,10 @@ jobs:
       - name: Verify JWT ingestion, durable worker persistence and dashboard
         run: |
           python -m eval.verify_compose_runtime live
+
+      - name: Verify LIVE runtime grants, fixed-tenant RLS and scratch restore
+        run: |
+          python -m eval.verify_postgres_runtime
 
       - name: Capture LIVE diagnostics on failure
         if: failure()

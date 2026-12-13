@@ -75,8 +75,9 @@ class PostgresSocStore:
         self.pool.close()
 
     def _set_tenant(self, conn: Any) -> None:
-        # Search path and tenant context are transaction scoped and cannot
-        # bleed through a pooled connection into another tenant's request.
+        # Search path and session context are transaction scoped. The
+        # checksum-pinned schema migration independently hard-binds RLS to
+        # this schema's DEMO/LIVE tenant; this GUC is not the security authority.
         conn.execute(f"SET LOCAL search_path TO {self.schema}, public")
         conn.execute(
             "SELECT set_config('app.soc_tenant', %s, true)",

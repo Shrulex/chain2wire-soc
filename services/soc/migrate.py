@@ -7,6 +7,26 @@ import re
 from pathlib import Path
 
 
+TENANT_MIGRATION_TOKEN = "__SOC_TENANT__"
+TENANT_SCHEMA_TOKEN = "__SOC_SCHEMA__"
+
+
+def render_migration(sql: str, *, mode: str, schema: str | None = None) -> str:
+    """Render a mode-bound migration without trusting PostgreSQL search_path."""
+    selected_mode = mode.strip().lower()
+    if selected_mode not in {"demo", "live"}:
+        raise RuntimeError("SOC_MODE must be demo or live for PostgreSQL migration")
+    selected_schema = (schema or selected_mode).strip().lower()
+    if selected_schema != selected_mode:
+        raise RuntimeError("SOC_DATABASE_SCHEMA must match SOC_MODE for tenant RLS")
+    tenant = selected_mode.upper()
+    rendered = sql.replace(TENANT_MIGRATION_TOKEN, tenant)
+    rendered = rendered.replace(TENANT_SCHEMA_TOKEN, selected_schema)
+    if TENANT_MIGRATION_TOKEN in rendered or TENANT_SCHEMA_TOKEN in rendered:
+        raise RuntimeError("unrendered tenant/schema token remains in SOC migration")
+    return rendered
+
+
 def apply_soc_migrations(
     database_url: str | None = None,
     *,
@@ -44,7 +64,8 @@ def apply_soc_migrations(
         )
 
     for path in sorted(directory.glob("*.sql")):
-        sql = path.read_text(encoding="utf-8")
+        source_sql = path.read_text(encoding="utf-8")
+        sql = render_migration(source_sql, mode=selected_mode, schema=target_schema)
         checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
         with psycopg.connect(url) as conn:
             conn.execute(f'SET search_path TO "{target_schema}", public')
