@@ -97,7 +97,7 @@ class PostgresLiveRepository:
                 """,
                 (scope_fingerprint, window_start),
             ).fetchone()
-            return int(row[0])
+            return int(row["request_count"])
 
     def _append_audit(
         self,
@@ -116,7 +116,7 @@ class PostgresLiveRepository:
         previous = conn.execute(
             "SELECT entry_hash FROM live_audit_log ORDER BY audit_id DESC LIMIT 1"
         ).fetchone()
-        previous_hash = str(previous[0]) if previous else None
+        previous_hash = str(previous["entry_hash"]) if previous else None
         created_at = datetime.now(timezone.utc)
         body = {
             "tenant_id": "LIVE",
@@ -178,7 +178,7 @@ class PostgresLiveRepository:
             "SELECT event_type, raw_sha256 FROM live_events WHERE tenant_id='LIVE' AND event_id=%s",
             (event_id,),
         ).fetchone()
-        if not existing or str(existing[0]) != record_type or str(existing[1]).strip() != raw_sha256:
+        if not existing or str(existing["event_type"]) != record_type or str(existing["raw_sha256"]).strip() != raw_sha256:
             raise LiveRecordConflict("LIVE event_id already exists with different content")
         return False, event_id
 
@@ -473,14 +473,85 @@ class PostgresLiveRepository:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def verify_audit_chain(self) -> dict[str, Any]:
+        """Verify the append-only audit hash chain against stored row values."""
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT tenant_id, action, actor_scope, actor_fingerprint, event_id,
+                       payload_sha256, details, previous_hash, entry_hash, created_at
+                FROM live_audit_log
+                ORDER BY audit_id
+                """
+            ).fetchall()
+        previous_hash: str | None = None
+        for row in rows:
+            created_at = row["created_at"].astimezone(timezone.utc)
+            body = {
+                "tenant_id": row["tenant_id"],
+                "action": row["action"],
+                "actor_scope": row["actor_scope"],
+                "actor_fingerprint": row["actor_fingerprint"],
+                "event_id": row["event_id"],
+                "payload_sha256": row["payload_sha256"],
+                "details": row["details"],
+                "previous_hash": row["previous_hash"],
+                "created_at": created_at.isoformat(),
+            }
+            actual_previous = row["previous_hash"]
+            expected_hash = hashlib.sha256(_canonical(body).encode("utf-8")).hexdigest()
+            if actual_previous != previous_hash or row["entry_hash"] != expected_hash:
+                return {"valid": False, "entries": len(rows), "failed_audit_id": row.get("audit_id")}
+            previous_hash = row["entry_hash"]
+        return {"valid": True, "entries": len(rows), "head_hash": previous_hash}
+
 
 def apply_migrations(database_url: str, migrations_dir: str | Path | None = None) -> None:
+    """Apply each SQL migration once and reject edited, already-applied migrations."""
     try:
         import psycopg
     except ImportError as exc:
         raise RuntimeError("install the live extra to apply PostgreSQL migrations") from exc
     directory = Path(migrations_dir) if migrations_dir else Path(__file__).with_name("migrations")
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS live_schema_migrations (
+                version TEXT PRIMARY KEY,
+                checksum_sha256 CHAR(64),
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+            """
+        )
+        conn.execute(
+            "ALTER TABLE live_schema_migrations ADD COLUMN IF NOT EXISTS checksum_sha256 CHAR(64)"
+        )
+
     for path in sorted(directory.glob("*.sql")):
         sql = path.read_text(encoding="utf-8")
+        checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
         with psycopg.connect(database_url) as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(731924611)")
+            applied = conn.execute(
+                "SELECT checksum_sha256 FROM live_schema_migrations WHERE version=%s",
+                (path.stem,),
+            ).fetchone()
+            if applied and applied[0] is not None:
+                if str(applied[0]).strip() != checksum:
+                    raise RuntimeError(
+                        f"applied LIVE migration {path.stem} has a different checksum; "
+                        "create a new forward-only migration instead of editing history"
+                    )
+                continue
+            # The SQL is idempotent. A legacy row with a NULL checksum is safely
+            # replayed once and upgraded to a content-verified migration record.
             conn.execute(sql, prepare=False)
+            conn.execute(
+                """
+                INSERT INTO live_schema_migrations(version, checksum_sha256)
+                VALUES (%s, %s)
+                ON CONFLICT (version) DO UPDATE
+                SET checksum_sha256=EXCLUDED.checksum_sha256
+                """,
+                (path.stem, checksum),
+            )
