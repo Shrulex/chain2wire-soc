@@ -18,7 +18,7 @@ export default function ManualPage() {
       <section className="main-panel">
         <header className="topbar">
           <div className="breadcrumb"><Link href="/">WORKSPACE</Link> <span>/</span> OPERATOR MANUAL</div>
-          <div className="topbar-right"><span className="live-indicator" /> SERVICE GUIDE</div>
+          <div className="topbar-right">OPERATOR GUIDE · STATIC HELP</div>
         </header>
         <div className="page-content">
           <div className="page-heading">
