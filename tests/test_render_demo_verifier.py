@@ -52,6 +52,11 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
                 url, 503, "Service Unavailable", {"X-Request-ID": "c" * 32},
                 io.BytesIO(b'{"detail":"Telemetry import is disabled in this hosted read-only deployment."}'),
             )
+        if url.endswith("/api/code-candidates?limit=3"):
+            raise urllib.error.HTTPError(
+                url, 401, "Unauthorized", {},
+                io.BytesIO(b'{"detail":"Valid local dashboard operator token required."}'),
+            )
         if url.endswith("/"):
             return _Response("<html><h1>Chain2Wire</h1></html>")
         if url.endswith("/provenance"):
@@ -62,6 +67,8 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
             return _Response("<html><h1>Telemetry records</h1></html>")
         if url.endswith("/ingest"):
             return _Response("<html><h1>Import telemetry</h1></html>")
+        if url.endswith("/code-candidates"):
+            return _Response("<html><h1>Code candidates</h1></html>")
         return _Response({"detail": "not found"})
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen) as mocked:
@@ -73,7 +80,7 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
 
     assert report["passed"] is True
     assert report["data_mode"] == "empty_no_synthetic_seed"
-    assert report["check_count"] == 17
+    assert report["check_count"] == 19
     assert [
         {key: value for key, value in check.items() if key != "request_id"}
         for check in report["checks"][-4:]
@@ -90,19 +97,78 @@ def test_hosted_verifier_checks_empty_data_and_blocks_all_mutations():
         and all(character in "0123456789abcdef" for character in check["request_id"])
         for check in checks_with_ids
     )
-    assert mocked.call_count == 17
+    assert mocked.call_count == 19
 
 
-def test_hosted_verifier_fails_if_synthetic_seeding_is_enabled():
+def test_hosted_verifier_rejects_inconsistent_seed_summary():
     def fake_urlopen(request, timeout):
         return _Response({
-            "status": "ok", "read_only": True, "demo_mode": True,
+            "status": "ok", "read_only": True, "demo_mode": False,
             "seed_summary": {"scenario_count": 8, "incident_count": 7},
         })
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen):
-        with pytest.raises(RuntimeError, match="synthetic demo mode is still enabled"):
+        with pytest.raises(RuntimeError, match="seed summary should be null"):
             verify("https://api.example.test", "https://dashboard.example.test")
+
+
+def test_hosted_verifier_accepts_seeded_read_only_demo():
+    incident_rows = [
+        {"incident_id": f"synthetic-{index}", "decision": {"final_verdict": verdict}}
+        for index, verdict in enumerate([
+            "NEEDS_HUMAN", "NEEDS_HUMAN", "NEEDS_HUMAN", "NEEDS_HUMAN",
+            "ESCALATE_BLOCK", "DISMISS_FP", "NEEDS_HUMAN",
+        ])
+    ]
+    drift_rows = [{"scenario_id": "m8-benign-no-alert"}]
+
+    def fake_urlopen(request, timeout):
+        url = request.full_url
+        if request.get_method() == "POST":
+            raise urllib.error.HTTPError(url, 405, "Method Not Allowed", {"X-Request-ID": "b" * 32}, None)
+        if url.endswith("/healthz"):
+            return _Response({
+                "status": "ok", "read_only": True, "demo_mode": True,
+                "seed_summary": {"scenario_count": 8, "incident_count": 7},
+            })
+        if url.endswith("/api/health"):
+            return _Response({"status": "ok", "mode": "read-only-research-demo"})
+        if url.endswith("/api/v1/incidents?limit=50") or url.endswith("/api/incidents?limit=50"):
+            return _Response(incident_rows)
+        if url.endswith("/api/v1/telemetry/events?limit=50"):
+            return _Response([])
+        if url.endswith("/api/v1/telemetry/flow-drift?limit=50") or url.endswith("/api/telemetry/flow-drift?limit=50"):
+            return _Response(drift_rows)
+        if url.endswith("/api/ingest/formats"):
+            raise urllib.error.HTTPError(
+                url, 503, "Service Unavailable", {"X-Request-ID": "c" * 32},
+                io.BytesIO(b'{"detail":"Telemetry import is disabled in this hosted read-only deployment."}'),
+            )
+        if url.endswith("/api/code-candidates?limit=3"):
+            raise urllib.error.HTTPError(
+                url, 401, "Unauthorized", {},
+                io.BytesIO(b'{"detail":"Valid local dashboard operator token required."}'),
+            )
+        for page, heading in (
+            ("/", "Chain2Wire"), ("/provenance", "Provenance graph"),
+            ("/verification", "Verification lab"), ("/telemetry", "Telemetry records"),
+            ("/ingest", "Import telemetry"), ("/code-candidates", "Code candidates"),
+        ):
+            if url.endswith(page):
+                return _Response(f"<html><h1>{heading}</h1></html>")
+        return _Response({"detail": "not found"})
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        report = verify(
+            "https://api.example.test",
+            "https://dashboard.example.test",
+            timeout=12,
+        )
+
+    assert report["passed"] is True
+    assert report["data_mode"] == "synthetic_read_only_demo"
+    assert report["check_count"] == 19
+    assert report["checks"][1]["name"] == "api_incidents"
 
 
 def test_hosted_verifier_rejects_credentials_in_base_url():
@@ -118,7 +184,7 @@ def test_verifier_cli_writes_newline_terminated_json_and_sha256(
     output = tmp_path / "evidence" / "render-check.json"
     calls = {}
 
-    def fake_verify(api_url, dashboard_url, timeout):
+    def fake_verify(api_url, dashboard_url, timeout, candidate_ui_token=None):
         calls.update({
             "api_url": api_url,
             "dashboard_url": dashboard_url,
