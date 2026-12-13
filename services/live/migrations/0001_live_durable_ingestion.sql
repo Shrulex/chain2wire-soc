@@ -1,8 +1,11 @@
 -- LIVE-only schema. The DEMO service has a separate SQLite store and never connects here.
 CREATE TABLE IF NOT EXISTS live_schema_migrations (
     version TEXT PRIMARY KEY,
+    checksum_sha256 CHAR(64),
     applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE live_schema_migrations
+    ADD COLUMN IF NOT EXISTS checksum_sha256 CHAR(64);
 
 CREATE TABLE IF NOT EXISTS live_events (
     tenant_id TEXT NOT NULL DEFAULT 'LIVE' CHECK (tenant_id = 'LIVE'),
