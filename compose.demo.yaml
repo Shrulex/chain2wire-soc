@@ -152,7 +152,7 @@ services:
       - ./.local-secrets/kafka/ca.crt:/etc/chain2wire/kafka/ca.crt:ro
       - ./.local-secrets/kafka/chain2wire-demo-api.crt:/etc/chain2wire/kafka/demo-api.crt:ro
       - ./.local-secrets/kafka/chain2wire-demo-api.key:/etc/chain2wire/kafka/demo-api.key:ro
-    networks: ["demo_private", "demo_host_access"]
+    networks: ["demo_private", "demo_dashboard_private", "demo_host_access"]
     depends_on:
       redpanda:
         condition: service_healthy
@@ -243,7 +243,7 @@ services:
       DEMO_OPERATOR_TOKEN: "${DEMO_OPERATOR_TOKEN:?Set DEMO_OPERATOR_TOKEN}"
       DEMO_RESET_TOKEN: "${DEMO_RESET_TOKEN:?Set DEMO_RESET_TOKEN}"
     ports: ["${DEMO_DASHBOARD_BIND:-127.0.0.1}:${DEMO_DASHBOARD_PORT:-3000}:3000"]
-    networks: ["demo_private", "demo_host_access"]
+    networks: ["demo_dashboard_private", "demo_host_access"]
     depends_on:
       demo-api:
         condition: service_healthy
@@ -258,6 +258,10 @@ services:
 
 networks:
   demo_private:
+    internal: true
+  # Only the API and dashboard share this private frontend path. The dashboard
+  # cannot directly reach PostgreSQL, Redpanda or the S3-compatible object store.
+  demo_dashboard_private:
     internal: true
   # Published loopback ports require a non-internal bridge. Masquerading is
   # disabled so this host-access network does not provide general outbound NAT.
