@@ -20,7 +20,6 @@ class LiveKafkaPublisher:
                 acks="all",
                 retries=10,
                 max_in_flight_requests_per_connection=1,
-                enable_idempotence=True,
                 key_serializer=lambda key: key.encode("utf-8"),
                 value_serializer=lambda value: json.dumps(
                     value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
@@ -70,7 +69,6 @@ def create_dlq_producer(settings: Any, *, producer: Any | None = None) -> Any:
         acks="all",
         retries=10,
         max_in_flight_requests_per_connection=1,
-        enable_idempotence=True,
         key_serializer=lambda key: key.encode("utf-8"),
         value_serializer=lambda value: json.dumps(
             value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
