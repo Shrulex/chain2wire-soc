@@ -5,7 +5,7 @@ import os
 import re
 from dataclasses import dataclass
 from typing import Mapping
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,8 +71,31 @@ class LiveSettings:
         )
 
     @staticmethod
-    def _is_postgres_url(value: str) -> bool:
-        return urlsplit(value).scheme in {"postgres", "postgresql"} and bool(urlsplit(value).hostname)
+    def _validate_postgres_url(value: str, *, setting: str) -> None:
+        """Require authenticated TLS for remote PostgreSQL, while permitting the
+        private, single-host Compose database to use its isolated local network.
+        External URLs must verify the server certificate and hostname; encrypted
+        transport without peer verification is not sufficient for LIVE evidence.
+        """
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
+            raise RuntimeError(f"{setting} must be a PostgreSQL connection URL with a host")
+
+        local_hosts = {"localhost", "127.0.0.1", "::1", "live-postgres"}
+        if parsed.hostname.lower() in local_hosts:
+            return
+
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        sslmode = (query.get("sslmode") or [""])[-1].strip().lower()
+        sslrootcert = (query.get("sslrootcert") or [""])[-1].strip()
+        if sslmode != "verify-full":
+            raise RuntimeError(
+                f"{setting} must set sslmode=verify-full for non-local PostgreSQL"
+            )
+        if not sslrootcert:
+            raise RuntimeError(
+                f"{setting} must set sslrootcert for verified PostgreSQL TLS"
+            )
 
     def validate(self, role: str = "api") -> None:
         if role not in {"api", "worker", "migrate"}:
@@ -81,12 +104,16 @@ class LiveSettings:
             raise RuntimeError("LIVE service refuses to start unless CHAIN2WIRE_MODE=LIVE")
 
         if role == "migrate":
-            if not self._is_postgres_url(self.migration_database_url):
-                raise RuntimeError("LIVE_MIGRATION_DATABASE_URL must be a PostgreSQL connection URL")
+            self._validate_postgres_url(
+                self.migration_database_url,
+                setting="LIVE_MIGRATION_DATABASE_URL",
+            )
             return
 
-        if not self._is_postgres_url(self.database_url):
-            raise RuntimeError("LIVE_DATABASE_URL must be a PostgreSQL connection URL")
+        self._validate_postgres_url(
+            self.database_url,
+            setting="LIVE_DATABASE_URL",
+        )
         if not self.kafka_bootstrap_servers:
             raise RuntimeError("LIVE_KAFKA_BOOTSTRAP_SERVERS is required")
         brokers = [part.strip() for part in self.kafka_bootstrap_servers.split(",")]
