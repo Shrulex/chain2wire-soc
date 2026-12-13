@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+
+: "${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}"
+: "${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}"
+: "${LIVE_S3_ACCESS_KEY_ID:?LIVE_S3_ACCESS_KEY_ID is required}"
+: "${LIVE_S3_SECRET_ACCESS_KEY:?LIVE_S3_SECRET_ACCESS_KEY is required}"
+: "${LIVE_RAW_BUCKET:?LIVE_RAW_BUCKET is required}"
+: "${LIVE_EVIDENCE_BUCKET:?LIVE_EVIDENCE_BUCKET is required}"
+
+mc alias set live http://live-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+attempt=0
+until mc ls live >/dev/null 2>&1; do
+  attempt=$((attempt + 1))
+  if [ "$attempt" -ge 40 ]; then
+    echo "MinIO did not become ready" >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+mc mb --ignore-existing "live/$LIVE_RAW_BUCKET"
+mc mb --ignore-existing "live/$LIVE_EVIDENCE_BUCKET"
+mc version enable "live/$LIVE_RAW_BUCKET"
+mc version enable "live/$LIVE_EVIDENCE_BUCKET"
+
+if ! mc admin user info live "$LIVE_S3_ACCESS_KEY_ID" >/dev/null 2>&1; then
+  mc admin user add live "$LIVE_S3_ACCESS_KEY_ID" "$LIVE_S3_SECRET_ACCESS_KEY"
+fi
+mc admin policy create live chain2wire-live-object-access /policy/live-s3-policy.json
+mc admin policy attach live chain2wire-live-object-access --user "$LIVE_S3_ACCESS_KEY_ID"
+
+# Prefix-scoped lifecycle rules preserve immutable historical versions for a
+# bounded grace period while enforcing the operator-selected current retention.
+mc ilm rule add --prefix "LIVE/raw/sha256/" \
+  --expire-days "${LIVE_RAW_RETENTION_DAYS:-180}" \
+  --noncurrent-expire-days "${LIVE_RAW_NONCURRENT_RETENTION_DAYS:-30}" \
+  "live/$LIVE_RAW_BUCKET"
+mc ilm rule add --prefix "LIVE/evidence/sha256/" \
+  --expire-days "${LIVE_EVIDENCE_RETENTION_DAYS:-365}" \
+  --noncurrent-expire-days "${LIVE_EVIDENCE_NONCURRENT_RETENTION_DAYS:-90}" \
+  "live/$LIVE_EVIDENCE_BUCKET"
+
+echo "LIVE buckets, versioning, least-privilege object identity and lifecycle retention are configured."
