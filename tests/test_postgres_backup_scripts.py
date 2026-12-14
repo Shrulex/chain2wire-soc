@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,6 +171,58 @@ def test_encrypted_postgres_backup_and_streaming_transactional_restore(tmp_path:
     assert "--exit-on-error" in restore_args
     assert "--dbname=postgresql://synthetic-live-db" in restore_args
     assert restore_args[-1] == "-"
+
+
+
+def test_real_age_cli_encrypts_and_decrypts_synthetic_postgres_stream(tmp_path: Path):
+    age_binary = shutil.which("age")
+    keygen_binary = shutil.which("age-keygen")
+    if age_binary is None or keygen_binary is None:
+        pytest.skip("real age and age-keygen binaries are not installed")
+
+    bin_dir = _fake_commands(tmp_path)
+    # Keep the synthetic pg_dump/pg_restore executables, but use the real age
+    # binary rather than the fake command used by shell-contract tests.
+    (bin_dir / "age").unlink()
+    env = _environment(tmp_path, bin_dir)
+    identity = tmp_path / "ephemeral-ci-age-identity.txt"
+    generated = subprocess.run(
+        [keygen_binary, "-o", str(identity)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert generated.returncode == 0, generated.stderr
+    identity.chmod(0o600)
+    public_line = next(
+        (line for line in identity.read_text(encoding="utf-8").splitlines()
+         if line.startswith("# public key: ")),
+        None,
+    )
+    assert public_line is not None
+    env["AGE_RECIPIENT"] = public_line.split(":", 1)[1].strip()
+
+    backup = _run(BACKUP_SCRIPT, env)
+    assert backup.returncode == 0, backup.stderr
+    encrypted = next(
+        path for path in Path(env["BACKUP_OUTPUT_DIR"]).iterdir()
+        if path.name.endswith(".dump.age")
+    )
+    ciphertext = encrypted.read_bytes()
+    assert ciphertext.startswith(b"age-encryption.org/v1\\n")
+    assert DUMP_BYTES not in ciphertext
+
+    env.update(
+        {
+            "BACKUP_FILE": str(encrypted),
+            "AGE_IDENTITY_FILE": str(identity),
+            "CONFIRM_RESTORE": "RESTORE-live",
+        }
+    )
+    restored = _run(RESTORE_SCRIPT, env)
+    assert restored.returncode == 0, restored.stderr
+    assert Path(env["RESTORE_CAPTURE"]).read_bytes() == DUMP_BYTES
 
 
 def test_plaintext_backup_and_restore_require_two_explicit_opt_ins(tmp_path: Path):
