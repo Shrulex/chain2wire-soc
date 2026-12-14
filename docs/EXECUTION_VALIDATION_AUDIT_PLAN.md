@@ -239,3 +239,10 @@ The next engineering validation tranche remains broader cross-mode penetration t
 PR #161 is merged at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. Exact implementation head: `66d421887c474d5c8daabae258b52e641d988fa9`. CPU/contract CI, dependency audit and the [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285) passed. The tests inject a PostgreSQL outage after queuing a DEMO/LIVE message, verify the worker retains the Kafka source offset, restore PostgreSQL and prove replay. LIVE re-submits the same raw telemetry and verifies exactly one event for the identical SHA-256. The worker correction also replaces the unsupported asynchronous commit keyword with kafka-python's synchronous `commit()` and uses `TopicPartition` when seeking the original failed offset.
 
 Still outstanding: broker/object-store outage, arbitrary worker termination, sustained backpressure and long-duration load, independent off-host encrypted backup/PITR/restore, production identity-provider acceptance, broader cross-mode penetration testing and empirical public-data research.
+
+
+## 14 December 2026 — OpTC and weak-label admission gates
+
+The metadata/errata audit of OpTC is documented in [docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md](research/OPTC_FEASIBILITY_GATE_2026-12-14.md). A bounded primary study requires exact file inventories/SHA-256, ground-truth PDF transcription, verified eCAR-BRO `bro-id` linkage, matched benign controls and explicit errata flags. Do not download the full ~1 TB archive to the laptop; use a small complete subset only after the ground-truth join can be reproduced.
+
+For DIVE, preserve original per-tool labels, Power-based multi-tool aggregate labels and post-hoc validation separately. Dataset licence CC BY 4.0 does not grant the DIVE framework's CC BY-NC 4.0 rights or replace the publication article's CC BY-NC-ND 4.0 licence. Neither weak-label agreement nor OpTC metadata review is a Chain2Wire detection-performance result.
