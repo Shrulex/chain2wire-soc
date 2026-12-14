@@ -166,7 +166,7 @@ The existing `eval/import_smartbugs_curated.py` importer is an engineering path 
 
 A successful ephemeral GitHub Actions preflight (run `49000179509`) imported 143/143 contracts (0 skipped) and emitted 72,028 syntax nodes, including 212 weak positive node labels. The split was 100/21/22 contracts and exact-SHA grouped only; clone/template/repository lineage leakage remains possible. All 143 files lacked SPDX declarations; source licences remain unreviewed and `license_verified=false`. Only aggregate metadata was retained; source and graph JSONL were deleted after the run. No model was trained and no metric was computed. A positive node label represents an upstream vulnerable-line annotation, not exploitability proof; unannotated nodes are weak localization negatives, not verified-safe code. Do not use this source for binary safe/vulnerable contract classification or false-positive-rate estimation.
 
- 
+
 ## Engineering baseline reconciliation — 14 December 2026
 
 This manifest is documentation-only and is reconciled to application main commit a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78. Since the earlier dataset screen, the unified DEMO/LIVE implementation (PR #146) and the database/runtime recovery hardening (PRs #155, #158 and #159) have merged. Exact engineering evidence and boundaries are recorded in the current research status matrix and LIVE production-readiness ledger.
