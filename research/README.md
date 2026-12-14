@@ -47,6 +47,7 @@ No model training or evaluation should proceed until the relevant dataset passes
 - [Pre-registered research protocol](method/RESEARCH_PROTOCOL_2026-12-12.md)
 - [Canonical dataset manifest](../docs/research/DATASET_MANIFEST.md)
 - [Research status and acceptance matrix](../docs/research/RESEARCH_STATUS_2026-12-14.md)
+- [Baseline deep-research gap reconciliation](../docs/research/BASELINE_RESEARCH_GAP_RECONCILIATION_2026-12-14.md)
 - [First-review and viva guide](../docs/research/FIRST_REVIEW_AND_VIVA_GUIDE.md)
 - [Experiment log](../docs/research/EXPERIMENT_LOG.md)
 - [Failure and contradiction register](../docs/research/FAILURE_ANALYSIS.md)
