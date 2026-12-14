@@ -102,3 +102,9 @@ This closes the named **PostgreSQL outage/replay and duplicate-delivery acceptan
 A focused source-level audit of OpTC's public metadata, eCAR notes and errata is recorded in [OPTC_FEASIBILITY_GATE_2026-12-14.md](OPTC_FEASIBILITY_GATE_2026-12-14.md). OpTC exposes endpoint eCAR, network BRO, and eCAR-BRO FLOW-START records with `bro-id`, making it a credible H1 candidate. However, the release warns of incomplete `short` subsets, duplicate process objects, missing module-load hashes, invalid FLOW-OPEN acuity values and inconsistent paths. The ground-truth PDF has not been transcribed into telemetry event mappings, and no selected files have been hashed. OpTC therefore remains unadmitted and yields no metric.
 
 DIVE's dataset paper documents Power-based multi-tool label aggregation followed by post-hoc validation and makes individual tool labels available. This provides traceable weak labels, not independent exploit-confirmed ground truth. Its dataset CC BY 4.0 licence is distinct from the framework CC BY-NC 4.0 and article CC BY-NC-ND 4.0 licences. A DIVE model can only be described as agreement with the published weak-label process unless an independent validation set is constructed.
+
+
+
+## DIVE evidence and licensing note
+
+DIVE is a weak-label candidate, not an independent ground-truth detector benchmark. Its paper describes Power-based multi-tool aggregation followed by post-hoc validation; individual tool outputs are also provided. Keep those label layers distinct in any downstream experiment. Dataset CC BY 4.0, framework code CC BY-NC 4.0 and article CC BY-NC-ND 4.0 are separate licence scopes. No DIVE model is trained or claimed in this repository.
