@@ -283,11 +283,14 @@ def run_stream_worker(
                         settings=config, store=repository, engine=pipeline,
                         object_store=objects, dlq=quarantine_bus,
                     )
-                    bus.commit(asynchronous=False)
+                    # kafka-python commit() is synchronous and waits for the
+                    # broker acknowledgement before the next poll.
+                    bus.commit()
                 except Exception:
                     logger.exception("SOC stream failure; retaining source offset")
                     try:
-                        bus.seek(message.topic_partition, message.offset)
+                        from kafka.structs import TopicPartition
+                        bus.seek(TopicPartition(message.topic, message.partition), message.offset)
                     except Exception:
                         logger.exception("SOC stream seek recovery failed")
                     sleep(2)

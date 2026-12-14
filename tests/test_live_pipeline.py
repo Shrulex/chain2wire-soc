@@ -130,7 +130,6 @@ class FakeMessage:
     topic = "chain2wire.live.events.v1"
     partition = 0
     offset = 7
-    topic_partition = ("chain2wire.live.events.v1", 0)
 
     def __init__(self, value: bytes):
         self.value = value
@@ -263,8 +262,8 @@ class FakeConsumer:
         item, self.msg = self.msg, None
         return {0: [item]}
 
-    def commit(self, *, asynchronous=True):
-        self.commits.append(asynchronous)
+    def commit(self, offsets=None):
+        self.commits.append(offsets)
         if self.fail_commit:
             raise RuntimeError("broker commit unavailable")
         self.stop_event.set()
@@ -291,7 +290,7 @@ def test_worker_commits_only_after_database_persistence(monkeypatch):
     )
 
     assert len(repo.persisted) == 1
-    assert consumer.commits == [False]
+    assert consumer.commits == [None]
     assert consumer.seeks == []
     assert consumer.closed
 
@@ -310,5 +309,35 @@ def test_worker_does_not_commit_when_postgres_persistence_fails(monkeypatch):
     )
 
     assert consumer.commits == []
-    assert consumer.seeks == [(msg.topic_partition, msg.offset)]
+    assert len(consumer.seeks) == 1
+    topic_partition, offset = consumer.seeks[0]
+    assert topic_partition.topic == msg.topic
+    assert topic_partition.partition == msg.partition
+    assert offset == msg.offset
     assert consumer.closed
+
+
+
+def test_worker_seeks_original_partition_when_commit_acknowledgement_fails(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    stop = threading.Event()
+    msg = FakeMessage(json.dumps(envelope()).encode())
+    consumer = FakeConsumer(msg, stop, fail_commit=True)
+    repo, objects, dlq = FakeRepository(), FakeObjectStore(), FakeDLQ()
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    run_worker(
+        settings=make_settings(), repository=repo, object_store=objects,
+        consumer=consumer, dlq_producer=dlq, stop_event=stop, sleep=lambda _seconds: None,
+    )
+
+    # The database write may have succeeded before the broker acknowledgement
+    # failed. Re-seek the exact source partition/offset so idempotent persistence
+    # protects the next delivery.
+    assert len(repo.persisted) == 1
+    assert consumer.commits == [None]
+    assert len(consumer.seeks) == 1
+    topic_partition, offset = consumer.seeks[0]
+    assert topic_partition.topic == msg.topic
+    assert topic_partition.partition == msg.partition
+    assert offset == msg.offset

@@ -257,9 +257,9 @@ def run_worker(
                         processed=not result.get("quarantined", False),
                         event_id=result.get("event_id"),
                     )
-                    # kafka-python commits asynchronously by default. Wait for
-                    # broker acknowledgement before polling the next record.
-                    bus.commit(asynchronous=False)
+                    # kafka-python's commit() is synchronous. Do not use the
+                    # confluent-kafka asynchronous keyword here: it is unsupported.
+                    bus.commit()
                 except Exception as exc:
                     # Transient PostgreSQL/S3/Kafka failures do not advance
                     # the Kafka offset. The same event is replayed on recovery.
@@ -269,7 +269,8 @@ def run_worker(
                         pass
                     logger.exception("LIVE processing failed; retaining broker offset")
                     try:
-                        bus.seek(message.topic_partition, message.offset)
+                        from kafka.structs import TopicPartition
+                        bus.seek(TopicPartition(message.topic, message.partition), message.offset)
                     except Exception:
                         logger.exception("failed to seek the LIVE consumer back to failed offset")
                     sleep(2)
