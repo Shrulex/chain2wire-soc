@@ -28,6 +28,7 @@ class FakeS3:
     def __init__(self):
         self.objects: dict[tuple[str, str], tuple[bytes, dict[str, str], str]] = {}
         self.put_calls = 0
+        self.page_size = 1
 
     def seed(self, bucket: str, role: str, body: bytes, *, tenant: str = "LIVE") -> tuple[str, str]:
         digest = hashlib.sha256(body).hexdigest()
@@ -43,7 +44,7 @@ class FakeS3:
             if bucket == Bucket and key.startswith(Prefix)
         ]
         offset = int(ContinuationToken or "0")
-        page = selected[offset:offset + MaxKeys]
+        page = selected[offset:offset + min(MaxKeys, self.page_size)]
         next_offset = offset + len(page)
         truncated = next_offset < len(selected)
         result = {"Contents": page, "IsTruncated": truncated}
