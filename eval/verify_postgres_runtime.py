@@ -446,7 +446,7 @@ def _connection_url(settings: dict[str, str], database: str) -> str:
 
     user = quote(settings["LIVE_POSTGRES_USER"], safe="")
     password = quote(settings["LIVE_POSTGRES_PASSWORD"], safe="")
-    return f"postgresql://{user}:{password}@live-postgres:5432/{database}"
+    return f"postgresql://{user}:{password}@127.0.0.1:5432/{database}"
 
 
 def _generate_age_identity(age_keygen: str, identity_path: str) -> str:
@@ -509,10 +509,11 @@ def verify_encrypted_backup_scripts(settings: dict[str, str]) -> dict[str, Any]:
     import tempfile
     from pathlib import Path
 
-    age = shutil.which("age")
+    if shutil.which("age") is None:
+        raise RuntimeError("age must be installed for encrypted backup acceptance")
     age_keygen = shutil.which("age-keygen")
-    if not age or not age_keygen:
-        raise RuntimeError("age and age-keygen must be installed for encrypted backup acceptance")
+    if age_keygen is None:
+        raise RuntimeError("age-keygen must be installed for encrypted backup acceptance")
 
     source_db = require_identifier(settings["LIVE_POSTGRES_DB"], "LIVE_POSTGRES_DB")
     owner = require_identifier(settings["LIVE_POSTGRES_USER"], "LIVE_POSTGRES_USER")
@@ -539,17 +540,14 @@ def verify_encrypted_backup_scripts(settings: dict[str, str]) -> dict[str, Any]:
             backup_dir.mkdir(mode=0o700)
 
             compose = shlex.join(COMPOSE)
-            wrapper_template = (
-                "#!/usr/bin/env bash\n"
-                "set -Eeuo pipefail\n"
-                f"exec {compose} exec -T -e PGPASSWORD live-postgres {tool} \"$@\"\n"
-            )
             for tool in ("pg_dump", "pg_restore"):
                 wrapper = shim_dir / tool
-                wrapper.write_text(
-                    wrapper_template.format(tool=tool),
-                    encoding="utf-8",
+                wrapper_text = (
+                    "#!/usr/bin/env bash\n"
+                    "set -Eeuo pipefail\n"
+                    f"exec {compose} exec -T -e PGPASSWORD live-postgres {tool} \"$@\"\n"
                 )
+                wrapper.write_text(wrapper_text, encoding="utf-8")
                 wrapper.chmod(0o700)
 
             identity = root / "age-identity.txt"
@@ -564,7 +562,6 @@ def verify_encrypted_backup_scripts(settings: dict[str, str]) -> dict[str, Any]:
                     "BACKUP_ENCRYPTION": "age",
                     "BACKUP_OUTPUT_DIR": str(backup_dir),
                     "AGE_RECIPIENT": recipient,
-                    "LIVE_POSTGRES_PASSWORD": password,
                     "PGPASSWORD": password,
                     "PATH": str(shim_dir) + os.pathsep + script_env.get("PATH", ""),
                 }
@@ -580,7 +577,7 @@ def verify_encrypted_backup_scripts(settings: dict[str, str]) -> dict[str, Any]:
             script_env["LIVE_MIGRATION_DATABASE_URL"] = _connection_url(
                 settings, source_db
             )
-            backup_result = _run_backup_script(backup_script, env=script_env)
+            _run_backup_script(backup_script, env=script_env)
             encrypted_files = list(backup_dir.glob("*.dump.age"))
             if len(encrypted_files) != 1 or list(backup_dir.glob("*.dump")):
                 raise RuntimeError(
@@ -655,15 +652,18 @@ def verify_encrypted_backup_scripts(settings: dict[str, str]) -> dict[str, Any]:
                 raise RuntimeError(
                     "age-encrypted PostgreSQL restore differs from the source table-count/audit-chain snapshot"
                 )
+            restore_succeeded = (
+                "Restore command completed for SOC_MODE=live" in restore_result.stdout
+            )
+            if not restore_succeeded:
+                raise RuntimeError("encrypted restore did not report successful completion")
             return {
                 "encrypted_backup_sha256": actual_digest,
                 "encrypted_file_mode": "0600",
                 "plaintext_dump_published": False,
                 "wrong_identity_rejected": True,
                 "scratch_unchanged_after_wrong_identity": True,
-                "matching_identity_restore_succeeded": (
-                    "Restore command completed for SOC_MODE=live" in restore_result.stdout
-                ),
+                "matching_identity_restore_succeeded": restore_succeeded,
                 "source_restore_snapshot_match": True,
                 "snapshot_fields_checked": len(source_snapshot.split("|")),
             }
