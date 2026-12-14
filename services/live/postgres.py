@@ -162,7 +162,7 @@ class PostgresLiveRepository:
             ("chain2wire:LIVE:actor:" + actor_id).encode("utf-8")
         ).hexdigest()
         now = datetime.now(timezone.utc)
-        expires_at = now + timedelta(hours=1)
+        expires_at = now + timedelta(minutes=61)
         with self.pool.connection() as conn:
             with conn.transaction():
                 # Bound table growth without deleting any currently valid
