@@ -6,9 +6,11 @@ scratch restore database; it never writes to the user's persistent deployment.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import shutil
 import secrets
 import subprocess
 from typing import Any
@@ -438,15 +440,257 @@ def verify_scratch_database_restore(settings: dict[str, str]) -> dict[str, Any]:
             _container_command(["rm", "-f", dump_path], password=password, allow_failure=True)
 
 
+
+def _connection_url(settings: dict[str, str], database: str) -> str:
+    from urllib.parse import quote
+
+    user = quote(settings["LIVE_POSTGRES_USER"], safe="")
+    password = quote(settings["LIVE_POSTGRES_PASSWORD"], safe="")
+    return f"postgresql://{user}:{password}@live-postgres:5432/{database}"
+
+
+def _generate_age_identity(age_keygen: str, identity_path: str) -> str:
+    result = subprocess.run(
+        [age_keygen, "-o", identity_path],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    if result.returncode != 0:
+        raise RuntimeError("age-keygen failed while creating an ephemeral CI identity")
+    os.chmod(identity_path, 0o600)
+    public_line = next(
+        (
+            line for line in open(identity_path, encoding="utf-8").read().splitlines()
+            if line.startswith("# public key: ")
+        ),
+        None,
+    )
+    if public_line is None:
+        raise RuntimeError("age-keygen did not write a public recipient")
+    recipient = public_line.split(":", 1)[1].strip()
+    if not recipient.startswith("age1"):
+        raise RuntimeError("age-keygen returned an invalid public recipient")
+    return recipient
+
+
+def _run_backup_script(
+    script: str,
+    *,
+    env: dict[str, str],
+    timeout: int = 180,
+    allow_failure: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(
+        ["bash", script],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=timeout,
+    )
+    if not allow_failure and result.returncode != 0:
+        detail = (result.stderr or result.stdout)[-1800:]
+        raise RuntimeError(
+            f"{os.path.basename(script)} failed with exit {result.returncode}: {detail}"
+        )
+    return result
+
+
+def verify_encrypted_backup_scripts(settings: dict[str, str]) -> dict[str, Any]:
+    """Exercise the repository's age backup scripts against the disposable LIVE Postgres service.
+
+    pg_dump and pg_restore execute in the isolated Compose PostgreSQL container;
+    only encrypted backup bytes and the ephemeral age identity exist on the runner.
+    The decrypted stream is piped directly into pg_restore for a scratch database.
+    """
+    import shlex
+    import tempfile
+    from pathlib import Path
+
+    age = shutil.which("age")
+    age_keygen = shutil.which("age-keygen")
+    if not age or not age_keygen:
+        raise RuntimeError("age and age-keygen must be installed for encrypted backup acceptance")
+
+    source_db = require_identifier(settings["LIVE_POSTGRES_DB"], "LIVE_POSTGRES_DB")
+    owner = require_identifier(settings["LIVE_POSTGRES_USER"], "LIVE_POSTGRES_USER")
+    password = settings["LIVE_POSTGRES_PASSWORD"]
+    scratch_db = "c2w_age_restore_" + secrets.token_hex(6)
+    scratch_created = False
+
+    try:
+        _container_command(
+            ["createdb", "-w", "-h", "127.0.0.1", "-U", owner, scratch_db],
+            password=password,
+        )
+        scratch_created = True
+
+        repo_root = Path(__file__).resolve().parents[1]
+        backup_script = str(repo_root / "scripts" / "backup_soc_database.sh")
+        restore_script = str(repo_root / "scripts" / "restore_soc_database.sh")
+
+        with tempfile.TemporaryDirectory(prefix="chain2wire-age-live-ci-") as temporary:
+            root = Path(temporary)
+            shim_dir = root / "bin"
+            backup_dir = root / "backups"
+            shim_dir.mkdir(mode=0o700)
+            backup_dir.mkdir(mode=0o700)
+
+            compose = shlex.join(COMPOSE)
+            wrapper_template = (
+                "#!/usr/bin/env bash\n"
+                "set -Eeuo pipefail\n"
+                f"exec {compose} exec -T -e PGPASSWORD live-postgres {tool} \"$@\"\n"
+            )
+            for tool in ("pg_dump", "pg_restore"):
+                wrapper = shim_dir / tool
+                wrapper.write_text(
+                    wrapper_template.format(tool=tool),
+                    encoding="utf-8",
+                )
+                wrapper.chmod(0o700)
+
+            identity = root / "age-identity.txt"
+            wrong_identity = root / "wrong-age-identity.txt"
+            recipient = _generate_age_identity(age_keygen, str(identity))
+            _generate_age_identity(age_keygen, str(wrong_identity))
+
+            script_env = os.environ.copy()
+            script_env.update(
+                {
+                    "SOC_MODE": "live",
+                    "BACKUP_ENCRYPTION": "age",
+                    "BACKUP_OUTPUT_DIR": str(backup_dir),
+                    "AGE_RECIPIENT": recipient,
+                    "LIVE_POSTGRES_PASSWORD": password,
+                    "PGPASSWORD": password,
+                    "PATH": str(shim_dir) + os.pathsep + script_env.get("PATH", ""),
+                }
+            )
+            script_env.pop("ALLOW_UNENCRYPTED_BACKUP", None)
+            script_env.pop("AGE_IDENTITY_FILE", None)
+            script_env.pop("BACKUP_FILE", None)
+            script_env.pop("CONFIRM_RESTORE", None)
+
+            # The pg_dump shim runs inside live-postgres, where the service DNS
+            # name and database are reachable. The backup itself is encrypted
+            # on the runner and is never materialised as plaintext.
+            script_env["LIVE_MIGRATION_DATABASE_URL"] = _connection_url(
+                settings, source_db
+            )
+            backup_result = _run_backup_script(backup_script, env=script_env)
+            encrypted_files = list(backup_dir.glob("*.dump.age"))
+            if len(encrypted_files) != 1 or list(backup_dir.glob("*.dump")):
+                raise RuntimeError(
+                    "encrypted backup script did not publish exactly one ciphertext and no plaintext dump"
+                )
+            encrypted_file = encrypted_files[0]
+            sidecar = Path(str(encrypted_file) + ".sha256")
+            if not sidecar.is_file():
+                raise RuntimeError("encrypted backup script did not publish its SHA-256 sidecar")
+            actual_digest = hashlib.sha256(encrypted_file.read_bytes()).hexdigest()
+            expected_digest = sidecar.read_text(encoding="utf-8").split()[0]
+            if not re.fullmatch(r"[0-9a-f]{64}", expected_digest) or actual_digest != expected_digest:
+                raise RuntimeError("encrypted PostgreSQL backup SHA-256 sidecar did not verify")
+            if encrypted_file.stat().st_mode & 0o777 != 0o600:
+                raise RuntimeError("encrypted PostgreSQL backup must be mode 0600")
+            published_files = {item.name for item in backup_dir.iterdir()}
+            if published_files != {encrypted_file.name, sidecar.name}:
+                raise RuntimeError("backup script left an unexpected temporary or plaintext file")
+
+            restore_env = script_env.copy()
+            restore_env.update(
+                {
+                    "LIVE_MIGRATION_DATABASE_URL": _connection_url(
+                        settings, scratch_db
+                    ),
+                    "BACKUP_FILE": str(encrypted_file),
+                    "AGE_IDENTITY_FILE": str(wrong_identity),
+                    "CONFIRM_RESTORE": "RESTORE-live",
+                }
+            )
+            wrong_key = _run_backup_script(
+                restore_script,
+                env=restore_env,
+                timeout=120,
+                allow_failure=True,
+            )
+            if wrong_key.returncode == 0 or "Restore command completed" in wrong_key.stdout:
+                raise RuntimeError("encrypted backup restore unexpectedly accepted the wrong age identity")
+
+            empty_after_wrong_key = _psql(
+                user=owner,
+                password=password,
+                database=scratch_db,
+                sql=(
+                    "SELECT CASE WHEN to_regclass('public.live_events') IS NULL "
+                    "THEN 'absent' ELSE 'present' END || '|' || "
+                    "CASE WHEN to_regclass('live.soc_records') IS NULL "
+                    "THEN 'absent' ELSE 'present' END"
+                ),
+            ).stdout.strip()
+            if empty_after_wrong_key != "absent|absent":
+                raise RuntimeError(
+                    "wrong-key restore left application tables in the scratch database"
+                )
+
+            # Restore with the matching identity. age decrypts to stdout and
+            # pg_restore consumes stdin via Docker Compose; no plaintext dump
+            # is written to the host filesystem.
+            restore_env["AGE_IDENTITY_FILE"] = str(identity)
+            restore_result = _run_backup_script(
+                restore_script,
+                env=restore_env,
+                timeout=180,
+            )
+            source_snapshot = _database_snapshot(
+                user=owner, password=password, database=source_db
+            )
+            restored_snapshot = _database_snapshot(
+                user=owner, password=password, database=scratch_db
+            )
+            if source_snapshot != restored_snapshot:
+                raise RuntimeError(
+                    "age-encrypted PostgreSQL restore differs from the source table-count/audit-chain snapshot"
+                )
+            return {
+                "encrypted_backup_sha256": actual_digest,
+                "encrypted_file_mode": "0600",
+                "plaintext_dump_published": False,
+                "wrong_identity_rejected": True,
+                "scratch_unchanged_after_wrong_identity": True,
+                "matching_identity_restore_succeeded": (
+                    "Restore command completed for SOC_MODE=live" in restore_result.stdout
+                ),
+                "source_restore_snapshot_match": True,
+                "snapshot_fields_checked": len(source_snapshot.split("|")),
+            }
+    finally:
+        if scratch_created:
+            _container_command(
+                [
+                    "dropdb", "-w", "-h", "127.0.0.1", "-U", owner,
+                    "--if-exists", scratch_db,
+                ],
+                password=password,
+                allow_failure=True,
+            )
+
+
+
 def main() -> None:
     settings = read_dotenv(".env.live")
     role_report = verify_role_and_rls(settings)
     restore_report = verify_scratch_database_restore(settings)
+    encrypted_restore_report = verify_encrypted_backup_scripts(settings)
     print(json.dumps({
         "passed": True,
         "mode": "LIVE",
         "role_and_rls": role_report,
         "scratch_restore": restore_report,
+        "encrypted_backup_restore": encrypted_restore_report,
         "scope": "ephemeral Compose database only; not off-host backup or disaster-recovery acceptance",
     }, indent=2, sort_keys=True))
 
