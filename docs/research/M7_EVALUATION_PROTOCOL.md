@@ -162,3 +162,13 @@ For every run record:
 - raw prediction hash, failure modes, and deviations.
 
 Synthetic M6 mechanism experiments remain separate from public-dataset model results. Never report fixture pass rates as detection accuracy, and never insert estimates or illustrative values in the results registry.
+
+## Held-out calibration and attack-family reporting (benchmark v0.3.0)
+
+The evaluator reports Brier score and fixed-width 10-bin expected calibration error (ECE) in addition to thresholded confusion metrics, PR-AUC and ROC-AUC. These are probability-quality diagnostics: the input score must be a model probability in [0,1], not an arbitrary ranking score. ECE depends on the chosen binning scheme, so the report records the bin count and must not be compared across studies with different calibration protocols without qualification.
+
+The held-out test report also includes descriptive slices by the dataset-provided `family` field. Every slice reports its sample count, unique group count and independent group support for each class. Metrics are withheld unless both classes have at least two independent groups in that family. The global decision threshold is selected only on validation and is reused unchanged for every test family. Missing family annotations are reported as `unassigned`; they are never inferred from ports, filenames or model predictions.
+
+These slices do **not** constitute an unseen-family generalisation test. That requires a separate split protocol that holds out entire attack families before model selection, records the family assignment manifest, and does not expose those labels during training or threshold selection. Family slices are descriptive diagnostics and cannot be used to retune the global threshold after inspecting test results.
+
+Calibration and family metrics are only computed for manifest-approved datasets and prediction files bound to exact dataset and source hashes. Synthetic fixtures validate evaluator mechanics only; they are not empirical detection evidence.
