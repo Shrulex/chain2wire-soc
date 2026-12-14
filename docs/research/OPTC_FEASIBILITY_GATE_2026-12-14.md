@@ -2,7 +2,7 @@
 
 **Audit date:** 14 December 2026  
 **Application baseline:** `445c648ba431e4f79d902e235640ab7c7c8282b9`  
-**Decision:** promising bounded cross-layer candidate; **not admitted for empirical detection claims**.
+**Decision:** corrected OpTC Version 1.0 is the preferred candidate; **not admitted for empirical detection claims**. The original DARPA release remains the upstream reference, not the preferred source for a new pilot.
 
 ## 1. Official release evidence
 
@@ -113,3 +113,14 @@ The output calls identifier overlap a *candidate* only and sets `semantic_join_v
 ## 10. Script and report safety boundaries
 
 The profiler is a structural audit aid. It is not an OpTC-specific parser validated on the released telemetry, because no archive file has yet been retrieved. Validate its JSONL assumptions on one small authorised file before profiling a broader subset. Preserve the original archive file hashes alongside any converted JSONL output; a converted file's hash does not replace the source archive hash. The current tool reports key overlap only and intentionally never treats `uid`, `id` or other candidate fields as semantically verified joins.
+
+
+## 11. Corrected OpTC Version 1.0 — preferred but not admitted
+
+The [corrected OpTC dataset](https://doi.org/10.57745/UXCWOC), released by INRIA/DGA/AMIAD on 28 January 2026, is now the preferred candidate over the original Five Directions archive. The authors report correcting identifier mismatches and providing host- and network-level labels. The associated ACSAC Workshops 2025 paper is [DOI 10.1109/ACSACW69556.2025.00064](https://doi.org/10.1109/ACSACW69556.2025.00064); the [project page](https://correctedoptc.inria.fr/) links the dataset and correction scripts.
+
+The new release is only **partially corrected**, not guaranteed error-free. The authors' presentation reports three correction passes, with erroneous events decreasing from 4.22% to 1.60%; 28.24% of processes still had errors after the third pass. Its network labels are derived from C2/compromised-client context, Zeek filtering and manual review, while host labels use malware-agent PIDs and process-tree propagation. Some network-only clients are labelled by similar C2 behaviour despite missing eCAR; this is a documented uncertainty, not a cross-layer join. The presentation explicitly lists future work to merge label sources and distinguish malicious, related-to-malicious and benign events. Keep all source-native label provenance and unknowns; do not treat these labels as independently adjudicated ground truth.
+
+The Data Gouv deposit is Version 1.0 (28 January 2026), with ten daily TAR archives plus a small README. The smallest listed TAR is 12.5 GB; other listed days include 63.1 GB, 64.9 GB, 87.2 GB and 104.3 GB. Its rights field is **Custom Dataset Terms**. No data has been downloaded and no terms have been accepted. See [the detailed corrected-release gate](CORRECTED_OPTC_DATASET_GATE_2026-12-14.md).
+
+The current profiler accepts extracted bounded JSONL/NDJSON, not TAR archives. No corrected-release file has been profiled. The new release changes the preferred research target, but not the admission state: no OpTC labels, model metrics or H1 result are claimed.

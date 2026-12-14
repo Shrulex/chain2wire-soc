@@ -20,6 +20,18 @@
 
 **Decision:** high-priority candidate, not admitted. First acquire only a deliberately bounded, checksummed, ground-truth-linked slice after a full inventory confirms the slice is manageable and legally clear. If only the incomplete `short` partition is small, do not substitute it for the complete evaluation partition without documenting missing-data bias.
 
+## 1A. Corrected version of DARPA OpTC (preferred source; not admitted)
+
+**Source:** [Recherche Data Gouv Version 1.0, DOI 10.57745/UXCWOC](https://doi.org/10.57745/UXCWOC), published 28 January 2026; [official project page](https://correctedoptc.inria.fr/); associated ACSAC Workshops paper [10.1109/ACSACW69556.2025.00064](https://doi.org/10.1109/ACSACW69556.2025.00064).
+
+The INRIA/DGA/AMIAD authors describe correcting identifier mismatches and providing network- and host-level labels. The Data Gouv record lists ten daily TAR archives plus a README; the smallest listed archive is 12.5 GB and some days exceed 100 GB. Its dataset rights field is **Custom Dataset Terms**, not a generic CC licence. File access being publicly listed does not replace review of those terms. No archive was acquired and no terms were accepted.
+
+**Label lineage / limitations:** the authors' presentation describes network labels built from C2/compromised-client context, Zeek filtering and manual verification; it also labels some undocumented clients based on similar C2 patterns despite missing eCAR records. Host labels are built from malware-agent PIDs and process-tree propagation, where descendant activity inherits the malicious label. These are traceable research labels, but not independent per-event human adjudication. Their future-work slide recommends at least three classes (malicious, related-to-malicious, benign), so Chain2Wire must preserve unknown and related-to-malicious states rather than forcing a binary label.
+
+The presentation reports three correction passes; the erroneous-event share fell from 4.22% to 1.60%, while 28.24% of processes still had errors after the third pass. These are author-reported figures, not Chain2Wire results or proof the release is error-free. It also compares three IDS on three critical clients under different label sets, showing sensitivity to label choice; that selected experiment is not a general-purpose detector benchmark.
+
+**Decision:** preferred over the original DARPA archive for a new OpTC pilot, but not admitted. The precise file/member inventory, correction-script provenance, Custom Dataset Terms, host-count/time-window discrepancies and independently reviewable label mapping remain unresolved. The current Chain2Wire profiler accepts JSONL/NDJSON, not TAR; no corrected-release profiling is claimed. See [the detailed admission gate](../../docs/research/CORRECTED_OPTC_DATASET_GATE_2026-12-14.md).
+
 ## 2. LANL Unified Host-and-Network Dataset (2017)
 
 **Source:** [official LANL dataset page](https://csr.lanl.gov/data/2017/) and [COMIDDS dataset catalogue](https://fkie-cad.github.io/COMIDDS/content/datasets/unified_host_and_network_dataset/).
@@ -279,3 +291,8 @@ The official OpTC metadata screen and pilot gate are now documented in [OPTC_FEA
 The DIVE paper describes labels aggregated using a Power-based multi-tool voting procedure followed by post-hoc validation, while retaining individual tool labels. This is traceable weak supervision, not independently adjudicated exploit ground truth. Preserve the per-tool matrix, aggregate label and post-hoc correction state separately. A model trained and tested on these labels measures agreement with the published label-generation process; it must not be reported as verified vulnerability-detection accuracy.
 
 Licence scopes are distinct: the **dataset** is CC BY 4.0; the **DIVE framework code** is CC BY-NC 4.0; the **Scientific Data article** has a separate CC BY-NC-ND 4.0 licence. Do not infer software or article redistribution rights from the dataset licence. See the [DIVE paper](https://www.nature.com/articles/s41597-026-07025-5) and [framework repository](https://github.com/DIVE4Data/DIVE).
+
+
+## Corrected OpTC source correction and label-sensitivity decision — 14 December 2026
+
+The corrected Version 1.0 release is the preferred candidate, but its custom terms, archive scale and researcher-derived label lineage keep it outside the admitted benchmark list. Preserve the original DARPA archive only as upstream lineage and a correction-comparison reference. See [corrected OpTC gate](../../docs/research/CORRECTED_OPTC_DATASET_GATE_2026-12-14.md) and the [associated workshop publication](https://doi.org/10.1109/ACSACW69556.2025.00064).

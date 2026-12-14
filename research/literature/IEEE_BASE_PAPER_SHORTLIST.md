@@ -127,3 +127,16 @@ Two recent studies are useful as evaluation-design references rather than replac
 - **Version context and control construction in machine learning detection of malicious package updates across npm and PyPI** (2026): the study pairs a malicious release with the package's preceding version as a candidate control, and uses package-grouped and temporal evaluation. Link: [Scientific Reports article](https://www.nature.com/articles/s41598-026-71750-5).
 
 These papers reinforce the need to preserve “presumed benign” semantics, deduplicate package lineage, and use temporal holdouts. They do not admit any dataset to Chain2Wire, and their metrics are not project results.
+
+
+## Supplementary dataset-correction and label-provenance reference (not counted in the 20-paper shortlist)
+
+### A New Hope for DARPA OpTC
+
+- **Venue / year:** 18th Cyber Security Experimentation and Test Workshop, ACSAC 2025 Workshops; IEEE Xplore record added 9 March 2026.
+- **DOI / record:** [10.1109/ACSACW69556.2025.00064](https://doi.org/10.1109/ACSACW69556.2025.00064) · [IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11417997).
+- **Dataset:** [Corrected OpTC Version 1.0](https://doi.org/10.57745/UXCWOC), deposited 28 January 2026; [project page](https://correctedoptc.inria.fr/).
+- **Contribution:** reports identifier/actorID correction and host/network attack labels; the presentation describes three correction passes and compares IDS outcomes under different label sets.
+- **Critical label limitations:** network labeling uses C2/compromised-client context and manually verified Zeek selection; some C2-pattern-similar clients without eCAR are labelled malicious. Host labels use malware-agent PIDs and process-tree propagation. The authors identify three-level malicious / related-to-malicious / benign labels as future work. Preserve unknowns and label-generation provenance, and test leakage from known PID/C2 context.
+- **Use in Chain2Wire:** dataset-methodology and label-sensitivity comparator; not proof of ground-truth completeness or Chain2Wire performance. The Data Gouv deposit says Custom Dataset Terms and consists of large daily TAR files. Do not acquire or redistribute until terms and bounded-slice feasibility are reviewed.
+- **PDF rights:** the accessible CSET PDF is a slide deck. The paper remains linked only; no binary has been mirrored. See the [PDF access and rights register](PDF_ACCESS_AND_RIGHTS_REGISTER.md) and [corrected OpTC gate](../../docs/research/CORRECTED_OPTC_DATASET_GATE_2026-12-14.md).
