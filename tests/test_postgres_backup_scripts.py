@@ -37,7 +37,8 @@ case "$mode" in
     recipient="$2"
     [ "$recipient" = "age1syntheticrecipient" ]
     printf '%s\\n' 'FAKE-AGE-CIPHERTEXT'
-    cat
+    base64 | tr -d '\\n'
+    printf '\\n'
     ;;
   --decrypt)
     [ "$1" = "--identity" ]
@@ -53,7 +54,7 @@ case "$mode" in
     {
       IFS= read -r marker
       [ "$marker" = "FAKE-AGE-CIPHERTEXT" ]
-      cat
+      base64 -d
     } < "$input"
     ;;
   *)
