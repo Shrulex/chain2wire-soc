@@ -86,6 +86,14 @@ The existing Render Free API/dashboard are the older read-only synthetic showcas
 The next highest-value research task is a bounded OpTC feasibility audit: select a small complete set of endpoint/network files, pin exact checksums, inspect errata, and test event-to-red-team-ground-truth mapping before model training. If this cannot be audited, record that negative result and run valid subsystem studies instead.
 
 
-## Concurrent reliability work not yet in this main baseline
 
-PR #161 is open and is not included in this document's main commit baseline. Its latest head adds DEMO/LIVE database-outage fault injection, broker-offset retention/replay checks, duplicate LIVE upload idempotency checks, and a correction to the workers' kafka-python commit/seek API usage. At the time of this status snapshot, CPU CI and dependency audit were successful, a prior dual-runtime Compose head had passed, and the latest exact-head dual-runtime Compose run was still in progress. Do not count the new outage path as merged or verified until that exact head's integration run succeeds and the PR is merged.
+
+## Reliability baseline update — PR #161 merged
+
+PR #161 is now merged in application main at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. It fixes the kafka-python worker offset API usage and adds mode-scoped database outage fault injection, offset retention/replay checks for DEMO and LIVE, and LIVE duplicate-upload idempotency validation. The exact PR-head dual-runtime Compose run [49186159285](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285) passed both LIVE and interactive DEMO jobs. The separate post-merge main dual-runtime Compose rerun [49186733048](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186733048) was in progress when this addendum was authored; it must be checked before calling the post-merge rerun green.
+
+The DB outage/replay scenario is no longer an open untested gate. Broader broker restart/failover, sustained backpressure/queue saturation, multi-worker/partition rebalance, and longer stress/replay campaigns remain open. The object-store delete-marker restore and byte/hash re-verification path is tested in PR #159; independent off-host/PITR/region disaster recovery remains open.
+
+## OpTC feasibility result
+
+The official OpTC release metadata and errata have been inspected; see [the bounded feasibility gate](OPTC_FEASIBILITY_GATE_2026-12-14.md). The release provides `ecar`, `bro` and `ecar-bro` data, with `bro-id` intended to bridge endpoint-side FLOW-START events to network records. The official release warns about incomplete `short` data and known process/hash/acuity/path defects. This is a promising corpus structure, but not yet an admitted benchmark: the ground-truth PDF has not been transcribed into event mappings, a subset has not been downloaded and hashed, and matched benign controls have not been verified. H1 remains unconfirmed.
