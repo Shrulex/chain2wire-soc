@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 14 December 2026  
-**Application main baseline:** 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34  
+**Application main baseline:** e0f0dae59248d3f1d8b5778798abce4698bff0f3  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -108,3 +108,12 @@ DIVE's dataset paper documents Power-based multi-tool label aggregation followed
 ## DIVE evidence and licensing note
 
 DIVE is a weak-label candidate, not an independent ground-truth detector benchmark. Its paper describes Power-based multi-tool aggregation followed by post-hoc validation; individual tool outputs are also provided. Keep those label layers distinct in any downstream experiment. Dataset CC BY 4.0, framework code CC BY-NC 4.0 and article CC BY-NC-ND 4.0 are separate licence scopes. No DIVE model is trained or claimed in this repository.
+
+
+## Current main update — OpTC profiler and resource-boundary hardening
+
+Application main is now `e0f0dae59248d3f1d8b5778798abce4698bff0f3`. PR [#164](https://github.com/Shrulex/chain2wire-soc/pull/164) added `eval/optc_profiler.py`, a standard-library, bounded JSONL/JSONL.gz metadata profiler. It records input byte counts and SHA-256, schema/action/timestamp keys, process-ID sentinels, duplicate process-object occurrences, module-load hash gaps, FLOW-OPEN acuity anomalies, path styles and candidate exact-string eCAR-BRO/BRO overlap. It explicitly assigns no labels and marks semantic joins unvalidated.
+
+PR [#165](https://github.com/Shrulex/chain2wire-soc/pull/165) fixed a resource-boundary gap by enforcing a per-file decompressed-byte budget while streaming gzip and plain JSONL. Its exact PR head `a6489a98509f0eff8e72f756573222e9db28e598` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49188780093): **704 passed, 11 skipped, 1 warning**; the [dependency security audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49188780002) passed both Python and dashboard jobs. PR #165 merged to main as `e0f0dae59248d3f1d8b5778798abce4698bff0f3`.
+
+This improves the profiler's bounded-input guarantee only. No OpTC archive files were acquired, no ground-truth PDF mapping was completed, no semantic bridge was validated, no dataset was admitted, and no model or performance metric was produced. H1–H5 remain unconfirmed.

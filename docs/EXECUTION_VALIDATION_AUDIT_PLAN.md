@@ -2,7 +2,7 @@
 
 **Revision:** 1.1  
 **Date:** 14 December 2026  
-**Baseline:** main `75889cac4c018e304398e09e527381763b482d9f` (PR #159 merged)  
+**Baseline:** main `e0f0dae59248d3f1d8b5778798abce4698bff0f3` (PR #165 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -229,7 +229,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 14 December 2026 — current main engineering and research state
 
-Current application main is 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34. PR #146, #155, #158 and #159 are merged. The shared DEMO/LIVE runtime, fixed-tenant PostgreSQL RLS, DEMO reset privilege boundary, LIVE PostgreSQL scratch-restore/restart acceptance and restricted-role S3-compatible object recovery are implemented and tested on disposable CI Compose stacks. PR #159 exact-head CPU/contract CI reported 690 passed, 11 skipped and one warning; dependency audit and both DEMO/LIVE Compose jobs passed. The post-merge dual-runtime Compose integration also passed. See docs/research/RESEARCH_STATUS_2026-12-14.md, docs/research/BASELINE_RESEARCH_GAP_RECONCILIATION_2026-12-14.md and docs/live/PRODUCTION_READINESS.md.
+Current application main is e0f0dae59248d3f1d8b5778798abce4698bff0f3. PR #146, #155, #158, #159, #161, #164 and #165 are merged. The shared DEMO/LIVE runtime, fixed-tenant PostgreSQL RLS, DEMO reset privilege boundary, LIVE PostgreSQL scratch-restore/restart acceptance and restricted-role S3-compatible object recovery are implemented and tested on disposable CI Compose stacks. PR #159 exact-head CPU/contract CI reported 690 passed, 11 skipped and one warning; dependency audit and both DEMO/LIVE Compose jobs passed. The post-merge dual-runtime Compose integration also passed. See docs/research/RESEARCH_STATUS_2026-12-14.md, docs/research/BASELINE_RESEARCH_GAP_RECONCILIATION_2026-12-14.md and docs/live/PRODUCTION_READINESS.md.
 
 The next engineering validation tranche remains broader cross-mode penetration testing, abrupt DB/object/broker failure and backpressure/replay, production identity-provider acceptance, independent off-host/PITR disaster recovery, and browser-level acceptance. These are not inferred from existing happy-path Compose checks. Research remains separately gated: no balanced independently label-audited dataset is admitted, and no public model/Chain2Wire real-world metric is claimed. The next research gate is a bounded OpTC event-to-ground-truth feasibility audit, or explicitly scoped component studies if that join proves insufficient. Production LIVE remains NO-GO under the zero-purchase charter.
 
@@ -246,3 +246,10 @@ Still outstanding: broker/object-store outage, arbitrary worker termination, sus
 The metadata/errata audit of OpTC is documented in [docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md](research/OPTC_FEASIBILITY_GATE_2026-12-14.md). A bounded primary study requires exact file inventories/SHA-256, ground-truth PDF transcription, verified eCAR-BRO `bro-id` linkage, matched benign controls and explicit errata flags. Do not download the full ~1 TB archive to the laptop; use a small complete subset only after the ground-truth join can be reproduced.
 
 For DIVE, preserve original per-tool labels, Power-based multi-tool aggregate labels and post-hoc validation separately. Dataset licence CC BY 4.0 does not grant the DIVE framework's CC BY-NC 4.0 rights or replace the publication article's CC BY-NC-ND 4.0 licence. Neither weak-label agreement nor OpTC metadata review is a Chain2Wire detection-performance result.
+
+
+## 14 December 2026 — current main and bounded OpTC profiling
+
+PR #161's PostgreSQL-outage replay acceptance is documented above and in the production-readiness ledger. PR #164 merged the source-level OpTC feasibility audit and a standard-library profiler. PR #165 then added the decompressed-byte cap to that profiler, preventing a gzip input from bypassing the stated per-file resource budget. Exact PR #165 head `a6489a98509f0eff8e72f756573222e9db28e598` passed 704 tests, with 11 optional/integration skips and one warning; the dependency audit's Python and dashboard jobs both passed. The squash merge is current main `e0f0dae59248d3f1d8b5778798abce4698bff0f3`.
+
+The profiler is a metadata/errata tool, not an OpTC ingest or detection benchmark. No OpTC telemetry archive was downloaded, no event-to-ground-truth mapping was produced, no candidate join was declared valid, and no model result is claimed. Remaining engineering gates are abrupt broker/object-store failure, arbitrary worker termination, sustained backpressure, external IdP lifecycle and cross-mode penetration/browser acceptance. Production LIVE remains NO-GO.

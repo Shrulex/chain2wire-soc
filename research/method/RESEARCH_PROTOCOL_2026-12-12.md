@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data performance gate remains closed. Reconciled to application main on 14 December 2026.  
-**Code branch:** main at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
+**Code branch:** main at `e0f0dae59248d3f1d8b5778798abce4698bff0f3` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
 
 ## 1. Research question
 
@@ -306,3 +306,10 @@ The official release metadata/errata audit and bounded pilot protocol are in [OP
 ## DIVE label provenance and licensing
 
 DIVE is eligible only for an explicitly weak-label experiment unless a separate independent validation set is constructed. Its 2026 Scientific Data paper describes Power-based voting over multiple tools followed by post-hoc validation and provides individual tool outputs. Retain the raw per-tool matrix, aggregate label and post-hoc corrections separately. Report agreement with the DIVE label-generation process, not exploit-confirmed vulnerability detection. Licence scope must also be separated: dataset CC BY 4.0, framework code CC BY-NC 4.0, paper CC BY-NC-ND 4.0. The [paper](https://www.nature.com/articles/s41597-026-07025-5) and [framework](https://github.com/DIVE4Data/DIVE) are the primary references.
+
+
+## 24. OpTC profiler resource boundary — 14 December 2026
+
+PR #164 added the bounded, dependency-free `eval.optc_profiler` utility for JSONL/JSONL.gz metadata and known-errata profiling. PR #165 added a per-file decompressed-byte budget and regression tests for gzip expansion, exact-budget acceptance and invalid limits. Its exact PR head passed 704 CPU/contract tests, with 11 optional/integration skips and one warning; Python and dashboard dependency audits passed. The change merged as current main `e0f0dae59248d3f1d8b5778798abce4698bff0f3`.
+
+The profiler reads bounded input only. It does not download OpTC, parse the separate ground-truth PDF, validate the semantic correctness of the candidate eCAR-BRO bridge, generate attack/benign labels, or admit a benchmark. The OpTC admission checklist in `docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md` remains the controlling gate. H1 and all other hypotheses remain unconfirmed until independently reviewed data and labels are available.
