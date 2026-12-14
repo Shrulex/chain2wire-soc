@@ -86,7 +86,7 @@ def _copy_into_container(container_id: str, source: Path, destination: str) -> N
     if return_code != 0:
         raise RuntimeError(f"streaming {source.name} into LIVE archive helper failed: {detail[-1200:]}")
     name = Path(destination).name
-    mode = "0500" if name == "age" else "0600"
+    mode = "0600"
     _run(
         ["docker", "exec", container_id, "chmod", mode, destination],
         label=f"set permissions on {name}",
@@ -116,7 +116,6 @@ def _copy_from_container(container_id: str, source: str, destination: Path) -> N
 def _cli(container_id: str, operation: str, *arguments: str, expected_failure: bool = False) -> dict[str, Any] | str:
     command = [
         "docker", "exec", container_id,
-        "env", "AGE_BINARY=" + _CONTAINER_TMP + "/age",
         "python", "-m", "services.live.object_backup", operation,
         *arguments,
     ]
@@ -161,10 +160,9 @@ def verify() -> dict[str, Any]:
         max_bytes=max_bytes,
     )
 
-    age = shutil.which("age")
     keygen = shutil.which("age-keygen")
-    if not age or not keygen:
-        raise RuntimeError("real age and age-keygen are required for LIVE object archive acceptance")
+    if not keygen:
+        raise RuntimeError("age-keygen is required for LIVE object archive acceptance")
     archive_compose = [*COMPOSE, "--profile", "object-backup"]
     _run(
         [*archive_compose, "up", "-d", "--build", "live-object-archive"],
@@ -192,7 +190,9 @@ def verify() -> dict[str, Any]:
             label="verify LIVE object archive temporary filesystem",
         )
         try:
-            _copy_into_container(container_id, Path(age), _CONTAINER_TMP + "/age")
+            # The helper image owns the trusted /usr/bin/age executable.
+            # Only short-lived private identities and ciphertext are streamed
+            # into its tmpfs; no executable is injected at runtime.
             _copy_into_container(container_id, identity, _CONTAINER_TMP + "/identity.txt")
             archive_inside = _CONTAINER_TMP + "/live-objects.tar.gz.age"
             backup_report = _cli(
@@ -280,7 +280,6 @@ def verify() -> dict[str, Any]:
             return report
         finally:
             temporary_files = [
-                _CONTAINER_TMP + "/age",
                 _CONTAINER_TMP + "/identity.txt",
                 _CONTAINER_TMP + "/wrong-identity.txt",
                 _CONTAINER_TMP + "/live-objects.tar.gz.age",
