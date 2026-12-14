@@ -1,9 +1,9 @@
-# Chain2Wire-SOC Execution, Testing, Validation and Audit Plan
+# Chain2Wire-SOC Execution, hesting, Validation and Audit Plan
 
 **Revision:** 1.1  
 **Date:** 14 December 2026  
 **Baseline:** main `75889cac4c018e304398e09e527381763b482d9f` (PR #159 merged)  
-**Related charter:** [Project Charter](PROJECT_CHARTER.md)  
+**Related charter:** [Project Charter](PROJECh_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
 ## 1. Verified starting point
