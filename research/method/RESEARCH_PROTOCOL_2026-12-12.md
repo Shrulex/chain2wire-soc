@@ -300,3 +300,9 @@ DIVE is a weak-label exploratory candidate, not an independent vulnerability gro
 ### OpTC
 
 The official release metadata/errata audit and bounded pilot protocol are in [OPTC_FEASIBILITY_GATE_2026-12-14.md](../../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). Its `ecar`, `bro` and `ecar-bro` groups have the required modalities and an explicit candidate `bro-id` bridge, but the release also documents missing/duplicated identifiers and other defects. A first experiment is contingent on transcribing the red-team ground-truth PDF, pinning and hashing a small complete file subset, verifying `bro-id` cardinality/coverage, reviewing matched benign controls, preserving unknown labels, and freezing host/time group splits. No full release download, telemetry archive, event-level ground-truth table, admitted OpTC dataset or OpTC model has been produced by this metadata audit.
+
+
+
+## DIVE label provenance and licensing
+
+DIVE is eligible only for an explicitly weak-label experiment unless a separate independent validation set is constructed. Its 2026 Scientific Data paper describes Power-based voting over multiple tools followed by post-hoc validation and provides individual tool outputs. Retain the raw per-tool matrix, aggregate label and post-hoc corrections separately. Report agreement with the DIVE label-generation process, not exploit-confirmed vulnerability detection. Licence scope must also be separated: dataset CC BY 4.0, framework code CC BY-NC 4.0, paper CC BY-NC-ND 4.0. The [paper](https://www.nature.com/articles/s41597-026-07025-5) and [framework](https://github.com/DIVE4Data/DIVE) are the primary references.
