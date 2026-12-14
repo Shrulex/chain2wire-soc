@@ -2,7 +2,7 @@
 
 **Revision:** 1.1  
 **Date:** 14 December 2026  
-**Baseline:** main `2419c58a8bbff7ade19f79f2f86e38334d966266` (PR #168 merged)  
+**Baseline:** main `6718e89a1483be56c60e03796670fcbd83d56eec` (PR #170 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -259,3 +259,11 @@ The profiler is a metadata/errata tool, not an OpTC ingest or detection benchmar
 PR [#168](https://github.com/Shrulex/chain2wire-soc/pull/168) merged as `2419c58a8bbff7ade19f79f2f86e38334d966266`. It adds a bounded, standard-library inventory utility for local uncompressed TAR files, with a 16 GiB default archive-size cap and a 50,000-member cap. The tool computes a full archive SHA-256 and reports header metadata, declared sizes, link/path risks, duplicate names and filename-based JSONL candidates. It does not extract, execute, decompress or interpret member contents; the checksum pass reads the archive as opaque bytes.
 
 The exact PR #168 head `a3d7b9d00844a097a243d8a8fe06665d730728aa` passed **713 CPU/contract tests**, with 11 optional/integration skips and one warning. The dependency-security audit passed. This does not acquire or admit corrected OpTC, accept Custom Dataset Terms, inspect event contents, assign labels or validate ground-truth joins. No archive has been downloaded. The corrected OpTC gate remains closed and H1–H5 remain unconfirmed.
+
+## 14 December 2026 — worker fail-stop after unsuccessful offset rewind
+
+PR [#170](https://github.com/Shrulex/chain2wire-soc/pull/170) adds a fail-stop invariant to the LIVE worker. If processing a record fails, the worker must seek to that record's original `TopicPartition`/offset before another poll. If the seek itself fails, the process stops and surfaces a fatal error rather than continuing; otherwise a later successful commit on the same partition could move the committed offset past the failed record.
+
+The PR adds a transient object-store `ConnectionError` test (no DLQ/commit; original offset sought) and a two-record rewind-failure test (one poll only, zero commits, worker exits). Exact PR head `3285585d8d81b0c38dc60a63bac18671385b7562` passed 715 CPU/contract tests, 11 skipped, one warning; dependency audit passed; full DEMO and LIVE Compose jobs passed.
+
+Evidence ceiling: the storage error is injected at unit level, not produced by a real MinIO network partition. Full broker/object-store outage injection, partition revocation/rebalance, sustained backpressure, independent off-host/PITR recovery and multi-node HA remain open. The project still makes no production-readiness claim.
