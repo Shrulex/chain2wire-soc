@@ -1,0 +1,45 @@
+name: LIVE YARA static artifact scanner smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/live-yara-artifact-smoke.yml"
+      - "lab/artifact-sandbox/**"
+      - "services/live/artifact_sandbox.py"
+      - "services/sandbox/runtime.py"
+      - "eval/verify_yara_artifact_scanner.py"
+      - "tests/test_live_artifact_sandbox.py"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/live-yara-artifact-smoke.yml"
+      - "lab/artifact-sandbox/**"
+      - "services/live/artifact_sandbox.py"
+      - "services/sandbox/runtime.py"
+      - "eval/verify_yara_artifact_scanner.py"
+      - "tests/test_live_artifact_sandbox.py"
+permissions:
+  contents: read
+
+jobs:
+  scanner-image-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the digest-pinned YARA scanner image
+        run: |
+          docker build \
+            --build-arg PYTHON_BASE_IMAGE='python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1' \
+            --tag chain2wire-artifact-yara:ci \
+            --file lab/artifact-sandbox/Dockerfile \
+            lab/artifact-sandbox
+      - name: Capture immutable image ID
+        run: |
+          echo "CHAIN2WIRE_ARTIFACT_SCANNER_IMAGE=$(docker image inspect --format '{{.Id}}' chain2wire-artifact-yara:ci)" >> "$GITHUB_ENV"
+      - name: Verify real YARA scans without extraction or execution
+        run: python eval/verify_yara_artifact_scanner.py
