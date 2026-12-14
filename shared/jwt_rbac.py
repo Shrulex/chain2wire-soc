@@ -170,6 +170,103 @@ def verify_soc_jwt(
     )
 
 
+def verify_soc_oidc_jwt(
+    token: str,
+    *,
+    tenant_id: str,
+    issuer: str,
+    audience: str,
+    jwks_url: str,
+    allowed_roles: tuple[str, ...] | None = None,
+    role_claim: str = "role",
+    tenant_claim: str = "tenant_id",
+    jwks_client: Any | None = None,
+    leeway_seconds: int = 30,
+) -> SocPrincipal:
+    """Verify an asymmetric OIDC access token against a cached HTTPS JWKS.
+
+    Only RS256, ES256 and EdDSA are accepted. The issuer, audience, expiry,
+    issued-at, subject, token ID, tenant and role are all checked. JWKS keys
+    are cached for five minutes; the caller never supplies a public key.
+    """
+    if not isinstance(token, str) or len(token.encode("utf-8")) > MAX_TOKEN_BYTES:
+        raise JwtAuthError("OIDC JWT is missing or exceeds the maximum token size")
+    parsed = __import__("urllib.parse", fromlist=["urlsplit"]).urlsplit(jwks_url)
+    local_hosts = {"localhost", "127.0.0.1", "::1"}
+    if (
+        not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or (parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in local_hosts))
+    ):
+        raise JwtAuthError("SOC_JWT_JWKS_URL must be an HTTPS URL (HTTP is permitted only on loopback)")
+    if not role_claim.strip() or not tenant_claim.strip():
+        raise JwtAuthError("OIDC role and tenant claim names must be non-empty")
+
+    try:
+        import jwt
+        from jwt import PyJWKClient
+
+        header = jwt.get_unverified_header(token)
+        algorithm = header.get("alg")
+        if algorithm not in {"RS256", "ES256", "EdDSA"}:
+            raise JwtAuthError("OIDC JWT uses an unsupported signing algorithm")
+        if not isinstance(header.get("kid"), str) or not header["kid"]:
+            raise JwtAuthError("OIDC JWT header must contain a key ID (kid)")
+        client = jwks_client or PyJWKClient(
+            jwks_url, cache_jwk_set=True, lifespan=300, timeout=5
+        )
+        signing_key = client.get_signing_key_from_jwt(token).key
+        claims = jwt.decode(
+            token,
+            signing_key,
+            algorithms=["RS256", "ES256", "EdDSA"],
+            audience=audience,
+            issuer=issuer,
+            leeway=leeway_seconds,
+            options={"require": ["exp", "iat", "iss", "aud", "sub", "jti"]},
+        )
+    except JwtAuthError:
+        raise
+    except Exception as exc:
+        raise JwtAuthError("OIDC JWT signature, JWKS lookup, or claim validation failed") from exc
+
+    try:
+        expires = int(claims["exp"])
+        issued_at = int(claims["iat"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise JwtAuthError("OIDC JWT must contain numeric exp and iat claims") from exc
+    if expires <= issued_at or expires - issued_at > 3600:
+        raise JwtAuthError("OIDC SOC JWT lifetime must be positive and not exceed one hour")
+
+    claim_tenant = claims.get(tenant_claim)
+    if claim_tenant != tenant_id:
+        raise JwtAuthError("OIDC JWT tenant mismatch")
+    subject = claims.get("sub")
+    token_id = claims.get("jti")
+    role_raw = claims.get(role_claim)
+    if not isinstance(subject, str) or not subject.strip() or len(subject) > 256:
+        raise JwtAuthError("OIDC JWT subject is invalid")
+    if not isinstance(token_id, str) or not token_id.strip() or len(token_id) > 128:
+        raise JwtAuthError("OIDC JWT jti is required for revocation and audit correlation")
+    if not isinstance(role_raw, str) or role_raw.lower() not in ROLE_NAMES:
+        raise JwtAuthError("OIDC JWT role claim must be Admin, Analyst, Ingestor or Read-Only")
+    role = ROLE_NAMES[role_raw.lower()]
+    if allowed_roles:
+        allowed = {item.lower() for item in allowed_roles}
+        if role.lower() not in allowed and role != "Admin":
+            raise JwtAuthError("OIDC JWT role is not permitted for this operation")
+    return SocPrincipal(
+        subject=subject,
+        tenant_id=tenant_id,
+        role=role,
+        token_id=token_id,
+        issuer=issuer,
+        audience=audience,
+        expires_at=expires,
+    )
+
+
 def verify_authorization_header(
     authorization: str | None,
     *,
@@ -185,6 +282,18 @@ def verify_authorization_header(
     audience = env.get("SOC_JWT_AUDIENCE", "").strip()
     if not issuer or not audience:
         raise JwtAuthError("SOC_JWT_ISSUER and SOC_JWT_AUDIENCE must be configured")
+    jwks_url = env.get("SOC_JWT_JWKS_URL", "").strip()
+    if jwks_url:
+        return verify_soc_oidc_jwt(
+            token.strip(),
+            tenant_id=tenant_id,
+            issuer=issuer,
+            audience=audience,
+            jwks_url=jwks_url,
+            allowed_roles=allowed_roles,
+            role_claim=env.get("SOC_JWT_ROLE_CLAIM", "role").strip(),
+            tenant_claim=env.get("SOC_JWT_TENANT_CLAIM", "tenant_id").strip(),
+        )
     return verify_soc_jwt(
         token.strip(),
         tenant_id=tenant_id,
