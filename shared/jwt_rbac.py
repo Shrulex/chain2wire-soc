@@ -14,6 +14,7 @@ import os
 import time
 from dataclasses import dataclass
 from typing import Any, Mapping
+from urllib.parse import urlsplit
 
 
 ROLE_NAMES = {
@@ -191,7 +192,7 @@ def verify_soc_oidc_jwt(
     """
     if not isinstance(token, str) or len(token.encode("utf-8")) > MAX_TOKEN_BYTES:
         raise JwtAuthError("OIDC JWT is missing or exceeds the maximum token size")
-    parsed = __import__("urllib.parse", fromlist=["urlsplit"]).urlsplit(jwks_url)
+    parsed = urlsplit(jwks_url)
     local_hosts = {"localhost", "127.0.0.1", "::1"}
     if (
         not parsed.hostname
