@@ -562,10 +562,15 @@ class LiveObjectArchive:
         except Exception as exc:
             process_code = process.poll()
             if process_code is None:
-                process.kill()
-                process.wait(timeout=15)
-                raise
-            process.wait(timeout=15)
+                # A wrong age identity normally exits promptly after emitting
+                # an authentication error. Give it a short chance to finish,
+                # but never block forever on a consumer that stopped reading.
+                try:
+                    process_code = process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=15)
+                    raise
             if process_code != 0:
                 stderr_file.seek(0)
                 detail = stderr_file.read(2048).decode("utf-8", errors="replace")
