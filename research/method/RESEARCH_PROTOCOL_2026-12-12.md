@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data performance gate remains closed. Reconciled to application main on 14 December 2026.  
-**Code branch:** main at `a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
+**Code branch:** main at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
 
 ## 1. Research question
 
@@ -275,7 +275,7 @@ The split assigns each **entire family** according to its latest member deployme
 
 ## 21. Current engineering baseline and research gate — 14 December 2026
 
-The current application baseline is a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78. Since the earlier draft, PR #146 merged the shared typed SOC engine with isolated SOC_MODE=demo and SOC_MODE=live runtimes, local Compose profiles, DEMO-only inert scenario simulation/reset, LIVE API/worker and case workflow, JWT/RBAC boundary, S3-compatible evidence storage, Kafka transport and DRY_RUN-only SOAR planning. PR #155 added fixed-tenant PostgreSQL RLS, restrictive runtime grants and LIVE database restore/restart acceptance. PR #158 added DEMO runtime-role/RLS/reset-credential acceptance. PR #159 added restricted-role S3-compatible backup/restore acceptance after a synthetic delete-marker simulation.
+The current application baseline is 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34. Since the earlier draft, PR #146 merged the shared typed SOC engine with isolated SOC_MODE=demo and SOC_MODE=live runtimes, local Compose profiles, DEMO-only inert scenario simulation/reset, LIVE API/worker and case workflow, JWT/RBAC boundary, S3-compatible evidence storage, Kafka transport and DRY_RUN-only SOAR planning. PR #155 added fixed-tenant PostgreSQL RLS, restrictive runtime grants and LIVE database restore/restart acceptance. PR #158 added DEMO runtime-role/RLS/reset-credential acceptance. PR #159 added restricted-role S3-compatible backup/restore acceptance after a synthetic delete-marker simulation.
 
 Engineering evidence: PR #146 exact-head CPU CI reported 652 passed, 11 skipped and one warning, with all eight configured workflows passing. PR #159 exact-head CPU CI reported 690 passed, 11 skipped and one warning; dependency audit and both DEMO/LIVE Compose integrations passed. The post-merge main dual-runtime Compose integration also passed. These are controlled software/integration tests, not real-world detection metrics or independent security certification. Refer to docs/live/PRODUCTION_READINESS.md for the run-level details.
 
@@ -284,3 +284,8 @@ Research hypotheses H1–H5 remain unconfirmed. No balanced, independently label
 The most valuable next experiment remains a bounded, rights-cleared OpTC study only if event-level joins from endpoint/network records to red-team ground truth can be audited independently. Otherwise, keep subsystem tracks separate and report what each dataset supports. LANL can inform ingestion/identity coverage only, not labelled attack detection. Do not create a pseudo-joined corpus from unrelated package, flow and contract datasets.
 
 Current operational boundary: public Render API/dashboard remain a read-only synthetic showcase; interactive DEMO and LIVE profiles are local Compose lab targets. LIVE has not been deployed for customer/production traffic. Off-host/PITR disaster recovery, full cross-mode penetration testing, abrupt outage/backpressure/replay campaigns, independent security review, external IdP production acceptance, VM-grade arbitrary-code isolation and real-data evaluation remain open. Preserve the no-purchase constraint.
+
+
+## 22. Worker recovery baseline update — 14 December 2026
+
+Application main is `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. PR #161 corrected kafka-python worker commit/seek semantics and added database-outage fault injection to both DEMO and LIVE. Exact PR head `66d421887c474d5c8daabae258b52e641d988fa9` passed CPU/contract CI, dependency audit and the [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). The test verified offset retention and replay after PostgreSQL recovery; LIVE additionally verified that duplicate upload processing leaves one event for the original raw SHA-256. This strengthens software reliability evidence but does not change the research data gate: H1–H5 remain unconfirmed and no public dataset model or Chain2Wire real-world detection metric is claimed.

@@ -1,6 +1,6 @@
 # Chain2Wire-SOC — first-review and viva preparation
 
-**Aligned to application main:** a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78  
+**Aligned to application main:** 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34  
 **Purpose:** a defensible first-review narrative covering problem, solution, design, real scenarios, literature, comparison, methodology, implementation and limitations. It separates implemented software from unverified research claims.
 
 ## 1. Problem statement
@@ -236,6 +236,8 @@ A bounded OpTC feasibility audit: pin a small complete set of endpoint/network f
 For every statement, label it as implemented, tested on synthetic fixtures, tested on ephemeral integration infrastructure, measured on an admitted dataset, or proposed/unverified. Do not present external paper metrics or synthetic fixture accuracy as Chain2Wire results.
 
 
-## Concurrent reliability patch note
+## 15. Latest worker reliability evidence
 
-At the time this guide was aligned to main, PR #161 was still open. It proposes DEMO/LIVE database-outage replay tests and a worker Kafka offset API correction. Treat it as pending implementation, not a completed feature, until its exact-head Compose acceptance passes and the change is merged.
+PR #161 is merged. On exact head `66d421887c474d5c8daabae258b52e641d988fa9`, CPU/contract CI, dependency audit and the full [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285) passed. The integration verifies that both DEMO and LIVE workers retain their Kafka source offset when PostgreSQL is unavailable and replay after recovery. LIVE additionally proves duplicate upload idempotency by asserting one event remains for the same raw SHA-256. The implementation corrects the workers to use kafka-python's synchronous commit API and its `TopicPartition` seek contract.
+
+For the review, describe this as **tested PostgreSQL dependency outage/replay acceptance on disposable Compose infrastructure**, not as full disaster recovery or HA. Broker/object-store fault injection, worker termination, sustained backpressure, independent off-host/PITR restore and production operation remain open.

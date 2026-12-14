@@ -88,7 +88,7 @@ The zero-purchase constraint is preserved. No paid Render resources, managed dat
 ## Remaining acceptance work
 
 1. Perform cross-mode denial testing across the full broker/ACL, object-store, API/dashboard, simulator/reset and network boundaries, extending beyond the already verified PostgreSQL RLS controls.
-2. Inject abrupt DB, object-store and broker outages, duplicate delivery, worker termination and backpressure; verify replay/idempotency and offset ordering.
+2. PostgreSQL dependency outage/replay and LIVE duplicate-idempotency paths now pass in the exact-head [PR #161 dual-runtime Compose run](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). Remaining fault injection: broker and object-store outages, worker termination at arbitrary points, sustained backpressure, retry/replay under load and offset ordering over longer runs.
 3. Validate remote PostgreSQL CA/hostname enforcement and production-specific grants/RLS using deployment identities.
 4. Test off-host encrypted backups, object-store backup/restore, PITR and complete disaster recovery into an independent environment; preserve key custody and recovery-point evidence.
 5. Validate a trusted external identity-provider JWT flow, including issuer, audience, tenant, role, expiry, not-before, JWKS/key rotation and revocation.
@@ -96,3 +96,10 @@ The zero-purchase constraint is preserved. No paid Render resources, managed dat
 7. Admit a licensed, authorised and independently labelled dataset before training or reporting detection metrics; preserve negative results and limitations.
 
 **Go/no-go:** the merged codebase is suitable for continued research development and controlled lab validation. It is not approved for production use until the applicable gates above are demonstrated with reproducible evidence.
+
+
+## PostgreSQL worker outage/replay acceptance — 14 December 2026
+
+PR #161 is merged at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. Exact PR head `66d421887c474d5c8daabae258b52e641d988fa9` passed CPU/contract CI, dependency audit and the [full DEMO/LIVE Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). DEMO passed queued-scenario replay after the DEMO PostgreSQL dependency was stopped and restored; LIVE passed offset retention, PostgreSQL recovery, durable event persistence, worker heartbeat and a duplicate-upload idempotency assertion (exact same raw bytes/SHA-256 produced one event). The same run also completed the relevant S3, runtime-grant, fixed-tenant RLS, scratch-restore and cleanup checks.
+
+The worker code now uses kafka-python's synchronous `commit()` and a `TopicPartition` object for seek. This acceptance closes only the named PostgreSQL-outage path on ephemeral Compose stacks. It is not a proof of arbitrary broker/object-store failure tolerance, production HA, independent off-host/PITR recovery or a production SLA.

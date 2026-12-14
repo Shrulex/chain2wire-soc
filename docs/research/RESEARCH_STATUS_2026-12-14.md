@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 14 December 2026  
-**Application main baseline:** a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78  
+**Application main baseline:** 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -86,6 +86,12 @@ The existing Render Free API/dashboard are the older read-only synthetic showcas
 The next highest-value research task is a bounded OpTC feasibility audit: select a small complete set of endpoint/network files, pin exact checksums, inspect errata, and test event-to-red-team-ground-truth mapping before model training. If this cannot be audited, record that negative result and run valid subsystem studies instead.
 
 
-## Concurrent reliability work not yet in this main baseline
+## Database outage, worker replay and idempotency — verified
 
-PR #161 is open and is not included in this document's main commit baseline. Its latest head adds DEMO/LIVE database-outage fault injection, broker-offset retention/replay checks, duplicate LIVE upload idempotency checks, and a correction to the workers' kafka-python commit/seek API usage. At the time of this status snapshot, CPU CI and dependency audit were successful, a prior dual-runtime Compose head had passed, and the latest exact-head dual-runtime Compose run was still in progress. Do not count the new outage path as merged or verified until that exact head's integration run succeeds and the PR is merged.
+PR #161 is merged at 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34. It fixes the worker's kafka-python API usage: offsets are committed with the library's synchronous `commit()`, and failed records are sought using a `kafka.structs.TopicPartition` constructed from the original message topic/partition. This ensures the worker does not advance beyond an unpersisted record and correctly retries after transient persistence failures.
+
+The exact PR head `66d421887c474d5c8daabae258b52e641d988fa9` passed CPU/contract CI, dependency security audit and the full dual-runtime Compose integration. [Exact-head outage/recovery Compose run](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285) completed successfully with both jobs green:
+- **DEMO:** queued an inert scenario while the worker was paused, made the selected PostgreSQL dependency unavailable during consumption, observed the worker's offset-retention failure, restarted PostgreSQL, and verified the scenario replay completed with the expected pipeline stages and DRY_RUN behavior. DEMO isolation/RLS/reset and cleanup also passed.
+- **LIVE:** submitted telemetry, forced a PostgreSQL outage during worker consumption, observed offset retention, restarted PostgreSQL and verified durable event persistence and worker readiness. It then re-submitted the exact same telemetry bytes and verified the worker processed the duplicate without creating a second event for the same raw SHA-256. LIVE S3 restore, runtime grants, fixed-tenant RLS, scratch restore and cleanup also passed.
+
+This closes the named **PostgreSQL outage/replay and duplicate-delivery acceptance path** for the two disposable Compose profiles. It does not establish arbitrary outage resilience: broker/object-store failures, worker termination at arbitrary points, sustained backpressure, long-duration load, and independent off-host/PITR disaster recovery remain open.
