@@ -14,7 +14,7 @@ from typing import Any
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 GIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 SPLITS = ("train", "validation", "test")
-METRIC_NAMES = ("precision", "recall", "f1", "false_positive_rate", "balanced_accuracy", "average_precision", "roc_auc")
+METRIC_NAMES = ("precision", "recall", "f1", "false_positive_rate", "balanced_accuracy", "average_precision", "roc_auc", "brier_score", "expected_calibration_error")
 
 
 def sha256_file(path: str | Path) -> str:
@@ -214,12 +214,85 @@ def compute_metrics(labels: list[int], scores: list[float], threshold: float) ->
     recall = tp / (tp + fn) if tp + fn else 0.0
     specificity = tn / (tn + fp) if tn + fp else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    brier_score = sum((score - label) ** 2 for label, score in zip(labels, scores)) / len(labels)
+    calibration_bins = 10
+    bins = [[] for _ in range(calibration_bins)]
+    for label, score in zip(labels, scores):
+        index = min(int(score * calibration_bins), calibration_bins - 1)
+        bins[index].append((label, score))
+    expected_calibration_error = sum(
+        (len(bucket) / len(labels))
+        * abs(
+            sum(label for label, _ in bucket) / len(bucket)
+            - sum(score for _, score in bucket) / len(bucket)
+        )
+        for bucket in bins if bucket
+    )
     return {**counts, "samples": len(labels), "prevalence": sum(labels) / len(labels),
             "precision": precision, "recall": recall, "specificity": specificity,
             "false_positive_rate": fp / (fp + tn) if fp + tn else 0.0, "f1": f1,
             "balanced_accuracy": (recall + specificity) / 2.0,
             "average_precision": _average_precision(labels, scores),
-            "roc_auc": _roc_auc(labels, scores), "threshold": threshold}
+            "roc_auc": _roc_auc(labels, scores), "brier_score": brier_score,
+            "expected_calibration_error": expected_calibration_error,
+            "calibration_bins": calibration_bins, "threshold": threshold}
+
+
+def summarize_family_slices(
+    rows: list[dict[str, Any]],
+    threshold: float,
+    *,
+    minimum_groups_per_class: int = 2,
+) -> dict[str, Any]:
+    """Report held-out per-family results without hiding under-supported slices."""
+    if minimum_groups_per_class < 2:
+        raise ValueError("minimum_groups_per_class must be at least 2")
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        family = row.get("family")
+        if family is None or not isinstance(family, str) or not family.strip():
+            family = "unassigned"
+        grouped[family].append(row)
+
+    results: dict[str, Any] = {}
+    for family in sorted(grouped):
+        family_rows = grouped[family]
+        label_groups = {
+            label: {row["group_id"] for row in family_rows if row["label"] == label}
+            for label in (0, 1)
+        }
+        support = {str(label): len(label_groups[label]) for label in (0, 1)}
+        enough = all(
+            len(label_groups[label]) >= minimum_groups_per_class
+            for label in (0, 1)
+        )
+        entry: dict[str, Any] = {
+            "samples": len(family_rows),
+            "groups": len({row["group_id"] for row in family_rows}),
+            "independent_groups_by_label": support,
+            "minimum_groups_per_class": minimum_groups_per_class,
+        }
+        if enough:
+            entry["status"] = "reported"
+            entry["metrics"] = compute_metrics(
+                [row["label"] for row in family_rows],
+                [row["score"] for row in family_rows],
+                threshold,
+            )
+        else:
+            entry["status"] = "insufficient_independent_group_support"
+            entry["metrics"] = None
+        results[family] = entry
+    return {
+        "unit": "family value supplied by dataset label protocol",
+        "threshold_source": "validation",
+        "minimum_groups_per_class": minimum_groups_per_class,
+        "slices": results,
+        "warning": (
+            "Family slices are descriptive and do not replace a separately held-out "
+            "unseen-family test. Under-supported slices are shown without metrics."
+        ),
+    }
 
 
 def summarize_latency(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -341,7 +414,8 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
     config = {"target_recall": target_recall, "bootstrap_iterations": bootstrap_iterations,
               "seed": seed, "threshold_selection_split": "validation",
               "test_split_used_for_threshold_selection": False, "bootstrap_unit": "group_id"}
-    return {"benchmark_version": "m7-group-bootstrap-0.2.0",
+    family_slices = summarize_family_slices(test_rows, threshold["threshold"])
+    return {"benchmark_version": "m7-group-bootstrap-0.3.0",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source_commit": source_commit.lower(), "model_id": model_ids[0],
             "dataset": {"dataset_id": manifest["dataset_id"], "release": manifest["release"],
@@ -362,7 +436,8 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
             "threshold_selection": threshold,
             "held_out_test": {"metrics": test_metrics, "group_bootstrap": bootstrap,
                               "inference_latency": latency,
-                              "interpretation": "Test metrics use a threshold selected on validation; they are dataset- and split-specific, not production performance."},
+                              "family_slices": family_slices,
+                              "interpretation": "Test metrics use a threshold selected on validation; family slices are descriptive and under-supported slices are withheld. Results are dataset- and split-specific, not production performance."},
             "split_integrity": {"group_disjoint": True, "train_validation_test_all_present": True,
                                 "minimum_independent_groups_per_class_per_split": 2,
                                 "independent_groups_by_split_and_label": group_support,

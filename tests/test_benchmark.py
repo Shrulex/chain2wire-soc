@@ -44,7 +44,7 @@ def _rows():
                 "sample_id": f"{split}-{group}", "group_id": group,
                 "dataset_id": "fixture-v1", "dataset_sha256": hashlib.sha256(b"fixture dataset").hexdigest(), "split": split,
                 "label": label, "score": score, "model_id": "fixture-model",
-                "source_commit": "a" * 40,
+                "source_commit": "a" * 40, "family": "network",
             })
     return result
 
@@ -242,3 +242,42 @@ def test_loader_rejects_missing_or_malformed_source_commit(tmp_path):
             hashlib.sha256(b"fixture dataset").hexdigest(),
         )
 
+def test_metrics_include_probability_calibration_scores():
+    metrics = compute_metrics([0, 1, 0, 1], [0.1, 0.9, 0.2, 0.8], 0.5)
+    assert metrics["brier_score"] == pytest.approx(0.025)
+    assert metrics["expected_calibration_error"] == pytest.approx(0.15)
+    assert metrics["calibration_bins"] == 10
+
+
+def test_benchmark_reports_held_out_family_slices_without_test_tuning(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    predictions = tmp_path / "predictions.jsonl"
+    _manifest(manifest)
+    rows = _rows()
+    rows[8]["family"] = "dns"
+    rows[9]["family"] = "dns"
+    rows[10]["family"] = "dns"
+    rows[11]["family"] = "dns"
+    _write_rows(predictions, rows)
+    result = run_benchmark(
+        predictions, manifest, source_commit="a" * 40,
+        target_recall=1.0, bootstrap_iterations=30, seed=7,
+    )
+    slices = result["held_out_test"]["family_slices"]["slices"]
+    assert slices["dns"]["status"] == "reported"
+    assert slices["dns"]["metrics"]["samples"] == 4
+    assert slices["dns"]["independent_groups_by_label"] == {"0": 2, "1": 2}
+    assert result["held_out_test"]["family_slices"]["threshold_source"] == "validation"
+
+
+def test_family_slice_with_insufficient_groups_is_not_scored():
+    from eval.benchmark import summarize_family_slices
+
+    rows = [
+        {"family": "rare", "group_id": "one", "label": 0, "score": 0.1},
+        {"family": "rare", "group_id": "two", "label": 1, "score": 0.9},
+    ]
+    result = summarize_family_slices(rows, 0.5)
+    rare = result["slices"]["rare"]
+    assert rare["status"] == "insufficient_independent_group_support"
+    assert rare["metrics"] is None
