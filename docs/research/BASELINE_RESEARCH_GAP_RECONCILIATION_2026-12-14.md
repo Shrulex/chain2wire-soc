@@ -1,7 +1,7 @@
 # Reconciliation of the baseline deep-research report
 
 **Review date:** 14 December 2026  
-**Application main baseline:** a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78  
+**Application main baseline:** 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34  
 **Source:** the uploaded deep-research-report (13 December 2026), read as the engineering baseline before the consolidated DEMO/LIVE and database/security work.
 
 ## Purpose and interpretation
@@ -53,6 +53,8 @@ The original baseline report was a valid description of an earlier prototype, bu
 **Controlled research/lab GO. Production/live customer telemetry NO-GO. Empirical detection claims NO-GO until qualifying data and experiments exist.**
 
 
-## Concurrent reliability patch — excluded from this baseline
+## Recovery finding updated after PR #161 merge
 
-PR #161 is open and not part of the main commit reconciled above. It adds DEMO/LIVE database-outage fault injection and recovery/replay checks and changes worker offset handling to use the kafka-python API correctly. The latest exact-head Compose run had not completed at the time of this refresh. Until that run passes and the PR is merged, the baseline database outage/replay acceptance remains an open gate.
+PR #161 has merged at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. It corrected the workers' kafka-python commit/seek API usage and added exact-mode fault injection for DEMO and LIVE. The latest PR head passed CPU/contract CI, dependency audit and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). Both mode jobs passed. The test queues a real message, stops only that mode's PostgreSQL dependency, observes offset retention, restores the database and proves replay; LIVE additionally checks duplicate upload processing with exactly one event for the original raw SHA-256.
+
+Therefore the baseline report's general recovery warning has been partially remediated further: selected PostgreSQL outage/replay and duplicate-idempotency paths are now demonstrated. It remains incorrect to infer full disaster recovery or arbitrary failure tolerance. Broker/object-store outage, forced worker termination, backpressure/long-run behavior, independent off-host backup/PITR and recovery objectives remain unverified.
