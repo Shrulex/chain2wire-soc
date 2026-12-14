@@ -92,6 +92,12 @@ class PostgresLiveRepository:
                 "SELECT version FROM live_schema_migrations "
                 "WHERE version = '0001_live_durable_ingestion'"
             ).fetchone()
+            revocation_migration = conn.execute(
+                "SELECT version FROM live_schema_migrations "
+                "WHERE version = '0004_live_token_revocations'"
+            ).fetchone()
+            if revocation_migration is None:
+                raise RuntimeError("LIVE JWT revocation migration 0004 is required before API startup")
         self.soc_store.check()
         return True
 
