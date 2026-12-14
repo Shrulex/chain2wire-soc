@@ -5,7 +5,7 @@ import stat
 
 import pytest
 
-from eval.verify_compose_runtime import _compose_prefix, _compose_service_action
+from eval.verify_compose_runtime import _compose_prefix, _compose_service_action, _wait_for_worker_failure
 from eval.create_compose_smoke_env import create
 from eval.verify_compose_runtime import make_ci_jwt, read_dotenv
 from shared.jwt_rbac import load_jwt_keys, verify_soc_jwt
@@ -87,8 +87,14 @@ def test_outage_fault_injection_is_confined_to_the_selected_mode(monkeypatch):
     assert calls[0][0][-2:] == ["pause", "demo-worker"]
     assert calls[0][0][calls[0][0].index("--profile") + 1] == "demo"
 
+    _compose_service_action("live", "stop", "live-minio")
+    assert calls[-1][0][-2:] == ["stop", "live-minio"]
+    assert calls[-1][0][calls[-1][0].index("--profile") + 1] == "live"
+
     with pytest.raises(ValueError, match="selected mode"):
         _compose_service_action("demo", "stop", "live-postgres")
+    with pytest.raises(ValueError, match="selected mode"):
+        _compose_service_action("demo", "stop", "live-minio")
     with pytest.raises(ValueError, match="selected mode"):
         _compose_service_action("live", "stop", "demo-worker")
     with pytest.raises(ValueError, match="unsupported"):
@@ -105,3 +111,54 @@ def test_compose_prefix_keeps_demo_and_live_project_names_and_env_files_separate
     assert "chain2wire-live-ci" in live
     assert ".env.live" in live
     assert "compose.live.yaml" in live
+
+
+
+def test_worker_failure_wait_can_require_endpoint_connection_error(monkeypatch):
+    class Completed:
+        returncode = 0
+        stdout = (
+            "LIVE processing failed; retaining broker offset\\n"
+            "botocore.exceptions.EndpointConnectionError: connection refused\\n"
+        )
+        stderr = ""
+
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime.subprocess.run",
+        lambda *_args, **_kwargs: Completed(),
+    )
+    monkeypatch.setattr("eval.verify_compose_runtime.time.sleep", lambda _seconds: None)
+
+    assert _wait_for_worker_failure(
+        "live",
+        since="2026-12-14T00:00:00+00:00",
+        marker="LIVE processing failed; retaining broker offset",
+        cause_marker="EndpointConnectionError",
+        timeout=1,
+    ) is True
+
+
+def test_worker_failure_wait_rejects_a_different_exception_when_cause_is_required(monkeypatch):
+    class Completed:
+        returncode = 0
+        stdout = (
+            "LIVE processing failed; retaining broker offset\\n"
+            "psycopg.OperationalError: database unavailable\\n"
+        )
+        stderr = ""
+
+    clock = iter([10.0, 10.1, 12.0])
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime.subprocess.run",
+        lambda *_args, **_kwargs: Completed(),
+    )
+    monkeypatch.setattr("eval.verify_compose_runtime.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr("eval.verify_compose_runtime.time.monotonic", lambda: next(clock))
+
+    assert _wait_for_worker_failure(
+        "live",
+        since="2026-12-14T00:00:00+00:00",
+        marker="LIVE processing failed; retaining broker offset",
+        cause_marker="EndpointConnectionError",
+        timeout=1,
+    ) is False
