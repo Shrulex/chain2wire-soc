@@ -70,23 +70,20 @@ set -eu
 printf '%s\\n' "$@" > "$RESTORE_ARGS_CAPTURE"
 archive=""
 for arg in "$@"; do
-  if [ "$arg" = "-" ]; then
-    archive="-"
-  elif [ -f "$arg" ]; then
-    archive="$arg"
-  fi
+  case "$arg" in
+    --*) ;;
+    *) if [ -f "$arg" ]; then archive="$arg"; fi ;;
+  esac
 done
 if [ "${FAKE_PG_RESTORE_FAIL:-0}" = "1" ]; then
   echo "synthetic pg_restore failure" >&2
   exit 10
 fi
-if [ "$archive" = "-" ]; then
-  cat > "$RESTORE_CAPTURE"
-elif [ -n "$archive" ]; then
+if [ -n "$archive" ]; then
   cat "$archive" > "$RESTORE_CAPTURE"
 else
-  echo "pg_restore received no archive" >&2
-  exit 11
+  # PostgreSQL pg_restore reads stdin when no archive filename is supplied.
+  cat > "$RESTORE_CAPTURE"
 fi
 """,
     }
@@ -171,11 +168,12 @@ def test_encrypted_postgres_backup_and_streaming_transactional_restore(tmp_path:
     assert "--single-transaction" in restore_args
     assert "--exit-on-error" in restore_args
     assert "--dbname=postgresql://synthetic-live-db" in restore_args
-    assert restore_args[-1] == "-"
+    assert "-" not in restore_args
+    assert restore_args[-1] == "--dbname=postgresql://synthetic-live-db"
 
 
 
-def test_real_age_cli_encrypts_and_decrypts_synthetic_postgres_stream(tmp_path: Path):
+def test_real_age_cli_encrypts_decrypts_and_rejects_wrong_identity(tmp_path: Path):
     age_binary = shutil.which("age")
     keygen_binary = shutil.which("age-keygen")
     if age_binary is None or keygen_binary is None:
@@ -211,18 +209,38 @@ def test_real_age_cli_encrypts_and_decrypts_synthetic_postgres_stream(tmp_path: 
         if path.name.endswith(".dump.age")
     )
     ciphertext = encrypted.read_bytes()
-    assert ciphertext.startswith(b"age-encryption.org/v1\\n")
+    assert ciphertext.startswith(b"age-encryption.org/v1\n")
     assert DUMP_BYTES not in ciphertext
+
+    wrong_identity = tmp_path / "wrong-ephemeral-ci-age-identity.txt"
+    wrong_generated = subprocess.run(
+        [keygen_binary, "-o", str(wrong_identity)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert wrong_generated.returncode == 0, wrong_generated.stderr
+    wrong_identity.chmod(0o600)
 
     env.update(
         {
             "BACKUP_FILE": str(encrypted),
-            "AGE_IDENTITY_FILE": str(identity),
+            "AGE_IDENTITY_FILE": str(wrong_identity),
             "CONFIRM_RESTORE": "RESTORE-live",
         }
     )
+    wrong_key_restore = _run(RESTORE_SCRIPT, env)
+    assert wrong_key_restore.returncode != 0
+    assert "Restore command completed" not in wrong_key_restore.stdout
+    assert Path(env["RESTORE_CAPTURE"]).read_bytes() == b""
+
+    # The correct identity must restore the exact original archive bytes.
+    Path(env["RESTORE_CAPTURE"]).unlink()
+    env["AGE_IDENTITY_FILE"] = str(identity)
     restored = _run(RESTORE_SCRIPT, env)
     assert restored.returncode == 0, restored.stderr
+    assert "Restore command completed for SOC_MODE=live" in restored.stdout
     assert Path(env["RESTORE_CAPTURE"]).read_bytes() == DUMP_BYTES
 
 
