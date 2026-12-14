@@ -95,3 +95,10 @@ The exact PR head `66d421887c474d5c8daabae258b52e641d988fa9` passed CPU/contract
 - **LIVE:** submitted telemetry, forced a PostgreSQL outage during worker consumption, observed offset retention, restarted PostgreSQL and verified durable event persistence and worker readiness. It then re-submitted the exact same telemetry bytes and verified the worker processed the duplicate without creating a second event for the same raw SHA-256. LIVE S3 restore, runtime grants, fixed-tenant RLS, scratch restore and cleanup also passed.
 
 This closes the named **PostgreSQL outage/replay and duplicate-delivery acceptance path** for the two disposable Compose profiles. It does not establish arbitrary outage resilience: broker/object-store failures, worker termination at arbitrary points, sustained backpressure, long-duration load, and independent off-host/PITR disaster recovery remain open.
+
+
+## Dataset feasibility update — 14 December 2026
+
+A focused source-level audit of OpTC's public metadata, eCAR notes and errata is recorded in [OPTC_FEASIBILITY_GATE_2026-12-14.md](OPTC_FEASIBILITY_GATE_2026-12-14.md). OpTC exposes endpoint eCAR, network BRO, and eCAR-BRO FLOW-START records with `bro-id`, making it a credible H1 candidate. However, the release warns of incomplete `short` subsets, duplicate process objects, missing module-load hashes, invalid FLOW-OPEN acuity values and inconsistent paths. The ground-truth PDF has not been transcribed into telemetry event mappings, and no selected files have been hashed. OpTC therefore remains unadmitted and yields no metric.
+
+DIVE's dataset paper documents Power-based multi-tool label aggregation followed by post-hoc validation and makes individual tool labels available. This provides traceable weak labels, not independent exploit-confirmed ground truth. Its dataset CC BY 4.0 licence is distinct from the framework CC BY-NC 4.0 and article CC BY-NC-ND 4.0 licences. A DIVE model can only be described as agreement with the published weak-label process unless an independent validation set is constructed.
