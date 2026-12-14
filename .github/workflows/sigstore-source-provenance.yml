@@ -97,7 +97,7 @@ jobs:
       id-token: write
     steps:
       - name: Download the prepared source and statement from this run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: chain2wire-source-provenance-unsigned
       - name: Install Cosign
