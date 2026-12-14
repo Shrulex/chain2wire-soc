@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -54,18 +55,67 @@ def _generate_identity(age_keygen: str, path: Path) -> str:
 
 
 def _copy_into_container(container_id: str, source: Path, destination: str) -> None:
-    _run(["docker", "cp", str(source), f"{container_id}:{destination}"], label=f"copy {source.name} into LIVE archive helper")
+    # docker cp writes through the daemon's rootfs archive API and is rejected
+    # for read-only containers even when the destination is a writable tmpfs.
+    # Stream bytes into a process inside the container so writes land on /tmp.
+    command = [
+        "docker", "exec", "-i", container_id, "sh", "-c",
+        "umask 077; cat > " + shlex.quote(destination),
+    ]
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    if process.stdin is None or process.stderr is None:
+        process.kill()
+        process.wait(timeout=15)
+        raise RuntimeError("could not open the LIVE helper upload pipe")
+    try:
+        with source.open("rb") as source_stream:
+            shutil.copyfileobj(source_stream, process.stdin, length=1024 * 1024)
+        process.stdin.close()
+        detail = process.stderr.read().decode("utf-8", errors="replace")
+        return_code = process.wait(timeout=120)
+    except Exception:
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=15)
+        raise
+    if return_code != 0:
+        raise RuntimeError(f"streaming {source.name} into LIVE archive helper failed: {detail[-1200:]}")
     name = Path(destination).name
     mode = "0500" if name == "age" else "0600"
     _run(
-        ["docker", "exec", "--user", "0", container_id, "chmod", mode, destination],
+        ["docker", "exec", container_id, "chmod", mode, destination],
         label=f"set permissions on {name}",
     )
 
 
+def _copy_from_container(container_id: str, source: str, destination: Path) -> None:
+    # Stream from the helper to the runner; do not use the Docker rootfs copy API.
+    with destination.open("wb") as output:
+        process = subprocess.Popen(
+            ["docker", "exec", container_id, "cat", source],
+            stdout=output,
+            stderr=subprocess.PIPE,
+        )
+        if process.stderr is None:
+            process.kill()
+            process.wait(timeout=15)
+            raise RuntimeError("could not open the LIVE helper download pipe")
+        detail = process.stderr.read().decode("utf-8", errors="replace")
+        return_code = process.wait(timeout=120)
+    if return_code != 0:
+        destination.unlink(missing_ok=True)
+        raise RuntimeError(f"streaming {Path(source).name} out of LIVE archive helper failed: {detail[-1200:]}")
+    destination.chmod(0o600)
+
+
 def _cli(container_id: str, operation: str, *arguments: str, expected_failure: bool = False) -> dict[str, Any] | str:
     command = [
-        "docker", "exec", "--user", "0", container_id,
+        "docker", "exec", container_id,
         "env", "AGE_BINARY=" + _CONTAINER_TMP + "/age",
         "python", "-m", "services.live.object_backup", operation,
         *arguments,
@@ -138,7 +188,7 @@ def verify() -> dict[str, Any]:
 
         # /tmp is an existing writable tmpfs in the dedicated helper container.
         _run(
-            ["docker", "exec", "--user", "0", container_id, "test", "-d", _CONTAINER_TMP],
+            ["docker", "exec", container_id, "test", "-d", _CONTAINER_TMP],
             label="verify LIVE object archive temporary filesystem",
         )
         try:
@@ -156,8 +206,8 @@ def verify() -> dict[str, Any]:
 
             archive_host = root / "live-objects.tar.gz.age"
             sidecar_host = root / "live-objects.tar.gz.age.sha256"
-            _run(["docker", "cp", f"{container_id}:{archive_inside}", str(archive_host)], label="copy encrypted LIVE object archive out")
-            _run(["docker", "cp", f"{container_id}:{archive_inside}.sha256", str(sidecar_host)], label="copy LIVE object archive checksum out")
+            _copy_from_container(container_id, archive_inside, archive_host)
+            _copy_from_container(container_id, archive_inside + ".sha256", sidecar_host)
             encrypted_sha = hashlib.sha256(archive_host.read_bytes()).hexdigest()
             sidecar = sidecar_host.read_text(encoding="ascii").split()
             if len(sidecar) != 2 or sidecar[0] != encrypted_sha or sidecar[1] != archive_host.name:
@@ -237,7 +287,7 @@ def verify() -> dict[str, Any]:
                 _CONTAINER_TMP + "/live-objects.tar.gz.age.sha256",
             ]
             _run(
-                ["docker", "exec", "--user", "0", container_id, "rm", "-f", *temporary_files],
+                ["docker", "exec", container_id, "rm", "-f", *temporary_files],
                 label="remove ephemeral LIVE object archive files",
                 allow_failure=True,
             )
