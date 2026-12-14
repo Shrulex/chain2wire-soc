@@ -107,3 +107,9 @@ Repeat `--ecar`, `--ecar-bro` or `--bro` once per file. The profiler records raw
 **Input format:** one JSON object per line (JSONL/NDJSON); gzip is inferred from a `.gz` suffix. JSON arrays and pretty-printed multi-line JSON are rejected explicitly. If the selected release files use another container format, export a bounded JSONL subset while preserving the original input archive hash and conversion provenance.
 
 The output calls identifier overlap a *candidate* only and sets `semantic_join_validated=false`; it does not map attack labels, validate the meaning of `uid`/other fields, decide a positive/negative label, or admit the dataset. Inspect the official schema and ground-truth PDF manually before accepting any join. The synthetic unit tests cover the profiler logic and known errata signals; they are not OpTC dataset measurements.
+
+
+
+## 10. Script and report safety boundaries
+
+The profiler is a structural audit aid. It is not an OpTC-specific parser validated on the released telemetry, because no archive file has yet been retrieved. Validate its JSONL assumptions on one small authorised file before profiling a broader subset. Preserve the original archive file hashes alongside any converted JSONL output; a converted file's hash does not replace the source archive hash. The current tool reports key overlap only and intentionally never treats `uid`, `id` or other candidate fields as semantically verified joins.
