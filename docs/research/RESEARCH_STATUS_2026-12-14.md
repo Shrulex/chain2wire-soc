@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 14 December 2026  
-**Application main baseline:** 2419c58a8bbff7ade19f79f2f86e38334d966266  
+**Application main baseline:** 6718e89a1483be56c60e03796670fcbd83d56eec  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -16,6 +16,7 @@ It is **not yet a production SOC service or an empirically validated detector**.
 |---|---|---|---|
 | Shared SOC engine | Shared schemas, provenance correlation, deterministic Investigator–Challenger–Judge policy, mode-specific API and worker adapters | PR #146 merged; exact-head CPU suite 652 passed, 11 skipped, 1 warning; eight configured workflows passed | Tested contracts and integrations, not real incident triage quality |
 | Interactive DEMO | Inert scenario simulator, broker-backed ingestion, worker processing, status/timeline and epoch-fenced DEMO-only reset | PR #146 Compose integration; PR #158 verifies dedicated reset token, tenant RLS, privilege boundaries and cross-tenant denial | Disposable local lab target, not the public Render showcase |
+| Worker offset safety | LIVE worker uses at-least-once persistence and fail-stops if it cannot seek back to a failed record; transient object-store `ConnectionError` is not quarantined or committed and the original offset is sought | PR #170 exact head: 715 passed, 11 skipped, 1 warning; dependency audit passed; DEMO/LIVE Compose jobs passed | Unit-level injected object-store error and failed-seek regression; arbitrary S3/broker outage, partition rebalance and sustained backpressure still need integration fault injection |
 | LIVE ingestion | Separate API and worker, JWT/RBAC boundary, Kafka mTLS/ACL, normalisation, PostgreSQL and S3-compatible evidence path | PR #146 dual-runtime Compose integration and later main-branch integration checks | Controlled synthetic telemetry only; no customer or production traffic |
 | PostgreSQL security | Restricted runtime roles, fixed-tenant RLS, forced policies and separated DEMO/LIVE grants | PR #155 and #158 runtime acceptance, including attempts to spoof tenant context and denied operations | Not a replacement for external security assessment or review of deployment-specific identities |
 | Database recovery | LIVE scratch restore and orderly dependency-restart persistence | PR #155 Compose acceptance | No independent off-host backup, PITR or region-loss recovery |
@@ -133,3 +134,13 @@ PR [#168](https://github.com/Shrulex/chain2wire-soc/pull/168) merged to main as 
 The exact PR #168 head `a3d7b9d00844a097a243d8a8fe06665d730728aa` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49190874446): **713 passed, 11 skipped, 1 warning**. The [dependency-security audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49190874437) passed.
 
 This is a local metadata-preparation tool only. No corrected OpTC archive has been acquired or inventoried, no Custom Dataset Terms have been accepted, and no dataset has been admitted. The corrected release's labels and cross-layer lineage still require review. H1–H5 remain unconfirmed; no public-data model or real-world detection metric is claimed.
+
+## PR #170 — LIVE worker offset fail-stop acceptance
+
+PR [#170](https://github.com/Shrulex/chain2wire-soc/pull/170) merged to main as `6718e89a1483be56c60e03796670fcbd83d56eec`. It addresses a data-loss risk in the worker error path: if processing failed and the attempt to seek back to the original Kafka offset also failed, the previous code logged and continued polling. A later successful commit on the same partition could then advance the group offset beyond the unprocessed record. The worker now sets its stop event and raises a fatal error when that rewind fails, so it cannot poll later records in that process.
+
+Two regression tests were added. The first injects an object-store network-style `ConnectionError` and verifies no persistence, quarantine or commit occurs and the original offset is sought. The second supplies two records, forces the first record's store check to fail and then forces the rewind to fail; it verifies the worker polls only once, commits nothing and closes. This establishes the fail-stop contract for the tested path, not arbitrary infrastructure reliability.
+
+The exact PR #170 head `3285585d8d81b0c38dc60a63bac18671385b7562` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49191797270): **715 passed, 11 skipped, 1 warning**; [dependency-security audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49191797226) passed; [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49191797273) passed both DEMO and LIVE jobs. The Compose checks exercise normal pipeline, privileges/RLS and storage paths. The S3 network exception test is unit-level; actual network partitions, broker outage, rebalance, sustained backpressure, off-host recovery and HA remain untested.
+
+No new public-data model, OpTC acquisition, dataset admission or detection metric resulted from this engineering change. H1–H5 remain unconfirmed.

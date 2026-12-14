@@ -2,7 +2,7 @@
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
 **Last checked:** 14 December 2026.  
-**Implementation baseline:** PR #146 (unified DEMO/LIVE runtime), PRs #155/#158/#159 (LIVE/DEMO database and object-store security/recovery), and PR #161 (kafka-python worker commit/seek correction and database-outage replay acceptance).
+**Implementation baseline:** PR #146 (unified DEMO/LIVE runtime), PRs #155/#158/#159 (LIVE/DEMO database and object-store security/recovery), PR #161 (PostgreSQL-outage worker replay acceptance), and PR #170 (fail-stop when a failed Kafka offset cannot be rewound).
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
@@ -195,6 +195,12 @@ PR #159 verified an application-role object backup/delete-marker/restore drill i
 Use [LIVE operations](live/OPERATIONS.md#retention-backups-and-shutdown) and [SQLite backup/restore](operations/SQLITE_BACKUP_RESTORE.md) for the relevant runbooks. Do not use Render `/tmp` as durable evidence storage.
 
 ## 7. Security, privacy and troubleshooting
+
+### LIVE worker recovery and offset safety
+
+The LIVE consumer uses at-least-once processing. A record is persisted before its Kafka offset is committed; if processing fails, the worker attempts to seek back to the original partition and offset. PR #170 makes the worker fail-stop if that seek itself fails. Do not assume the worker will continue after such a fatal exit: inspect the worker error, partition assignment/rebalance state and broker connectivity, then restart the supervised worker after the cause is understood. Do not manually advance or skip the partition offset to make the worker appear healthy.
+
+A transient object-store connection error is retried from the original offset by the worker path; the regression test verifies no DLQ/quarantine write and no offset commit for that simulated error. This is unit-level failure injection, not proof that every external S3-compatible service will fail identically. Monitor the worker heartbeat and committed offsets; use the normal replay/idempotency contract when restarting. Sustained backpressure, broker partition revocation and real object-store network partitions still need dedicated acceptance tests.
 
 - Keep `.env.demo`, `.env.live`, `dashboard/.env.local`, `.local-secrets/`, signing keys and JWTs out of Git, screenshots, logs and chat.
 - Do not expose PostgreSQL, MinIO, Redpanda, Prometheus, Grafana or worker control ports to the public internet.
