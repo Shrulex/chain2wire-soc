@@ -84,3 +84,8 @@ The existing Render Free API/dashboard are the older read-only synthetic showcas
 **NO-GO:** customer/production telemetry, production incident response, autonomous containment, arbitrary third-party package/malware execution, and real-world detection-performance claims without qualifying independent data.
 
 The next highest-value research task is a bounded OpTC feasibility audit: select a small complete set of endpoint/network files, pin exact checksums, inspect errata, and test event-to-red-team-ground-truth mapping before model training. If this cannot be audited, record that negative result and run valid subsystem studies instead.
+
+
+## Concurrent reliability work not yet in this main baseline
+
+PR #161 is open and is not included in this document's main commit baseline. Its latest head adds DEMO/LIVE database-outage fault injection, broker-offset retention/replay checks, duplicate LIVE upload idempotency checks, and a correction to the workers' kafka-python commit/seek API usage. At the time of this status snapshot, CPU CI and dependency audit were successful, a prior dual-runtime Compose head had passed, and the latest exact-head dual-runtime Compose run was still in progress. Do not count the new outage path as merged or verified until that exact head's integration run succeeds and the PR is merged.
