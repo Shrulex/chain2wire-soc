@@ -272,7 +272,7 @@ The split audit completed in main workflow run `49003497954` on commit `b6e13a18
 
 The split assigns each **entire family** according to its latest member deployment year: train if latest year ≤2020, validation if latest year is 2021–2023, and test if latest year ≥2024. Therefore, an earlier-deployed member of a family containing a later deployment is moved with that family into validation/test. This is a family-disjoint temporal grouping, not a strict row-wise holdout where every test member itself must have a 2024 timestamp. The baseline report records the actual member-year histogram for each assigned split; include it in result tables and avoid describing the test rows as exclusively deployed in 2024.
 
- 
+
 ## 21. Current engineering baseline and research gate — 14 December 2026
 
 The current application baseline is a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78. Since the earlier draft, the following engineering work has merged:
