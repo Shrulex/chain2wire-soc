@@ -181,8 +181,11 @@ def verify() -> dict[str, Any]:
                 raise RuntimeError("wrong-identity rejection did not originate from age authentication")
             try:
                 _run_worker("backup", raw_key, None, sha256, size_bytes)
-            except RuntimeError:
-                pass
+            except RuntimeError as exc:
+                if "forensic object is missing from the configured LIVE bucket" not in str(exc):
+                    raise RuntimeError(
+                        "wrong-key probe failed for a reason other than the raw object remaining deleted"
+                    ) from exc
             else:
                 raise RuntimeError("wrong-key restore unexpectedly recreated the deleted LIVE raw object")
 
