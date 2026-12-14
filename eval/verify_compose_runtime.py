@@ -34,14 +34,19 @@ def read_dotenv(path: str) -> dict[str, str]:
     return values
 
 
-def make_ci_jwt(role: str, settings: dict[str, str]) -> str:
+def make_ci_jwt(
+    role: str,
+    settings: dict[str, str],
+    *,
+    token_id: str | None = None,
+) -> str:
     keys = json.loads(settings["SOC_JWT_SIGNING_KEYS"])
     kid, secret = next(iter(keys.items()))
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT", "kid": kid}
     claims = {
         "sub": "chain2wire-compose-ci",
-        "jti": f"compose-ci-{role.lower()}-{now}",
+        "jti": token_id or f"compose-ci-{role.lower()}-{time.time_ns()}",
         "iss": settings["SOC_JWT_ISSUER"],
         "aud": settings["SOC_JWT_AUDIENCE"],
         "tenant_id": "LIVE",
@@ -304,6 +309,171 @@ def _wait_for_live_recovery(base: str, *, timeout: int = 180) -> dict[str, Any]:
         f"last_health={latest!r}"
     )
 
+
+def _exercise_live_jwt_revocation(
+    base: str,
+    settings: dict[str, str],
+) -> tuple[dict[str, Any], str, str]:
+    """Exercise persistent LIVE JWT revocation through HTTP and the real PG role."""
+    admin_token = make_ci_jwt("Admin", settings)
+    analyst_token = make_ci_jwt("Analyst", settings)
+    target_jti = f"compose-ci-revocation-target-{time.time_ns()}"
+    target_token = make_ci_jwt("Read-Only", settings, token_id=target_jti)
+    payload = json.dumps(
+        {"jti": target_jti, "reason": "disposable Compose revocation acceptance"}
+    ).encode("utf-8")
+
+    initial_status, initial_body = request(base + "/v1/overview", token=target_token)
+    if initial_status != 200 or not isinstance(initial_body, dict):
+        raise RuntimeError("LIVE revocation target JWT was not valid before revocation")
+
+    analyst_status, _analyst_body = request(
+        base + "/v1/auth/revocations",
+        method="POST",
+        token=analyst_token,
+        payload=payload,
+    )
+    if analyst_status != 401:
+        raise RuntimeError(
+            f"LIVE non-Admin revocation attempt returned HTTP {analyst_status}; expected 401"
+        )
+
+    revoke_status, revoked = request(
+        base + "/v1/auth/revocations",
+        method="POST",
+        token=admin_token,
+        payload=payload,
+    )
+    if (
+        revoke_status != 201
+        or not isinstance(revoked, dict)
+        or revoked.get("mode") != "LIVE"
+        or revoked.get("tenant_id") != "LIVE"
+        or revoked.get("revoked") is not True
+        or revoked.get("newly_revoked") is not True
+    ):
+        raise RuntimeError(f"LIVE Admin revocation failed with HTTP {revoke_status}")
+
+    fingerprint = hashlib.sha256(
+        ("chain2wire:LIVE:jwt:jti:" + target_jti).encode("utf-8")
+    ).hexdigest()
+    if revoked.get("jti_sha256") != fingerprint or target_jti in json.dumps(revoked):
+        raise RuntimeError("LIVE revocation response did not return only the expected jti fingerprint")
+
+    expiry_text = revoked.get("expires_at")
+    if not isinstance(expiry_text, str):
+        raise RuntimeError("LIVE revocation response omitted the persisted expiry")
+    try:
+        expires_at = datetime.fromisoformat(expiry_text)
+    except ValueError as exc:
+        raise RuntimeError("LIVE revocation returned an invalid expiry timestamp") from exc
+    if expires_at.tzinfo is None:
+        raise RuntimeError("LIVE revocation expiry must be timezone-aware")
+    expiry_minutes = (expires_at - datetime.now(timezone.utc)).total_seconds() / 60
+    if not 60 <= expiry_minutes <= 62:
+        raise RuntimeError("LIVE revocation expiry is outside the expected 61-minute retention window")
+
+    target_status, target_body = request(base + "/v1/overview", token=target_token)
+    if (
+        target_status != 401
+        or not isinstance(target_body, dict)
+        or target_body.get("detail") != "JWT has been revoked"
+    ):
+        raise RuntimeError("LIVE revoked JWT was not denied on a protected operator endpoint")
+
+    admin_body = expect(base + "/v1/overview", token=admin_token)
+    if admin_body.get("tenant_id") != "LIVE" or admin_body.get("mode") != "LIVE":
+        raise RuntimeError("LIVE Admin lost access after revoking a different token")
+
+    duplicate_status, duplicate = request(
+        base + "/v1/auth/revocations",
+        method="POST",
+        token=admin_token,
+        payload=payload,
+    )
+    if (
+        duplicate_status != 201
+        or not isinstance(duplicate, dict)
+        or duplicate.get("newly_revoked") is not False
+        or duplicate.get("expires_at") != expiry_text
+    ):
+        raise RuntimeError("LIVE duplicate revocation was not idempotent or changed the persisted expiry")
+
+    # Inspect the actual database through the restricted LIVE API container
+    # identity. The raw jti is used only as a negative-match probe; it must not
+    # appear in the revocation row or corresponding audit records.
+    database_probe = """import sys
+from services.live.settings import LiveSettings
+from services.live.postgres import PostgresLiveRepository
+
+fingerprint, raw_jti, expected_expiry = sys.argv[1:4]
+repository = PostgresLiveRepository(LiveSettings.from_env().database_url)
+try:
+    with repository.pool.connection() as connection:
+        row = connection.execute(
+            "SELECT jti_sha256, reason, expires_at FROM live_token_revocations "
+            "WHERE tenant_id = 'LIVE' AND jti_sha256 = %s",
+            (fingerprint,),
+        ).fetchone()
+        audit_rows = connection.execute(
+            "SELECT action, payload_sha256, details FROM live_audit_log "
+            "WHERE tenant_id = 'LIVE' AND payload_sha256 = %s ORDER BY audit_id",
+            (fingerprint,),
+        ).fetchall()
+    if row is None:
+        raise RuntimeError("revocation row missing")
+    if row["expires_at"].isoformat() != expected_expiry:
+        raise RuntimeError("database expiry differs from the API response")
+    if [item["action"] for item in audit_rows] != [
+        "auth.token.revoked", "auth.token.revoke_noop"
+    ]:
+        raise RuntimeError("revocation audit actions are missing or duplicated")
+    if raw_jti in repr(row) or raw_jti in repr(audit_rows):
+        raise RuntimeError("raw jti leaked into persistent storage or audit")
+    chain = repository.verify_audit_chain()
+    if chain.get("valid") is not True:
+        raise RuntimeError("LIVE audit hash chain did not verify")
+finally:
+    repository.close()
+print("LIVE_JWT_REVOCATION_DATABASE_OK")
+"""
+    command = [
+        *_compose_prefix("live"),
+        "exec", "-T", "live-api",
+        "python", "-c", database_probe,
+        fingerprint, target_jti, expiry_text,
+    ]
+    probe = subprocess.run(
+        command,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    if probe.returncode != 0 or "LIVE_JWT_REVOCATION_DATABASE_OK" not in probe.stdout:
+        raise RuntimeError(
+            f"LIVE revocation database verification failed (exit={probe.returncode})"
+        )
+
+    return (
+        {
+            "passed": True,
+            "admin_only": True,
+            "raw_jti_absent_from_api_response": True,
+            "database_revocation_row_confirmed": True,
+            "raw_jti_absent_from_database_and_audit": True,
+            "audit_chain_valid": True,
+            "audit_actions": ["auth.token.revoked", "auth.token.revoke_noop"],
+            "duplicate_revocation_idempotent": True,
+            "expiry_minutes": round(expiry_minutes, 2),
+            "revoked_token_rejected": True,
+            "admin_still_authorized": True,
+        },
+        target_token,
+        admin_token,
+    )
+
+
 def verify_demo(timeout: int = 150) -> dict[str, Any]:
     base = os.getenv("DEMO_CI_API_URL", "http://127.0.0.1:8002").rstrip("/")
     demo_env = read_dotenv(".env.demo")
@@ -558,6 +728,10 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     dashboard_status, _dashboard = request("http://127.0.0.1:3000/live")
     if dashboard_status != 200:
         raise RuntimeError(f"LIVE dashboard /live returned HTTP {dashboard_status}")
+
+    jwt_revocation, revoked_read_token, revocation_admin_token = (
+        _exercise_live_jwt_revocation(base, live_env)
+    )
 
     raw_object = accepted.get("raw_object")
     if (
@@ -824,6 +998,23 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             f"LIVE dashboard /live returned HTTP {recovered_dashboard_status} after restart"
         )
 
+    # The revocation must survive a real PostgreSQL and API restart; the
+    # operator Admin credential must remain valid throughout that restart.
+    revoked_after_restart_status, revoked_after_restart_body = request(
+        base + "/v1/overview", token=revoked_read_token
+    )
+    if (
+        revoked_after_restart_status != 401
+        or not isinstance(revoked_after_restart_body, dict)
+        or revoked_after_restart_body.get("detail") != "JWT has been revoked"
+    ):
+        raise RuntimeError("LIVE token revocation did not survive PostgreSQL/API restart")
+    admin_after_restart = expect(base + "/v1/overview", token=revocation_admin_token)
+    if admin_after_restart.get("tenant_id") != "LIVE":
+        raise RuntimeError("LIVE Admin access did not survive PostgreSQL/API restart")
+    jwt_revocation["revocation_survived_postgres_api_restart"] = True
+    jwt_revocation["admin_authorized_after_restart"] = True
+
     return {
         "passed": True,
         "mode": "LIVE",
@@ -839,6 +1030,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         },
         "worker_ready": recovered_health.get("worker_ready"),
         "dashboard_http_status": recovered_dashboard_status,
+        "jwt_revocation": jwt_revocation,
         "database_outage_recovery": {
             "raw_sha256": outage_raw_sha,
             "offset_retention_observed": outage["worker_offset_retention_observed"],
