@@ -463,7 +463,6 @@ def test_live_admin_has_documented_read_and_case_management_permissions(monkeypa
         assert repo.case_updates[0]["actor_id"] == "test-operator"
 
 def test_live_settings_accept_external_oidc_jwks_without_shared_hmac_keys(monkeypatch):
-    import json
     monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
     monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
     monkeypatch.setenv("SOC_JWT_JWKS_URL", "https://identity.example.test/.well-known/jwks.json")
