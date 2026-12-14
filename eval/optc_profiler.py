@@ -1,0 +1,377 @@
+"""Profile a bounded OpTC JSONL subset without assigning attack labels.
+
+This tool is a metadata/schema and known-errata profiler only. It does not
+establish ground truth, validate the semantic correctness of a join, or infer
+malicious/benign outcomes. Input files must be JSON Lines (one JSON object per
+line); gzip-compressed JSONL is supported.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any, Iterable, TextIO
+
+MAX_LINE_BYTES = 1_048_576
+MISSING_SENTINELS = {"-1", "0", "00000000-0000-0000-0000-000000000000"}
+BRIDGE_KEYS = {"broid"}
+BRO_CANDIDATE_KEYS = ("uid", "id", "flowid", "broid")
+HASH_KEYS = {"hash", "sha1", "sha256", "sha512", "md5", "filehash", "executablehash", "modulehash"}
+PATH_KEYS = {"path", "filepath", "filename", "fullpath", "devicepath", "imagepath"}
+PROCESS_OBJECT_VALUES = {"process", "processobject"}
+MODULE_OBJECT_VALUES = {"module", "moduleobject"}
+
+
+def _norm_key(value: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(value).casefold())
+
+
+def _scalar(value: Any) -> str | None:
+    if value is None or isinstance(value, (dict, list, bool)):
+        return None
+    return str(value).strip()
+
+
+def _walk_items(value: Any, depth: int = 0) -> Iterable[tuple[str, Any]]:
+    """Yield normalized keys recursively, with a defensive nesting bound."""
+    if depth > 5:
+        return
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield _norm_key(key), child
+            if isinstance(child, (dict, list)):
+                yield from _walk_items(child, depth + 1)
+    elif isinstance(value, list):
+        for child in value:
+            if isinstance(child, (dict, list)):
+                yield from _walk_items(child, depth + 1)
+
+
+def _values(record: dict[str, Any], keys: set[str]) -> list[str]:
+    result: list[str] = []
+    for key, value in _walk_items(record):
+        if key in keys:
+            text = _scalar(value)
+            if text:
+                result.append(text)
+    return result
+
+
+def _first_value(record: dict[str, Any], keys: set[str]) -> str | None:
+    found = _values(record, keys)
+    return found[0] if found else None
+
+
+def _open_text(path: Path) -> TextIO:
+    if path.name.casefold().endswith(".gz"):
+        return gzip.open(path, "rt", encoding="utf-8", errors="strict", newline="")
+    return path.open("rt", encoding="utf-8", errors="strict", newline="")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _iter_jsonl(path: Path) -> Iterable[tuple[int, dict[str, Any]]]:
+    with _open_text(path) as stream:
+        for line_number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            if len(line.encode("utf-8")) > MAX_LINE_BYTES:
+                raise ValueError(
+                    f"{path.name}:{line_number}: record exceeds {MAX_LINE_BYTES} bytes; "
+                    "pre-slice the dataset or use a bounded export"
+                )
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"{path.name}:{line_number}: expected one JSON object per line "
+                    "(JSONL/NDJSON); arrays and pretty-printed JSON are not supported"
+                ) from exc
+            if not isinstance(item, dict):
+                raise ValueError(f"{path.name}:{line_number}: each JSONL record must be an object")
+            yield line_number, item
+
+
+def _file_manifest(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        raise FileNotFoundError(f"input file does not exist: {path}")
+    return {
+        "name": path.name,
+        "bytes": path.stat().st_size,
+        "sha256_raw_file": _sha256(path),
+        "compression": "gzip" if path.name.casefold().endswith(".gz") else "none",
+        "format": "jsonl",
+    }
+
+
+def profile_group(paths: list[Path], max_records_per_file: int) -> tuple[dict[str, Any], list[str], set[str]]:
+    files: list[dict[str, Any]] = []
+    top_keys: Counter[str] = Counter()
+    nested_keys: Counter[str] = Counter()
+    actions: Counter[str] = Counter()
+    object_types: Counter[str] = Counter()
+    timestamp_keys: Counter[str] = Counter()
+    event_ids: set[str] = set()
+    duplicate_event_ids = 0
+    process_objects: set[tuple[str, str]] = set()
+    duplicate_process_objects = 0
+    pid_sentinels: Counter[str] = Counter()
+    path_styles: Counter[str] = Counter()
+    bridge_ids: set[str] = set()
+    bridge_records = 0
+    bridge_missing = 0
+    module_loads = 0
+    module_load_missing_hash = 0
+    flow_open_events = 0
+    flow_open_invalid_acuity = 0
+    records_total = 0
+    warnings: list[str] = []
+
+    for path in paths:
+        file_info = _file_manifest(path)
+        file_count = 0
+        truncated = False
+        for line_number, record in _iter_jsonl(path):
+            if file_count >= max_records_per_file:
+                truncated = True
+                break
+            file_count += 1
+            records_total += 1
+
+            for key in record:
+                top_keys[_norm_key(key)] += 1
+            for key, value in _walk_items(record):
+                nested_keys[key] += 1
+            for key, _ in _walk_items(record):
+                if key in {"timestamp", "timestampms", "ts", "time", "datetime"}:
+                    timestamp_keys[key] += 1
+
+            action_values = _values(record, {"action", "eventaction", "type", "eventtype", "name"})
+            object_values = _values(record, {"object", "objecttype", "objectclass"})
+            action_norm = " ".join(action_values).casefold()
+            object_norm = " ".join(object_values).casefold()
+            if action_values:
+                actions[_norm_key(action_values[0])] += 1
+            if object_values:
+                object_types[_norm_key(object_values[0])] += 1
+
+            event_id = _first_value(record, {"id", "eventid", "eventuuid"})
+            if event_id:
+                if event_id in event_ids:
+                    duplicate_event_ids += 1
+                event_ids.add(event_id)
+
+            host = _first_value(record, {"hostname", "host", "devicename"})
+            object_id = _first_value(record, {"objectid", "objectuuid"})
+            if any(token in object_norm for token in PROCESS_OBJECT_VALUES) and host and object_id:
+                pair = (host.casefold(), object_id.casefold())
+                if pair in process_objects:
+                    duplicate_process_objects += 1
+                process_objects.add(pair)
+
+            for key, value in _walk_items(record):
+                if key in {"pid", "tid", "ppid", "processid", "threadid", "parentprocessid"}:
+                    scalar = _scalar(value)
+                    if scalar is not None and scalar.casefold() in MISSING_SENTINELS:
+                        pid_sentinels[key] += 1
+                if key in {"objectid", "processuuid", "objectuuid"}:
+                    scalar = _scalar(value)
+                    if scalar is not None and scalar.casefold() in MISSING_SENTINELS:
+                        pid_sentinels["zero_or_missing_process_uuid"] += 1
+
+            is_module_load = (
+                ("module" in action_norm and "load" in action_norm)
+                or any(token in object_norm for token in MODULE_OBJECT_VALUES)
+                and ("load" in action_norm or "load" in object_norm)
+            )
+            if is_module_load:
+                module_loads += 1
+                if not any(value.casefold() not in {"", "none", "null"} for value in _values(record, HASH_KEYS)):
+                    module_load_missing_hash += 1
+
+            is_flow_open = "flow-open" in action_norm or "flow_open" in action_norm or "flowopen" in _norm_key(action_norm)
+            if is_flow_open:
+                flow_open_events += 1
+                acuity_values = _values(record, {"acuitylevel"})
+                acuity = acuity_values[0] if acuity_values else None
+                if acuity is None:
+                    flow_open_invalid_acuity += 1
+                else:
+                    try:
+                        numeric_acuity = int(float(acuity))
+                    except ValueError:
+                        numeric_acuity = -1
+                    if numeric_acuity < 1 or numeric_acuity > 5:
+                        flow_open_invalid_acuity += 1
+
+            for key, value in _walk_items(record):
+                if key in PATH_KEYS:
+                    scalar = _scalar(value)
+                    if scalar:
+                        if re.match(r"^[A-Za-z]:[\\/]", scalar):
+                            path_styles["windows_drive"] += 1
+                        if "/device/harddisk" in scalar.casefold().replace("\\", "/"):
+                            path_styles["device_harddisk"] += 1
+
+            if path in paths and (path.name.casefold().startswith("ecar-bro") or "ecar-bro" in path.as_posix().casefold()):
+                bridge_records += 1
+                bridge_id = _first_value(record, BRIDGE_KEYS)
+                if bridge_id:
+                    bridge_ids.add(bridge_id)
+                else:
+                    bridge_missing += 1
+
+        file_info["records_profiled"] = file_count
+        file_info["truncated_at_limit"] = truncated
+        if truncated:
+            warnings.append(
+                f"{path.name}: profiling stopped at max_records_per_file={max_records_per_file}"
+            )
+        files.append(file_info)
+
+    # If callers supplied ecar-bro files without the conventional filename,
+    # bridge IDs are extracted from this group regardless of filename.
+    for path in paths:
+        if "ecar-bro" not in path.as_posix().casefold() and path.name.casefold().startswith("ecarbro"):
+            pass
+
+    summary = {
+        "files": files,
+        "records_profiled": records_total,
+        "top_level_key_occurrences": dict(top_keys.most_common()),
+        "nested_key_occurrences": dict(nested_keys.most_common()),
+        "action_occurrences": dict(actions.most_common()),
+        "object_type_occurrences": dict(object_types.most_common()),
+        "timestamp_key_occurrences": dict(timestamp_keys.most_common()),
+        "duplicate_event_id_occurrences_after_first": duplicate_event_ids,
+        "duplicate_process_object_occurrences_after_first": duplicate_process_objects,
+        "process_identifier_sentinels": dict(pid_sentinels),
+        "module_load_events": module_loads,
+        "module_loads_missing_hash": module_load_missing_hash,
+        "flow_open_events": flow_open_events,
+        "flow_open_invalid_or_missing_acuity": flow_open_invalid_acuity,
+        "path_style_occurrences": dict(path_styles),
+        "bridge_records": bridge_records,
+        "bridge_records_missing_bro_id": bridge_missing,
+        "distinct_bro_ids": len(bridge_ids),
+    }
+    return summary, warnings, bridge_ids
+
+
+def profile_dataset(
+    ecar_paths: list[Path],
+    ecar_bro_paths: list[Path],
+    bro_paths: list[Path],
+    max_records_per_file: int = 250_000,
+) -> dict[str, Any]:
+    all_warnings: list[str] = []
+    groups: dict[str, Any] = {}
+    bridge_ids: set[str] = set()
+
+    for label, paths in (("ecar", ecar_paths), ("ecar_bro", ecar_bro_paths), ("bro", bro_paths)):
+        if not paths:
+            groups[label] = {"files": [], "records_profiled": 0}
+            continue
+        summary, warnings, ids = profile_group(paths, max_records_per_file)
+        groups[label] = summary
+        all_warnings.extend(warnings)
+        if label == "ecar_bro":
+            bridge_ids = ids
+
+    bro_match_summary: dict[str, Any] = {}
+    if bridge_ids and bro_paths:
+        for candidate in BRO_CANDIDATE_KEYS:
+            candidate_values: set[str] = set()
+            for path in bro_paths:
+                for _, record in _iter_jsonl(path):
+                    for value in _values(record, {candidate}):
+                        candidate_values.add(value)
+            matches = bridge_ids & candidate_values
+            bro_match_summary[candidate] = {
+                "distinct_bro_values": len(candidate_values),
+                "distinct_bridge_ids": len(bridge_ids),
+                "distinct_exact_string_matches": len(matches),
+                "bridge_id_match_fraction": round(len(matches) / len(bridge_ids), 6) if bridge_ids else None,
+                "semantic_join_validated": False,
+            }
+        if not any(v["distinct_exact_string_matches"] for v in bro_match_summary.values()):
+            all_warnings.append("No exact candidate field overlap was found between ecar-bro IDs and BRO records.")
+    elif not ecar_bro_paths:
+        all_warnings.append("No ecar-bro files were supplied; endpoint/network bridge coverage was not profiled.")
+    elif not bro_paths:
+        all_warnings.append("No BRO files were supplied; candidate bridge IDs could not be compared.")
+
+    if groups["ecar"]["records_profiled"] == 0:
+        all_warnings.append("No eCAR records were profiled.")
+    if groups["ecar_bro"].get("records_profiled", 0) and not bridge_ids:
+        all_warnings.append("eCAR-BRO records were found but no recognized bro-id field was detected.")
+
+    return {
+        "profile_type": "optc_metadata_and_errata_profile_only",
+        "ground_truth_admitted": False,
+        "attack_or_benign_labels_assigned": False,
+        "semantic_joins_validated": False,
+        "limits": {
+            "max_records_per_file": max_records_per_file,
+            "supported_input": "JSONL/NDJSON; gzip supported by .gz suffix",
+            "max_record_line_bytes": MAX_LINE_BYTES,
+            "candidate_bro_fields_checked": list(BRO_CANDIDATE_KEYS),
+            "note": "Exact string overlap is diagnostic only; inspect source schema and the OpTC ground-truth PDF before accepting any join or label.",
+        },
+        "groups": groups,
+        "candidate_bro_id_overlap": bro_match_summary,
+        "warnings": all_warnings,
+    }
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Profile a bounded OpTC JSONL subset; does not assign security labels."
+    )
+    parser.add_argument("--ecar", action="append", required=True, help="eCAR JSONL/JSONL.gz file; repeat for more files")
+    parser.add_argument("--ecar-bro", action="append", default=[], help="eCAR-BRO bridge JSONL/JSONL.gz file; repeat as needed")
+    parser.add_argument("--bro", action="append", default=[], help="BRO JSONL/JSONL.gz file; repeat as needed")
+    parser.add_argument("--max-records-per-file", type=int, default=250_000)
+    parser.add_argument("--output", default="-", help="JSON report path, or '-' for stdout")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.max_records_per_file < 1:
+        print("--max-records-per-file must be at least 1", file=sys.stderr)
+        return 2
+    try:
+        report = profile_dataset(
+            [Path(p) for p in args.ecar],
+            [Path(p) for p in args.ecar_bro],
+            [Path(p) for p in args.bro],
+            max_records_per_file=args.max_records_per_file,
+        )
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"OpTC profile failed: {exc}", file=sys.stderr)
+        return 2
+
+    rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
+    if args.output == "-":
+        print(rendered, end="")
+    else:
+        output = Path(args.output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
