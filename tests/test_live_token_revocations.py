@@ -90,7 +90,7 @@ def test_revoke_token_stores_only_hash_and_audits_in_same_transaction():
     )
     assert raw_jti not in repr(insert_call[1])
     assert insert_call[1][0] == repo._jti_fingerprint(raw_jti)
-    assert insert_call[1][4] + timedelta(hours=1) == insert_call[1][5]
+    assert insert_call[1][3] + timedelta(hours=1) == insert_call[1][4]
 
     audit_call = next(
         call for call in connection.calls if "INSERT INTO live_audit_log" in call[0]
