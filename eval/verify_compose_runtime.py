@@ -53,7 +53,7 @@ def make_ci_jwt(
         "role": role,
         "iat": now,
         "nbf": now - 5,
-        "exp": now + 900,
+        "exp": now + 1800,
     }
     signing_input = (
         _b64url(json.dumps(header, separators=(",", ":"), sort_keys=True).encode())
