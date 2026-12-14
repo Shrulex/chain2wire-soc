@@ -253,3 +253,9 @@ The paper aggregates multiple tool outputs using a Power-based voting method and
 
 **What is the licence boundary for DIVE?**  
 The dataset is CC BY 4.0; the DIVE framework software is CC BY-NC 4.0; the paper itself has a separate CC BY-NC-ND 4.0 licence. Cite and reuse each asset under its own terms.
+
+
+
+## DIVE label/licence clarification for viva
+
+DIVE's labels are generated with Power-based voting across multiple tools followed by post-hoc validation. This is better documented than a single scanner flag but remains tool-derived, not independently exploit-confirmed ground truth. A model would measure agreement with that label process. The dataset's CC BY 4.0 licence does not apply to the separate framework code (CC BY-NC 4.0) or the Scientific Data article (CC BY-NC-ND 4.0).
