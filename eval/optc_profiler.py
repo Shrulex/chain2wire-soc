@@ -115,7 +115,12 @@ def _file_manifest(path: Path) -> dict[str, Any]:
     }
 
 
-def profile_group(paths: list[Path], max_records_per_file: int) -> tuple[dict[str, Any], list[str], set[str]]:
+def profile_group(
+    paths: list[Path],
+    max_records_per_file: int,
+    *,
+    group_label: str,
+) -> tuple[dict[str, Any], list[str], set[str], dict[str, set[str]]]:
     files: list[dict[str, Any]] = []
     top_keys: Counter[str] = Counter()
     nested_keys: Counter[str] = Counter()
@@ -129,6 +134,7 @@ def profile_group(paths: list[Path], max_records_per_file: int) -> tuple[dict[st
     pid_sentinels: Counter[str] = Counter()
     path_styles: Counter[str] = Counter()
     bridge_ids: set[str] = set()
+    bro_candidate_values: dict[str, set[str]] = {key: set() for key in BRO_CANDIDATE_KEYS}
     bridge_records = 0
     bridge_missing = 0
     module_loads = 0
@@ -224,13 +230,18 @@ def profile_group(paths: list[Path], max_records_per_file: int) -> tuple[dict[st
                         if "/device/harddisk" in scalar.casefold().replace("\\", "/"):
                             path_styles["device_harddisk"] += 1
 
-            if path in paths and (path.name.casefold().startswith("ecar-bro") or "ecar-bro" in path.as_posix().casefold()):
+            if group_label == "ecar_bro":
                 bridge_records += 1
                 bridge_id = _first_value(record, BRIDGE_KEYS)
                 if bridge_id:
                     bridge_ids.add(bridge_id)
                 else:
                     bridge_missing += 1
+            elif group_label == "bro":
+                # Collect candidate values during the bounded pass; do not rescan
+                # the whole input after reaching max_records_per_file.
+                for candidate in BRO_CANDIDATE_KEYS:
+                    bro_candidate_values[candidate].update(_values(record, {candidate}))
 
         file_info["records_profiled"] = file_count
         file_info["truncated_at_limit"] = truncated
@@ -239,12 +250,6 @@ def profile_group(paths: list[Path], max_records_per_file: int) -> tuple[dict[st
                 f"{path.name}: profiling stopped at max_records_per_file={max_records_per_file}"
             )
         files.append(file_info)
-
-    # If callers supplied ecar-bro files without the conventional filename,
-    # bridge IDs are extracted from this group regardless of filename.
-    for path in paths:
-        if "ecar-bro" not in path.as_posix().casefold() and path.name.casefold().startswith("ecarbro"):
-            pass
 
     summary = {
         "files": files,
@@ -266,7 +271,7 @@ def profile_group(paths: list[Path], max_records_per_file: int) -> tuple[dict[st
         "bridge_records_missing_bro_id": bridge_missing,
         "distinct_bro_ids": len(bridge_ids),
     }
-    return summary, warnings, bridge_ids
+    return summary, warnings, bridge_ids, bro_candidate_values
 
 
 def profile_dataset(
@@ -278,25 +283,26 @@ def profile_dataset(
     all_warnings: list[str] = []
     groups: dict[str, Any] = {}
     bridge_ids: set[str] = set()
+    bro_candidate_values: dict[str, set[str]] = {}
 
     for label, paths in (("ecar", ecar_paths), ("ecar_bro", ecar_bro_paths), ("bro", bro_paths)):
         if not paths:
             groups[label] = {"files": [], "records_profiled": 0}
             continue
-        summary, warnings, ids = profile_group(paths, max_records_per_file)
+        summary, warnings, ids, candidate_values = profile_group(
+            paths, max_records_per_file, group_label=label
+        )
         groups[label] = summary
         all_warnings.extend(warnings)
         if label == "ecar_bro":
             bridge_ids = ids
+        elif label == "bro":
+            bro_candidate_values = candidate_values
 
     bro_match_summary: dict[str, Any] = {}
     if bridge_ids and bro_paths:
         for candidate in BRO_CANDIDATE_KEYS:
-            candidate_values: set[str] = set()
-            for path in bro_paths:
-                for _, record in _iter_jsonl(path):
-                    for value in _values(record, {candidate}):
-                        candidate_values.add(value)
+            candidate_values = bro_candidate_values.get(candidate, set())
             matches = bridge_ids & candidate_values
             bro_match_summary[candidate] = {
                 "distinct_bro_values": len(candidate_values),
