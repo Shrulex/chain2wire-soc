@@ -177,11 +177,32 @@ class PostgresLiveRepository:
                         revoked_at, expires_at
                     ) VALUES ('LIVE', %s, %s, %s, %s, %s)
                     ON CONFLICT (tenant_id, jti_sha256) DO NOTHING
-                    RETURNING jti_sha256
+                    RETURNING jti_sha256, expires_at
                     """,
                     (fingerprint, actor_fingerprint, reason.strip(), now, expires_at),
                 ).fetchone()
                 newly_revoked = inserted is not None
+                if newly_revoked:
+                    effective_expiry = inserted["expires_at"]
+                else:
+                    existing = conn.execute(
+                        """
+                        SELECT expires_at
+                        FROM live_token_revocations
+                        WHERE tenant_id = 'LIVE'
+                          AND jti_sha256 = %s
+                          AND expires_at > now()
+                        """,
+                        (fingerprint,),
+                    ).fetchone()
+                    if existing is None:
+                        raise RuntimeError("LIVE token revocation disappeared after idempotent insert conflict")
+                    effective_expiry = existing["expires_at"]
+                expiry_text = (
+                    effective_expiry.isoformat()
+                    if hasattr(effective_expiry, "isoformat")
+                    else str(effective_expiry)
+                )
                 self._append_audit(
                     conn,
                     action="auth.token.revoked" if newly_revoked else "auth.token.revoke_noop",
@@ -193,14 +214,14 @@ class PostgresLiveRepository:
                         "jti_sha256": fingerprint,
                         "outcome": "revoked" if newly_revoked else "already_revoked",
                         "reason": reason.strip(),
-                        "expires_at": expires_at.isoformat(),
+                        "expires_at": expiry_text,
                     },
                 )
         return {
             "revoked": True,
             "newly_revoked": newly_revoked,
             "jti_sha256": fingerprint,
-            "expires_at": expires_at.isoformat(),
+            "expires_at": expiry_text,
         }
 
     def _append_audit(
