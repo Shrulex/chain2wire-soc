@@ -297,8 +297,6 @@ class WorkerConsumer:
 
 @pytest.mark.parametrize("failure", [None, OSError("temporary PostgreSQL outage")])
 def test_shared_soc_worker_uses_kafka_python_commit_and_seek_contract(monkeypatch, failure):
-    from services import soc as soc_package
-
     settings = _settings("demo")
     store, objects, dlq = Store(epoch=1), Objects(), DLQ()
     engine = Engine(failure=failure)
