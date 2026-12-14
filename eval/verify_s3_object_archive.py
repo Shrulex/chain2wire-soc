@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import tempfile
@@ -19,7 +18,6 @@ from eval.verify_s3_object_restore import (
     COMPOSE,
     _place_delete_marker,
     _run_worker,
-    expected_raw_key,
     validate_live_raw_reference,
 )
 
@@ -65,7 +63,7 @@ def _copy_into_container(container_id: str, source: Path, destination: str) -> N
     )
 
 
-def _cli(container_id: str, operation: str, *arguments: str, expected_failure: bool = False) -> str:
+def _cli(container_id: str, operation: str, *arguments: str, expected_failure: bool = False) -> dict[str, Any] | str:
     command = [
         "docker", "exec", "--user", "0", container_id,
         "env", "AGE_BINARY=" + _CONTAINER_TMP + "/age",
@@ -146,12 +144,14 @@ def verify() -> dict[str, Any]:
             _copy_into_container(container_id, Path(age), _CONTAINER_TMP + "/age")
             _copy_into_container(container_id, identity, _CONTAINER_TMP + "/identity.txt")
             archive_inside = _CONTAINER_TMP + "/live-objects.tar.gz.age"
-            _cli(
+            backup_report = _cli(
                 container_id,
                 "backup",
                 "--recipient", recipient,
                 "--output", archive_inside,
             )
+            if backup_report.get("raw_objects", 0) < 1:
+                raise RuntimeError("LIVE object archive did not include the expected raw-object prefix")
 
             archive_host = root / "live-objects.tar.gz.age"
             sidecar_host = root / "live-objects.tar.gz.age.sha256"
@@ -170,13 +170,15 @@ def verify() -> dict[str, Any]:
             _place_delete_marker(raw_key)
 
             # A wrong identity must fail during the no-write preflight pass.
-            _cli(
+            wrong_key_error = _cli(
                 container_id,
                 "restore",
                 "--backup", archive_inside,
                 "--identity", _CONTAINER_TMP + "/wrong-identity.txt",
                 expected_failure=True,
             )
+            if "age decryption/authentication failed" not in str(wrong_key_error):
+                raise RuntimeError("wrong-identity rejection did not originate from age authentication")
             try:
                 _run_worker("backup", raw_key, None, sha256, size_bytes)
             except RuntimeError:
@@ -193,7 +195,11 @@ def verify() -> dict[str, Any]:
             # The application-role worker re-reads the restored raw object and
             # checks its actual bytes; it also exercises content-addressed reuse.
             restored_probe = _run_worker("backup", raw_key, None, sha256, size_bytes)
-            if restored_probe.get("source_bytes_verified") is not True:
+            if (
+                restored_probe.get("source_bytes_verified") is not True
+                or restored_probe.get("sha256") != sha256
+                or restored_probe.get("size_bytes") != size_bytes
+            ):
                 raise RuntimeError("LIVE object archive did not restore the original content-addressed raw object")
 
             report = {
