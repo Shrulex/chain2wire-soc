@@ -162,6 +162,12 @@ class LiveObjectArchive:
                     metadata = {str(name).lower(): str(value) for name, value in head.get("Metadata", {}).items()}
                     if metadata.get("tenant") != "LIVE" or metadata.get("sha256") != digest:
                         raise ObjectArchiveError("S3 object metadata is not bound to LIVE and its SHA-256 key")
+                    expected_sse = os.getenv("LIVE_S3_SERVER_SIDE_ENCRYPTION", "none").strip()
+                    if expected_sse in {"AES256", "aws:kms"} and head.get("ServerSideEncryption") != expected_sse:
+                        raise ObjectArchiveError("S3 object does not have the configured server-side encryption")
+                    if expected_sse == "aws:kms" and os.getenv("LIVE_S3_KMS_KEY_ID", "").strip():
+                        if head.get("SSEKMSKeyId") != os.getenv("LIVE_S3_KMS_KEY_ID", "").strip():
+                            raise ObjectArchiveError("S3 object does not use the configured LIVE KMS key")
                     content_type = str(head.get("ContentType") or "application/octet-stream")
                     if not content_type or len(content_type) > 256 or any(ch in content_type for ch in "\r\n"):
                         raise ObjectArchiveError("S3 object ContentType is invalid")
@@ -221,7 +227,8 @@ class LiveObjectArchive:
             raise RuntimeError("age CLI is required for encrypted LIVE object archives")
         output = Path(output_path).expanduser()
         output.parent.mkdir(parents=True, exist_ok=True)
-        if output.exists() or output.is_symlink() or Path(str(output) + ".sha256").exists():
+        sidecar_path = Path(str(output) + ".sha256")
+        if output.exists() or output.is_symlink() or sidecar_path.exists() or sidecar_path.is_symlink():
             raise FileExistsError("refusing to overwrite an existing LIVE object archive or checksum")
         entries, total_bytes = self._list_manifest_entries()
         manifest = self._manifest(entries, total_bytes)
@@ -553,10 +560,19 @@ class LiveObjectArchive:
                 "restored_objects": restored,
                 "already_present_objects": already_present,
             }
-        except Exception:
-            if process.poll() is None:
+        except Exception as exc:
+            process_code = process.poll()
+            if process_code is None:
                 process.kill()
+                process.wait(timeout=15)
+                raise
             process.wait(timeout=15)
+            if process_code != 0:
+                stderr_file.seek(0)
+                detail = stderr_file.read(2048).decode("utf-8", errors="replace")
+                raise ObjectArchiveError(
+                    f"age decryption/authentication failed: {detail[-1000:]}"
+                ) from exc
             raise
         finally:
             process.stdout.close()
