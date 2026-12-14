@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 14 December 2026  
-**Application main baseline:** 6718e89a1483be56c60e03796670fcbd83d56eec  
+**Application main baseline:** 11963342ea6ea4882a8431db8bceed35f4902158  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -144,3 +144,16 @@ Two regression tests were added. The first injects an object-store network-style
 The exact PR #170 head `3285585d8d81b0c38dc60a63bac18671385b7562` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49191797270): **715 passed, 11 skipped, 1 warning**; [dependency-security audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49191797226) passed; [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49191797273) passed both DEMO and LIVE jobs. The Compose checks exercise normal pipeline, privileges/RLS and storage paths. The S3 network exception test is unit-level; actual network partitions, broker outage, rebalance, sustained backpressure, off-host recovery and HA remain untested.
 
 No new public-data model, OpTC acquisition, dataset admission or detection metric resulted from this engineering change. H1–H5 remain unconfirmed.
+
+## Current engineering state — PRs #181–#184 — 14 December 2026
+
+Application main is `11963342ea6ea4882a8431db8bceed35f4902158`.
+
+- **OIDC operations accuracy — PR #181:** the LIVE operations guide now describes asymmetric JWKS verification and HS256 only as a local compatibility fallback. The documented claims match the verifier: `iat` and `exp` are required; `nbf` is validated when present.
+- **Persistent LIVE token revocation — PR #182:** PostgreSQL migration `0004_live_token_revocations` stores only namespaced SHA-256 fingerprints of `jti`; an Admin-only API transaction records revocation and append-only audit-chain evidence. Protected LIVE JWT endpoints consult revocation state and fail closed if PostgreSQL cannot answer. Revocations are retained for 61 minutes to cover the one-hour token lifetime plus clock-skew leeway. Runtime DB permissions are limited to SELECT/INSERT/DELETE on the revocation table.
+- **Real PostgreSQL revocation acceptance — PR #183:** the disposable LIVE Compose integration exercised Admin-only access, rejected non-Admin revocation, checked the actual persisted hashed identifier and two audit actions, verified the audit chain and duplicate-expiry idempotence, then confirmed the revoked token remained denied after PostgreSQL/API restart. Exact-head CPU, dependency-security and dual-runtime Compose runs passed: [CPU CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49318770738), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49318770626), [dual-runtime Compose](https://github.com/Shrulex/chain2wire-soc/actions/runs/49318770761).
+- **Encrypted PostgreSQL dump/restore — PR #184:** the scripts default to age encryption and SHA-256 sidecars; restore verifies the sidecar and pipes decryption into a single-transaction `pg_restore`. Plaintext backup and restore require explicit opt-ins for disposable non-sensitive lab data. Exact-head validation passed [CPU CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250449) (**750 passed, 13 skipped, 1 warning**), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250472) and [dual-runtime Compose](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250350). The real `age`/`age-keygen` round-trip skipped because the binaries were unavailable; only the mock-based CLI contract/failure tests ran.
+
+These are engineering/security verification results, not detector-performance results. The real-age command path still needs a real cryptographic round-trip on an operator host. PR #184 does not automate off-host transfer or cover SILO buckets, broker offsets, secrets, PKI, PITR, replication or host-loss recovery. PR #183 revokes tokens only within the Chain2Wire LIVE API, not at the external identity provider or other services.
+
+The research boundary is unchanged: no balanced independently label-audited real-world dataset is admitted, no public-data Chain2Wire model is trained, and no real-world precision/recall/FPR/AUROC or generalisation claim is available. Synthetic M4/M6/M8 work remains mechanism and regression evidence. Production LIVE remains NO-GO; the existing Render service is still the older read-only synthetic showcase.
