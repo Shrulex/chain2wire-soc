@@ -2,7 +2,7 @@
 
 **Revision:** 1.1  
 **Date:** 14 December 2026  
-**Baseline:** main `e0f0dae59248d3f1d8b5778798abce4698bff0f3` (PR #165 merged)  
+**Baseline:** main `2419c58a8bbff7ade19f79f2f86e38334d966266` (PR #168 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -229,7 +229,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 14 December 2026 — current main engineering and research state
 
-Current application main is e0f0dae59248d3f1d8b5778798abce4698bff0f3. PR #146, #155, #158, #159, #161, #164 and #165 are merged. The shared DEMO/LIVE runtime, fixed-tenant PostgreSQL RLS, DEMO reset privilege boundary, LIVE PostgreSQL scratch-restore/restart acceptance and restricted-role S3-compatible object recovery are implemented and tested on disposable CI Compose stacks. PR #159 exact-head CPU/contract CI reported 690 passed, 11 skipped and one warning; dependency audit and both DEMO/LIVE Compose jobs passed. The post-merge dual-runtime Compose integration also passed. See docs/research/RESEARCH_STATUS_2026-12-14.md, docs/research/BASELINE_RESEARCH_GAP_RECONCILIATION_2026-12-14.md and docs/live/PRODUCTION_READINESS.md.
+Current application main is 2419c58a8bbff7ade19f79f2f86e38334d966266. PR #146, #155, #158, #159, #161, #164, #165, #167 and #168 are merged. The shared DEMO/LIVE runtime, fixed-tenant PostgreSQL RLS, DEMO reset privilege boundary, LIVE PostgreSQL scratch-restore/restart acceptance and restricted-role S3-compatible object recovery are implemented and tested on disposable CI Compose stacks. PR #159 exact-head CPU/contract CI reported 690 passed, 11 skipped and one warning; dependency audit and both DEMO/LIVE Compose jobs passed. The post-merge dual-runtime Compose integration also passed. See docs/research/RESEARCH_STATUS_2026-12-14.md, docs/research/BASELINE_RESEARCH_GAP_RECONCILIATION_2026-12-14.md and docs/live/PRODUCTION_READINESS.md.
 
 The next engineering validation tranche remains broader cross-mode penetration testing, abrupt DB/object/broker failure and backpressure/replay, production identity-provider acceptance, independent off-host/PITR disaster recovery, and browser-level acceptance. These are not inferred from existing happy-path Compose checks. Research remains separately gated: no balanced independently label-audited dataset is admitted, and no public model/Chain2Wire real-world metric is claimed. The next research gate is a bounded OpTC event-to-ground-truth feasibility audit, or explicitly scoped component studies if that join proves insufficient. Production LIVE remains NO-GO under the zero-purchase charter.
 
@@ -253,3 +253,9 @@ For DIVE, preserve original per-tool labels, Power-based multi-tool aggregate la
 PR #161's PostgreSQL-outage replay acceptance is documented above and in the production-readiness ledger. PR #164 merged the source-level OpTC feasibility audit and a standard-library profiler. PR #165 then added the decompressed-byte cap to that profiler, preventing a gzip input from bypassing the stated per-file resource budget. Exact PR #165 head `a6489a98509f0eff8e72f756573222e9db28e598` passed 704 tests, with 11 optional/integration skips and one warning; the dependency audit's Python and dashboard jobs both passed. The squash merge is current main `e0f0dae59248d3f1d8b5778798abce4698bff0f3`.
 
 The profiler is a metadata/errata tool, not an OpTC ingest or detection benchmark. No OpTC telemetry archive was downloaded, no event-to-ground-truth mapping was produced, no candidate join was declared valid, and no model result is claimed. Remaining engineering gates are abrupt broker/object-store failure, arbitrary worker termination, sustained backpressure, external IdP lifecycle and cross-mode penetration/browser acceptance. Production LIVE remains NO-GO.
+
+## 14 December 2026 — corrected OpTC TAR inventory helper merged
+
+PR [#168](https://github.com/Shrulex/chain2wire-soc/pull/168) merged as `2419c58a8bbff7ade19f79f2f86e38334d966266`. It adds a bounded, standard-library inventory utility for local uncompressed TAR files, with a 16 GiB default archive-size cap and a 50,000-member cap. The tool computes a full archive SHA-256 and reports header metadata, declared sizes, link/path risks, duplicate names and filename-based JSONL candidates. It does not extract, execute, decompress or interpret member contents; the checksum pass reads the archive as opaque bytes.
+
+The exact PR #168 head `a3d7b9d00844a097a243d8a8fe06665d730728aa` passed **713 CPU/contract tests**, with 11 optional/integration skips and one warning. The dependency-security audit passed. This does not acquire or admit corrected OpTC, accept Custom Dataset Terms, inspect event contents, assign labels or validate ground-truth joins. No archive has been downloaded. The corrected OpTC gate remains closed and H1–H5 remain unconfirmed.

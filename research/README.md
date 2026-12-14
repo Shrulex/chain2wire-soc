@@ -1,6 +1,6 @@
 # Chain2Wire-SOC — research workspace
 
-**Reconciled to application code baseline:** e0f0dae59248d3f1d8b5778798abce4698bff0f3 (14 December 2026; subsequent PR #166 was documentation-only).  
+**Reconciled to application main:** 2419c58a8bbff7ade19f79f2f86e38334d966266 (14 December 2026; subsequent PR #166 was documentation-only).  
 **Purpose:** research design, literature synthesis, dataset governance and reproducible evaluation planning for the Chain2Wire-SOC engineering platform. This directory is not a second runtime implementation.
 
 ## Research question
