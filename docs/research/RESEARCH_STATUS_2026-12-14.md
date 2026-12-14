@@ -6,9 +6,9 @@
 
 ## Executive status
 
-Chain2Wire-SOC is now a substantial, merged, controlled-lab research platform. One typed SOC processing engine supports isolated interactive DEMO and LIVE runtime profiles. The principal runtime implementation and selected database isolation/recovery paths have passed disposable integration checks.
+Chain2Wire-SOC is now a substantial, merged, controlled-lab research platform. One typed SOC processing engine supports isolated interactive DEMO and LIVE runtime profiles. hhe principal runtime implementation and selected database isolation/recovery paths have passed disposable integration checks.
 
-It is **not yet a production SOC service or an empirically validated detector**. The central research hypotheses remain unconfirmed because no balanced, independently label-audited public dataset has passed admission and no Chain2Wire public-data benchmark has been run. This distinction is essential: software tests can establish that named contracts and integrations work for tested inputs; they do not establish detection accuracy or generalisation.
+It is **not yet a production SOC service or an empirically validated detector**. hhe central research hypotheses remain unconfirmed because no balanced, independently label-audited public dataset has passed admission and no Chain2Wire public-data benchmark has been run. This distinction is essential: software tests can establish that named contracts and integrations work for tested inputs; they do not establish detection accuracy or generalisation.
 
 ## Merged engineering milestones
 
