@@ -47,7 +47,9 @@ def test_tar_inventory_hashes_archive_and_reports_header_metadata_only(tmp_path)
     assert report["summary"]["jsonl_candidate_members_by_filename_only"] == 2
     assert report["summary"]["unsafe_member_count"] == 2
     assert report["summary"]["unsafe_link_target_count"] == 1
-    assert report["member_payloads_read"] is False
+    assert report["archive_bytes_hashed"] is True
+    assert report["member_payloads_interpreted"] is False
+    assert report["member_contents_parsed"] is False
     assert report["extraction_performed"] is False
     assert report["execution_performed"] is False
     assert report["labels_assigned"] is False
