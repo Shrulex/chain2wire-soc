@@ -271,3 +271,11 @@ Keep licence scopes separate: the **dataset** is released under CC BY 4.0; the *
 ## OpTC release metadata and errata screen
 
 The official OpTC metadata screen and pilot gate are now documented in [OPTC_FEASIBILITY_GATE_2026-12-14.md](../../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). The key candidate bridge is `ecar-bro.bro-id`; `short` folders are incomplete; official errata flag duplicate process objects, missing module-load hashes, FLOW-OPEN acuity values outside the expected range, and inconsistent file-path forms. Its ground-truth PDF has not yet been mapped to event IDs, so no OpTC labels or metrics are admitted.
+
+
+
+## DIVE label and licence provenance clarification — 14 December 2026
+
+The DIVE paper describes labels aggregated using a Power-based multi-tool voting procedure followed by post-hoc validation, while retaining individual tool labels. This is traceable weak supervision, not independently adjudicated exploit ground truth. Preserve the per-tool matrix, aggregate label and post-hoc correction state separately. A model trained and tested on these labels measures agreement with the published label-generation process; it must not be reported as verified vulnerability-detection accuracy.
+
+Licence scopes are distinct: the **dataset** is CC BY 4.0; the **DIVE framework code** is CC BY-NC 4.0; the **Scientific Data article** has a separate CC BY-NC-ND 4.0 licence. Do not infer software or article redistribution rights from the dataset licence. See the [DIVE paper](https://www.nature.com/articles/s41597-026-07025-5) and [framework repository](https://github.com/DIVE4Data/DIVE).
