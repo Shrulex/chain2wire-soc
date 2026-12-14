@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import stat
 
+import pytest
+
+from eval.verify_compose_runtime import _compose_prefix, _compose_service_action
 from eval.create_compose_smoke_env import create
 from eval.verify_compose_runtime import make_ci_jwt, read_dotenv
 from shared.jwt_rbac import load_jwt_keys, verify_soc_jwt
@@ -69,3 +72,36 @@ def test_compose_live_smoke_jwt_is_valid_for_only_the_requested_live_role(tmp_pa
     assert principal.tenant_id == "LIVE"
     assert principal.role == "Ingestor"
     assert principal.subject == "chain2wire-compose-ci"
+
+
+def test_outage_fault_injection_is_confined_to_the_selected_mode(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime.subprocess.run",
+        lambda command, **kwargs: calls.append((command, kwargs)) or type(
+            "Completed", (), {"returncode": 0, "stdout": "", "stderr": ""}
+        )(),
+    )
+
+    _compose_service_action("demo", "pause", "demo-worker")
+    assert calls[0][0][-2:] == ["pause", "demo-worker"]
+    assert calls[0][0][calls[0][0].index("--profile") + 1] == "demo"
+
+    with pytest.raises(ValueError, match="selected mode"):
+        _compose_service_action("demo", "stop", "live-postgres")
+    with pytest.raises(ValueError, match="selected mode"):
+        _compose_service_action("live", "stop", "demo-worker")
+    with pytest.raises(ValueError, match="unsupported"):
+        _compose_service_action("live", "kill", "live-worker")
+
+
+def test_compose_prefix_keeps_demo_and_live_project_names_and_env_files_separate():
+    demo = _compose_prefix("demo")
+    live = _compose_prefix("live")
+
+    assert "chain2wire-demo-ci" in demo
+    assert ".env.demo" in demo
+    assert "compose.demo.yaml" in demo
+    assert "chain2wire-live-ci" in live
+    assert ".env.live" in live
+    assert "compose.live.yaml" in live

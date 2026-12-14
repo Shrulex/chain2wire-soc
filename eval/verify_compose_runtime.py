@@ -100,15 +100,125 @@ def expect(url: str, *, token: str | None = None, status: int = 200) -> Any:
 
 
 
-def _restart_live_services(services: tuple[str, ...]) -> None:
-    compose = [
+def _compose_prefix(mode: str) -> list[str]:
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    return [
         "docker", "compose",
-        "--project-name", "chain2wire-live-ci",
-        "--env-file", ".env.live",
+        "--project-name", f"chain2wire-{selected}-ci",
+        "--env-file", f".env.{selected}",
         "-f", "docker-compose.yml",
-        "-f", "compose.live.yaml",
-        "--profile", "live",
+        "-f", f"compose.{selected}.yaml",
+        "--profile", selected,
     ]
+
+
+def _compose_service_action(mode: str, action: str, service: str) -> None:
+    """Run a narrowly scoped service action in the selected disposable stack."""
+    selected = mode.strip().lower()
+    if action not in {"pause", "unpause", "stop", "start"}:
+        raise ValueError("unsupported Compose fault-injection action")
+    if service not in {f"{selected}-worker", f"{selected}-postgres"}:
+        raise ValueError("fault injection is restricted to the selected mode's worker/database")
+    command = [*_compose_prefix(selected), action, service]
+    result = subprocess.run(
+        command, check=False, capture_output=True, text=True, timeout=90
+    )
+    if result.returncode != 0:
+        # Never echo Compose output here: it may contain environment-expanded
+        # connection details from an operator's disposable test environment.
+        raise RuntimeError(
+            f"{selected.upper()} fault-injection action {action} failed for {service} "
+            f"(exit={result.returncode})"
+        )
+
+
+def _wait_for_worker_failure(
+    mode: str,
+    *,
+    since: str,
+    marker: str,
+    timeout: int = 45,
+) -> bool:
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    worker = f"{selected}-worker"
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = subprocess.run(
+            [
+                *_compose_prefix(selected),
+                "logs", "--no-color", "--since", since, "--tail", "200", worker,
+            ],
+            check=False, capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0 and marker in (result.stdout or ""):
+            return True
+        time.sleep(1)
+    return False
+
+
+def _exercise_worker_database_outage(
+    mode: str,
+    *,
+    publish: Any,
+    failure_marker: str,
+) -> dict[str, Any]:
+    """Queue a message, stop its database while the worker is paused, then
+    prove the running worker records an offset-retention failure and can replay
+    after the database returns. This uses only the disposable local Compose
+    profile and never touches the public Render services.
+    """
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    worker = f"{selected}-worker"
+    database = f"{selected}-postgres"
+    worker_paused = False
+    database_stopped = False
+
+    _compose_service_action(selected, "pause", worker)
+    worker_paused = True
+    try:
+        published = publish()
+        _compose_service_action(selected, "stop", database)
+        database_stopped = True
+        failure_since = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        _compose_service_action(selected, "unpause", worker)
+        worker_paused = False
+
+        if not _wait_for_worker_failure(
+            selected,
+            since=failure_since,
+            marker=failure_marker,
+        ):
+            raise RuntimeError(
+                f"{selected.upper()} worker did not report offset retention during the database outage"
+            )
+
+        _compose_service_action(selected, "start", database)
+        database_stopped = False
+        return {
+            "mode": selected.upper(),
+            "database_stopped_during_worker_processing": True,
+            "worker_offset_retention_observed": True,
+            "database_restart_requested": True,
+            "published": published,
+        }
+    finally:
+        # Always restore the disposable stack, including when log inspection or
+        # the API publication fails. The test must never leave a paused worker
+        # or stopped database behind for subsequent acceptance steps.
+        if database_stopped:
+            _compose_service_action(selected, "start", database)
+        if worker_paused:
+            _compose_service_action(selected, "unpause", worker)
+
+
+def _restart_live_services(services: tuple[str, ...]) -> None:
+    compose = _compose_prefix("live")
     for service in services:
         result = subprocess.run(
             [*compose, "restart", service],
@@ -256,6 +366,67 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
     if dashboard_status != 200:
         raise RuntimeError(f"DEMO dashboard /demo-lab returned HTTP {dashboard_status}")
 
+    # Exercise a second inert scenario with the worker held, then make its
+    # PostgreSQL dependency unavailable while the queued messages are consumed.
+    # The worker must retain the source offset and replay the run after recovery.
+    recovery_scenario = "cicd-commit-runtime-mismatch"
+
+    def publish_recovery_scenario() -> dict[str, Any]:
+        recovery_status, recovery_started = request(
+            base + f"/api/v1/demo/scenarios/{recovery_scenario}/run",
+            method="POST",
+            token=operator_token,
+            payload=json.dumps({}).encode("utf-8"),
+        )
+        if recovery_status != 202 or not isinstance(recovery_started, dict):
+            raise RuntimeError(
+                f"DEMO recovery scenario returned HTTP {recovery_status}"
+            )
+        if recovery_started.get("tenant_id") != "DEMO" or recovery_started.get("mode") != "demo":
+            raise RuntimeError("DEMO recovery scenario returned the wrong tenant/mode")
+        return recovery_started
+
+    outage = _exercise_worker_database_outage(
+        "demo",
+        publish=publish_recovery_scenario,
+        failure_marker="SOC stream failure; retaining source offset",
+    )
+    recovery_started = outage["published"]
+    recovery_run_id = recovery_started.get("run_id")
+    if not isinstance(recovery_run_id, str) or not recovery_run_id:
+        raise RuntimeError("DEMO recovery scenario did not return a run ID")
+
+    recovery_deadline = time.monotonic() + timeout
+    recovery_run: dict[str, Any] | None = None
+    while time.monotonic() < recovery_deadline:
+        try:
+            body = expect(
+                base + "/api/v1/demo/runs/" + recovery_run_id,
+                token=read_token,
+            )
+            candidate_run = body.get("run") if isinstance(body, dict) else None
+            if isinstance(candidate_run, dict):
+                recovery_run = candidate_run
+                if recovery_run.get("status") in {"COMPLETED", "FAILED"}:
+                    break
+        except Exception:
+            pass
+        time.sleep(2)
+
+    if not isinstance(recovery_run, dict) or recovery_run.get("status") != "COMPLETED":
+        status = recovery_run.get("status") if isinstance(recovery_run, dict) else "missing"
+        raise RuntimeError(f"DEMO worker did not replay its queued scenario after PostgreSQL recovery (status={status})")
+    recovery_stages = {
+        item.get("stage")
+        for item in recovery_run.get("events", [])
+        if isinstance(item, dict)
+    }
+    if not {"simulator", "broker", "ingestion"}.issubset(recovery_stages):
+        raise RuntimeError("DEMO recovery scenario completed without all expected pipeline stages")
+    recovery_dry_run = (recovery_run.get("result") or {}).get("dry_run_soar") or {}
+    if recovery_dry_run.get("execution_performed") is not False:
+        raise RuntimeError("DEMO recovery scenario violated the DRY_RUN/no-execution policy")
+
     return {
         "passed": True,
         "mode": "DEMO",
@@ -268,6 +439,13 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
         "observed_stages": sorted(str(x) for x in stages),
         "soar_execution_performed": dry_run.get("execution_performed"),
         "dashboard_http_status": dashboard_status,
+        "database_outage_recovery": {
+            "scenario": recovery_scenario,
+            "run_status": recovery_run.get("status"),
+            "offset_retention_observed": outage["worker_offset_retention_observed"],
+            "replayed_pipeline_stages": sorted(str(item) for item in recovery_stages),
+            "soar_execution_performed": recovery_dry_run.get("execution_performed"),
+        },
     }
 
 
@@ -377,6 +555,142 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     ):
         raise RuntimeError("LIVE API returned an incomplete raw-object reference")
 
+    # Create a second distinct raw object while the worker is paused, stop
+    # PostgreSQL before the worker resumes, and prove the worker keeps its
+    # Kafka offset until the database is restored.
+    outage_record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event_type": "alert",
+        "src_ip": "203.0.113.11",
+        "src_port": 53002,
+        "dest_ip": "198.51.100.54",
+        "dest_port": 53,
+        "proto": "UDP",
+        "flow_id": 987654322,
+        "alert": {
+            "signature": "Chain2Wire worker outage recovery probe",
+            "category": "Potentially Bad Traffic",
+            "severity": 2,
+        },
+        "app_proto": "dns",
+        "custom_sensor": "chain2wire-compose-ci-outage-recovery",
+    }
+    outage_raw = (json.dumps(outage_record, separators=(",", ":")) + "\n").encode("utf-8")
+
+    def publish_live_outage_record() -> dict[str, Any]:
+        outage_status, outage_accepted = request(
+            base + "/v1/telemetry",
+            method="POST",
+            token=ingest_token,
+            payload=outage_raw,
+            headers={
+                "X-Source-Format": "auto",
+                "X-Source-Name": "chain2wire-compose-ci-outage-recovery.jsonl",
+                "Content-Type": "application/x-ndjson",
+            },
+        )
+        if (
+            outage_status not in {202, 207}
+            or not isinstance(outage_accepted, dict)
+            or outage_accepted.get("accepted", 0) < 1
+        ):
+            raise RuntimeError(f"LIVE outage-recovery telemetry submission failed (HTTP {outage_status})")
+        return outage_accepted
+
+    outage = _exercise_worker_database_outage(
+        "live",
+        publish=publish_live_outage_record,
+        failure_marker="LIVE processing failed; retaining broker offset",
+    )
+    outage_accepted = outage["published"]
+    outage_raw_sha = (outage_accepted.get("raw_object") or {}).get("sha256")
+    if not isinstance(outage_raw_sha, str) or len(outage_raw_sha) != 64:
+        raise RuntimeError("LIVE outage-recovery API response did not include the raw SHA-256")
+
+    outage_deadline = time.monotonic() + timeout
+    outage_matches: list[dict[str, Any]] = []
+    outage_health: dict[str, Any] | None = None
+    while time.monotonic() < outage_deadline:
+        try:
+            events_body = expect(base + "/v1/events?limit=100", token=read_token)
+            items = events_body.get("items") if isinstance(events_body, dict) else None
+            if isinstance(items, list):
+                outage_matches = [
+                    item for item in items if item.get("raw_sha256") == outage_raw_sha
+                ]
+            candidate_health = expect(base + "/healthz")
+            if candidate_health.get("status") == "ok" and candidate_health.get("worker_ready") is True:
+                outage_health = candidate_health
+            if len(outage_matches) == 1 and outage_health is not None:
+                break
+        except Exception:
+            pass
+        time.sleep(2)
+    if len(outage_matches) != 1:
+        raise RuntimeError(
+            "LIVE worker did not persist exactly one outage-recovery record after PostgreSQL returned"
+        )
+    if outage_health is None:
+        raise RuntimeError("LIVE worker heartbeat did not recover after the PostgreSQL outage")
+
+    # Re-submit the exact same bytes after recovery. The raw content hash and
+    # row identity must be stable; wait for the worker's processed counter to
+    # advance, then prove PostgreSQL still contains exactly one event.
+    overview_before_duplicate = expect(
+        base + "/v1/overview", token=read_token
+    )
+    worker_before_duplicate = overview_before_duplicate.get("worker", {})
+    processed_before_duplicate = worker_before_duplicate.get("processed_count", 0)
+    duplicate_status, duplicate_accepted = request(
+        base + "/v1/telemetry",
+        method="POST",
+        token=ingest_token,
+        payload=outage_raw,
+        headers={
+            "X-Source-Format": "auto",
+            "X-Source-Name": "chain2wire-compose-ci-outage-recovery.jsonl",
+            "Content-Type": "application/x-ndjson",
+        },
+    )
+    if (
+        duplicate_status not in {202, 207}
+        or not isinstance(duplicate_accepted, dict)
+        or (duplicate_accepted.get("raw_object") or {}).get("sha256") != outage_raw_sha
+    ):
+        raise RuntimeError("LIVE duplicate upload did not preserve the original content identity")
+
+    duplicate_deadline = time.monotonic() + 60
+    duplicate_processed = False
+    duplicate_count: int | None = None
+    while time.monotonic() < duplicate_deadline:
+        overview_after_duplicate = expect(
+            base + "/v1/overview", token=read_token
+        )
+        worker_after_duplicate = overview_after_duplicate.get("worker", {})
+        processed_after_duplicate = worker_after_duplicate.get("processed_count", 0)
+        events_after_duplicate = expect(
+            base + "/v1/events?limit=100", token=read_token
+        )
+        duplicate_items = (
+            events_after_duplicate.get("items")
+            if isinstance(events_after_duplicate, dict) else None
+        )
+        duplicate_count = (
+            sum(1 for item in duplicate_items if item.get("raw_sha256") == outage_raw_sha)
+            if isinstance(duplicate_items, list) else None
+        )
+        if processed_after_duplicate > processed_before_duplicate and duplicate_count is not None:
+            duplicate_processed = True
+            break
+        time.sleep(2)
+
+    if not duplicate_processed:
+        raise RuntimeError("LIVE worker did not acknowledge processing the duplicate upload")
+    if duplicate_count != 1:
+        raise RuntimeError(
+            f"LIVE duplicate upload created {duplicate_count!r} matching event records; expected exactly one"
+        )
+
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
     # the content-addressed raw object, and the worker must heartbeat again.
@@ -422,6 +736,14 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         },
         "worker_ready": recovered_health.get("worker_ready"),
         "dashboard_http_status": recovered_dashboard_status,
+        "database_outage_recovery": {
+            "raw_sha256": outage_raw_sha,
+            "offset_retention_observed": outage["worker_offset_retention_observed"],
+            "record_persisted_after_database_recovery": len(outage_matches) == 1,
+            "duplicate_upload_processed": duplicate_processed,
+            "matching_records_after_duplicate": duplicate_count,
+            "worker_ready_after_recovery": outage_health.get("worker_ready"),
+        },
         "restart_recovery": {
             "services_restarted": list(restarted_services),
             "postgres_event_survived": True,

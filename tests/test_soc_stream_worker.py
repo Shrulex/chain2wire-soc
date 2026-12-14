@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 
 import pytest
 
 from services.soc.runtime import SocModeSettings
-from services.soc.stream_worker import process_soc_message
+from services.soc.stream_worker import process_soc_message, run_stream_worker
 
 
 def _settings(mode: str) -> SocModeSettings:
@@ -49,6 +50,9 @@ class Store:
         self.run_updates = []
         self.completion_checks = []
 
+    def check(self):
+        return True
+
     def get_demo_epoch(self):
         return self.epoch
 
@@ -72,6 +76,9 @@ class Store:
 class Objects:
     def __init__(self):
         self.verified = []
+
+    def check(self):
+        return True
 
     def verify(self, bucket, key, sha256, **kwargs):
         self.verified.append((bucket, key, sha256, kwargs))
@@ -251,3 +258,73 @@ def test_demo_worker_completion_waits_for_distinct_durable_record_count(monkeypa
     # The store decides from durable distinct event IDs; sequence alone cannot
     # mark the run complete while events from other partitions are outstanding.
     assert store.run_updates == []
+
+
+
+class WorkerMessage:
+    def __init__(self, mode: str):
+        self.topic = f"chain2wire.{mode}.events.v1"
+        self.partition = 2
+        self.offset = 17
+        self.value = json.dumps(_envelope(mode)).encode("utf-8")
+
+
+class WorkerConsumer:
+    def __init__(self, message, stop_event):
+        self.message = message
+        self.stop_event = stop_event
+        self.commits = 0
+        self.seeks = []
+        self.closed = False
+
+    def poll(self, **_kwargs):
+        if self.message is None:
+            return {}
+        message, self.message = self.message, None
+        return {0: [message]}
+
+    def commit(self):
+        self.commits += 1
+        self.stop_event.set()
+
+    def seek(self, topic_partition, offset):
+        self.seeks.append((topic_partition, offset))
+        self.stop_event.set()
+
+    def close(self, **_kwargs):
+        self.closed = True
+
+
+@pytest.mark.parametrize("failure", [None, OSError("temporary PostgreSQL outage")])
+def test_shared_soc_worker_uses_kafka_python_commit_and_seek_contract(monkeypatch, failure):
+    settings = _settings("demo")
+    store, objects, dlq = Store(epoch=1), Objects(), DLQ()
+    engine = Engine(failure=failure)
+    message = WorkerMessage("demo")
+    stop = threading.Event()
+    consumer = WorkerConsumer(message, stop)
+
+    monkeypatch.setattr("services.soc.stream_worker.SharedSocEngine", lambda _store: engine)
+    monkeypatch.setattr("services.soc.stream_worker.signal.signal", lambda *_args: None)
+
+    run_stream_worker(
+        settings=settings,
+        store=store,
+        consumer=consumer,
+        dlq=dlq,
+        object_store=objects,
+        stop_event=stop,
+        sleep=lambda _seconds: None,
+    )
+
+    if failure is None:
+        assert consumer.commits == 1
+        assert consumer.seeks == []
+    else:
+        assert consumer.commits == 0
+        assert len(consumer.seeks) == 1
+        topic_partition, offset = consumer.seeks[0]
+        assert topic_partition.topic == message.topic
+        assert topic_partition.partition == message.partition
+        assert offset == message.offset
+    assert consumer.closed
