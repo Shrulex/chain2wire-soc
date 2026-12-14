@@ -234,6 +234,46 @@ services:
     mem_limit: 512m
     cpus: 1.0
 
+  # Optional short-lived operator/CI helper for age-encrypted LIVE object archives.
+  # It is not started by the normal --profile live topology. The temporary /tmp
+  # mount is executable only so a trusted age binary can be injected for the
+  # archive command; no uploaded or tenant-supplied executable is run here.
+  live-object-archive:
+    build:
+      context: .
+      dockerfile: services/live/object-archive.Dockerfile
+    profiles: ["object-backup"]
+    entrypoint: ["/bin/sh", "-c", "sleep infinity"]
+    environment:
+      SOC_MODE: live
+      CHAIN2WIRE_MODE: LIVE
+      LIVE_S3_ENDPOINT_URL: http://live-minio:9000
+      LIVE_S3_REGION: us-east-1
+      LIVE_S3_SERVER_SIDE_ENCRYPTION: "${LIVE_S3_SERVER_SIDE_ENCRYPTION:-none}"
+      LIVE_S3_KMS_KEY_ID: "${LIVE_S3_KMS_KEY_ID:-}"
+      LIVE_S3_ACCESS_KEY_ID: "${LIVE_S3_ACCESS_KEY_ID:?Set LIVE_S3_ACCESS_KEY_ID in .env}"
+      LIVE_S3_SECRET_ACCESS_KEY: "${LIVE_S3_SECRET_ACCESS_KEY:?Set LIVE_S3_SECRET_ACCESS_KEY in .env}"
+      LIVE_RAW_BUCKET: "${LIVE_RAW_BUCKET:-chain2wire-live-raw}"
+      LIVE_EVIDENCE_BUCKET: "${LIVE_EVIDENCE_BUCKET:-chain2wire-live-evidence}"
+      LIVE_OBJECT_BACKUP_MAX_OBJECTS: "5000"
+      LIVE_OBJECT_BACKUP_MAX_OBJECT_BYTES: "10485760"
+      LIVE_OBJECT_BACKUP_MAX_TOTAL_BYTES: "52428800"
+      LIVE_OBJECT_BACKUP_MAX_ARCHIVE_BYTES: "67108864"
+    networks: ["live_private"]
+    depends_on:
+      live-minio:
+        condition: service_started
+      live-storage-init:
+        condition: service_completed_successfully
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=96m,nosuid,nodev"]
+    pids_limit: 32
+    mem_limit: 512m
+    cpus: 0.5
+
   live-dashboard:
     build:
       context: ./dashboard
