@@ -51,3 +51,8 @@ The current code does not justify a claim of enterprise scale, 24×7 availabilit
 The original baseline report was a valid description of an earlier prototype, but it is no longer an accurate description of the merged repository in every implementation detail. The later engineering has materially closed several architectural gaps. The remaining gates are still substantial, especially independent recovery, HA/load, external identity, cross-mode adversarial testing, VM-grade isolation and empirical research.
 
 **Controlled research/lab GO. Production/live customer telemetry NO-GO. Empirical detection claims NO-GO until qualifying data and experiments exist.**
+
+
+## Concurrent reliability patch — excluded from this baseline
+
+PR #161 is open and not part of the main commit reconciled above. It adds DEMO/LIVE database-outage fault injection and recovery/replay checks and changes worker offset handling to use the kafka-python API correctly. The latest exact-head Compose run had not completed at the time of this refresh. Until that run passes and the PR is merged, the baseline database outage/replay acceptance remains an open gate.
