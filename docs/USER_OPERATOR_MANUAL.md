@@ -188,11 +188,15 @@ Do not add `-v` unless you deliberately intend to delete the LIVE PostgreSQL and
 
 ## 6. Backups, retention and recovery
 
-The local LIVE Compose topology uses one Redpanda broker, PostgreSQL and MinIO volumes. Normal container recreation preserves volumes, but does not protect against host loss. Back up PostgreSQL and object buckets to a separate access-controlled destination and prove restore before processing valuable data. Versioning/lifecycle rules are not immutable/WORM storage.
+The local LIVE Compose topology uses one Redpanda broker, PostgreSQL and MinIO volumes. Normal container recreation preserves volumes, but does not protect against host loss. Versioning/lifecycle rules are not immutable/WORM storage.
+
+The PostgreSQL backup scripts now use age encryption by default: `pg_dump` streams directly into `age`, producing a `.dump.age` file and SHA-256 sidecar. Restore verifies the sidecar and streams authenticated decryption into a single-transaction `pg_restore`. Generate separate age identities for DEMO and LIVE; keep each private identity outside the repository and separate from the off-host ciphertext. Plaintext dump mode requires an explicit opt-in and is only for disposable, non-sensitive lab data.
+
+These scripts cover PostgreSQL only. They do not automatically back up SILO objects, copy backups off-host, schedule retention, or provide PITR. After creating a dump, an operator must copy both the encrypted file and its sidecar to a separate access-controlled destination and perform a restore exercise on the intended recovery host. Do not use Render `/tmp` as durable evidence storage.
 
 PR #159 verified an application-role object backup/delete-marker/restore drill in the same ephemeral Silo instance. PR #161 verified database-unavailability replay. Neither is an off-host disaster-recovery, PITR, cross-region replication or host-loss test.
 
-Use [LIVE operations](live/OPERATIONS.md#retention-backups-and-shutdown) and [SQLite backup/restore](operations/SQLITE_BACKUP_RESTORE.md) for the relevant runbooks. Do not use Render `/tmp` as durable evidence storage.
+Use [LIVE operations](live/OPERATIONS.md#retention-backups-and-shutdown) for the PostgreSQL encryption/key/restore commands and [SQLite backup/restore](operations/SQLITE_BACKUP_RESTORE.md) for local SQLCipher evidence databases.
 
 ## 7. Security, privacy and troubleshooting
 
