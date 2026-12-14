@@ -340,6 +340,7 @@ def _database_snapshot(
         "public.live_incidents",
         "public.live_incident_evidence",
         "public.live_audit_log",
+        "public.live_token_revocations",
         "public.live_rate_limits",
         "public.live_soar_rate_limits",
         "public.live_worker_heartbeats",
@@ -364,8 +365,14 @@ def _database_snapshot(
         "FROM live.soc_audit_log) AS chain "
         "WHERE previous_hash IS DISTINCT FROM prior_hash"
     )
+    revocation_fingerprint = (
+        "SELECT md5(COALESCE(string_agg(to_jsonb(r)::text, E'\\n' "
+        "ORDER BY to_jsonb(r)::text), '')) "
+        "FROM public.live_token_revocations AS r"
+    )
     query = (
         "SELECT " + " || '|' || ".join(counts)
+        + f" || '|' || ({revocation_fingerprint})"
         + f" || '|' || ({live_audit_breaks})::text"
         + f" || '|' || ({soc_audit_breaks})::text"
     )
