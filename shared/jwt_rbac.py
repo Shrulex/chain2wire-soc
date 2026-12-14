@@ -152,7 +152,7 @@ def verify_soc_jwt(
     if not isinstance(subject, str) or not subject.strip() or len(subject) > 256:
         raise JwtAuthError("JWT subject is invalid")
     if not isinstance(token_id, str) or not token_id.strip() or len(token_id) > 128:
-        raise JwtAuthError("JWT jti is required for revocation and audit correlation")
+        raise JwtAuthError("JWT jti is required for audit correlation and future revocation integration")
     if not isinstance(role_raw, str) or role_raw.lower() not in ROLE_NAMES:
         raise JwtAuthError("JWT role must be Admin, Analyst, Ingestor or Read-Only")
     role = ROLE_NAMES[role_raw.lower()]
@@ -203,6 +203,8 @@ def verify_soc_oidc_jwt(
         raise JwtAuthError("SOC_JWT_JWKS_URL must be an HTTPS URL (HTTP is permitted only on loopback)")
     if not role_claim.strip() or not tenant_claim.strip():
         raise JwtAuthError("OIDC role and tenant claim names must be non-empty")
+    if not issuer.strip() or not audience.strip() or not tenant_id.strip():
+        raise JwtAuthError("OIDC issuer, audience and tenant must be non-empty")
 
     try:
         import jwt
@@ -214,6 +216,8 @@ def verify_soc_oidc_jwt(
             raise JwtAuthError("OIDC JWT uses an unsupported signing algorithm")
         if not isinstance(header.get("kid"), str) or not header["kid"]:
             raise JwtAuthError("OIDC JWT header must contain a key ID (kid)")
+        if any(name in header for name in ("jku", "x5u", "crit")):
+            raise JwtAuthError("OIDC JWT must not supply remote key URLs or unsupported critical headers")
         client = jwks_client or PyJWKClient(
             jwks_url, cache_jwk_set=True, lifespan=300, timeout=5
         )
@@ -249,7 +253,7 @@ def verify_soc_oidc_jwt(
     if not isinstance(subject, str) or not subject.strip() or len(subject) > 256:
         raise JwtAuthError("OIDC JWT subject is invalid")
     if not isinstance(token_id, str) or not token_id.strip() or len(token_id) > 128:
-        raise JwtAuthError("OIDC JWT jti is required for revocation and audit correlation")
+        raise JwtAuthError("OIDC JWT jti is required for audit correlation and future revocation integration")
     if not isinstance(role_raw, str) or role_raw.lower() not in ROLE_NAMES:
         raise JwtAuthError("OIDC JWT role claim must be Admin, Analyst, Ingestor or Read-Only")
     role = ROLE_NAMES[role_raw.lower()]
