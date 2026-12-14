@@ -1,6 +1,6 @@
 # Chain2Wire-SOC — research workspace
 
-**Reconciled to application main:** a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78 (14 December 2026).  
+**Reconciled to application main:** 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34 (14 December 2026).  
 **Purpose:** research design, literature synthesis, dataset governance and reproducible evaluation planning for the Chain2Wire-SOC engineering platform. This directory is not a second runtime implementation.
 
 ## Research question
@@ -56,3 +56,8 @@ No model training or evaluation should proceed until the relevant dataset passes
 ## Zero-purchase and safety constraints
 
 No paid compute, model/API service, cloud database, subscription, payment method, billing activation, dataset purchase or extra hardware is part of this plan. Use bounded ephemeral CI and existing free resources. Do not download large corpora to the researcher's laptop. Do not install or execute untrusted packages. The current fixed-fixture shared-kernel container is not an arbitrary malware sandbox. Preserve negative/null results and never convert unknown/no-advisory/tool-zero labels to verified benign.
+
+
+## OpTC primary-candidate feasibility
+
+A metadata/errata audit of the official FiveDirections release now lives in [the OpTC feasibility gate](../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). It records the endpoint/network/bridge folder structure, explicit `bro-id`, known errata, bounded subset protocol and admission requirements. OpTC remains a candidate, not an admitted dataset, until its ground-truth PDF is mapped to exact hashed telemetry files and benign controls are reviewed.
