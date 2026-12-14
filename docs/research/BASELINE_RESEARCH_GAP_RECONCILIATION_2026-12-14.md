@@ -58,3 +58,10 @@ The original baseline report was a valid description of an earlier prototype, bu
 PR #161 has merged at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. It corrected the workers' kafka-python commit/seek API usage and added exact-mode fault injection for DEMO and LIVE. The latest PR head passed CPU/contract CI, dependency audit and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). Both mode jobs passed. The test queues a real message, stops only that mode's PostgreSQL dependency, observes offset retention, restores the database and proves replay; LIVE additionally checks duplicate upload processing with exactly one event for the original raw SHA-256.
 
 Therefore the baseline report's general recovery warning has been partially remediated further: selected PostgreSQL outage/replay and duplicate-idempotency paths are now demonstrated. It remains incorrect to infer full disaster recovery or arbitrary failure tolerance. Broker/object-store outage, forced worker termination, backpressure/long-run behavior, independent off-host backup/PITR and recovery objectives remain unverified.
+
+
+## Research data feasibility addendum — 14 December 2026
+
+The OpTC source-level audit establishes a promising endpoint/network/bridge schema but not an admitted cross-layer benchmark. Its eCAR-BRO `bro-id` bridge must be profiled against pinned BRO files; the official errata on duplicate process objects, missing module hashes, FLOW-OPEN acuity and path formats must be represented. The ground-truth PDF has not been transcribed into exact telemetry IDs, and no file hashes or subset are available yet. See [the OpTC feasibility gate](OPTC_FEASIBILITY_GATE_2026-12-14.md).
+
+DIVE labels are documented as Power-based multi-tool aggregates plus post-hoc validation, not independent exploit-confirmed labels. The dataset, framework code and paper have different licences; see the candidate screen. No DIVE model result or OpTC detection metric is claimed.
