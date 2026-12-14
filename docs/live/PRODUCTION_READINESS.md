@@ -105,9 +105,9 @@ PR #161 is merged at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. Exact PR head `
 The worker code now uses kafka-python's synchronous `commit()` and a `TopicPartition` object for seek. This acceptance closes only the named PostgreSQL-outage path on ephemeral Compose stacks. It is not a proof of arbitrary broker/object-store failure tolerance, production HA, independent off-host/PITR recovery or a production SLA.
 
 
-## Current main reconciliation — 14 December 2026
+## PR #165-era main checkpoint — 14 December 2026
 
-The current main commit is `e0f0dae59248d3f1d8b5778798abce4698bff0f3`. PR #161 closes the named PostgreSQL outage/replay path for the disposable DEMO and LIVE Compose profiles; it does not test broker/object-store outage or sustained backpressure. PR #164/#165 add a bounded metadata profiler and compressed-input budget for OpTC feasibility work; they do not admit OpTC or create a detector metric. The PR #165 CPU and dependency runs are linked above. The production boundary remains unchanged: local single-node Compose is a controlled lab, the current Render services are read-only synthetic, and LIVE is NO-GO for customer/production traffic.
+At the PR #165 checkpoint, the main commit was `e0f0dae59248d3f1d8b5778798abce4698bff0f3`; this is historical context, not the current main baseline. PR #161 closes the named PostgreSQL outage/replay path for the disposable DEMO and LIVE Compose profiles; it does not test broker/object-store outage or sustained backpressure. PR #164/#165 add a bounded metadata profiler and compressed-input budget for OpTC feasibility work; they do not admit OpTC or create a detector metric. The PR #165 CPU and dependency runs are linked above. The production boundary remains unchanged: local single-node Compose is a controlled lab, the current Render services are read-only synthetic, and LIVE is NO-GO for customer/production traffic.
 
 ## PR #170 — worker offset fail-stop acceptance
 
