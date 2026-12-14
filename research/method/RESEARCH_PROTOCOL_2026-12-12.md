@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data performance gate remains closed. Reconciled to application main on 14 December 2026.  
-**Code branch:** main at `a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
+**Code branch:** main at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
 
 ## 1. Research question
 
@@ -284,3 +284,10 @@ Research hypotheses H1–H5 remain unconfirmed. No balanced, independently label
 The most valuable next experiment remains a bounded, rights-cleared OpTC study only if event-level joins from endpoint/network records to red-team ground truth can be audited independently. Otherwise, keep subsystem tracks separate and report what each dataset supports. LANL can inform ingestion/identity coverage only, not labelled attack detection. Do not create a pseudo-joined corpus from unrelated package, flow and contract datasets.
 
 Current operational boundary: public Render API/dashboard remain a read-only synthetic showcase; interactive DEMO and LIVE profiles are local Compose lab targets. LIVE has not been deployed for customer/production traffic. Off-host/PITR disaster recovery, full cross-mode penetration testing, abrupt outage/backpressure/replay campaigns, independent security review, external IdP production acceptance, VM-grade arbitrary-code isolation and real-data evaluation remain open. Preserve the no-purchase constraint.
+
+
+## 22. Reliability baseline and bounded OpTC feasibility gate — 14 December 2026
+
+The application main reference is `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. PR #161 merged the kafka-python synchronous commit/TopicPartition seek correction and bounded worker database-outage replay acceptance. Both DEMO and LIVE Compose jobs passed at the PR head; [run 49186159285](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). The post-merge main dual-runtime rerun [49186733048](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186733048) was still running at the time of this documentation snapshot. This strengthens retry/offset semantics in the tested failure scenario, but does not prove every broker outage, backpressure, failover or production replay condition.
+
+The bounded OpTC metadata/errata audit is recorded in [OPTC_FEASIBILITY_GATE_2026-12-14.md](../../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). A primary H1 study is gated on a pinned complete endpoint/network subset, exact SHA-256 values, red-team ground-truth event mapping, verified `ecar-bro.bro-id` joins, separately reviewed benign controls, explicit errata handling and leakage-safe host/time splits. No archive has been downloaded, no labels have been transcribed from the ground-truth PDF, and no OpTC model or metric is claimed.
