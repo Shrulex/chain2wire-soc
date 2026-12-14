@@ -134,7 +134,12 @@ def test_backup_is_encrypted_bounded_and_contains_only_canonical_live_prefixes(t
     client.seed(RAW_BUCKET, "raw", b"raw event one")
     client.seed(EVIDENCE_BUCKET, "evidence", b"evidence one")
     client.seed(RAW_BUCKET, "raw", b"raw event two")
-    client.seed(RAW_BUCKET, "raw", b"not a live object", tenant="DEMO")
+    demo_body = b"not a live object"
+    demo_digest = hashlib.sha256(demo_body).hexdigest()
+    demo_key = f"DEMO/raw/sha256/{demo_digest[:2]}/{demo_digest}"
+    client.objects[(RAW_BUCKET, demo_key)] = (
+        demo_body, {"sha256": demo_digest, "tenant": "DEMO"}, "application/octet-stream"
+    )
 
     archive = _archive(client, _fake_age(tmp_path))
     output = tmp_path / "live-objects.tar.gz.age"
