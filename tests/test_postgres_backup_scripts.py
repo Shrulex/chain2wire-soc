@@ -211,7 +211,7 @@ def test_real_age_cli_encrypts_decrypts_and_rejects_wrong_identity(tmp_path: Pat
         if path.name.endswith(".dump.age")
     )
     ciphertext = encrypted.read_bytes()
-    assert ciphertext.startswith(b"age-encryption.org/v1\\n")
+    assert ciphertext.startswith(b"age-encryption.org/v1\n")
     assert DUMP_BYTES not in ciphertext
 
     wrong_identity = tmp_path / "wrong-ephemeral-ci-age-identity.txt"
