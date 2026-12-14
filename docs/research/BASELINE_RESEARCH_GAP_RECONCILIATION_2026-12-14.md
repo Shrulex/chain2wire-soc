@@ -53,6 +53,10 @@ The original baseline report was a valid description of an earlier prototype, bu
 **Controlled research/lab GO. Production/live customer telemetry NO-GO. Empirical detection claims NO-GO until qualifying data and experiments exist.**
 
 
-## Concurrent reliability patch — excluded from this baseline
 
-PR #161 is open and not part of the main commit reconciled above. It adds DEMO/LIVE database-outage fault injection and recovery/replay checks and changes worker offset handling to use the kafka-python API correctly. The latest exact-head Compose run had not completed at the time of this refresh. Until that run passes and the PR is merged, the baseline database outage/replay acceptance remains an open gate.
+
+## Current reliability baseline — PR #161 merged
+
+The application baseline has advanced to `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. PR #161 is no longer pending: the worker commit/seek correction and mode-scoped database-outage replay acceptance are merged. Both DEMO and LIVE jobs passed on the exact PR head in [run 49186159285](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). The separate post-merge main Compose rerun [49186733048](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186733048) was still running when this addendum was written. This closes the tested DB-outage/replay acceptance gap for the bounded test scenario, not broader broker failover, stress/backpressure or disaster recovery.
+
+The OpTC data metadata/errata audit is recorded separately in [OPTC_FEASIBILITY_GATE_2026-12-14.md](OPTC_FEASIBILITY_GATE_2026-12-14.md). It has not passed the event-ground-truth admission gate and does not yield real-data performance claims.
