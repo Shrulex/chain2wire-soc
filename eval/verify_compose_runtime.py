@@ -633,6 +633,64 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if outage_health is None:
         raise RuntimeError("LIVE worker heartbeat did not recover after the PostgreSQL outage")
 
+    # Re-submit the exact same bytes after recovery. The raw content hash and
+    # row identity must be stable; wait for the worker's processed counter to
+    # advance, then prove PostgreSQL still contains exactly one event.
+    overview_before_duplicate = expect(
+        base + "/v1/overview", token=read_token
+    )
+    worker_before_duplicate = overview_before_duplicate.get("worker", {})
+    processed_before_duplicate = worker_before_duplicate.get("processed_count", 0)
+    duplicate_status, duplicate_accepted = request(
+        base + "/v1/telemetry",
+        method="POST",
+        token=ingest_token,
+        payload=outage_raw,
+        headers={
+            "X-Source-Format": "auto",
+            "X-Source-Name": "chain2wire-compose-ci-outage-recovery.jsonl",
+            "Content-Type": "application/x-ndjson",
+        },
+    )
+    if (
+        duplicate_status not in {202, 207}
+        or not isinstance(duplicate_accepted, dict)
+        or (duplicate_accepted.get("raw_object") or {}).get("sha256") != outage_raw_sha
+    ):
+        raise RuntimeError("LIVE duplicate upload did not preserve the original content identity")
+
+    duplicate_deadline = time.monotonic() + 60
+    duplicate_processed = False
+    duplicate_count: int | None = None
+    while time.monotonic() < duplicate_deadline:
+        overview_after_duplicate = expect(
+            base + "/v1/overview", token=read_token
+        )
+        worker_after_duplicate = overview_after_duplicate.get("worker", {})
+        processed_after_duplicate = worker_after_duplicate.get("processed_count", 0)
+        events_after_duplicate = expect(
+            base + "/v1/events?limit=100", token=read_token
+        )
+        duplicate_items = (
+            events_after_duplicate.get("items")
+            if isinstance(events_after_duplicate, dict) else None
+        )
+        duplicate_count = (
+            sum(1 for item in duplicate_items if item.get("raw_sha256") == outage_raw_sha)
+            if isinstance(duplicate_items, list) else None
+        )
+        if processed_after_duplicate > processed_before_duplicate and duplicate_count is not None:
+            duplicate_processed = True
+            break
+        time.sleep(2)
+
+    if not duplicate_processed:
+        raise RuntimeError("LIVE worker did not acknowledge processing the duplicate upload")
+    if duplicate_count != 1:
+        raise RuntimeError(
+            f"LIVE duplicate upload created {duplicate_count!r} matching event records; expected exactly one"
+        )
+
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
     # the content-addressed raw object, and the worker must heartbeat again.
@@ -682,6 +740,8 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "raw_sha256": outage_raw_sha,
             "offset_retention_observed": outage["worker_offset_retention_observed"],
             "record_persisted_after_database_recovery": len(outage_matches) == 1,
+            "duplicate_upload_processed": duplicate_processed,
+            "matching_records_after_duplicate": duplicate_count,
             "worker_ready_after_recovery": outage_health.get("worker_ready"),
         },
         "restart_recovery": {
