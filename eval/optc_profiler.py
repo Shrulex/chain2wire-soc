@@ -93,7 +93,7 @@ def _iter_jsonl(path: Path) -> Iterable[tuple[int, dict[str, Any]]]:
             if len(line.encode("utf-8")) > MAX_LINE_BYTES:
                 # Drain only this line before failing; never allocate an unbounded
                 # JSON record from an unexpectedly huge source line.
-                while line and not line.endswith("\\n"):
+                while line and not line.endswith("\n"):
                     line = stream.readline(MAX_LINE_BYTES + 2)
                 raise ValueError(
                     f"{path.name}:{line_number}: record exceeds {MAX_LINE_BYTES} bytes; "
