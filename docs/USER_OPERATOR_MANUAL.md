@@ -1,8 +1,8 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
-**Last checked:** 13 December 2026.  
-**Runtime release:** `0c9409bf3dcfe273fbf49011e593b3a506f90705` (PR #146). **Latest security/recovery hardening:** `1aed46f8045548c8f220298e4ae8ba7b93dedc7a` (PR #155).
+**Last checked:** 14 December 2026.  
+**Implementation baseline:** PR #146 (unified DEMO/LIVE runtime), PRs #155/#158/#159 (LIVE/DEMO database and object-store security/recovery), and PR #161 (kafka-python worker commit/seek correction and database-outage replay acceptance).
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
@@ -22,7 +22,7 @@ This guide separates the existing public Render demonstration from the new local
 - **Dashboard:** https://chain2wire-soc-dashboard-y299.onrender.com
 - **API health:** https://chain2wire-soc-api-y299.onrender.com/healthz
 
-This is the older, public, read-only synthetic showcase. It is not the newly merged interactive DEMO profile and it is not a LIVE ingestion service.
+This is the older, public, read-only synthetic showcase. It is not the newly merged interactive DEMO profile and it is not a LIVE ingestion service. The deployed dashboard includes the `/demo-lab` and `/live` UI routes, but the current Free Render workspace has no separate interactive DEMO/LIVE API, worker, PostgreSQL, object-store or broker services configured. Those routes are therefore not an operational lab on Render; use the local Compose profiles in Sections 3 and 4. Do not try to enable them by adding public write credentials.
 
 ### Suggested walkthrough
 
@@ -101,6 +101,8 @@ python -m services.soc.demo_cli reset
 
 The DEMO reset increments an epoch and is restricted to DEMO-owned records, runs, object prefixes and topics. Do not use reset as a generic database-cleanup command. Demo events are inert synthetic records. No real-world block, quarantine or containment is performed; SOAR remains dry-run only.
 
+PR #161 also added a disposable Compose recovery test: the DEMO worker is paused, a scenario is queued, the DEMO PostgreSQL service is stopped, the worker is resumed and must retain its Kafka offset, then the database is restored and the scenario must complete through simulator, broker and ingestion. This verifies bounded database-unavailability replay; it is not proof of host-loss recovery or HA.
+
 Stop without deleting volumes:
 
 ```bash
@@ -160,6 +162,8 @@ curl --fail-with-body -X POST http://127.0.0.1:8010/v1/telemetry \
 
 A response of 202 means accepted records were queued; 207 indicates row-level parse errors. On an ambiguous broker-delivery failure, retry the exact same file for idempotent replay. Do not assume that telemetry alone creates an incident.
 
+PR #161 verified that after a PostgreSQL outage the LIVE worker retains the broker offset, replays the accepted message when PostgreSQL returns, and persists the event. The verifier then uploads the exact same JSONL bytes again, waits for the worker processed counter to advance and asserts exactly one event remains for the original raw SHA-256.
+
 Typed code/flow alerts must be submitted to `POST /v1/alerts` and pass strict schemas. Use a LIVE JWT with role `Admin`, `Ingestor` or `Analyst`. Read roles and endpoints are documented in [LIVE operations](live/OPERATIONS.md#read-only-operator-endpoints). Incidents require explicit code/flow provenance or evidence-reference relationships. Case-workflow changes are separate from the machine I-C-J verdict and are audited.
 
 Static `LIVE_INGEST_TOKEN`/alert/read tokens are a local compatibility mechanism only; the production-style profile uses JWT/RBAC. Do not replace JWTs with shared long-lived static values.
@@ -178,12 +182,15 @@ Do not add `-v` unless you deliberately intend to delete the LIVE PostgreSQL and
 - The shared deterministic Investigator/Challenger/Judge logic keeps missing, contradictory or timed-out evidence in `NEEDS_HUMAN`.
 - A telemetry event or Sigma/threat-intelligence match is context; it does not independently create an incident or prove malicious activity.
 - The optional graph/model path is not a deployed, trained real-world detector. No real-data precision, recall, FPR, AUROC or production time-to-detect claim is available.
+- kafka-python workers use synchronous `KafkaConsumer.commit()` only after durable persistence. On a processing or commit-ack failure they seek the original `TopicPartition(topic, partition)` and offset; idempotent storage handles re-delivery. Do not change this to an asynchronous commit or infer a partition from a non-existent `ConsumerRecord.topic_partition` field.
 - SOAR plan generation is DRY_RUN. There is no active automatic firewall block, account disablement, host quarantine or vendor action adapter.
 - Static ZIP/TAR inspection is bounded metadata/source inspection. It does not execute the contents and is not a malware verdict or a VM-grade hostile-code isolation boundary.
 
 ## 6. Backups, retention and recovery
 
 The local LIVE Compose topology uses one Redpanda broker, PostgreSQL and MinIO volumes. Normal container recreation preserves volumes, but does not protect against host loss. Back up PostgreSQL and object buckets to a separate access-controlled destination and prove restore before processing valuable data. Versioning/lifecycle rules are not immutable/WORM storage.
+
+PR #159 verified an application-role object backup/delete-marker/restore drill in the same ephemeral Silo instance. PR #161 verified database-unavailability replay. Neither is an off-host disaster-recovery, PITR, cross-region replication or host-loss test.
 
 Use [LIVE operations](live/OPERATIONS.md#retention-backups-and-shutdown) and [SQLite backup/restore](operations/SQLITE_BACKUP_RESTORE.md) for the relevant runbooks. Do not use Render `/tmp` as durable evidence storage.
 
@@ -203,11 +210,13 @@ Use [LIVE operations](live/OPERATIONS.md#retention-backups-and-shutdown) and [SQ
 
 ## 8. Production-readiness boundary
 
-The implementation is merged and the exact PR #146 head passed all eight configured GitHub Actions workflows. The post-merge [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318) started both complete profiles and passed their synthetic scenario/telemetry paths. PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155) then passed its [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385209), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385076) and [dual-runtime Compose acceptance](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150).
+The unified DEMO/LIVE runtime is merged (PR [#146](https://github.com/Shrulex/chain2wire-soc/pull/146)). PR [#155](https://github.com/Shrulex/chain2wire-soc/pull/155) verified LIVE PostgreSQL runtime privileges/RLS, scratch restore and orderly service restart. PR [#158](https://github.com/Shrulex/chain2wire-soc/pull/158) verified DEMO grants, forced RLS, tenant isolation and reset authorization. PR [#159](https://github.com/Shrulex/chain2wire-soc/pull/159) verified restricted-role S3-compatible object backup/delete-marker/restore in the same ephemeral Silo instance.
 
-The PR #155 LIVE verifier exercised the actual restricted PostgreSQL runtime role: 75 table privileges were checked; six forbidden operations were denied; spoofing the session tenant did not reveal or permit inserting a cross-tenant row; and a PostgreSQL dump was restored into a scratch database with matching table counts and audit-chain continuity. The LIVE event and content-addressed raw object also survived restarts of PostgreSQL, MinIO, Redpanda, the worker and API. DEMO and LIVE jobs both passed on ephemeral GitHub-hosted runners. These are controlled synthetic integration/security checks, not production operation.
+PR [#161](https://github.com/Shrulex/chain2wire-soc/pull/161) fixed both kafka-python workers: `KafkaConsumer.commit()` is synchronous and does not accept `asynchronous=False`; a `ConsumerRecord` has `topic`, `partition` and `offset`, and recovery uses `TopicPartition(topic, partition)`. Its exact head `66d421887c474d5c8daabae258b52e641d988fa9` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159260), [dependency audits](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159268) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). The merged main commit also passed [post-merge dual-runtime Compose run #49186733048](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186733048), with both DEMO and LIVE jobs successful. The recovery tests cover database unavailability, offset retention, replay and LIVE duplicate suppression. All of these are controlled synthetic checks on disposable single-node Compose stacks.
 
-Still outstanding are cross-mode adversarial testing across the broker/object/API/dashboard/reset boundaries, abrupt outage/replay/backpressure tests, off-host and object-store disaster recovery, a trusted external identity provider and key lifecycle, independent security review, adversarial sandbox escape testing, browser-level examiner acceptance and an authorised independently labelled real-telemetry evaluation.
+The existing Render deployment remains the two-service Free, read-only synthetic showcase. The new interactive DEMO/LIVE profiles are documented and validated in local Compose; they are not deployed as a full cloud data plane. Do not send real telemetry to the Render demo or enable hosted writes.
+
+Still outstanding are cross-mode adversarial testing across every broker/object/API/dashboard/reset/network boundary, abrupt process/host loss, sustained backpressure, Redpanda multi-node failover, off-host and independent object-store disaster recovery/PITR, a trusted external identity provider and key lifecycle, independent security review, adversarial sandbox escape testing, browser-level examiner acceptance, and an authorised independently labelled real-telemetry evaluation. The system is not certified, high-availability or production-ready.
 
 See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [SOAR/evaluation/sandbox boundaries](live/SOAR_EVALUATION_AND_SANDBOX.md), [project charter](PROJECT_CHARTER.md) and [execution/audit plan](EXECUTION_VALIDATION_AUDIT_PLAN.md).
 
