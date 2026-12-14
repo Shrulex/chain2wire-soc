@@ -45,7 +45,12 @@ class CaseUpdateInput(BaseModel):
     assigned_to: str | None = Field(default=None, min_length=1, max_length=256)
 
 
-def _token_fingerprint(token: str) -> str:
+class TokenRevocationInput(BaseModel):
+    jti: str = Field(min_length=1, max_length=128)
+    reason: str = Field(default="", max_length=256)
+
+
+def _token_fingerprint(token: str)
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
@@ -113,7 +118,19 @@ def create_app(
     if not injected and config.mode == "LIVE" and os.getenv("SOC_AUTH_MODE", "").strip().lower() != "jwt":
         raise RuntimeError("production LIVE API requires SOC_AUTH_MODE=jwt; static shared bearer tokens are local-lab compatibility only")
 
-    def authenticate(authorization: str | None, scope: str) -> str:
+    def ensure_not_revoked(repo: Any, principal: Any) -> None:
+        """Fail closed if persistent LIVE revocation state cannot be checked."""
+        try:
+            revoked = repo.is_token_revoked(principal.token_id)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="LIVE token revocation state is unavailable; request denied",
+            ) from exc
+        if revoked:
+            raise HTTPException(status_code=401, detail="JWT has been revoked")
+
+    def authenticate(authorization: str | None, scope: str, request: Request) -> str:
         if auth_mode == "jwt":
             # Admin is explicitly additive across LIVE API scopes.
             allowed_roles = {
@@ -129,6 +146,8 @@ def create_app(
                 )
             except JwtAuthError as exc:
                 raise HTTPException(status_code=401, detail=str(exc)) from exc
+            repo, _objects, _publisher = state(request)
+            ensure_not_revoked(repo, principal)
             return hashlib.sha256(principal.token_id.encode("utf-8")).hexdigest()
 
         tokens = {
@@ -187,7 +206,7 @@ def create_app(
 
     @app.get("/v1/overview")
     def overview(request: Request, authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        authenticate(authorization, "live:read")
+        authenticate(authorization, "live:read", request)
         repo, _objects, _publisher = state(request)
         return repo.overview()
 
@@ -200,7 +219,7 @@ def create_app(
         x_scenario_id: str | None = Header(default=None),
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        fingerprint = authenticate(authorization, "telemetry:write")
+        fingerprint = authenticate(authorization, "telemetry:write", request)
         repo, objects, bus = state(request)
         rate_limit(repo, "telemetry:write", fingerprint, config.telemetry_rpm)
         body = await request.body()
@@ -282,7 +301,7 @@ def create_app(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        fingerprint = authenticate(authorization, "alert:write")
+        fingerprint = authenticate(authorization, "alert:write", request)
         repo, objects, bus = state(request)
         rate_limit(repo, "alert:write", fingerprint, config.alert_rpm)
         if record_request.record_type not in {"code_alert", "flow_alert"}:
@@ -322,7 +341,7 @@ def create_app(
         limit: int = 100,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        authenticate(authorization, "live:read")
+        authenticate(authorization, "live:read", request)
         repo, _objects, _bus = state(request)
         return {"mode": "LIVE", "tenant_id": "LIVE", "items": repo.list_incidents(limit)}
 
@@ -332,7 +351,7 @@ def create_app(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        authenticate(authorization, "live:read")
+        authenticate(authorization, "live:read", request)
         repo, _objects, _bus = state(request)
         found = repo.get_incident(incident_id)
         if not found:
@@ -345,9 +364,53 @@ def create_app(
         limit: int = 100,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        authenticate(authorization, "live:read")
+        authenticate(authorization, "live:read", request)
         repo, _objects, _bus = state(request)
         return {"mode": "LIVE", "tenant_id": "LIVE", "items": repo.list_events(limit)}
+
+
+    @app.post("/v1/auth/revocations", status_code=201)
+    def revoke_live_token(
+        revocation: TokenRevocationInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        """Revoke a LIVE JWT by jti. Only an active Admin token may do this."""
+        if auth_mode != "jwt":
+            raise HTTPException(status_code=503, detail="LIVE token revocation requires JWT RBAC")
+        try:
+            principal = verify_authorization_header(
+                authorization,
+                tenant_id="LIVE",
+                allowed_roles=("Admin",),
+            )
+        except JwtAuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+        repo, _objects, _bus = state(request)
+        ensure_not_revoked(repo, principal)
+        admin_fingerprint = hashlib.sha256(
+            ("chain2wire:LIVE:revocation-admin:" + principal.subject).encode("utf-8")
+        ).hexdigest()
+        rate_limit(repo, "auth:revoke", admin_fingerprint, 30)
+        try:
+            result = repo.revoke_token(
+                revocation.jti,
+                actor_id=principal.subject,
+                reason=revocation.reason,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="LIVE token revocation could not be persisted; no success was recorded",
+            ) from exc
+        return {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            **result,
+        }
 
 
 
@@ -369,6 +432,7 @@ def create_app(
             raise HTTPException(status_code=401, detail=str(exc)) from exc
 
         repo, _objects, _bus = state(request)
+        ensure_not_revoked(repo, principal)
         if not repo.get_incident(plan_request.incident_id):
             raise HTTPException(status_code=404, detail="LIVE incident not found")
 
@@ -416,6 +480,7 @@ def create_app(
         except JwtAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
         repo, _objects, _bus = state(request)
+        ensure_not_revoked(repo, principal)
         try:
             changed = repo.update_case(
                 incident_id,
