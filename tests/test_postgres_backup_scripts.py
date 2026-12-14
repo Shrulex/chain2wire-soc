@@ -168,6 +168,7 @@ def test_encrypted_postgres_backup_and_streaming_transactional_restore(tmp_path:
     assert "--single-transaction" in restore_args
     assert "--exit-on-error" in restore_args
     assert "--dbname=postgresql://synthetic-live-db" in restore_args
+    # Encrypted archives are streamed to pg_restore stdin; no filename is passed.
     assert "-" not in restore_args
     assert restore_args[-1] == "--dbname=postgresql://synthetic-live-db"
 
