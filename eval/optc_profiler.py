@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Iterable, TextIO
 
 MAX_LINE_BYTES = 1_048_576
+MAX_FILE_BYTES = 512 * 1024 * 1024
 MISSING_SENTINELS = {"-1", "0", "00000000-0000-0000-0000-000000000000"}
 BRIDGE_KEYS = {"broid"}
 BRO_CANDIDATE_KEYS = ("uid", "id", "flowid", "broid")
@@ -83,14 +84,23 @@ def _sha256(path: Path) -> str:
 
 def _iter_jsonl(path: Path) -> Iterable[tuple[int, dict[str, Any]]]:
     with _open_text(path) as stream:
-        for line_number, line in enumerate(stream, 1):
-            if not line.strip():
-                continue
+        line_number = 0
+        while True:
+            line = stream.readline(MAX_LINE_BYTES + 2)
+            if not line:
+                break
+            line_number += 1
             if len(line.encode("utf-8")) > MAX_LINE_BYTES:
+                # Drain only this line before failing; never allocate an unbounded
+                # JSON record from an unexpectedly huge source line.
+                while line and not line.endswith("\\n"):
+                    line = stream.readline(MAX_LINE_BYTES + 2)
                 raise ValueError(
                     f"{path.name}:{line_number}: record exceeds {MAX_LINE_BYTES} bytes; "
                     "pre-slice the dataset or use a bounded export"
                 )
+            if not line.strip():
+                continue
             try:
                 item = json.loads(line)
             except json.JSONDecodeError as exc:
@@ -103,12 +113,18 @@ def _iter_jsonl(path: Path) -> Iterable[tuple[int, dict[str, Any]]]:
             yield line_number, item
 
 
-def _file_manifest(path: Path) -> dict[str, Any]:
+def _file_manifest(path: Path, max_file_bytes: int) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(f"input file does not exist: {path}")
+    file_size = path.stat().st_size
+    if file_size > max_file_bytes:
+        raise ValueError(
+            f"{path.name}: file size {file_size} exceeds max_file_bytes={max_file_bytes}; "
+            "choose a smaller complete subset or lower the source export size"
+        )
     return {
         "name": path.name,
-        "bytes": path.stat().st_size,
+        "bytes": file_size,
         "sha256_raw_file": _sha256(path),
         "compression": "gzip" if path.name.casefold().endswith(".gz") else "none",
         "format": "jsonl",
@@ -120,6 +136,7 @@ def profile_group(
     max_records_per_file: int,
     *,
     group_label: str,
+    max_file_bytes: int,
 ) -> tuple[dict[str, Any], list[str], set[str], dict[str, set[str]]]:
     files: list[dict[str, Any]] = []
     top_keys: Counter[str] = Counter()
@@ -145,7 +162,7 @@ def profile_group(
     warnings: list[str] = []
 
     for path in paths:
-        file_info = _file_manifest(path)
+        file_info = _file_manifest(path, max_file_bytes)
         file_count = 0
         truncated = False
         for line_number, record in _iter_jsonl(path):
@@ -279,6 +296,7 @@ def profile_dataset(
     ecar_bro_paths: list[Path],
     bro_paths: list[Path],
     max_records_per_file: int = 250_000,
+    max_file_bytes: int = MAX_FILE_BYTES,
 ) -> dict[str, Any]:
     all_warnings: list[str] = []
     groups: dict[str, Any] = {}
@@ -290,7 +308,10 @@ def profile_dataset(
             groups[label] = {"files": [], "records_profiled": 0}
             continue
         summary, warnings, ids, candidate_values = profile_group(
-            paths, max_records_per_file, group_label=label
+            paths,
+            max_records_per_file,
+            group_label=label,
+            max_file_bytes=max_file_bytes,
         )
         groups[label] = summary
         all_warnings.extend(warnings)
@@ -332,6 +353,7 @@ def profile_dataset(
             "max_records_per_file": max_records_per_file,
             "supported_input": "JSONL/NDJSON; gzip supported by .gz suffix",
             "max_record_line_bytes": MAX_LINE_BYTES,
+            "max_file_bytes": max_file_bytes,
             "candidate_bro_fields_checked": list(BRO_CANDIDATE_KEYS),
             "note": "Exact string overlap is diagnostic only; inspect source schema and the OpTC ground-truth PDF before accepting any join or label.",
         },
@@ -349,6 +371,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--ecar-bro", action="append", default=[], help="eCAR-BRO bridge JSONL/JSONL.gz file; repeat as needed")
     parser.add_argument("--bro", action="append", default=[], help="BRO JSONL/JSONL.gz file; repeat as needed")
     parser.add_argument("--max-records-per-file", type=int, default=250_000)
+    parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES)
     parser.add_argument("--output", default="-", help="JSON report path, or '-' for stdout")
     return parser
 
@@ -358,12 +381,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_records_per_file < 1:
         print("--max-records-per-file must be at least 1", file=sys.stderr)
         return 2
+    if args.max_file_bytes < 1:
+        print("--max-file-bytes must be at least 1", file=sys.stderr)
+        return 2
     try:
         report = profile_dataset(
             [Path(p) for p in args.ecar],
             [Path(p) for p in args.ecar_bro],
             [Path(p) for p in args.bro],
             max_records_per_file=args.max_records_per_file,
+            max_file_bytes=args.max_file_bytes,
         )
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"OpTC profile failed: {exc}", file=sys.stderr)
