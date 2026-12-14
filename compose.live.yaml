@@ -73,7 +73,7 @@ services:
   live-migrate:
     build:
       context: .
-      dockerfile: services/live/object-archive.Dockerfile
+      dockerfile: services/ingestion/Dockerfile
     profiles: ["live"]
     command: ["python", "-m", "services.live.migrate"]
     environment:
@@ -241,7 +241,7 @@ services:
   live-object-archive:
     build:
       context: .
-      dockerfile: services/ingestion/Dockerfile
+      dockerfile: services/live/object-archive.Dockerfile
     profiles: ["object-backup"]
     entrypoint: ["/bin/sh", "-c", "sleep infinity"]
     environment:
