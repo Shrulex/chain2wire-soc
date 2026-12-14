@@ -120,6 +120,42 @@ This drill is deliberately bounded to the same ephemeral Silo server and volumes
 
 The PostgreSQL and SILO data volumes survive normal container recreation. They do not protect against host loss. Back up the PostgreSQL database and object buckets to a separate, access-controlled destination and test restoration before relying on them. Do not use the Render DEMO SQLite filesystem for LIVE evidence.
 
+### PostgreSQL backup and restore — age encryption by default
+
+The repository scripts `scripts/backup_soc_database.sh` and `scripts/restore_soc_database.sh` use the open-source `age` CLI by default. Install PostgreSQL client tools (`pg_dump`, `pg_restore`) and `age` on the operator host. Use a separate age identity for DEMO and LIVE; do not reuse a key across modes.
+
+Generate a LIVE backup identity once on a trusted operator host. The generated identity file contains the private key; keep it outside the repository and outside the backup destination:
+
+       install -d -m 700 "$HOME/.config/chain2wire"
+       age-keygen -o "$HOME/.config/chain2wire/live-backup-identity.txt"
+       chmod 600 "$HOME/.config/chain2wire/live-backup-identity.txt"
+       grep '^# public key:' "$HOME/.config/chain2wire/live-backup-identity.txt" | sed 's/^# public key: //'
+
+The final command prints the public recipient (an `age1…` value). Supply that value as `AGE_RECIPIENT` to the backup command. Keep the private `live-backup-identity.txt` in separate, protected key custody; do not copy it next to the backup or put it in `.env.live`, GitHub, Git, logs or chat. Generate and protect a distinct DEMO identity for DEMO backups.
+
+Set the LIVE migration database URL through the operator's protected environment, not a command-line literal containing a password. Then run:
+
+       export SOC_MODE=live
+       export BACKUP_OUTPUT_DIR="$HOME/chain2wire-backups/live"
+       export AGE_RECIPIENT="age1…"
+       bash scripts/backup_soc_database.sh
+
+The script streams `pg_dump` directly into `age`; plaintext is not written to the backup directory or a named temporary dump file. It creates a `.dump.age` ciphertext file and a `.dump.age.sha256` sidecar with restrictive file permissions, and refuses to overwrite an existing timestamped backup. Copy **both** files to a separate access-controlled off-host destination. Keep the private age identity separate from that destination. The checksum detects accidental/corrupt transfer; age also authenticates the encrypted stream.
+
+To restore on a recovery host, install `age` and PostgreSQL client tools, place the ciphertext and sidecar on that host, and make the matching private identity available through a protected file path. Set the destination LIVE migration URL securely, then explicitly authorize the destructive restore:
+
+       export SOC_MODE=live
+       export BACKUP_FILE="/path/to/chain2wire-live-YYYYMMDDTHHMMSSZ.dump.age"
+       export AGE_IDENTITY_FILE="$HOME/.config/chain2wire/live-backup-identity.txt"
+       export CONFIRM_RESTORE=RESTORE-live
+       bash scripts/restore_soc_database.sh
+
+The restore verifies the SHA-256 sidecar before decrypting, streams the authenticated age output directly into `pg_restore` (no plaintext archive file is written), and uses `--single-transaction` so a failed stream/restore does not commit a partial database replacement. The operator must still verify migrations, row counts, audit-chain continuity and object references before reopening traffic.
+
+Unencrypted `.dump` compatibility is disabled by default. Both backup and restore require `ALLOW_UNENCRYPTED_BACKUP=1`; backup additionally requires `BACKUP_ENCRYPTION=none`. This is only for disposable, non-sensitive lab data. Do not use the plaintext option for LIVE or valuable evidence.
+
+This procedure covers **PostgreSQL only**. It does not back up SILO objects, broker offsets, secrets, PKI or deployment configuration; does not schedule or copy files to an off-host destination; and does not provide PITR, replication or a tested host-loss disaster-recovery service. The test suite mocks the CLI boundary; the operator must still perform a real age-key restore exercise on the intended recovery host. A successful local backup is not proof of off-host recovery.
+
 Stop services without deleting data:
 
        docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live down
