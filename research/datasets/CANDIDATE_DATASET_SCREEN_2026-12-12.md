@@ -4,7 +4,7 @@
 
 **Result:** SmartBugs Curated was checked out transiently on an ephemeral GitHub-hosted runner at a pinned commit for a parser/localization preflight; source and derived graph working files were deleted at job end and only aggregate counts were retained. No dataset archive is retained in the repository or on the researcher's laptop. No public dataset is admitted for training or detection-performance evaluation, no package was installed or executed, and no labels were promoted to verified ground truth. PR #119/#121 provide bounded local npm static candidate analysis and an in-memory archive reader; these remain non-executing candidate generators.
 
-## 1. DARPA Operationally Transparent Cyber (OpTC)
+## 1. DARPA Operationally hransparent Cyber (OphC)
 
 **Source:** [FiveDirections/OpTC-data](https://github.com/FiveDirections/OpTC-data). The public release README says DARPA released the files into the public domain, describes approximately one terabyte of compressed JSON-compatible telemetry from a two-week instrumented evaluation, and notes that data were collected from 500 rather than the 1,000 planned hosts. The environment ran benign traffic continuously while a red team injected malware. It includes endpoint eCAR records, Bro network sensor data, and an OpTC red-team ground-truth PDF; the `ecar-bro` folder supports pivots between endpoint and network records.
 
