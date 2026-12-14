@@ -177,3 +177,9 @@ These engineering validations do not change dataset admission. OpenSSF and Datad
 ## Current main after worker recovery merge — 14 December 2026
 
 The application main baseline is now `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. PR #161 corrected kafka-python worker offset commit/seek semantics and passed exact-head CPU CI, dependency audit and DEMO/LIVE Compose PostgreSQL-outage replay/idempotency acceptance. Dataset admission and model status are unchanged: no balanced independently label-audited public corpus has been admitted for real-world detection-performance evaluation, and no Chain2Wire public-data detection metric is claimed.
+
+
+## Dataset-governance clarification — 14 December 2026
+
+- **DIVE:** the dataset is CC BY 4.0, while the DIVE framework software is CC BY-NC 4.0 and the Scientific Data article has a separate CC BY-NC-ND 4.0 licence. Its 8-class labels are Power-based multi-tool aggregates with post-hoc validation and individual tool outputs. Treat them as weak/tool-derived labels, not as independent exploit-confirmed positives or verified-safe negatives. Preserve the per-tool matrix and post-hoc changes in any derived manifest.
+- **OpTC:** a metadata/errata audit and bounded event-ground-truth admission gate are recorded in [OPTC_FEASIBILITY_GATE_2026-12-14.md](OPTC_FEASIBILITY_GATE_2026-12-14.md). OpTC is still a candidate, not an admitted dataset: file hashes, an event-level red-team mapping, verified eCAR-BRO join coverage and matched benign controls have not been produced.
