@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Protocol date:** 12 December 2026  
 **Status:** pre-registration draft; public-data performance gate remains closed. Reconciled to application main on 14 December 2026.  
-**Code branch:** main at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HTTP integration regression).
+**Code branch:** main at `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34` (includes PR #114's context-only static candidate evidence bridge, dedicated candidate credentials, local graph API access boundary and loopback HhhP integration regression).
 
 ## 1. Research question
 
