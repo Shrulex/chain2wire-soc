@@ -67,3 +67,9 @@ A metadata/errata review of the official FiveDirections release is recorded in [
 ## OpTC bounded profiling utility
 
 A dependency-free, bounded JSONL metadata profiler is provided as `python -m eval.optc_profiler`. It hashes user-supplied files and reports schema/timestamp keys, process identifier sentinels, duplicate process objects, module-load hash gaps, FLOW-OPEN acuity anomalies, path styles and candidate eCAR-BRO/BRO exact-string overlap. Its output never assigns attack labels and never considers a candidate field join semantically validated. See the [OpTC feasibility gate](../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md) for CLI usage and admission limits.
+
+
+
+## DIVE dataset boundary
+
+The DIVE Scientific Data paper (DOI [10.1038/s41597-026-07025-5](https://doi.org/10.1038/s41597-026-07025-5)) documents Power-based multi-tool label aggregation followed by post-hoc validation. These are traceable weak labels, not independent exploit-confirmed ground truth. The dataset licence is CC BY 4.0; the framework code is CC BY-NC 4.0; the article is CC BY-NC-ND 4.0. Keep these scopes distinct. The GitHub framework repository does not itself contain the feature/label dataset tables; the data archive is separately released.
