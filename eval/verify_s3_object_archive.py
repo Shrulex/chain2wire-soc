@@ -56,15 +56,8 @@ def _generate_identity(age_keygen: str, path: Path) -> str:
 
 
 def _copy_into_container(container_id: str, source: Path, destination: str) -> None:
-    _run(["docker", "cp", str(source), f"{container_id}:{destination}"], label=f"copy {source.name} into LIVE API")
+    _run(["docker", "cp", str(source), f"{container_id}:{destination}"], label=f"copy {source.name} into LIVE archive helper")
     name = Path(destination).name
-    _run(
-        [
-            "docker", "exec", "--user", "0", container_id,
-            "chown", "10001:10001", destination,
-        ],
-        label=f"set owner on {name}",
-    )
     mode = "0500" if name == "age" else "0600"
     _run(
         ["docker", "exec", "--user", "0", container_id, "chmod", mode, destination],
@@ -74,7 +67,7 @@ def _copy_into_container(container_id: str, source: Path, destination: str) -> N
 
 def _cli(container_id: str, operation: str, *arguments: str, expected_failure: bool = False) -> str:
     command = [
-        "docker", "exec", container_id,
+        "docker", "exec", "--user", "0", container_id,
         "env", "AGE_BINARY=" + _CONTAINER_TMP + "/age",
         "python", "-m", "services.live.object_backup", operation,
         *arguments,
@@ -124,10 +117,19 @@ def verify() -> dict[str, Any]:
     keygen = shutil.which("age-keygen")
     if not age or not keygen:
         raise RuntimeError("real age and age-keygen are required for LIVE object archive acceptance")
-    compose_ps = _run([*COMPOSE, "ps", "-q", "live-api"], label="locate LIVE API container")
+    archive_compose = [*COMPOSE, "--profile", "object-backup"]
+    _run(
+        [*archive_compose, "up", "-d", "--build", "live-object-archive"],
+        label="start the optional isolated LIVE object archive helper",
+        timeout=600,
+    )
+    compose_ps = _run(
+        [*archive_compose, "ps", "-q", "live-object-archive"],
+        label="locate LIVE object archive helper",
+    )
     container_id = compose_ps.stdout.strip()
     if not container_id:
-        raise RuntimeError("LIVE API container ID is unavailable")
+        raise RuntimeError("LIVE object archive helper container ID is unavailable")
 
     with tempfile.TemporaryDirectory(prefix="chain2wire-live-object-archive-") as directory:
         root = Path(directory)
