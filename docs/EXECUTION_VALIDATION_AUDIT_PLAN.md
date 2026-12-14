@@ -1,8 +1,8 @@
 # Chain2Wire-SOC Execution, Testing, Validation and Audit Plan
 
-**Revision:** 1.1  
+**Revision:** 1.2  
 **Date:** 14 December 2026  
-**Baseline:** main `6718e89a1483be56c60e03796670fcbd83d56eec` (PR #170 merged)  
+**Baseline:** main `11963342ea6ea4882a8431db8bceed35f4902158` (PR #184 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,7 +10,7 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `75889cac4c018e304398e09e527381763b482d9f`, the squash merge of PR #159. PR #146 is the consolidated runtime implementation; PR #155 adds LIVE database security/recovery acceptance; PR #158 adds DEMO RLS/reset acceptance; PR #159 adds LIVE object-store backup/restore acceptance.
+- The default branch `main` is at `11963342ea6ea4882a8431db8bceed35f4902158` (PR #184). The consolidated runtime, selected DB/RLS and object-store checks, worker replay/fail-stop, OIDC/JWKS verification, persistent LIVE JWT revocation, and age-encrypted PostgreSQL backup scripts are merged. The newest security/revocation and backup milestones are recorded at the end of this plan and in the LIVE readiness ledger.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
@@ -203,7 +203,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 5. Current go/no-go decision
 
-**Main branch:** PR #146 merged the consolidated DEMO/LIVE runtime; PR #155 merged LIVE PostgreSQL/RLS/restart acceptance; PR #158 merged DEMO forced-RLS/reset authorization; and PR #159 merged the LIVE S3 application-role backup/restore drill. Main is `75889cac4c018e304398e09e527381763b482d9f`. PR #159 passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897783), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897707) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897709).
+**Main branch:** main is `11963342ea6ea4882a8431db8bceed35f4902158`. In addition to the consolidated DEMO/LIVE runtime and database/object-store controls, PRs [#181](https://github.com/Shrulex/chain2wire-soc/pull/181)–[#184](https://github.com/Shrulex/chain2wire-soc/pull/184) update OIDC operations guidance, add persistent LIVE JWT revocation and a real-PostgreSQL revocation acceptance test, and add age-encrypted PostgreSQL dump/restore scripts. PR #183's exact-head CPU, dependency-security and dual-runtime Compose checks passed; the Compose test confirmed revocation persists across PostgreSQL/API restart. PR #184's exact-head checks passed: [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250449) (**750 passed, 13 skipped, 1 warning**), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250472), and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250350). The optional real-age cryptographic round-trip skipped because `age` and `age-keygen` were unavailable; the shell-contract tests ran. These checks do not constitute a real PostgreSQL restore or independent off-host recovery.
 
 **Hosted Render:** the existing Free deployment remains a read-only synthetic showcase. No LIVE telemetry is sent to it. Hosted LIVE is NO-GO under the zero-purchase constraint and because durable infrastructure, identity, monitoring, backups and recovery have not been supplied.
 
@@ -229,7 +229,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 14 December 2026 — current main engineering and research state
 
-Current application main is 2419c58a8bbff7ade19f79f2f86e38334d966266. PR #146, #155, #158, #159, #161, #164, #165, #167 and #168 are merged. The shared DEMO/LIVE runtime, fixed-tenant PostgreSQL RLS, DEMO reset privilege boundary, LIVE PostgreSQL scratch-restore/restart acceptance and restricted-role S3-compatible object recovery are implemented and tested on disposable CI Compose stacks. PR #159 exact-head CPU/contract CI reported 690 passed, 11 skipped and one warning; dependency audit and both DEMO/LIVE Compose jobs passed. The post-merge dual-runtime Compose integration also passed. See docs/research/RESEARCH_STATUS_2026-12-14.md, docs/research/BASELINE_RESEARCH_GAP_RECONCILIATION_2026-12-14.md and docs/live/PRODUCTION_READINESS.md.
+Current application main is `11963342ea6ea4882a8431db8bceed35f4902158`. PRs #181–#184 have since merged: OIDC operations documentation was aligned with the verifier; LIVE JWT `jti` revocation is stored as a namespaced SHA-256 fingerprint, enforced on protected endpoints and audited transactionally; PR #183 added a real Compose/PostgreSQL acceptance test for Admin-only revocation, idempotency, hash-chain integrity and persistence across DB/API restart; and PR #184 added age-encrypted-by-default PostgreSQL dump/restore scripts with SHA-256 verification and transactional restore. Exact-head PR checks and evidence are recorded below and in `docs/live/PRODUCTION_READINESS.md`.
 
 The next engineering validation tranche remains broader cross-mode penetration testing, abrupt DB/object/broker failure and backpressure/replay, production identity-provider acceptance, independent off-host/PITR disaster recovery, and browser-level acceptance. These are not inferred from existing happy-path Compose checks. Research remains separately gated: no balanced independently label-audited dataset is admitted, and no public model/Chain2Wire real-world metric is claimed. The next research gate is a bounded OpTC event-to-ground-truth feasibility audit, or explicitly scoped component studies if that join proves insufficient. Production LIVE remains NO-GO under the zero-purchase charter.
 
@@ -267,3 +267,13 @@ PR [#170](https://github.com/Shrulex/chain2wire-soc/pull/170) adds a fail-stop i
 The PR adds a transient object-store `ConnectionError` test (no DLQ/commit; original offset sought) and a two-record rewind-failure test (one poll only, zero commits, worker exits). Exact PR head `3285585d8d81b0c38dc60a63bac18671385b7562` passed 715 CPU/contract tests, 11 skipped, one warning; dependency audit passed; full DEMO and LIVE Compose jobs passed.
 
 Evidence ceiling: the storage error is injected at unit level, not produced by a real MinIO network partition. Full broker/object-store outage injection, partition revocation/rebalance, sustained backpressure, independent off-host/PITR recovery and multi-node HA remain open. The project still makes no production-readiness claim.
+
+## 14 December 2026 — persistent LIVE JWT revocation and encrypted PostgreSQL backups merged
+
+PR [#181](https://github.com/Shrulex/chain2wire-soc/pull/181) corrected the LIVE OIDC/JWKS operations guide and aligned the documented `nbf` behavior with the verifier: `iat` and `exp` are required; `nbf` is validated when present.
+
+PR [#182](https://github.com/Shrulex/chain2wire-soc/pull/182) added migration `0004_live_token_revocations`, namespaced SHA-256 storage of LIVE JWT identifiers, an Admin-only revocation endpoint, append-only hash-chain audit in the same PostgreSQL transaction, 61-minute retention, a startup migration guard and fail-closed revocation checks across protected LIVE endpoints. The LIVE runtime role receives only SELECT/INSERT/DELETE on the revocation table. PR [#183](https://github.com/Shrulex/chain2wire-soc/pull/183) extended the ephemeral LIVE Compose verifier to exercise the endpoint against real PostgreSQL: non-Admin denial, Admin revocation, hashed-only persistence, audit-chain validity, duplicate-expiry idempotency and continued denial after PostgreSQL/API restart. The exact PR #183 head passed [CPU CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49318770738), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49318770626) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49318770761).
+
+PR [#184](https://github.com/Shrulex/chain2wire-soc/pull/184) changed PostgreSQL backup scripts to age encryption by default, streams `pg_dump` directly into encryption, verifies a SHA-256 sidecar, and streams decryption into a single-transaction `pg_restore`. Plaintext compatibility needs explicit opt-ins and is documented only for disposable non-sensitive lab data. Exact-head validation passed [CPU CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250449) (**750 passed, 13 skipped, 1 warning**), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250472) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49322250350). The optional real-age CLI test skipped because the runner did not have `age`/`age-keygen`; the mock-based shell-contract/failure tests passed. No actual PostgreSQL restore or independent off-host recovery was performed by PR #184.
+
+**Evidence boundary remains:** persistent revocation is verified against the disposable LIVE PostgreSQL stack, but it does not revoke tokens at the external identity provider or across other services. The backup scripts cover PostgreSQL only and do not automate off-host copying, S3 evidence backup, PITR, replication or host-loss recovery. The local Compose topology remains a single-node lab; production LIVE remains NO-GO. No independently label-audited real-world dataset or empirical Chain2Wire detection metric is admitted.
