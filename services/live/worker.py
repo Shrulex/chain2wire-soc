@@ -271,8 +271,15 @@ def run_worker(
                     try:
                         from kafka.structs import TopicPartition
                         bus.seek(TopicPartition(message.topic, message.partition), message.offset)
-                    except Exception:
-                        logger.exception("failed to seek the LIVE consumer back to failed offset")
+                    except Exception as seek_exc:
+                        # Continuing to poll after a failed rewind is unsafe:
+                        # a later successful commit on this partition could
+                        # advance the group offset past the unprocessed event.
+                        logger.exception("failed to seek the LIVE consumer back to failed offset; stopping worker")
+                        stop.set()
+                        raise RuntimeError(
+                            "LIVE worker cannot safely rewind the failed offset; stopping to prevent offset loss"
+                        ) from seek_exc
                     sleep(2)
                     break
     finally:

@@ -341,3 +341,96 @@ def test_worker_seeks_original_partition_when_commit_acknowledgement_fails(monke
     assert topic_partition.topic == msg.topic
     assert topic_partition.partition == msg.partition
     assert offset == msg.offset
+
+
+def test_worker_does_not_commit_when_object_store_network_request_fails(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    stop = threading.Event()
+    msg = FakeMessage(json.dumps(envelope()).encode())
+    consumer = FakeConsumer(msg, stop)
+
+    class UnavailableObjectStore(FakeObjectStore):
+        def verify(self, *_args, **_kwargs):
+            raise ConnectionError("object-store endpoint unavailable")
+
+    repo, objects, dlq = FakeRepository(), UnavailableObjectStore(), FakeDLQ()
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    run_worker(
+        settings=make_settings(), repository=repo, object_store=objects,
+        consumer=consumer, dlq_producer=dlq, stop_event=stop, sleep=lambda _seconds: None,
+    )
+
+    assert repo.persisted == []
+    assert repo.quarantined == []
+    assert dlq.records == []
+    assert consumer.commits == []
+    assert len(consumer.seeks) == 1
+    topic_partition, offset = consumer.seeks[0]
+    assert topic_partition.topic == msg.topic
+    assert topic_partition.partition == msg.partition
+    assert offset == msg.offset
+    assert consumer.closed
+
+
+def test_worker_stops_if_failed_offset_cannot_be_rewound(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    stop = threading.Event()
+    first = FakeMessage(json.dumps(envelope("live:first-event")).encode())
+    second = FakeMessage(json.dumps(envelope("live:second-event")).encode())
+    second.offset = 8
+
+    class FlakyObjectStore(FakeObjectStore):
+        def __init__(self):
+            super().__init__()
+            self.verify_calls = 0
+
+        def verify(self, *_args, **_kwargs):
+            self.verify_calls += 1
+            if self.verify_calls == 1:
+                raise ConnectionError("temporary object-store failure")
+            return True
+
+    class UnseekableTwoMessageConsumer:
+        def __init__(self):
+            self.messages = [first, second]
+            self.poll_calls = 0
+            self.commits = []
+            self.seeks = []
+            self.closed = False
+
+        def poll(self, **_kwargs):
+            self.poll_calls += 1
+            if not self.messages:
+                return {}
+            return {0: [self.messages.pop(0)]}
+
+        def commit(self, offsets=None):
+            self.commits.append(offsets)
+            stop.set()
+
+        def seek(self, topic_partition, offset):
+            self.seeks.append((topic_partition, offset))
+            raise RuntimeError("partition assignment was lost")
+
+        def close(self, **_kwargs):
+            self.closed = True
+
+    consumer = UnseekableTwoMessageConsumer()
+    repo, objects, dlq = FakeRepository(), FlakyObjectStore(), FakeDLQ()
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    with pytest.raises(RuntimeError, match="cannot safely rewind"):
+        run_worker(
+            settings=make_settings(), repository=repo, object_store=objects,
+            consumer=consumer, dlq_producer=dlq, stop_event=stop, sleep=lambda _seconds: None,
+        )
+
+    assert stop.is_set()
+    assert consumer.poll_calls == 1
+    assert consumer.commits == []
+    assert len(consumer.seeks) == 1
+    assert repo.persisted == []
+    assert dlq.records == []
+    assert objects.verify_calls == 1
+    assert consumer.closed
