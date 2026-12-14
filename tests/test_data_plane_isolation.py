@@ -53,6 +53,26 @@ def test_live_dashboard_and_api_keep_the_same_frontend_data_plane_split():
     assert overlay["networks"]["live_dashboard_private"]["internal"] is True
 
 
+def test_live_object_archive_helper_is_opt_in_private_and_separate_from_runtime_planes():
+    overlay = _overlay("live")
+    archive = overlay["services"]["live-object-archive"]
+
+    assert archive["profiles"] == ["object-backup"]
+    assert archive["networks"] == ["live_private"]
+    assert "ports" not in archive
+    assert archive["read_only"] is True
+    assert archive["cap_drop"] == ["ALL"]
+    assert archive["security_opt"] == ["no-new-privileges:true"]
+    assert archive["tmpfs"] == ["/tmp:size=96m,nosuid,nodev"]
+    assert archive["depends_on"]["live-minio"]["condition"] == "service_started"
+    assert archive["depends_on"]["live-storage-init"]["condition"] == "service_completed_successfully"
+    assert archive["environment"]["SOC_MODE"] == "live"
+    assert archive["environment"]["CHAIN2WIRE_MODE"] == "LIVE"
+    assert "LIVE_DATABASE_URL" not in archive["environment"]
+    assert "LIVE_KAFKA_BOOTSTRAP_SERVERS" not in archive["environment"]
+    assert "SOC_JWT_SIGNING_KEYS" not in archive["environment"]
+
+
 def test_s3_policy_json_only_grants_mode_scoped_object_prefixes():
     demo = json.loads((ROOT / "config/demo-s3-policy.json").read_text(encoding="utf-8"))
     live = json.loads((ROOT / "config/live-s3-policy.json").read_text(encoding="utf-8"))
