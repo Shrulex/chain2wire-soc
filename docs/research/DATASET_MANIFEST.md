@@ -183,3 +183,9 @@ The application main baseline is now `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`.
 
 - **DIVE:** the dataset is CC BY 4.0, while the DIVE framework software is CC BY-NC 4.0 and the Scientific Data article has a separate CC BY-NC-ND 4.0 licence. Its 8-class labels are Power-based multi-tool aggregates with post-hoc validation and individual tool outputs. Treat them as weak/tool-derived labels, not as independent exploit-confirmed positives or verified-safe negatives. Preserve the per-tool matrix and post-hoc changes in any derived manifest.
 - **OpTC:** a metadata/errata audit and bounded event-ground-truth admission gate are recorded in [OPTC_FEASIBILITY_GATE_2026-12-14.md](OPTC_FEASIBILITY_GATE_2026-12-14.md). OpTC is still a candidate, not an admitted dataset: file hashes, an event-level red-team mapping, verified eCAR-BRO join coverage and matched benign controls have not been produced.
+
+
+
+## DIVE governance correction
+
+DIVE's dataset is CC BY 4.0, but its framework source code has a separate CC BY-NC 4.0 licence and the Scientific Data article is CC BY-NC-ND 4.0. The eight class labels are Power-based multi-tool aggregates with post-hoc validation, not independent exploit-confirmed labels or independently verified safe negatives. Preserve per-tool outputs, aggregate labels and post-hoc corrections as separate provenance fields. A downstream evaluation may only claim agreement with those weak labels absent a separately reviewed ground-truth set.
