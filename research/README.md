@@ -79,3 +79,7 @@ The DIVE Scientific Data paper (DOI [10.1038/s41597-026-07025-5](https://doi.org
 ## Corrected OpTC label and rights boundary
 
 The INRIA/DGA/AMIAD [corrected OpTC release](https://doi.org/10.57745/UXCWOC) is now the preferred candidate, not an admitted dataset. Its host/network labels are derived from documented attacker context, C2 and PID/process-tree reasoning with manual network-log review; the authors identify future work on three-level malicious / related / benign labels. The Data Gouv deposit uses Custom Dataset Terms and contains large daily TAR files. Do not download or train until its terms and label lineage are audited. See the [corrected OpTC gate](../docs/research/CORRECTED_OPTC_DATASET_GATE_2026-12-14.md).
+
+## OpTC TAR metadata inventory utility
+
+A bounded standard-library helper is available as `python -m eval.optc_tar_inventory`. It hashes a local uncompressed TAR and reports header-only member names, types, declared sizes, link/path risks, duplicate names and filename-based JSONL candidates. The SHA-256 pass reads the archive as opaque bytes, but the inventory pass does not interpret or parse member payloads; nothing is extracted or executed. The default input cap is 16 GiB and the default member cap is 50,000; exceeding the member cap marks the report incomplete. Use only after dataset terms and permitted use are reviewed. No corrected OpTC archive has been acquired or admitted.
