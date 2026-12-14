@@ -16,6 +16,7 @@ from services.sandbox.runtime import DockerRuntime, DockerRuntimeError
 
 IMAGE_DIGEST_RE = re.compile(r"^(?:[A-Za-z0-9./_-]+@)?sha256:[0-9a-f]{64}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+MAX_INPUT_BYTES = 16 * 1024 * 1024
 FORBIDDEN_ARGUMENTS = {
     "--mount", "-v", "--volume", "--privileged", "--cap-add",
     "--publish", "-p", "--network=host",

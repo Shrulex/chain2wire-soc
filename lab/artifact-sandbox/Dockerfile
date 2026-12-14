@@ -1,7 +1,7 @@
 # The caller must supply a patched Python base image pinned by immutable digest.
 # Example:
 # python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
-ARG PYTHON_BASE_IMAGE
+ARG PYTHON_BASE_IMAGE=python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
 FROM ${PYTHON_BASE_IMAGE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

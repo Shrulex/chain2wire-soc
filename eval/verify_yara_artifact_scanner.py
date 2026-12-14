@@ -4,6 +4,13 @@ from __future__ import annotations
 import io
 import os
 import zipfile
+import sys
+from pathlib import Path
+
+# Support direct invocation from the repository root in CI and developer shells.
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from services.live.artifact_sandbox import LiveArtifactScanner
 
