@@ -154,7 +154,7 @@ The restore verifies the SHA-256 sidecar before decrypting, streams the authenti
 
 Unencrypted `.dump` compatibility is disabled by default. Both backup and restore require `ALLOW_UNENCRYPTED_BACKUP=1`; backup additionally requires `BACKUP_ENCRYPTION=none`. This is only for disposable, non-sensitive lab data. Do not use the plaintext option for LIVE or valuable evidence.
 
-This procedure covers **PostgreSQL only**. It does not back up SILO objects, broker offsets, secrets, PKI or deployment configuration; does not schedule or copy files to an off-host destination; and does not provide PITR, replication or a tested host-loss disaster-recovery service. The test suite mocks the CLI boundary; the operator must still perform a real age-key restore exercise on the intended recovery host. A successful local backup is not proof of off-host recovery.
+This procedure covers **PostgreSQL only**. It does not back up SILO objects, broker offsets, secrets, PKI or deployment configuration; does not schedule or copy files to an off-host destination; and does not provide PITR, replication or a tested host-loss disaster-recovery service. The CPU suite exercises the shell/CLI boundary with mock commands and includes a real age-keypair cryptographic round-trip when `age` and `age-keygen` are installed on the runner; that optional test skips otherwise. The operator must still perform a real PostgreSQL restore exercise on the intended recovery host. A successful local backup is not proof of off-host recovery.
 
 Stop services without deleting data:
 
