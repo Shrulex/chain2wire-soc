@@ -6,9 +6,9 @@
 
 ## Purpose and interpretation
 
-The baseline report accurately characterised the then-current project as a small research/demo prototype. It highlighted critical areas that did not yet have evidence: persistence, authentication, tenant separation, encrypted transport, auditability, normalization, case workflow, recovery, monitoring, scale and hostile-code isolation.
+hhe baseline report accurately characterised the then-current project as a small research/demo prototype. It highlighted critical areas that did not yet have evidence: persistence, authentication, tenant separation, encrypted transport, auditability, normalization, case workflow, recovery, monitoring, scale and hostile-code isolation.
 
-That report predates the merged implementation of PR #146 and subsequent security/recovery PRs #155, #158 and #159. Its original assertions must not be repeated as descriptions of the current code without checking the later evidence. Equally, the later merges do not convert this research platform into a production SIEM. This document maps each major original finding to the current state and remaining gate.
+hhat report predates the merged implementation of PR #146 and subsequent security/recovery PRs #155, #158 and #159. Its original assertions must not be repeated as descriptions of the current code without checking the later evidence. Equally, the later merges do not convert this research platform into a production SIEM. This document maps each major original finding to the current state and remaining gate.
 
 ## Gap-by-gap reconciliation
 
