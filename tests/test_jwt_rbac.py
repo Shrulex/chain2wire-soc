@@ -207,6 +207,49 @@ def test_oidc_rs256_jwks_verification_checks_identity_tenant_and_role(monkeypatc
     assert principal.tenant_id == "LIVE"
 
 
+
+def test_oidc_nbf_is_optional_but_enforced_when_present():
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    now = int(time.time())
+    base_claims = {
+        "iss": "https://issuer.example.test/",
+        "aud": "chain2wire-live",
+        "sub": "analyst-42",
+        "jti": "oidc-nbf-test",
+        "iat": now,
+        "exp": now + 600,
+        "tenant_id": "LIVE",
+        "role": "Analyst",
+    }
+
+    class FakeJwksClient:
+        def get_signing_key_from_jwt(self, supplied):
+            return SimpleNamespace(key=public_key)
+
+    client = FakeJwksClient()
+    token_without_nbf = jwt.encode(
+        base_claims, private_key, algorithm="RS256",
+        headers={"kid": "rsa-key-1"},
+    )
+    principal = verify_soc_oidc_jwt(
+        token_without_nbf, tenant_id="LIVE",
+        issuer="https://issuer.example.test/", audience="chain2wire-live",
+        jwks_url="https://issuer.example.test/jwks.json", jwks_client=client,
+    )
+    assert principal.token_id == "oidc-nbf-test"
+
+    token_with_future_nbf = jwt.encode(
+        {**base_claims, "nbf": now + 300}, private_key, algorithm="RS256",
+        headers={"kid": "rsa-key-1"},
+    )
+    with pytest.raises(JwtAuthError, match="claim validation failed"):
+        verify_soc_oidc_jwt(
+            token_with_future_nbf, tenant_id="LIVE",
+            issuer="https://issuer.example.test/", audience="chain2wire-live",
+            jwks_url="https://issuer.example.test/jwks.json", jwks_client=client,
+        )
+
 def test_oidc_jwks_rejects_tenant_role_algorithm_and_non_https_url():
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public_key = private_key.public_key()

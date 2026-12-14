@@ -1,7 +1,6 @@
 # LIVE operations and local deployment
 
-**Status:** the unified DEMO/LIVE implementation and recovery hardening are merged to `main`. PRs [#146](https://github.com/Shrulex/chain2wire-soc/pull/146), [#155](https://github.com/Shrulex/chain2wire-soc/pull/155), [#158](https://github.com/Shrulex/chain2wire-soc/pull/158), [#159](https://github.com/Shrulex/chain2wire-soc/pull/159) and [#161](https://github.com/Shrulex/chain2wire-soc/pull/161) are merged. Current main is `921bccd2d57051bde5291ff250b5a44750f42ecb`. PR #155 verified LIVE database privileges/RLS, scratch restore and orderly restart; PR #158 verified DEMO grants/RLS/reset; PR #159 verified restricted-role S3-compatible backup/delete-marker/restore. PR #161 corrected the kafka-python commit/seek API in both workers and added PostgreSQL outage/replay and duplicate-suppression acceptance. Its exact head `66d421887c474d5c8daabae258b52e641d988fa9` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159260), [dependency audits](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159268) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285), with both DEMO and LIVE successful. The merged main commit `4cb6b3f` also passed [post-merge dual-runtime Compose run #49186733048](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186733048), with both jobs successful. This is controlled, ephemeral in-stack lab evidence—not off-host disaster recovery, HA or production certification. The existing Render services remain the separate synthetic, read-only showcase.
-
+**Status:** the unified DEMO/LIVE implementation, recovery hardening and subsequent security/research increments are merged to `main`. Foundational isolation and recovery work is recorded in PRs [#146](https://github.com/Shrulex/chain2wire-soc/pull/146), [#155](https://github.com/Shrulex/chain2wire-soc/pull/155), [#158](https://github.com/Shrulex/chain2wire-soc/pull/158), [#159](https://github.com/Shrulex/chain2wire-soc/pull/159) and [#161](https://github.com/Shrulex/chain2wire-soc/pull/161). Later increments include [#172](https://github.com/Shrulex/chain2wire-soc/pull/172) (broker offset retention/replay tests), [#173](https://github.com/Shrulex/chain2wire-soc/pull/173) (bounded non-executing static artifact scanning), [#174](https://github.com/Shrulex/chain2wire-soc/pull/174) (Brier score, fixed-bin ECE and support-gated family slices), [#175](https://github.com/Shrulex/chain2wire-soc/pull/175) (asymmetric OIDC/JWKS JWT verification with a local HS256 compatibility path), and [#176](https://github.com/Shrulex/chain2wire-soc/pull/176) (bounded OpTC TAR JSONL profiling without filesystem extraction). PR #175's verifier accepts RS256, ES256 and EdDSA when a JWKS URL is configured; it does not configure an external identity provider or implement token revocation. PR #176 is schema/errata inspection only: it does not admit OpTC, assign labels or establish detection performance. The existing Render services remain the separate synthetic, read-only showcase. These are controlled, ephemeral in-stack lab and CI checks—not off-host disaster recovery, HA, production certification or proof of detector accuracy.
 ## Isolation contract
 
 | Plane | DEMO | LIVE |
@@ -64,7 +63,7 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
 ## Read-only operator endpoints
 
-In the production LIVE profile, all protected endpoints require a short-lived operator JWT in Authorization: Bearer <token>. The API verifies HS256 signature, kid, issuer, audience, expiry, not-before, subject, jti, role and tenant_id=LIVE. Accepted roles are Admin, Analyst, Ingestor and Read-Only. Admin may perform all API roles; Ingestor may submit telemetry/alerts; Analyst may submit typed alerts and use analyst-only capabilities; Read-Only can only read. No DEMO-tenant JWT is accepted by LIVE.
+In the LIVE profile, all protected endpoints require a short-lived operator JWT in Authorization: Bearer <token>. When SOC_JWT_JWKS_URL is configured, the API verifies an asymmetric RS256, ES256 or EdDSA signature against the configured HTTPS JWKS endpoint, plus issuer, audience, expiry, not-before, issued-at, subject, jti, role and tenant_id=LIVE. When JWKS is not configured, the local compatibility path verifies HS256 using SOC_JWT_SIGNING_KEYS. Accepted roles are Admin, Analyst, Ingestor and Read-Only. Admin may perform all API roles; Ingestor may submit telemetry/alerts; Analyst may submit typed alerts and use analyst-only capabilities; Read-Only can only read. No DEMO-tenant JWT is accepted by LIVE. The jti is required for audit correlation; a persistent token-revocation store is not implemented.
 
 - GET /v1/overview — durable counts and worker heartbeat.
 - GET /v1/events?limit=100 — recent persisted telemetry/alert events.
@@ -135,14 +134,26 @@ No paid service, Postgres, worker, Key Value, object store, plan upgrade, paymen
 
 ## LIVE JWT authentication and key rotation
 
-The production Compose profile sets SOC_AUTH_MODE=jwt. Configure SOC_JWT_ISSUER and SOC_JWT_AUDIENCE to match the trusted identity provider, and SOC_JWT_SIGNING_KEYS as a JSON object mapping key IDs to independent high-entropy HS256 secrets. The trusted identity provider must authenticate users and issue tokens containing:
+The production Compose profile sets SOC_AUTH_MODE=jwt. The preferred integration is an external OIDC identity provider using asymmetric signing and JWKS:
 
-- iss: the configured SOC_JWT_ISSUER.
-- aud: the configured SOC_JWT_AUDIENCE.
-- sub: stable user/service identity.
-- tenant_id: exactly LIVE.
-- role: Admin, Analyst, Ingestor or Read-Only.
-- jti: unique token identifier for revocation/audit correlation.
+- Set SOC_JWT_JWKS_URL to the provider's HTTPS JWKS endpoint, SOC_JWT_ISSUER and SOC_JWT_AUDIENCE to the exact expected values.
+- Map SOC_JWT_ROLE_CLAIM and SOC_JWT_TENANT_CLAIM to the provider's access-token claim names when they differ from `role` and `tenant_id`.
+- The verifier accepts RS256, ES256 or EdDSA, requires a `kid`, rejects token-supplied remote key URLs/unsupported critical headers, and caches JWKS keys for five minutes.
+- No shared HMAC signing secret is required when JWKS is configured.
+
+The token must contain the following verified claims (the role and tenant claim names may be configured):
+
+- `iss`: the configured SOC_JWT_ISSUER.
+- `aud`: the configured SOC_JWT_AUDIENCE.
+- `sub`: stable user/service identity.
+- `tenant_id` (or configured tenant claim): exactly LIVE.
+- `role` (or configured role claim): Admin, Analyst, Ingestor or Read-Only.
+- `jti`: unique token identifier required for audit correlation. A persistent jti revocation list is not implemented.
+- `iat` and `exp`: required numeric timestamps; token lifetime must not exceed one hour. `nbf`, when present, is validated and prevents use before its timestamp.
+
+If SOC_JWT_JWKS_URL is blank, the verifier retains a local compatibility path using SOC_JWT_SIGNING_KEYS as a JSON object mapping key IDs to independent high-entropy HS256 secrets. Treat this as a local/test compatibility mechanism, not a substitute for a production external OIDC integration. The repository verifies tokens; it does not host a user directory, sign tokens, configure an identity provider, enforce MFA or implement user lifecycle management.
+
+For JWKS deployments, rotate signing keys at the identity provider using an overlap period: publish the new public key in JWKS, begin issuing tokens with its new `kid`, allow cached key sets and previously issued short-lived tokens to age out, then retire the old key. For the HS256 compatibility path only, add a new `kid` and secret while retaining the old one; roll the API; configure the issuer to use the new `kid`; wait for old tokens to expire (plus clock skew); then remove the old key and roll again. Keep all private/signing material in a secret manager, never in source control or build arguments.
 - iat, nbf, exp: numeric Unix timestamps; maximum lifetime is one hour.
 
 The repository verifies these claims but does not host a user directory, sign tokens or implement an OIDC login page. Connect a trusted identity provider that can issue the configured HS256 format; do not hand out a shared long-lived bearer token. The local static bearer-token mode exists only for test/legacy compatibility and the LIVE API refuses to start in deployed mode unless SOC_AUTH_MODE=jwt.
