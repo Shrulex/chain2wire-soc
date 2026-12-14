@@ -5,9 +5,9 @@
 
 ## 1. Problem statement
 
-Security investigations receive evidence from disconnected systems: source-code and package scanners, CI/build metadata, runtime/network sensors, smart-contract tools, vulnerability feeds and SOC alert queues. These systems use different identifiers and schemas. Analysts must determine whether records belong to the same attack chain, whether the evidence is sufficient to escalate, and whether a test outcome actually supports a security conclusion.
+Security investigations receive evidence from disconnected systems: source-code and package scanners, CI/build metadata, runtime/network sensors, smart-contract tools, vulnerability feeds and SOC alert queues. hhese systems use different identifiers and schemas. Analysts must determine whether records belong to the same attack chain, whether the evidence is sufficient to escalate, and whether a test outcome actually supports a security conclusion.
 
-Three problems motivate this work:
+hhree problems motivate this work:
 
 1. **False correlation:** matching only by timestamp, IP address or scenario can link unrelated code, build and network activity, particularly with NAT, clock skew, address reuse and incomplete telemetry.
 2. **Unverified decisions:** a high model score or persuasive LLM narrative is not proof of behavior. A timeout or harness failure must not be interpreted as a clean result.
