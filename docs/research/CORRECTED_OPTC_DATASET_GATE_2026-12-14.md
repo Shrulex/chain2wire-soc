@@ -85,3 +85,21 @@ If a complete attack/background slice cannot be legally and technically staged w
 **Profiler validation on corrected release:** none; current profiler has not been run on a corrected archive.
 
 This release improves the project's options, but it does not yet justify an OpTC detection claim. H1 remains unconfirmed until source terms, corrections, event/label lineage, complete-slice feasibility and independent review are established.
+
+
+## 6. Bounded TAR metadata inventory utility
+
+The repository includes `eval.optc_tar_inventory` to inventory a locally available **uncompressed TAR** without extracting it or inspecting member payloads. It hashes the complete archive, reads TAR headers/member metadata, and reports file/directory/link types, declared sizes, path-traversal or absolute-link concerns, duplicate/case-colliding names, and member names that appear to be JSONL candidates.
+
+Example for a locally acquired archive, **only after the Custom Dataset Terms and permitted use are reviewed**:
+
+```bash
+python -m eval.optc_tar_inventory /path/to/2021-09-16.tar \
+  --max-archive-bytes 17179869184 \
+  --max-members 50000 \
+  --output artifacts/optc-tar-inventory.json
+```
+
+The default archive-size cap is 16 GiB (enough for the smallest 12.5 GB archive listed in the deposit, subject to its exact byte size); the default member cap is 50,000. If the cap is reached, the report is explicitly marked incomplete. Raise a limit only after confirming local disk, memory and time capacity. The tool supports uncompressed TAR only; compressed TAR/TGZ is rejected. A full-file SHA-256 pass reads archive bytes, while the inventory pass parses TAR headers and seeks over member payloads. It does not extract, execute, decompress, parse JSONL, map ground truth or validate labels. Candidate JSONL flags are based on member filename suffixes only.
+
+This utility is **not** evidence that any OpTC data has been downloaded or admitted. No archive was acquired or tested by Chain2Wire in this project session. After legal approval and a bounded local acquisition, the metadata report can inform the next data-ingestion plan; the existing `eval.optc_profiler` remains a separate tool for an explicitly prepared JSONL/NDJSON subset.
