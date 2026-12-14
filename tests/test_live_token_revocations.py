@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -21,6 +21,7 @@ class FakeConnection:
     def __init__(self, *, revoked: bool = False, inserted: bool = True):
         self.revoked = revoked
         self.inserted = inserted
+        self.existing_expiry = datetime(2030, 1, 1, tzinfo=timezone.utc)
         self.calls: list[tuple[str, Any]] = []
         self.in_transaction = False
 
@@ -35,8 +36,10 @@ class FakeConnection:
             return FakeResult({"exists": 1} if self.revoked else None)
         if "SELECT entry_hash" in statement:
             return FakeResult(None)
+        if "SELECT expires_at" in statement and "live_token_revocations" in statement:
+            return FakeResult({"expires_at": self.existing_expiry})
         if "INSERT INTO live_token_revocations" in statement:
-            row = {"jti_sha256": params[0]} if self.inserted else None
+            row = {"jti_sha256": params[0], "expires_at": params[4]} if self.inserted else None
             return FakeResult(row)
         return FakeResult(None)
 
@@ -99,7 +102,7 @@ def test_revoke_token_stores_only_hash_and_audits_in_same_transaction():
     assert raw_jti not in repr(audit_call[1])
 
 
-def test_revoke_token_is_idempotent_and_audits_noop():
+def test_revoke_token_is_idempotent_and_returns_the_persisted_expiry():
     connection = FakeConnection(inserted=False)
     repo = repository(connection)
 
@@ -107,10 +110,12 @@ def test_revoke_token_is_idempotent_and_audits_noop():
 
     assert result["revoked"] is True
     assert result["newly_revoked"] is False
+    assert result["expires_at"] == connection.existing_expiry.isoformat()
     audit_call = next(
         call for call in connection.calls if "INSERT INTO live_audit_log" in call[0]
     )
     assert audit_call[1][0] == "auth.token.revoke_noop"
+    assert connection.existing_expiry.isoformat() in audit_call[1][5]
 
 
 def test_revoke_token_rejects_unbounded_actor_or_reason_before_database_write():
