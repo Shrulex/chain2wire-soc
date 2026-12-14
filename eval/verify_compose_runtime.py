@@ -119,8 +119,8 @@ def _compose_service_action(mode: str, action: str, service: str) -> None:
     selected = mode.strip().lower()
     if action not in {"pause", "unpause", "stop", "start"}:
         raise ValueError("unsupported Compose fault-injection action")
-    if service not in {f"{selected}-worker", f"{selected}-postgres"}:
-        raise ValueError("fault injection is restricted to the selected mode's worker/database")
+    if service not in {f"{selected}-worker", f"{selected}-postgres", f"{selected}-minio"}:
+        raise ValueError("fault injection is restricted to the selected mode's worker/database/object store")
     command = [*_compose_prefix(selected), action, service]
     result = subprocess.run(
         command, check=False, capture_output=True, text=True, timeout=90
@@ -139,6 +139,7 @@ def _wait_for_worker_failure(
     *,
     since: str,
     marker: str,
+    cause_marker: str | None = None,
     timeout: int = 45,
 ) -> bool:
     selected = mode.strip().lower()
@@ -154,37 +155,48 @@ def _wait_for_worker_failure(
             ],
             check=False, capture_output=True, text=True, timeout=10,
         )
-        if result.returncode == 0 and marker in (result.stdout or ""):
+        output = result.stdout or ""
+        if (
+            result.returncode == 0
+            and marker in output
+            and (cause_marker is None or cause_marker in output)
+        ):
             return True
         time.sleep(1)
     return False
 
 
-def _exercise_worker_database_outage(
+def _exercise_worker_dependency_outage(
     mode: str,
     *,
+    dependency: str,
     publish: Any,
     failure_marker: str,
+    cause_marker: str | None = None,
+    timeout: int = 45,
 ) -> dict[str, Any]:
-    """Queue a message, stop its database while the worker is paused, then
-    prove the running worker records an offset-retention failure and can replay
-    after the database returns. This uses only the disposable local Compose
-    profile and never touches the public Render services.
+    """Stop one isolated dependency while the selected worker handles a record.
+
+    The worker must retain the original offset after a transient failure, then
+    replay after the dependency returns. Only the selected mode's worker,
+    PostgreSQL or MinIO service is controllable by this disposable-stack helper.
     """
     selected = mode.strip().lower()
     if selected not in {"demo", "live"}:
         raise ValueError("mode must be demo or live")
+    if dependency not in {"postgres", "minio"}:
+        raise ValueError("dependency must be postgres or minio")
     worker = f"{selected}-worker"
-    database = f"{selected}-postgres"
+    service = f"{selected}-{dependency}"
     worker_paused = False
-    database_stopped = False
+    dependency_stopped = False
 
     _compose_service_action(selected, "pause", worker)
     worker_paused = True
     try:
         published = publish()
-        _compose_service_action(selected, "stop", database)
-        database_stopped = True
+        _compose_service_action(selected, "stop", service)
+        dependency_stopped = True
         failure_since = datetime.now(timezone.utc).isoformat(timespec="seconds")
         _compose_service_action(selected, "unpause", worker)
         worker_paused = False
@@ -193,29 +205,30 @@ def _exercise_worker_database_outage(
             selected,
             since=failure_since,
             marker=failure_marker,
+            cause_marker=cause_marker,
+            timeout=timeout,
         ):
             raise RuntimeError(
-                f"{selected.upper()} worker did not report offset retention during the database outage"
+                f"{selected.upper()} worker did not report offset retention during the {dependency} outage"
             )
 
-        _compose_service_action(selected, "start", database)
-        database_stopped = False
+        _compose_service_action(selected, "start", service)
+        dependency_stopped = False
         return {
             "mode": selected.upper(),
-            "database_stopped_during_worker_processing": True,
+            "dependency": dependency,
+            "dependency_stopped_during_worker_processing": True,
             "worker_offset_retention_observed": True,
-            "database_restart_requested": True,
+            "dependency_restart_requested": True,
+            "failure_cause_marker_observed": cause_marker,
             "published": published,
         }
     finally:
-        # Always restore the disposable stack, including when log inspection or
-        # the API publication fails. The test must never leave a paused worker
-        # or stopped database behind for subsequent acceptance steps.
-        if database_stopped:
-            _compose_service_action(selected, "start", database)
+        # Restore the disposable service/worker even if log inspection or publish fails.
+        if dependency_stopped:
+            _compose_service_action(selected, "start", service)
         if worker_paused:
             _compose_service_action(selected, "unpause", worker)
-
 
 def _restart_live_services(services: tuple[str, ...]) -> None:
     compose = _compose_prefix("live")
@@ -386,8 +399,9 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             raise RuntimeError("DEMO recovery scenario returned the wrong tenant/mode")
         return recovery_started
 
-    outage = _exercise_worker_database_outage(
+    outage = _exercise_worker_dependency_outage(
         "demo",
+        dependency="postgres",
         publish=publish_recovery_scenario,
         failure_marker="SOC stream failure; retaining source offset",
     )
@@ -597,8 +611,9 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             raise RuntimeError(f"LIVE outage-recovery telemetry submission failed (HTTP {outage_status})")
         return outage_accepted
 
-    outage = _exercise_worker_database_outage(
+    outage = _exercise_worker_dependency_outage(
         "live",
+        dependency="postgres",
         publish=publish_live_outage_record,
         failure_marker="LIVE processing failed; retaining broker offset",
     )
@@ -691,6 +706,94 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             f"LIVE duplicate upload created {duplicate_count!r} matching event records; expected exactly one"
         )
 
+    # Test a real MinIO service interruption in the disposable LIVE Compose
+    # stack. Pause the worker, accept/upload a second unique raw object, stop
+    # MinIO, then resume the worker. Require the S3 SDK's EndpointConnectionError
+    # and broker-offset retention; after MinIO starts again, require exactly one
+    # persisted event with the original raw SHA-256.
+    object_store_outage_record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event_type": "alert",
+        "src_ip": "203.0.113.12",
+        "src_port": 53003,
+        "dest_ip": "198.51.100.55",
+        "dest_port": 53,
+        "proto": "UDP",
+        "flow_id": 987654323,
+        "alert": {
+            "signature": "Chain2Wire LIVE MinIO outage recovery probe",
+            "category": "Potentially Bad Traffic",
+            "severity": 2,
+        },
+        "app_proto": "dns",
+        "custom_sensor": "chain2wire-compose-ci-minio-outage-recovery",
+    }
+    object_store_outage_raw = (
+        json.dumps(object_store_outage_record, separators=(",", ":")) + "\n"
+    ).encode("utf-8")
+
+    def publish_live_object_store_outage_record() -> dict[str, Any]:
+        object_status, object_accepted = request(
+            base + "/v1/telemetry",
+            method="POST",
+            token=ingest_token,
+            payload=object_store_outage_raw,
+            headers={
+                "X-Source-Format": "auto",
+                "X-Source-Name": "chain2wire-compose-ci-minio-outage-recovery.jsonl",
+                "Content-Type": "application/x-ndjson",
+            },
+        )
+        if (
+            object_status not in {202, 207}
+            or not isinstance(object_accepted, dict)
+            or object_accepted.get("accepted", 0) < 1
+        ):
+            raise RuntimeError(
+                f"LIVE MinIO outage-recovery telemetry submission failed (HTTP {object_status})"
+            )
+        return object_accepted
+
+    object_store_outage = _exercise_worker_dependency_outage(
+        "live",
+        dependency="minio",
+        publish=publish_live_object_store_outage_record,
+        failure_marker="LIVE processing failed; retaining broker offset",
+        cause_marker="EndpointConnectionError",
+        timeout=90,
+    )
+    object_store_raw_sha = (
+        object_store_outage.get("published", {}).get("raw_object", {}).get("sha256")
+    )
+    if not isinstance(object_store_raw_sha, str) or len(object_store_raw_sha) != 64:
+        raise RuntimeError("LIVE MinIO outage-recovery response did not include the raw SHA-256")
+
+    object_store_deadline = time.monotonic() + max(timeout, 180)
+    object_store_matches: list[dict[str, Any]] = []
+    object_store_health: dict[str, Any] | None = None
+    while time.monotonic() < object_store_deadline:
+        try:
+            events_body = expect(base + "/v1/events?limit=100", token=read_token)
+            items = events_body.get("items") if isinstance(events_body, dict) else None
+            if isinstance(items, list):
+                object_store_matches = [
+                    item for item in items if item.get("raw_sha256") == object_store_raw_sha
+                ]
+            candidate_health = expect(base + "/healthz")
+            if candidate_health.get("status") == "ok" and candidate_health.get("worker_ready") is True:
+                object_store_health = candidate_health
+            if len(object_store_matches) == 1 and object_store_health is not None:
+                break
+        except Exception:
+            pass
+        time.sleep(2)
+    if len(object_store_matches) != 1:
+        raise RuntimeError(
+            "LIVE worker did not persist exactly one MinIO-outage record after object-store recovery"
+        )
+    if object_store_health is None:
+        raise RuntimeError("LIVE worker heartbeat did not recover after the MinIO outage")
+
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
     # the content-addressed raw object, and the worker must heartbeat again.
@@ -743,6 +846,13 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "duplicate_upload_processed": duplicate_processed,
             "matching_records_after_duplicate": duplicate_count,
             "worker_ready_after_recovery": outage_health.get("worker_ready"),
+        },
+        "object_store_outage_recovery": {
+            "raw_sha256": object_store_raw_sha,
+            "offset_retention_observed": object_store_outage["worker_offset_retention_observed"],
+            "endpoint_connection_error_observed": object_store_outage["failure_cause_marker_observed"] == "EndpointConnectionError",
+            "record_persisted_after_object_store_recovery": len(object_store_matches) == 1,
+            "worker_ready_after_recovery": object_store_health.get("worker_ready"),
         },
         "restart_recovery": {
             "services_restarted": list(restarted_services),
