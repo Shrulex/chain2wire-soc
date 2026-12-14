@@ -236,6 +236,10 @@ A bounded OpTC feasibility audit: pin a small complete set of endpoint/network f
 For every statement, label it as implemented, tested on synthetic fixtures, tested on ephemeral integration infrastructure, measured on an admitted dataset, or proposed/unverified. Do not present external paper metrics or synthetic fixture accuracy as Chain2Wire results.
 
 
-## Concurrent reliability patch note
 
-At the time this guide was aligned to main, PR #161 was still open. It proposes DEMO/LIVE database-outage replay tests and a worker Kafka offset API correction. Treat it as pending implementation, not a completed feature, until its exact-head Compose acceptance passes and the change is merged.
+
+## Reliability status update — 14 December 2026
+
+PR #161 is merged. The LIVE and interactive DEMO Compose tests now exercise database outage/recovery with Kafka offset retention/replay, and LIVE verifies duplicate-upload idempotency. The PR-head acceptance run [49186159285](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285) passed both jobs. The post-merge main rerun [49186733048](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186733048) was still in progress at the time of this guide update. Explain this as tested controlled-lab recovery—not a guarantee for all broker outages, high-load conditions or off-site disaster recovery.
+
+For the OpTC study, use [the dedicated feasibility gate](OPTC_FEASIBILITY_GATE_2026-12-14.md). The official data release exposes endpoint eCAR, network BRO and eCAR-BRO records with `bro-id` linkage, but file hashes, ground-truth event mapping, errata handling and benign controls still need admission.
