@@ -158,6 +158,13 @@ jobs:
           bash scripts/generate_local_kafka_pki.sh
           test "$(stat -c '%a' .env.live)" = "600"
 
+      - name: Install age for encrypted PostgreSQL backup acceptance
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y age
+          age --version
+          command -v age-keygen
+
       - name: Start the complete LIVE profile
         run: |
           docker compose \

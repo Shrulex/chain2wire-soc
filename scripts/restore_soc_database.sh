@@ -55,8 +55,9 @@ case "$BACKUP_FILE" in
     # Keep plaintext off disk. pipefail plus pg_restore --single-transaction
     # ensures authentication/decryption failure cannot be reported as success
     # or commit a partial restore.
+    # With no input filename, pg_restore reads the decrypted archive from stdin.
     age --decrypt --identity "$AGE_IDENTITY_FILE" "$BACKUP_FILE" |
-      pg_restore "${PG_RESTORE_ARGS[@]}" -
+      pg_restore "${PG_RESTORE_ARGS[@]}"
     ;;
   *.dump)
     if [ "${ALLOW_UNENCRYPTED_BACKUP:-}" != "1" ]; then
