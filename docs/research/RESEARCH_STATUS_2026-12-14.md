@@ -156,4 +156,6 @@ Application main is `11963342ea6ea4882a8431db8bceed35f4902158`.
 
 These are engineering/security verification results, not detector-performance results. The real-age command path still needs a real cryptographic round-trip on an operator host. PR #184 does not automate off-host transfer or cover SILO buckets, broker offsets, secrets, PKI, PITR, replication or host-loss recovery. PR #183 revokes tokens only within the Chain2Wire LIVE API, not at the external identity provider or other services.
 
+The merged main commit `11963342ea6ea4882a8431db8bceed35f4902158` subsequently passed post-merge [dual-runtime Compose integration run #49323395832](https://github.com/Shrulex/chain2wire-soc/actions/runs/49323395832), with both DEMO and LIVE jobs successful.
+
 The research boundary is unchanged: no balanced independently label-audited real-world dataset is admitted, no public-data Chain2Wire model is trained, and no real-world precision/recall/FPR/AUROC or generalisation claim is available. Synthetic M4/M6/M8 work remains mechanism and regression evidence. Production LIVE remains NO-GO; the existing Render service is still the older read-only synthetic showcase.
