@@ -15,7 +15,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Iterable, TextIO
+from typing import Any, BinaryIO, Iterable
 
 MAX_LINE_BYTES = 1_048_576
 MAX_FILE_BYTES = 512 * 1024 * 1024
@@ -68,10 +68,11 @@ def _first_value(record: dict[str, Any], keys: set[str]) -> str | None:
     return found[0] if found else None
 
 
-def _open_text(path: Path) -> TextIO:
+def _open_binary(path: Path) -> BinaryIO:
+    """Open raw or gzip input without an unbounded text/decompression read."""
     if path.name.casefold().endswith(".gz"):
-        return gzip.open(path, "rt", encoding="utf-8", errors="strict", newline="")
-    return path.open("rt", encoding="utf-8", errors="strict", newline="")
+        return gzip.open(path, "rb")
+    return path.open("rb")
 
 
 def _sha256(path: Path) -> str:
@@ -82,27 +83,45 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _iter_jsonl(path: Path) -> Iterable[tuple[int, dict[str, Any]]]:
-    with _open_text(path) as stream:
+def _iter_jsonl(
+    path: Path,
+    max_uncompressed_bytes: int,
+) -> Iterable[tuple[int, dict[str, Any], int]]:
+    """Stream bounded JSONL records, enforcing a cap on decompressed bytes too."""
+    with _open_binary(path) as stream:
         line_number = 0
+        bytes_read = 0
         while True:
-            line = stream.readline(MAX_LINE_BYTES + 2)
+            remaining = max_uncompressed_bytes - bytes_read
+            # Read at most one byte past the remaining budget so a gzip bomb
+            # cannot expand without bound before the limit is detected.
+            read_size = min(MAX_LINE_BYTES + 2, remaining + 1)
+            line = stream.readline(read_size)
             if not line:
                 break
             line_number += 1
-            if len(line.encode("utf-8")) > MAX_LINE_BYTES:
-                # Drain only this line before failing; never allocate an unbounded
-                # JSON record from an unexpectedly huge source line.
-                while line and not line.endswith("\n"):
-                    line = stream.readline(MAX_LINE_BYTES + 2)
+            line_bytes = len(line)
+            if bytes_read + line_bytes > max_uncompressed_bytes:
+                raise ValueError(
+                    f"{path.name}: uncompressed input exceeds "
+                    f"max_uncompressed_bytes_per_file={max_uncompressed_bytes}"
+                )
+            if line_bytes > MAX_LINE_BYTES:
                 raise ValueError(
                     f"{path.name}:{line_number}: record exceeds {MAX_LINE_BYTES} bytes; "
                     "pre-slice the dataset or use a bounded export"
                 )
-            if not line.strip():
+            bytes_read += line_bytes
+            try:
+                decoded = line.decode("utf-8", errors="strict")
+            except UnicodeDecodeError as exc:
+                raise ValueError(
+                    f"{path.name}:{line_number}: input is not valid UTF-8"
+                ) from exc
+            if not decoded.strip():
                 continue
             try:
-                item = json.loads(line)
+                item = json.loads(decoded)
             except json.JSONDecodeError as exc:
                 raise ValueError(
                     f"{path.name}:{line_number}: expected one JSON object per line "
@@ -110,7 +129,7 @@ def _iter_jsonl(path: Path) -> Iterable[tuple[int, dict[str, Any]]]:
                 ) from exc
             if not isinstance(item, dict):
                 raise ValueError(f"{path.name}:{line_number}: each JSONL record must be an object")
-            yield line_number, item
+            yield line_number, item, line_bytes
 
 
 def _file_manifest(path: Path, max_file_bytes: int) -> dict[str, Any]:
@@ -137,6 +156,7 @@ def profile_group(
     *,
     group_label: str,
     max_file_bytes: int,
+    max_uncompressed_bytes_per_file: int,
 ) -> tuple[dict[str, Any], list[str], set[str], dict[str, set[str]]]:
     files: list[dict[str, Any]] = []
     top_keys: Counter[str] = Counter()
@@ -165,7 +185,11 @@ def profile_group(
         file_info = _file_manifest(path, max_file_bytes)
         file_count = 0
         truncated = False
-        for line_number, record in _iter_jsonl(path):
+        uncompressed_bytes_read = 0
+        for line_number, record, line_bytes in _iter_jsonl(
+            path, max_uncompressed_bytes_per_file
+        ):
+            uncompressed_bytes_read += line_bytes
             if file_count >= max_records_per_file:
                 truncated = True
                 break
@@ -261,6 +285,7 @@ def profile_group(
                     bro_candidate_values[candidate].update(_values(record, {candidate}))
 
         file_info["records_profiled"] = file_count
+        file_info["uncompressed_bytes_read"] = uncompressed_bytes_read
         file_info["truncated_at_limit"] = truncated
         if truncated:
             warnings.append(
@@ -297,7 +322,15 @@ def profile_dataset(
     bro_paths: list[Path],
     max_records_per_file: int = 250_000,
     max_file_bytes: int = MAX_FILE_BYTES,
+    max_uncompressed_bytes_per_file: int = MAX_FILE_BYTES,
 ) -> dict[str, Any]:
+    if max_records_per_file < 1:
+        raise ValueError("max_records_per_file must be at least 1")
+    if max_file_bytes < 1:
+        raise ValueError("max_file_bytes must be at least 1")
+    if max_uncompressed_bytes_per_file < 1:
+        raise ValueError("max_uncompressed_bytes_per_file must be at least 1")
+
     all_warnings: list[str] = []
     groups: dict[str, Any] = {}
     bridge_ids: set[str] = set()
@@ -312,6 +345,7 @@ def profile_dataset(
             max_records_per_file,
             group_label=label,
             max_file_bytes=max_file_bytes,
+            max_uncompressed_bytes_per_file=max_uncompressed_bytes_per_file,
         )
         groups[label] = summary
         all_warnings.extend(warnings)
@@ -354,6 +388,7 @@ def profile_dataset(
             "supported_input": "JSONL/NDJSON; gzip supported by .gz suffix",
             "max_record_line_bytes": MAX_LINE_BYTES,
             "max_file_bytes": max_file_bytes,
+            "max_uncompressed_bytes_per_file": max_uncompressed_bytes_per_file,
             "candidate_bro_fields_checked": list(BRO_CANDIDATE_KEYS),
             "note": "Exact string overlap is diagnostic only; inspect source schema and the OpTC ground-truth PDF before accepting any join or label.",
         },
@@ -372,6 +407,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--bro", action="append", default=[], help="BRO JSONL/JSONL.gz file; repeat as needed")
     parser.add_argument("--max-records-per-file", type=int, default=250_000)
     parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES)
+    parser.add_argument(
+        "--max-uncompressed-bytes-per-file",
+        type=int,
+        default=MAX_FILE_BYTES,
+        help="maximum decompressed bytes read from each input file",
+    )
     parser.add_argument("--output", default="-", help="JSON report path, or '-' for stdout")
     return parser
 
@@ -384,6 +425,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_file_bytes < 1:
         print("--max-file-bytes must be at least 1", file=sys.stderr)
         return 2
+    if args.max_uncompressed_bytes_per_file < 1:
+        print("--max-uncompressed-bytes-per-file must be at least 1", file=sys.stderr)
+        return 2
     try:
         report = profile_dataset(
             [Path(p) for p in args.ecar],
@@ -391,6 +435,7 @@ def main(argv: list[str] | None = None) -> int:
             [Path(p) for p in args.bro],
             max_records_per_file=args.max_records_per_file,
             max_file_bytes=args.max_file_bytes,
+            max_uncompressed_bytes_per_file=args.max_uncompressed_bytes_per_file,
         )
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"OpTC profile failed: {exc}", file=sys.stderr)

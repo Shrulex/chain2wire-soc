@@ -133,3 +133,45 @@ def test_optc_profiler_rejects_files_over_the_configured_size_limit(tmp_path):
     ecar.write_text('{"id":"one"}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="exceeds max_file_bytes=4"):
         profile_dataset([ecar], [], [], max_file_bytes=4)
+
+
+
+def test_optc_profiler_enforces_uncompressed_budget_for_gzip_input(tmp_path):
+    ecar = tmp_path / "compressed-events.jsonl.gz"
+    raw = b'{"id":"one"}\n{"id":"two"}\n'
+    with gzip.open(ecar, "wb") as stream:
+        stream.write(raw)
+
+    first_record_bytes = len(b'{"id":"one"}\n')
+    with pytest.raises(ValueError, match="uncompressed input exceeds max_uncompressed_bytes_per_file"):
+        profile_dataset(
+            [ecar],
+            [],
+            [],
+            max_uncompressed_bytes_per_file=first_record_bytes,
+        )
+
+
+def test_optc_profiler_reports_uncompressed_bytes_and_accepts_exact_budget(tmp_path):
+    ecar = tmp_path / "events.jsonl.gz"
+    raw = b'{"id":"one"}\n{"id":"two"}\n'
+    with gzip.open(ecar, "wb") as stream:
+        stream.write(raw)
+
+    report = profile_dataset(
+        [ecar],
+        [],
+        [],
+        max_uncompressed_bytes_per_file=len(raw),
+    )
+    manifest = report["groups"]["ecar"]["files"][0]
+    assert manifest["uncompressed_bytes_read"] == len(raw)
+    assert manifest["records_profiled"] == 2
+    assert report["limits"]["max_uncompressed_bytes_per_file"] == len(raw)
+
+
+def test_optc_profiler_rejects_non_positive_uncompressed_budget(tmp_path):
+    ecar = tmp_path / "events.jsonl"
+    _write_jsonl(ecar, [{"id": "one"}])
+    with pytest.raises(ValueError, match="max_uncompressed_bytes_per_file must be at least 1"):
+        profile_dataset([ecar], [], [], max_uncompressed_bytes_per_file=0)
