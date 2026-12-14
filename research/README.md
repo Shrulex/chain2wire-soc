@@ -44,6 +44,7 @@ No model training or evaluation should proceed until the relevant dataset passes
 - [PDF access and rights register](literature/PDF_ACCESS_AND_RIGHTS_REGISTER.md)
 - [Base-paper comparison and experiment map](literature/CHAIN2WIRE_BASE_PAPER_EXPERIMENT_MAP.md)
 - [Candidate dataset screen](datasets/CANDIDATE_DATASET_SCREEN_2026-12-12.md)
+- [OpTC feasibility gate](../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md)
 - [Pre-registered research protocol](method/RESEARCH_PROTOCOL_2026-12-12.md)
 - [Canonical dataset manifest](../docs/research/DATASET_MANIFEST.md)
 - [Research status and acceptance matrix](../docs/research/RESEARCH_STATUS_2026-12-14.md)
@@ -56,3 +57,19 @@ No model training or evaluation should proceed until the relevant dataset passes
 ## Zero-purchase and safety constraints
 
 No paid compute, model/API service, cloud database, subscription, payment method, billing activation, dataset purchase or extra hardware is part of this plan. Use bounded ephemeral CI and existing free resources. Do not download large corpora to the researcher's laptop. Do not install or execute untrusted packages. The current fixed-fixture shared-kernel container is not an arbitrary malware sandbox. Preserve negative/null results and never convert unknown/no-advisory/tool-zero labels to verified benign.
+
+
+## OpTC primary-candidate feasibility screen
+
+A metadata/errata review of the official FiveDirections release is recorded in [the OpTC feasibility gate](../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). It identifies endpoint eCAR, network BRO and the eCAR-BRO bridge carrying `bro-id`, and specifies exact-file hashing, ground-truth mapping, benign-control review, and errata-aware split rules. OpTC remains a candidate, not an admitted benchmark.
+
+
+## OpTC bounded profiling utility
+
+A dependency-free, bounded JSONL metadata profiler is provided as `python -m eval.optc_profiler`. It hashes user-supplied files and reports schema/timestamp keys, process identifier sentinels, duplicate process objects, module-load hash gaps, FLOW-OPEN acuity anomalies, path styles and candidate eCAR-BRO/BRO exact-string overlap. Its output never assigns attack labels and never considers a candidate field join semantically validated. See the [OpTC feasibility gate](../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md) for CLI usage and admission limits.
+
+
+
+## DIVE dataset boundary
+
+The DIVE Scientific Data paper (DOI [10.1038/s41597-026-07025-5](https://doi.org/10.1038/s41597-026-07025-5)) documents Power-based multi-tool label aggregation followed by post-hoc validation. These are traceable weak labels, not independent exploit-confirmed ground truth. The dataset licence is CC BY 4.0; the framework code is CC BY-NC 4.0; the article is CC BY-NC-ND 4.0. Keep these scopes distinct. The GitHub framework repository does not itself contain the feature/label dataset tables; the data archive is separately released.

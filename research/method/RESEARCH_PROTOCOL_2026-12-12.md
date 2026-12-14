@@ -289,3 +289,20 @@ Current operational boundary: public Render API/dashboard remain a read-only syn
 ## 22. Worker recovery baseline update — 14 December 2026
 
 Application main is `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. PR #161 corrected kafka-python worker commit/seek semantics and added database-outage fault injection to both DEMO and LIVE. Exact PR head `66d421887c474d5c8daabae258b52e641d988fa9` passed CPU/contract CI, dependency audit and the [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). The test verified offset retention and replay after PostgreSQL recovery; LIVE additionally verified that duplicate upload processing leaves one event for the original raw SHA-256. This strengthens software reliability evidence but does not change the research data gate: H1–H5 remain unconfirmed and no public dataset model or Chain2Wire real-world detection metric is claimed.
+
+
+## 23. Dataset-label and OpTC admission clarification — 14 December 2026
+
+### DIVE labels
+
+DIVE is a weak-label exploratory candidate, not an independent vulnerability ground-truth corpus. The 2026 Scientific Data article says labels use Power-based multi-tool voting followed by post-hoc validation and provides per-tool outputs. For any experiment, retain the raw per-tool label matrix, the aggregate label, post-hoc corrections, and an explicit provenance field for each. Report agreement against the aggregation procedure. Do not describe it as exploit-confirmed detection accuracy. License scope: dataset CC BY 4.0, framework code CC BY-NC 4.0, article CC BY-NC-ND 4.0. The paper and archive are linked in the candidate screen.
+
+### OpTC
+
+The official release metadata/errata audit and bounded pilot protocol are in [OPTC_FEASIBILITY_GATE_2026-12-14.md](../../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). Its `ecar`, `bro` and `ecar-bro` groups have the required modalities and an explicit candidate `bro-id` bridge, but the release also documents missing/duplicated identifiers and other defects. A first experiment is contingent on transcribing the red-team ground-truth PDF, pinning and hashing a small complete file subset, verifying `bro-id` cardinality/coverage, reviewing matched benign controls, preserving unknown labels, and freezing host/time group splits. No full release download, telemetry archive, event-level ground-truth table, admitted OpTC dataset or OpTC model has been produced by this metadata audit.
+
+
+
+## DIVE label provenance and licensing
+
+DIVE is eligible only for an explicitly weak-label experiment unless a separate independent validation set is constructed. Its 2026 Scientific Data paper describes Power-based voting over multiple tools followed by post-hoc validation and provides individual tool outputs. Retain the raw per-tool matrix, aggregate label and post-hoc corrections separately. Report agreement with the DIVE label-generation process, not exploit-confirmed vulnerability detection. Licence scope must also be separated: dataset CC BY 4.0, framework code CC BY-NC 4.0, paper CC BY-NC-ND 4.0. The [paper](https://www.nature.com/articles/s41597-026-07025-5) and [framework](https://github.com/DIVE4Data/DIVE) are the primary references.

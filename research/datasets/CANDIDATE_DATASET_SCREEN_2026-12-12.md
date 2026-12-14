@@ -260,3 +260,22 @@ The split assigns each **entire family** according to its latest member deployme
 ## Current code baseline reconciliation — 14 December 2026
 
 The candidate and admission decisions above remain unchanged after application main advanced to a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78. PRs #146, #155, #158 and #159 improve runtime isolation, database access boundaries, DEMO reset controls and in-cluster recovery; they do not supply independent dataset labels or benchmark predictions. No public corpus was added to Git, no arbitrary package was installed/executed and no public-data model was trained as part of these merges. Dataset admission still requires exact file hashes, rights, label lineage, leakage-safe groups, frozen split manifests and reproducible held-out predictions.
+
+
+## DIVE label and licensing clarification — 14 December 2026
+
+The 2026 Scientific Data paper says DIVE labels are aggregated with a Power-based voting method followed by post-hoc validation; it also provides labels from individual tools. This is stronger provenance than an unreviewed single-tool flag, but it remains tool-derived labeling rather than independent exploit-confirmed ground truth. The dataset paper recommends label validation when applying alternative aggregation strategies. Preserve the original per-tool outputs, aggregated labels and post-hoc changes separately. A model evaluated on these labels measures agreement with the DIVE labeling procedure, not verified vulnerability detection.
+
+Keep licence scopes separate: the **dataset** is released under CC BY 4.0; the **DIVE framework code** is CC BY-NC 4.0; the **Scientific Data article** has its own CC BY-NC-ND 4.0 publication licence. Do not infer the framework or article licence from the dataset licence. Sources: [DIVE data paper](https://www.nature.com/articles/s41597-026-07025-5) and [DIVE framework repository](https://github.com/DIVE4Data/DIVE).
+
+## OpTC release metadata and errata screen
+
+The official OpTC metadata screen and pilot gate are now documented in [OPTC_FEASIBILITY_GATE_2026-12-14.md](../../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). The key candidate bridge is `ecar-bro.bro-id`; `short` folders are incomplete; official errata flag duplicate process objects, missing module-load hashes, FLOW-OPEN acuity values outside the expected range, and inconsistent file-path forms. Its ground-truth PDF has not yet been mapped to event IDs, so no OpTC labels or metrics are admitted.
+
+
+
+## DIVE label and licence provenance clarification — 14 December 2026
+
+The DIVE paper describes labels aggregated using a Power-based multi-tool voting procedure followed by post-hoc validation, while retaining individual tool labels. This is traceable weak supervision, not independently adjudicated exploit ground truth. Preserve the per-tool matrix, aggregate label and post-hoc correction state separately. A model trained and tested on these labels measures agreement with the published label-generation process; it must not be reported as verified vulnerability-detection accuracy.
+
+Licence scopes are distinct: the **dataset** is CC BY 4.0; the **DIVE framework code** is CC BY-NC 4.0; the **Scientific Data article** has a separate CC BY-NC-ND 4.0 licence. Do not infer software or article redistribution rights from the dataset licence. See the [DIVE paper](https://www.nature.com/articles/s41597-026-07025-5) and [framework repository](https://github.com/DIVE4Data/DIVE).
