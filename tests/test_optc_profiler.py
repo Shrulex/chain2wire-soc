@@ -19,7 +19,7 @@ def _write_jsonl(path: Path, records: list[dict]) -> None:
 
 def test_optc_profiler_hashes_inputs_and_reports_known_errata(tmp_path):
     ecar = tmp_path / "ecar.jsonl"
-    ecar_bro = tmp_path / "ecar-bro.jsonl"
+    ecar_bro = tmp_path / "bridge_records.jsonl"
     bro = tmp_path / "bro.jsonl"
     _write_jsonl(
         ecar,
@@ -110,3 +110,26 @@ def test_optc_profiler_rejects_oversized_lines(tmp_path):
     ecar.write_text('{"payload":"' + ("x" * 1_048_600) + '"}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="exceeds 1048576 bytes"):
         profile_dataset([ecar], [], [])
+
+
+def test_optc_profiler_does_not_scan_beyond_bro_record_limit(tmp_path):
+    ecar = tmp_path / "events.jsonl"
+    bridge = tmp_path / "bridge.jsonl"
+    bro = tmp_path / "network.jsonl"
+    _write_jsonl(ecar, [{"id": "e1"}])
+    _write_jsonl(bridge, [{"bro-id": "later-flow"}])
+    _write_jsonl(bro, [{"uid": "earlier-flow"}, {"uid": "later-flow"}])
+
+    report = profile_dataset(
+        [ecar], [bridge], [bro], max_records_per_file=1
+    )
+    assert report["groups"]["bro"]["records_profiled"] == 1
+    assert report["candidate_bro_id_overlap"]["uid"]["distinct_exact_string_matches"] == 0
+    assert report["groups"]["bro"]["files"][0]["truncated_at_limit"] is True
+
+
+def test_optc_profiler_rejects_files_over_the_configured_size_limit(tmp_path):
+    ecar = tmp_path / "events.jsonl"
+    ecar.write_text('{"id":"one"}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="exceeds max_file_bytes=4"):
+        profile_dataset([ecar], [], [], max_file_bytes=4)
