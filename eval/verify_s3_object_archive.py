@@ -39,7 +39,7 @@ def _run(command: list[str], *, label: str, timeout: int = 120, allow_failure: b
 
 
 def _generate_identity(age_keygen: str, path: Path) -> str:
-    result = _run([age_keygen, "-o", str(path)], label="age-keygen", timeout=20)
+    _run([age_keygen, "-o", str(path)], label="age-keygen", timeout=20)
     path.chmod(0o600)
     public_line = next(
         (line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("# public key: ")),
