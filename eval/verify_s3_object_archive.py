@@ -21,7 +21,7 @@ from eval.verify_s3_object_restore import (
     validate_live_raw_reference,
 )
 
-_CONTAINER_TMP = "/tmp/chain2wire-object-archive-ci"
+_CONTAINER_TMP = "/tmp"
 
 
 def _run(command: list[str], *, label: str, timeout: int = 120, allow_failure: bool = False) -> subprocess.CompletedProcess[str]:
@@ -136,9 +136,10 @@ def verify() -> dict[str, Any]:
         recipient = _generate_identity(keygen, identity)
         _generate_identity(keygen, wrong_identity)
 
+        # /tmp is an existing writable tmpfs in the dedicated helper container.
         _run(
-            ["docker", "exec", "--user", "0", container_id, "mkdir", "-p", _CONTAINER_TMP],
-            label="prepare LIVE object archive temporary directory",
+            ["docker", "exec", "--user", "0", container_id, "test", "-d", _CONTAINER_TMP],
+            label="verify LIVE object archive temporary filesystem",
         )
         try:
             _copy_into_container(container_id, Path(age), _CONTAINER_TMP + "/age")
@@ -228,8 +229,15 @@ def verify() -> dict[str, Any]:
             print(json.dumps(report, indent=2, sort_keys=True))
             return report
         finally:
+            temporary_files = [
+                _CONTAINER_TMP + "/age",
+                _CONTAINER_TMP + "/identity.txt",
+                _CONTAINER_TMP + "/wrong-identity.txt",
+                _CONTAINER_TMP + "/live-objects.tar.gz.age",
+                _CONTAINER_TMP + "/live-objects.tar.gz.age.sha256",
+            ]
             _run(
-                ["docker", "exec", "--user", "0", container_id, "rm", "-rf", _CONTAINER_TMP],
+                ["docker", "exec", "--user", "0", container_id, "rm", "-f", *temporary_files],
                 label="remove ephemeral LIVE object archive files",
                 allow_failure=True,
             )
