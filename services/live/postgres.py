@@ -149,9 +149,9 @@ class PostgresLiveRepository:
     def revoke_token(self, token_id: str, *, actor_id: str, reason: str = "") -> dict[str, Any]:
         """Persist an idempotent LIVE JWT revocation and append an audit entry.
 
-        JWT lifetimes are capped at one hour by the verifier, so retaining the
-        revocation for one hour after the operation is sufficient to cover any
-        still-valid token. The raw jti is never persisted or included in audit.
+        JWT lifetimes are capped at one hour and verifier clock-skew leeway is
+        30 seconds; retain revocations for 61 minutes after the operation.
+        The raw jti is never persisted or included in audit.
         """
         fingerprint = self._jti_fingerprint(token_id)
         if not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256:
