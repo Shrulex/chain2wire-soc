@@ -169,6 +169,11 @@ A successful ephemeral GitHub Actions preflight (run `49000179509`) imported 143
 
 ## Engineering baseline reconciliation — 14 December 2026
 
-This manifest is reconciled to application main commit a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78. Since the prior dataset screen, the unified DEMO/LIVE implementation (PR #146) and database/runtime recovery hardening (PRs #155, #158 and #159) have merged. Engineering evidence is summarized in docs/research/RESEARCH_STATUS_2026-12-14.md and docs/live/PRODUCTION_READINESS.md.
+This manifest is reconciled to application main commit 4cb6b3fcc254bd1adbe3474c351145d9e10d4e34. Since the prior dataset screen, the unified DEMO/LIVE implementation (PR #146) and database/runtime recovery hardening (PRs #155, #158 and #159) have merged. Engineering evidence is summarized in docs/research/RESEARCH_STATUS_2026-12-14.md and docs/live/PRODUCTION_READINESS.md.
 
 These engineering validations do not change dataset admission. OpenSSF and Datadog remain positive-only threat-intelligence context. DIVE remains a tool-consensus-label exploratory candidate; SmartBugs remains weak source-line localization only; OpTC, LANL, ASE NPM, MalwareBench, Mendeley and CESNET remain constrained or unadmitted as documented here. No public dataset model or Chain2Wire real-world detection metric is claimed.
+
+
+## Current main after worker recovery merge — 14 December 2026
+
+The application main baseline is now `4cb6b3fcc254bd1adbe3474c351145d9e10d4e34`. PR #161 corrected kafka-python worker offset commit/seek semantics and passed exact-head CPU CI, dependency audit and DEMO/LIVE Compose PostgreSQL-outage replay/idempotency acceptance. Dataset admission and model status are unchanged: no balanced independently label-audited public corpus has been admitted for real-world detection-performance evaluation, and no Chain2Wire public-data detection metric is claimed.
