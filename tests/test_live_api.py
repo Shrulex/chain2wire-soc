@@ -16,12 +16,42 @@ class ApiRepository:
         self.soar_audit = []
         self.soar_limits = []
         self.case_updates = []
+        self.revoked_tokens = set()
+        self.fail_revocation_check = False
+        self.fail_revoke = False
+        self.revocation_events = []
 
     def check(self):
         return True
 
     def close(self):
         return None
+
+    def is_token_revoked(self, token_id):
+        if self.fail_revocation_check:
+            raise RuntimeError("revocation database unavailable")
+        return token_id in self.revoked_tokens
+
+    def revoke_token(self, token_id, *, actor_id, reason=""):
+        if self.fail_revoke:
+            raise RuntimeError("revocation persistence unavailable")
+        fingerprint = hashlib.sha256(
+            ("chain2wire:LIVE:jwt:jti:" + token_id).encode("utf-8")
+        ).hexdigest()
+        newly_revoked = token_id not in self.revoked_tokens
+        self.revoked_tokens.add(token_id)
+        self.revocation_events.append({
+            "jti_sha256": fingerprint,
+            "actor_id": actor_id,
+            "reason": reason,
+            "newly_revoked": newly_revoked,
+        })
+        return {
+            "revoked": True,
+            "newly_revoked": newly_revoked,
+            "jti_sha256": fingerprint,
+            "expires_at": "2026-12-14T21:00:00+00:00",
+        }
 
     def consume_rate_limit(self, fingerprint, *, window_start, limit):
         self.requests.append((fingerprint, window_start, limit))
@@ -461,6 +491,92 @@ def test_live_admin_has_documented_read_and_case_management_permissions(monkeypa
         assert case.json()["mode"] == "LIVE"
         assert case.json()["case"]["actor_role"] == "Admin"
         assert repo.case_updates[0]["actor_id"] == "test-operator"
+
+
+def test_live_admin_revokes_a_token_and_duplicate_revocation_is_safe(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}))
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    admin = {"Authorization": "Bearer " + _jwt_for_test(role="Admin")}
+    target = {"Authorization": "Bearer " + _jwt_for_test(role="Read-Only")}
+    target_jti = "test-jti-live-read-only"
+
+    with TestClient(app) as client:
+        response = client.post("/v1/auth/revocations", json={"jti": target_jti, "reason": "test"}, headers=admin)
+        assert response.status_code == 201
+        assert response.json()["newly_revoked"] is True
+        assert target_jti not in response.text
+
+        denied = client.get("/v1/overview", headers=target)
+        assert denied.status_code == 401
+        assert denied.json()["detail"] == "JWT has been revoked"
+        assert repo.overview_calls == 0
+
+        repeated = client.post("/v1/auth/revocations", json={"jti": target_jti}, headers=admin)
+        assert repeated.status_code == 201
+        assert repeated.json()["newly_revoked"] is False
+
+
+
+def test_only_admin_can_revoke_live_tokens(monkeypatch):
+    import json
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}))
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/auth/revocations",
+            json={"jti": "target-jti"},
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        assert response.status_code == 401
+        assert repo.revocation_events == []
+
+
+def test_live_api_denies_access_when_revocation_store_is_unavailable(monkeypatch):
+    import json
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}))
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    repo.fail_revocation_check = True
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    with TestClient(app) as client:
+        response = client.get(
+            "/v1/overview",
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Read-Only")},
+        )
+        assert response.status_code == 503
+        assert repo.overview_calls == 0
+
+
+def test_live_api_does_not_claim_revocation_success_when_persistence_fails(monkeypatch):
+    import json
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}))
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    repo.fail_revoke = True
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/auth/revocations",
+            json={"jti": "target-jti"},
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Admin")},
+        )
+        assert response.status_code == 503
+        assert repo.revocation_events == []
+
 
 def test_live_settings_accept_external_oidc_jwks_without_shared_hmac_keys(monkeypatch):
     monkeypatch.setenv("SOC_AUTH_MODE", "jwt")

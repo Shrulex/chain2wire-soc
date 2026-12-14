@@ -92,6 +92,12 @@ class PostgresLiveRepository:
                 "SELECT version FROM live_schema_migrations "
                 "WHERE version = '0001_live_durable_ingestion'"
             ).fetchone()
+            revocation_migration = conn.execute(
+                "SELECT version FROM live_schema_migrations "
+                "WHERE version = '0004_live_token_revocations'"
+            ).fetchone()
+            if revocation_migration is None:
+                raise RuntimeError("LIVE JWT revocation migration 0004 is required before API startup")
         self.soc_store.check()
         return True
 
@@ -110,6 +116,113 @@ class PostgresLiveRepository:
                 (scope_fingerprint, window_start),
             ).fetchone()
             return int(row["request_count"])
+
+
+    @staticmethod
+    def _jti_fingerprint(token_id: str) -> str:
+        if not isinstance(token_id, str) or not token_id.strip() or len(token_id) > 128:
+            raise ValueError("JWT token ID must be a non-empty string of at most 128 characters")
+        material = "chain2wire:LIVE:jwt:jti:" + token_id
+        return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+    def is_token_revoked(self, token_id: str) -> bool:
+        """Return whether a LIVE JWT jti is currently revoked.
+
+        The database is authoritative. Callers must fail closed if this lookup
+        cannot complete; there is deliberately no in-memory fail-open cache.
+        """
+        fingerprint = self._jti_fingerprint(token_id)
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT 1
+                FROM live_token_revocations
+                WHERE tenant_id = 'LIVE'
+                  AND jti_sha256 = %s
+                  AND expires_at > now()
+                LIMIT 1
+                """,
+                (fingerprint,),
+            ).fetchone()
+        return row is not None
+
+    def revoke_token(self, token_id: str, *, actor_id: str, reason: str = "") -> dict[str, Any]:
+        """Persist an idempotent LIVE JWT revocation and append an audit entry.
+
+        JWT lifetimes are capped at one hour and verifier clock-skew leeway is
+        30 seconds; retain revocations for 61 minutes after the operation.
+        The raw jti is never persisted or included in audit.
+        """
+        fingerprint = self._jti_fingerprint(token_id)
+        if not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256:
+            raise ValueError("revocation actor identity is invalid")
+        if not isinstance(reason, str) or len(reason) > 256:
+            raise ValueError("revocation reason must be at most 256 characters")
+        actor_fingerprint = hashlib.sha256(
+            ("chain2wire:LIVE:actor:" + actor_id).encode("utf-8")
+        ).hexdigest()
+        now = datetime.now(timezone.utc)
+        expires_at = now + timedelta(minutes=61)
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                # Bound table growth without deleting any currently valid
+                # revocation records. A newly seen jti can be revoked again.
+                conn.execute(
+                    "DELETE FROM live_token_revocations WHERE expires_at <= now()"
+                )
+                inserted = conn.execute(
+                    """
+                    INSERT INTO live_token_revocations(
+                        tenant_id, jti_sha256, revoked_by_sha256, reason,
+                        revoked_at, expires_at
+                    ) VALUES ('LIVE', %s, %s, %s, %s, %s)
+                    ON CONFLICT (tenant_id, jti_sha256) DO NOTHING
+                    RETURNING jti_sha256, expires_at
+                    """,
+                    (fingerprint, actor_fingerprint, reason.strip(), now, expires_at),
+                ).fetchone()
+                newly_revoked = inserted is not None
+                if newly_revoked:
+                    effective_expiry = inserted["expires_at"]
+                else:
+                    existing = conn.execute(
+                        """
+                        SELECT expires_at
+                        FROM live_token_revocations
+                        WHERE tenant_id = 'LIVE'
+                          AND jti_sha256 = %s
+                          AND expires_at > now()
+                        """,
+                        (fingerprint,),
+                    ).fetchone()
+                    if existing is None:
+                        raise RuntimeError("LIVE token revocation disappeared after idempotent insert conflict")
+                    effective_expiry = existing["expires_at"]
+                expiry_text = (
+                    effective_expiry.isoformat()
+                    if hasattr(effective_expiry, "isoformat")
+                    else str(effective_expiry)
+                )
+                self._append_audit(
+                    conn,
+                    action="auth.token.revoked" if newly_revoked else "auth.token.revoke_noop",
+                    actor_scope="Admin",
+                    actor_fingerprint=actor_fingerprint,
+                    event_id=None,
+                    payload_sha256=fingerprint,
+                    details={
+                        "jti_sha256": fingerprint,
+                        "outcome": "revoked" if newly_revoked else "already_revoked",
+                        "reason": reason.strip(),
+                        "expires_at": expiry_text,
+                    },
+                )
+        return {
+            "revoked": True,
+            "newly_revoked": newly_revoked,
+            "jti_sha256": fingerprint,
+            "expires_at": expiry_text,
+        }
 
     def _append_audit(
         self,

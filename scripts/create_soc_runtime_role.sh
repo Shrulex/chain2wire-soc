@@ -148,6 +148,12 @@ SELECT format(
 WHERE :'schema_name' = 'live'
 \gexec
 SELECT format(
+  'GRANT SELECT, INSERT, DELETE ON TABLE public.live_token_revocations TO %I',
+  :'runtime_user'
+)
+WHERE :'schema_name' = 'live'
+\gexec
+SELECT format(
   'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I',
   :'runtime_user'
 )
