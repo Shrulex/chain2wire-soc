@@ -45,4 +45,4 @@ This does not prevent reading: the IEEE/DOI pages and identified author/preprint
 
 ## 14 December 2026 repository reconciliation
 
-No PDF binaries were added during this refresh. The rights register remains a link-and-review register: an IEEE abstract, DOI landing page, author-hosted file or third-party rehost does not automatically establish the right to redistribute a particular binary. Preserve version, author/publisher status, exact licence, required attribution and SHA-256 before any future copy is added. A preprint licence is not automatically the licence for the publisher-formatted article.
+No PDF binaries were added during this refresh. The rights register remains a link-and-review register: an IEEE abstract, DOI landing page, author-hosted file or third-party rehost does not automatically establish rights to redistribute a particular binary. Preserve version, author/publisher status, exact licence, required attribution and SHA-256 before any future copy is added. A preprint licence is not automatically the licence for a publisher-formatted article.
