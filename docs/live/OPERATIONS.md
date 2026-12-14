@@ -149,7 +149,7 @@ The token must contain the following verified claims (the role and tenant claim 
 - `tenant_id` (or configured tenant claim): exactly LIVE.
 - `role` (or configured role claim): Admin, Analyst, Ingestor or Read-Only.
 - `jti`: unique token identifier required for audit correlation. A persistent jti revocation list is not implemented.
-- `iat`, `nbf`, `exp`: numeric timestamps; token lifetime must not exceed one hour.
+- `iat` and `exp`: required numeric timestamps; token lifetime must not exceed one hour. `nbf`, when present, is validated and prevents use before its timestamp.
 
 If SOC_JWT_JWKS_URL is blank, the verifier retains a local compatibility path using SOC_JWT_SIGNING_KEYS as a JSON object mapping key IDs to independent high-entropy HS256 secrets. Treat this as a local/test compatibility mechanism, not a substitute for a production external OIDC integration. The repository verifies tokens; it does not host a user directory, sign tokens, configure an identity provider, enforce MFA or implement user lifecycle management.
 
