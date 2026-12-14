@@ -43,6 +43,20 @@ This is **static inspection only**. It is not a full malware scanner, it does no
 
 Before any untrusted code is executed, move the execution plane to isolated disposable microVMs (e.g. a reviewed Firecracker/Kata-class design) or an equivalently hardened, independently assessed runtime. Require default-deny egress enforced outside the guest, immutable base snapshots, per-job ephemeral disks, no host/control-plane mounts, hardware virtualisation boundaries, strict CPU/memory/process/deadline limits, signed image provenance, operator-controlled kill switches, adversarial escape testing and independent security review. Docker flags in this repository are defense in depth, not a substitute for those controls.
 
+### YARA signature scanning — bounded starter bundle
+
+The static scanner compiles the repository-owned `lab/artifact-sandbox/rules/chain2wire.yar` bundle with the pinned `yara-python==4.5.4` engine inside the digest-pinned scanner image. It scans opaque file bytes directly and regular ZIP/TAR members in memory. It never writes archive members to disk, extracts them, executes them or imports supplied content.
+
+The initial bundle contains:
+- A **test-only synthetic marker** used to prove that the engine, rule bundle, raw-byte path and ZIP-member path work end to end. It is not a malware indicator.
+- A **low-confidence PowerShell encoding heuristic** that requires multiple co-occurring strings. It is context for analyst review, not a maliciousness verdict.
+
+Resource controls cap input at 16 MiB, each scanned member at 4 MiB, total scanned bytes at 16 MiB, archive entries at 1,000, scanned files at 64, YARA's per-member timeout at one second, and the total content-scan budget at six seconds. The Docker wrapper additionally pins the image by digest or local image ID, passes bytes only on stdin, disables network access, uses a read-only root filesystem, drops capabilities and runs as UID 65532.
+
+The scanner fails closed if YARA is missing, rules fail to compile, the scan times out, or content is skipped because a resource limit is reached. Its positive no-match status is `no_signature_match`, never `clean` or `benign`. Matched strings, offsets and raw file contents are not returned in the report.
+
+The workflow `.github/workflows/live-yara-artifact-smoke.yml` builds the digest-pinned scanner image and verifies a synthetic marker in both a plain buffer and a ZIP member, plus the low-confidence heuristic. This is integration evidence for the scanner engine, not proof of malware-family coverage, an antivirus product, or hostile-code isolation. Additions to the production rule bundle require provenance, licence review, rule-quality assessment, false-positive measurement, and controlled regression fixtures.
+
 ## Real-telemetry evaluation gate
 
 The evaluation CLI is `python -m eval.real_telemetry`. It reuses the existing group-disjoint training/validation/test benchmark and adds stricter admission:

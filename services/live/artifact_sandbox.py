@@ -1,9 +1,7 @@
-"""Opt-in, non-executing static artifact metadata inspection.
+"""Opt-in, non-executing YARA and archive-metadata inspection.
 
-This tool passes the bytes to a dedicated container via stdin. It does not
-extract an archive or run any content from it. Docker's shared host kernel
-means this remains a low-risk static-inspection aid, not a hostile-code
-isolation boundary or substitute for a microVM.
+The Docker container shares the host kernel; this is a bounded static scanner,
+not a hostile-code execution sandbox or an escape-proof isolation boundary.
 """
 from __future__ import annotations
 
@@ -17,6 +15,7 @@ from services.sandbox.runtime import DockerRuntime, DockerRuntimeError
 
 
 IMAGE_DIGEST_RE = re.compile(r"^(?:[A-Za-z0-9./_-]+@)?sha256:[0-9a-f]{64}$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 FORBIDDEN_ARGUMENTS = {
     "--mount", "-v", "--volume", "--privileged", "--cap-add",
     "--publish", "-p", "--network=host",
@@ -39,7 +38,7 @@ class LiveArtifactScanner:
         pids_limit: int = 32,
         timeout_seconds: float = 8.0,
     ) -> None:
-        if not IMAGE_DIGEST_RE.fullmatch(image):
+        if not isinstance(image, str) or not IMAGE_DIGEST_RE.fullmatch(image):
             raise ValueError("scanner image must be pinned by an immutable sha256 image ID or registry digest")
         if not 1024 <= max_input_bytes <= 16 * 1024 * 1024:
             raise ValueError("max_input_bytes must be between 1 KiB and 16 MiB")
@@ -60,6 +59,7 @@ class LiveArtifactScanner:
         self.timeout_seconds = timeout_seconds
 
     def _arguments(self) -> list[str]:
+        # The image owns its ENTRYPOINT; the command line only supplies stdin.
         args = [
             "run", "--rm", "--interactive", "--network", "none",
             "--read-only", "--cap-drop", "ALL",
@@ -74,7 +74,6 @@ class LiveArtifactScanner:
             "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=8m,uid=65532,gid=65532,mode=700",
             "--log-driver", "none",
             self.image,
-            "python", "-I", "/opt/chain2wire/scan_artifact.py",
         ]
         for arg in args:
             if arg in FORBIDDEN_ARGUMENTS or arg.startswith("--mount=") or arg.startswith("--volume="):
@@ -103,13 +102,26 @@ class LiveArtifactScanner:
             raise LiveArtifactScanError("static artifact scanner returned invalid JSON") from exc
         if (
             not isinstance(report, dict)
-            or report.get("scanner_version") != "metadata-inspector-0.1.0"
+            or report.get("scanner_version") != "yara-static-inspector-0.2.0"
             or report.get("sha256") != expected_sha256
             or report.get("input_bytes") != len(payload)
             or report.get("execution_performed") is not False
             or report.get("extraction_performed") is not False
             or not isinstance(report.get("findings"), list)
+            or not isinstance(report.get("yara_matches"), list)
             or type(report.get("blocked")) is not bool
+            or type(report.get("yara_engine_available")) is not bool
+            or type(report.get("yara_scan_complete")) is not bool
+            or not isinstance(report.get("yara_engine_version"), str)
+            or not SHA256_RE.fullmatch(str(report.get("yara_ruleset_sha256") or ""))
+            or type(report.get("yara_scanned_files")) is not int
+            or type(report.get("yara_scanned_bytes")) is not int
+            or report.get("yara_scanned_files") < 0
+            or not 0 <= report.get("yara_scanned_bytes") <= MAX_INPUT_BYTES
         ):
             raise LiveArtifactScanError("static artifact scanner output failed integrity validation")
+        # Never convert missing rules, budget exhaustion, or a timeout into a
+        # no-match result. The caller must treat this as unavailable/blocked.
+        if not report["yara_engine_available"] or not report["yara_scan_complete"]:
+            raise LiveArtifactScanError("YARA scan incomplete; refusing to emit a no-match result")
         return report
