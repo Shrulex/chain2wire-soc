@@ -27,6 +27,32 @@ class ApiRepository:
     def close(self):
         return None
 
+    def is_token_revoked(self, token_id):
+        if self.fail_revocation_check:
+            raise RuntimeError("revocation database unavailable")
+        return token_id in self.revoked_tokens
+
+    def revoke_token(self, token_id, *, actor_id, reason=""):
+        if self.fail_revoke:
+            raise RuntimeError("revocation persistence unavailable")
+        fingerprint = hashlib.sha256(
+            ("chain2wire:LIVE:jwt:jti:" + token_id).encode("utf-8")
+        ).hexdigest()
+        newly_revoked = token_id not in self.revoked_tokens
+        self.revoked_tokens.add(token_id)
+        self.revocation_events.append({
+            "jti_sha256": fingerprint,
+            "actor_id": actor_id,
+            "reason": reason,
+            "newly_revoked": newly_revoked,
+        })
+        return {
+            "revoked": True,
+            "newly_revoked": newly_revoked,
+            "jti_sha256": fingerprint,
+            "expires_at": "2026-12-14T21:00:00+00:00",
+        }
+
     def consume_rate_limit(self, fingerprint, *, window_start, limit):
         self.requests.append((fingerprint, window_start, limit))
         return 1
