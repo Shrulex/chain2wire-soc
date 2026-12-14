@@ -84,7 +84,8 @@ def test_outage_fault_injection_is_confined_to_the_selected_mode(monkeypatch):
     )
 
     _compose_service_action("demo", "pause", "demo-worker")
-    assert calls[0][0][-3:] == ["--profile", "demo", "pause"][-3:] or calls[0][0][-2:] == ["pause", "demo-worker"]
+    assert calls[0][0][-2:] == ["pause", "demo-worker"]
+    assert calls[0][0][calls[0][0].index("--profile") + 1] == "demo"
 
     with pytest.raises(ValueError, match="selected mode"):
         _compose_service_action("demo", "stop", "live-postgres")
