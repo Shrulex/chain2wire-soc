@@ -1,6 +1,6 @@
 # IEEE base-paper shortlist for Chain2Wire-SOC
 
-**Review note (14 December 2026):** the repository's dual-runtime engineering work has advanced since the initial screening. This bibliography is a curated, DOI-linked literature map—not a systematic review, novelty proof, or reproduction of any cited result. Recheck bibliographic metadata, final publication versions and exact author-manuscript licences through the publisher/author record before submitting a manuscript. All reported paper metrics below are attributed to their original authors and are not Chain2Wire results.
+**Review note (14 December 2026):** the repository's dual-runtime engineering work has advanced since the initial screening. This bibliography is a curated, DOI-linked literature map—not a systematic review, novelty proof, or reproduction of cited results. Recheck bibliographic metadata, final publication versions and exact author-manuscript licences through publisher/author records before manuscript submission. All reported paper metrics remain attributed to the original authors and are not Chain2Wire results.
 
 **Screened:** 12 December 2026; repository reconciliation 14 December 2026  
 **Scope:** provenance-based intrusion detection, cross-source correlation, malicious package analysis, encrypted-traffic analysis, and SOC alert intelligence. This is a focused engineering literature shortlist, not a systematic review or proof of novelty.
