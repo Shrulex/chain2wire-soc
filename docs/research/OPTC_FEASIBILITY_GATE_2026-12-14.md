@@ -86,3 +86,24 @@ OpTC has the right broad modalities and an explicit endpoint/network bridge, whi
 - [Official eCAR notes](https://github.com/FiveDirections/OpTC-data/blob/master/ecar.md)
 - [Official errata](https://github.com/FiveDirections/OpTC-data/blob/master/errata.md)
 - [Official red-team ground-truth PDF](https://github.com/FiveDirections/OpTC-data/blob/master/OpTCRedTeamGroundTruth.pdf)
+
+
+## 9. Local bounded profiler
+
+The repository now includes a standard-library-only profiler for a user-supplied bounded subset:
+
+```bash
+python -m eval.optc_profiler \
+  --ecar path/to/eCAR-events.jsonl.gz \
+  --ecar-bro path/to/eCAR-BRO-flow-start.jsonl.gz \
+  --bro path/to/BRO-flows.jsonl.gz \
+  --max-records-per-file 100000 \
+  --max-file-bytes 536870912 \
+  --output artifacts/optc-profile.json
+```
+
+Repeat `--ecar`, `--ecar-bro` or `--bro` once per file. The profiler records raw-file SHA-256, byte size, field/timestamp distributions, duplicate event IDs and process-object identifiers, process-ID sentinels, missing module hashes, invalid/missing FLOW-OPEN acuity, path styles and exact-string overlap across candidate BRO identifier fields (`uid`, `id`, `flowid`, `broid`). Its default maximum is 250,000 records per file, 512 MiB per input file and 1 MiB per record line; set smaller limits for a smaller pilot.
+
+**Input format:** one JSON object per line (JSONL/NDJSON); gzip is inferred from a `.gz` suffix. JSON arrays and pretty-printed multi-line JSON are rejected explicitly. If the selected release files use another container format, export a bounded JSONL subset while preserving the original input archive hash and conversion provenance.
+
+The output calls identifier overlap a *candidate* only and sets `semantic_join_validated=false`; it does not map attack labels, validate the meaning of `uid`/other fields, decide a positive/negative label, or admit the dataset. Inspect the official schema and ground-truth PDF manually before accepting any join. The synthetic unit tests cover the profiler logic and known errata signals; they are not OpTC dataset measurements.
