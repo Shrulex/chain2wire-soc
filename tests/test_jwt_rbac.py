@@ -4,10 +4,15 @@ import base64
 import hashlib
 import hmac
 import json
+import time
+from types import SimpleNamespace
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 import pytest
 
-from shared.jwt_rbac import JwtAuthError, load_jwt_keys, verify_soc_jwt
+from shared.jwt_rbac import JwtAuthError, load_jwt_keys, verify_soc_jwt, verify_soc_oidc_jwt
 
 
 SECRET = b"unit-test-jwt-signing-secret-0123456789abcdef"
@@ -152,3 +157,121 @@ def test_jwt_key_loader_requires_json_kid_map_and_strong_secrets():
         load_jwt_keys({"SOC_JWT_SIGNING_KEYS": '{"key-1":"weak"}'})
     with pytest.raises(JwtAuthError, match="valid JSON"):
         load_jwt_keys({"SOC_JWT_SIGNING_KEYS": "not-json"})
+
+def test_oidc_rs256_jwks_verification_checks_identity_tenant_and_role(monkeypatch):
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    now = int(time.time())
+    claims = {
+        "iss": "https://issuer.example.test/",
+        "aud": ["chain2wire-live", "other-api"],
+        "sub": "analyst-42",
+        "jti": "oidc-token-42",
+        "iat": now,
+        "nbf": now - 1,
+        "exp": now + 600,
+        "tenant_id": "LIVE",
+        "role": "Analyst",
+    }
+    token = jwt.encode(
+        claims, private_key, algorithm="RS256",
+        headers={"kid": "rsa-key-1", "typ": "JWT"},
+    )
+
+    class FakeJwksClient:
+        def __init__(self, uri, *, cache_jwk_set, lifespan, timeout):
+            assert uri == "https://issuer.example.test/.well-known/jwks.json"
+            assert cache_jwk_set is True
+            assert lifespan == 300
+            assert timeout == 5
+
+        def get_signing_key_from_jwt(self, supplied):
+            assert supplied == token
+            return SimpleNamespace(key=public_key)
+
+    principal = verify_soc_oidc_jwt(
+        token,
+        tenant_id="LIVE",
+        issuer="https://issuer.example.test/",
+        audience="chain2wire-live",
+        jwks_url="https://issuer.example.test/.well-known/jwks.json",
+        allowed_roles=("Analyst",),
+        jwks_client=FakeJwksClient(
+            "https://issuer.example.test/.well-known/jwks.json",
+            cache_jwk_set=True, lifespan=300, timeout=5,
+        ),
+    )
+    assert principal.subject == "analyst-42"
+    assert principal.token_id == "oidc-token-42"
+    assert principal.role == "Analyst"
+    assert principal.tenant_id == "LIVE"
+
+
+def test_oidc_jwks_rejects_tenant_role_algorithm_and_non_https_url():
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    now = int(time.time())
+    claims = {
+        "iss": "https://issuer.example.test/",
+        "aud": "chain2wire-live",
+        "sub": "analyst-42",
+        "jti": "oidc-token-43",
+        "iat": now,
+        "exp": now + 600,
+        "tenant_id": "DEMO",
+        "role": "Guest",
+    }
+    token = jwt.encode(
+        claims, private_key, algorithm="RS256",
+        headers={"kid": "rsa-key-1"},
+    )
+    client = SimpleNamespace(
+        get_signing_key_from_jwt=lambda _: SimpleNamespace(key=public_key)
+    )
+    with pytest.raises(JwtAuthError, match="tenant mismatch"):
+        verify_soc_oidc_jwt(
+            token, tenant_id="LIVE", issuer="https://issuer.example.test/",
+            audience="chain2wire-live",
+            jwks_url="https://issuer.example.test/jwks.json", jwks_client=client,
+        )
+    with pytest.raises(JwtAuthError, match="HTTPS URL"):
+        verify_soc_oidc_jwt(
+            token, tenant_id="LIVE", issuer="https://issuer.example.test/",
+            audience="chain2wire-live",
+            jwks_url="http://identity.example.test/jwks.json", jwks_client=client,
+        )
+
+    unsupported = jwt.encode(
+        claims, SECRET, algorithm="HS256", headers={"kid": "key-1"}
+    )
+    with pytest.raises(JwtAuthError, match="unsupported signing algorithm"):
+        verify_soc_oidc_jwt(
+            unsupported, tenant_id="LIVE", issuer="https://issuer.example.test/",
+            audience="chain2wire-live",
+            jwks_url="https://issuer.example.test/jwks.json", jwks_client=client,
+        )
+
+def test_oidc_jwks_rejects_token_supplied_remote_key_url():
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    now = int(time.time())
+    claims = {
+        "iss": "https://issuer.example.test/",
+        "aud": "chain2wire-live",
+        "sub": "analyst-42",
+        "jti": "oidc-token-44",
+        "iat": now,
+        "exp": now + 600,
+        "tenant_id": "LIVE",
+        "role": "Analyst",
+    }
+    token = jwt.encode(
+        claims, private_key, algorithm="RS256",
+        headers={"kid": "rsa-key-1", "jku": "https://attacker.example/jwks.json"},
+    )
+    with pytest.raises(JwtAuthError, match="must not supply remote key URLs"):
+        verify_soc_oidc_jwt(
+            token, tenant_id="LIVE", issuer="https://issuer.example.test/",
+            audience="chain2wire-live",
+            jwks_url="https://issuer.example.test/jwks.json",
+            jwks_client=SimpleNamespace(),
+        )

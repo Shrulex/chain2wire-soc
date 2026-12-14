@@ -461,3 +461,24 @@ def test_live_admin_has_documented_read_and_case_management_permissions(monkeypa
         assert case.json()["mode"] == "LIVE"
         assert case.json()["case"]["actor_role"] == "Admin"
         assert repo.case_updates[0]["actor_id"] == "test-operator"
+
+def test_live_settings_accept_external_oidc_jwks_without_shared_hmac_keys(monkeypatch):
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    monkeypatch.setenv("SOC_JWT_JWKS_URL", "https://identity.example.test/.well-known/jwks.json")
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", "")
+    api_settings().validate()
+
+
+def test_live_settings_reject_external_http_jwks_endpoint(monkeypatch):
+    import pytest
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    monkeypatch.setenv("SOC_JWT_JWKS_URL", "http://identity.example.test/jwks.json")
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", "")
+    with pytest.raises(RuntimeError, match="absolute HTTPS URL"):
+        api_settings().validate()
