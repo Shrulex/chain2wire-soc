@@ -122,7 +122,7 @@ def test_rejects_decompression_over_budget(tmp_path):
     raw = b'{"id":"one"}\n{"id":"two"}\n'
     _write_archive(archive, {"events.jsonl.gz": gzip.compress(raw)})
     first_line = len(b'{"id":"one"}\n')
-    with pytest.raises(ValueError, match="selected members exceed max_total_uncompressed_bytes"):
+    with pytest.raises(ValueError, match="uncompressed member exceeds"):
         profile_archive_members(
             archive, ecar_members=["events.jsonl.gz"],
             max_uncompressed_bytes_per_member=first_line,
@@ -145,7 +145,7 @@ def test_rejects_total_member_budget_exhaustion(tmp_path):
             "b.jsonl": b'{"id":"two"}\n',
         },
     )
-    with pytest.raises(ValueError, match="uncompressed member exceeds"):
+    with pytest.raises(ValueError, match="selected members exceed max_total_uncompressed_bytes"):
         profile_archive_members(
             archive,
             ecar_members=["a.jsonl", "b.jsonl"],
