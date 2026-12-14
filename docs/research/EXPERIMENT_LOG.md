@@ -1,6 +1,6 @@
 # Experiment Log
 
-No experiments have been executed yet. Add one section per run; never insert estimated or illustrative metrics as results.
+No admitted public-data detection experiment has been executed. Synthetic/regression experiment evidence is recorded below; add one section per run and never insert estimated or illustrative metrics as results.
 
 ## Required run template
 
@@ -149,3 +149,19 @@ These records test data handling, transport, persistence and recovery. They must
 | Ingestion backup/restore | Encrypted/plaintext online snapshot, integrity checks, restore to new path | PR #92; merged acaa820c; full test run 468 passed / 11 skipped | Manual local backups only; no off-site or scheduled retention |
 
 No result in this table changes the M6 synthetic metrics or constitutes a public-data model benchmark. The M7 public training/evaluation gate remains closed until a license-reviewed, label-adjudicated, group-disjoint dataset is imported and predictions are evaluated.
+
+
+## Planned OpTC corrected-release feasibility and label-sensitivity study — not executed
+
+### EXP-20261214-OPTC-CORRECTED-GATE — corrected OpTC source and label audit
+
+- Hypothesis: using the corrected OpTC release and explicit source-native host/network label provenance enables a more reproducible H1 feasibility assessment than using the original archive and its coarse red-team narrative alone.
+- Ablation family: exploratory data/label provenance audit; not a detector benchmark.
+- Dataset: corrected OpTC Version 1.0, DOI `10.57745/UXCWOC`; original Five Directions OpTC retained only as upstream comparison.
+- Rights: Custom Dataset Terms must be reviewed before acquisition; no terms accepted and no data downloaded.
+- Required evidence: exact Data Gouv file IDs, archive/member inventory, byte sizes, source checksums, correction-script version/hash, original-to-corrected lineage, label construction method, host/network scope, disputed and unknown records.
+- Primary outputs: label coverage; network-only and host-only counts; missing/duplicate identifier rates; correction effects; exact-ID join coverage; source-native label agreement; label sensitivity and leakage inventory.
+- Split: host/scenario/process-lineage disjoint with a chronological holdout; never split original/corrected derivatives across train and test.
+- Command / metrics: not available until a legal, complete and bounded sample is approved and staged. The current profiler does not accept TAR directly.
+- Status: **planned / not run**. No Chain2Wire detection metric, no OpTC admission and no model training.
+- Gate: if a complete labelled attack/background slice cannot be staged with current free resources and lawful terms, record a negative feasibility result and keep H1 open.
