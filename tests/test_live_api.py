@@ -16,6 +16,10 @@ class ApiRepository:
         self.soar_audit = []
         self.soar_limits = []
         self.case_updates = []
+        self.revoked_tokens = set()
+        self.fail_revocation_check = False
+        self.fail_revoke = False
+        self.revocation_events = []
 
     def check(self):
         return True
