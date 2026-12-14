@@ -58,6 +58,9 @@ def test_live_object_archive_helper_is_opt_in_private_and_separate_from_runtime_
     archive = overlay["services"]["live-object-archive"]
 
     assert archive["profiles"] == ["object-backup"]
+    assert archive["build"]["dockerfile"] == "services/live/object-archive.Dockerfile"
+    archive_dockerfile = (ROOT / archive["build"]["dockerfile"]).read_text(encoding="utf-8")
+    assert "apt-get install --no-install-recommends -y age" in archive_dockerfile
     assert archive["networks"] == ["live_private"]
     assert "ports" not in archive
     assert archive["read_only"] is True
