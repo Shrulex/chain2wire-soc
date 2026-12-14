@@ -36,6 +36,9 @@ jobs:
           cache: pip
       - name: Install project and lightweight parser test dependencies
         run: python -m pip install -e ".[dev,graph,drift,service,encrypted-storage,live]"
+      # Includes the encrypted PostgreSQL backup/restore shell-contract tests.
+      # The dedicated age-crypto-roundtrip job below additionally installs the
+      # real age CLI so that cryptographic-path coverage cannot silently skip.
       - name: Run all CPU, mock, and Tree-sitter tests
         run: python -m pytest -q
       - name: Validate cached CESNET-QUIC22 adapter CLI without installing DataZoo or downloading data
