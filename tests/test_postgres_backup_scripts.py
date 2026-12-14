@@ -70,23 +70,20 @@ set -eu
 printf '%s\\n' "$@" > "$RESTORE_ARGS_CAPTURE"
 archive=""
 for arg in "$@"; do
-  if [ "$arg" = "-" ]; then
-    archive="-"
-  elif [ -f "$arg" ]; then
-    archive="$arg"
-  fi
+  case "$arg" in
+    --*) ;;
+    *) if [ -f "$arg" ]; then archive="$arg"; fi ;;
+  esac
 done
 if [ "${FAKE_PG_RESTORE_FAIL:-0}" = "1" ]; then
   echo "synthetic pg_restore failure" >&2
   exit 10
 fi
-if [ "$archive" = "-" ]; then
-  cat > "$RESTORE_CAPTURE"
-elif [ -n "$archive" ]; then
+if [ -n "$archive" ]; then
   cat "$archive" > "$RESTORE_CAPTURE"
 else
-  echo "pg_restore received no archive" >&2
-  exit 11
+  # PostgreSQL pg_restore reads stdin when no archive filename is supplied.
+  cat > "$RESTORE_CAPTURE"
 fi
 """,
     }
@@ -171,7 +168,9 @@ def test_encrypted_postgres_backup_and_streaming_transactional_restore(tmp_path:
     assert "--single-transaction" in restore_args
     assert "--exit-on-error" in restore_args
     assert "--dbname=postgresql://synthetic-live-db" in restore_args
-    assert restore_args[-1] == "-"
+    # Encrypted archives are streamed to pg_restore stdin; no filename is passed.
+    assert "-" not in restore_args
+    assert restore_args[-1] == "--dbname=postgresql://synthetic-live-db"
 
 
 
@@ -235,8 +234,10 @@ def test_real_age_cli_encrypts_decrypts_and_rejects_wrong_identity(tmp_path: Pat
     wrong_key_restore = _run(RESTORE_SCRIPT, env)
     assert wrong_key_restore.returncode != 0
     assert "Restore command completed" not in wrong_key_restore.stdout
+    assert Path(env["RESTORE_CAPTURE"]).read_bytes() == b""
 
-    # The correct recipient identity must restore the exact original stream.
+    # The correct identity must restore the exact original archive bytes.
+    Path(env["RESTORE_CAPTURE"]).unlink()
     env["AGE_IDENTITY_FILE"] = str(identity)
     restored = _run(RESTORE_SCRIPT, env)
     assert restored.returncode == 0, restored.stderr
