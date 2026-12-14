@@ -50,7 +50,7 @@ class TokenRevocationInput(BaseModel):
     reason: str = Field(default="", max_length=256)
 
 
-def _token_fingerprint(token: str)
+def _token_fingerprint(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
