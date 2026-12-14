@@ -62,3 +62,8 @@ No paid compute, model/API service, cloud database, subscription, payment method
 ## OpTC primary-candidate feasibility screen
 
 A metadata/errata review of the official FiveDirections release is recorded in [the OpTC feasibility gate](../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md). It identifies endpoint eCAR, network BRO and the eCAR-BRO bridge carrying `bro-id`, and specifies exact-file hashing, ground-truth mapping, benign-control review, and errata-aware split rules. OpTC remains a candidate, not an admitted benchmark.
+
+
+## OpTC bounded profiling utility
+
+A dependency-free, bounded JSONL metadata profiler is provided as `python -m eval.optc_profiler`. It hashes user-supplied files and reports schema/timestamp keys, process identifier sentinels, duplicate process objects, module-load hash gaps, FLOW-OPEN acuity anomalies, path styles and candidate eCAR-BRO/BRO exact-string overlap. Its output never assigns attack labels and never considers a candidate field join semantically validated. See the [OpTC feasibility gate](../docs/research/OPTC_FEASIBILITY_GATE_2026-12-14.md) for CLI usage and admission limits.
