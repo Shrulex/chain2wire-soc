@@ -264,3 +264,29 @@ jobs:
           path: artifacts/deployment/
           if-no-files-found: ignore
           retention-days: 14
+
+  age-crypto-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Install pytest
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Install the real age CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y age
+      - name: Require real age tooling
+        run: |
+          command -v age
+          command -v age-keygen
+          age --version
+      - name: Exercise real encryption, decryption and wrong-key rejection
+        run: >-
+          python -m pytest -q
+          tests/test_postgres_backup_scripts.py::test_real_age_cli_encrypts_decrypts_and_rejects_wrong_identity
