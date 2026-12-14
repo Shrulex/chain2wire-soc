@@ -241,3 +241,15 @@ For every statement, label it as implemented, tested on synthetic fixtures, test
 PR #161 is merged. On exact head `66d421887c474d5c8daabae258b52e641d988fa9`, CPU/contract CI, dependency audit and the full [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285) passed. The integration verifies that both DEMO and LIVE workers retain their Kafka source offset when PostgreSQL is unavailable and replay after recovery. LIVE additionally proves duplicate upload idempotency by asserting one event remains for the same raw SHA-256. The implementation corrects the workers to use kafka-python's synchronous commit API and its `TopicPartition` seek contract.
 
 For the review, describe this as **tested PostgreSQL dependency outage/replay acceptance on disposable Compose infrastructure**, not as full disaster recovery or HA. Broker/object-store fault injection, worker termination, sustained backpressure, independent off-host/PITR restore and production operation remain open.
+
+
+## Additional viva points: dataset governance
+
+**What did the OpTC feasibility audit establish?**  
+It verified the official public release metadata and errata, not the underlying telemetry labels. The release has endpoint eCAR, network BRO and eCAR-BRO FLOW-START records carrying `bro-id`. It also has incomplete `short` subsets and documented duplicate-process, missing-hash, acuity and path-format defects. The ground-truth PDF has not yet been mapped to file-level event IDs, so OpTC is a candidate, not an admitted dataset.
+
+**Why are DIVE labels still called weak labels?**  
+The paper aggregates multiple tool outputs using a Power-based voting method and post-hoc validation, which improves traceability, but they are still tool-derived labels rather than independently confirmed exploits and verified-safe controls. Report agreement with that label-generation process and preserve the individual tool outputs.
+
+**What is the licence boundary for DIVE?**  
+The dataset is CC BY 4.0; the DIVE framework software is CC BY-NC 4.0; the paper itself has a separate CC BY-NC-ND 4.0 licence. Cite and reuse each asset under its own terms.
