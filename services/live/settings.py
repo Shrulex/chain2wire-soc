@@ -155,8 +155,13 @@ class LiveSettings:
                 try:
                     if not os.getenv("SOC_JWT_ISSUER", "").strip() or not os.getenv("SOC_JWT_AUDIENCE", "").strip():
                         raise RuntimeError("SOC_JWT_ISSUER and SOC_JWT_AUDIENCE are required for JWT auth")
-                    if not load_jwt_keys():
-                        raise RuntimeError("SOC_JWT_SIGNING_KEYS must contain at least one active key")
+                    jwks_url = os.getenv("SOC_JWT_JWKS_URL", "").strip()
+                    if jwks_url:
+                        parsed_jwks = urlsplit(jwks_url)
+                        if parsed_jwks.scheme != "https" or not parsed_jwks.hostname or parsed_jwks.username or parsed_jwks.password:
+                            raise RuntimeError("SOC_JWT_JWKS_URL must be an absolute HTTPS URL without embedded credentials")
+                    elif not load_jwt_keys():
+                        raise RuntimeError("Configure SOC_JWT_JWKS_URL or at least one SOC_JWT_SIGNING_KEYS entry")
                 except JwtAuthError as exc:
                     raise RuntimeError(str(exc)) from exc
             elif auth_mode == "static":
