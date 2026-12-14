@@ -250,3 +250,28 @@ def test_oidc_jwks_rejects_tenant_role_algorithm_and_non_https_url():
             audience="chain2wire-live",
             jwks_url="https://issuer.example.test/jwks.json", jwks_client=client,
         )
+
+def test_oidc_jwks_rejects_token_supplied_remote_key_url():
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    now = int(time.time())
+    claims = {
+        "iss": "https://issuer.example.test/",
+        "aud": "chain2wire-live",
+        "sub": "analyst-42",
+        "jti": "oidc-token-44",
+        "iat": now,
+        "exp": now + 600,
+        "tenant_id": "LIVE",
+        "role": "Analyst",
+    }
+    token = jwt.encode(
+        claims, private_key, algorithm="RS256",
+        headers={"kid": "rsa-key-1", "jku": "https://attacker.example/jwks.json"},
+    )
+    with pytest.raises(JwtAuthError, match="must not supply remote key URLs"):
+        verify_soc_oidc_jwt(
+            token, tenant_id="LIVE", issuer="https://issuer.example.test/",
+            audience="chain2wire-live",
+            jwks_url="https://issuer.example.test/jwks.json",
+            jwks_client=SimpleNamespace(),
+        )
