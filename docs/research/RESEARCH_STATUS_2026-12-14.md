@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 14 December 2026  
-**Application main baseline:** e0f0dae59248d3f1d8b5778798abce4698bff0f3  
+**Application main baseline:** 2419c58a8bbff7ade19f79f2f86e38334d966266  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -125,3 +125,11 @@ The research screen identified the INRIA/DGA/AMIAD [Corrected version of the DAR
 The candidate is not admitted. Data Gouv records **Custom Dataset Terms**, not a generic CC licence, and lists ten daily TAR archives plus a README; the smallest listed TAR is 12.5 GB and some exceed 100 GB. No files were downloaded and no terms accepted. The authors' label methods derive network labels from C2/compromised-client context and manually reviewed Zeek flows, and derive host labels using known malware PIDs/process-tree propagation. Some network-only clients are labelled by C2-pattern similarity despite missing eCAR; this is a source-native label, not a cross-layer join. The authors' presentation identifies future work on three-level malicious / related / benign labels. Retain source labels and provenance separately; unknown remains unknown.
 
 The authors report that three correction passes reduced erroneous events from 4.22% to 1.60%, but 28.24% of processes still had errors after the third pass. These are source-reported figures and do not prove error-free data. The current Chain2Wire profiler accepts extracted JSONL/NDJSON, not TAR, and has not been run against this release. No dataset admission, event-level mapping, training, H1 result or real-world metric has been produced. The controlling gate is [CORRECTED_OPTC_DATASET_GATE_2026-12-14.md](CORRECTED_OPTC_DATASET_GATE_2026-12-14.md).
+
+## PR #168 — corrected OpTC TAR metadata inventory
+
+PR [#168](https://github.com/Shrulex/chain2wire-soc/pull/168) merged to main as `2419c58a8bbff7ade19f79f2f86e38334d966266`. It adds `eval.optc_tar_inventory`, a standard-library inventory helper for local uncompressed TAR archives. The default limits are 16 GiB per archive and 50,000 members. It computes the full archive SHA-256 and reports header-level member names/types/declared sizes, symlink/hardlink targets, unsafe paths, duplicate/case-colliding names and filename-only JSONL candidates. The checksum pass reads archive bytes as opaque data; the separate metadata pass does not interpret member payloads. Nothing is extracted, executed, decompressed or parsed.
+
+The exact PR #168 head `a3d7b9d00844a097a243d8a8fe06665d730728aa` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49190874446): **713 passed, 11 skipped, 1 warning**. The [dependency-security audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49190874437) passed.
+
+This is a local metadata-preparation tool only. No corrected OpTC archive has been acquired or inventoried, no Custom Dataset Terms have been accepted, and no dataset has been admitted. The corrected release's labels and cross-layer lineage still require review. H1–H5 remain unconfirmed; no public-data model or real-world detection metric is claimed.
