@@ -1,0 +1,86 @@
+# Chain2Wire-SOC — engineering and research status
+
+**Status date:** 14 December 2026  
+**Application main baseline:** a6cdf5621ab0c26fd0e0b7c781a6dd96d28b2e78  
+**Scope:** implementation, verification, research evidence, operations and release boundaries.
+
+## Executive status
+
+Chain2Wire-SOC is now a substantial, merged, controlled-lab research platform. One typed SOC processing engine supports isolated interactive DEMO and LIVE runtime profiles. The principal runtime implementation and selected database isolation/recovery paths have passed disposable integration checks.
+
+It is **not yet a production SOC service or an empirically validated detector**. The central research hypotheses remain unconfirmed because no balanced, independently label-audited public dataset has passed admission and no Chain2Wire public-data benchmark has been run. This distinction is essential: software tests can establish that named contracts and integrations work for tested inputs; they do not establish detection accuracy or generalisation.
+
+## Merged engineering milestones
+
+| Area | Current implementation | Verification evidence | Evidence ceiling |
+|---|---|---|---|
+| Shared SOC engine | Shared schemas, provenance correlation, deterministic Investigator–Challenger–Judge policy, mode-specific API and worker adapters | PR #146 merged; exact-head CPU suite 652 passed, 11 skipped, 1 warning; eight configured workflows passed | Tested contracts and integrations, not real incident triage quality |
+| Interactive DEMO | Inert scenario simulator, broker-backed ingestion, worker processing, status/timeline and epoch-fenced DEMO-only reset | PR #146 Compose integration; PR #158 verifies dedicated reset token, tenant RLS, privilege boundaries and cross-tenant denial | Disposable local lab target, not the public Render showcase |
+| LIVE ingestion | Separate API and worker, JWT/RBAC boundary, Kafka mTLS/ACL, normalisation, PostgreSQL and S3-compatible evidence path | PR #146 dual-runtime Compose integration and later main-branch integration checks | Controlled synthetic telemetry only; no customer or production traffic |
+| PostgreSQL security | Restricted runtime roles, fixed-tenant RLS, forced policies and separated DEMO/LIVE grants | PR #155 and #158 runtime acceptance, including attempts to spoof tenant context and denied operations | Not a replacement for external security assessment or review of deployment-specific identities |
+| Database recovery | LIVE scratch restore and orderly dependency-restart persistence | PR #155 Compose acceptance | No independent off-host backup, PITR or region-loss recovery |
+| Object evidence recovery | Restricted LIVE application identity copies and restores a synthetic content-addressed object following a simulated delete marker | PR #159 Compose integration; object bytes, key, metadata and SHA-256 verified | Same ephemeral object-store environment; no independent media, off-host copy or WORM/PITR guarantee |
+| Dashboard and cases | DEMO lab view, LIVE case workflow, server-side secret proxies and access controls | CPU tests, dashboard build and Compose HTTP smoke | Independent browser walkthrough and usability study not recorded |
+| Deterministic verifier | Fixed repository-owned Docker/strace and Foundry fixtures; distinct exploit, no-exploit, harness-error, timeout and inconclusive semantics | Named M4 fixture workflows | Not arbitrary third-party code, real malware or VM-grade isolation |
+| Supply-chain context | SBOM and positive-only OpenSSF/Datadog enrichment, CISA KEV, Sigstore/in-toto provenance preparation and bounded static candidate routes | Feed compatibility, admission and relay workflows | Context and candidates are not verified labels or standalone vulnerability verdicts |
+
+## Exact validation references
+
+- PR #146: [merged dual-runtime implementation](https://github.com/Shrulex/chain2wire-soc/pull/146). Exact implementation head: 788a24dd3ddf51cb0131a98bf85db877ec972b4d. [CPU CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100249), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100222), [relay smoke](https://github.com/Shrulex/chain2wire-soc/actions/runs/49115100219), [post-merge dual-runtime smoke](https://github.com/Shrulex/chain2wire-soc/actions/runs/49124257318).
+- PR #155: [PostgreSQL tenant RLS and LIVE database recovery](https://github.com/Shrulex/chain2wire-soc/pull/155). [Compose integration evidence](https://github.com/Shrulex/chain2wire-soc/actions/runs/49147385150).
+- PR #158: [DEMO tenant RLS and reset acceptance](https://github.com/Shrulex/chain2wire-soc/pull/158). [Post-merge dual-runtime Compose check](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160152051).
+- PR #159: [restricted-role LIVE S3 backup and restore](https://github.com/Shrulex/chain2wire-soc/pull/159). Exact PR head: 0c6ed89a3377086426df865c220de87a2506de01. [CPU CI: 690 passed, 11 skipped, 1 warning](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897783), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897707), [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49160897709), [post-merge main Compose run](https://github.com/Shrulex/chain2wire-soc/actions/runs/49161175556).
+
+These links identify specific runs and tested commits. They are not blanket proof of every service topology, adversarial condition or deployment configuration.
+
+## Research question and hypotheses
+
+**Primary question:** Does explicit, auditable cross-source provenance correlation combined with independently measured deterministic verification improve multi-stage SOC investigation and disposition compared with isolated detectors, endpoint/time-window correlation and text-only alert triage?
+
+| Hypothesis | Required experiment | Current status |
+|---|---|---|
+| H1: exact identity/evidence links reduce false joins relative to endpoint/time matching | Independent source-to-event ground truth; edge precision/recall, false-link rate, orphan rate and coverage under clock skew, NAT, missing IDs, reuse and delayed telemetry | **Unconfirmed**; mechanism fixtures only |
+| H2: verifier-gated Investigator–Challenger–Judge decisions reduce unsupported escalations and false dismissals | Independently labelled incident bundles; text-only, score-only and rule baselines; false escalation/dismissal, abstention, review rate and evidence completeness | **Unconfirmed**; small synthetic policy fixture only |
+| H3: static and runtime package evidence adds value over either alone | Rights-cleared package-version corpus, family/time disjoint splits, audited labels and separately approved execution isolation | **Unconfirmed**; positive-only threat-intelligence context and fixed fixtures only |
+| H4: flow-interaction structure adds value beyond single-flow features | Labelled capture/session/host groups, temporal holdout and clearly defined attack/benign semantics | **Unconfirmed**; parser and synthetic drift evidence only |
+| H5: static/learned contract candidates plus deterministic verification improve contract disposition | Source rights, independent labels/exploit scenarios, clone/proxy grouping and fair baselines | **Unconfirmed**; fixtures and weak-label candidate screens only |
+
+### Synthetic mechanism evidence
+
+M6 records small, hand-authored synthetic ablations. They test whether explicit provenance references avoid some deliberately injected false links and whether evidence-gated policy abstains or escalates as designed. These results are useful as regression evidence only. The fixtures are too small and artificial to support statistical, field-performance or superiority claims.
+
+## Dataset and model status
+
+No balanced, independently label-audited public dataset is admitted for Chain2Wire performance evaluation. No public dataset model/checkpoint is claimed as trained, and no real-world Chain2Wire precision, recall, FPR or F1 is claimed.
+
+- **OpenSSF and Datadog:** positive-only software/package threat-intelligence context for SBOM review; absence is not benign ground truth.
+- **DIVE:** 22,330-row feature/label ID joins and a conservative opcode-feature family/time split were audited on ephemeral runners. Its eight labels are tool-voted and post-processed; there is no separate verified-safe class. A tabular model could measure agreement with this weak label process, not true vulnerability detection. Source-level rights and lineage limitations remain.
+- **SmartBugs Curated:** 143/143 contracts imported for parser/weak vulnerable-line localization; all source files lacked SPDX identifiers and remain rights-unreviewed. Unannotated code is not verified safe.
+- **OpTC:** strongest candidate for a bounded cross-layer feasibility study, but exact files, checksums, errata and event-to-ground-truth joins must be audited. The full release is not suitable for a laptop download.
+- **LANL Unified Host-and-Network:** useful for parser and identity-join coverage only; it is unlabelled and not a benign detection benchmark.
+- **ASE 2026 NPM, MalwareBench and Mendeley NPM V2:** not admitted pending reconciliation of source rights, release/label counts, package lineage and negative-label semantics.
+- **CESNET-QUIC22:** can support flow parsing or distribution-drift studies, not malicious-flow detection without a separate justified attack-label source.
+
+Do not create a synthetic cross-layer benchmark by attaching unrelated package, traffic and contract corpora. Keep evaluation tracks separate unless a source provides auditable identity links and independent incident-level labels.
+
+## Remaining operational and security gates
+
+1. Cross-mode denial tests across all API, broker ACL, object bucket/prefix, dashboard proxy, simulator/reset and network boundaries—not only PostgreSQL.
+2. Abrupt database, object-store and broker outages; worker termination; duplicate delivery; backpressure; retry/replay; and offset-commit ordering under load.
+3. Remote PostgreSQL CA/hostname verification and deployment-specific grants/RLS with real deployment identities.
+4. Independent off-host encrypted backups, object-store backup, PITR and a complete restore drill into an independent environment with separate credentials/key custody.
+5. External identity-provider acceptance for issuer, audience, tenant, role, expiry, not-before, JWKS/key rotation and revocation.
+6. Independent browser-level DEMO/LIVE acceptance and security review.
+7. Real-data research evaluation after rights, labels and split lineage pass admission.
+8. A separately threat-modelled VM/microVM or remote worker before any arbitrary hostile package or malware execution.
+
+## Deployment boundary
+
+The existing Render Free API/dashboard are the older read-only synthetic showcase. They are not the new interactive DEMO and must not receive LIVE telemetry. DEMO and LIVE profiles are controlled Compose lab targets. LIVE has not been deployed for real production traffic. No production SLA, HA, compliance certification, off-host/WORM disaster recovery, production identity-provider integration or autonomous containment is claimed. The zero-purchase rule remains in force.
+
+## Release decision
+
+**GO:** continued software development, controlled lab testing, inert examiner demonstrations, literature review and dataset feasibility work.  
+**NO-GO:** customer/production telemetry, production incident response, autonomous containment, arbitrary third-party package/malware execution, and real-world detection-performance claims without qualifying independent data.
+
+The next highest-value research task is a bounded OpTC feasibility audit: select a small complete set of endpoint/network files, pin exact checksums, inspect errata, and test event-to-red-team-ground-truth mapping before model training. If this cannot be audited, record that negative result and run valid subsystem studies instead.
