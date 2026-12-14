@@ -98,7 +98,9 @@ jobs:
           SOC_JWT_SIGNING_KEYS: '{"ci-k1":"ci-live-jwt-signing-secret-only-0123456789abcdef0123456789"}'
           SOC_JWT_ISSUER: "https://identity.example.test/"
           SOC_JWT_AUDIENCE: "chain2wire-live"
-        run: docker compose -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
+        run: |
+          docker compose -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
+          docker compose -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup config --quiet
 
       - name: Validate isolated interactive DEMO Compose configuration
         env:
