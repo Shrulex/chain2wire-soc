@@ -103,6 +103,13 @@ def test_broker_acl_script_keeps_demo_and_live_api_writes_on_their_own_topics():
         assert line not in script
 
 
+
+def test_live_token_revocation_table_is_scoped_to_runtime_read_insert_delete():
+    script = (ROOT / "scripts/create_soc_runtime_role.sh").read_text(encoding="utf-8")
+    grant = "GRANT SELECT, INSERT, DELETE ON TABLE public.live_token_revocations TO %I"
+    assert grant in script
+    assert "GRANT SELECT, INSERT, UPDATE ON TABLE public.live_token_revocations" not in script
+
 def test_runtime_probe_recognises_explicit_silo_permission_denials():
     probe = (ROOT / "eval/verify_data_plane_isolation.py").read_text(encoding="utf-8")
     expected = "Access Denied|AccessDenied|Forbidden|Insufficient permissions|not authorized"
