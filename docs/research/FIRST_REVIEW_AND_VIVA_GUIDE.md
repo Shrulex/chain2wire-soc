@@ -234,3 +234,8 @@ A bounded OpTC feasibility audit: pin a small complete set of endpoint/network f
 ## 14. Presentation rule
 
 For every statement, label it as implemented, tested on synthetic fixtures, tested on ephemeral integration infrastructure, measured on an admitted dataset, or proposed/unverified. Do not present external paper metrics or synthetic fixture accuracy as Chain2Wire results.
+
+
+## Concurrent reliability patch note
+
+At the time this guide was aligned to main, PR #161 was still open. It proposes DEMO/LIVE database-outage replay tests and a worker Kafka offset API correction. Treat it as pending implementation, not a completed feature, until its exact-head Compose acceptance passes and the change is merged.
