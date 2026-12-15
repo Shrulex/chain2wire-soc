@@ -1,6 +1,6 @@
 # LIVE operations and local deployment
 
-**Status (15 December 2026):** main is `02f5bb0e099d9f9a7d9b39dc72ba4f80c2f47bd9`. The unified DEMO/LIVE runtime, selected DB/RLS and recovery checks, worker replay/fail-stop work, OIDC/JWKS JWT verification, persistent LIVE JWT revocation, and age-encrypted-by-default PostgreSQL dump/restore scripts are merged. PR [#181](https://github.com/Shrulex/chain2wire-soc/pull/181) corrected OIDC verifier documentation; [#182](https://github.com/Shrulex/chain2wire-soc/pull/182) and [#183](https://github.com/Shrulex/chain2wire-soc/pull/183) implemented and tested persistent hash-only LIVE JWT revocation; [#184](https://github.com/Shrulex/chain2wire-soc/pull/184) added age-encrypted PostgreSQL backup/restore scripts; [#186](https://github.com/Shrulex/chain2wire-soc/pull/186) made real-age cryptographic round-trip and wrong-key rejection mandatory in CI; and [#189](https://github.com/Shrulex/chain2wire-soc/pull/189) added a real PostgreSQL/Compose acceptance test for the repository's encrypted backup and restore scripts. On the exact PR #189 head, CPU/contract and dashboard smoke tests, the real-age test, both dependency audits, and both DEMO and LIVE Compose jobs passed. The LIVE job verified JWT ingestion, durable worker persistence, S3 delete-marker restore, Postgres grants/RLS, and age-encrypted PostgreSQL backup into a scratch database, including wrong-key rejection and source/restore snapshot plus audit-chain comparison. These are disposable in-stack lab/CI checks—not off-host disaster recovery, HA, production certification, independent key custody, or proof of detector accuracy. The existing Render services remain a separate read-only synthetic showcase.
+**Status (15 December 2026):** main is `72f31823bcd1806361882c845bb4e609baaa21fa` (PR #191). The unified DEMO/LIVE runtime, DB/RLS and selected replay/failure checks, OIDC/JWKS verification, persistent LIVE JWT revocation, age-encrypted PostgreSQL backup/restore, and bounded age-encrypted S3 object snapshot/additive restore are merged. PR [#189](https://github.com/Shrulex/chain2wire-soc/pull/189)/[#190](https://github.com/Shrulex/chain2wire-soc/pull/190) verified real age encryption and a scratch PostgreSQL restore; PR [#191](https://github.com/Shrulex/chain2wire-soc/pull/191) added visible LIVE raw/evidence object snapshot and additive restore. PR #191 exact-head [CPU/real-age CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49388554269), [dependency audits](https://github.com/Shrulex/chain2wire-soc/actions/runs/49388554204) and [DEMO/LIVE Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49388554372) passed; post-merge [main Compose run #49389567936](https://github.com/Shrulex/chain2wire-soc/actions/runs/49389567936) also passed both runtime jobs. These are disposable in-stack lab/CI checks—not off-host disaster recovery, HA, production certification, independent key custody, or detector-performance evidence. The existing Render services remain a separate read-only synthetic showcase.
 ## Isolation contract
 
 | Plane | DEMO | LIVE |
@@ -155,6 +155,59 @@ The restore verifies the SHA-256 sidecar before decrypting, streams the authenti
 Unencrypted `.dump` compatibility is disabled by default. Both backup and restore require `ALLOW_UNENCRYPTED_BACKUP=1`; backup additionally requires `BACKUP_ENCRYPTION=none`. This is only for disposable, non-sensitive lab data. Do not use the plaintext option for LIVE or valuable evidence.
 
 This procedure covers **PostgreSQL only**. It does not back up SILO objects, broker offsets, secrets, PKI or deployment configuration; does not schedule or copy files to an off-host destination; and does not provide PITR, replication or a tested host-loss disaster-recovery service. CI now requires the real `age` and `age-keygen` binaries for cryptographic round-trip and wrong-key rejection. The LIVE Compose acceptance also runs the repository backup/restore scripts against a disposable source PostgreSQL database and uniquely named scratch restore database: it verifies ciphertext SHA-256, restrictive file mode, no plaintext dump publication, wrong-identity rejection without creating application tables, correct-key restore, the LIVE JWT revocation-table fingerprint, table-count snapshot equality and LIVE/SOC audit-chain continuity. The scratch database is dropped and the ephemeral keys/ciphertext are removed at job exit. This validates a same-host ephemeral restore only; it does not prove copying to a separately controlled recovery host, independent key custody, object-store recovery, PITR, cross-region replication or host-loss recovery.
+
+
+### LIVE object bucket snapshot and additive restore
+
+PR #191 adds a second backup path for the **currently visible** canonical LIVE raw and evidence objects. This is separate from the PostgreSQL dump. The archive is streamed through the trusted `age` executable; plaintext TAR contents are not written to the helper filesystem. Restore validates the archive and every object before the first destination write, then restores only missing objects. Existing objects are re-read and verified rather than overwritten.
+
+The optional `object-backup` helper profile is a small, isolated local-lab utility. It joins only the internal LIVE object-store network; it has a read-only root filesystem, no Linux capabilities and a bounded temporary filesystem. The Compose helper caps the snapshot at 5,000 objects, 10 MiB per object, 50 MiB aggregate source bytes and 64 MiB encrypted archive. It is not intended for larger production datasets or as an automated scheduled backup job.
+
+Create a **separate** private age identity for object archives on a trusted operator host. Do not reuse the database backup identity:
+
+       install -d -m 700 "$HOME/.config/chain2wire"
+       age-keygen -o "$HOME/.config/chain2wire/live-object-archive-identity.txt"
+       chmod 600 "$HOME/.config/chain2wire/live-object-archive-identity.txt"
+       grep '^# public key:' "$HOME/.config/chain2wire/live-object-archive-identity.txt" | sed 's/^# public key: //'
+
+Copy the resulting `age1…` public recipient value into the shell variable. The private identity remains only on the recovery host, protected with mode 0600, and is never committed or placed in `.env.live`.
+
+Start only the optional archive helper and its required LIVE object-store dependencies:
+
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup up -d --build live-object-archive
+
+Set the public recipient and a new, unique archive name. Use the same basename inside and outside the container so the checksum sidecar remains portable:
+
+       export LIVE_OBJECT_AGE_RECIPIENT="age1..."
+       export LIVE_OBJECT_BACKUP_DIR="$HOME/chain2wire-backups/live-objects"
+       install -d -m 700 "$LIVE_OBJECT_BACKUP_DIR"
+       export LIVE_OBJECT_ARCHIVE_NAME="chain2wire-live-objects-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
+
+Create the encrypted snapshot inside the helper, then stream only the ciphertext and checksum sidecar to the operator host. Do not use a plaintext archive or put the private identity in the container for backup:
+
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive python -m services.live.object_backup backup --recipient "$LIVE_OBJECT_AGE_RECIPIENT" --output "/tmp/$LIVE_OBJECT_ARCHIVE_NAME"
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive cat "/tmp/$LIVE_OBJECT_ARCHIVE_NAME" > "$LIVE_OBJECT_BACKUP_DIR/$LIVE_OBJECT_ARCHIVE_NAME"
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive cat "/tmp/$LIVE_OBJECT_ARCHIVE_NAME.sha256" > "$LIVE_OBJECT_BACKUP_DIR/$LIVE_OBJECT_ARCHIVE_NAME.sha256"
+       chmod 600 "$LIVE_OBJECT_BACKUP_DIR/$LIVE_OBJECT_ARCHIVE_NAME" "$LIVE_OBJECT_BACKUP_DIR/$LIVE_OBJECT_ARCHIVE_NAME.sha256"
+       (cd "$LIVE_OBJECT_BACKUP_DIR" && sha256sum -c "$LIVE_OBJECT_ARCHIVE_NAME.sha256")
+
+Copy the ciphertext and sidecar to a separately controlled off-host destination and verify the checksum again there. Keep the private age identity in independent key custody, not beside the archive. The repository does not automate that transfer, provide a remote destination or test recovery-host key custody.
+
+For restore, bring up the same isolated helper in the destination environment, then securely stream the ciphertext, sidecar and protected private identity into its temporary filesystem. This procedure writes only encrypted archive bytes and the private key to the bounded tmpfs; never paste the key contents into a command:
+
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive sh -c 'umask 077; cat > /tmp/restore.tar.gz.age' < "$LIVE_OBJECT_BACKUP_DIR/$LIVE_OBJECT_ARCHIVE_NAME"
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive sh -c 'umask 077; cat > /tmp/restore.tar.gz.age.sha256' < "$LIVE_OBJECT_BACKUP_DIR/$LIVE_OBJECT_ARCHIVE_NAME.sha256"
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive sh -c 'umask 077; cat > /tmp/live-object-identity.txt' < "$HOME/.config/chain2wire/live-object-archive-identity.txt"
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive python -m services.live.object_backup restore --backup /tmp/restore.tar.gz.age --identity /tmp/live-object-identity.txt
+
+The restore runs a complete preflight/authentication pass before a second authenticated apply pass. It is additive and idempotent: missing canonical LIVE objects are recreated; existing objects are re-read and SHA-256 verified; conflicting or corrupted objects cause failure; no destination object is deleted or overwritten. Verify the JSON report, application event references and audit-chain continuity before reopening ingestion. If archive bucket names differ from destination configuration, restore refuses it.
+
+After the operation, remove the temporary archive, sidecar and private identity from the helper and stop it:
+
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup exec -T live-object-archive rm -f /tmp/restore.tar.gz.age /tmp/restore.tar.gz.age.sha256 /tmp/live-object-identity.txt
+       docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup stop live-object-archive
+
+This snapshot is **not** an S3 version-history export: keys hidden by delete markers are not listed, version IDs/delete-marker history are not preserved, and deleted/hidden objects are not resurrected. It does not back up Kafka offsets, secrets, PKI, deployment configuration, PostgreSQL or service state. It is not PITR, WORM/object-lock, cross-region replication, host-loss DR or HA. For production use, separately validate object-store retention/permissions and perform a full off-host restore into an independent environment.
 
 Stop services without deleting data:
 
