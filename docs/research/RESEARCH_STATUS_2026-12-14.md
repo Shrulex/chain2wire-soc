@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 15 December 2026  
-**Application main baseline:** 72f31823bcd1806361882c845bb4e609baaa21fa  
+**Application main baseline:** 9f5684171f1b67e444f865dbb810147b901d0b85  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -16,7 +16,7 @@ It is **not yet a production SOC service or an empirically validated detector**.
 |---|---|---|---|
 | Shared SOC engine | Shared schemas, provenance correlation, deterministic Investigator–Challenger–Judge policy, mode-specific API and worker adapters | PR #146 merged; exact-head CPU suite 652 passed, 11 skipped, 1 warning; eight configured workflows passed | Tested contracts and integrations, not real incident triage quality |
 | Interactive DEMO | Inert scenario simulator, broker-backed ingestion, worker processing, status/timeline and epoch-fenced DEMO-only reset | PR #146 Compose integration; PR #158 verifies dedicated reset token, tenant RLS, privilege boundaries and cross-tenant denial | Disposable local lab target, not the public Render showcase |
-| Worker offset safety | LIVE worker uses at-least-once persistence and fail-stops if it cannot seek back to a failed record; transient object-store `ConnectionError` is not quarantined or committed and the original offset is sought | PR #170 exact head: 715 passed, 11 skipped, 1 warning; dependency audit passed; DEMO/LIVE Compose jobs passed | Unit-level injected object-store error and failed-seek regression; arbitrary S3/broker outage, partition rebalance and sustained backpressure still need integration fault injection |
+| Worker offset safety | Both LIVE and shared DEMO/SOC workers fail-stop if rewinding a failed Kafka offset fails; PR #172 also exercises an actual disposable LIVE MinIO stop/restart with offset retention and exactly-one replay | PR #170, #172 and #192 exact-head CPU, dependency and dual-runtime checks passed | Broker outage, partition rebalance, uncertain acknowledgement and sustained backpressure remain untested; this does not establish broker HA or arbitrary recovery |
 | LIVE ingestion | Separate API and worker, JWT/RBAC boundary, Kafka mTLS/ACL, normalisation, PostgreSQL and S3-compatible evidence path | PR #146 dual-runtime Compose integration and later main-branch integration checks | Controlled synthetic telemetry only; no customer or production traffic |
 | PostgreSQL security | Restricted runtime roles, fixed-tenant RLS, forced policies and separated DEMO/LIVE grants | PR #155 and #158 runtime acceptance, including attempts to spoof tenant context and denied operations | Not a replacement for external security assessment or review of deployment-specific identities |
 | Database recovery | LIVE scratch restore and orderly dependency-restart persistence | PR #155 Compose acceptance | No independent off-host backup, PITR or region-loss recovery |
@@ -147,7 +147,7 @@ No new public-data model, OpTC acquisition, dataset admission or detection metri
 
 ## Current engineering state — PRs #181–#191 — 15 December 2026
 
-Application main is `72f31823bcd1806361882c845bb4e609baaa21fa` (PR #191). The merged engineering baseline includes:
+Application main is `9f5684171f1b67e444f865dbb810147b901d0b85` (PR #192). The merged engineering baseline includes:
 
 - **OIDC operations accuracy — PR #181:** the LIVE operations guide describes asymmetric JWKS verification and HS256 only as a local compatibility fallback. `iat` and `exp` are required; `nbf` is validated when present.
 - **Persistent LIVE token revocation — PR #182:** migration `0004_live_token_revocations` stores namespaced SHA-256 fingerprints of `jti`; an Admin-only API transaction records revocation and append-only audit-chain evidence. Protected LIVE JWT endpoints consult revocation state and fail closed if PostgreSQL cannot answer. Retention is 61 minutes to cover the one-hour token lifetime plus clock-skew leeway.
@@ -161,3 +161,6 @@ These are software and disposable integration results, not detector-performance 
 The corrected OpTC Version 1.0 release remains the preferred candidate for the cross-layer hypothesis, but it is **not admitted**: its Custom Dataset Terms have not been accepted, no archive was downloaded, and no independent ground-truth bridge has been demonstrated. Any future admission must preserve source-native labels separately from inferred links, record hashes/licence/terms and prove group/time split integrity before training. Positive-only feeds (CISA KEV, OpenSSF and similar sources) remain enrichment/context, not balanced benchmark labels.
 
 The research question remains falsifiable: whether explicit cross-layer provenance joins plus deterministic verification improve alert precision/auditability and reduce false-positive triage versus isolated detectors and text-only triage, and what recall/coverage they sacrifice. The experiment is not complete until the same frozen dataset/splits are used for baselines, per-family and temporal holdouts, group bootstrap confidence intervals, calibration, alert workload, latency/resource measurements and ablations. H1–H5 remain unconfirmed.
+
+
+- **Shared DEMO/SOC offset fail-stop — PR #192:** the shared worker now stops and raises a fatal error when it cannot rewind to the failed Kafka offset; regression coverage proves only one poll, zero commits and no later record processing after failed seek. Exact-head [CPU/age crypto](https://github.com/Shrulex/chain2wire-soc/actions/runs/49587178411), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49587178541) and [dual-runtime Compose](https://github.com/Shrulex/chain2wire-soc/actions/runs/49587178427) passed both runtime jobs. This does not establish Redpanda outage recovery, partition rebalances or sustained backpressure.
