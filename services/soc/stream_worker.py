@@ -291,8 +291,14 @@ def run_stream_worker(
                     try:
                         from kafka.structs import TopicPartition
                         bus.seek(TopicPartition(message.topic, message.partition), message.offset)
-                    except Exception:
-                        logger.exception("SOC stream seek recovery failed")
+                    except Exception as seek_exc:
+                        # Continuing after a failed rewind could let a later
+                        # commit move the group offset past this unprocessed record.
+                        logger.exception("SOC stream seek recovery failed; stopping worker")
+                        stop.set()
+                        raise RuntimeError(
+                            "SOC stream worker cannot safely rewind the failed offset; stopping to prevent offset loss"
+                        ) from seek_exc
                     sleep(2)
                     break
     finally:
