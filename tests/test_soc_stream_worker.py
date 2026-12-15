@@ -270,14 +270,17 @@ class WorkerMessage:
 
 
 class WorkerConsumer:
-    def __init__(self, message, stop_event):
+    def __init__(self, message, stop_event, *, seek_failure=None):
         self.message = message
         self.stop_event = stop_event
+        self.seek_failure = seek_failure
         self.commits = 0
         self.seeks = []
+        self.polls = 0
         self.closed = False
 
     def poll(self, **_kwargs):
+        self.polls += 1
         if self.message is None:
             return {}
         message, self.message = self.message, None
@@ -289,6 +292,8 @@ class WorkerConsumer:
 
     def seek(self, topic_partition, offset):
         self.seeks.append((topic_partition, offset))
+        if self.seek_failure is not None:
+            raise self.seek_failure
         self.stop_event.set()
 
     def close(self, **_kwargs):
@@ -327,4 +332,38 @@ def test_shared_soc_worker_uses_kafka_python_commit_and_seek_contract(monkeypatc
         assert topic_partition.topic == message.topic
         assert topic_partition.partition == message.partition
         assert offset == message.offset
+    assert consumer.closed
+
+
+def test_shared_soc_worker_fails_stop_when_offset_rewind_fails(monkeypatch):
+    settings = _settings("demo")
+    store, objects, dlq = Store(epoch=1), Objects(), DLQ()
+    engine = Engine(failure=OSError("temporary PostgreSQL outage"))
+    message = WorkerMessage("demo")
+    stop = threading.Event()
+    consumer = WorkerConsumer(
+        message,
+        stop,
+        seek_failure=OSError("broker connection lost during seek"),
+    )
+
+    monkeypatch.setattr("services.soc.stream_worker.SharedSocEngine", lambda _store: engine)
+    monkeypatch.setattr("services.soc.stream_worker.signal.signal", lambda *_args: None)
+
+    with pytest.raises(RuntimeError, match="cannot safely rewind"):
+        run_stream_worker(
+            settings=settings,
+            store=store,
+            consumer=consumer,
+            dlq=dlq,
+            object_store=objects,
+            stop_event=stop,
+            sleep=lambda _seconds: None,
+        )
+
+    assert stop.is_set()
+    assert consumer.polls == 1
+    assert consumer.commits == 0
+    assert len(consumer.seeks) == 1
+    assert consumer.seeks[0][1] == message.offset
     assert consumer.closed
