@@ -2,7 +2,7 @@
 
 **Revision:** 1.3  
 **Date:** 15 December 2026  
-**Baseline:** main `72f31823bcd1806361882c845bb4e609baaa21fa` (PR #191 merged)  
+**Baseline:** main `9f5684171f1b67e444f865dbb810147b901d0b85` (PR #192 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,7 +10,7 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `72f31823bcd1806361882c845bb4e609baaa21fa` (PR #191). In addition to the consolidated runtime, DB/RLS, worker replay/fail-stop, OIDC/JWKS, persistent LIVE JWT revocation and age-encrypted PostgreSQL backup/restore, main now includes a bounded age-encrypted snapshot and additive restore for currently visible LIVE raw/evidence objects. Exact PR #191 CPU, dependency-security and dual-runtime Compose evidence is linked in the 15 December milestone below. This snapshot is not off-host disaster recovery.
+- The default branch `main` is at `9f5684171f1b67e444f865dbb810147b901d0b85` (PR #192 merged). The platform includes the unified DEMO/LIVE runtime, DB/RLS, worker replay and fail-stop protections in both LIVE and shared DEMO/SOC workers, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL backup/restore and a bounded age-encrypted snapshot/additive restore for currently visible LIVE raw/evidence objects. PR #191 and #192 exact-head evidence is linked below; none of these same-host acceptance tests constitutes off-host DR.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
@@ -203,7 +203,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 5. Current go/no-go decision
 
-**Application main:** `72f31823bcd1806361882c845bb4e609baaa21fa` (PR #191 merged). The interactive DEMO/LIVE Compose profiles, tenant-bound database controls, OIDC/JWKS verification, persistent LIVE token revocation, age-encrypted PostgreSQL backup/restore, and bounded encrypted LIVE object snapshot/additive restore are implemented. Exact PR #191 CPU/contract CI, Python/dashboard dependency audits and DEMO/LIVE Compose integration all passed; its CI age job installed real `age`/`age-keygen` and required encryption/decryption plus wrong-key rejection. The post-merge main dual-runtime Compose run #49389567936 also passed both DEMO and LIVE jobs.
+**Application main:** `9f5684171f1b67e444f865dbb810147b901d0b85` (PR #192 merged after PR #191). The interactive DEMO/LIVE Compose profiles, tenant-bound database controls, OIDC/JWKS verification, persistent LIVE token revocation, age-encrypted PostgreSQL backup/restore, encrypted LIVE object snapshot/additive restore, and fail-stop offset recovery in both LIVE and shared DEMO/SOC workers are merged. PR #191's exact-head CPU/real-age, dependency and dual-runtime Compose checks passed; PR #192's exact-head CPU, age crypto, dependency and both runtime Compose jobs also passed. Main remains a single-host controlled lab; neither acceptance establishes off-host DR or HA.
 
 **Hosted Render:** the existing Free deployment remains the older read-only synthetic showcase. No LIVE telemetry is sent to it. Hosted LIVE is NO-GO under the zero-purchase constraint and because durable independent infrastructure, external identity, monitoring, backups and recovery have not been supplied.
 
@@ -290,3 +290,17 @@ Exact-head evidence:
 - Post-merge [main dual-runtime Compose run #49389567936](https://github.com/Shrulex/chain2wire-soc/actions/runs/49389567936): DEMO and LIVE jobs passed.
 
 The archive captures only objects visible at snapshot time under the two canonical LIVE prefixes. It does not preserve S3 version IDs/delete-marker history or recover keys already hidden by delete markers; it does not back up Kafka offsets, secrets, PKI or deployment configuration, and it does not automate off-host transfer or independent age-key custody. The Compose helper is resource-capped and is a local-lab operator utility, not an independently operated backup service. Production LIVE remains NO-GO. The research boundary is unchanged: no real-world dataset is admitted and no detection-performance metric is claimed.
+
+
+## PR #192 — shared DEMO/SOC worker offset fail-stop — 15 December 2026
+
+PR [#192](https://github.com/Shrulex/chain2wire-soc/pull/192) merged to main as `9f5684171f1b67e444f865dbb810147b901d0b85` (exact PR head `17b8fbe1b19ca80271c008cf98f33483543f43cf`). The shared `services/soc/stream_worker.py` previously logged a failed Kafka offset rewind and continued polling. A later commit could move the partition's committed offset beyond an unprocessed record. It now sets the stop event and raises a fatal error when the rewind fails, matching the fail-stop invariant already present in the LIVE worker.
+
+The regression test injects both a processing/storage failure and a broker failure during `seek()`. It asserts that the worker raises, the stop event is set, only one poll occurs, no commit occurs, the original offset is sought once, and the consumer closes.
+
+Exact PR-head validation:
+- [CPU/contract CI and real age crypto](https://github.com/Shrulex/chain2wire-soc/actions/runs/49587178411): passed.
+- [Python and dashboard dependency-security audits](https://github.com/Shrulex/chain2wire-soc/actions/runs/49587178541): passed.
+- [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49587178427): both LIVE and DEMO jobs passed.
+
+This closes the shared-worker parity gap for the tested failed-rewind path. It does not test Redpanda outage/recovery, partition revocation/rebalance, uncertain broker acknowledgements, arbitrary worker termination, sustained backpressure or multi-node Kafka HA.
