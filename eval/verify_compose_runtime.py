@@ -1163,6 +1163,50 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
         demo_rebalance_restart_count_after > demo_rebalance["worker_restart_count_before"]
     )
 
+    demo_abrupt_rebalance = _exercise_consumer_group_rebalance(
+        "demo",
+        publish=publish_demo_rebalance_batch,
+        timeout=max(timeout, 180),
+        member_loss="abrupt",
+    )
+    demo_abrupt_published = demo_abrupt_rebalance["published"]
+    demo_abrupt_ids = demo_abrupt_published["event_ids"]
+    demo_abrupt_runs: list[dict[str, Any]] = []
+    demo_abrupt_deadline = time.monotonic() + max(timeout, 180)
+    while time.monotonic() < demo_abrupt_deadline:
+        all_complete = True
+        demo_abrupt_runs = []
+        for run_id in demo_abrupt_published["run_ids"]:
+            body = expect(base + "/api/v1/demo/runs/" + run_id, token=read_token)
+            candidate = body.get("run") if isinstance(body, dict) else None
+            if not isinstance(candidate, dict):
+                all_complete = False
+                continue
+            demo_abrupt_runs.append(candidate)
+            if candidate.get("status") != "COMPLETED":
+                all_complete = False
+        if all_complete and len(demo_abrupt_runs) == len(demo_abrupt_published["run_ids"]):
+            break
+        time.sleep(2)
+    if (
+        len(demo_abrupt_runs) != len(demo_abrupt_published["run_ids"])
+        or any(item.get("status") != "COMPLETED" for item in demo_abrupt_runs)
+    ):
+        raise RuntimeError("DEMO worker did not reclaim partitions after abrupt member loss")
+    demo_abrupt_ingested_ids: list[str] = []
+    for candidate in demo_abrupt_runs:
+        for event in candidate.get("events", []):
+            if not isinstance(event, dict) or event.get("stage") != "ingestion":
+                continue
+            payload = event.get("payload")
+            if isinstance(payload, dict) and isinstance(payload.get("record_id"), str):
+                demo_abrupt_ingested_ids.append(payload["record_id"])
+    if sorted(demo_abrupt_ingested_ids) != sorted(demo_abrupt_ids):
+        raise RuntimeError("DEMO worker did not ingest every record exactly once after abrupt member loss")
+    demo_abrupt_restart_count_after = _compose_restart_count("demo", "demo-worker")
+    if demo_abrupt_restart_count_after > demo_abrupt_rebalance["worker_restart_count_before"]:
+        raise RuntimeError("DEMO original worker restarted during abrupt consumer-member loss")
+
     return {
         "passed": True,
         "mode": "DEMO",
@@ -1203,6 +1247,21 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             "worker_restart_count_before": demo_rebalance["worker_restart_count_before"],
             "worker_restart_count_after": demo_rebalance_restart_count_after,
             "worker_container_restarted": demo_rebalance_worker_restarted,
+            "soar_execution_performed": False,
+        },
+        "abrupt_member_loss_recovery": {
+            "group_id": demo_abrupt_rebalance["group_id"],
+            "assigned_partitions": demo_abrupt_rebalance["assigned_partitions"],
+            "topic_partition_count": demo_abrupt_rebalance["topic_partition_count"],
+            "probe_consumed_uncommitted_event": demo_abrupt_rebalance["probe_consumed_event_id"],
+            "probe_commits_attempted": demo_abrupt_rebalance["probe_commits_attempted"],
+            "probe_killed_ungracefully": demo_abrupt_rebalance["probe_killed_ungracefully"],
+            "expected_event_count": len(demo_abrupt_ids),
+            "all_records_persisted_once_after_member_loss": True,
+            "runs_completed": len(demo_abrupt_runs),
+            "worker_restart_count_before": demo_abrupt_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": demo_abrupt_restart_count_after,
+            "worker_container_restarted": False,
             "soar_execution_performed": False,
         },
     }
@@ -1633,29 +1692,32 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if broker_health is None:
         raise RuntimeError("LIVE worker heartbeat did not recover after the Redpanda outage")
 
-    rebalance_raw_lines = []
-    for index in range(24):
-        item = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "event_type": "alert",
-            "src_ip": "203.0.113.44",
-            "src_port": 54000 + index,
-            "dest_ip": "198.51.100.88",
-            "dest_port": 53,
-            "proto": "UDP",
-            "flow_id": 987655000 + index,
-            "alert": {
-                "signature": f"Chain2Wire LIVE consumer-group rebalance probe {index:02d}",
-                "category": "Potentially Bad Traffic",
-                "severity": 2,
-            },
-            "app_proto": "dns",
-            "custom_sensor": "chain2wire-compose-ci-consumer-group-rebalance",
-        }
-        rebalance_raw_lines.append(json.dumps(item, separators=(",", ":")))
-    rebalance_raw = ("\n".join(rebalance_raw_lines) + "\n").encode("utf-8")
+    rebalance_cycle = 0
 
     def publish_live_rebalance_batch() -> dict[str, Any]:
+        nonlocal rebalance_cycle
+        rebalance_cycle += 1
+        rebalance_raw_lines = []
+        for index in range(24):
+            item = {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "event_type": "alert",
+                "src_ip": "203.0.113.44",
+                "src_port": 54000 + index,
+                "dest_ip": "198.51.100.88",
+                "dest_port": 53,
+                "proto": "UDP",
+                "flow_id": 987655000 + (rebalance_cycle * 1000) + index,
+                "alert": {
+                    "signature": f"Chain2Wire LIVE consumer-group rebalance cycle {rebalance_cycle} probe {index:02d}",
+                    "category": "Potentially Bad Traffic",
+                    "severity": 2,
+                },
+                "app_proto": "dns",
+                "custom_sensor": f"chain2wire-compose-ci-consumer-group-rebalance-cycle-{rebalance_cycle}",
+            }
+            rebalance_raw_lines.append(json.dumps(item, separators=(",", ":")))
+        rebalance_raw = ("\\n".join(rebalance_raw_lines) + "\\n").encode("utf-8")
         rebalance_status, accepted_body = request(
             base + "/v1/telemetry",
             method="POST",
@@ -1663,7 +1725,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             payload=rebalance_raw,
             headers={
                 "X-Source-Format": "auto",
-                "X-Source-Name": "chain2wire-compose-ci-consumer-group-rebalance.jsonl",
+                "X-Source-Name": f"chain2wire-compose-ci-consumer-group-rebalance-cycle-{rebalance_cycle}.jsonl",
                 "Content-Type": "application/x-ndjson",
             },
         )
@@ -1719,6 +1781,47 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     live_rebalance_worker_restarted = (
         live_rebalance_restart_count_after > live_rebalance["worker_restart_count_before"]
     )
+
+    live_abrupt_rebalance = _exercise_consumer_group_rebalance(
+        "live",
+        publish=publish_live_rebalance_batch,
+        timeout=max(timeout, 180),
+        member_loss="abrupt",
+    )
+    live_abrupt_ids = live_abrupt_rebalance["published"]["event_ids"]
+    live_abrupt_deadline = time.monotonic() + max(timeout, 180)
+    live_abrupt_items: list[dict[str, Any]] = []
+    live_abrupt_health: dict[str, Any] | None = None
+    while time.monotonic() < live_abrupt_deadline:
+        body = expect(base + "/v1/events?limit=100", token=read_token)
+        current_items = body.get("items") if isinstance(body, dict) else None
+        if isinstance(current_items, list):
+            live_abrupt_items = [
+                item for item in current_items if item.get("event_id") in set(live_abrupt_ids)
+            ]
+        candidate_health = expect(base + "/healthz")
+        if candidate_health.get("status") == "ok" and candidate_health.get("worker_ready") is True:
+            live_abrupt_health = candidate_health
+        counts: dict[str, int] = {}
+        for item in live_abrupt_items:
+            key = item.get("event_id")
+            if isinstance(key, str):
+                counts[key] = counts.get(key, 0) + 1
+        if all(counts.get(event_id) == 1 for event_id in live_abrupt_ids) and live_abrupt_health is not None:
+            break
+        time.sleep(2)
+    live_abrupt_counts: dict[str, int] = {}
+    for item in live_abrupt_items:
+        key = item.get("event_id")
+        if isinstance(key, str):
+            live_abrupt_counts[key] = live_abrupt_counts.get(key, 0) + 1
+    if not all(live_abrupt_counts.get(event_id) == 1 for event_id in live_abrupt_ids):
+        raise RuntimeError("LIVE worker did not persist every record exactly once after abrupt member loss")
+    if live_abrupt_health is None:
+        raise RuntimeError("LIVE worker heartbeat did not recover after abrupt consumer-member loss")
+    live_abrupt_restart_count_after = _compose_restart_count("live", "live-worker")
+    if live_abrupt_restart_count_after > live_abrupt_rebalance["worker_restart_count_before"]:
+        raise RuntimeError("LIVE original worker restarted during abrupt consumer-member loss")
 
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
@@ -1817,6 +1920,19 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "worker_restart_count_before": live_rebalance["worker_restart_count_before"],
             "worker_restart_count_after": live_rebalance_restart_count_after,
             "worker_container_restarted": live_rebalance_worker_restarted,
+        },
+        "abrupt_member_loss_recovery": {
+            "group_id": live_abrupt_rebalance["group_id"],
+            "assigned_partitions": live_abrupt_rebalance["assigned_partitions"],
+            "topic_partition_count": live_abrupt_rebalance["topic_partition_count"],
+            "probe_consumed_uncommitted_event": live_abrupt_rebalance["probe_consumed_event_id"],
+            "probe_commits_attempted": live_abrupt_rebalance["probe_commits_attempted"],
+            "probe_killed_ungracefully": live_abrupt_rebalance["probe_killed_ungracefully"],
+            "expected_event_count": len(live_abrupt_ids),
+            "all_records_persisted_once_after_member_loss": True,
+            "worker_restart_count_before": live_abrupt_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": live_abrupt_restart_count_after,
+            "worker_container_restarted": False,
         },
         "restart_recovery": {
             "services_restarted": list(restarted_services),
