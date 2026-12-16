@@ -94,6 +94,7 @@ def _validate_label_provenance(manifest: dict[str, Any]) -> dict[str, Any]:
         "adjudication_policy",
         "review_reference",
         "reviewed_by",
+        "agreement_metric",
         "positive_label_definition",
         "negative_label_definition",
         "unknown_policy",
@@ -507,7 +508,7 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
               "seed": seed, "threshold_selection_split": "validation",
               "test_split_used_for_threshold_selection": False, "bootstrap_unit": "group_id"}
     family_slices = summarize_family_slices(test_rows, threshold["threshold"])
-    return {"benchmark_version": "m7-group-bootstrap-0.3.0",
+    return {"benchmark_version": "m7-group-bootstrap-0.4.0",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source_commit": source_commit.lower(), "model_id": model_ids[0],
             "dataset": {"dataset_id": manifest["dataset_id"], "release": manifest["release"],
