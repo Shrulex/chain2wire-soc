@@ -354,7 +354,12 @@ def test_worker_backlog_helper_pauses_two_bursts_then_unpauses_and_measures(monk
         actions.append((mode, verb, service))
 
     def publish():
-        value = {"event_count": 5, "burst_number": len(published) + 1}
+        burst_number = len(published) + 1
+        value = {
+            "event_count": 5,
+            "burst_number": burst_number,
+            "event_ids": [f"event-{burst_number}-{index}" for index in range(5)],
+        }
         published.append(value)
         return value
 
@@ -413,7 +418,7 @@ def test_worker_backlog_helper_attempts_unpause_when_pause_command_reports_failu
     with pytest.raises(OSError, match="after applying the state"):
         _exercise_worker_backlog_drain(
             "demo",
-            publish_burst=lambda: {"event_count": 1},
+            publish_burst=lambda: {"event_count": 1, "event_ids": ["demo-event-1"]},
             assert_held=lambda _bursts: None,
             wait_for_drain=lambda *_args: {"persisted_event_count": 1, "persisted_once": True},
         )
@@ -436,7 +441,7 @@ def test_worker_backlog_helper_attempts_unpause_when_held_assertion_fails(monkey
     with pytest.raises(AssertionError, match="record was durable while paused"):
         _exercise_worker_backlog_drain(
             "demo",
-            publish_burst=lambda: {"event_count": 2},
+            publish_burst=lambda: {"event_count": 2, "event_ids": ["demo-event-1", "demo-event-2"]},
             assert_held=lambda _bursts: (_ for _ in ()).throw(
                 AssertionError("record was durable while paused")
             ),
