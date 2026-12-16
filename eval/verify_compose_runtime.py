@@ -329,7 +329,6 @@ def _exercise_consumer_group_rebalance(
             or consumed.get("event_id") not in event_ids
         ):
             raise RuntimeError(f"{selected.upper()} Kafka probe committed or consumed an unrelated record")
-        restart_count_after = _compose_restart_count(selected, worker)
         return {
             "mode": selected.upper(),
             "topic": assignment["topic"],
@@ -342,8 +341,6 @@ def _exercise_consumer_group_rebalance(
             "probe_commits_enabled": False,
             "probe_left_consumer_group": True,
             "worker_restart_count_before": restart_count_before,
-            "worker_restart_count_after": restart_count_after,
-            "worker_container_restarted": restart_count_after > restart_count_before,
             "published": published,
         }
     finally:
@@ -1103,6 +1100,10 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
                 demo_ingested_ids.append(payload["record_id"])
     if sorted(demo_ingested_ids) != sorted(demo_rebalance_ids):
         raise RuntimeError("DEMO consumer-group rebalance did not ingest every event exactly once")
+    demo_rebalance_restart_count_after = _compose_restart_count("demo", "demo-worker")
+    demo_rebalance_worker_restarted = (
+        demo_rebalance_restart_count_after > demo_rebalance["worker_restart_count_before"]
+    )
 
     return {
         "passed": True,
@@ -1141,7 +1142,9 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             "probe_commits_attempted": demo_rebalance["probe_commits_attempted"],
             "all_records_persisted_once_after_rejoin": True,
             "runs_completed": len(demo_rebalance_runs),
-            "worker_container_restarted": demo_rebalance["worker_container_restarted"],
+            "worker_restart_count_before": demo_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": demo_rebalance_restart_count_after,
+            "worker_container_restarted": demo_rebalance_worker_restarted,
             "soar_execution_performed": False,
         },
     }
@@ -1654,6 +1657,10 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         raise RuntimeError("LIVE worker did not persist every rebalance record exactly once after rejoin")
     if live_rebalance_health is None:
         raise RuntimeError("LIVE worker heartbeat did not recover after consumer-group rebalance")
+    live_rebalance_restart_count_after = _compose_restart_count("live", "live-worker")
+    live_rebalance_worker_restarted = (
+        live_rebalance_restart_count_after > live_rebalance["worker_restart_count_before"]
+    )
 
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
@@ -1749,7 +1756,9 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "probe_consumed_uncommitted_event": live_rebalance["probe_consumed_event_id"],
             "probe_commits_attempted": live_rebalance["probe_commits_attempted"],
             "all_records_persisted_once_after_rejoin": True,
-            "worker_container_restarted": live_rebalance["worker_container_restarted"],
+            "worker_restart_count_before": live_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": live_rebalance_restart_count_after,
+            "worker_container_restarted": live_rebalance_worker_restarted,
         },
         "restart_recovery": {
             "services_restarted": list(restarted_services),
