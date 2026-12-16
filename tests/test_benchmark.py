@@ -219,6 +219,37 @@ def test_benchmark_report_preserves_review_provenance(tmp_path):
     assert result["dataset"]["label_provenance"]["review_reference"] == "TEST-LABEL-001"
 
 
+def test_manifest_requires_https_review_evidence_and_named_agreement_metric(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"]["evidence_url"] = "http://example.invalid/label-review"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="must be an HTTPS reference"):
+        load_dataset_manifest(manifest)
+
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"].pop("agreement_metric")
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="agreement_metric"):
+        load_dataset_manifest(manifest)
+
+
+def test_manifest_requires_explicit_evaluation_permission(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["license_review"]["approved_uses"] = ["training"]
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="explicitly permit evaluation"):
+        load_dataset_manifest(manifest)
+
+
 def test_benchmark_records_held_out_test_and_group_bootstrap(tmp_path):
     manifest = tmp_path / "manifest.json"
     predictions = tmp_path / "predictions.jsonl"
