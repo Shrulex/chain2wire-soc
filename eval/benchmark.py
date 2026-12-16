@@ -10,6 +10,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 GIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
@@ -31,6 +32,113 @@ def _require_text(value: Any, field: str) -> str:
     return value.strip()
 
 
+def _require_review_timestamp(value: Any, field: str) -> str:
+    text = _require_text(value, field)
+    try:
+        parsed = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
+    except ValueError as exc:
+        raise ValueError(f"{field} must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{field} must include a timezone")
+    return text
+
+
+def _require_review_evidence(record: dict[str, Any], prefix: str) -> None:
+    evidence_url = _require_text(record.get("evidence_url"), f"{prefix}.evidence_url")
+    parsed = urlsplit(evidence_url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError(f"{prefix}.evidence_url must be an HTTPS reference without embedded credentials")
+    evidence_sha256 = record.get("evidence_sha256")
+    if not isinstance(evidence_sha256, str) or not SHA256_RE.fullmatch(evidence_sha256):
+        raise ValueError(f"{prefix}.evidence_sha256 must be a 64-character SHA-256")
+
+
+def _validate_license_review(manifest: dict[str, Any]) -> dict[str, Any]:
+    review = manifest.get("license_review")
+    if not isinstance(review, dict):
+        raise ValueError("dataset manifest requires a license_review object")
+    if review.get("approved") is not True:
+        raise ValueError("license_review must explicitly set approved=true")
+    license_expression = _require_text(
+        review.get("license_expression"), "license_review.license_expression"
+    )
+    if license_expression != manifest["license"]:
+        raise ValueError("license_review.license_expression must match the manifest license")
+    for field in ("basis", "approval_reference", "reviewed_by"):
+        _require_text(review.get(field), f"license_review.{field}")
+    _require_review_timestamp(review.get("reviewed_at"), "license_review.reviewed_at")
+    approved_uses = review.get("approved_uses")
+    allowed_uses = {"training", "evaluation", "redistribution"}
+    if (
+        not isinstance(approved_uses, list)
+        or not approved_uses
+        or any(not isinstance(item, str) or item not in allowed_uses for item in approved_uses)
+        or len(set(approved_uses)) != len(approved_uses)
+    ):
+        raise ValueError(
+            "license_review.approved_uses must be a non-empty unique list of training, evaluation, or redistribution"
+        )
+    if "evaluation" not in approved_uses:
+        raise ValueError("license_review must explicitly permit evaluation")
+    _require_review_evidence(review, "license_review")
+    return review
+
+
+def _validate_label_provenance(manifest: dict[str, Any]) -> dict[str, Any]:
+    provenance = manifest.get("label_provenance")
+    if not isinstance(provenance, dict):
+        raise ValueError("dataset manifest requires a label_provenance object")
+    for field in (
+        "label_source",
+        "annotation_protocol",
+        "adjudication_policy",
+        "review_reference",
+        "reviewed_by",
+        "agreement_metric",
+        "positive_label_definition",
+        "negative_label_definition",
+        "unknown_policy",
+    ):
+        _require_text(provenance.get(field), f"label_provenance.{field}")
+    _require_review_timestamp(
+        provenance.get("reviewed_at"), "label_provenance.reviewed_at"
+    )
+    reviewers = provenance.get("independent_reviewers")
+    if (
+        not isinstance(reviewers, list)
+        or len(reviewers) < 2
+        or any(not isinstance(item, str) or not item.strip() for item in reviewers)
+        or len({item.strip() for item in reviewers}) < 2
+    ):
+        raise ValueError("label provenance must identify at least two independent reviewers")
+    agreement_metric = provenance.get("agreement_metric")
+    metric_ranges = {
+        "cohens_kappa": (-1.0, 1.0),
+        "fleiss_kappa": (-1.0, 1.0),
+        "krippendorff_alpha": (-1.0, 1.0),
+        "percentage_agreement": (0.0, 1.0),
+    }
+    if agreement_metric not in metric_ranges:
+        raise ValueError("label_provenance.agreement_metric must name a supported categorical agreement metric")
+    lower, upper = metric_ranges[agreement_metric]
+    agreement = provenance.get("inter_rater_agreement")
+    threshold = provenance.get("agreement_threshold")
+    for field, value in (
+        ("inter_rater_agreement", agreement),
+        ("agreement_threshold", threshold),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"label_provenance.{field} must be numeric")
+        if not math.isfinite(float(value)) or not lower <= float(value) <= upper:
+            raise ValueError(
+                f"label_provenance.{field} must be finite and between {lower:g} and {upper:g} for {agreement_metric}"
+            )
+    if float(agreement) < float(threshold):
+        raise ValueError("label_provenance inter-rater agreement is below its declared threshold")
+    _require_review_evidence(provenance, "label_provenance")
+    return provenance
+
+
 def load_dataset_manifest(path: str | Path) -> tuple[dict[str, Any], str]:
     raw = Path(path).read_bytes()
     try:
@@ -39,6 +147,8 @@ def load_dataset_manifest(path: str | Path) -> tuple[dict[str, Any], str]:
         raise ValueError(f"invalid dataset manifest JSON: {exc.msg}") from exc
     if not isinstance(manifest, dict):
         raise ValueError("dataset manifest must be a JSON object")
+    if manifest.get("manifest_schema_version") != "2.0.0":
+        raise ValueError("dataset manifest must declare manifest_schema_version='2.0.0'")
     for field in ("dataset_id", "release", "source_url", "license", "feature_version", "label_policy"):
         _require_text(manifest.get(field), field)
     if manifest.get("license_verified") is not True:
@@ -48,6 +158,8 @@ def load_dataset_manifest(path: str | Path) -> tuple[dict[str, Any], str]:
     dataset_hash = manifest.get("dataset_sha256")
     if not isinstance(dataset_hash, str) or not SHA256_RE.fullmatch(dataset_hash):
         raise ValueError("dataset_sha256 must be a verified 64-character SHA-256")
+    _validate_license_review(manifest)
+    _validate_label_provenance(manifest)
     return manifest, hashlib.sha256(raw).hexdigest()
 
 
@@ -56,16 +168,16 @@ def validate_training_dataset_manifest(
     dataset_path: str | Path,
     dataset_id: str,
 ) -> tuple[dict[str, Any], str]:
-    """Require a reviewed manifest bound to the exact graph JSONL before training."""
+    """Require a reviewed, training-authorised manifest bound to exact graph JSONL."""
     manifest, manifest_sha256 = load_dataset_manifest(manifest_path)
     if manifest["dataset_id"] != dataset_id:
         raise ValueError("training dataset_id does not match the reviewed manifest")
+    if "training" not in manifest["license_review"]["approved_uses"]:
+        raise ValueError("license_review does not permit training use")
     actual_dataset_sha256 = sha256_file(dataset_path)
     if manifest["dataset_sha256"] != actual_dataset_sha256:
         raise ValueError("training dataset SHA-256 does not match the reviewed manifest")
     return manifest, manifest_sha256
-
-
 def load_predictions(path: str | Path, dataset_id: str, dataset_sha256: str) -> list[dict[str, Any]]:
     rows, seen = [], set()
     group_splits = defaultdict(set)
@@ -415,13 +527,16 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
               "seed": seed, "threshold_selection_split": "validation",
               "test_split_used_for_threshold_selection": False, "bootstrap_unit": "group_id"}
     family_slices = summarize_family_slices(test_rows, threshold["threshold"])
-    return {"benchmark_version": "m7-group-bootstrap-0.3.0",
+    return {"benchmark_version": "m7-group-bootstrap-0.4.0",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source_commit": source_commit.lower(), "model_id": model_ids[0],
             "dataset": {"dataset_id": manifest["dataset_id"], "release": manifest["release"],
                         "source_url": manifest["source_url"], "license": manifest["license"],
                         "license_verified": manifest["license_verified"],
                         "labels_verified": manifest["labels_verified"],
+                        "license_review": manifest["license_review"],
+                        "label_provenance": manifest["label_provenance"],
+                        "manifest_schema_version": manifest["manifest_schema_version"],
                         "dataset_sha256": manifest["dataset_sha256"],
                         "manifest_sha256": manifest_hash, "feature_version": manifest["feature_version"],
                         "label_policy": manifest["label_policy"]},

@@ -10,6 +10,7 @@ from eval.benchmark import (
 
 def _manifest(path):
     path.write_text(json.dumps({
+        "manifest_schema_version": "2.0.0",
         "dataset_id": "fixture-v1",
         "release": "test-release",
         "source_url": "https://example.invalid/fixture",
@@ -19,6 +20,34 @@ def _manifest(path):
         "dataset_sha256": hashlib.sha256(b"fixture dataset").hexdigest(),
         "feature_version": "test-feature-1",
         "label_policy": "explicit fixture binary labels",
+        "license_review": {
+            "approved": True,
+            "license_expression": "CC0-1.0",
+            "basis": "test fixture rights basis",
+            "approval_reference": "TEST-LICENSE-001",
+            "reviewed_by": "license-reviewer-a",
+            "reviewed_at": "2026-12-16T08:00:00Z",
+            "approved_uses": ["training", "evaluation"],
+            "evidence_url": "https://example.invalid/license-review",
+            "evidence_sha256": "a" * 64,
+        },
+        "label_provenance": {
+            "label_source": "two independent test annotators",
+            "annotation_protocol": "test fixture annotation protocol",
+            "adjudication_policy": "resolve disagreements by independent adjudication",
+            "review_reference": "TEST-LABEL-001",
+            "reviewed_by": "label-review-coordinator",
+            "reviewed_at": "2026-12-16T08:05:00Z",
+            "independent_reviewers": ["reviewer-a", "reviewer-b"],
+            "inter_rater_agreement": 0.91,
+            "agreement_metric": "cohens_kappa",
+            "agreement_threshold": 0.8,
+            "positive_label_definition": "fixture positive class definition",
+            "negative_label_definition": "fixture negative class definition; not inferred from missing labels",
+            "unknown_policy": "preserve_unknown_and_exclude_from_binary_scoring",
+            "evidence_url": "https://example.invalid/label-review",
+            "evidence_sha256": "b" * 64,
+        },
     }), encoding="utf-8")
 
 
@@ -101,6 +130,138 @@ def test_loader_rejects_unverified_manifest(tmp_path):
     from eval.benchmark import load_dataset_manifest
     with pytest.raises(ValueError, match="license_verified"):
         load_dataset_manifest(manifest)
+
+
+def test_manifest_requires_structured_license_and_label_review_evidence(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload.pop("license_review")
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="license_review object"):
+        load_dataset_manifest(manifest)
+
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["license_review"]["license_expression"] = "MIT"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="must match the manifest license"):
+        load_dataset_manifest(manifest)
+
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["license_review"]["evidence_sha256"] = "not-a-hash"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="license_review.evidence_sha256"):
+        load_dataset_manifest(manifest)
+
+
+def test_manifest_requires_timezone_aware_review_timestamps(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["license_review"]["reviewed_at"] = "2026-12-16T08:00:00"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="license_review.reviewed_at must include a timezone"):
+        load_dataset_manifest(manifest)
+
+
+def test_manifest_requires_two_distinct_label_reviewers_and_negative_semantics(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"]["independent_reviewers"] = ["same-reviewer", "same-reviewer"]
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="at least two independent reviewers"):
+        load_dataset_manifest(manifest)
+
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"].pop("negative_label_definition")
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="negative_label_definition"):
+        load_dataset_manifest(manifest)
+
+
+def test_evaluation_only_license_does_not_authorise_training(tmp_path):
+    from eval.benchmark import load_dataset_manifest, validate_training_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    dataset = tmp_path / "graphs.jsonl"
+    dataset.write_bytes(b"fixture dataset")
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["license_review"]["approved_uses"] = ["evaluation"]
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded, _ = load_dataset_manifest(manifest)
+    assert loaded["license_review"]["approved_uses"] == ["evaluation"]
+    with pytest.raises(ValueError, match="does not permit training"):
+        validate_training_dataset_manifest(manifest, dataset, "fixture-v1")
+
+
+def test_benchmark_report_preserves_review_provenance(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    predictions = tmp_path / "predictions.jsonl"
+    _manifest(manifest)
+    _write_rows(predictions, _rows())
+    result = run_benchmark(
+        predictions, manifest, source_commit="a" * 40,
+        target_recall=1.0, bootstrap_iterations=20, seed=3,
+    )
+    assert result["dataset"]["manifest_schema_version"] == "2.0.0"
+    assert result["dataset"]["license_review"]["approval_reference"] == "TEST-LICENSE-001"
+    assert result["dataset"]["label_provenance"]["review_reference"] == "TEST-LABEL-001"
+
+
+def test_manifest_requires_https_review_evidence_and_named_agreement_metric(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"]["evidence_url"] = "http://example.invalid/label-review"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="must be an HTTPS reference"):
+        load_dataset_manifest(manifest)
+
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"].pop("agreement_metric")
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="agreement_metric"):
+        load_dataset_manifest(manifest)
+
+
+def test_manifest_requires_explicit_evaluation_permission(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["license_review"]["approved_uses"] = ["training"]
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="explicitly permit evaluation"):
+        load_dataset_manifest(manifest)
+
+
+def test_manifest_rejects_inter_rater_agreement_below_review_threshold(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"]["inter_rater_agreement"] = 0.71
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="below its declared threshold"):
+        load_dataset_manifest(manifest)
+
 
 
 def test_benchmark_records_held_out_test_and_group_bootstrap(tmp_path):

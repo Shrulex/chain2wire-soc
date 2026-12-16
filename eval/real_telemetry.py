@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -40,28 +39,18 @@ def validate_real_telemetry_manifest(
             raise ValueError(f"authorisation_review.{field} must be a non-empty string")
     if approval.get("approved") is not True:
         raise ValueError("authorisation review must explicitly set approved=true")
+    try:
+        approval_time = datetime.fromisoformat(
+            approval["reviewed_at"].replace("Z", "+00:00")
+        )
+    except ValueError as exc:
+        raise ValueError("authorisation_review.reviewed_at must be ISO-8601") from exc
+    if approval_time.tzinfo is None or approval_time.utcoffset() is None:
+        raise ValueError("authorisation_review.reviewed_at must include a timezone")
 
-    labels = manifest.get("label_provenance")
-    if not isinstance(labels, dict):
-        raise ValueError("manifest requires a label_provenance object")
-    for field in ("label_source", "annotation_protocol", "adjudication_policy", "review_reference"):
-        value = labels.get(field)
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"label_provenance.{field} must be a non-empty string")
-    reviewers = labels.get("independent_reviewers")
-    if (
-        not isinstance(reviewers, list)
-        or len(reviewers) < 2
-        or any(not isinstance(item, str) or not item.strip() for item in reviewers)
-        or len({item.strip() for item in reviewers}) < 2
-    ):
-        raise ValueError("label provenance must identify at least two independent reviewers")
-    agreement = labels.get("inter_rater_agreement")
-    if isinstance(agreement, bool) or not isinstance(agreement, (int, float)):
-        raise ValueError("label provenance requires a numeric inter_rater_agreement")
-    if not math.isfinite(float(agreement)) or not 0.0 <= float(agreement) <= 1.0:
-        raise ValueError("inter_rater_agreement must be finite and between 0 and 1")
-
+    # load_dataset_manifest has already validated the schema-v2 licence review,
+    # independent label reviewers, agreement metric, class definitions and
+    # evidence hashes for this real-telemetry manifest.
     dataset = Path(dataset_path)
     if not dataset.is_file():
         raise ValueError("authorised real telemetry dataset file does not exist")
@@ -69,7 +58,7 @@ def validate_real_telemetry_manifest(
     if manifest["dataset_sha256"] != actual_hash:
         raise ValueError("real telemetry file SHA-256 does not match the reviewed manifest")
 
-    # Base validation enforces explicit license_verified and labels_verified.
+    # Base validation enforces explicit flags and structured review evidence.
     return manifest, manifest_digest
 
 
@@ -127,11 +116,12 @@ def run_real_telemetry_benchmark(
         seed=seed,
     )
     test_rows = [row for row in predictions if row["split"] == "test"]
-    result["benchmark_version"] = "m7-real-telemetry-gated-0.1.0"
+    result["benchmark_version"] = "m7-real-telemetry-gated-0.2.0"
     result["dataset"].update({
         "dataset_kind": "real_telemetry",
         "authorised_use": True,
         "authorisation_review": manifest["authorisation_review"],
+        "license_review": manifest["license_review"],
         "label_provenance": manifest["label_provenance"],
         "source_file_sha256": sha256_file(dataset_path),
         "manifest_sha256": manifest_digest,
