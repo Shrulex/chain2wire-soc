@@ -1,6 +1,6 @@
 # LIVE operations and local deployment
 
-**Status (16 December 2026):** main is `b33c10a85b04ae6b6d1882429785a6d356e1ada6` (PR #198). The unified DEMO/LIVE runtime, database/RLS controls, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL backup/restore and bounded encrypted LIVE object snapshot are merged. PR #195 adds verified single-node Redpanda stop/restart replay for both modes; PR #197 adds deterministic idempotent LIVE redelivery coverage after a commit-ack timeout; PR #198 hardens partial-Docker-action cleanup in the CI fault-injection helper. Exact-head CPU/dependency/Compose checks for #195 and #198 passed; CPU/age crypto and dependency checks for #197 passed. These are controlled lab checks, not off-host disaster recovery, HA, production certification or detector-performance evidence.
+**Status (16 December 2026):** main is `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200). In addition to the DEMO/LIVE runtime, database/RLS, OIDC/JWKS, persistent LIVE JWT revocation and encrypted backup/snapshot features, PR #200 verifies a second member joining/leaving the DEMO and LIVE consumer groups using the existing worker identity. It receives 2/3 partitions, consumes one queued record without committing, then leaves; original workers persist all 15 DEMO and 24 LIVE records exactly once without a container restart. Exact-head CPU/age crypto, dependency and both-mode Compose checks passed. This is a controlled single-node test, not multi-broker HA or proof of arbitrary member-failure recovery.
 ## Isolation contract
 
 | Plane | DEMO | LIVE |
@@ -110,6 +110,17 @@ PR #197 separately tests the LIVE commit-ack replay path: a deterministic fake c
 Kafka processing remains **at-least-once**. Idempotent PostgreSQL persistence prevents duplicate durable event creation for the exact replay tested, but this is not an exactly-once delivery guarantee. The broker stop/restart scenario uses one local broker and does not validate multi-broker replication, leader election, partition revocation/rebalances or sustained backpressure.
 
 PR #198 hardens the CI fault-injection helper. It marks pause/stop as attempted before invoking Docker and uses nested cleanup to attempt broker start/health and worker unpause even when Docker reports an error after a partial side effect. This protects the test environment; it is not a production failover feature.
+
+
+## Consumer-group rebalance and offset replay
+
+PR #200 adds a short-lived second member to the selected DEMO or LIVE Kafka group during disposable Compose integration. It runs inside the existing worker service image with the same mTLS certificate, topic and group ID. The verifier requires the probe to receive a strict subset of the topic's three partitions, proving that the original worker remains a group member. It then queues synthetic test records. The probe consumes one expected event with auto-commit disabled and makes no explicit commit call; it then closes and leaves the group.
+
+The original worker must reclaim the group and drain the complete test batch. DEMO evidence records 2 of 3 partitions assigned to the probe, 15 expected records across four scenario runs ingested exactly once, and no worker container restart; SOAR remains DRY_RUN. LIVE evidence records 2 of 3 partitions assigned, one uncommitted expected event consumed by the probe, all 24 LIVE event IDs persisted exactly once, and no worker container restart.
+
+Exact-head [CPU/age crypto](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393576), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393552) and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393466) passed, with both DEMO and LIVE jobs successful.
+
+This is one graceful second-member join/leave scenario on a single-node broker. It does not establish repeated rebalance churn, abrupt member death mid-persistence, multi-broker leader failover, or sustained backpressure.
 
 ## Processing and evidence guarantees
 
