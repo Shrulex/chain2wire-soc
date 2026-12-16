@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 16 December 2026  
-**Application main baseline:** b33c10a85b04ae6b6d1882429785a6d356e1ada6  
+**Application main baseline:** c92721d578da6649502c603f1a4aa41aea31a586  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -16,7 +16,7 @@ It is **not yet a production SOC service or an empirically validated detector**.
 |---|---|---|---|
 | Shared SOC engine | Shared schemas, provenance correlation, deterministic Investigator–Challenger–Judge policy, mode-specific API and worker adapters | PR #146 merged; exact-head CPU suite 652 passed, 11 skipped, 1 warning; eight configured workflows passed | Tested contracts and integrations, not real incident triage quality |
 | Interactive DEMO | Inert scenario simulator, broker-backed ingestion, worker processing, status/timeline and epoch-fenced DEMO-only reset | PR #146 Compose integration; PR #158 verifies dedicated reset token, tenant RLS, privilege boundaries and cross-tenant denial | Disposable local lab target, not the public Render showcase |
-| Worker offset safety | LIVE and shared DEMO/SOC workers fail-stop if a failed Kafka offset cannot be rewound. PR #172 verifies LIVE MinIO stop/restart replay; PR #195 verifies single-node Redpanda stop/restart in both modes with worker reconnect and post-recovery processing; PR #197 verifies idempotent LIVE redelivery after injected commit-ack timeout | PR #170/#172/#192 and PR #195/#197 exact-head CPU/dependency checks passed; #195 DEMO/LIVE Compose passed | Multi-broker failover, leader election, partition rebalance/revocation, real broker crash in the ack window and sustained backpressure remain untested; PR #197 is fake-consumer evidence, not exactly-once transport proof |
+| Worker offset safety | LIVE and shared DEMO/SOC workers fail-stop if a failed Kafka offset cannot be rewound. PR #172 verifies MinIO stop/restart replay; PR #195 verifies Redpanda stop/restart in both modes; PR #197 verifies idempotent LIVE redelivery after injected commit-ack timeout; PR #200 verifies a real second consumer joining/leaving both mode-specific groups and original-worker replay | PR #170/#172/#192 and PR #195/#197/#200 exact-head CPU/dependency checks passed; #195/#200 DEMO/LIVE Compose passed | Repeated rebalance churn, abrupt member death mid-processing, partition revocation at arbitrary timings, multi-broker failover, real broker crash in the ack window and sustained backpressure remain untested; PR #197 is fake-consumer evidence, not exactly-once transport proof |
 | LIVE ingestion | Separate API and worker, JWT/RBAC boundary, Kafka mTLS/ACL, normalisation, PostgreSQL and S3-compatible evidence path | PR #146 dual-runtime Compose integration and later main-branch integration checks | Controlled synthetic telemetry only; no customer or production traffic |
 | PostgreSQL security | Restricted runtime roles, fixed-tenant RLS, forced policies and separated DEMO/LIVE grants | PR #155 and #158 runtime acceptance, including attempts to spoof tenant context and denied operations | Not a replacement for external security assessment or review of deployment-specific identities |
 | Database recovery | LIVE scratch restore and orderly dependency-restart persistence | PR #155 Compose acceptance | No independent off-host backup, PITR or region-loss recovery |
@@ -147,7 +147,7 @@ No new public-data model, OpTC acquisition, dataset admission or detection metri
 
 ## Current engineering state — PRs #181–#191 — 15 December 2026
 
-Application main is `b33c10a85b04ae6b6d1882429785a6d356e1ada6` (PR #198). The merged engineering baseline includes:
+Application main is `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200). The merged engineering baseline includes:
 
 - **OIDC operations accuracy — PR #181:** the LIVE operations guide describes asymmetric JWKS verification and HS256 only as a local compatibility fallback. `iat` and `exp` are required; `nbf` is validated when present.
 - **Persistent LIVE token revocation — PR #182:** migration `0004_live_token_revocations` stores namespaced SHA-256 fingerprints of `jti`; an Admin-only API transaction records revocation and append-only audit-chain evidence. Protected LIVE JWT endpoints consult revocation state and fail closed if PostgreSQL cannot answer. Retention is 61 minutes to cover the one-hour token lifetime plus clock-skew leeway.
@@ -173,3 +173,14 @@ The research question remains falsifiable: whether explicit cross-layer provenan
 - **Partial Docker failure cleanup — PR #198:** the Compose fault-injection helper attempts compensating worker unpause/broker start if Docker returns an error after a partial pause/stop side effect. Tests cover both partial-failure cases. Exact-head [CPU CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49699576710), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49699576650) and [dual-runtime Compose](https://github.com/Shrulex/chain2wire-soc/actions/runs/49699576657) passed. It hardens test cleanup, not production HA.
 
 No new dataset was admitted, no model was trained, and no empirical detector-performance claim resulted from these engineering increments. H1–H5 remain unconfirmed.
+
+
+## 16 December 2026 — real second-member consumer-group rebalance
+
+PR [#200](https://github.com/Shrulex/chain2wire-soc/pull/200) merged as `c92721d578da6649502c603f1a4aa41aea31a586`. The integration verifier runs a temporary second Kafka member using the existing worker mTLS identity, same topic and same group ID. In both DEMO and LIVE it received partitions 0 and 1 of 3, consumed one expected queued event with auto-commit disabled and zero commits, then left the group. The original worker reclaimed the group and drained the batch without a container restart.
+
+- DEMO: four scenario runs completed; all 15 expected record IDs appeared once in ingestion events; SOAR remained DRY_RUN and execution remained false.
+- LIVE: all 24 expected event IDs appeared exactly once in the durable event store; worker remained healthy and did not restart.
+- Exact-head [CPU/age crypto](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393576), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393552) and [dual-runtime Compose](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393466) passed.
+
+This is evidence for one graceful second-member join/leave rebalance on a single-node broker. It does not validate repeated rebalance churn, ungraceful member loss during persistence, multi-broker failover, partition leadership or sustained backpressure. No ML dataset was admitted and no detector-performance claim resulted; H1–H5 remain unconfirmed.
