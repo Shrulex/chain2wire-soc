@@ -127,7 +127,7 @@ def run_real_telemetry_benchmark(
         seed=seed,
     )
     test_rows = [row for row in predictions if row["split"] == "test"]
-    result["benchmark_version"] = "m7-real-telemetry-gated-0.1.0"
+    result["benchmark_version"] = "m7-real-telemetry-gated-0.2.0"
     result["dataset"].update({
         "dataset_kind": "real_telemetry",
         "authorised_use": True,
