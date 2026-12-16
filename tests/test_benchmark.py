@@ -40,6 +40,7 @@ def _manifest(path):
             "reviewed_at": "2026-12-16T08:05:00Z",
             "independent_reviewers": ["reviewer-a", "reviewer-b"],
             "inter_rater_agreement": 0.91,
+            "agreement_metric": "cohens_kappa",
             "positive_label_definition": "fixture positive class definition",
             "negative_label_definition": "fixture negative class definition; not inferred from missing labels",
             "unknown_policy": "preserve_unknown_and_exclude_from_binary_scoring",
