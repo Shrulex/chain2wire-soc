@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import select
 import subprocess
 import sys
 import time
@@ -117,6 +118,242 @@ def _compose_prefix(mode: str) -> list[str]:
         "-f", f"compose.{selected}.yaml",
         "--profile", selected,
     ]
+
+
+def _consumer_group_rebalance_probe_script() -> str:
+    """Return a short-lived second member probe; it never commits offsets."""
+    return r'''
+import json
+import os
+import sys
+import time
+
+from kafka import KafkaConsumer
+from shared.kafka_security import kafka_client_security_options
+
+mode, topic, group_id, timeout_text = sys.argv[1:5]
+timeout = float(timeout_text)
+bootstrap = (
+    os.environ["LIVE_KAFKA_BOOTSTRAP_SERVERS"]
+    if mode == "live"
+    else os.environ["DEMO_KAFKA_BOOTSTRAP_SERVERS"]
+)
+consumer = KafkaConsumer(
+    topic,
+    bootstrap_servers=bootstrap.split(","),
+    **kafka_client_security_options(bootstrap),
+    group_id=group_id,
+    enable_auto_commit=False,
+    auto_offset_reset="earliest",
+    max_poll_records=1,
+    max_poll_interval_ms=120000,
+    session_timeout_ms=10000,
+    heartbeat_interval_ms=3000,
+    consumer_timeout_ms=0,
+    client_id="chain2wire-compose-rebalance-probe",
+)
+buffered = []
+try:
+    deadline = time.monotonic() + timeout
+    assigned = set()
+    partitions = set()
+    while time.monotonic() < deadline:
+        returned = consumer.poll(timeout_ms=1000, max_records=1)
+        for messages in returned.values():
+            buffered.extend(messages)
+        assigned = consumer.assignment()
+        if assigned:
+            partitions = consumer.partitions_for_topic(topic) or set()
+            if not partitions:
+                raise RuntimeError("Kafka probe could not discover topic partitions")
+            if len(assigned) >= len(partitions):
+                raise RuntimeError(
+                    "Kafka probe received every topic partition; original worker was not a second group member"
+                )
+            print(
+                "CHAIN2WIRE_GROUP_ASSIGNED="
+                + json.dumps(
+                    {
+                        "topic": topic,
+                        "group_id": group_id,
+                        "assigned_partitions": sorted(item.partition for item in assigned),
+                        "topic_partition_count": len(partitions),
+                    },
+                    sort_keys=True,
+                ),
+                flush=True,
+            )
+            break
+    if not assigned:
+        raise RuntimeError("Kafka probe did not receive a consumer-group partition assignment")
+
+    expected_line = sys.stdin.readline()
+    if not expected_line:
+        raise RuntimeError("Kafka probe did not receive the expected event IDs")
+    expected_ids = json.loads(expected_line)
+    if not isinstance(expected_ids, list) or not expected_ids:
+        raise RuntimeError("Kafka probe expected event ID list is invalid")
+    expected = {str(item) for item in expected_ids}
+
+    consumed_id = None
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and consumed_id is None:
+        current = list(buffered)
+        buffered.clear()
+        returned = consumer.poll(timeout_ms=1000, max_records=8)
+        for messages in returned.values():
+            current.extend(messages)
+        for message in current:
+            if not isinstance(message.value, (bytes, bytearray)):
+                continue
+            try:
+                envelope = json.loads(bytes(message.value).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            event_id = envelope.get("event_id") if isinstance(envelope, dict) else None
+            if isinstance(event_id, str) and event_id in expected:
+                consumed_id = event_id
+                break
+    if consumed_id is None:
+        raise RuntimeError("Kafka probe did not consume one of the queued rebalance test records")
+
+    # No commit() call is made; closing with autocommit disabled leaves this
+    # record available for redelivery when the original worker regains assignment.
+    print(
+        "CHAIN2WIRE_GROUP_CONSUMED="
+        + json.dumps(
+            {
+                "event_id": consumed_id,
+                "commits_attempted": 0,
+                "commits_enabled": False,
+            },
+            sort_keys=True,
+        ),
+        flush=True,
+    )
+finally:
+    consumer.close(autocommit=False)
+'''
+
+
+def _consumer_group_rebalance_probe_command(mode: str) -> list[str]:
+    """Run a temporary consumer in the same worker service/network/credentials."""
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    worker = f"{selected}-worker"
+    return [
+        *_compose_prefix(selected),
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "--entrypoint",
+        "python",
+        worker,
+        "-c",
+        _consumer_group_rebalance_probe_script(),
+        selected,
+        "chain2wire.live.events.v1" if selected == "live" else "chain2wire.demo.events.v1",
+        "chain2wire-live-worker-v1" if selected == "live" else "chain2wire-demo-worker-v1",
+        "90",
+    ]
+
+
+def _exercise_consumer_group_rebalance(
+    mode: str,
+    *,
+    publish: Any,
+    timeout: int = 120,
+) -> dict[str, Any]:
+    """Join a second real Kafka group member, read one queued record uncommitted,
+    leave, then let the original worker reclaim the partition and drain the batch.
+    """
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    worker = f"{selected}-worker"
+    restart_count_before = _compose_restart_count(selected, worker)
+    process = subprocess.Popen(
+        _consumer_group_rebalance_probe_command(selected),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+    )
+    try:
+        assert process.stdout is not None
+        ready_fd, _write_fd, _error_fd = select.select([process.stdout], [], [], timeout)
+        if not ready_fd:
+            raise RuntimeError(f"{selected.upper()} second Kafka group member did not receive an assignment")
+        ready_line = process.stdout.readline().strip()
+        marker = "CHAIN2WIRE_GROUP_ASSIGNED="
+        if not ready_line.startswith(marker):
+            raise RuntimeError(f"{selected.upper()} Kafka probe failed before assignment (exit={process.poll()})")
+        assignment = json.loads(ready_line[len(marker):])
+        if (
+            assignment.get("group_id")
+            != ("chain2wire-live-worker-v1" if selected == "live" else "chain2wire-demo-worker-v1")
+            or not assignment.get("assigned_partitions")
+            or assignment.get("topic_partition_count", 0) <= len(assignment.get("assigned_partitions", []))
+        ):
+            raise RuntimeError(f"{selected.upper()} Kafka probe did not join alongside the original worker")
+
+        published = publish()
+        event_ids = published.get("event_ids") if isinstance(published, dict) else None
+        if (
+            not isinstance(event_ids, list)
+            or not event_ids
+            or any(not isinstance(item, str) or not item for item in event_ids)
+            or len(set(event_ids)) != len(event_ids)
+        ):
+            raise RuntimeError(f"{selected.upper()} rebalance publisher returned invalid or duplicate event IDs")
+        assert process.stdin is not None
+        process.stdin.write(json.dumps(event_ids) + "\n")
+        process.stdin.flush()
+
+        stdout_rest, stderr = process.communicate(timeout=timeout)
+        if process.returncode != 0:
+            raise RuntimeError(
+                f"{selected.upper()} second Kafka group member failed (exit={process.returncode})"
+            )
+        lines = stdout_rest.splitlines()
+        consumed_lines = [item for item in lines if item.startswith("CHAIN2WIRE_GROUP_CONSUMED=")]
+        if len(consumed_lines) != 1:
+            raise RuntimeError(f"{selected.upper()} Kafka probe omitted its uncommitted-consume report")
+        consumed = json.loads(consumed_lines[0].split("=", 1)[1])
+        if (
+            consumed.get("commits_enabled") is not False
+            or consumed.get("commits_attempted") != 0
+            or consumed.get("event_id") not in event_ids
+        ):
+            raise RuntimeError(f"{selected.upper()} Kafka probe committed or consumed an unrelated record")
+        return {
+            "mode": selected.upper(),
+            "topic": assignment["topic"],
+            "group_id": assignment["group_id"],
+            "assigned_partitions": assignment["assigned_partitions"],
+            "topic_partition_count": assignment["topic_partition_count"],
+            "expected_event_count": len(event_ids),
+            "probe_consumed_event_id": consumed["event_id"],
+            "probe_commits_attempted": 0,
+            "probe_commits_enabled": False,
+            "probe_left_consumer_group": True,
+            "worker_restart_count_before": restart_count_before,
+            "published": published,
+        }
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate(timeout=10)
+        for stream in (process.stdin, process.stdout, process.stderr):
+            if stream is not None and not stream.closed:
+                stream.close()
 
 
 def _compose_service_action(mode: str, action: str, service: str) -> None:
@@ -799,6 +1036,75 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
     if broker_dry_run.get("execution_performed") is not False:
         raise RuntimeError("DEMO broker-recovery scenario violated the DRY_RUN/no-execution policy")
 
+    def publish_demo_rebalance_batch() -> dict[str, Any]:
+        run_ids: list[str] = []
+        event_ids: list[str] = []
+        for scenario_item in scenarios:
+            scenario_key = scenario_item.get("key")
+            if not isinstance(scenario_key, str):
+                raise RuntimeError("DEMO scenario catalogue returned an invalid key for rebalance test")
+            publish_status, publish_body = request(
+                base + f"/api/v1/demo/scenarios/{scenario_key}/run",
+                method="POST",
+                token=operator_token,
+                payload=json.dumps({}).encode("utf-8"),
+            )
+            if publish_status != 202 or not isinstance(publish_body, dict):
+                raise RuntimeError(f"DEMO rebalance scenario {scenario_key} returned HTTP {publish_status}")
+            run_id_value = publish_body.get("run_id")
+            ids = publish_body.get("record_ids")
+            if not isinstance(run_id_value, str) or not isinstance(ids, list) or not ids:
+                raise RuntimeError(f"DEMO rebalance scenario {scenario_key} omitted run/event IDs")
+            run_ids.append(run_id_value)
+            event_ids.extend(str(item) for item in ids)
+        return {"run_ids": run_ids, "event_ids": event_ids}
+
+    demo_rebalance = _exercise_consumer_group_rebalance(
+        "demo",
+        publish=publish_demo_rebalance_batch,
+    )
+    demo_rebalance_published = demo_rebalance["published"]
+    demo_rebalance_ids = demo_rebalance_published["event_ids"]
+    demo_rebalance_runs: list[dict[str, Any]] = []
+    rebalance_deadline = time.monotonic() + max(timeout, 180)
+    while time.monotonic() < rebalance_deadline:
+        all_complete = True
+        demo_rebalance_runs = []
+        for rebalance_run_id in demo_rebalance_published["run_ids"]:
+            body = expect(
+                base + "/api/v1/demo/runs/" + rebalance_run_id,
+                token=read_token,
+            )
+            candidate = body.get("run") if isinstance(body, dict) else None
+            if not isinstance(candidate, dict):
+                all_complete = False
+                continue
+            demo_rebalance_runs.append(candidate)
+            if candidate.get("status") != "COMPLETED":
+                all_complete = False
+        if all_complete and len(demo_rebalance_runs) == len(demo_rebalance_published["run_ids"]):
+            break
+        time.sleep(2)
+    if len(demo_rebalance_runs) != len(demo_rebalance_published["run_ids"]):
+        raise RuntimeError("DEMO worker did not recover every run after consumer-group rebalance")
+    if any(item.get("status") != "COMPLETED" for item in demo_rebalance_runs):
+        raise RuntimeError("DEMO worker left a run incomplete after consumer-group rebalance")
+
+    demo_ingested_ids: list[str] = []
+    for candidate in demo_rebalance_runs:
+        for event in candidate.get("events", []):
+            if not isinstance(event, dict) or event.get("stage") != "ingestion":
+                continue
+            payload = event.get("payload")
+            if isinstance(payload, dict) and isinstance(payload.get("record_id"), str):
+                demo_ingested_ids.append(payload["record_id"])
+    if sorted(demo_ingested_ids) != sorted(demo_rebalance_ids):
+        raise RuntimeError("DEMO consumer-group rebalance did not ingest every event exactly once")
+    demo_rebalance_restart_count_after = _compose_restart_count("demo", "demo-worker")
+    demo_rebalance_worker_restarted = (
+        demo_rebalance_restart_count_after > demo_rebalance["worker_restart_count_before"]
+    )
+
     return {
         "passed": True,
         "mode": "DEMO",
@@ -826,6 +1132,20 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             "worker_container_restarted": broker_outage["worker_container_restarted"],
             "replayed_pipeline_stages": sorted(str(item) for item in broker_stages),
             "soar_execution_performed": broker_dry_run.get("execution_performed"),
+        },
+        "consumer_group_rebalance": {
+            "group_id": demo_rebalance["group_id"],
+            "assigned_partitions": demo_rebalance["assigned_partitions"],
+            "topic_partition_count": demo_rebalance["topic_partition_count"],
+            "expected_event_count": len(demo_rebalance_ids),
+            "probe_consumed_uncommitted_event": demo_rebalance["probe_consumed_event_id"],
+            "probe_commits_attempted": demo_rebalance["probe_commits_attempted"],
+            "all_records_persisted_once_after_rejoin": True,
+            "runs_completed": len(demo_rebalance_runs),
+            "worker_restart_count_before": demo_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": demo_rebalance_restart_count_after,
+            "worker_container_restarted": demo_rebalance_worker_restarted,
+            "soar_execution_performed": False,
         },
     }
 
@@ -1255,6 +1575,93 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if broker_health is None:
         raise RuntimeError("LIVE worker heartbeat did not recover after the Redpanda outage")
 
+    rebalance_raw_lines = []
+    for index in range(24):
+        item = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "event_type": "alert",
+            "src_ip": "203.0.113.44",
+            "src_port": 54000 + index,
+            "dest_ip": "198.51.100.88",
+            "dest_port": 53,
+            "proto": "UDP",
+            "flow_id": 987655000 + index,
+            "alert": {
+                "signature": f"Chain2Wire LIVE consumer-group rebalance probe {index:02d}",
+                "category": "Potentially Bad Traffic",
+                "severity": 2,
+            },
+            "app_proto": "dns",
+            "custom_sensor": "chain2wire-compose-ci-consumer-group-rebalance",
+        }
+        rebalance_raw_lines.append(json.dumps(item, separators=(",", ":")))
+    rebalance_raw = ("\n".join(rebalance_raw_lines) + "\n").encode("utf-8")
+
+    def publish_live_rebalance_batch() -> dict[str, Any]:
+        rebalance_status, accepted_body = request(
+            base + "/v1/telemetry",
+            method="POST",
+            token=ingest_token,
+            payload=rebalance_raw,
+            headers={
+                "X-Source-Format": "auto",
+                "X-Source-Name": "chain2wire-compose-ci-consumer-group-rebalance.jsonl",
+                "Content-Type": "application/x-ndjson",
+            },
+        )
+        event_ids = accepted_body.get("event_ids") if isinstance(accepted_body, dict) else None
+        if (
+            rebalance_status not in {202, 207}
+            or not isinstance(event_ids, list)
+            or len(event_ids) != len(rebalance_raw_lines)
+        ):
+            raise RuntimeError(f"LIVE consumer-group rebalance batch was not fully queued (HTTP {rebalance_status})")
+        return {"event_ids": event_ids, "raw_sha256": (accepted_body.get("raw_object") or {}).get("sha256")}
+
+    live_rebalance = _exercise_consumer_group_rebalance(
+        "live",
+        publish=publish_live_rebalance_batch,
+    )
+    live_rebalance_published = live_rebalance["published"]
+    live_rebalance_ids = live_rebalance_published["event_ids"]
+    live_rebalance_deadline = time.monotonic() + max(timeout, 180)
+    live_rebalance_items: list[dict[str, Any]] = []
+    live_rebalance_health: dict[str, Any] | None = None
+    while time.monotonic() < live_rebalance_deadline:
+        body = expect(base + "/v1/events?limit=100", token=read_token)
+        current_items = body.get("items") if isinstance(body, dict) else None
+        if isinstance(current_items, list):
+            live_rebalance_items = [
+                item for item in current_items if item.get("event_id") in set(live_rebalance_ids)
+            ]
+        candidate_health = expect(base + "/healthz")
+        if candidate_health.get("status") == "ok" and candidate_health.get("worker_ready") is True:
+            live_rebalance_health = candidate_health
+        counts: dict[str, int] = {}
+        for item in live_rebalance_items:
+            key = item.get("event_id")
+            if isinstance(key, str):
+                counts[key] = counts.get(key, 0) + 1
+        if (
+            all(counts.get(event_id) == 1 for event_id in live_rebalance_ids)
+            and live_rebalance_health is not None
+        ):
+            break
+        time.sleep(2)
+    rebalance_counts: dict[str, int] = {}
+    for item in live_rebalance_items:
+        key = item.get("event_id")
+        if isinstance(key, str):
+            rebalance_counts[key] = rebalance_counts.get(key, 0) + 1
+    if not all(rebalance_counts.get(event_id) == 1 for event_id in live_rebalance_ids):
+        raise RuntimeError("LIVE worker did not persist every rebalance record exactly once after rejoin")
+    if live_rebalance_health is None:
+        raise RuntimeError("LIVE worker heartbeat did not recover after consumer-group rebalance")
+    live_rebalance_restart_count_after = _compose_restart_count("live", "live-worker")
+    live_rebalance_worker_restarted = (
+        live_rebalance_restart_count_after > live_rebalance["worker_restart_count_before"]
+    )
+
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
     # the content-addressed raw object, and the worker must heartbeat again.
@@ -1340,6 +1747,18 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "worker_container_restarted": broker_outage["worker_container_restarted"],
             "record_persisted_after_broker_recovery": len(broker_matches) == 1,
             "worker_ready_after_recovery": broker_health.get("worker_ready"),
+        },
+        "consumer_group_rebalance": {
+            "group_id": live_rebalance["group_id"],
+            "assigned_partitions": live_rebalance["assigned_partitions"],
+            "topic_partition_count": live_rebalance["topic_partition_count"],
+            "expected_event_count": len(live_rebalance_ids),
+            "probe_consumed_uncommitted_event": live_rebalance["probe_consumed_event_id"],
+            "probe_commits_attempted": live_rebalance["probe_commits_attempted"],
+            "all_records_persisted_once_after_rejoin": True,
+            "worker_restart_count_before": live_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": live_rebalance_restart_count_after,
+            "worker_container_restarted": live_rebalance_worker_restarted,
         },
         "restart_recovery": {
             "services_restarted": list(restarted_services),
