@@ -120,9 +120,9 @@ Acceptance on exact head `3285585d8d81b0c38dc60a63bac18671385b7562`:
 
 The unit tests inject an object-store `ConnectionError` and an explicit seek failure; they verify the message is neither quarantined nor committed and that the worker does not poll a second queued record after an unsuccessful rewind. This is not an actual S3 outage test and does not establish arbitrary outage/backpressure tolerance. LIVE remains NO-GO until independent security, failure-injection, off-host recovery and real-data research gates are satisfied.
 
-## Current main reconciliation — 14 December 2026
+## Historical main reconciliation — 14 December 2026
 
-**Current main:** `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200 merge; earlier checkpoints below are historical).
+**Main checkpoint on 14 December:** `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200 merge; superseded by the 16 December baseline at the top of this file).
 
 ### PR #182/#183 — persistent LIVE JWT revocation
 
