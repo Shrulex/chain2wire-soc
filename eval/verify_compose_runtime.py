@@ -434,6 +434,95 @@ def _compose_service_action(mode: str, action: str, service: str) -> None:
         )
 
 
+
+
+
+def _exercise_worker_backlog_drain(
+    mode: str,
+    *,
+    publish_burst: Any,
+    assert_held: Any,
+    wait_for_drain: Any,
+    timeout: int = 180,
+) -> dict[str, Any]:
+    """Pause one worker, queue two bursts, then measure exact-once drain time.
+
+    The API/broker acceptance is distinguished from durable worker persistence.
+    This is a bounded single-node CI observation, not a Kafka lag metric or SLO.
+    """
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    if timeout < 1:
+        raise ValueError("backlog drain timeout must be positive")
+    worker = f"{selected}-worker"
+    restart_count_before = _compose_restart_count(selected, worker)
+    pause_started = time.monotonic()
+    pause_attempted = False
+    bursts: list[dict[str, Any]] = []
+    expected_count = 0
+    try:
+        # Attempt unpause even when the Docker pause command reports an error:
+        # a CLI error can arrive after the daemon applied the state change.
+        pause_attempted = True
+        _compose_service_action(selected, "pause", worker)
+        bursts = [publish_burst(), publish_burst()]
+        if len(bursts) != 2 or any(not isinstance(item, dict) for item in bursts):
+            raise RuntimeError(f"{selected.upper()} backlog publisher did not return two burst reports")
+        counts = [item.get("event_count") for item in bursts]
+        if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in counts):
+            raise RuntimeError(f"{selected.upper()} backlog burst omitted a positive event_count")
+        all_event_ids: list[str] = []
+        for burst, event_count in zip(bursts, counts, strict=True):
+            event_ids = burst.get("event_ids")
+            if (
+                not isinstance(event_ids, list)
+                or len(event_ids) != event_count
+                or any(not isinstance(event_id, str) or not event_id for event_id in event_ids)
+            ):
+                raise RuntimeError(f"{selected.upper()} backlog burst event IDs do not match its accepted count")
+            all_event_ids.extend(event_ids)
+        if len(set(all_event_ids)) != len(all_event_ids):
+            raise RuntimeError(f"{selected.upper()} backlog bursts contain duplicate event IDs")
+        expected_count = sum(counts)
+        assert_held(bursts)
+    finally:
+        if pause_attempted:
+            _compose_service_action(selected, "unpause", worker)
+
+    paused_seconds = max(0.0, time.monotonic() - pause_started)
+    drain_started = time.monotonic()
+    drain_report = wait_for_drain(bursts, timeout)
+    drain_seconds = max(0.0, time.monotonic() - drain_started)
+    if not isinstance(drain_report, dict):
+        raise RuntimeError(f"{selected.upper()} backlog drain verifier returned no report")
+    persisted_count = drain_report.get("persisted_event_count")
+    if persisted_count != expected_count:
+        raise RuntimeError(
+            f"{selected.upper()} backlog drain persisted {persisted_count!r} records; expected {expected_count}"
+        )
+    if drain_report.get("persisted_once") is not True:
+        raise RuntimeError(f"{selected.upper()} backlog drain did not prove exact-once persistence")
+
+    restart_count_after = _compose_restart_count(selected, worker)
+    if restart_count_after != restart_count_before:
+        raise RuntimeError(f"{selected.upper()} worker container restarted during the backlog drain test")
+    safe_drain_seconds = max(drain_seconds, 0.001)
+    return {
+        "worker_paused_before_publish": True,
+        "burst_count": 2,
+        "accepted_event_count": expected_count,
+        "held_while_worker_paused": True,
+        "persisted_event_count": persisted_count,
+        "persisted_once": True,
+        "paused_seconds": round(paused_seconds, 3),
+        "drain_seconds_after_unpause": round(drain_seconds, 3),
+        "observed_records_per_second": round(expected_count / safe_drain_seconds, 2),
+        "worker_restart_count_before": restart_count_before,
+        "worker_restart_count_after": restart_count_after,
+        "worker_container_restarted": False,
+    }
+
 def _wait_for_worker_failure(
     mode: str,
     *,
@@ -1207,6 +1296,71 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
     if demo_abrupt_restart_count_after > demo_abrupt_rebalance["worker_restart_count_before"]:
         raise RuntimeError("DEMO original worker restarted during abrupt consumer-member loss")
 
+    def publish_demo_backlog_burst() -> dict[str, Any]:
+        published = publish_demo_rebalance_batch()
+        return {**published, "event_count": len(published["event_ids"])}
+
+    def assert_demo_backlog_held(bursts: list[dict[str, Any]]) -> None:
+        for burst in bursts:
+            for queued_run_id in burst["run_ids"]:
+                body = expect(base + "/api/v1/demo/runs/" + queued_run_id, token=read_token)
+                candidate = body.get("run") if isinstance(body, dict) else None
+                if not isinstance(candidate, dict):
+                    raise RuntimeError("DEMO backlog run was not readable while the worker was paused")
+                stages_seen = {
+                    event.get("stage")
+                    for event in candidate.get("events", [])
+                    if isinstance(event, dict)
+                }
+                if candidate.get("status") == "COMPLETED" or "ingestion" in stages_seen:
+                    raise RuntimeError("DEMO backlog record became durable while the worker was paused")
+
+    def wait_for_demo_backlog_drain(
+        bursts: list[dict[str, Any]], drain_timeout: int
+    ) -> dict[str, Any]:
+        expected_ids = [event_id for burst in bursts for event_id in burst["event_ids"]]
+        expected_runs = [run_id for burst in bursts for run_id in burst["run_ids"]]
+        deadline = time.monotonic() + drain_timeout
+        last_runs: list[dict[str, Any]] = []
+        while time.monotonic() < deadline:
+            last_runs = []
+            all_completed = True
+            for queued_run_id in expected_runs:
+                body = expect(base + "/api/v1/demo/runs/" + queued_run_id, token=read_token)
+                candidate = body.get("run") if isinstance(body, dict) else None
+                if not isinstance(candidate, dict):
+                    all_completed = False
+                    continue
+                last_runs.append(candidate)
+                if candidate.get("status") != "COMPLETED":
+                    all_completed = False
+            if all_completed and len(last_runs) == len(expected_runs):
+                break
+            time.sleep(2)
+        if len(last_runs) != len(expected_runs) or any(
+            candidate.get("status") != "COMPLETED" for candidate in last_runs
+        ):
+            raise RuntimeError("DEMO worker did not drain both queued bursts before the timeout")
+        ingested: list[str] = []
+        for candidate in last_runs:
+            for event in candidate.get("events", []):
+                if not isinstance(event, dict) or event.get("stage") != "ingestion":
+                    continue
+                payload = event.get("payload")
+                if isinstance(payload, dict) and isinstance(payload.get("record_id"), str):
+                    ingested.append(payload["record_id"])
+        if sorted(ingested) != sorted(expected_ids):
+            raise RuntimeError("DEMO backlog drain lost or duplicated an accepted record")
+        return {"persisted_event_count": len(ingested), "persisted_once": True}
+
+    demo_backlog_drain = _exercise_worker_backlog_drain(
+        "demo",
+        publish_burst=publish_demo_backlog_burst,
+        assert_held=assert_demo_backlog_held,
+        wait_for_drain=wait_for_demo_backlog_drain,
+        timeout=max(timeout, 180),
+    )
+
     return {
         "passed": True,
         "mode": "DEMO",
@@ -1249,6 +1403,7 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             "worker_container_restarted": demo_rebalance_worker_restarted,
             "soar_execution_performed": False,
         },
+        "backlog_drain": demo_backlog_drain,
         "abrupt_member_loss_recovery": {
             "group_id": demo_abrupt_rebalance["group_id"],
             "assigned_partitions": demo_abrupt_rebalance["assigned_partitions"],
@@ -1823,6 +1978,67 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if live_abrupt_restart_count_after > live_abrupt_rebalance["worker_restart_count_before"]:
         raise RuntimeError("LIVE original worker restarted during abrupt consumer-member loss")
 
+    def publish_live_backlog_burst() -> dict[str, Any]:
+        published = publish_live_rebalance_batch()
+        return {**published, "event_count": len(published["event_ids"])}
+
+    def assert_live_backlog_held(bursts: list[dict[str, Any]]) -> None:
+        expected_ids = {
+            event_id for burst in bursts for event_id in burst["event_ids"]
+        }
+        body = expect(base + "/v1/events?limit=100", token=read_token)
+        current_items = body.get("items") if isinstance(body, dict) else None
+        if not isinstance(current_items, list):
+            raise RuntimeError("LIVE event listing returned an invalid response while the worker was paused")
+        if any(
+            isinstance(item, dict) and item.get("event_id") in expected_ids
+            for item in current_items
+        ):
+            raise RuntimeError("LIVE backlog record became durable while the worker was paused")
+
+    def wait_for_live_backlog_drain(
+        bursts: list[dict[str, Any]], drain_timeout: int
+    ) -> dict[str, Any]:
+        expected_ids = [
+            event_id for burst in bursts for event_id in burst["event_ids"]
+        ]
+        expected_set = set(expected_ids)
+        deadline = time.monotonic() + drain_timeout
+        final_counts: dict[str, int] = {}
+        ready = False
+        while time.monotonic() < deadline:
+            body = expect(base + "/v1/events?limit=100", token=read_token)
+            current_items = body.get("items") if isinstance(body, dict) else None
+            matches = [
+                item for item in current_items
+                if isinstance(item, dict) and item.get("event_id") in expected_set
+            ] if isinstance(current_items, list) else []
+            final_counts = {}
+            for item in matches:
+                event_id = item.get("event_id")
+                if isinstance(event_id, str):
+                    final_counts[event_id] = final_counts.get(event_id, 0) + 1
+            health = expect(base + "/healthz")
+            ready = health.get("status") == "ok" and health.get("worker_ready") is True
+            if ready and all(final_counts.get(event_id) == 1 for event_id in expected_ids):
+                break
+            time.sleep(2)
+        if not ready or not all(final_counts.get(event_id) == 1 for event_id in expected_ids):
+            missing = sum(1 for event_id in expected_ids if final_counts.get(event_id, 0) == 0)
+            duplicates = sum(1 for event_id in expected_ids if final_counts.get(event_id, 0) > 1)
+            raise RuntimeError(
+                f"LIVE backlog did not drain exactly once before timeout (missing={missing}, duplicates={duplicates})"
+            )
+        return {"persisted_event_count": sum(final_counts.values()), "persisted_once": True}
+
+    live_backlog_drain = _exercise_worker_backlog_drain(
+        "live",
+        publish_burst=publish_live_backlog_burst,
+        assert_held=assert_live_backlog_held,
+        wait_for_drain=wait_for_live_backlog_drain,
+        timeout=max(timeout, 180),
+    )
+
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
     # the content-addressed raw object, and the worker must heartbeat again.
@@ -1921,6 +2137,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "worker_restart_count_after": live_rebalance_restart_count_after,
             "worker_container_restarted": live_rebalance_worker_restarted,
         },
+        "backlog_drain": live_backlog_drain,
         "abrupt_member_loss_recovery": {
             "group_id": live_abrupt_rebalance["group_id"],
             "assigned_partitions": live_abrupt_rebalance["assigned_partitions"],
