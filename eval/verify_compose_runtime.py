@@ -124,8 +124,8 @@ def _compose_service_action(mode: str, action: str, service: str) -> None:
     selected = mode.strip().lower()
     if action not in {"pause", "unpause", "stop", "start"}:
         raise ValueError("unsupported Compose fault-injection action")
-    if service not in {f"{selected}-worker", f"{selected}-postgres", f"{selected}-minio"}:
-        raise ValueError("fault injection is restricted to the selected mode's worker/database/object store")
+    if service not in {f"{selected}-worker", f"{selected}-postgres", f"{selected}-minio", "redpanda"}:
+        raise ValueError("fault injection is restricted to the selected mode's worker/database/object store/broker")
     command = [*_compose_prefix(selected), action, service]
     result = subprocess.run(
         command, check=False, capture_output=True, text=True, timeout=90
@@ -234,6 +234,121 @@ def _exercise_worker_dependency_outage(
             _compose_service_action(selected, "start", service)
         if worker_paused:
             _compose_service_action(selected, "unpause", worker)
+
+
+def _compose_restart_count(mode: str, service: str) -> int:
+    """Return the restart count for one service in the selected disposable stack."""
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    allowed = {f"{selected}-worker", "redpanda"}
+    if service not in allowed:
+        raise ValueError("restart-count inspection is restricted to the selected worker or broker")
+    listed = subprocess.run(
+        [*_compose_prefix(selected), "ps", "-q", service],
+        check=False, capture_output=True, text=True, timeout=15,
+    )
+    container_id = (listed.stdout or "").strip()
+    if listed.returncode != 0 or not container_id:
+        raise RuntimeError(f"could not resolve the {selected.upper()} {service} container")
+    inspected = subprocess.run(
+        ["docker", "inspect", "--format", "{{.RestartCount}}", container_id],
+        check=False, capture_output=True, text=True, timeout=15,
+    )
+    if inspected.returncode != 0:
+        raise RuntimeError(f"could not inspect the {selected.upper()} {service} restart count")
+    try:
+        return int(inspected.stdout.strip())
+    except ValueError as exc:
+        raise RuntimeError(f"invalid restart count for {selected.upper()} {service}") from exc
+
+
+def _wait_for_redpanda_health(mode: str, *, timeout: int = 90) -> bool:
+    """Wait until the selected Compose project's Redpanda healthcheck passes."""
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        listed = subprocess.run(
+            [*_compose_prefix(selected), "ps", "-q", "redpanda"],
+            check=False, capture_output=True, text=True, timeout=15,
+        )
+        container_id = (listed.stdout or "").strip()
+        if listed.returncode == 0 and container_id:
+            inspected = subprocess.run(
+                ["docker", "inspect", "--format", "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}", container_id],
+                check=False, capture_output=True, text=True, timeout=15,
+            )
+            if inspected.returncode == 0 and inspected.stdout.strip() == "healthy":
+                return True
+        time.sleep(2)
+    return False
+
+
+def _exercise_redpanda_outage(
+    mode: str,
+    *,
+    publish: Any,
+    assert_unprocessed: Any,
+    unavailable_seconds: int = 5,
+    timeout: int = 90,
+) -> dict[str, Any]:
+    """Stop only the selected Compose project's broker while one record is queued.
+
+    The selected worker is paused while the API publishes and acknowledges the
+    record, then Redpanda is stopped. The worker is resumed while the broker is
+    unavailable, and the caller confirms that the record is not yet durable in
+    the SOC event store. After Redpanda is healthy again, the caller verifies
+    that the queued record is processed exactly once.
+    """
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    worker = f"{selected}-worker"
+    worker_paused = False
+    broker_stopped = False
+    restart_count_before = _compose_restart_count(selected, worker)
+
+    _compose_service_action(selected, "pause", worker)
+    worker_paused = True
+    try:
+        published = publish()
+        _compose_service_action(selected, "stop", "redpanda")
+        broker_stopped = True
+        _compose_service_action(selected, "unpause", worker)
+        worker_paused = False
+
+        time.sleep(unavailable_seconds)
+        assert_unprocessed(published)
+
+        _compose_service_action(selected, "start", "redpanda")
+        broker_stopped = False
+        if not _wait_for_redpanda_health(selected, timeout=timeout):
+            raise RuntimeError(f"{selected.upper()} Redpanda did not become healthy after restart")
+
+        restart_count_after = _compose_restart_count(selected, worker)
+        return {
+            "mode": selected.upper(),
+            "broker": "redpanda",
+            "broker_stopped_while_record_queued": True,
+            "worker_resumed_during_broker_outage": True,
+            "record_remained_unprocessed_while_broker_unavailable": True,
+            "broker_healthy_after_restart": True,
+            "worker_restart_count_before": restart_count_before,
+            "worker_restart_count_after": restart_count_after,
+            "worker_container_restarted": restart_count_after > restart_count_before,
+            "published": published,
+        }
+    finally:
+        # Always restore the isolated broker and worker, including on assertion failure.
+        if broker_stopped:
+            _compose_service_action(selected, "start", "redpanda")
+            if not _wait_for_redpanda_health(selected, timeout=timeout):
+                raise RuntimeError(f"{selected.upper()} Redpanda could not be restored during fault-injection cleanup")
+        if worker_paused:
+            _compose_service_action(selected, "unpause", worker)
+
 
 def _restart_live_services(services: tuple[str, ...]) -> None:
     compose = _compose_prefix("live")
@@ -611,6 +726,70 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
     if recovery_dry_run.get("execution_performed") is not False:
         raise RuntimeError("DEMO recovery scenario violated the DRY_RUN/no-execution policy")
 
+    broker_recovery_scenario = "cicd-commit-runtime-mismatch"
+
+    def publish_broker_recovery_scenario() -> dict[str, Any]:
+        broker_status, broker_started = request(
+            base + f"/api/v1/demo/scenarios/{broker_recovery_scenario}/run",
+            method="POST",
+            token=operator_token,
+            payload=json.dumps({}).encode("utf-8"),
+        )
+        if broker_status != 202 or not isinstance(broker_started, dict):
+            raise RuntimeError(f"DEMO broker-recovery scenario returned HTTP {broker_status}")
+        if broker_started.get("tenant_id") != "DEMO" or broker_started.get("mode") != "demo":
+            raise RuntimeError("DEMO broker-recovery scenario returned the wrong tenant/mode")
+        return broker_started
+
+    def assert_demo_broker_event_unprocessed(published: dict[str, Any]) -> None:
+        broker_run_id = published.get("run_id")
+        if not isinstance(broker_run_id, str) or not broker_run_id:
+            raise RuntimeError("DEMO broker-recovery scenario did not return a run ID")
+        body = expect(base + "/api/v1/demo/runs/" + broker_run_id, token=read_token)
+        candidate = body.get("run") if isinstance(body, dict) else None
+        if not isinstance(candidate, dict):
+            raise RuntimeError("DEMO broker-recovery run was not readable while Redpanda was stopped")
+        items = candidate.get("events", [])
+        observed = {item.get("stage") for item in items if isinstance(item, dict)}
+        if candidate.get("status") == "COMPLETED" or "ingestion" in observed:
+            raise RuntimeError("DEMO broker-recovery event was processed while Redpanda was stopped")
+
+    broker_outage = _exercise_redpanda_outage(
+        "demo",
+        publish=publish_broker_recovery_scenario,
+        assert_unprocessed=assert_demo_broker_event_unprocessed,
+    )
+    broker_started = broker_outage["published"]
+    broker_run_id = broker_started.get("run_id")
+    if not isinstance(broker_run_id, str) or not broker_run_id:
+        raise RuntimeError("DEMO broker-recovery scenario did not return a run ID")
+
+    broker_deadline = time.monotonic() + timeout
+    broker_run: dict[str, Any] | None = None
+    while time.monotonic() < broker_deadline:
+        try:
+            body = expect(base + "/api/v1/demo/runs/" + broker_run_id, token=read_token)
+            candidate = body.get("run") if isinstance(body, dict) else None
+            if isinstance(candidate, dict):
+                broker_run = candidate
+                if broker_run.get("status") in {"COMPLETED", "FAILED"}:
+                    break
+        except Exception:
+            pass
+        time.sleep(2)
+
+    if not isinstance(broker_run, dict) or broker_run.get("status") != "COMPLETED":
+        status = broker_run.get("status") if isinstance(broker_run, dict) else "missing"
+        raise RuntimeError(f"DEMO worker did not replay its queued scenario after Redpanda recovery (status={status})")
+    broker_stages = {
+        item.get("stage") for item in broker_run.get("events", []) if isinstance(item, dict)
+    }
+    if not {"simulator", "broker", "ingestion"}.issubset(broker_stages):
+        raise RuntimeError("DEMO broker-recovery scenario completed without all expected pipeline stages")
+    broker_dry_run = (broker_run.get("result") or {}).get("dry_run_soar") or {}
+    if broker_dry_run.get("execution_performed") is not False:
+        raise RuntimeError("DEMO broker-recovery scenario violated the DRY_RUN/no-execution policy")
+
     return {
         "passed": True,
         "mode": "DEMO",
@@ -629,6 +808,15 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             "offset_retention_observed": outage["worker_offset_retention_observed"],
             "replayed_pipeline_stages": sorted(str(item) for item in recovery_stages),
             "soar_execution_performed": recovery_dry_run.get("execution_performed"),
+        },
+        "broker_outage_recovery": {
+            "scenario": broker_recovery_scenario,
+            "run_status": broker_run.get("status"),
+            "record_held_while_broker_down": broker_outage["record_remained_unprocessed_while_broker_unavailable"],
+            "broker_healthy_after_restart": broker_outage["broker_healthy_after_restart"],
+            "worker_container_restarted": broker_outage["worker_container_restarted"],
+            "replayed_pipeline_stages": sorted(str(item) for item in broker_stages),
+            "soar_execution_performed": broker_dry_run.get("execution_performed"),
         },
     }
 
@@ -968,6 +1156,96 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if object_store_health is None:
         raise RuntimeError("LIVE worker heartbeat did not recover after the MinIO outage")
 
+    # Stop the selected disposable Redpanda service while a new LIVE record
+    # is queued. The worker must not persist it while the broker is unavailable;
+    # after broker recovery, exactly one event with the original SHA-256 must
+    # become durable and the worker heartbeat must be ready.
+    broker_outage_record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event_type": "alert",
+        "src_ip": "203.0.113.13",
+        "src_port": 53004,
+        "dest_ip": "198.51.100.56",
+        "dest_port": 53,
+        "proto": "UDP",
+        "flow_id": 987654324,
+        "alert": {
+            "signature": "Chain2Wire LIVE Redpanda outage recovery probe",
+            "category": "Potentially Bad Traffic",
+            "severity": 2,
+        },
+        "app_proto": "dns",
+        "custom_sensor": "chain2wire-compose-ci-redpanda-outage-recovery",
+    }
+    broker_outage_raw = (json.dumps(broker_outage_record, separators=(",", ":")) + "\n").encode("utf-8")
+
+    def publish_live_broker_outage_record() -> dict[str, Any]:
+        broker_status, broker_accepted = request(
+            base + "/v1/telemetry",
+            method="POST",
+            token=ingest_token,
+            payload=broker_outage_raw,
+            headers={
+                "X-Source-Format": "auto",
+                "X-Source-Name": "chain2wire-compose-ci-redpanda-outage-recovery.jsonl",
+                "Content-Type": "application/x-ndjson",
+            },
+        )
+        if (
+            broker_status not in {202, 207}
+            or not isinstance(broker_accepted, dict)
+            or broker_accepted.get("accepted", 0) < 1
+        ):
+            raise RuntimeError(f"LIVE Redpanda outage-recovery telemetry submission failed (HTTP {broker_status})")
+        return broker_accepted
+
+    def assert_live_broker_event_unprocessed(published: dict[str, Any]) -> None:
+        expected_sha = (published.get("raw_object") or {}).get("sha256")
+        if not isinstance(expected_sha, str) or len(expected_sha) != 64:
+            raise RuntimeError("LIVE Redpanda outage-recovery response did not include the raw SHA-256")
+        body = expect(base + "/v1/events?limit=100", token=read_token)
+        items = body.get("items") if isinstance(body, dict) else None
+        if isinstance(items, list) and any(item.get("raw_sha256") == expected_sha for item in items):
+            raise RuntimeError("LIVE event was persisted while Redpanda was stopped")
+
+    broker_outage = _exercise_redpanda_outage(
+        "live",
+        publish=publish_live_broker_outage_record,
+        assert_unprocessed=assert_live_broker_event_unprocessed,
+        timeout=90,
+    )
+    broker_raw_sha = (
+        broker_outage.get("published", {}).get("raw_object", {}).get("sha256")
+    )
+    if not isinstance(broker_raw_sha, str) or len(broker_raw_sha) != 64:
+        raise RuntimeError("LIVE Redpanda outage-recovery response did not include the raw SHA-256")
+
+    broker_deadline = time.monotonic() + max(timeout, 180)
+    broker_matches: list[dict[str, Any]] = []
+    broker_health: dict[str, Any] | None = None
+    while time.monotonic() < broker_deadline:
+        try:
+            events_body = expect(base + "/v1/events?limit=100", token=read_token)
+            items = events_body.get("items") if isinstance(events_body, dict) else None
+            if isinstance(items, list):
+                broker_matches = [
+                    item for item in items if item.get("raw_sha256") == broker_raw_sha
+                ]
+            candidate_health = expect(base + "/healthz")
+            if candidate_health.get("status") == "ok" and candidate_health.get("worker_ready") is True:
+                broker_health = candidate_health
+            if len(broker_matches) == 1 and broker_health is not None:
+                break
+        except Exception:
+            pass
+        time.sleep(2)
+    if len(broker_matches) != 1:
+        raise RuntimeError(
+            "LIVE worker did not persist exactly one Redpanda-outage record after broker recovery"
+        )
+    if broker_health is None:
+        raise RuntimeError("LIVE worker heartbeat did not recover after the Redpanda outage")
+
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
     # the content-addressed raw object, and the worker must heartbeat again.
@@ -1045,6 +1323,14 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "endpoint_connection_error_observed": object_store_outage["failure_cause_marker_observed"] == "EndpointConnectionError",
             "record_persisted_after_object_store_recovery": len(object_store_matches) == 1,
             "worker_ready_after_recovery": object_store_health.get("worker_ready"),
+        },
+        "broker_outage_recovery": {
+            "raw_sha256": broker_raw_sha,
+            "record_held_while_broker_down": broker_outage["record_remained_unprocessed_while_broker_unavailable"],
+            "broker_healthy_after_restart": broker_outage["broker_healthy_after_restart"],
+            "worker_container_restarted": broker_outage["worker_container_restarted"],
+            "record_persisted_after_broker_recovery": len(broker_matches) == 1,
+            "worker_ready_after_recovery": broker_health.get("worker_ready"),
         },
         "restart_recovery": {
             "services_restarted": list(restarted_services),
