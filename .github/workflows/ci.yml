@@ -194,9 +194,22 @@ jobs:
         working-directory: dashboard
         run: npm run build
       - name: Generate ephemeral test-only dashboard read credentials
+        shell: bash
         run: |
-          echo "SOC_API_READ_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(32))')" >> "$GITHUB_ENV"
-          echo "SOC_CANDIDATES_UI_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(32))')" >> "$GITHUB_ENV"
+          SOC_API_READ_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          SOC_CANDIDATES_UI_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+
+          # These test-only bearer tokens are passed to later steps. Register
+          # them with the runner's log masker before exporting them via GITHUB_ENV.
+          echo "::add-mask::$SOC_API_READ_TOKEN"
+          echo "::add-mask::$SOC_CANDIDATES_UI_TOKEN"
+
+          {
+            printf 'SOC_API_READ_TOKEN=%s\n' "$SOC_API_READ_TOKEN"
+            printf 'SOC_CANDIDATES_UI_TOKEN=%s\n' "$SOC_CANDIDATES_UI_TOKEN"
+          } >> "$GITHUB_ENV"
+
+          unset SOC_API_READ_TOKEN SOC_CANDIDATES_UI_TOKEN
       - name: Start read-only SOC API for full-stack smoke test
         env:
           SOC_READ_ONLY: "true"
