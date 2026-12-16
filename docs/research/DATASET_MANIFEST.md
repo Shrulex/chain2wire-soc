@@ -45,6 +45,13 @@ Both sources are positive-only reference feeds. Neither contains a project-valid
 - **CESNET-QUIC22:** CESNET DataZoo's current metadata links the dataset to Zenodo record 7963302 and article DOI 10.1016/j.dib.2023.108888. The retrieved Zenodo record page's Rights/License field is not populated, so the dataset licence remains unresolved; the DataZoo software itself is BSD-3-Clause, which is not the dataset licence. The related v3 record 10728760 documents 153 million flows across four weeks and a 21 GB compressed / ~89 GB expanded archive. DataZoo offers an XS database capped at 10 million flows; the Chain2Wire reader would take at most 5,000 seeded samples per week. Its no-download preflight requires an already-present `XS/CESNET-QUIC22-XS.h5` and `XS/servicemap.csv`, and a separate rights-review acknowledgement. No cache has been acquired and the adapter has not been run against real traffic. APP classes are service/application labels, not maliciousness ground truth.
 - **M7 tools:** `eval/benchmark.py` now binds each prediction to the SHA-256 of the exact imported graph JSONL. The SmartBugs and CGT importers both emit local-only artifacts and per-source limitations.
 
+
+## Machine-readable benchmark admission record — schema 2.0.0
+
+The benchmark and training CLI no longer accept the top-level license_verified and labels_verified booleans alone. Machine-readable manifests must use manifest_schema_version 2.0.0 and attach structured license_review and label_provenance records. The licence review must match the declared licence and explicitly approve the intended use; evaluation requires evaluation, and training separately requires training. The label record must identify two distinct independent reviewers, the agreement metric/value, positive and negative class definitions, the policy for unknown labels, a timezone-aware review timestamp, and hashed evidence references.
+
+See the [M7 Evaluation Protocol](M7_EVALUATION_PROTOCOL.md#machine-readable-manifest-schema-200) for the field-level contract and a test-only example. This schema change does not admit any dataset listed above. OpTC, DIVE, LANL, CESNET and other candidates remain at their recorded status until source terms, exact data hashes, label semantics, review artifacts and split/leakage evidence are independently completed.
+
 ## Acquisition record template
 
 For each acquired artifact record: dataset name, exact source URL, access date/time, release or commit, license text/reference, filename, byte size, SHA-256, archive extraction procedure, original labels, class counts, preprocessing version, duplicate report, split manifest hash, and limitations.
