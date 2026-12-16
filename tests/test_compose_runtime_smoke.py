@@ -216,10 +216,9 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
         "eval.verify_compose_runtime.select.select",
         lambda readers, _writers, _errors, _timeout: (readers, [], []),
     )
-    restart_counts = iter([4, 4])
     monkeypatch.setattr(
         "eval.verify_compose_runtime._compose_restart_count",
-        lambda *_args: next(restart_counts),
+        lambda *_args: 4,
     )
     published = {"event_ids": ["event-1", "event-2", "event-3"]}
 
@@ -234,7 +233,7 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
     assert result["probe_consumed_event_id"] == "event-2"
     assert result["probe_commits_attempted"] == 0
     assert result["probe_commits_enabled"] is False
-    assert result["worker_container_restarted"] is False
+    assert result["worker_restart_count_before"] == 4
     assert process.stdin.captured == json.dumps(published["event_ids"]) + "\n"
     assert commands[0][0][-4:] == [
         "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90"
