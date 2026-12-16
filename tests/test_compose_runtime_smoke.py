@@ -14,6 +14,7 @@ from eval.verify_compose_runtime import (
     _consumer_group_rebalance_probe_script,
     _exercise_consumer_group_rebalance,
     _exercise_redpanda_outage,
+    _exercise_worker_backlog_drain,
     _wait_for_worker_failure,
 )
 from eval.create_compose_smoke_env import create
@@ -341,6 +342,112 @@ def test_consumer_group_rebalance_helper_kills_uncommitted_member_ungracefully(m
     assert process.terminate_calls == 0
     assert commands[0][0][-1] == "abrupt"
     assert process.stdin.captured == json.dumps(published["event_ids"]) + "\n"
+
+
+def test_worker_backlog_helper_pauses_two_bursts_then_unpauses_and_measures(monkeypatch):
+    actions = []
+    published = []
+    clock = iter([10.0, 12.0, 12.0, 15.0])
+    restart_counts = iter([4, 4])
+
+    def action(mode, verb, service):
+        actions.append((mode, verb, service))
+
+    def publish():
+        value = {"event_count": 5, "burst_number": len(published) + 1}
+        published.append(value)
+        return value
+
+    def assert_held(bursts):
+        assert bursts == published
+        assert actions == [("live", "pause", "live-worker")]
+
+    def wait_for_drain(bursts, timeout):
+        assert bursts == published
+        assert timeout == 30
+        assert actions[-1] == ("live", "unpause", "live-worker")
+        return {"persisted_event_count": 10, "persisted_once": True}
+
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime._compose_restart_count",
+        lambda *_args: next(restart_counts),
+    )
+    monkeypatch.setattr("eval.verify_compose_runtime.time.monotonic", lambda: next(clock))
+
+    result = _exercise_worker_backlog_drain(
+        "live",
+        publish_burst=publish,
+        assert_held=assert_held,
+        wait_for_drain=wait_for_drain,
+        timeout=30,
+    )
+
+    assert actions == [
+        ("live", "pause", "live-worker"),
+        ("live", "unpause", "live-worker"),
+    ]
+    assert result["worker_paused_before_publish"] is True
+    assert result["burst_count"] == 2
+    assert result["accepted_event_count"] == 10
+    assert result["held_while_worker_paused"] is True
+    assert result["persisted_once"] is True
+    assert result["paused_seconds"] == 2.0
+    assert result["drain_seconds_after_unpause"] == 3.0
+    assert result["observed_records_per_second"] == 3.33
+    assert result["worker_restart_count_before"] == result["worker_restart_count_after"] == 4
+    assert result["worker_container_restarted"] is False
+
+
+def test_worker_backlog_helper_attempts_unpause_when_pause_command_reports_failure(monkeypatch):
+    actions = []
+
+    def action(mode, verb, service):
+        actions.append((mode, verb, service))
+        if verb == "pause":
+            raise OSError("pause command failed after applying the state")
+
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_restart_count", lambda *_args: 1)
+
+    with pytest.raises(OSError, match="after applying the state"):
+        _exercise_worker_backlog_drain(
+            "demo",
+            publish_burst=lambda: {"event_count": 1},
+            assert_held=lambda _bursts: None,
+            wait_for_drain=lambda *_args: {"persisted_event_count": 1, "persisted_once": True},
+        )
+
+    assert actions == [
+        ("demo", "pause", "demo-worker"),
+        ("demo", "unpause", "demo-worker"),
+    ]
+
+
+def test_worker_backlog_helper_attempts_unpause_when_held_assertion_fails(monkeypatch):
+    actions = []
+
+    def action(mode, verb, service):
+        actions.append((mode, verb, service))
+
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_restart_count", lambda *_args: 2)
+
+    with pytest.raises(AssertionError, match="record was durable while paused"):
+        _exercise_worker_backlog_drain(
+            "demo",
+            publish_burst=lambda: {"event_count": 2},
+            assert_held=lambda _bursts: (_ for _ in ()).throw(
+                AssertionError("record was durable while paused")
+            ),
+            wait_for_drain=lambda *_args: {"persisted_event_count": 2, "persisted_once": True},
+        )
+
+    assert actions == [
+        ("demo", "pause", "demo-worker"),
+        ("demo", "unpause", "demo-worker"),
+    ]
+
 
 
 def test_redpanda_outage_helper_confirms_queue_and_restores_services(monkeypatch):
