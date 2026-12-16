@@ -37,8 +37,8 @@ lab = [
   "scapy>=2.5,<3",
 ]
 graph = [
-  "tree-sitter==0.25.2",
-  "tree-sitter-language-pack==1.25.0",
+  "tree-sitter==0.27.0",
+  "tree-sitter-language-pack==2.2.0",
 ]
 gnn = [
   "torch>=2.4,<3",
