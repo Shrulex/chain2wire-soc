@@ -306,26 +306,28 @@ def _exercise_redpanda_outage(
     if selected not in {"demo", "live"}:
         raise ValueError("mode must be demo or live")
     worker = f"{selected}-worker"
-    worker_paused = False
-    broker_stopped = False
+    worker_pause_attempted = False
+    broker_stop_attempted = False
     restart_count_before = _compose_restart_count(selected, worker)
 
-    _compose_service_action(selected, "pause", worker)
-    worker_paused = True
     try:
+        # Mark the action before calling Docker: a client timeout/non-zero result
+        # can arrive after the daemon has already applied the state change.
+        worker_pause_attempted = True
+        _compose_service_action(selected, "pause", worker)
         published = publish()
+        broker_stop_attempted = True
         _compose_service_action(selected, "stop", "redpanda")
-        broker_stopped = True
         _compose_service_action(selected, "unpause", worker)
-        worker_paused = False
+        worker_pause_attempted = False
 
         time.sleep(unavailable_seconds)
         assert_unprocessed(published)
 
         _compose_service_action(selected, "start", "redpanda")
-        broker_stopped = False
         if not _wait_for_redpanda_health(selected, timeout=timeout):
             raise RuntimeError(f"{selected.upper()} Redpanda did not become healthy after restart")
+        broker_stop_attempted = False
 
         restart_count_after = _compose_restart_count(selected, worker)
         return {
@@ -341,13 +343,20 @@ def _exercise_redpanda_outage(
             "published": published,
         }
     finally:
-        # Always restore the isolated broker and worker, including on assertion failure.
-        if broker_stopped:
-            _compose_service_action(selected, "start", "redpanda")
-            if not _wait_for_redpanda_health(selected, timeout=timeout):
-                raise RuntimeError(f"{selected.upper()} Redpanda could not be restored during fault-injection cleanup")
-        if worker_paused:
-            _compose_service_action(selected, "unpause", worker)
+        # Always make a compensating request if a state-changing Docker action
+        # was attempted, even when the Docker client itself reports failure.
+        # The nested finally guarantees an attempted worker unpause even when
+        # Redpanda itself cannot be restored.
+        try:
+            if broker_stop_attempted:
+                _compose_service_action(selected, "start", "redpanda")
+                if not _wait_for_redpanda_health(selected, timeout=timeout):
+                    raise RuntimeError(
+                        f"{selected.upper()} Redpanda could not be restored during fault-injection cleanup"
+                    )
+        finally:
+            if worker_pause_attempted:
+                _compose_service_action(selected, "unpause", worker)
 
 
 def _restart_live_services(services: tuple[str, ...]) -> None:
