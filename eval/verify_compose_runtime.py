@@ -235,6 +235,7 @@ def _exercise_worker_dependency_outage(
         if worker_paused:
             _compose_service_action(selected, "unpause", worker)
 
+
 def _compose_restart_count(mode: str, service: str) -> int:
     """Return the restart count for one service in the selected disposable stack."""
     selected = mode.strip().lower()
@@ -343,7 +344,8 @@ def _exercise_redpanda_outage(
         # Always restore the isolated broker and worker, including on assertion failure.
         if broker_stopped:
             _compose_service_action(selected, "start", "redpanda")
-            _wait_for_redpanda_health(selected, timeout=timeout)
+            if not _wait_for_redpanda_health(selected, timeout=timeout):
+                raise RuntimeError(f"{selected.upper()} Redpanda could not be restored during fault-injection cleanup")
         if worker_paused:
             _compose_service_action(selected, "unpause", worker)
 
