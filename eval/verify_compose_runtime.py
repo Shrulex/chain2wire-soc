@@ -121,7 +121,7 @@ def _compose_prefix(mode: str) -> list[str]:
 
 
 def _consumer_group_rebalance_probe_script() -> str:
-    """Return a short-lived second member probe; it never commits offsets."""
+    """Return a second-member probe that never commits offsets."""
     return r'''
 import json
 import os
@@ -131,8 +131,10 @@ import time
 from kafka import KafkaConsumer
 from shared.kafka_security import kafka_client_security_options
 
-mode, topic, group_id, timeout_text = sys.argv[1:5]
+mode, topic, group_id, timeout_text, member_loss = sys.argv[1:6]
 timeout = float(timeout_text)
+if member_loss not in {"graceful", "abrupt"}:
+    raise ValueError("member_loss must be graceful or abrupt")
 bootstrap = (
     os.environ["LIVE_KAFKA_BOOTSTRAP_SERVERS"]
     if mode == "live"
@@ -231,23 +233,36 @@ try:
         ),
         flush=True,
     )
+    if member_loss == "abrupt":
+        # Hold the uncommitted record until the parent sends SIGKILL to this
+        # container. The finally block must not run in the abrupt-loss case.
+        print("CHAIN2WIRE_GROUP_WAITING_FOR_KILL=1", flush=True)
+        while True:
+            time.sleep(1)
 finally:
     consumer.close(autocommit=False)
 '''
 
 
-def _consumer_group_rebalance_probe_command(mode: str) -> list[str]:
+def _consumer_group_rebalance_probe_command(
+    mode: str, *, member_loss: str = "graceful"
+) -> list[str]:
     """Run a temporary consumer in the same worker service/network/credentials."""
     selected = mode.strip().lower()
     if selected not in {"demo", "live"}:
         raise ValueError("mode must be demo or live")
+    if member_loss not in {"graceful", "abrupt"}:
+        raise ValueError("member_loss must be graceful or abrupt")
     worker = f"{selected}-worker"
+    container_name = f"chain2wire-{selected}-ci-rebalance-probe"
     return [
         *_compose_prefix(selected),
         "run",
         "--rm",
         "--no-deps",
         "-T",
+        "--name",
+        container_name,
         "--entrypoint",
         "python",
         worker,
@@ -257,7 +272,25 @@ def _consumer_group_rebalance_probe_command(mode: str) -> list[str]:
         "chain2wire.live.events.v1" if selected == "live" else "chain2wire.demo.events.v1",
         "chain2wire-live-worker-v1" if selected == "live" else "chain2wire-demo-worker-v1",
         "90",
+        member_loss,
     ]
+
+
+def _kill_consumer_group_rebalance_probe(mode: str) -> None:
+    """SIGKILL only the known, mode-scoped disposable rebalance probe."""
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    container_name = f"chain2wire-{selected}-ci-rebalance-probe"
+    result = subprocess.run(
+        ["docker", "kill", "--signal", "KILL", container_name],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"{selected.upper()} rebalance probe container could not be killed ungracefully")
 
 
 def _exercise_consumer_group_rebalance(
@@ -265,17 +298,21 @@ def _exercise_consumer_group_rebalance(
     *,
     publish: Any,
     timeout: int = 120,
+    member_loss: str = "graceful",
 ) -> dict[str, Any]:
-    """Join a second real Kafka group member, read one queued record uncommitted,
-    leave, then let the original worker reclaim the partition and drain the batch.
+    """Join a second group member, consume uncommitted, then leave or be killed.
+
+    The original worker must reclaim the partition and drain the synthetic batch.
     """
     selected = mode.strip().lower()
     if selected not in {"demo", "live"}:
         raise ValueError("mode must be demo or live")
+    if member_loss not in {"graceful", "abrupt"}:
+        raise ValueError("member_loss must be graceful or abrupt")
     worker = f"{selected}-worker"
     restart_count_before = _compose_restart_count(selected, worker)
     process = subprocess.Popen(
-        _consumer_group_rebalance_probe_command(selected),
+        _consumer_group_rebalance_probe_command(selected, member_loss=member_loss),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -313,15 +350,28 @@ def _exercise_consumer_group_rebalance(
         process.stdin.write(json.dumps(event_ids) + "\n")
         process.stdin.flush()
 
-        stdout_rest, stderr = process.communicate(timeout=timeout)
-        if process.returncode != 0:
-            raise RuntimeError(
-                f"{selected.upper()} second Kafka group member failed (exit={process.returncode})"
-            )
-        lines = stdout_rest.splitlines()
-        consumed_lines = [item for item in lines if item.startswith("CHAIN2WIRE_GROUP_CONSUMED=")]
-        if len(consumed_lines) != 1:
-            raise RuntimeError(f"{selected.upper()} Kafka probe omitted its uncommitted-consume report")
+        if member_loss == "abrupt":
+            consumed_fd, _write_fd, _error_fd = select.select([process.stdout], [], [], timeout)
+            if not consumed_fd:
+                raise RuntimeError(f"{selected.upper()} Kafka probe did not consume a record before member kill")
+            consumed_line = process.stdout.readline().strip()
+            if not consumed_line.startswith("CHAIN2WIRE_GROUP_CONSUMED="):
+                raise RuntimeError(f"{selected.upper()} Kafka probe failed before its uncommitted-consume report")
+            consumed_lines = [consumed_line]
+            _kill_consumer_group_rebalance_probe(selected)
+            stdout_rest, stderr = process.communicate(timeout=timeout)
+            if process.returncode == 0:
+                raise RuntimeError(f"{selected.upper()} abrupt member-loss probe exited successfully instead of being killed")
+        else:
+            stdout_rest, stderr = process.communicate(timeout=timeout)
+            if process.returncode != 0:
+                raise RuntimeError(
+                    f"{selected.upper()} second Kafka group member failed (exit={process.returncode})"
+                )
+            lines = stdout_rest.splitlines()
+            consumed_lines = [item for item in lines if item.startswith("CHAIN2WIRE_GROUP_CONSUMED=")]
+            if len(consumed_lines) != 1:
+                raise RuntimeError(f"{selected.upper()} Kafka probe omitted its uncommitted-consume report")
         consumed = json.loads(consumed_lines[0].split("=", 1)[1])
         if (
             consumed.get("commits_enabled") is not False
@@ -339,13 +389,21 @@ def _exercise_consumer_group_rebalance(
             "probe_consumed_event_id": consumed["event_id"],
             "probe_commits_attempted": 0,
             "probe_commits_enabled": False,
-            "probe_left_consumer_group": True,
+            "probe_left_consumer_group": member_loss == "graceful",
+            "probe_member_loss_mode": member_loss,
+            "probe_killed_ungracefully": member_loss == "abrupt",
             "worker_restart_count_before": restart_count_before,
             "published": published,
         }
     finally:
         if process.poll() is None:
-            process.terminate()
+            if member_loss == "abrupt":
+                try:
+                    _kill_consumer_group_rebalance_probe(selected)
+                except Exception:
+                    process.terminate()
+            else:
+                process.terminate()
             try:
                 process.communicate(timeout=10)
             except subprocess.TimeoutExpired:
