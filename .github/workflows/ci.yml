@@ -280,6 +280,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  artifact-download-v8-roundtrip:
+    name: Artifact download v8 digest round-trip
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prepare a deterministic artifact and checksum
+        run: |
+          mkdir -p artifact-input
+          printf 'Chain2Wire artifact download v8 integrity check\n' > artifact-input/source.txt
+          (cd artifact-input && sha256sum source.txt > SHA256SUMS)
+      - name: Upload the test artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: chain2wire-artifact-download-v8-smoke
+          path: artifact-input/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Download with v8 and verify digest
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: chain2wire-artifact-download-v8-smoke
+          path: artifact-output
+      - name: Verify downloaded bytes and file set
+        run: |
+          test -s artifact-output/source.txt
+          test -s artifact-output/SHA256SUMS
+          (cd artifact-output && sha256sum --check --strict SHA256SUMS)
+          diff -u artifact-input/source.txt artifact-output/source.txt
+
   age-crypto-roundtrip:
     runs-on: ubuntu-latest
     timeout-minutes: 5
