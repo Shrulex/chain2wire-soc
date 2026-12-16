@@ -1,6 +1,6 @@
 # LIVE operations and local deployment
 
-**Status (15 December 2026):** main is `9f5684171f1b67e444f865dbb810147b901d0b85` (PR #192). The unified DEMO/LIVE runtime, DB/RLS and selected replay/failure checks, OIDC/JWKS verification, persistent LIVE JWT revocation, age-encrypted PostgreSQL backup/restore, and bounded age-encrypted S3 object snapshot/additive restore are merged. PR [#189](https://github.com/Shrulex/chain2wire-soc/pull/189)/[#190](https://github.com/Shrulex/chain2wire-soc/pull/190) verified real age encryption and a scratch PostgreSQL restore; PR [#191](https://github.com/Shrulex/chain2wire-soc/pull/191) added visible LIVE raw/evidence object snapshot and additive restore; PR [#192](https://github.com/Shrulex/chain2wire-soc/pull/192) aligned shared DEMO/SOC worker failed-offset rewind handling with the LIVE worker. PR #191 exact-head [CPU/real-age CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49388554269), [dependency audits](https://github.com/Shrulex/chain2wire-soc/actions/runs/49388554204) and [DEMO/LIVE Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49388554372) passed; post-merge [main Compose run #49389567936](https://github.com/Shrulex/chain2wire-soc/actions/runs/49389567936) also passed both runtime jobs. These are disposable in-stack lab/CI checks—not off-host disaster recovery, HA, production certification, independent key custody, or detector-performance evidence. The existing Render services remain a separate read-only synthetic showcase.
+**Status (16 December 2026):** main is `b33c10a85b04ae6b6d1882429785a6d356e1ada6` (PR #198). The unified DEMO/LIVE runtime, database/RLS controls, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL backup/restore and bounded encrypted LIVE object snapshot are merged. PR #195 adds verified single-node Redpanda stop/restart replay for both modes; PR #197 adds deterministic idempotent LIVE redelivery coverage after a commit-ack timeout; PR #198 hardens partial-Docker-action cleanup in the CI fault-injection helper. Exact-head CPU/dependency/Compose checks for #195 and #198 passed; CPU/age crypto and dependency checks for #197 passed. These are controlled lab checks, not off-host disaster recovery, HA, production certification or detector-performance evidence.
 ## Isolation contract
 
 | Plane | DEMO | LIVE |
@@ -90,7 +90,7 @@ PR [#161](https://github.com/Shrulex/chain2wire-soc/pull/161), merged as `4cb6b3
 
 - `KafkaConsumer.commit()` is synchronous and does not accept the unsupported `asynchronous=False` keyword.
 - A kafka-python `ConsumerRecord` exposes `topic`, `partition` and `offset`; it does not expose `topic_partition`. Recovery now seeks with `kafka.structs.TopicPartition(message.topic, message.partition)` and the original offset.
-- Workers commit only after durable persistence. If persistence or the broker acknowledgement fails, the source record is re-seeked so idempotent persistence can safely replay it. If a failed rewind itself raises, the LIVE and shared DEMO/SOC workers now stop rather than polling later records; see PRs #170 and #192.
+- Workers commit only after durable persistence. If persistence or the broker acknowledgement fails, the source record is re-seeked so idempotent persistence can safely replay it. If a failed rewind itself raises, both LIVE and shared DEMO/SOC workers stop rather than polling later records; see PRs #170 and #192. PR #195 verifies reconnect after a controlled single-node Redpanda stop/restart in both modes. PR #197 tests duplicate-safe redelivery after a simulated commit-ack timeout; transport remains at-least-once and this is not exactly-once Kafka delivery.
 
 The exact PR head `66d421887c474d5c8daabae258b52e641d988fa9` passed [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159260), [Python and dashboard dependency audits](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159268), and [dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186159285). The merged main commit passed the [post-merge Compose run #49186733048](https://github.com/Shrulex/chain2wire-soc/actions/runs/49186733048); both DEMO and LIVE jobs succeeded.
 
@@ -99,6 +99,17 @@ The DEMO verifier pauses the worker, queues an inert scenario, stops only the DE
 The LIVE verifier accepts telemetry while the worker is paused, stops only the LIVE PostgreSQL service, resumes the worker, observes offset retention, restores PostgreSQL and confirms durable event persistence and worker readiness. It then submits the exact same JSONL bytes again, waits for the worker processed counter to advance and verifies exactly one matching event remains for the original raw SHA-256.
 
 These are bounded database-unavailability/replay checks on disposable single-node Compose stacks. They do **not** prove abrupt host loss, broker-node failure, sustained backpressure, multi-node failover, every possible ambiguous-ack interleaving, off-host backup/PITR, or production reliability.
+
+
+## Broker outage and ambiguous acknowledgement behavior
+
+PR #195's disposable Compose verifier pauses the selected worker, queues a synthetic event, stops only that mode's Redpanda service, resumes the worker and verifies the event is not yet durable. It starts Redpanda, waits for the broker health check, and confirms the queued event completes through the DEMO simulator/broker/ingestion stages or is persisted once in LIVE with its original raw SHA-256. The CI reports showed the worker container did not restart during this tested sequence. DEMO remains DRY_RUN. Fault injection is confined to the selected ephemeral Compose project.
+
+PR #197 separately tests the LIVE commit-ack replay path: a deterministic fake consumer times out the first Kafka commit call after persistence; the worker seeks the original partition/offset, receives the same record again, the repository recognizes an exact duplicate, only one stored record remains, and the second commit succeeds. This does not simulate a real Redpanda crash between broker commit application and acknowledgement.
+
+Kafka processing remains **at-least-once**. Idempotent PostgreSQL persistence prevents duplicate durable event creation for the exact replay tested, but this is not an exactly-once delivery guarantee. The broker stop/restart scenario uses one local broker and does not validate multi-broker replication, leader election, partition revocation/rebalances or sustained backpressure.
+
+PR #198 hardens the CI fault-injection helper. It marks pause/stop as attempted before invoking Docker and uses nested cleanup to attempt broker start/health and worker unpause even when Docker reports an error after a partial side effect. This protects the test environment; it is not a production failover feature.
 
 ## Processing and evidence guarantees
 
