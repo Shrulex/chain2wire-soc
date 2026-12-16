@@ -343,6 +343,105 @@ def test_worker_seeks_original_partition_when_commit_acknowledgement_fails(monke
     assert offset == msg.offset
 
 
+def test_worker_replays_after_ambiguous_commit_ack_without_duplicate_persistence(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    stop = threading.Event()
+    msg = FakeMessage(json.dumps(envelope()).encode())
+
+    class IdempotentRepository(FakeRepository):
+        def __init__(self):
+            super().__init__()
+            self.records_by_id = {}
+            self.persist_calls = 0
+            self.duplicate_calls = 0
+
+        def persist_message(self, value):
+            self.persist_calls += 1
+            event_id = value["event_id"]
+            existing = self.records_by_id.get(event_id)
+            if existing is not None:
+                # Mirror the LIVE uniqueness contract: an exact replay is a
+                # duplicate; reuse of the same id for different content is a conflict.
+                if (
+                    existing["record_type"] != value["record_type"]
+                    or existing["raw_object"]["sha256"] != value["raw_object"]["sha256"]
+                ):
+                    raise RuntimeError("LIVE event_id already exists with different content")
+                self.duplicate_calls += 1
+                return {
+                    "duplicate": True,
+                    "event_id": event_id,
+                    "incidents_created": [],
+                }
+            self.records_by_id[event_id] = value
+            self.persisted.append(value)
+            return {
+                "duplicate": False,
+                "event_id": event_id,
+                "incidents_created": [],
+            }
+
+    class AmbiguousCommitConsumer:
+        def __init__(self):
+            self.pending = [msg]
+            self.poll_calls = 0
+            self.commit_calls = 0
+            self.seeks = []
+            self.closed = False
+
+        def poll(self, **_kwargs):
+            self.poll_calls += 1
+            if not self.pending:
+                return {}
+            item = self.pending.pop(0)
+            return {0: [item]}
+
+        def commit(self, offsets=None):
+            self.commit_calls += 1
+            if self.commit_calls == 1:
+                # The broker may have applied the commit even though the
+                # consumer did not receive its acknowledgement.
+                raise TimeoutError("broker commit acknowledgement timed out")
+            stop.set()
+
+        def seek(self, topic_partition, offset):
+            self.seeks.append((topic_partition, offset))
+            # Simulate redelivery of the same record after the rewind.
+            self.pending.insert(0, msg)
+
+        def close(self, **_kwargs):
+            self.closed = True
+
+    consumer = AmbiguousCommitConsumer()
+    repo, objects, dlq = IdempotentRepository(), FakeObjectStore(), FakeDLQ()
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    run_worker(
+        settings=make_settings(),
+        repository=repo,
+        object_store=objects,
+        consumer=consumer,
+        dlq_producer=dlq,
+        stop_event=stop,
+        sleep=lambda _seconds: None,
+    )
+
+    assert consumer.poll_calls == 2
+    assert consumer.commit_calls == 2
+    assert len(consumer.seeks) == 1
+    topic_partition, offset = consumer.seeks[0]
+    assert topic_partition.topic == msg.topic
+    assert topic_partition.partition == msg.partition
+    assert offset == msg.offset
+    assert repo.persist_calls == 2
+    assert repo.duplicate_calls == 1
+    assert len(repo.persisted) == 1
+    assert len(repo.records_by_id) == 1
+    assert repo.heartbeats[0]["error_class"] == "TimeoutError"
+    assert dlq.records == []
+    assert consumer.closed
+
+
 def test_worker_does_not_commit_when_object_store_network_request_fails(monkeypatch):
     monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
     stop = threading.Event()
