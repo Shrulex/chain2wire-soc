@@ -472,6 +472,18 @@ def _exercise_worker_backlog_drain(
         counts = [item.get("event_count") for item in bursts]
         if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in counts):
             raise RuntimeError(f"{selected.upper()} backlog burst omitted a positive event_count")
+        all_event_ids: list[str] = []
+        for burst, event_count in zip(bursts, counts, strict=True):
+            event_ids = burst.get("event_ids")
+            if (
+                not isinstance(event_ids, list)
+                or len(event_ids) != event_count
+                or any(not isinstance(event_id, str) or not event_id for event_id in event_ids)
+            ):
+                raise RuntimeError(f"{selected.upper()} backlog burst event IDs do not match its accepted count")
+            all_event_ids.extend(event_ids)
+        if len(set(all_event_ids)) != len(all_event_ids):
+            raise RuntimeError(f"{selected.upper()} backlog bursts contain duplicate event IDs")
         expected_count = sum(counts)
         assert_held(bursts)
     finally:
@@ -1976,8 +1988,11 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         }
         body = expect(base + "/v1/events?limit=100", token=read_token)
         current_items = body.get("items") if isinstance(body, dict) else None
-        if isinstance(current_items, list) and any(
-            item.get("event_id") in expected_ids for item in current_items
+        if not isinstance(current_items, list):
+            raise RuntimeError("LIVE event listing returned an invalid response while the worker was paused")
+        if any(
+            isinstance(item, dict) and item.get("event_id") in expected_ids
+            for item in current_items
         ):
             raise RuntimeError("LIVE backlog record became durable while the worker was paused")
 
