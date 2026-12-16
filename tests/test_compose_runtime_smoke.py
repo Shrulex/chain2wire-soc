@@ -172,9 +172,18 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
         "commits_enabled": False,
     }
 
+    class CapturedInput(io.StringIO):
+        def __init__(self):
+            super().__init__()
+            self.captured = ""
+
+        def close(self):
+            self.captured = self.getvalue()
+            super().close()
+
     class FakeProcess:
         def __init__(self):
-            self.stdin = io.StringIO()
+            self.stdin = CapturedInput()
             self.stdout = io.StringIO(
                 "CHAIN2WIRE_GROUP_ASSIGNED=" + json.dumps(assignment) + "\n"
             )
@@ -226,7 +235,7 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
     assert result["probe_commits_attempted"] == 0
     assert result["probe_commits_enabled"] is False
     assert result["worker_container_restarted"] is False
-    assert process.stdin.getvalue() == json.dumps(published["event_ids"]) + "\n"
+    assert process.stdin.captured == json.dumps(published["event_ids"]) + "\n"
     assert commands[0][0][-4:] == [
         "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90"
     ]
