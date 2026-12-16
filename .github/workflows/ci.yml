@@ -283,6 +283,9 @@ jobs:
   artifact-download-v8-roundtrip:
     name: Artifact download v8 digest round-trip
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     timeout-minutes: 5
     steps:
       - name: Prepare a deterministic artifact and checksum
