@@ -63,6 +63,7 @@ def _manifest(dataset, *, kind="real_telemetry"):
             "independent_reviewers": ["analyst-a", "analyst-b"],
             "inter_rater_agreement": 0.91,
             "agreement_metric": "cohens_kappa",
+            "agreement_threshold": 0.8,
             "positive_label_definition": "independently confirmed malicious event",
             "negative_label_definition": "independently reviewed non-malicious event within the defined observation window",
             "unknown_policy": "preserve_unknown_and_exclude_from_binary_scoring",
