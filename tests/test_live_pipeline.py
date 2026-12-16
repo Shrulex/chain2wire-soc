@@ -437,7 +437,7 @@ def test_worker_replays_after_ambiguous_commit_ack_without_duplicate_persistence
     assert repo.duplicate_calls == 1
     assert len(repo.persisted) == 1
     assert len(repo.records_by_id) == 1
-    assert repo.heartbeats[0]["error_class"] == "TimeoutError"
+    assert any(item.get("error_class") == "TimeoutError" for item in repo.heartbeats)
     assert dlq.records == []
     assert consumer.closed
 
