@@ -111,11 +111,30 @@ def _validate_label_provenance(manifest: dict[str, Any]) -> dict[str, Any]:
         or len({item.strip() for item in reviewers}) < 2
     ):
         raise ValueError("label provenance must identify at least two independent reviewers")
+    agreement_metric = provenance.get("agreement_metric")
+    metric_ranges = {
+        "cohens_kappa": (-1.0, 1.0),
+        "fleiss_kappa": (-1.0, 1.0),
+        "krippendorff_alpha": (-1.0, 1.0),
+        "percentage_agreement": (0.0, 1.0),
+    }
+    if agreement_metric not in metric_ranges:
+        raise ValueError("label_provenance.agreement_metric must name a supported categorical agreement metric")
+    lower, upper = metric_ranges[agreement_metric]
     agreement = provenance.get("inter_rater_agreement")
-    if isinstance(agreement, bool) or not isinstance(agreement, (int, float)):
-        raise ValueError("label_provenance.inter_rater_agreement must be numeric")
-    if not math.isfinite(float(agreement)) or not 0.0 <= float(agreement) <= 1.0:
-        raise ValueError("label_provenance.inter_rater_agreement must be finite and between 0 and 1")
+    threshold = provenance.get("agreement_threshold")
+    for field, value in (
+        ("inter_rater_agreement", agreement),
+        ("agreement_threshold", threshold),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"label_provenance.{field} must be numeric")
+        if not math.isfinite(float(value)) or not lower <= float(value) <= upper:
+            raise ValueError(
+                f"label_provenance.{field} must be finite and between {lower:g} and {upper:g} for {agreement_metric}"
+            )
+    if float(agreement) < float(threshold):
+        raise ValueError("label_provenance inter-rater agreement is below its declared threshold")
     _require_review_evidence(provenance, "label_provenance")
     return provenance
 
