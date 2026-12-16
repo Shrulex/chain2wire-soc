@@ -14,7 +14,62 @@ One JSONL row represents one held-out item and contains:
 - `score`: finite probability in [0, 1];
 - `model_id`: stable model/checkpoint identifier.
 
-The manifest must include dataset_id, release, source_url, license, feature_version, label_policy, dataset_sha256, license_verified=true, and labels_verified=true. Each prediction row must carry the same dataset_sha256. The evaluator rejects unverified manifests, invalid labels/scores, duplicate sample IDs, model mixing, incomplete splits, group leakage, and dataset hash mismatch.
+The manifest must use manifest_schema_version 2.0.0 and include dataset_id, release, source_url, license, feature_version, label_policy, dataset_sha256, license_verified=true, labels_verified=true, a structured license_review, and a structured label_provenance. Each prediction row must carry the same dataset_sha256. The evaluator rejects unverified review records, licence-scope mismatches, invalid timestamps/evidence references, insufficient independent label review, invalid labels/scores, duplicate sample IDs, model mixing, incomplete splits, group leakage, and dataset hash mismatch.
+
+
+## Machine-readable manifest schema 2.0.0
+
+The benchmark JSON manifest is stricter than this human-readable dataset inventory. The top-level boolean flags remain explicit attestations, but they are not sufficient by themselves.
+
+Required license_review fields: approved=true; license_expression exactly matching the top-level license; a rights basis and approval reference; reviewer identity and timezone-aware reviewed_at; approved_uses; and an HTTPS evidence reference plus SHA-256 of the retained review artifact. approved_uses must explicitly include evaluation for benchmark execution and training for model training. Unknown permission values are rejected.
+
+Required label_provenance fields: label source and annotation protocol; adjudication policy and review reference; lead reviewer and timezone-aware review date; at least two distinct independent reviewer identifiers; numeric inter-rater agreement and its named agreement_metric; explicit positive and negative class definitions; an unknown-label policy; and an HTTPS evidence reference plus SHA-256 of the retained annotation/review artifact. The negative definition must not be inferred from missing or unreported labels; state what label 0 means within the source's observation scope.
+
+Illustrative test-only shape (replace every value with source-specific reviewed evidence; this is not an approved dataset):
+
+~~~json
+{
+  "manifest_schema_version": "2.0.0",
+  "dataset_id": "dataset-release-id",
+  "release": "exact release or commit",
+  "source_url": "https://source.example/dataset",
+  "license": "SPDX expression or explicit custom terms",
+  "license_verified": true,
+  "labels_verified": true,
+  "dataset_sha256": "64-character dataset digest",
+  "feature_version": "feature-pipeline-version",
+  "label_policy": "binary mapping and provenance policy",
+  "license_review": {
+    "approved": true,
+    "license_expression": "same as top-level license",
+    "basis": "specific source licence or signed permission",
+    "approval_reference": "review ticket or terms reference",
+    "reviewed_by": "rights-reviewer-id",
+    "reviewed_at": "2026-12-16T08:00:00Z",
+    "approved_uses": ["evaluation"],
+    "evidence_url": "https://evidence.example/license-review",
+    "evidence_sha256": "64-character evidence digest"
+  },
+  "label_provenance": {
+    "label_source": "exact upstream label artifact or adjudication source",
+    "annotation_protocol": "versioned procedure",
+    "adjudication_policy": "how disagreements are resolved",
+    "review_reference": "label-audit identifier",
+    "reviewed_by": "review coordinator",
+    "reviewed_at": "2026-12-16T08:05:00Z",
+    "independent_reviewers": ["reviewer-a", "reviewer-b"],
+    "inter_rater_agreement": 0.91,
+    "agreement_metric": "cohens_kappa",
+    "positive_label_definition": "what label 1 means",
+    "negative_label_definition": "what label 0 means within the defined observation window",
+    "unknown_policy": "preserve_unknown_and_exclude_from_binary_scoring",
+    "evidence_url": "https://evidence.example/label-audit",
+    "evidence_sha256": "64-character evidence digest"
+  }
+}
+~~~
+
+The validator checks structure, scope, timezone-aware dates, distinct reviewer identifiers, metric range, HTTPS evidence references and digest syntax. It does not fetch and hash the remote evidence URL, independently authenticate a reviewer, or make a legal determination. Researchers must retain the cited evidence artifacts and recompute their hashes before approval. A valid schema is a necessary admission record, not proof that an unreviewed dataset is scientifically sound.
 
 The decision threshold is selected on validation only: choose the highest score threshold achieving the pre-registered target recall (default 0.90). Apply that frozen threshold to the held-out test split once. Report confusion counts, precision, recall, F1, specificity, FPR, balanced accuracy, average precision, ROC-AUC, and 95% percentile confidence intervals from group-level bootstrap. Bootstrap by group, not overlapping packet windows or graph fragments.
 
@@ -28,7 +83,7 @@ The model includes:
 - a graph-level trainer with train-only optimization, validation average-precision checkpoint selection, exact dataset-hash binding, and prediction export;
 - no test metrics in the trainer; held-out test metrics remain the evaluator's responsibility.
 
-Training is deliberately fail-closed: the trainer requires both the graph JSONL and a separate reviewed manifest. The manifest must set `license_verified=true` and `labels_verified=true`, identify the same `dataset_id`, and contain the SHA-256 of the exact graph JSONL. The trainer rejects a missing, unreviewed, mismatched, or stale manifest before importing PyTorch or starting training. For a future admitted dataset, the command shape is:
+Training is deliberately fail-closed: the trainer requires both the graph JSONL and a separate reviewed manifest. The manifest must set `license_verified=true` and `labels_verified=true`, identify the same `dataset_id`, and contain the SHA-256 of the exact graph JSONL. The trainer rejects a missing, unreviewed, mismatched, or stale manifest before importing PyTorch or starting training. The manifest's license_review.approved_uses must explicitly include training; evaluation-only permission is insufficient. For a future admitted dataset, the command shape is:
 
 ```bash
 python -m services.graph_ml.train_contract_gnn \
