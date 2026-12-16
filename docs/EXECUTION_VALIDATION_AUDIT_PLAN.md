@@ -1,8 +1,8 @@
 # Chain2Wire-SOC Execution, Testing, Validation and Audit Plan
 
-**Revision:** 1.5  
+**Revision:** 1.6  
 **Date:** 16 December 2026  
-**Baseline:** main `b33c10a85b04ae6b6d1882429785a6d356e1ada6` (PR #198 merged)  
+**Baseline:** main `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200 merged)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,7 +10,7 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `b33c10a85b04ae6b6d1882429785a6d356e1ada6` (PR #198 merged). It contains the unified DEMO/LIVE runtime, DB/RLS, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL backup/restore, a bounded age-encrypted current-object snapshot/additive restore, offset fail-stop protection in both workers, single-node Redpanda stop/restart replay in both modes, idempotent LIVE redelivery after a simulated commit-ack timeout, and compensating cleanup for partial Docker pause/stop failures in the CI fault-injection helper. These are controlled CI/lab checks, not off-host DR, multi-broker HA or real-data detection evidence.
+- The default branch `main` is at `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200 merged). It contains the unified DEMO/LIVE runtime, DB/RLS, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL backup/restore, bounded age-encrypted current-object snapshot/additive restore, offset fail-stop in both workers, single-node Redpanda stop/restart replay in both modes, ambiguous-ack idempotent replay coverage, CI cleanup hardening, and real second-member consumer-group join/leave/replay acceptance in DEMO and LIVE. These are controlled CI/lab checks, not multi-broker HA, off-host DR or real-data detection evidence.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
@@ -203,7 +203,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 
 ## 5. Current go/no-go decision
 
-**Application main:** `b33c10a85b04ae6b6d1882429785a6d356e1ada6` (PR #198 merged). PR #195 validates single-node Redpanda stop/restart replay in both modes; PR #197 validates duplicate-safe LIVE redelivery after an injected commit-ack timeout; PR #198 hardens fault-injection cleanup when Docker partially applies pause/stop actions before returning an error. Exact-head CPU/dependency/Compose checks passed for #195 and #198; #197 CPU/age crypto and dependency checks passed. This remains a controlled single-host lab, not multi-broker HA or off-host DR.
+**Application main:** `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200 merged). PR #200 validates a real second consumer joining the existing group with the same worker identity, receiving a strict subset of partitions, consuming one expected event without commit, leaving, and allowing the original worker to persist all expected DEMO/LIVE records once. The DEMO proof covers 15 records across four runs; LIVE covers 24 records. Exact-head CPU, dependency and both-mode Compose checks passed. This remains one second member on a single-node broker; it does not prove multi-broker HA, leader failover or arbitrary crash/rebalance scenarios.
 
 **Hosted Render:** the existing Free deployment remains the older read-only synthetic showcase. No LIVE telemetry is sent to it. Hosted LIVE is NO-GO under the zero-purchase constraint and because durable independent infrastructure, external identity, monitoring, backups and recovery have not been supplied.
 
@@ -220,7 +220,7 @@ Every audit entry records: timestamp, commit SHA, test command/workflow/run ID, 
 1. Use the updated [operator manual](USER_OPERATOR_MANUAL.md) and [LIVE operations guide](live/OPERATIONS.md) to prepare separate DEMO and LIVE profiles; do not combine their credentials or storage.
 2. Treat the post-merge Compose run as the verified baseline; perform the optional local examiner walkthrough only on a Docker-capable host with sufficient free resources. Do not require the constrained Windows laptop for CI smoke validation.
 3. Extend cross-mode access-denial testing beyond the already verified PostgreSQL RLS boundary: object bucket/prefix policy, broker topic/ACL/mTLS identity, API/dashboard route, epoch reset and network reachability.
-4. Extend failure injection to partition revocation/rebalances, arbitrary worker/container termination, crash-time acknowledgement ambiguity against a real broker, sustained backpressure and long-duration replay. PR #195 proves one single-node Redpanda stop/start path; PR #197 is a deterministic fake-consumer test, not a broker crash test.
+4. Extend failure injection to repeated join/leave cycles, group-member loss during processing, arbitrary worker/container termination, crash-time acknowledgement ambiguity against a real broker, sustained backpressure and long-duration replay. PR #200 now validates one real second-member join/leave rebalance; it does not establish multi-broker leader failover or every partition-revocation timing.
 5. Validate independently stored encrypted PostgreSQL and object-store backups, off-host restore, point-in-time recovery, key custody and complete disaster recovery into a separate environment. PR #189/#190 verify an ephemeral same-host PostgreSQL restore; PR #191 verifies a bounded encrypted snapshot of currently visible LIVE objects and additive restore in the same ephemeral Silo environment. Neither is off-host disaster recovery.
 6. Validate JWT issuer/audience/tenant/role/expiry/key rotation against a real trusted identity provider; do not use the placeholder identity URL or signing key from the template.
 7. Complete browser acceptance and independent security review. Keep production LIVE blocked until all required identity, TLS, durability, recovery, monitoring and security gates are evidenced.
@@ -319,3 +319,17 @@ PR [#197](https://github.com/Shrulex/chain2wire-soc/pull/197) merged as `60e2954
 PR [#198](https://github.com/Shrulex/chain2wire-soc/pull/198) merged to main as `b33c10a85b04ae6b6d1882429785a6d356e1ada6`. The Compose fault-injection helper now marks pause/stop as attempted before invoking Docker and uses nested cleanup so a worker unpause is still attempted even if broker restoration fails. Tests cover partial pause and partial broker-stop failures. Exact-head [CPU CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49699576710), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49699576650) and [dual-runtime Compose](https://github.com/Shrulex/chain2wire-soc/actions/runs/49699576657) passed, with both DEMO and LIVE jobs successful.
 
 Evidence ceiling: PR #195 is a single-node stop/start drill, not broker replication, leader election or group rebalance acceptance. PR #197 is deterministic unit-level fault injection, not a real broker crash between commit application and acknowledgement; transport remains at-least-once. PR #198 improves CI fault-injection cleanup, not production worker failover. Off-host DR, multi-broker HA, partition rebalances, sustained backpressure and real-data detection remain open.
+
+
+## PR #200 — real consumer-group rebalance and offset replay — 16 December 2026
+
+PR [#200](https://github.com/Shrulex/chain2wire-soc/pull/200) merged to main as `c92721d578da6649502c603f1a4aa41aea31a586` (exact PR head `32099303251562c3e3d930b8a65cd264b76cb2da`). The Compose verifier starts a short-lived second consumer inside the selected mode's worker service container, reusing the same worker mTLS identity, topic and consumer-group ID; no new principal or ACL is created. It requires the new member to receive a strict subset of the topic's three partitions, publishes synthetic records, verifies the probe consumes one expected record with auto-commit disabled and zero explicit commits, then closes the probe. The original worker must reclaim the group and persist/ingest the complete test batch exactly once.
+
+The exact DEMO evidence artifact reports group `chain2wire-demo-worker-v1`, partitions 0 and 1 of 3 assigned to the probe, one expected record consumed without commit, four completed runs, and all 15 expected record IDs ingested exactly once; the worker did not restart and SOAR execution remained false. The exact LIVE evidence artifact reports group `chain2wire-live-worker-v1`, partitions 0 and 1 of 3 assigned, one expected record consumed without commit, and all 24 LIVE event IDs persisted exactly once; the worker did not restart.
+
+Exact PR-head checks passed:
+- [CPU/contract CI and real age crypto](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393576): passed.
+- [Python and dashboard dependency-security audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393552): passed.
+- [Dual-runtime Compose integration](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393466): both DEMO and LIVE jobs passed and uploaded the two mode-specific evidence artifacts.
+
+Evidence ceiling: this proves one temporary member joining/leaving a three-partition group on a single-node broker and the original worker reclaiming and draining the tested batch. It does not validate repeated rebalance churn, arbitrary partition revocation during persistence, member death without graceful close, broker leader failover, multi-broker replication or sustained backpressure. Production LIVE remains NO-GO.
