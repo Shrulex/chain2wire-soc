@@ -90,6 +90,19 @@ jobs:
           bash scripts/generate_local_kafka_pki.sh
           test "$(stat -c '%a' .env.demo)" = "600"
 
+      - name: Pull Redpanda image with bounded registry retry (DEMO)
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if docker pull docker.redpanda.com/redpandadata/redpanda:v26.3.2; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              sleep "$((attempt * 5))"
+            fi
+          done
+          echo "Redpanda image pull failed after five attempts" >&2
+          exit 1
+
       - name: Start the complete interactive DEMO profile
         run: |
           docker compose \
@@ -168,6 +181,19 @@ jobs:
           sudo apt-get install --no-install-recommends -y age
           age --version
           command -v age-keygen
+
+      - name: Pull Redpanda image with bounded registry retry (LIVE)
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if docker pull docker.redpanda.com/redpandadata/redpanda:v26.3.2; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              sleep "$((attempt * 5))"
+            fi
+          done
+          echo "Redpanda image pull failed after five attempts" >&2
+          exit 1
 
       - name: Start the complete LIVE profile
         run: |
