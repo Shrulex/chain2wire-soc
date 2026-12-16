@@ -121,7 +121,7 @@ def _compose_prefix(mode: str) -> list[str]:
 
 
 def _consumer_group_rebalance_probe_script() -> str:
-    """Return a short-lived second member probe; it never commits offsets."""
+    """Return a second-member probe that never commits offsets."""
     return r'''
 import json
 import os
@@ -131,8 +131,10 @@ import time
 from kafka import KafkaConsumer
 from shared.kafka_security import kafka_client_security_options
 
-mode, topic, group_id, timeout_text = sys.argv[1:5]
+mode, topic, group_id, timeout_text, member_loss = sys.argv[1:6]
 timeout = float(timeout_text)
+if member_loss not in {"graceful", "abrupt"}:
+    raise ValueError("member_loss must be graceful or abrupt")
 bootstrap = (
     os.environ["LIVE_KAFKA_BOOTSTRAP_SERVERS"]
     if mode == "live"
@@ -231,23 +233,36 @@ try:
         ),
         flush=True,
     )
+    if member_loss == "abrupt":
+        # Hold the uncommitted record until the parent sends SIGKILL to this
+        # container. The finally block must not run in the abrupt-loss case.
+        print("CHAIN2WIRE_GROUP_WAITING_FOR_KILL=1", flush=True)
+        while True:
+            time.sleep(1)
 finally:
     consumer.close(autocommit=False)
 '''
 
 
-def _consumer_group_rebalance_probe_command(mode: str) -> list[str]:
+def _consumer_group_rebalance_probe_command(
+    mode: str, *, member_loss: str = "graceful"
+) -> list[str]:
     """Run a temporary consumer in the same worker service/network/credentials."""
     selected = mode.strip().lower()
     if selected not in {"demo", "live"}:
         raise ValueError("mode must be demo or live")
+    if member_loss not in {"graceful", "abrupt"}:
+        raise ValueError("member_loss must be graceful or abrupt")
     worker = f"{selected}-worker"
+    container_name = f"chain2wire-{selected}-ci-rebalance-probe"
     return [
         *_compose_prefix(selected),
         "run",
         "--rm",
         "--no-deps",
         "-T",
+        "--name",
+        container_name,
         "--entrypoint",
         "python",
         worker,
@@ -257,7 +272,25 @@ def _consumer_group_rebalance_probe_command(mode: str) -> list[str]:
         "chain2wire.live.events.v1" if selected == "live" else "chain2wire.demo.events.v1",
         "chain2wire-live-worker-v1" if selected == "live" else "chain2wire-demo-worker-v1",
         "90",
+        member_loss,
     ]
+
+
+def _kill_consumer_group_rebalance_probe(mode: str) -> None:
+    """SIGKILL only the known, mode-scoped disposable rebalance probe."""
+    selected = mode.strip().lower()
+    if selected not in {"demo", "live"}:
+        raise ValueError("mode must be demo or live")
+    container_name = f"chain2wire-{selected}-ci-rebalance-probe"
+    result = subprocess.run(
+        ["docker", "kill", "--signal", "KILL", container_name],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"{selected.upper()} rebalance probe container could not be killed ungracefully")
 
 
 def _exercise_consumer_group_rebalance(
@@ -265,17 +298,21 @@ def _exercise_consumer_group_rebalance(
     *,
     publish: Any,
     timeout: int = 120,
+    member_loss: str = "graceful",
 ) -> dict[str, Any]:
-    """Join a second real Kafka group member, read one queued record uncommitted,
-    leave, then let the original worker reclaim the partition and drain the batch.
+    """Join a second group member, consume uncommitted, then leave or be killed.
+
+    The original worker must reclaim the partition and drain the synthetic batch.
     """
     selected = mode.strip().lower()
     if selected not in {"demo", "live"}:
         raise ValueError("mode must be demo or live")
+    if member_loss not in {"graceful", "abrupt"}:
+        raise ValueError("member_loss must be graceful or abrupt")
     worker = f"{selected}-worker"
     restart_count_before = _compose_restart_count(selected, worker)
     process = subprocess.Popen(
-        _consumer_group_rebalance_probe_command(selected),
+        _consumer_group_rebalance_probe_command(selected, member_loss=member_loss),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -313,15 +350,28 @@ def _exercise_consumer_group_rebalance(
         process.stdin.write(json.dumps(event_ids) + "\n")
         process.stdin.flush()
 
-        stdout_rest, stderr = process.communicate(timeout=timeout)
-        if process.returncode != 0:
-            raise RuntimeError(
-                f"{selected.upper()} second Kafka group member failed (exit={process.returncode})"
-            )
-        lines = stdout_rest.splitlines()
-        consumed_lines = [item for item in lines if item.startswith("CHAIN2WIRE_GROUP_CONSUMED=")]
-        if len(consumed_lines) != 1:
-            raise RuntimeError(f"{selected.upper()} Kafka probe omitted its uncommitted-consume report")
+        if member_loss == "abrupt":
+            consumed_fd, _write_fd, _error_fd = select.select([process.stdout], [], [], timeout)
+            if not consumed_fd:
+                raise RuntimeError(f"{selected.upper()} Kafka probe did not consume a record before member kill")
+            consumed_line = process.stdout.readline().strip()
+            if not consumed_line.startswith("CHAIN2WIRE_GROUP_CONSUMED="):
+                raise RuntimeError(f"{selected.upper()} Kafka probe failed before its uncommitted-consume report")
+            consumed_lines = [consumed_line]
+            _kill_consumer_group_rebalance_probe(selected)
+            stdout_rest, stderr = process.communicate(timeout=timeout)
+            if process.returncode == 0:
+                raise RuntimeError(f"{selected.upper()} abrupt member-loss probe exited successfully instead of being killed")
+        else:
+            stdout_rest, stderr = process.communicate(timeout=timeout)
+            if process.returncode != 0:
+                raise RuntimeError(
+                    f"{selected.upper()} second Kafka group member failed (exit={process.returncode})"
+                )
+            lines = stdout_rest.splitlines()
+            consumed_lines = [item for item in lines if item.startswith("CHAIN2WIRE_GROUP_CONSUMED=")]
+            if len(consumed_lines) != 1:
+                raise RuntimeError(f"{selected.upper()} Kafka probe omitted its uncommitted-consume report")
         consumed = json.loads(consumed_lines[0].split("=", 1)[1])
         if (
             consumed.get("commits_enabled") is not False
@@ -339,13 +389,21 @@ def _exercise_consumer_group_rebalance(
             "probe_consumed_event_id": consumed["event_id"],
             "probe_commits_attempted": 0,
             "probe_commits_enabled": False,
-            "probe_left_consumer_group": True,
+            "probe_left_consumer_group": member_loss == "graceful",
+            "probe_member_loss_mode": member_loss,
+            "probe_killed_ungracefully": member_loss == "abrupt",
             "worker_restart_count_before": restart_count_before,
             "published": published,
         }
     finally:
         if process.poll() is None:
-            process.terminate()
+            if member_loss == "abrupt":
+                try:
+                    _kill_consumer_group_rebalance_probe(selected)
+                except Exception:
+                    process.terminate()
+            else:
+                process.terminate()
             try:
                 process.communicate(timeout=10)
             except subprocess.TimeoutExpired:
@@ -1105,6 +1163,50 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
         demo_rebalance_restart_count_after > demo_rebalance["worker_restart_count_before"]
     )
 
+    demo_abrupt_rebalance = _exercise_consumer_group_rebalance(
+        "demo",
+        publish=publish_demo_rebalance_batch,
+        timeout=max(timeout, 180),
+        member_loss="abrupt",
+    )
+    demo_abrupt_published = demo_abrupt_rebalance["published"]
+    demo_abrupt_ids = demo_abrupt_published["event_ids"]
+    demo_abrupt_runs: list[dict[str, Any]] = []
+    demo_abrupt_deadline = time.monotonic() + max(timeout, 180)
+    while time.monotonic() < demo_abrupt_deadline:
+        all_complete = True
+        demo_abrupt_runs = []
+        for run_id in demo_abrupt_published["run_ids"]:
+            body = expect(base + "/api/v1/demo/runs/" + run_id, token=read_token)
+            candidate = body.get("run") if isinstance(body, dict) else None
+            if not isinstance(candidate, dict):
+                all_complete = False
+                continue
+            demo_abrupt_runs.append(candidate)
+            if candidate.get("status") != "COMPLETED":
+                all_complete = False
+        if all_complete and len(demo_abrupt_runs) == len(demo_abrupt_published["run_ids"]):
+            break
+        time.sleep(2)
+    if (
+        len(demo_abrupt_runs) != len(demo_abrupt_published["run_ids"])
+        or any(item.get("status") != "COMPLETED" for item in demo_abrupt_runs)
+    ):
+        raise RuntimeError("DEMO worker did not reclaim partitions after abrupt member loss")
+    demo_abrupt_ingested_ids: list[str] = []
+    for candidate in demo_abrupt_runs:
+        for event in candidate.get("events", []):
+            if not isinstance(event, dict) or event.get("stage") != "ingestion":
+                continue
+            payload = event.get("payload")
+            if isinstance(payload, dict) and isinstance(payload.get("record_id"), str):
+                demo_abrupt_ingested_ids.append(payload["record_id"])
+    if sorted(demo_abrupt_ingested_ids) != sorted(demo_abrupt_ids):
+        raise RuntimeError("DEMO worker did not ingest every record exactly once after abrupt member loss")
+    demo_abrupt_restart_count_after = _compose_restart_count("demo", "demo-worker")
+    if demo_abrupt_restart_count_after > demo_abrupt_rebalance["worker_restart_count_before"]:
+        raise RuntimeError("DEMO original worker restarted during abrupt consumer-member loss")
+
     return {
         "passed": True,
         "mode": "DEMO",
@@ -1145,6 +1247,21 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             "worker_restart_count_before": demo_rebalance["worker_restart_count_before"],
             "worker_restart_count_after": demo_rebalance_restart_count_after,
             "worker_container_restarted": demo_rebalance_worker_restarted,
+            "soar_execution_performed": False,
+        },
+        "abrupt_member_loss_recovery": {
+            "group_id": demo_abrupt_rebalance["group_id"],
+            "assigned_partitions": demo_abrupt_rebalance["assigned_partitions"],
+            "topic_partition_count": demo_abrupt_rebalance["topic_partition_count"],
+            "probe_consumed_uncommitted_event": demo_abrupt_rebalance["probe_consumed_event_id"],
+            "probe_commits_attempted": demo_abrupt_rebalance["probe_commits_attempted"],
+            "probe_killed_ungracefully": demo_abrupt_rebalance["probe_killed_ungracefully"],
+            "expected_event_count": len(demo_abrupt_ids),
+            "all_records_persisted_once_after_member_loss": True,
+            "runs_completed": len(demo_abrupt_runs),
+            "worker_restart_count_before": demo_abrupt_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": demo_abrupt_restart_count_after,
+            "worker_container_restarted": False,
             "soar_execution_performed": False,
         },
     }
@@ -1575,29 +1692,32 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if broker_health is None:
         raise RuntimeError("LIVE worker heartbeat did not recover after the Redpanda outage")
 
-    rebalance_raw_lines = []
-    for index in range(24):
-        item = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "event_type": "alert",
-            "src_ip": "203.0.113.44",
-            "src_port": 54000 + index,
-            "dest_ip": "198.51.100.88",
-            "dest_port": 53,
-            "proto": "UDP",
-            "flow_id": 987655000 + index,
-            "alert": {
-                "signature": f"Chain2Wire LIVE consumer-group rebalance probe {index:02d}",
-                "category": "Potentially Bad Traffic",
-                "severity": 2,
-            },
-            "app_proto": "dns",
-            "custom_sensor": "chain2wire-compose-ci-consumer-group-rebalance",
-        }
-        rebalance_raw_lines.append(json.dumps(item, separators=(",", ":")))
-    rebalance_raw = ("\n".join(rebalance_raw_lines) + "\n").encode("utf-8")
+    rebalance_cycle = 0
 
     def publish_live_rebalance_batch() -> dict[str, Any]:
+        nonlocal rebalance_cycle
+        rebalance_cycle += 1
+        rebalance_raw_lines = []
+        for index in range(24):
+            item = {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "event_type": "alert",
+                "src_ip": "203.0.113.44",
+                "src_port": 54000 + index,
+                "dest_ip": "198.51.100.88",
+                "dest_port": 53,
+                "proto": "UDP",
+                "flow_id": 987655000 + (rebalance_cycle * 1000) + index,
+                "alert": {
+                    "signature": f"Chain2Wire LIVE consumer-group rebalance cycle {rebalance_cycle} probe {index:02d}",
+                    "category": "Potentially Bad Traffic",
+                    "severity": 2,
+                },
+                "app_proto": "dns",
+                "custom_sensor": f"chain2wire-compose-ci-consumer-group-rebalance-cycle-{rebalance_cycle}",
+            }
+            rebalance_raw_lines.append(json.dumps(item, separators=(",", ":")))
+        rebalance_raw = ("\n".join(rebalance_raw_lines) + "\n").encode("utf-8")
         rebalance_status, accepted_body = request(
             base + "/v1/telemetry",
             method="POST",
@@ -1605,7 +1725,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             payload=rebalance_raw,
             headers={
                 "X-Source-Format": "auto",
-                "X-Source-Name": "chain2wire-compose-ci-consumer-group-rebalance.jsonl",
+                "X-Source-Name": f"chain2wire-compose-ci-consumer-group-rebalance-cycle-{rebalance_cycle}.jsonl",
                 "Content-Type": "application/x-ndjson",
             },
         )
@@ -1661,6 +1781,47 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     live_rebalance_worker_restarted = (
         live_rebalance_restart_count_after > live_rebalance["worker_restart_count_before"]
     )
+
+    live_abrupt_rebalance = _exercise_consumer_group_rebalance(
+        "live",
+        publish=publish_live_rebalance_batch,
+        timeout=max(timeout, 180),
+        member_loss="abrupt",
+    )
+    live_abrupt_ids = live_abrupt_rebalance["published"]["event_ids"]
+    live_abrupt_deadline = time.monotonic() + max(timeout, 180)
+    live_abrupt_items: list[dict[str, Any]] = []
+    live_abrupt_health: dict[str, Any] | None = None
+    while time.monotonic() < live_abrupt_deadline:
+        body = expect(base + "/v1/events?limit=100", token=read_token)
+        current_items = body.get("items") if isinstance(body, dict) else None
+        if isinstance(current_items, list):
+            live_abrupt_items = [
+                item for item in current_items if item.get("event_id") in set(live_abrupt_ids)
+            ]
+        candidate_health = expect(base + "/healthz")
+        if candidate_health.get("status") == "ok" and candidate_health.get("worker_ready") is True:
+            live_abrupt_health = candidate_health
+        counts: dict[str, int] = {}
+        for item in live_abrupt_items:
+            key = item.get("event_id")
+            if isinstance(key, str):
+                counts[key] = counts.get(key, 0) + 1
+        if all(counts.get(event_id) == 1 for event_id in live_abrupt_ids) and live_abrupt_health is not None:
+            break
+        time.sleep(2)
+    live_abrupt_counts: dict[str, int] = {}
+    for item in live_abrupt_items:
+        key = item.get("event_id")
+        if isinstance(key, str):
+            live_abrupt_counts[key] = live_abrupt_counts.get(key, 0) + 1
+    if not all(live_abrupt_counts.get(event_id) == 1 for event_id in live_abrupt_ids):
+        raise RuntimeError("LIVE worker did not persist every record exactly once after abrupt member loss")
+    if live_abrupt_health is None:
+        raise RuntimeError("LIVE worker heartbeat did not recover after abrupt consumer-member loss")
+    live_abrupt_restart_count_after = _compose_restart_count("live", "live-worker")
+    if live_abrupt_restart_count_after > live_abrupt_rebalance["worker_restart_count_before"]:
+        raise RuntimeError("LIVE original worker restarted during abrupt consumer-member loss")
 
     # Exercise service recovery with real container restarts after the test
     # event has been durably acknowledged. Volumes must retain the event and
@@ -1759,6 +1920,19 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "worker_restart_count_before": live_rebalance["worker_restart_count_before"],
             "worker_restart_count_after": live_rebalance_restart_count_after,
             "worker_container_restarted": live_rebalance_worker_restarted,
+        },
+        "abrupt_member_loss_recovery": {
+            "group_id": live_abrupt_rebalance["group_id"],
+            "assigned_partitions": live_abrupt_rebalance["assigned_partitions"],
+            "topic_partition_count": live_abrupt_rebalance["topic_partition_count"],
+            "probe_consumed_uncommitted_event": live_abrupt_rebalance["probe_consumed_event_id"],
+            "probe_commits_attempted": live_abrupt_rebalance["probe_commits_attempted"],
+            "probe_killed_ungracefully": live_abrupt_rebalance["probe_killed_ungracefully"],
+            "expected_event_count": len(live_abrupt_ids),
+            "all_records_persisted_once_after_member_loss": True,
+            "worker_restart_count_before": live_abrupt_rebalance["worker_restart_count_before"],
+            "worker_restart_count_after": live_abrupt_restart_count_after,
+            "worker_container_restarted": False,
         },
         "restart_recovery": {
             "services_restarted": list(restarted_services),

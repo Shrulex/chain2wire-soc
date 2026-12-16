@@ -138,16 +138,21 @@ def test_redpanda_fault_injection_is_confined_to_the_selected_compose_project(mo
 def test_consumer_group_probe_reuses_selected_worker_identity_and_disables_commits():
     demo = _consumer_group_rebalance_probe_command("demo")
     live = _consumer_group_rebalance_probe_command("live")
+    abrupt = _consumer_group_rebalance_probe_command("live", member_loss="abrupt")
     probe = _consumer_group_rebalance_probe_script()
 
     assert demo[demo.index("--project-name") + 1] == "chain2wire-demo-ci"
-    assert demo[-4:] == [
-        "demo", "chain2wire.demo.events.v1", "chain2wire-demo-worker-v1", "90"
+    assert demo[-5:] == [
+        "demo", "chain2wire.demo.events.v1", "chain2wire-demo-worker-v1", "90", "graceful"
     ]
     assert live[live.index("--project-name") + 1] == "chain2wire-live-ci"
-    assert live[-4:] == [
-        "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90"
+    assert live[-5:] == [
+        "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90", "graceful"
     ]
+    assert abrupt[-5:] == [
+        "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90", "abrupt"
+    ]
+    assert abrupt[abrupt.index("--name") + 1] == "chain2wire-live-ci-rebalance-probe"
     assert "demo-worker" in demo
     assert "live-worker" in live
     assert "--no-deps" in demo and "--no-deps" in live
@@ -157,6 +162,7 @@ def test_consumer_group_probe_reuses_selected_worker_identity_and_disables_commi
     assert "consumer.close(autocommit=False)" in probe
     assert "CHAIN2WIRE_GROUP_ASSIGNED=" in probe
     assert "CHAIN2WIRE_GROUP_CONSUMED=" in probe
+    assert "CHAIN2WIRE_GROUP_WAITING_FOR_KILL=1" in probe
 
 
 def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(monkeypatch):
@@ -188,16 +194,19 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
                 "CHAIN2WIRE_GROUP_ASSIGNED=" + json.dumps(assignment) + "\n"
             )
             self.stderr = io.StringIO()
-            self.returncode = 0
+            self.returncode = None
             self.command = None
+            self.terminate_calls = 0
 
         def poll(self):
             return self.returncode
 
         def communicate(self, timeout=None):
+            self.returncode = 0 if self.returncode is None else self.returncode
             return "CHAIN2WIRE_GROUP_CONSUMED=" + json.dumps(consumed) + "\n", ""
 
         def terminate(self):
+            self.terminate_calls += 1
             self.returncode = -15
 
         def kill(self):
@@ -235,11 +244,103 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
     assert result["probe_commits_enabled"] is False
     assert result["worker_restart_count_before"] == 4
     assert process.stdin.captured == json.dumps(published["event_ids"]) + "\n"
-    assert commands[0][0][-4:] == [
-        "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90"
+    assert commands[0][0][-5:] == [
+        "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90", "graceful"
     ]
     assert commands[0][1]["stdin"] is subprocess.PIPE
     assert process.returncode == 0
+
+
+def test_consumer_group_rebalance_helper_kills_uncommitted_member_ungracefully(monkeypatch):
+    assignment = {
+        "topic": "chain2wire.live.events.v1",
+        "group_id": "chain2wire-live-worker-v1",
+        "assigned_partitions": [0, 2],
+        "topic_partition_count": 3,
+    }
+    consumed = {
+        "event_id": "event-abrupt",
+        "commits_attempted": 0,
+        "commits_enabled": False,
+    }
+
+    class CapturedInput(io.StringIO):
+        def __init__(self):
+            super().__init__()
+            self.captured = ""
+
+        def close(self):
+            self.captured = self.getvalue()
+            super().close()
+
+    class FakeProcess:
+        def __init__(self):
+            self.stdin = CapturedInput()
+            self.stdout = io.StringIO(
+                "CHAIN2WIRE_GROUP_ASSIGNED=" + json.dumps(assignment) + "\n"
+                + "CHAIN2WIRE_GROUP_CONSUMED=" + json.dumps(consumed) + "\n"
+            )
+            self.stderr = io.StringIO()
+            self.returncode = None
+            self.terminate_calls = 0
+
+        def poll(self):
+            return self.returncode
+
+        def communicate(self, timeout=None):
+            return "", ""
+
+        def terminate(self):
+            self.terminate_calls += 1
+            self.returncode = -15
+
+        def kill(self):
+            self.returncode = -9
+
+    process = FakeProcess()
+    commands = []
+    killed_modes = []
+
+    def fake_popen(command, **kwargs):
+        commands.append((command, kwargs))
+        return process
+
+    def fake_kill(mode):
+        killed_modes.append(mode)
+        process.returncode = 137
+
+    monkeypatch.setattr("eval.verify_compose_runtime.subprocess.Popen", fake_popen)
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime.select.select",
+        lambda readers, _writers, _errors, _timeout: (readers, [], []),
+    )
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime._compose_restart_count",
+        lambda *_args: 7,
+    )
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime._kill_consumer_group_rebalance_probe",
+        fake_kill,
+    )
+
+    published = {"event_ids": ["event-a", "event-abrupt", "event-c"]}
+    result = _exercise_consumer_group_rebalance(
+        "live",
+        publish=lambda: published,
+        member_loss="abrupt",
+    )
+
+    assert result["probe_member_loss_mode"] == "abrupt"
+    assert result["probe_killed_ungracefully"] is True
+    assert result["probe_left_consumer_group"] is False
+    assert result["probe_consumed_event_id"] == "event-abrupt"
+    assert result["probe_commits_attempted"] == 0
+    assert result["worker_restart_count_before"] == 7
+    assert killed_modes == ["live"]
+    assert process.returncode == 137
+    assert process.terminate_calls == 0
+    assert commands[0][0][-1] == "abrupt"
+    assert process.stdin.captured == json.dumps(published["event_ids"]) + "\n"
 
 
 def test_redpanda_outage_helper_confirms_queue_and_restores_services(monkeypatch):
