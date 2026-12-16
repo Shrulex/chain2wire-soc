@@ -190,7 +190,8 @@ def test_redpanda_outage_helper_restores_broker_and_worker_when_assertion_fails(
         )
 
     assert ("demo", "start", "redpanda") in actions
-    assert ("demo", "unpause", "demo-worker") not in actions  # worker was already unpaused
+    # The helper unpauses before checking the event, so the worker is already live.
+    assert actions.count(("demo", "unpause", "demo-worker")) == 1
 
 
 def test_compose_prefix_keeps_demo_and_live_project_names_and_env_files_separate():
