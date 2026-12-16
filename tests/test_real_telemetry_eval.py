@@ -119,6 +119,16 @@ def test_real_telemetry_gate_rejects_missing_authorisation(tmp_path):
         validate_real_telemetry_manifest(manifest, dataset)
 
 
+def test_real_telemetry_authorisation_review_requires_timezone(tmp_path):
+    dataset = _dataset(tmp_path)
+    payload = _manifest(dataset)
+    payload["authorisation_review"]["reviewed_at"] = "2026-12-13T00:00:00"
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="authorisation_review.reviewed_at must include a timezone"):
+        validate_real_telemetry_manifest(manifest, dataset)
+
+
 def test_real_telemetry_gate_rejects_unreviewed_labels(tmp_path):
     dataset = _dataset(tmp_path)
     payload = _manifest(dataset)
