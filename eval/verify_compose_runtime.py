@@ -1717,7 +1717,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
                 "custom_sensor": f"chain2wire-compose-ci-consumer-group-rebalance-cycle-{rebalance_cycle}",
             }
             rebalance_raw_lines.append(json.dumps(item, separators=(",", ":")))
-        rebalance_raw = ("\\n".join(rebalance_raw_lines) + "\\n").encode("utf-8")
+        rebalance_raw = ("\n".join(rebalance_raw_lines) + "\n").encode("utf-8")
         rebalance_status, accepted_body = request(
             base + "/v1/telemetry",
             method="POST",
