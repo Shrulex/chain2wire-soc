@@ -41,6 +41,7 @@ def _manifest(path):
             "independent_reviewers": ["reviewer-a", "reviewer-b"],
             "inter_rater_agreement": 0.91,
             "agreement_metric": "cohens_kappa",
+            "agreement_threshold": 0.8,
             "positive_label_definition": "fixture positive class definition",
             "negative_label_definition": "fixture negative class definition; not inferred from missing labels",
             "unknown_policy": "preserve_unknown_and_exclude_from_binary_scoring",
@@ -248,6 +249,19 @@ def test_manifest_requires_explicit_evaluation_permission(tmp_path):
     manifest.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="explicitly permit evaluation"):
         load_dataset_manifest(manifest)
+
+
+def test_manifest_rejects_inter_rater_agreement_below_review_threshold(tmp_path):
+    from eval.benchmark import load_dataset_manifest
+
+    manifest = tmp_path / "manifest.json"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["label_provenance"]["inter_rater_agreement"] = 0.71
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="below its declared threshold"):
+        load_dataset_manifest(manifest)
+
 
 
 def test_benchmark_records_held_out_test_and_group_bootstrap(tmp_path):
