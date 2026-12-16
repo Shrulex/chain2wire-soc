@@ -22,6 +22,7 @@ def _dataset(tmp_path):
 
 def _manifest(dataset, *, kind="real_telemetry"):
     return {
+        "manifest_schema_version": "2.0.0",
         "dataset_id": "authorised-real-test-v1",
         "release": "reviewed-test-release",
         "source_url": "https://example.invalid/authorised-corpus",
@@ -29,6 +30,17 @@ def _manifest(dataset, *, kind="real_telemetry"):
         "license_verified": True,
         "labels_verified": True,
         "dataset_sha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
+        "license_review": {
+            "approved": True,
+            "license_expression": "CC-BY-4.0",
+            "basis": "test-only dataset licence statement",
+            "approval_reference": "TEST-REAL-LICENSE-001",
+            "reviewed_by": "rights-reviewer",
+            "reviewed_at": "2026-12-16T08:00:00Z",
+            "approved_uses": ["training", "evaluation"],
+            "evidence_url": "https://example.invalid/real-license",
+            "evidence_sha256": "c" * 64,
+        },
         "feature_version": "features-v1",
         "label_policy": "independently adjudicated event labels",
         "dataset_kind": kind,
@@ -46,8 +58,15 @@ def _manifest(dataset, *, kind="real_telemetry"):
             "annotation_protocol": "test-only protocol",
             "adjudication_policy": "review disagreements before final label",
             "review_reference": "TEST-LABEL-001",
+            "reviewed_by": "label-review-coordinator",
+            "reviewed_at": "2026-12-16T08:05:00Z",
             "independent_reviewers": ["analyst-a", "analyst-b"],
             "inter_rater_agreement": 0.91,
+            "positive_label_definition": "independently confirmed malicious event",
+            "negative_label_definition": "independently reviewed non-malicious event within the defined observation window",
+            "unknown_policy": "preserve_unknown_and_exclude_from_binary_scoring",
+            "evidence_url": "https://example.invalid/real-labels",
+            "evidence_sha256": "d" * 64,
         },
     }
 
@@ -136,6 +155,8 @@ def test_real_telemetry_benchmark_reports_test_latency_and_metrics(tmp_path):
 
     assert result["evaluation_gate"]["passed"] is True
     assert result["dataset"]["dataset_kind"] == "real_telemetry"
+    assert result["dataset"]["license_review"]["approval_reference"] == "TEST-REAL-LICENSE-001"
+    assert result["dataset"]["label_provenance"]["negative_label_definition"].startswith("independently reviewed")
     assert result["held_out_test"]["metrics"]["recall"] == 1.0
     latency = result["held_out_test"]["inference_latency"]
     assert latency["unit"] == "milliseconds"
