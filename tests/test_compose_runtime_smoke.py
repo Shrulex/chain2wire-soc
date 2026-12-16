@@ -194,6 +194,57 @@ def test_redpanda_outage_helper_restores_broker_and_worker_when_assertion_fails(
     assert actions.count(("demo", "unpause", "demo-worker")) == 1
 
 
+def test_redpanda_outage_helper_attempts_unpause_if_pause_command_fails(monkeypatch):
+    actions = []
+
+    def action(mode, verb, service):
+        actions.append((mode, verb, service))
+        if verb == "pause":
+            raise OSError("Docker pause response failed after the side effect")
+
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_restart_count", lambda *_args: 0)
+
+    with pytest.raises(OSError, match="after the side effect"):
+        _exercise_redpanda_outage(
+            "demo",
+            publish=lambda: {"run_id": "demo-1"},
+            assert_unprocessed=lambda _published: None,
+        )
+
+    assert actions == [
+        ("demo", "pause", "demo-worker"),
+        ("demo", "unpause", "demo-worker"),
+    ]
+
+
+def test_redpanda_outage_helper_restarts_broker_if_stop_command_fails_after_side_effect(monkeypatch):
+    actions = []
+
+    def action(mode, verb, service):
+        actions.append((mode, verb, service))
+        if verb == "stop":
+            raise OSError("Docker stop response failed after stopping broker")
+
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_restart_count", lambda *_args: 0)
+    monkeypatch.setattr("eval.verify_compose_runtime._wait_for_redpanda_health", lambda *_args, **_kwargs: True)
+
+    with pytest.raises(OSError, match="after stopping broker"):
+        _exercise_redpanda_outage(
+            "live",
+            publish=lambda: {"raw_object": {"sha256": "a" * 64}},
+            assert_unprocessed=lambda _published: None,
+        )
+
+    assert actions == [
+        ("live", "pause", "live-worker"),
+        ("live", "stop", "redpanda"),
+        ("live", "start", "redpanda"),
+        ("live", "unpause", "live-worker"),
+    ]
+
+
 def test_compose_prefix_keeps_demo_and_live_project_names_and_env_files_separate():
     demo = _compose_prefix("demo")
     live = _compose_prefix("live")
