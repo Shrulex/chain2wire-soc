@@ -59,12 +59,13 @@ The workflow `.github/workflows/live-yara-artifact-smoke.yml` builds the digest-
 
 ## Real-telemetry evaluation gate
 
-The evaluation CLI is `python -m eval.real_telemetry`. It reuses the existing group-disjoint training/validation/test benchmark and adds stricter admission:
+The evaluation CLI is `python -m eval.real_telemetry`. It reuses the group-disjoint training/validation/test benchmark and requires manifest schema 2.0.0:
 
-1. Manifest must set `dataset_kind=real_telemetry`, `authorised_use=true`, `license_verified=true` and `labels_verified=true`.
-2. A reviewed authorisation record must name the basis, approval reference, reviewer and review timestamp.
-3. Label provenance must name the label source, annotation protocol, adjudication policy, review reference and at least two distinct independent reviewers, with an agreement statistic.
-4. The data file SHA-256 must match the reviewed manifest.
+1. The manifest must set `dataset_kind=real_telemetry`, `authorised_use=true`, `license_verified=true` and `labels_verified=true`.
+2. The generic `license_review` must match the declared licence, record approval basis/reference, reviewer and timezone-aware review time, name HTTPS evidence plus its SHA-256, and explicitly permit `evaluation`.
+3. The separate real-telemetry `authorisation_review` must name the basis, approval reference, reviewer and timezone-aware review timestamp.
+4. `label_provenance` must identify the label source, annotation protocol, adjudication policy, review reference, two distinct independent reviewers, the agreement statistic and its named metric, explicit positive/negative definitions, unknown-label policy, review time, HTTPS evidence reference and evidence SHA-256.
+5. The data file SHA-256 must match the reviewed manifest. The validator checks the recorded structure and hashes; it does not independently authenticate reviewers or decide legal rights.
 5. Every prediction must have a timezone-aware timestamp and measured non-negative `inference_latency_ms`.
 6. Train, validation and test timestamp windows must be strictly chronological and non-overlapping. Groups must remain disjoint; the threshold is selected only on validation, then held-out test precision, recall, false-positive rate and group-bootstrap confidence intervals are reported.
 7. Latency coverage, mean and nearest-rank p50/p95/p99/max are reported for held-out test predictions.
