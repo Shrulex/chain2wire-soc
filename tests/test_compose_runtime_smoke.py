@@ -8,6 +8,8 @@ import pytest
 from eval.verify_compose_runtime import (
     _compose_prefix,
     _compose_service_action,
+    _consumer_group_rebalance_probe_command,
+    _consumer_group_rebalance_probe_script,
     _exercise_redpanda_outage,
     _wait_for_worker_failure,
 )
@@ -128,6 +130,26 @@ def test_redpanda_fault_injection_is_confined_to_the_selected_compose_project(mo
     assert command[-2:] == ["start", "redpanda"]
     assert command[command.index("--project-name") + 1] == "chain2wire-live-ci"
     assert command[command.index("--profile") + 1] == "live"
+
+
+def test_consumer_group_probe_reuses_selected_worker_identity_and_disables_commits():
+    demo = _consumer_group_rebalance_probe_command("demo")
+    live = _consumer_group_rebalance_probe_command("live")
+    probe = _consumer_group_rebalance_probe_script()
+
+    assert demo[demo.index("--project-name") + 1] == "chain2wire-demo-ci"
+    assert demo[-4:] == ["chain2wire-demo-worker-v1", "90"][-4:] or "chain2wire-demo-worker-v1" in demo
+    assert "demo-worker" in demo
+    assert "live-worker" in live
+    assert "chain2wire-live-worker-v1" in live
+    assert "chain2wire-demo-worker-v1" in demo
+    assert "--no-deps" in demo and "--no-deps" in live
+    assert "kafka_client_security_options" in probe
+    assert "enable_auto_commit=False" in probe
+    assert "consumer.commit(" not in probe
+    assert "consumer.close(autocommit=False)" in probe
+    assert "CHAIN2WIRE_GROUP_ASSIGNED=" in probe
+    assert "CHAIN2WIRE_GROUP_CONSUMED=" in probe
 
 
 def test_redpanda_outage_helper_confirms_queue_and_restores_services(monkeypatch):
