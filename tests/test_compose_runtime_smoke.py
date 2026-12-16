@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import stat
+import subprocess
 
 import pytest
 
@@ -175,7 +176,7 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
         def __init__(self):
             self.stdin = io.StringIO()
             self.stdout = io.StringIO(
-                "CHAIN2WIRE_GROUP_ASSIGNED=" + json.dumps(assignment) + "\\n"
+                "CHAIN2WIRE_GROUP_ASSIGNED=" + json.dumps(assignment) + "\n"
             )
             self.stderr = io.StringIO()
             self.returncode = 0
@@ -185,7 +186,7 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
             return self.returncode
 
         def communicate(self, timeout=None):
-            return "CHAIN2WIRE_GROUP_CONSUMED=" + json.dumps(consumed) + "\\n", ""
+            return "CHAIN2WIRE_GROUP_CONSUMED=" + json.dumps(consumed) + "\n", ""
 
         def terminate(self):
             self.returncode = -15
@@ -225,7 +226,7 @@ def test_consumer_group_rebalance_helper_joins_and_leaves_without_committing(mon
     assert result["probe_commits_attempted"] == 0
     assert result["probe_commits_enabled"] is False
     assert result["worker_container_restarted"] is False
-    assert process.stdin.getvalue() == json.dumps(published["event_ids"]) + "\\n"
+    assert process.stdin.getvalue() == json.dumps(published["event_ids"]) + "\n"
     assert commands[0][0][-4:] == [
         "live", "chain2wire.live.events.v1", "chain2wire-live-worker-v1", "90"
     ]
