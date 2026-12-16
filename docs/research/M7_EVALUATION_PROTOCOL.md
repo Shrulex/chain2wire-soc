@@ -23,7 +23,7 @@ The benchmark JSON manifest is stricter than this human-readable dataset invento
 
 Required license_review fields: approved=true; license_expression exactly matching the top-level license; a rights basis and approval reference; reviewer identity and timezone-aware reviewed_at; approved_uses; and an HTTPS evidence reference plus SHA-256 of the retained review artifact. approved_uses must explicitly include evaluation for benchmark execution and training for model training. Unknown permission values are rejected.
 
-Required label_provenance fields: label source and annotation protocol; adjudication policy and review reference; lead reviewer and timezone-aware review date; at least two distinct independent reviewer identifiers; numeric inter-rater agreement and its named agreement_metric; explicit positive and negative class definitions; an unknown-label policy; and an HTTPS evidence reference plus SHA-256 of the retained annotation/review artifact. The negative definition must not be inferred from missing or unreported labels; state what label 0 means within the source's observation scope.
+Required label_provenance fields: label source and annotation protocol; adjudication policy and review reference; lead reviewer and timezone-aware review date; at least two distinct independent reviewer identifiers; numeric inter-rater agreement, its named agreement_metric, and an explicit acceptance threshold; explicit positive and negative class definitions; an unknown-label policy; and an HTTPS evidence reference plus SHA-256 of the retained annotation/review artifact. The negative definition must not be inferred from missing or unreported labels; state what label 0 means within the source's observation scope.
 
 Illustrative test-only shape (replace every value with source-specific reviewed evidence; this is not an approved dataset):
 
@@ -60,6 +60,7 @@ Illustrative test-only shape (replace every value with source-specific reviewed 
     "independent_reviewers": ["reviewer-a", "reviewer-b"],
     "inter_rater_agreement": 0.91,
     "agreement_metric": "cohens_kappa",
+    "agreement_threshold": 0.80,
     "positive_label_definition": "what label 1 means",
     "negative_label_definition": "what label 0 means within the defined observation window",
     "unknown_policy": "preserve_unknown_and_exclude_from_binary_scoring",
