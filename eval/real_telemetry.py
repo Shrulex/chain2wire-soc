@@ -132,6 +132,7 @@ def run_real_telemetry_benchmark(
         "dataset_kind": "real_telemetry",
         "authorised_use": True,
         "authorisation_review": manifest["authorisation_review"],
+        "license_review": manifest["license_review"],
         "label_provenance": manifest["label_provenance"],
         "source_file_sha256": sha256_file(dataset_path),
         "manifest_sha256": manifest_digest,
