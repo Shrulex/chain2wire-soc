@@ -5,7 +5,12 @@ import stat
 
 import pytest
 
-from eval.verify_compose_runtime import _compose_prefix, _compose_service_action, _wait_for_worker_failure
+from eval.verify_compose_runtime import (
+    _compose_prefix,
+    _compose_service_action,
+    _exercise_redpanda_outage,
+    _wait_for_worker_failure,
+)
 from eval.create_compose_smoke_env import create
 from eval.verify_compose_runtime import make_ci_jwt, read_dotenv
 from shared.jwt_rbac import load_jwt_keys, verify_soc_jwt
@@ -97,8 +102,95 @@ def test_outage_fault_injection_is_confined_to_the_selected_mode(monkeypatch):
         _compose_service_action("demo", "stop", "live-minio")
     with pytest.raises(ValueError, match="selected mode"):
         _compose_service_action("live", "stop", "demo-worker")
+    with pytest.raises(ValueError, match="selected mode"):
+        _compose_service_action("demo", "stop", "unknown-broker")
     with pytest.raises(ValueError, match="unsupported"):
         _compose_service_action("live", "kill", "live-worker")
+
+
+def test_redpanda_fault_injection_is_confined_to_the_selected_compose_project(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "eval.verify_compose_runtime.subprocess.run",
+        lambda command, **kwargs: calls.append((command, kwargs)) or type(
+            "Completed", (), {"returncode": 0, "stdout": "", "stderr": ""}
+        )(),
+    )
+
+    _compose_service_action("demo", "stop", "redpanda")
+    command = calls[-1][0]
+    assert command[-2:] == ["stop", "redpanda"]
+    assert command[command.index("--project-name") + 1] == "chain2wire-demo-ci"
+    assert command[command.index("--profile") + 1] == "demo"
+
+    _compose_service_action("live", "start", "redpanda")
+    command = calls[-1][0]
+    assert command[-2:] == ["start", "redpanda"]
+    assert command[command.index("--project-name") + 1] == "chain2wire-live-ci"
+    assert command[command.index("--profile") + 1] == "live"
+
+
+def test_redpanda_outage_helper_confirms_queue_and_restores_services(monkeypatch):
+    actions = []
+    callbacks = []
+    restart_counts = iter([2, 3])
+
+    def action(mode, verb, service):
+        actions.append((mode, verb, service))
+
+    def assert_unprocessed(published):
+        callbacks.append(published)
+        assert actions[-2:] == [
+            ("live", "stop", "redpanda"),
+            ("live", "unpause", "live-worker"),
+        ]
+
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_restart_count", lambda *_args: next(restart_counts))
+    monkeypatch.setattr("eval.verify_compose_runtime._wait_for_redpanda_health", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr("eval.verify_compose_runtime.time.sleep", lambda _seconds: None)
+
+    published = {"raw_object": {"sha256": "a" * 64}}
+    result = _exercise_redpanda_outage(
+        "live",
+        publish=lambda: published,
+        assert_unprocessed=assert_unprocessed,
+        unavailable_seconds=5,
+    )
+
+    assert callbacks == [published]
+    assert actions == [
+        ("live", "pause", "live-worker"),
+        ("live", "stop", "redpanda"),
+        ("live", "unpause", "live-worker"),
+        ("live", "start", "redpanda"),
+    ]
+    assert result["broker_healthy_after_restart"] is True
+    assert result["worker_restart_count_before"] == 2
+    assert result["worker_restart_count_after"] == 3
+    assert result["worker_container_restarted"] is True
+
+
+def test_redpanda_outage_helper_restores_broker_and_worker_when_assertion_fails(monkeypatch):
+    actions = []
+
+    def action(mode, verb, service):
+        actions.append((mode, verb, service))
+
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
+    monkeypatch.setattr("eval.verify_compose_runtime._compose_restart_count", lambda *_args: 0)
+    monkeypatch.setattr("eval.verify_compose_runtime._wait_for_redpanda_health", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr("eval.verify_compose_runtime.time.sleep", lambda _seconds: None)
+
+    with pytest.raises(AssertionError, match="no record"):
+        _exercise_redpanda_outage(
+            "demo",
+            publish=lambda: {"run_id": "demo-1"},
+            assert_unprocessed=lambda _published: (_ for _ in ()).throw(AssertionError("no record")),
+        )
+
+    assert ("demo", "start", "redpanda") in actions
+    assert ("demo", "unpause", "demo-worker") not in actions  # worker was already unpaused
 
 
 def test_compose_prefix_keeps_demo_and_live_project_names_and_env_files_separate():
