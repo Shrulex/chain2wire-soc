@@ -145,9 +145,9 @@ The exact PR #170 head `3285585d8d81b0c38dc60a63bac18671385b7562` passed [CPU/co
 
 No new public-data model, OpTC acquisition, dataset admission or detection metric resulted from this engineering change. H1–H5 remain unconfirmed.
 
-## Current engineering state — PRs #181–#191 — 15 December 2026
+## Historical engineering checkpoint — PRs #181–#200 — 16 December 2026
 
-Application main is `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200). The merged engineering baseline includes:
+At this checkpoint, application main was `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200). The merged engineering baseline includes:
 
 - **OIDC operations accuracy — PR #181:** the LIVE operations guide describes asymmetric JWKS verification and HS256 only as a local compatibility fallback. `iat` and `exp` are required; `nbf` is validated when present.
 - **Persistent LIVE token revocation — PR #182:** migration `0004_live_token_revocations` stores namespaced SHA-256 fingerprints of `jti`; an Admin-only API transaction records revocation and append-only audit-chain evidence. Protected LIVE JWT endpoints consult revocation state and fail closed if PostgreSQL cannot answer. Retention is 61 minutes to cover the one-hour token lifetime plus clock-skew leeway.
