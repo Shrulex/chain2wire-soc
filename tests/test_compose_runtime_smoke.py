@@ -438,10 +438,20 @@ def test_worker_backlog_helper_attempts_unpause_when_held_assertion_fails(monkey
     monkeypatch.setattr("eval.verify_compose_runtime._compose_service_action", action)
     monkeypatch.setattr("eval.verify_compose_runtime._compose_restart_count", lambda *_args: 2)
 
+    burst_number = 0
+
+    def publish_distinct_burst():
+        nonlocal burst_number
+        burst_number += 1
+        return {
+            "event_count": 2,
+            "event_ids": [f"demo-burst-{burst_number}-event-{index}" for index in range(2)],
+        }
+
     with pytest.raises(AssertionError, match="record was durable while paused"):
         _exercise_worker_backlog_drain(
             "demo",
-            publish_burst=lambda: {"event_count": 2, "event_ids": ["demo-event-1", "demo-event-2"]},
+            publish_burst=publish_distinct_burst,
             assert_held=lambda _bursts: (_ for _ in ()).throw(
                 AssertionError("record was durable while paused")
             ),
