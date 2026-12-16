@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — engineering and research status
 
 **Status date:** 16 December 2026  
-**Application main baseline:** c92721d578da6649502c603f1a4aa41aea31a586  
+**Application main baseline:** 4d1d2c1b1f2cdfe242e0393f6ac9e9c1d3ed0eae  
 **Scope:** implementation, verification, research evidence, operations and release boundaries.
 
 ## Executive status
@@ -16,11 +16,11 @@ It is **not yet a production SOC service or an empirically validated detector**.
 |---|---|---|---|
 | Shared SOC engine | Shared schemas, provenance correlation, deterministic Investigator–Challenger–Judge policy, mode-specific API and worker adapters | PR #146 merged; exact-head CPU suite 652 passed, 11 skipped, 1 warning; eight configured workflows passed | Tested contracts and integrations, not real incident triage quality |
 | Interactive DEMO | Inert scenario simulator, broker-backed ingestion, worker processing, status/timeline and epoch-fenced DEMO-only reset | PR #146 Compose integration; PR #158 verifies dedicated reset token, tenant RLS, privilege boundaries and cross-tenant denial | Disposable local lab target, not the public Render showcase |
-| Worker offset safety | LIVE and shared DEMO/SOC workers fail-stop if a failed Kafka offset cannot be rewound. PR #172 verifies MinIO stop/restart replay; PR #195 verifies Redpanda stop/restart in both modes; PR #197 verifies idempotent LIVE redelivery after injected commit-ack timeout; PR #200 verifies a real second consumer joining/leaving both mode-specific groups and original-worker replay | PR #170/#172/#192 and PR #195/#197/#200 exact-head CPU/dependency checks passed; #195/#200 DEMO/LIVE Compose passed | Repeated rebalance churn, abrupt member death mid-processing, partition revocation at arbitrary timings, multi-broker failover, real broker crash in the ack window and sustained backpressure remain untested; PR #197 is fake-consumer evidence, not exactly-once transport proof |
+| Worker offset safety | Both LIVE and shared DEMO/SOC workers fail-stop if a failed Kafka offset cannot be rewound. PR #172 verifies MinIO stop/restart replay; PR #195 verifies Redpanda stop/restart in both modes; PR #197 tests idempotent LIVE replay after fake ambiguous commit ack; PR #200 graceful second-member join/leave; PR #203 ungraceful member SIGKILL; PR #205 two-burst paused-worker backlog drain | PR #170/#172/#192, #195/#197/#200, #203 and #205 exact-head CPU/dependency checks passed; #195/#200/#203/#205 DEMO/LIVE Compose passed | Repeated rebalance churn, arbitrary partition revocation, real broker crash in ack window, multi-broker failover and sustained production load remain untested; Kafka remains at-least-once |
 | LIVE ingestion | Separate API and worker, JWT/RBAC boundary, Kafka mTLS/ACL, normalisation, PostgreSQL and S3-compatible evidence path | PR #146 dual-runtime Compose integration and later main-branch integration checks | Controlled synthetic telemetry only; no customer or production traffic |
 | PostgreSQL security | Restricted runtime roles, fixed-tenant RLS, forced policies and separated DEMO/LIVE grants | PR #155 and #158 runtime acceptance, including attempts to spoof tenant context and denied operations | Not a replacement for external security assessment or review of deployment-specific identities |
 | Database recovery | LIVE scratch restore and orderly dependency-restart persistence | PR #155 Compose acceptance | No independent off-host backup, PITR or region-loss recovery |
-| Object evidence recovery | Restricted LIVE application identity restores a synthetic content-addressed object after a delete marker; PR #191 adds a bounded age-encrypted current-object snapshot/additive restore for visible LIVE raw/evidence prefixes | PR #159 and #191 Compose integration; real age crypto round-trip, wrong-key denial, delete-marker simulation and post-restore SHA-256 verification | Same ephemeral object-store environment; no version-history export, hidden-key resurrection, independent media, off-host copy, WORM or PITR guarantee |
+| Object evidence recovery | Restricted LIVE application identity restores synthetic content after delete marker; PR #191 adds bounded age-encrypted snapshot/additive restore for currently visible LIVE raw/evidence prefixes | PR #159/#191 Compose; real age crypto, wrong-key denial, delete-marker simulation and post-restore SHA-256 verification | Same ephemeral object store; no version-history export, hidden-key resurrection, independent media/off-host copy, WORM or PITR |
 | Dashboard and cases | DEMO lab view, LIVE case workflow, server-side secret proxies and access controls | CPU tests, dashboard build and Compose HTTP smoke | Independent browser walkthrough and usability study not recorded |
 | Deterministic verifier | Fixed repository-owned Docker/strace and Foundry fixtures; distinct exploit, no-exploit, harness-error, timeout and inconclusive semantics | Named M4 fixture workflows | Not arbitrary third-party code, real malware or VM-grade isolation |
 | Supply-chain context | SBOM and positive-only OpenSSF/Datadog enrichment, CISA KEV, Sigstore/in-toto provenance preparation and bounded static candidate routes | Feed compatibility, admission and relay workflows | Context and candidates are not verified labels or standalone vulnerability verdicts |
@@ -145,9 +145,9 @@ The exact PR #170 head `3285585d8d81b0c38dc60a63bac18671385b7562` passed [CPU/co
 
 No new public-data model, OpTC acquisition, dataset admission or detection metric resulted from this engineering change. H1–H5 remain unconfirmed.
 
-## Current engineering state — PRs #181–#191 — 15 December 2026
+## Historical engineering checkpoint — PRs #181–#200 — 16 December 2026
 
-Application main is `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200). The merged engineering baseline includes:
+At this checkpoint, application main was `c92721d578da6649502c603f1a4aa41aea31a586` (PR #200). The merged engineering baseline includes:
 
 - **OIDC operations accuracy — PR #181:** the LIVE operations guide describes asymmetric JWKS verification and HS256 only as a local compatibility fallback. `iat` and `exp` are required; `nbf` is validated when present.
 - **Persistent LIVE token revocation — PR #182:** migration `0004_live_token_revocations` stores namespaced SHA-256 fingerprints of `jti`; an Admin-only API transaction records revocation and append-only audit-chain evidence. Protected LIVE JWT endpoints consult revocation state and fail closed if PostgreSQL cannot answer. Retention is 61 minutes to cover the one-hour token lifetime plus clock-skew leeway.
@@ -184,3 +184,17 @@ PR [#200](https://github.com/Shrulex/chain2wire-soc/pull/200) merged as `c92721d
 - Exact-head [CPU/age crypto](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393576), [dependency audit](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393552) and [dual-runtime Compose](https://github.com/Shrulex/chain2wire-soc/actions/runs/49703393466) passed.
 
 This is evidence for one graceful second-member join/leave rebalance on a single-node broker. It does not validate repeated rebalance churn, ungraceful member loss during persistence, multi-broker failover, partition leadership or sustained backpressure. No ML dataset was admitted and no detector-performance claim resulted; H1–H5 remain unconfirmed.
+
+
+## 16 December 2026 — member-loss resilience, backlog drain and manifest governance
+
+Application main is `4d1d2c1b1f2cdfe242e0393f6ac9e9c1d3ed0eae` (PR #206). The newest increments strengthen two distinct parts of the platform: controlled worker resilience and research admission integrity.
+
+- **PR #203 — abrupt consumer-member loss:** a temporary second consumer is SIGKILLed after reading a queued record with auto-commit disabled and zero explicit commits. In both DEMO and LIVE, the original worker regains the partitions, drains a separate unique batch exactly once and does not restart. Exact-head CPU, dependency and full dual-runtime Compose checks passed. This is one abrupt member-loss scenario on one broker, not HA or repeated churn.
+- **PR #204 — CI token masking:** generated read-only dashboard smoke credentials are masked before being exported to later Actions steps. The Actions log inspection found generated random values redacted; this is CI hygiene only.
+- **PR #205 — bounded backlog drain:** the verifier pauses the actual worker, submits two distinct batches through the real API path, confirms their IDs are not durable while paused, resumes the worker and verifies every ID exactly once within a bounded timeout without a worker restart. CI records observed drain time/rate as a single-node test result, not a production throughput SLO or Kafka consumer-lag metric. Exact CPU, dependency and both-mode Compose checks passed.
+- **PR #206 — schema-v2 dataset admission:** generic benchmark and GNN training admission now require a matching licence review, explicit allowed uses, timezone-aware review, HTTPS evidence reference/digest, independent label reviewers, explicit positive/negative/unknown semantics and a named agreement metric with a predeclared threshold. Training is denied unless the licence record includes training permission. Evaluation and real-telemetry reports preserve the review metadata. Exact-head CPU/contract, mandatory real-age and Python/dashboard dependency checks passed.
+
+The manifest validator does not fetch and hash remote evidence artifacts, independently authenticate reviewer identities or provide legal advice. Researchers must preserve the referenced rights/label artifacts and recompute hashes. Crucially, schema-v2 validation did **not** acquire or admit a dataset; no model was trained and no metric was produced.
+
+The empirical boundary remains unchanged: corrected OpTC Version 1.0 is still unacquired/unadmitted because Custom Dataset Terms have not been accepted and no reproducible event-to-ground-truth bridge has been audited. DIVE, LANL, CESNET and positive-only feeds also remain within their previously recorded source/label limitations. H1–H5 remain unconfirmed.
