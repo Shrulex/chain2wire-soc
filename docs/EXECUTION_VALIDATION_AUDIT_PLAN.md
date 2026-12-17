@@ -1,8 +1,8 @@
 # Chain2Wire-SOC Execution, Testing, Validation and Audit Plan
 
-**Revision:** 1.7  
-**Date:** 16 December 2026  
-**Baseline:** main `4d1d2c1b1f2cdfe242e0393f6ac9e9c1d3ed0eae` (PR #206 merged)  
+**Revision:** 1.8  
+**Date:** 17 December 2026  
+**Baseline:** main `e3426bf4451adeb1750d4d063bee7211b415b485` (PRs #208, #210 and #211 merged; post-merge dual-runtime Compose run #49860185990 passed)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,7 +10,7 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `4d1d2c1b1f2cdfe242e0393f6ac9e9c1d3ed0eae` (PR #206 merged). It includes the unified DEMO/LIVE runtime, DB/RLS, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL/object snapshot tools, offset fail-stop in both workers, MinIO/Redpanda stop/restart replay, graceful and abrupt consumer-member loss acceptance, bounded backlog drain in both modes, CI smoke-token log masking, and evidence-backed dataset manifest schema v2. These are controlled CI/lab checks, not multi-broker HA, off-host DR or real-data detection evidence.
+- The default branch `main` is at `e3426bf4451adeb1750d4d063bee7211b415b485` (PRs #208, #210 and #211 merged). Post-merge dual-runtime Compose integration run [#49860185990](https://github.com/Shrulex/chain2wire-soc/actions/runs/49860185990) passed both DEMO and LIVE jobs. It includes the unified DEMO/LIVE runtime, DB/RLS, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL/object snapshot tools, offset fail-stop in both workers, MinIO/Redpanda stop/restart replay, graceful and abrupt consumer-member loss acceptance, bounded backlog drain in both modes, CI smoke-token log masking, and evidence-backed dataset manifest schema v2. These are controlled CI/lab checks, not multi-broker HA, off-host DR or real-data detection evidence.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
