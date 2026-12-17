@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sqlite3
 import stat
@@ -12,6 +13,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from shared.sqlite_security import DatabaseSecurityError, open_database, validate_encryption_key
 from shared.sqlite_migration import copy_sqlite_database
+
+logger = logging.getLogger(__name__)
 
 
 REQUIRED_TABLES = {"records", "incidents", "decisions"}
@@ -140,8 +143,8 @@ def backup_database(
 
         try:
             os.chmod(temporary_path, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("backup file permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         descriptor = os.open(temporary_path, os.O_RDONLY)
         try:
             os.fsync(descriptor)
@@ -152,14 +155,14 @@ def backup_database(
 
         try:
             os.chmod(destination, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("published backup permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         directory_fd: int | None = None
         try:
             directory_fd = os.open(destination.parent, os.O_RDONLY)
             os.fsync(directory_fd)
-        except OSError:
-            pass
+        except OSError as sync_exc:
+            logger.warning("backup directory durability sync could not be confirmed (%s)", type(sync_exc).__name__)
         finally:
             if directory_fd is not None:
                 os.close(directory_fd)
@@ -191,9 +194,9 @@ def backup_database(
                 try:
                     candidate.unlink()
                 except FileNotFoundError:
-                    pass
-                except OSError:
-                    pass
+                    logger.debug("temporary SQLite sidecar already absent: %s", candidate.name)
+                except OSError as cleanup_exc:
+                    logger.warning("could not remove temporary SQLite sidecar %s (%s)", candidate.name, type(cleanup_exc).__name__)
 
 
 def encrypt_database(
@@ -239,8 +242,8 @@ def encrypt_database(
                 raise DatabaseBackupError("encrypted output retained a plaintext SQLite header")
         try:
             os.chmod(temporary_path, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("encrypted temporary database permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         descriptor = os.open(temporary_path, os.O_RDONLY)
         try:
             os.fsync(descriptor)
@@ -250,8 +253,8 @@ def encrypt_database(
         temporary_path = None
         try:
             os.chmod(destination, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("encrypted database permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         return verify_database(destination, encryption_key=key)
     except DatabaseBackupError:
         raise
@@ -272,9 +275,9 @@ def encrypt_database(
                 try:
                     candidate.unlink()
                 except FileNotFoundError:
-                    pass
-                except OSError:
-                    pass
+                    logger.debug("temporary SQLite sidecar already absent: %s", candidate.name)
+                except OSError as cleanup_exc:
+                    logger.warning("could not remove temporary SQLite sidecar %s (%s)", candidate.name, type(cleanup_exc).__name__)
 
 
 def restore_database(
