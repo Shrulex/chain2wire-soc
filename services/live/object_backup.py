@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import io
 import json
+import logging
 import os
 import re
 import shutil
@@ -22,6 +23,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import uuid4
+
+logger = logging.getLogger(__name__)
 
 SCHEMA = "chain2wire-live-object-archive/v1"
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -275,8 +278,8 @@ class LiveObjectArchive:
                 except Exception:
                     try:
                         process.stdin.close()
-                    except Exception:
-                        pass
+                    except Exception as close_exc:
+                        logger.warning("could not close age encryptor stdin during failure cleanup (%s)", type(close_exc).__name__)
                     process.kill()
                     process.wait(timeout=15)
                     raise
@@ -539,10 +542,10 @@ class LiveObjectArchive:
                         finally:
                             spool.close()
                 try:
-                    next(iterator)
+                    trailing_member = next(iterator)
                 except StopIteration:
-                    pass
-                else:
+                    trailing_member = None
+                if trailing_member is not None:
                     raise ObjectArchiveError("LIVE object archive contains unexpected trailing members")
 
             # Drain the decrypted stream before checking age's exit code so
