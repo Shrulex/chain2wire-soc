@@ -9,6 +9,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import select
 import subprocess
@@ -19,6 +20,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def _b64url(raw: bytes) -> str:
@@ -809,8 +812,8 @@ def _wait_for_live_recovery(base: str, *, timeout: int = 180) -> dict[str, Any]:
                 and candidate.get("worker_ready") is True
             ):
                 return candidate
-        except Exception:
-            pass
+        except Exception as poll_exc:
+            logger.debug("transient Compose integration poll failed (%s)", type(poll_exc).__name__)
         time.sleep(3)
     raise RuntimeError(
         "LIVE services did not recover after dependency restart; "
@@ -996,8 +999,8 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
             if candidate.get("status") == "ok" and candidate.get("interactive_demo") is True:
                 health = candidate
                 break
-        except Exception:
-            pass
+        except Exception as poll_exc:
+            logger.debug("transient Compose integration poll failed (%s)", type(poll_exc).__name__)
         time.sleep(3)
     if health is None:
         raise RuntimeError("DEMO API did not become healthy with interactive DEMO enabled")
@@ -1101,8 +1104,8 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
                 recovery_run = candidate_run
                 if recovery_run.get("status") in {"COMPLETED", "FAILED"}:
                     break
-        except Exception:
-            pass
+        except Exception as poll_exc:
+            logger.debug("transient Compose integration poll failed (%s)", type(poll_exc).__name__)
         time.sleep(2)
 
     if not isinstance(recovery_run, dict) or recovery_run.get("status") != "COMPLETED":
@@ -1167,8 +1170,8 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
                 broker_run = candidate
                 if broker_run.get("status") in {"COMPLETED", "FAILED"}:
                     break
-        except Exception:
-            pass
+        except Exception as poll_exc:
+            logger.debug("transient Compose integration poll failed (%s)", type(poll_exc).__name__)
         time.sleep(2)
 
     if not isinstance(broker_run, dict) or broker_run.get("status") != "COMPLETED":
@@ -1601,8 +1604,8 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
                 outage_health = candidate_health
             if len(outage_matches) == 1 and outage_health is not None:
                 break
-        except Exception:
-            pass
+        except Exception as poll_exc:
+            logger.debug("transient Compose integration poll failed (%s)", type(poll_exc).__name__)
         time.sleep(2)
     if len(outage_matches) != 1:
         raise RuntimeError(
@@ -1747,8 +1750,8 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
                 object_store_health = candidate_health
             if len(object_store_matches) == 1 and object_store_health is not None:
                 break
-        except Exception:
-            pass
+        except Exception as poll_exc:
+            logger.debug("transient Compose integration poll failed (%s)", type(poll_exc).__name__)
         time.sleep(2)
     if len(object_store_matches) != 1:
         raise RuntimeError(
@@ -1837,8 +1840,8 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
                 broker_health = candidate_health
             if len(broker_matches) == 1 and broker_health is not None:
                 break
-        except Exception:
-            pass
+        except Exception as poll_exc:
+            logger.debug("transient Compose integration poll failed (%s)", type(poll_exc).__name__)
         time.sleep(2)
     if len(broker_matches) != 1:
         raise RuntimeError(
