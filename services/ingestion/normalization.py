@@ -735,7 +735,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
             elif isinstance(sample, dict) and "class_uid" in sample:
                 detected = "ocsf-json"
         except json.JSONDecodeError:
-            pass
+            detected = "jsonl"
 
     if file_format == "auto":
         first = next((line.lstrip() for line in text.splitlines() if line.strip()), "")
@@ -784,7 +784,7 @@ def _records_from_text(text: str, file_format: str) -> tuple[str, list[dict[str,
                     elif isinstance(sample, dict) and any(key in sample for key in ("workflow_run", "pull_request", "head_commit")):
                         detected = "ci-webhook-json"
                 except json.JSONDecodeError:
-                    pass
+                    detected = "jsonl"
         else:
             try:
                 dialect = csv.Sniffer().sniff(text[:8192], delimiters=",\t;")
