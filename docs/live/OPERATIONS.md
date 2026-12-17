@@ -238,6 +238,12 @@ Stop services without deleting data:
 
 Destructive: adding -v deletes the separate LIVE PostgreSQL and object-store volumes.
 
+## Off-site encrypted backup publishing
+
+The repository now includes `services.live.offsite_backup` to publish already age-encrypted PostgreSQL or LIVE object-backup artifacts to a separately administered, versioned S3 destination. It uses destination-only credentials, checks that the operator-supplied LIVE/off-site administration identifiers differ, requires destination bucket versioning and AES256 or KMS encryption, stores content-addressed keys, and verifies exact remote object versions by streaming them back and recomputing SHA-256. See the [off-site backup runbook](OFFSITE_BACKUP_RUNBOOK.md).
+
+This is a publisher and integrity check, not proof of account independence: the administration identifiers are operator attestations. A real separate account/region, restricted destination and restore identity, private age-key custody, retention/Object Lock configuration, transfer, and restore into a separate recovery host remain operator-owned acceptance gates. The CI tests use a fake S3 client and do not constitute a live cloud restore exercise.
+
 ## Security and production deployment requirements
 
 The included Compose topology is for a single-host authorised lab. It uses one Redpanda broker with replication factor 1, a separate PostgreSQL migration owner and runtime application role, and SILO on an internal Docker network. The LIVE dashboard is loopback-bound and can reach only the API through a dedicated private frontend network. The topology is not HA, an audited cloud control plane, a regulated evidence vault or a hostile-code sandbox.
