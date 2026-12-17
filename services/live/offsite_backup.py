@@ -196,7 +196,7 @@ class OffsiteS3BackupPublisher:
         sidecar = _require_regular_file(str(archive) + ".sha256", "backup checksum sidecar")
         with archive.open("rb") as stream:
             age_header = stream.readline(64)
-        if age_header != b"age-encryption.org/v1\\n":
+        if age_header != b"age-encryption.org/v1\n":
             raise OffsiteBackupError("backup input is not an age-encrypted archive")
         archive_digest, archive_size = _file_sha256(archive)
         if archive_size < 1:
