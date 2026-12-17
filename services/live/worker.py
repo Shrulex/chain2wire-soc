@@ -40,8 +40,11 @@ def _quarantine_metadata(raw: bytes, message: Any, envelope: Any, reason: str) -
             raw_ref = envelope.get("raw_object")
             if isinstance(raw_ref, dict):
                 declared_digest = str(raw_ref.get("sha256", ""))[:64] or None
-    except Exception:
-        pass
+    except Exception as metadata_exc:
+        event_id = None
+        record_type = None
+        declared_digest = None
+        logger.debug("untrusted LIVE quarantine metadata omitted (%s)", type(metadata_exc).__name__)
     return {
         "source_topic": str(getattr(message, "topic", "unknown"))[:128],
         "source_partition": int(getattr(message, "partition", -1)),
@@ -265,8 +268,8 @@ def run_worker(
                     # the Kafka offset. The same event is replayed on recovery.
                     try:
                         repo.heartbeat(error_class=type(exc).__name__)
-                    except Exception:
-                        pass
+                    except Exception as heartbeat_exc:
+                        logger.warning("could not persist LIVE failure heartbeat (%s)", type(heartbeat_exc).__name__)
                     logger.exception("LIVE processing failed; retaining broker offset")
                     try:
                         from kafka.structs import TopicPartition
@@ -289,6 +292,8 @@ def run_worker(
             bus.close()
         quarantine_bus.flush(timeout=15)
         quarantine_bus.close(timeout=15)
+        if object_store is None:
+            objects.close()
         if hasattr(repo, "close"):
             repo.close()
         logger.info("LIVE consumer stopped cleanly")
