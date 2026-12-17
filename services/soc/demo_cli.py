@@ -17,7 +17,7 @@ from typing import Any
 
 
 class DemoCliError(RuntimeError):
-    pass
+    """A DEMO CLI request failed validation, transport, or API execution."""
 
 
 def _base_url() -> str:
