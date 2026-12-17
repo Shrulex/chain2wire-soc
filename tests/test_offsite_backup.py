@@ -66,7 +66,7 @@ def make_publisher(client: FakeS3) -> OffsiteS3BackupPublisher:
     )
 
 
-def make_archive(tmp_path: Path, content: bytes = b"age-encrypted-test-ciphertext") -> Path:
+def make_archive(tmp_path: Path, content: bytes = b"age-encryption.org/v1\nunit-test-ciphertext") -> Path:
     archive = tmp_path / "snapshot.tar.gz.age"
     archive.write_bytes(content)
     digest = hashlib.sha256(content).hexdigest()
@@ -182,3 +182,15 @@ def test_offsite_cli_refuses_non_live_mode_before_client_creation(monkeypatch):
     monkeypatch.setenv("SOC_MODE", "DEMO")
     with pytest.raises(RuntimeError, match="requires SOC_MODE=LIVE"):
         _build_publisher_from_env("offsite-backups", "chain2wire/live")
+
+
+def test_offsite_publish_rejects_plaintext_even_with_a_matching_sidecar(tmp_path: Path):
+    client = FakeS3()
+    archive = tmp_path / "plain.dump"
+    archive.write_bytes(b"not an age encrypted artifact")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    Path(str(archive) + ".sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+
+    with pytest.raises(OffsiteBackupError, match="not an age-encrypted archive"):
+        make_publisher(client).publish(archive)
+    assert client.uploads == 0
