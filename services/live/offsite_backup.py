@@ -166,7 +166,11 @@ class OffsiteS3BackupPublisher:
             or metadata.get("source-storage-id") != self.live_storage_id
             or metadata.get("destination-storage-id") != self.offsite_storage_id
             or metadata.get("backup-kind") != "age-encrypted"
-            or current.get("ServerSideEncryption") not in {"AES256", "aws:kms"}
+            or current.get("ServerSideEncryption") != self.server_side_encryption
+            or (
+                self.server_side_encryption == "aws:kms"
+                and current.get("SSEKMSKeyId") != self.kms_key_id
+            )
         ):
             raise OffsiteBackupError("off-site S3 object metadata does not match the encrypted artifact")
         version_id = current.get("VersionId")
