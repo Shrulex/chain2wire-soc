@@ -22,7 +22,7 @@ STOP = threading.Event()
 
 
 class InvalidSocEnvelope(ValueError):
-    pass
+    """A broker envelope is invalid, malformed, or outside its configured mode."""
 
 
 def _quarantine(
@@ -310,8 +310,7 @@ def run_stream_worker(
             quarantine_bus.flush(timeout=15)
             quarantine_bus.close(timeout=15)
         if object_store is None:
-            # boto3 clients do not expose close uniformly; no-op.
-            pass
+            objects.close()
         if store is None:
             repository.close()
         logger.info("SOC stream worker stopped mode=%s", config.mode)
