@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import stat
 import sys
@@ -12,6 +13,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from shared.sqlite_security import DatabaseSecurityError, open_database, validate_encryption_key
+
+logger = logging.getLogger(__name__)
 
 
 REQUIRED_TABLES = {"events", "outbox"}
@@ -130,8 +133,8 @@ def _sync_parent_directory(path: Path) -> None:
     try:
         descriptor = os.open(path.parent, os.O_RDONLY)
         os.fsync(descriptor)
-    except OSError:
-        pass
+    except OSError as sync_exc:
+        logger.warning("ingestion backup directory durability sync could not be confirmed (%s)", type(sync_exc).__name__)
     finally:
         if descriptor is not None:
             os.close(descriptor)
@@ -186,8 +189,8 @@ def backup_database(
 
         try:
             os.chmod(temporary_path, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("ingestion temporary backup permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         descriptor = os.open(temporary_path, os.O_RDONLY)
         try:
             os.fsync(descriptor)
@@ -207,8 +210,8 @@ def backup_database(
         temporary_path = None
         try:
             os.chmod(destination, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("published ingestion backup permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         _sync_parent_directory(destination)
 
         return EventDatabaseReport(
@@ -240,9 +243,9 @@ def backup_database(
                 try:
                     candidate.unlink()
                 except FileNotFoundError:
-                    pass
-                except OSError:
-                    pass
+                    logger.debug("temporary ingestion SQLite sidecar already absent: %s", candidate.name)
+                except OSError as cleanup_exc:
+                    logger.warning("could not remove temporary ingestion SQLite sidecar %s (%s)", candidate.name, type(cleanup_exc).__name__)
 
 
 def restore_database(
