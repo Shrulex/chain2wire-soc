@@ -1,8 +1,8 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
-**Last checked:** 14 December 2026.  
-**Implementation baseline:** PR #146 (unified DEMO/LIVE runtime), PRs #155/#158/#159 (LIVE/DEMO database and object-store security/recovery), PR #161 (PostgreSQL-outage worker replay acceptance), and PR #170 (fail-stop when a failed Kafka offset cannot be rewound).
+**Last checked:** 17 December 2026.  
+**Implementation baseline:** main `e3426bf4451adeb1750d4d063bee7211b415b485`; PRs #146 (unified DEMO/LIVE runtime), #155/#158/#159 (database and object-store security/recovery), #161/#170/#192/#195/#197/#200/#203/#205 (worker replay, fail-stop, broker/member-loss and backlog-drain acceptance), #181–#191 (OIDC/JWKS, persistent revocation and encrypted backup/restore), #206 (evidence-backed dataset admission), and #208/#210/#211 (dependency and artifact-workflow updates). Current-main dual-runtime Compose acceptance passed in [run #49860185990](https://github.com/Shrulex/chain2wire-soc/actions/runs/49860185990). This is lab/CI evidence, not production certification or real-data detection validation.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
