@@ -29,7 +29,7 @@ from services.soc.models import RecordInput, parse_soc_record
 
 
 class LiveRateLimitExceeded(Exception):
-    pass
+    """A LIVE API request exceeded its configured rate limit."""
 
 
 class SoarPlanInput(BaseModel):
