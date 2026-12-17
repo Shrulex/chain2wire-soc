@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from shared.schemas import IngestionEvent, SecurityTelemetryEvent, SigmaRuleMatchEvent
-from shared.sqlite_security import open_database
+from shared.sqlite_security import DatabaseSecurityError, open_database
 
 
 TOPICS = {
@@ -56,8 +56,11 @@ class EventStore:
         if self.database_path != ":memory:" and os.name == "posix":
             try:
                 os.chmod(self.database_path, 0o600)
-            except OSError:
-                pass
+            except OSError as permission_exc:
+                self._connection.close()
+                raise DatabaseSecurityError(
+                    "could not enforce owner-only permissions on the ingestion SQLite database"
+                ) from permission_exc
         with self._lock:
             self._connection.execute("PRAGMA foreign_keys=ON")
             self._connection.execute("PRAGMA busy_timeout=5000")
