@@ -4,7 +4,7 @@ This runbook publishes **already age-encrypted** backup artifacts into a separat
 
 ## Security contract
 
-- Input must be an age-encrypted archive plus its SHA-256 sidecar. Plaintext files are not accepted as a backup format by policy; encrypt PostgreSQL backups with the age-enabled scripts and object snapshots with `services.live.object_backup` first.
+- Input must be an age-encrypted archive (the binary age v1 header is checked) plus its SHA-256 sidecar. Plaintext files are not accepted as a backup format by policy; encrypt PostgreSQL backups with the age-enabled scripts and object snapshots with `services.live.object_backup` first.
 - The publisher uses credentials dedicated to the off-site destination. It does not read or reuse the LIVE S3 access key.
 - `LIVE_STORAGE_ADMIN_ID` and `OFFSITE_STORAGE_ADMIN_ID` must be different operator-defined identifiers. These values document the two administration scopes; they are **not cryptographic proof** that the accounts, organisation, region or administrators are independent. Verify ownership and access boundaries in the provider console and record that review outside this repository.
 - The destination bucket must have versioning **Enabled**. Each object key is content-addressed by the encrypted archive SHA-256, and the script records the version ID.
@@ -14,7 +14,7 @@ This runbook publishes **already age-encrypted** backup artifacts into a separat
 
 ## Provision the destination
 
-Use a separate account or independently controlled storage tenant, not another bucket under the same LIVE service administrator. Create a private bucket in a chosen recovery region. Enable versioning, block all public access, enforce TLS, and configure bucket default encryption. Create a narrowly scoped publisher identity with only the required bucket-versioning read, object read, and object-write permissions for the backup prefix. Create a separate read-only restore identity for recovery exercises. Do not give the LIVE runtime role destination credentials.
+Use a separate account or independently controlled storage tenant, not another bucket under the same LIVE service administrator. Create a private bucket in a chosen recovery region. Enable versioning, block all public access, enforce TLS, and configure bucket default encryption. Create a narrowly scoped publisher identity with only the required bucket-versioning read, object read/version read (`s3:GetObject` and `s3:GetObjectVersion` on AWS), and object-write permissions for the backup prefix. Create a separate read-only restore identity for recovery exercises. Do not give the LIVE runtime role destination credentials.
 
 The bucket must not be the configured LIVE raw or evidence bucket. Select an off-site administration identifier that you can substantiate in your operational inventory. Review the bucket owner/account ID, region, administrators, access policies and credential provenance before treating it as off-site.
 
