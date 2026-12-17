@@ -34,6 +34,7 @@ class FakeS3:
             "ContentLength": len(found["body"]),
             "Metadata": found["metadata"],
             "ServerSideEncryption": found["sse"],
+            "SSEKMSKeyId": found["kms_key_id"],
             "VersionId": found["version_id"],
         }
 
@@ -44,6 +45,7 @@ class FakeS3:
             "body": path.read_bytes(),
             "metadata": ExtraArgs["Metadata"],
             "sse": ExtraArgs["ServerSideEncryption"],
+            "kms_key_id": ExtraArgs.get("SSEKMSKeyId"),
             "version_id": f"version-{self.uploads}",
         }
 
@@ -143,3 +145,40 @@ def test_offsite_remote_corruption_is_detected_on_repeat_publish(tmp_path: Path)
 
     with pytest.raises(OffsiteBackupError, match="metadata|read-back SHA-256"):
         publisher.publish(archive)
+
+
+def test_offsite_publish_supports_dedicated_kms_key_and_verifies_it(tmp_path: Path):
+    client = FakeS3()
+    publisher = OffsiteS3BackupPublisher(
+        client,
+        bucket="offsite-backups",
+        prefix="chain2wire/live",
+        live_storage_id="live-account-a",
+        offsite_storage_id="backup-account-b",
+        live_buckets=("live-raw", "live-evidence"),
+        server_side_encryption="aws:kms",
+        kms_key_id="arn:aws:kms:ap-south-1:123456789012:key/example",
+    )
+    report = publisher.publish(make_archive(tmp_path))
+    assert report["archive"]["server_side_encryption"] == "aws:kms"
+    assert client.objects[("offsite-backups", report["archive"]["key"])]["kms_key_id"].endswith("key/example")
+
+
+def test_offsite_publish_requires_a_real_version_id_for_each_artifact(tmp_path: Path):
+    class MissingVersionIdS3(FakeS3):
+        def head_object(self, *, Bucket: str, Key: str) -> dict:
+            response = super().head_object(Bucket=Bucket, Key=Key)
+            response["VersionId"] = None
+            return response
+
+    archive = make_archive(tmp_path)
+    with pytest.raises(OffsiteBackupError, match="not protected by bucket versioning"):
+        make_publisher(MissingVersionIdS3()).publish(archive)
+
+
+def test_offsite_cli_refuses_non_live_mode_before_client_creation(monkeypatch):
+    from services.live.offsite_backup import _build_publisher_from_env
+
+    monkeypatch.setenv("SOC_MODE", "DEMO")
+    with pytest.raises(RuntimeError, match="requires SOC_MODE=LIVE"):
+        _build_publisher_from_env("offsite-backups", "chain2wire/live")
