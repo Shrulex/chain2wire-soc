@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sqlite3
 import stat
@@ -12,6 +13,8 @@ from pathlib import Path
 
 from shared.sqlite_security import DatabaseSecurityError, open_database, validate_encryption_key
 from shared.sqlite_migration import copy_sqlite_database
+
+logger = logging.getLogger(__name__)
 
 
 REQUIRED_TABLES = {"events", "outbox"}
@@ -78,16 +81,16 @@ def encrypt_event_database(
                 raise ValueError("encrypted output retained a plaintext SQLite header")
         try:
             os.chmod(temporary_path, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("encrypted migration temporary-file permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         with temporary_path.open("rb") as handle:
             os.fsync(handle.fileno())
         os.replace(temporary_path, destination)
         temporary_path = None
         try:
             os.chmod(destination, stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        except OSError as permission_exc:
+            logger.warning("encrypted migration destination permission hardening could not be reapplied (%s)", type(permission_exc).__name__)
         return {
             "path": str(destination),
             "event_count": event_count,
@@ -107,9 +110,9 @@ def encrypt_event_database(
                 try:
                     candidate.unlink()
                 except FileNotFoundError:
-                    pass
-                except OSError:
-                    pass
+                    logger.debug("temporary ingestion SQLite sidecar already absent: %s", candidate.name)
+                except OSError as cleanup_exc:
+                    logger.warning("could not remove temporary ingestion SQLite sidecar %s (%s)", candidate.name, type(cleanup_exc).__name__)
 
 
 def main(argv: list[str] | None = None) -> int:
