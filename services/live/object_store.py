@@ -38,6 +38,12 @@ class S3ObjectStore:
         self.sse_mode = str(getattr(settings, "s3_server_side_encryption", "none") or "none")
         self.sse_kms_key_id = str(getattr(settings, "s3_kms_key_id", "") or "")
 
+    def close(self) -> None:
+        """Close the underlying S3 HTTP client when it exposes a close method."""
+        close = getattr(self.client, "close", None)
+        if callable(close):
+            close()
+
     def check(self) -> bool:
         self.client.head_bucket(Bucket=self.raw_bucket)
         self.client.head_bucket(Bucket=self.evidence_bucket)
