@@ -12,7 +12,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 from urllib.parse import urlsplit
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -74,14 +74,15 @@ class OffsiteS3BackupPublisher:
             raise ValueError("off-site S3 bucket name is invalid")
         if not isinstance(prefix, str) or not prefix.strip() or prefix.startswith("/") or ".." in prefix.split("/"):
             raise ValueError("off-site S3 prefix must be a non-empty relative object prefix")
+        identity_pattern = re.compile(r"^[A-Za-z0-9._:@/-]{1,128}$")
         if (
             not isinstance(live_storage_id, str)
-            or not live_storage_id.strip()
+            or not identity_pattern.fullmatch(live_storage_id.strip())
             or not isinstance(offsite_storage_id, str)
-            or not offsite_storage_id.strip()
+            or not identity_pattern.fullmatch(offsite_storage_id.strip())
             or live_storage_id.strip() == offsite_storage_id.strip()
         ):
-            raise ValueError("LIVE and off-site storage administration identifiers must be distinct")
+            raise ValueError("LIVE and off-site storage administration identifiers must be distinct valid identifiers")
         if bucket in set(live_buckets):
             raise ValueError("off-site bucket must not be either configured LIVE raw/evidence bucket")
         if server_side_encryption not in {"AES256", "aws:kms"}:
@@ -193,6 +194,10 @@ class OffsiteS3BackupPublisher:
     def publish(self, archive_path: str | Path) -> dict[str, Any]:
         archive = _require_regular_file(archive_path, "encrypted backup archive")
         sidecar = _require_regular_file(str(archive) + ".sha256", "backup checksum sidecar")
+        with archive.open("rb") as stream:
+            age_header = stream.readline(64)
+        if age_header != b"age-encryption.org/v1\\n":
+            raise OffsiteBackupError("backup input is not an age-encrypted archive")
         archive_digest, archive_size = _file_sha256(archive)
         if archive_size < 1:
             raise OffsiteBackupError("encrypted backup archive must not be empty")
