@@ -162,11 +162,16 @@ class OffsiteS3BackupPublisher:
         metadata = {str(k).lower(): str(v) for k, v in current.get("Metadata", {}).items()}
         if (
             int(current.get("ContentLength", -1)) != size
-            or metadata.get("sha256") not in {None, digest}
+            or metadata.get("sha256") != digest
+            or metadata.get("source-storage-id") != self.live_storage_id
+            or metadata.get("destination-storage-id") != self.offsite_storage_id
+            or metadata.get("backup-kind") != "age-encrypted"
             or current.get("ServerSideEncryption") not in {"AES256", "aws:kms"}
         ):
             raise OffsiteBackupError("off-site S3 object metadata does not match the encrypted artifact")
         version_id = current.get("VersionId")
+        if not isinstance(version_id, str) or not version_id or version_id == "null":
+            raise OffsiteBackupError("off-site S3 object is not protected by bucket versioning")
         actual_digest, actual_size = self._remote_digest(
             key, version_id=str(version_id) if version_id else None
         )
@@ -224,6 +229,9 @@ class OffsiteS3BackupPublisher:
 
 
 def _build_publisher_from_env(bucket: str, prefix: str) -> OffsiteS3BackupPublisher:
+    mode = os.getenv("SOC_MODE", os.getenv("CHAIN2WIRE_MODE", "")).strip().upper()
+    if mode != "LIVE":
+        raise RuntimeError("off-site LIVE backup publishing requires SOC_MODE=LIVE")
     endpoint = os.getenv("OFFSITE_S3_ENDPOINT_URL", "").strip()
     if endpoint:
         parsed = urlsplit(endpoint)
