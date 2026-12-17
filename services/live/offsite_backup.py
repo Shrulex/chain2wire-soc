@@ -212,6 +212,7 @@ class OffsiteS3BackupPublisher:
             or not _SHA256.fullmatch(sidecar_parts[0])
         ):
             raise OffsiteBackupError("backup checksum sidecar does not match the encrypted archive")
+        self._require_versioning()
         # The digest in the key makes repeated publication idempotent. Different
         # archive content necessarily receives a different object key.
         base_key = f"{self.prefix}/sha256/{archive_digest[:2]}/{archive_digest}/{archive.name}"
