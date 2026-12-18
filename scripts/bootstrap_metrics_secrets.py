@@ -41,21 +41,19 @@ def create_secret_bundle(mode: str, directory: str | Path = ".local-secrets/obse
             if hasattr(os, "O_NOFOLLOW"):
                 flags |= os.O_NOFOLLOW
             descriptor = os.open(path, flags, stat.S_IRUSR | stat.S_IWUSR)
-            try:
-                with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-                    handle.write(value + "\n")
-                    handle.flush()
-                    os.fsync(handle.fileno())
-            except Exception:
-                raise
+            created.append(path)
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(value + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
             if os.name == "posix":
                 path.chmod(stat.S_IRUSR | stat.S_IWUSR)
-            created.append(path)
-        directory_fd = os.open(root, os.O_RDONLY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        if os.name == "posix":
+            directory_fd = os.open(root, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
     except FileExistsError as exc:
         for path in created:
             path.unlink(missing_ok=True)
