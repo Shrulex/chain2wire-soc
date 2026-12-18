@@ -1,23 +1,14 @@
-# Optional local DEMO monitoring. Combine with docker-compose.yml:
+# Optional local monitoring for the unified DEMO profile.
 # python scripts/bootstrap_metrics_secrets.py --mode demo
-# docker compose -f docker-compose.yml -f compose.observability.demo.yaml --profile full-lab --profile observability-demo up --build
+# docker compose -f docker-compose.yml -f compose.demo.yaml -f compose.observability.demo.yaml --profile demo --profile observability-demo up --build
 services:
-  ingestion-api:
+  demo-api:
     group_add:
       - "${KAFKA_CERT_GID:-1000}"
       - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     environment:
       METRICS_AUTH_TOKEN_FILE: /run/secrets/metrics-token
       METRICS_AUTH_TOKEN_GID: "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
-    volumes:
-      - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
-
-  soc-api:
-    environment:
-      METRICS_AUTH_TOKEN_FILE: /run/secrets/metrics-token
-      METRICS_AUTH_TOKEN_GID: "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
-    group_add:
-      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     volumes:
       - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
 
@@ -38,11 +29,9 @@ services:
       - ./deploy/observability/demo/alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
       - prometheus_demo_data:/prometheus
-    networks: ["default", "demo_observability"]
+    networks: ["demo_private", "demo_observability"]
     depends_on:
-      ingestion-api:
-        condition: service_healthy
-      soc-api:
+      demo-api:
         condition: service_healthy
     read_only: true
     tmpfs:
@@ -96,6 +85,5 @@ volumes:
   grafana_demo_data:
 
 networks:
-  default: {}
   demo_observability:
     internal: true
