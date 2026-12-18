@@ -1,0 +1,85 @@
+{
+  "uid": "chain2wire-live-ops",
+  "title": "Chain2Wire LIVE Operations",
+  "tags": [
+    "chain2wire",
+    "live",
+    "operations"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "LIVE HTTP requests / second",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-live-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (status) (rate(chain2wire_http_requests_total{service=\"live-ingestion\"}[5m]))",
+          "refId": "A",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "LIVE HTTP p95 latency",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-live-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(chain2wire_http_request_duration_seconds_bucket{service=\"live-ingestion\"}[5m])))",
+          "refId": "A",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "LIVE telemetry events / second",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-live-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (source_format, outcome) (rate(chain2wire_telemetry_events_total[5m]))",
+          "refId": "A",
+          "legendFormat": "{{source_format}} {{outcome}}"
+        }
+      ]
+    }
+  ]
+}
