@@ -71,8 +71,9 @@ def _metrics_token() -> str:
     """Resolve the scrape credential from a protected file or explicit env value.
 
     A configured file is authoritative: unreadable, empty, non-regular,
-    symlinked, oversized, or group/world-readable files fail closed. Reading
-    the file on each scrape allows atomic credential rotation without restart.
+    symlinked, oversized, world-readable, or group-readable outside the
+    configured primary group fails closed. Reading the file on each scrape
+    allows atomic credential rotation without restart.
     """
     configured_file = os.getenv("METRICS_AUTH_TOKEN_FILE", "").strip()
     if configured_file:
