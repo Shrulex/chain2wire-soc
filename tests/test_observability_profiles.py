@@ -52,8 +52,7 @@ def _mount_sources(service: dict) -> list[str]:
 def test_demo_prometheus_scrapes_only_demo_api_targets_with_file_auth():
     config = _yaml("deploy/observability/demo/prometheus.yml")
     assert _prometheus_targets("deploy/observability/demo/prometheus.yml") == {
-        "ingestion-api:8001",
-        "soc-api:8002",
+        "demo-api:8002",
     }
     assert all(
         job["authorization"]["credentials_file"] == "/run/secrets/metrics-token"
@@ -101,8 +100,11 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     assert services["grafana-demo"]["profiles"] == ["observability-demo"]
     _assert_restricted_monitoring_container(services["prometheus-demo"], "prom/prometheus:v3.17.0")
     _assert_restricted_monitoring_container(services["grafana-demo"], "grafana/grafana:13.4.0")
-    assert services["prometheus-demo"]["networks"] == ["default", "demo_observability"]
+    assert services["prometheus-demo"]["networks"] == ["demo_private", "demo_observability"]
     assert services["grafana-demo"]["networks"] == ["demo_observability"]
+    assert services["prometheus-demo"]["depends_on"]["demo-api"]["condition"] == "service_healthy"
+    assert "ingestion-api" not in services
+    assert "soc-api" not in services
     assert set(_ports(services["prometheus-demo"])) == {"127.0.0.1:9090:9090"}
     assert set(_ports(services["grafana-demo"])) == {"127.0.0.1:3030:3000"}
     assert gid in services["prometheus-demo"]["group_add"]
@@ -114,17 +116,12 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     )
     assert compose["networks"]["demo_observability"]["internal"] is True
 
-    for service_name in ("ingestion-api", "soc-api"):
-        assert services[service_name]["environment"]["METRICS_AUTH_TOKEN_FILE"] == (
-            "/run/secrets/metrics-token"
-        )
-        assert services[service_name]["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
-        assert gid in services[service_name]["group_add"]
-        if service_name == "ingestion-api":
-            assert kafka_gid in services[service_name]["group_add"]
-        assert ".local-secrets/observability/demo-metrics-token" in _mount_sources(
-            services[service_name]
-        )
+    demo_api = services["demo-api"]
+    assert demo_api["environment"]["METRICS_AUTH_TOKEN_FILE"] == "/run/secrets/metrics-token"
+    assert demo_api["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
+    assert gid in demo_api["group_add"]
+    assert kafka_gid in demo_api["group_add"]
+    assert ".local-secrets/observability/demo-metrics-token" in _mount_sources(demo_api)
     assert ".local-secrets/observability/demo-metrics-token" in _mount_sources(
         services["prometheus-demo"]
     )
