@@ -68,20 +68,25 @@ def _enabled(default: bool) -> bool:
 
 
 def _metrics_token() -> str:
-    """Resolve the scrape credential from a protected file or explicit env value.
+    """Read a bounded metrics credential through one verified file descriptor.
 
-    A configured file is authoritative: unreadable, empty, non-regular,
-    symlinked, oversized, world-readable, or group-readable outside the
-    configured primary group fails closed. Reading the file on each scrape
-    allows atomic credential rotation without restart.
+    A configured file is authoritative. The descriptor is opened without
+    following symlinks where supported, checked with fstat, and then read from
+    that same inode to avoid pathname replacement between validation and use.
     """
     configured_file = os.getenv("METRICS_AUTH_TOKEN_FILE", "").strip()
     if configured_file:
-        path = Path(configured_file)
+        descriptor: int | None = None
         try:
-            if path.is_symlink():
+            flags = os.O_RDONLY
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            elif Path(configured_file).is_symlink():
                 raise PermissionError("metrics credential must not be a symbolic link")
-            metadata = path.stat()
+            if hasattr(os, "O_NONBLOCK"):
+                flags |= os.O_NONBLOCK
+            descriptor = os.open(configured_file, flags)
+            metadata = os.fstat(descriptor)
             if not stat.S_ISREG(metadata.st_mode):
                 raise PermissionError("metrics credential must be a regular file")
             if metadata.st_size < 1 or metadata.st_size > 4096:
@@ -100,9 +105,17 @@ def _metrics_token() -> str:
                     raise PermissionError(
                         "metrics credential must be 0600 or 0640 with the configured private group"
                     )
-            token = path.read_text(encoding="utf-8").strip()
+            with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+                descriptor = None
+                contents = handle.read(4097)
+            if len(contents.encode("utf-8")) > 4096:
+                raise ValueError("metrics credential file exceeds 4096 bytes")
+            token = contents.strip()
         except (OSError, UnicodeError, ValueError) as exc:
             raise RuntimeError("metrics credential file is unavailable or insecure") from exc
+        finally:
+            if descriptor is not None:
+                os.close(descriptor)
         if not token:
             raise RuntimeError("metrics credential file is empty")
         return token
