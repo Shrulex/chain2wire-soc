@@ -203,6 +203,24 @@ python -m eval.run_cesnet_quic22_drift \
 
 Without the explicit rights acknowledgement or either pre-existing cache file, the command fails closed before importing/constructing the DataZoo dataset object. No dataset cache has been acquired, and no laptop installation or network download has been started.
 
+## Controlled synthetic AIT-LDS v2.1 testbed adapter
+
+The repository includes eval/ait_lds.py, a standard-library-only, bounded streaming adapter for a locally acquired AIT Log Data Set v2.1 testbed ZIP. The dataset is documented in research/datasets/AIT_LDS_V21_CANDIDATE_AUDIT_2026-12-18.md and registered as synthetic-only in docs/research/DATASET_MANIFEST.md.
+
+This is a controlled synthetic integration track, not real telemetry. The dataset is distributed under CC BY-NC-SA 4.0; do not use or redistribute it commercially without separate permission. No source archive has been acquired by the repository and no AIT-derived model or metric is reported.
+
+The adapter pairs only a labels/<host>/logs/... member with its exact gather/<host>/logs/... counterpart, maps one-based source line numbers to attack-step labels and rule identifiers, and emits unannotated lines as normal only inside those paired log files. Unpaired logs are excluded. It refuses an archive containing labelled data from more than the requested testbed so that one engagement cannot be misrepresented as another group.
+
+The archive is streamed without extraction. Configurable limits cover compressed archive size, ZIP central-directory members, each expanded member, total expanded paired data, line bytes, label rows per file and total events. The exporter rejects traversal, symlink members, duplicate ZIP paths and JSON keys, encrypted members, malformed and duplicate line labels, out-of-range line references and output overwrite. It records source-archive, paired log, label and derived-output SHA-256 hashes. Exact source bytes for each event are retained as base64 alongside a display-decoded text field.
+
+Example use after the rights-holder's terms have been reviewed and the archive has been obtained through an authorised channel:
+
+    python -m eval.ait_lds --archive /path/to/shaw_no-pcaps.zip --testbed shaw --output-dir ./derived/ait-shaw
+
+Every exported row has dataset_kind=synthetic_testbed and group_id equal to the testbed identifier. Multi-testbed work must split by complete testbed/engagement before training or threshold selection. Do not split random log lines, hosts or correlated telemetry records across train/validation/test. With eight synthetic testbeds the group count remains small; report the exact number of independent testbeds per split and do not overstate generalisation.
+
+The adapter's miniature ZIP tests validate mapping and resource guards only. They do not validate the full public archive, licensing, event counts, live pipeline throughput, detection accuracy or real-world recall. The AIT labels are publisher scenario/rule annotations, not independent analyst adjudication and not ground truth for live attacks.
+
 ## Experiment reporting requirements
 
 For every run record:
