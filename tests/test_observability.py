@@ -129,3 +129,42 @@ def test_metrics_endpoint_fails_closed_for_missing_configured_token_file(tmp_pat
     with TestClient(app) as client:
         response = client.get("/metrics", headers={"Authorization": "Bearer fallback-must-not-be-used"})
     assert response.status_code == 503
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX group and mode checks are unavailable")
+def test_metrics_endpoint_accepts_private_primary_group_token_file(tmp_path, monkeypatch):
+    token_file = tmp_path / "group-metrics-token"
+    token_file.write_text("private-group-metrics-secret\n", encoding="utf-8")
+    token_file.chmod(0o640)
+    configured_gid = str(token_file.stat().st_gid)
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(token_file))
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_GID", configured_gid)
+    monkeypatch.setenv("METRICS_AUTH_TOKEN", "environment-fallback-is-not-used")
+    app = create_ingestion_app(tmp_path / "group-auth.sqlite3")
+    with TestClient(app) as client:
+        response = client.get(
+            "/metrics",
+            headers={"Authorization": "Bearer private-group-metrics-secret"},
+        )
+    assert response.status_code == 200
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX group and mode checks are unavailable")
+def test_metrics_endpoint_rejects_private_group_file_with_wrong_configured_gid(tmp_path, monkeypatch):
+    token_file = tmp_path / "wrong-group-token"
+    token_file.write_text("wrong-group-secret\n", encoding="utf-8")
+    token_file.chmod(0o640)
+    configured_gid = token_file.stat().st_gid + 1
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(token_file))
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_GID", str(configured_gid))
+    app = create_ingestion_app(tmp_path / "wrong-group-auth.sqlite3")
+    with TestClient(app) as client:
+        response = client.get(
+            "/metrics",
+            headers={"Authorization": "Bearer wrong-group-secret"},
+        )
+    assert response.status_code == 503
+    assert "wrong-group-secret" not in response.text
