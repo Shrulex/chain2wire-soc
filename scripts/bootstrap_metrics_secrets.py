@@ -34,7 +34,7 @@ def create_secret_bundle(mode: str, directory: str | Path = ".local-secrets/obse
     if os.name == "posix":
         root.chmod(0o700)
 
-    if os.getgid() == 0:
+    if os.geteuid() == 0 or os.getgid() == 0:
         raise SecretBootstrapError(
             "run as a non-root WSL/Linux user with a non-root private primary group"
         )
