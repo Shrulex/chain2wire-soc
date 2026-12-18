@@ -38,7 +38,61 @@ METRICS_AUTH_TOKEN=<independent-random-secret>
 curl -H "Authorization: Bearer $METRICS_AUTH_TOKEN" https://service.example/metrics
 \`\`\`
 
-This endpoint is instrumentation only. No Prometheus server, Grafana, alert manager, log pipeline, retention system, or external telemetry export is provisioned. Operators must supply and secure their own scraper if desired.
+This endpoint is instrumentation only. Optional local Prometheus/Grafana stacks are available in separate Compose overlays; they are not enabled by default and do not require a hosted metrics service or billing account.
+
+## Optional mode-isolated local dashboards
+
+Run these commands from the repository root inside WSL/Linux. Secret creation refuses non-POSIX hosts because Windows ACLs cannot be verified using POSIX mode bits.
+
+Set the current WSL user ID so Prometheus and Grafana can read their owner-only credential files without weakening the 0600 permissions:
+
+~~~bash
+export OBSERVABILITY_UID="$(id -u)"
+~~~
+
+### DEMO
+
+~~~bash
+python scripts/bootstrap_metrics_secrets.py --mode demo
+docker compose \
+  -f docker-compose.yml \
+  -f compose.observability.demo.yaml \
+  --profile full-lab \
+  --profile observability-demo \
+  up --build
+~~~
+
+Open Grafana at http://127.0.0.1:3030 and Prometheus at http://127.0.0.1:9090.
+
+The DEMO scraper targets only ingestion-api:8001 and soc-api:8002. Grafana is on the isolated demo_observability network and cannot directly reach either API. Only Prometheus is attached to the application network used for scraping.
+
+### LIVE
+
+~~~bash
+python scripts/bootstrap_metrics_secrets.py --mode live
+docker compose \
+  -f docker-compose.yml \
+  -f compose.live.yaml \
+  -f compose.observability.live.yaml \
+  --profile live \
+  --profile observability-live \
+  up --build
+~~~
+
+Open Grafana at http://127.0.0.1:3300 and Prometheus at http://127.0.0.1:9091.
+
+The LIVE scraper targets only live-api:8010. Prometheus is the only monitoring service attached to live_private; Grafana connects only to the separate internal live_observability network. Neither collector publishes on a non-loopback host interface. The LIVE and DEMO stacks have different credential filenames, data volumes, datasource UIDs, dashboards and alert rules.
+
+### Secret and retention behaviour
+
+- The secret bootstrap creates separate random metrics and Grafana administrator secrets per mode. It writes the values only to .local-secrets/observability/, never prints the values, enforces a 0700 directory and 0600 files, and refuses to overwrite existing credentials.
+- METRICS_AUTH_TOKEN_FILE is authoritative when configured. Missing, insecure, unreadable or empty files fail closed with HTTP 503; the application does not fall back to an environment token.
+- Set OBSERVABILITY_UID to the UID that created the secret files. Prometheus runs with that UID and its data-volume group; Grafana runs with that UID and its image data-volume group. This allows both processes to read mode-specific secret files while retaining owner-only file permissions.
+- Prometheus retains up to seven days and one GiB of time-series data in its mode-specific named volume. Grafana data is also stored in a mode-specific named volume.
+- Alerts are evaluated locally and shown in Prometheus. No Alertmanager receiver, email, paging integration or external notification delivery is configured.
+- These Compose overlays are optional single-host monitoring profiles, not production-grade HA monitoring or off-host log retention. The repository does not provision cloud resources, and these profiles do not change Render services or billing.
+
+The generated secret directory is ignored by Git. Keep it backed up only through the approved secret-custody process; do not commit or paste secret values. To rotate credentials, stop the affected observability profile, preserve or revoke the prior credentials as appropriate, remove only that mode's two local secret files, run the bootstrap command again and restart the same overlay.
 
 ## Structured access logs and request correlation
 
