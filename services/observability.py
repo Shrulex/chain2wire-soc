@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hmac
 import os
+import stat
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
@@ -65,6 +67,61 @@ def _enabled(default: bool) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _metrics_token() -> str:
+    """Read a bounded metrics credential through one verified file descriptor.
+
+    A configured file is authoritative. The descriptor is opened without
+    following symlinks where supported, checked with fstat, and then read from
+    that same inode to avoid pathname replacement between validation and use.
+    """
+    configured_file = os.getenv("METRICS_AUTH_TOKEN_FILE", "").strip()
+    if configured_file:
+        descriptor: int | None = None
+        try:
+            flags = os.O_RDONLY
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            elif Path(configured_file).is_symlink():
+                raise PermissionError("metrics credential must not be a symbolic link")
+            if hasattr(os, "O_NONBLOCK"):
+                flags |= os.O_NONBLOCK
+            descriptor = os.open(configured_file, flags)
+            metadata = os.fstat(descriptor)
+            if not stat.S_ISREG(metadata.st_mode):
+                raise PermissionError("metrics credential must be a regular file")
+            if metadata.st_size < 1 or metadata.st_size > 4096:
+                raise ValueError("metrics credential file size is invalid")
+            if os.name == "posix":
+                permissions = stat.S_IMODE(metadata.st_mode)
+                owner_only = permissions == 0o600
+                group_read_only = permissions == 0o640
+                if group_read_only:
+                    configured_gid = os.getenv("METRICS_AUTH_TOKEN_GID", "").strip()
+                    if not configured_gid.isdecimal() or metadata.st_gid != int(configured_gid):
+                        raise PermissionError(
+                            "metrics credential group does not match METRICS_AUTH_TOKEN_GID"
+                        )
+                if not (owner_only or group_read_only):
+                    raise PermissionError(
+                        "metrics credential must be 0600 or 0640 with the configured private group"
+                    )
+            with os.fdopen(descriptor, "rb") as handle:
+                descriptor = None
+                contents = handle.read(4097)
+            if len(contents) > 4096:
+                raise ValueError("metrics credential file exceeds 4096 bytes")
+            token = contents.decode("utf-8").strip()
+        except (OSError, UnicodeError, ValueError) as exc:
+            raise RuntimeError("metrics credential file is unavailable or insecure") from exc
+        finally:
+            if descriptor is not None:
+                os.close(descriptor)
+        if not token:
+            raise RuntimeError("metrics credential file is empty")
+        return token
+    return os.getenv("METRICS_AUTH_TOKEN", "").strip()
+
+
 def install_http_metrics(
     app: FastAPI,
     *,
@@ -110,7 +167,10 @@ def install_http_metrics(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> Response:
-        token = os.getenv("METRICS_AUTH_TOKEN", "").strip()
+        try:
+            token = _metrics_token()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail="metrics authentication is unavailable") from exc
         if token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (

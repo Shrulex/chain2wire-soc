@@ -1,0 +1,88 @@
+# Optional local monitoring for the unified DEMO profile.
+# python scripts/bootstrap_metrics_secrets.py --mode demo
+# docker compose -f docker-compose.yml -f compose.demo.yaml -f compose.observability.demo.yaml --profile demo --profile observability-demo up --build
+services:
+  demo-api:
+    group_add:
+      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    environment:
+      METRICS_AUTH_TOKEN_FILE: /run/secrets/metrics-token
+      METRICS_AUTH_TOKEN_GID: "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    volumes:
+      - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
+
+  prometheus-demo:
+    image: prom/prometheus:v3.17.0
+    profiles: ["observability-demo"]
+    group_add:
+      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/observability/demo/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/demo/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
+      - prometheus_demo_data:/prometheus
+    networks: ["demo_private", "demo_observability"]
+    depends_on:
+      demo-api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 128
+    mem_limit: 384m
+    cpus: 0.5
+    restart: unless-stopped
+
+  grafana-demo:
+    image: grafana/grafana:13.4.0
+    profiles: ["observability-demo"]
+    group_add:
+      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-admin-password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SERVER_DOMAIN: localhost
+      GF_SERVER_ROOT_URL: http://localhost:3030/
+    ports:
+      - "127.0.0.1:3030:3000"
+    volumes:
+      - grafana_demo_data:/var/lib/grafana
+      - ./.local-secrets/observability/demo-grafana-admin:/run/secrets/grafana-admin-password:ro
+      - ./deploy/observability/demo/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./deploy/observability/demo/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./deploy/observability/demo/dashboard.json:/var/lib/grafana/dashboards/chain2wire-demo.json:ro
+    networks: ["demo_observability"]
+    depends_on:
+      prometheus-demo:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+
+volumes:
+  prometheus_demo_data:
+  grafana_demo_data:
+
+networks:
+  demo_observability:
+    internal: true

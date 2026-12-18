@@ -1,0 +1,38 @@
+groups:
+  - name: chain2wire-demo-operations
+    rules:
+      - alert: Chain2WireDemoScrapeTargetDown
+        expr: up{job="chain2wire-demo-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          runtime_mode: demo
+        annotations:
+          summary: A Chain2Wire DEMO metrics target is unavailable
+          description: Prometheus cannot scrape a configured DEMO API metrics endpoint.
+
+      - alert: Chain2WireDemoHighServerErrorRatio
+        expr: |
+          (
+            sum by (service) (rate(chain2wire_http_requests_total{service="soc",status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service) (rate(chain2wire_http_requests_total{service="soc"}[5m])), 0.001)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          runtime_mode: demo
+        annotations:
+          summary: Chain2Wire DEMO API 5xx ratio is above 5 percent
+          description: Check API logs using the privacy-safe request ID.
+
+      - alert: Chain2WireDemoHighP95Latency
+        expr: histogram_quantile(0.95, sum by (le, service) (rate(chain2wire_http_request_duration_seconds_bucket{service="soc"}[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+          runtime_mode: demo
+        annotations:
+          summary: Chain2Wire DEMO API p95 latency exceeds one second
+          description: Inspect request latency and local resource pressure.
+

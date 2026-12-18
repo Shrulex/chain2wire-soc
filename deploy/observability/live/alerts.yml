@@ -1,0 +1,37 @@
+groups:
+  - name: chain2wire-live-operations
+    rules:
+      - alert: Chain2WireLiveScrapeTargetDown
+        expr: up{job="chain2wire-live-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          runtime_mode: live
+        annotations:
+          summary: Chain2Wire LIVE API metrics endpoint is unavailable
+          description: Prometheus cannot scrape the LIVE API metrics endpoint inside live_private.
+
+      - alert: Chain2WireLiveHighServerErrorRatio
+        expr: |
+          (
+            sum by (service) (rate(chain2wire_http_requests_total{service="live-ingestion",status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service) (rate(chain2wire_http_requests_total{service="live-ingestion"}[5m])), 0.001)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          runtime_mode: live
+        annotations:
+          summary: Chain2Wire LIVE API 5xx ratio is above 5 percent
+          description: Check privacy-safe API request IDs and the LIVE API service logs.
+
+      - alert: Chain2WireLiveHighP95Latency
+        expr: histogram_quantile(0.95, sum by (le, service) (rate(chain2wire_http_request_duration_seconds_bucket{service="live-ingestion"}[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+          runtime_mode: live
+        annotations:
+          summary: Chain2Wire LIVE API p95 latency exceeds one second
+          description: Inspect LIVE API latency, database response times and local resource pressure.
