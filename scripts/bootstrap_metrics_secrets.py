@@ -34,24 +34,29 @@ def create_secret_bundle(mode: str, directory: str | Path = ".local-secrets/obse
     if os.name == "posix":
         root.chmod(0o700)
 
+    if os.getgid() == 0:
+        raise SecretBootstrapError(
+            "run as a non-root WSL/Linux user with a non-root private primary group"
+        )
+
     specifications = (
-        (root / f"{selected}-metrics-token", secrets.token_urlsafe(48)),
-        (root / f"{selected}-grafana-admin", secrets.token_urlsafe(32)),
+        (root / f"{selected}-metrics-token", secrets.token_urlsafe(48), stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP),
+        (root / f"{selected}-grafana-admin", secrets.token_urlsafe(32), stat.S_IRUSR | stat.S_IWUSR),
     )
     created: list[Path] = []
     try:
-        for path, value in specifications:
+        for path, value, permissions in specifications:
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
             if hasattr(os, "O_NOFOLLOW"):
                 flags |= os.O_NOFOLLOW
-            descriptor = os.open(path, flags, stat.S_IRUSR | stat.S_IWUSR)
+            descriptor = os.open(path, flags, permissions)
             created.append(path)
             with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(value + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
             if os.name == "posix":
-                path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+                path.chmod(permissions)
         if os.name == "posix":
             directory_fd = os.open(root, os.O_RDONLY)
             try:
