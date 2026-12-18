@@ -40,6 +40,7 @@ DEFAULT_MAX_COMPRESSION_RATIO = 1000.0
 DEFAULT_MAX_EVENT_LINE_BYTES = 8 * 1024**2
 DEFAULT_MAX_LABEL_ROWS_PER_FILE = 1_000_000
 DEFAULT_MAX_TOTAL_EVENTS = 50_000_000
+DEFAULT_MAX_ARCHIVE_MEMBERS = 250_000
 _TESTBED_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
@@ -268,6 +269,7 @@ def export_ait_archive(
     max_event_line_bytes: int = DEFAULT_MAX_EVENT_LINE_BYTES,
     max_label_rows_per_file: int = DEFAULT_MAX_LABEL_ROWS_PER_FILE,
     max_total_events: int = DEFAULT_MAX_TOTAL_EVENTS,
+    max_archive_members: int = DEFAULT_MAX_ARCHIVE_MEMBERS,
 ) -> dict[str, Any]:
     """Stream paired AIT log/label ZIP members into a deterministic JSONL.GZ export.
 
@@ -285,6 +287,7 @@ def export_ait_archive(
             max_event_line_bytes,
             max_label_rows_per_file,
             max_total_events,
+            max_archive_members,
         )
     ):
         raise AitDatasetError("byte, row and event limits must be positive integers")
@@ -314,6 +317,10 @@ def export_ait_archive(
     try:
         with zipfile.ZipFile(archive_file, "r") as archive:
             infos = archive.infolist()
+            if len(infos) > max_archive_members:
+                raise AitDatasetError(
+                    f"ZIP contains {len(infos)} members, exceeding the {max_archive_members}-member limit"
+                )
             by_name: dict[str, zipfile.ZipInfo] = {}
             for info in infos:
                 if info.is_dir():
@@ -461,6 +468,7 @@ def export_ait_archive(
             "testbed": testbed,
             "source_archive_sha256": archive_digest,
             "source_archive_size_bytes": archive_bytes,
+            "archive_member_count": len(infos),
             "events_jsonl_gzip_sha256": events_digest,
             "events_jsonl_gzip_size_bytes": events_bytes,
             "paired_log_file_count": aggregate["log_files"],
@@ -525,6 +533,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-event-line-bytes", type=int, default=DEFAULT_MAX_EVENT_LINE_BYTES)
     parser.add_argument("--max-label-rows-per-file", type=int, default=DEFAULT_MAX_LABEL_ROWS_PER_FILE)
     parser.add_argument("--max-total-events", type=int, default=DEFAULT_MAX_TOTAL_EVENTS)
+    parser.add_argument("--max-archive-members", type=int, default=DEFAULT_MAX_ARCHIVE_MEMBERS)
     args = parser.parse_args(argv)
 
     report = export_ait_archive(
@@ -538,6 +547,7 @@ def main(argv: list[str] | None = None) -> int:
         max_event_line_bytes=args.max_event_line_bytes,
         max_label_rows_per_file=args.max_label_rows_per_file,
         max_total_events=args.max_total_events,
+        max_archive_members=args.max_archive_members,
     )
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
