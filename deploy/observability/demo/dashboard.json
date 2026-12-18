@@ -62,7 +62,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Pending ingestion outbox rows",
+      "title": "DEMO API scrape health",
       "gridPos": {
         "h": 5,
         "w": 6,
@@ -75,7 +75,7 @@
       },
       "targets": [
         {
-          "expr": "chain2wire_outbox_pending",
+          "expr": "up{job=\"chain2wire-demo-api\"}",
           "refId": "A"
         }
       ]
@@ -83,7 +83,7 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Normalized telemetry events / second",
+      "title": "Typed SOC records / second",
       "gridPos": {
         "h": 8,
         "w": 18,
@@ -96,16 +96,16 @@
       },
       "targets": [
         {
-          "expr": "sum by (source_format, outcome) (rate(chain2wire_telemetry_events_total[5m]))",
+          "expr": "sum by (record_type, outcome) (rate(chain2wire_soc_records_total[5m]))",
           "refId": "A",
-          "legendFormat": "{{source_format}} {{outcome}}"
+          "legendFormat": "{{record_type}} {{outcome}}"
         }
       ]
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Typed SOC records / second",
+      "title": "DEMO API HTTP 5xx ratio",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -118,9 +118,9 @@
       },
       "targets": [
         {
-          "expr": "sum by (record_type, outcome) (rate(chain2wire_soc_records_total[5m]))",
+          "expr": "sum(rate(chain2wire_http_requests_total{service=\"soc\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(chain2wire_http_requests_total{service=\"soc\"}[5m])), 0.001)",
           "refId": "A",
-          "legendFormat": "{{record_type}} {{outcome}}"
+          "legendFormat": "5xx ratio"
         }
       ]
     }
