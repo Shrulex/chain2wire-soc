@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import gzip
 import json
 import zipfile
@@ -80,7 +81,6 @@ def test_ait_adapter_pairs_label_files_streams_logs_and_marks_only_explicit_pair
     assert [row["label_name"] for row in audit] == ["normal", "attack", "attack", "normal"]
     assert audit[1]["attack_step_labels"] == ["attacker_change_user", "escalate"]
     assert audit[1]["labeling_rules"]["escalate"] == ["attacker.escalate.audit.su.login"]
-    import base64
     assert base64.b64decode(audit[1]["raw_event_base64"]) == b"user escalated"
     assert {row["group_id"] for row in records} == {"shaw"}
     assert not any("unpaired_host" in row["source_log_path"] for row in records)
@@ -241,6 +241,5 @@ def test_ait_adapter_preserves_non_utf8_source_line_bytes(tmp_path: Path):
     output = tmp_path / "out"
     export_ait_archive(archive, output, testbed="shaw")
     row = _read_events(output)[0]
-    import base64
     assert base64.b64decode(row["raw_event_base64"]) == raw.rstrip(b"\r\n")
     assert "\ufffd" in row["raw_event"]
