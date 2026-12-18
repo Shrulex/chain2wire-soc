@@ -1,0 +1,81 @@
+# Optional LIVE monitoring. Combine with docker-compose.yml and compose.live.yaml:
+# python scripts/bootstrap_metrics_secrets.py --mode live
+# docker compose -f docker-compose.yml -f compose.live.yaml -f compose.observability.live.yaml --profile live --profile observability-live up --build
+#
+# Both collector services are attached ONLY to live_private. They do not join
+# the dashboard or host-access networks. Only loopback host ports are published.
+services:
+  live-api:
+    environment:
+      METRICS_AUTH_TOKEN_FILE: /run/secrets/metrics-token
+    volumes:
+      - ./.local-secrets/observability/live-metrics-token:/run/secrets/metrics-token:ro
+
+  prometheus-live:
+    image: prom/prometheus:v3.17.0
+    profiles: ["observability-live"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+      - --web.enable-lifecycle
+    ports:
+      - "127.0.0.1:9091:9090"
+    volumes:
+      - ./deploy/observability/live/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/live/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./.local-secrets/observability/live-metrics-token:/run/secrets/metrics-token:ro
+      - prometheus_live_data:/prometheus
+    networks: ["live_private"]
+    depends_on:
+      live-api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 128
+    mem_limit: 384m
+    cpus: 0.5
+    restart: unless-stopped
+
+  grafana-live:
+    image: grafana/grafana:13.4.0
+    profiles: ["observability-live"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-admin-password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SERVER_DOMAIN: localhost
+      GF_SERVER_ROOT_URL: http://localhost:3300/
+    ports:
+      - "127.0.0.1:3300:3000"
+    volumes:
+      - grafana_live_data:/var/lib/grafana
+      - ./.local-secrets/observability/live-grafana-admin:/run/secrets/grafana-admin-password:ro
+      - ./deploy/observability/live/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./deploy/observability/live/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./deploy/observability/live/dashboard.json:/var/lib/grafana/dashboards/chain2wire-live.json:ro
+    networks: ["live_private"]
+    depends_on:
+      prometheus-live:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+
+volumes:
+  prometheus_live_data:
+  grafana_live_data:
