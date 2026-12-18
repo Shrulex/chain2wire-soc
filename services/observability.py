@@ -105,12 +105,12 @@ def _metrics_token() -> str:
                     raise PermissionError(
                         "metrics credential must be 0600 or 0640 with the configured private group"
                     )
-            with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            with os.fdopen(descriptor, "rb") as handle:
                 descriptor = None
                 contents = handle.read(4097)
-            if len(contents.encode("utf-8")) > 4096:
+            if len(contents) > 4096:
                 raise ValueError("metrics credential file exceeds 4096 bytes")
-            token = contents.strip()
+            token = contents.decode("utf-8").strip()
         except (OSError, UnicodeError, ValueError) as exc:
             raise RuntimeError("metrics credential file is unavailable or insecure") from exc
         finally:
