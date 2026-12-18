@@ -33,6 +33,18 @@ def _ports(service: dict) -> list[str]:
     return [str(item) for item in service.get("ports", [])]
 
 
+def _assert_restricted_monitoring_container(service: dict, expected_image: str) -> None:
+    assert service["image"] == expected_image
+    assert service["read_only"] is True
+    assert "no-new-privileges:true" in service["security_opt"]
+    assert service["cap_drop"] == ["ALL"]
+    assert service["pids_limit"] == 128
+    assert service["mem_limit"] in {"384m", "512m"}
+    assert service["restart"] == "unless-stopped"
+    assert service["tmpfs"]
+    assert "--storage.tsdb.retention.time=7d" in service.get("command", []) or expected_image.startswith("grafana/")
+
+
 def _mount_sources(service: dict) -> list[str]:
     return [str(item).split(":", 1)[0] for item in service.get("volumes", [])]
 
@@ -87,6 +99,8 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     kafka_gid = chr(36) + "{KAFKA_CERT_GID:-1000}"
     assert services["prometheus-demo"]["profiles"] == ["observability-demo"]
     assert services["grafana-demo"]["profiles"] == ["observability-demo"]
+    _assert_restricted_monitoring_container(services["prometheus-demo"], "prom/prometheus:v3.17.0")
+    _assert_restricted_monitoring_container(services["grafana-demo"], "grafana/grafana:13.4.0")
     assert services["prometheus-demo"]["networks"] == ["default", "demo_observability"]
     assert services["grafana-demo"]["networks"] == ["demo_observability"]
     assert set(_ports(services["prometheus-demo"])) == {"127.0.0.1:9090:9090"}
@@ -126,6 +140,8 @@ def test_live_observability_compose_only_attaches_scraper_to_live_private_networ
     kafka_gid = chr(36) + "{KAFKA_CERT_GID:-1000}"
     assert services["prometheus-live"]["profiles"] == ["observability-live"]
     assert services["grafana-live"]["profiles"] == ["observability-live"]
+    _assert_restricted_monitoring_container(services["prometheus-live"], "prom/prometheus:v3.17.0")
+    _assert_restricted_monitoring_container(services["grafana-live"], "grafana/grafana:13.4.0")
     assert services["prometheus-live"]["networks"] == ["live_private", "live_observability"]
     assert services["grafana-live"]["networks"] == ["live_observability"]
     assert set(_ports(services["prometheus-live"])) == {"127.0.0.1:9091:9090"}
