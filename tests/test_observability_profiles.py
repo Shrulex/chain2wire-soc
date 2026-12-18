@@ -213,3 +213,13 @@ def test_monitoring_secret_bootstrap_rejects_symlinked_secret_directory(tmp_path
         pytest.skip("symlink creation is unavailable on this platform")
     with pytest.raises(SecretBootstrapError, match="not a symlink"):
         create_secret_bundle("demo", linked_directory)
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX effective-user checks are unavailable")
+def test_monitoring_secret_bootstrap_refuses_effective_root(tmp_path, monkeypatch):
+    monkeypatch.setattr("scripts.bootstrap_metrics_secrets.os.geteuid", lambda: 0)
+    monkeypatch.setattr("scripts.bootstrap_metrics_secrets.os.getgid", lambda: 1000)
+    with pytest.raises(SecretBootstrapError, match="non-root"):
+        create_secret_bundle("demo", tmp_path / "secrets")
+    assert not (tmp_path / "secrets" / "demo-metrics-token").exists()
