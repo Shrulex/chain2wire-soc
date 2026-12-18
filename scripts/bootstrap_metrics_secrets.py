@@ -47,10 +47,6 @@ def create_secret_bundle(mode: str, directory: str | Path = ".local-secrets/obse
                     handle.flush()
                     os.fsync(handle.fileno())
             except Exception:
-                try:
-                    os.close(descriptor)
-                except OSError:
-                    pass
                 raise
             if os.name == "posix":
                 path.chmod(stat.S_IRUSR | stat.S_IWUSR)
