@@ -44,10 +44,10 @@ This endpoint is instrumentation only. Optional local Prometheus/Grafana stacks 
 
 Run these commands from the repository root inside WSL/Linux. Secret creation refuses non-POSIX hosts because Windows ACLs cannot be verified using POSIX mode bits.
 
-Set the current WSL user ID so Prometheus and Grafana can read their owner-only credential files without weakening the 0600 permissions:
+Use a non-root WSL/Linux account with a private primary group. Export that primary group ID before creating secrets or starting Compose. The bootstrap rejects the root group (GID 0):
 
 ~~~bash
-export OBSERVABILITY_UID="$(id -u)"
+export OBSERVABILITY_GID="$(id -g)"
 ~~~
 
 ### DEMO
@@ -85,9 +85,9 @@ The LIVE scraper targets only live-api:8010. Prometheus is the only monitoring s
 
 ### Secret and retention behaviour
 
-- The secret bootstrap creates separate random metrics and Grafana administrator secrets per mode. It writes the values only to .local-secrets/observability/, never prints the values, enforces a 0700 directory and 0600 files, and refuses to overwrite existing credentials.
+- The secret bootstrap creates separate random metrics and Grafana administrator secrets per mode. It writes the values only to .local-secrets/observability/, never prints the values, enforces a 0700 directory and 0640 files (owner read/write plus private-primary-group read, no world access), and refuses to overwrite existing credentials.
 - METRICS_AUTH_TOKEN_FILE is authoritative when configured. Missing, insecure, unreadable or empty files fail closed with HTTP 503; the application does not fall back to an environment token.
-- Set OBSERVABILITY_UID to the UID that created the secret files. Prometheus runs with that UID and its data-volume group; Grafana runs with that UID and its image data-volume group. This allows both processes to read mode-specific secret files while retaining owner-only file permissions.
+- Set OBSERVABILITY_GID to the creator's non-root primary group. Compose adds this supplementary group to the app (UID 10001), Prometheus and Grafana containers. The two monitoring files are group-readable only by this private group; the API additionally compares the metrics file's actual GID with METRICS_AUTH_TOKEN_GID before reading it. The container images retain their normal non-root UIDs and data-volume ownership.
 - Prometheus retains up to seven days and one GiB of time-series data in its mode-specific named volume. Grafana data is also stored in a mode-specific named volume.
 - Alerts are evaluated locally and shown in Prometheus. No Alertmanager receiver, email, paging integration or external notification delivery is configured.
 - These Compose overlays are optional single-host monitoring profiles, not production-grade HA monitoring or off-host log retention. The repository does not provision cloud resources, and these profiles do not change Render services or billing.
