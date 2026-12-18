@@ -96,8 +96,9 @@ def _message_metadata(message: Any, reason: str) -> dict[str, Any]:
         if isinstance(decoded, dict) and isinstance(decoded.get("event_id"), str):
             candidate = decoded["event_id"].strip()
             event_id = candidate[:128] or None
-    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
-        pass
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as parse_exc:
+        event_id = None
+        logger.debug("quarantine event ID omitted because input is not valid JSON (%s)", type(parse_exc).__name__)
 
     topic = str(getattr(message, "topic", "unknown"))[:128]
     return {

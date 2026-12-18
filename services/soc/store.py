@@ -11,7 +11,7 @@ from threading import RLock
 from typing import Any, Iterable
 
 from shared.schemas import DialecticalDecision
-from shared.sqlite_security import open_database
+from shared.sqlite_security import DatabaseSecurityError, open_database
 from services.soc.models import (
     CorrelatedIncident,
     SocRecord,
@@ -58,8 +58,11 @@ class SQLiteSocStore:
         if self.database_path != ":memory:" and os.name == "posix":
             try:
                 os.chmod(self.database_path, 0o600)
-            except OSError:
-                pass
+            except OSError as permission_exc:
+                self._connection.close()
+                raise DatabaseSecurityError(
+                    "could not enforce owner-only permissions on the SOC SQLite database"
+                ) from permission_exc
         with self._lock:
             self._connection.execute("PRAGMA busy_timeout=5000")
             self._connection.execute("PRAGMA journal_mode=WAL")

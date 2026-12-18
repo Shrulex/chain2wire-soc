@@ -22,7 +22,7 @@ STOP = threading.Event()
 
 
 class InvalidSocEnvelope(ValueError):
-    pass
+    """A broker envelope is invalid, malformed, or outside its configured mode."""
 
 
 def _quarantine(
@@ -237,40 +237,49 @@ def run_stream_worker(
 ) -> None:
     config = settings or SocModeSettings.from_env()
     config.validate(role="worker")
-    repository = store or PostgresSocStore(
-        config.database_url, tenant=config.tenant_id, schema=config.database_schema
-    )
-    objects = object_store or S3ObjectStore(config)
-    bus = consumer or create_consumer(config)
-    owned_dlq = dlq is None
+    repository = store
+    objects = object_store
+    bus = consumer
     quarantine_bus = dlq
-    if quarantine_bus is None:
-        try:
-            from kafka import KafkaProducer
-            from shared.kafka_security import kafka_client_security_options
-        except ImportError as exc:
-            raise RuntimeError("kafka-python is required for SOC quarantine") from exc
-        quarantine_bus = KafkaProducer(
-            bootstrap_servers=config.kafka_bootstrap_servers.split(","),
-            **kafka_client_security_options(config.kafka_bootstrap_servers),
-            acks="all",
-            retries=10,
-            max_in_flight_requests_per_connection=1,
-            key_serializer=lambda key: key.encode("utf-8"),
-            value_serializer=lambda value: json.dumps(value, sort_keys=True).encode("utf-8"),
-        )
-    pipeline = SharedSocEngine(repository)
-    stop = stop_event or STOP
+    owns_repository = store is None
+    owns_object_store = object_store is None
+    owned_dlq = dlq is None
+    pipeline = None
+    stop = stop_event if stop_event is not None else STOP
 
     def request_stop(_signal: int, _frame: Any) -> None:
         stop.set()
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
-    objects.check()
-    repository.check()
-    logger.info("SOC stream worker started mode=%s topic=%s", config.mode, config.kafka_topic)
     try:
+        if repository is None:
+            repository = PostgresSocStore(
+                config.database_url, tenant=config.tenant_id, schema=config.database_schema
+            )
+        if objects is None:
+            objects = S3ObjectStore(config)
+        if bus is None:
+            bus = create_consumer(config)
+        if quarantine_bus is None:
+            try:
+                from kafka import KafkaProducer
+                from shared.kafka_security import kafka_client_security_options
+            except ImportError as exc:
+                raise RuntimeError("kafka-python is required for SOC quarantine") from exc
+            quarantine_bus = KafkaProducer(
+                bootstrap_servers=config.kafka_bootstrap_servers.split(","),
+                **kafka_client_security_options(config.kafka_bootstrap_servers),
+                acks="all",
+                retries=10,
+                max_in_flight_requests_per_connection=1,
+                key_serializer=lambda key: key.encode("utf-8"),
+                value_serializer=lambda value: json.dumps(value, sort_keys=True).encode("utf-8"),
+            )
+        pipeline = SharedSocEngine(repository)
+        objects.check()
+        repository.check()
+        logger.info("SOC stream worker started mode=%s topic=%s", config.mode, config.kafka_topic)
         while not stop.is_set():
             batches = bus.poll(timeout_ms=1000, max_records=1)
             messages = [item for records in batches.values() for item in records]
@@ -302,18 +311,33 @@ def run_stream_worker(
                     sleep(2)
                     break
     finally:
-        try:
-            bus.close(autocommit=False)
-        except TypeError:
-            bus.close()
-        if owned_dlq:
-            quarantine_bus.flush(timeout=15)
-            quarantine_bus.close(timeout=15)
-        if object_store is None:
-            # boto3 clients do not expose close uniformly; no-op.
-            pass
-        if store is None:
-            repository.close()
+        if bus is not None:
+            try:
+                try:
+                    bus.close(autocommit=False)
+                except TypeError:
+                    bus.close()
+            except Exception:
+                logger.exception("could not close SOC Kafka consumer cleanly")
+        if owned_dlq and quarantine_bus is not None:
+            try:
+                quarantine_bus.flush(timeout=15)
+            except Exception:
+                logger.exception("could not flush owned SOC quarantine producer")
+            try:
+                quarantine_bus.close(timeout=15)
+            except Exception:
+                logger.exception("could not close owned SOC quarantine producer")
+        if owns_object_store and objects is not None:
+            try:
+                objects.close()
+            except Exception:
+                logger.exception("could not close owned SOC S3 object-store client")
+        if owns_repository and repository is not None and hasattr(repository, "close"):
+            try:
+                repository.close()
+            except Exception:
+                logger.exception("could not close owned SOC PostgreSQL repository")
         logger.info("SOC stream worker stopped mode=%s", config.mode)
 
 

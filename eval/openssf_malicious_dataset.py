@@ -30,7 +30,7 @@ MAX_DETAILS_CHARS = 4000
 
 
 class DatasetAdmissionError(ValueError):
-    pass
+    """The pinned OpenSSF report corpus failed admission validation."""
 
 
 def _pairs_no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

@@ -40,8 +40,11 @@ def _quarantine_metadata(raw: bytes, message: Any, envelope: Any, reason: str) -
             raw_ref = envelope.get("raw_object")
             if isinstance(raw_ref, dict):
                 declared_digest = str(raw_ref.get("sha256", ""))[:64] or None
-    except Exception:
-        pass
+    except Exception as metadata_exc:
+        event_id = None
+        record_type = None
+        declared_digest = None
+        logger.debug("untrusted LIVE quarantine metadata omitted (%s)", type(metadata_exc).__name__)
     return {
         "source_topic": str(getattr(message, "topic", "unknown"))[:128],
         "source_partition": int(getattr(message, "partition", -1)),
@@ -213,22 +216,32 @@ def run_worker(
 ) -> None:
     config = settings or LiveSettings.from_env()
     config.validate(role="worker")
-    repo = repository or PostgresLiveRepository(config.database_url)
-    objects = object_store or S3ObjectStore(config)
-    bus = consumer or create_consumer(config)
-    quarantine_bus = dlq_producer or create_dlq_producer(config)
-    stop = stop_event or STOP
+    repo = repository
+    objects = object_store
+    bus = consumer
+    quarantine_bus = dlq_producer
+    owns_repository = repository is None
+    owns_object_store = object_store is None
+    stop = stop_event if stop_event is not None else STOP
 
     def request_stop(_signum: int, _frame: Any) -> None:
         stop.set()
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
-    objects.check()
-    repo.check()
-    logger.info("LIVE consumer started topic=%s tenant=LIVE", config.kafka_topic)
     last_heartbeat = 0.0
     try:
+        if repo is None:
+            repo = PostgresLiveRepository(config.database_url)
+        if objects is None:
+            objects = S3ObjectStore(config)
+        if bus is None:
+            bus = create_consumer(config)
+        if quarantine_bus is None:
+            quarantine_bus = create_dlq_producer(config)
+        objects.check()
+        repo.check()
+        logger.info("LIVE consumer started topic=%s tenant=LIVE", config.kafka_topic)
         while not stop.is_set():
             batches = bus.poll(timeout_ms=1000, max_records=1)
             messages = [message for records in batches.values() for message in records]
@@ -265,8 +278,8 @@ def run_worker(
                     # the Kafka offset. The same event is replayed on recovery.
                     try:
                         repo.heartbeat(error_class=type(exc).__name__)
-                    except Exception:
-                        pass
+                    except Exception as heartbeat_exc:
+                        logger.warning("could not persist LIVE failure heartbeat (%s)", type(heartbeat_exc).__name__)
                     logger.exception("LIVE processing failed; retaining broker offset")
                     try:
                         from kafka.structs import TopicPartition
@@ -283,14 +296,33 @@ def run_worker(
                     sleep(2)
                     break
     finally:
-        try:
-            bus.close(autocommit=False)
-        except TypeError:
-            bus.close()
-        quarantine_bus.flush(timeout=15)
-        quarantine_bus.close(timeout=15)
-        if hasattr(repo, "close"):
-            repo.close()
+        if bus is not None:
+            try:
+                try:
+                    bus.close(autocommit=False)
+                except TypeError:
+                    bus.close()
+            except Exception:
+                logger.exception("could not close LIVE Kafka consumer cleanly")
+        if quarantine_bus is not None:
+            try:
+                quarantine_bus.flush(timeout=15)
+            except Exception:
+                logger.exception("could not flush LIVE quarantine producer during shutdown")
+            try:
+                quarantine_bus.close(timeout=15)
+            except Exception:
+                logger.exception("could not close LIVE quarantine producer during shutdown")
+        if owns_object_store and objects is not None:
+            try:
+                objects.close()
+            except Exception:
+                logger.exception("could not close owned LIVE S3 object-store client")
+        if owns_repository and repo is not None and hasattr(repo, "close"):
+            try:
+                repo.close()
+            except Exception:
+                logger.exception("could not close owned LIVE PostgreSQL repository")
         logger.info("LIVE consumer stopped cleanly")
 
 

@@ -367,3 +367,27 @@ def test_shared_soc_worker_fails_stop_when_offset_rewind_fails(monkeypatch):
     assert len(consumer.seeks) == 1
     assert consumer.seeks[0][1] == message.offset
     assert consumer.closed
+
+
+
+def test_soc_stream_worker_closes_owned_object_store_when_consumer_construction_fails(monkeypatch):
+    settings = _settings("demo")
+    owned_objects = Objects()
+    owned_objects.closed = False
+    owned_objects.close = lambda: setattr(owned_objects, "closed", True)
+
+    def fail_consumer(_settings):
+        raise RuntimeError("SOC consumer construction failed")
+
+    monkeypatch.setattr("services.soc.stream_worker.S3ObjectStore", lambda _settings: owned_objects)
+    monkeypatch.setattr("services.soc.stream_worker.create_consumer", fail_consumer)
+    monkeypatch.setattr("services.soc.stream_worker.signal.signal", lambda *_args: None)
+
+    with pytest.raises(RuntimeError, match="SOC consumer construction failed"):
+        run_stream_worker(
+            settings=settings,
+            store=Store(epoch=1),
+            stop_event=threading.Event(),
+        )
+
+    assert owned_objects.closed is True

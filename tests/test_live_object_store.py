@@ -152,3 +152,23 @@ def test_kms_storage_requires_key_id_before_upload():
     store = S3ObjectStore(KmsSettings(), client=FakeS3())
     with pytest.raises(RuntimeError, match="KMS key ID"):
         store.put_raw(b"secret bytes")
+
+
+def test_object_store_close_releases_owned_s3_client():
+    class ClosableS3(FakeS3):
+        def __init__(self):
+            super().__init__()
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    client = ClosableS3()
+    store = S3ObjectStore(Settings(), client=client)
+    store.close()
+    assert client.closed is True
+
+
+def test_object_store_close_is_safe_for_clients_without_close():
+    store = S3ObjectStore(Settings(), client=FakeS3())
+    store.close()

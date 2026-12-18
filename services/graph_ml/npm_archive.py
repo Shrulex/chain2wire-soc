@@ -149,9 +149,13 @@ def read_npm_package_archive(data: bytes) -> NpmArchiveContents:
             # tarfile's streaming reader may stop after end-of-archive blocks
             # without consuming the gzip footer. Drain the bounded decompressor
             # so gzip CRC/ISIZE verification runs before the archive is accepted.
-            while bounded_stream.read(64 * 1024):
-                pass
+            bytes_before_drain = bounded_stream.bytes_read
+            drained_bytes = 0
+            while chunk := bounded_stream.read(64 * 1024):
+                drained_bytes += len(chunk)
             expanded_bytes = bounded_stream.bytes_read
+            if expanded_bytes - bytes_before_drain != drained_bytes:
+                raise RuntimeError("bounded gzip footer drain did not account for all emitted bytes")
     except ArchiveLimitError:
         raise
     except (gzip.BadGzipFile, EOFError, OSError, tarfile.TarError, zlib.error) as exc:

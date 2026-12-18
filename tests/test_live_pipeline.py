@@ -533,3 +533,53 @@ def test_worker_stops_if_failed_offset_cannot_be_rewound(monkeypatch):
     assert dlq.records == []
     assert objects.verify_calls == 1
     assert consumer.closed
+
+
+def test_worker_closes_owned_object_store_when_consumer_construction_fails(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    owned_objects = FakeObjectStore()
+    owned_objects.closed = False
+    owned_objects.close = lambda: setattr(owned_objects, "closed", True)
+
+    def fail_consumer(_settings):
+        raise RuntimeError("consumer construction failed")
+
+    monkeypatch.setattr("services.live.worker.S3ObjectStore", lambda _settings: owned_objects)
+    monkeypatch.setattr("services.live.worker.create_consumer", fail_consumer)
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    with pytest.raises(RuntimeError, match="consumer construction failed"):
+        run_worker(
+            settings=make_settings(),
+            repository=FakeRepository(),
+            stop_event=threading.Event(),
+        )
+
+    assert owned_objects.closed is True
+
+
+def test_worker_closes_partial_resources_when_dlq_construction_fails(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    owned_objects = FakeObjectStore()
+    owned_objects.closed = False
+    owned_objects.close = lambda: setattr(owned_objects, "closed", True)
+    stop = threading.Event()
+    consumer = FakeConsumer(None, stop)
+
+    def fail_dlq(_settings):
+        raise RuntimeError("quarantine producer construction failed")
+
+    monkeypatch.setattr("services.live.worker.S3ObjectStore", lambda _settings: owned_objects)
+    monkeypatch.setattr("services.live.worker.create_consumer", lambda _settings: consumer)
+    monkeypatch.setattr("services.live.worker.create_dlq_producer", fail_dlq)
+    monkeypatch.setattr("services.live.worker.signal.signal", lambda *_args: None)
+
+    with pytest.raises(RuntimeError, match="quarantine producer construction failed"):
+        run_worker(
+            settings=make_settings(),
+            repository=FakeRepository(),
+            stop_event=stop,
+        )
+
+    assert consumer.closed is True
+    assert owned_objects.closed is True
