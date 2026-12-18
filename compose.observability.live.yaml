@@ -13,13 +13,13 @@ services:
 
   prometheus-live:
     image: prom/prometheus:v3.17.0
+    user: "${OBSERVABILITY_UID:-1000}:65534"
     profiles: ["observability-live"]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
       - --storage.tsdb.retention.size=1GB
-      - --web.enable-lifecycle
     ports:
       - "127.0.0.1:9091:9090"
     volumes:
@@ -43,6 +43,7 @@ services:
 
   grafana-live:
     image: grafana/grafana:13.4.0
+    user: "${OBSERVABILITY_UID:-1000}:0"
     profiles: ["observability-live"]
     environment:
       GF_SECURITY_ADMIN_USER: admin
