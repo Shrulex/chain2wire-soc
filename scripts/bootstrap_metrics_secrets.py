@@ -19,6 +19,10 @@ class SecretBootstrapError(RuntimeError):
 
 
 def create_secret_bundle(mode: str, directory: str | Path = ".local-secrets/observability") -> tuple[Path, Path]:
+    if os.name != "posix":
+        raise SecretBootstrapError(
+            "run this bootstrap inside Linux or WSL so owner-only POSIX secret permissions can be enforced"
+        )
     selected = mode.strip().lower()
     if selected not in {"demo", "live"}:
         raise SecretBootstrapError("mode must be exactly demo or live")
