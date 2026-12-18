@@ -148,7 +148,7 @@ def test_live_observability_compose_only_attaches_scraper_to_live_private_networ
     )
 
 
-def test_monitoring_secret_bootstrap_creates_distinct_owner_only_mode_files(tmp_path):
+def test_monitoring_secret_bootstrap_creates_distinct_private_group_mode_files(tmp_path):
     demo_metrics, demo_grafana = create_secret_bundle("demo", tmp_path / "secret-root")
     live_metrics, live_grafana = create_secret_bundle("live", tmp_path / "secret-root")
 
