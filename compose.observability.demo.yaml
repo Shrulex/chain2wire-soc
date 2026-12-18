@@ -30,6 +30,7 @@ services:
       - ./deploy/observability/demo/alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
       - prometheus_demo_data:/prometheus
+    networks: ["default", "demo_observability"]
     depends_on:
       ingestion-api:
         condition: service_healthy
@@ -66,6 +67,7 @@ services:
       - ./deploy/observability/demo/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
       - ./deploy/observability/demo/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
       - ./deploy/observability/demo/dashboard.json:/var/lib/grafana/dashboards/chain2wire-demo.json:ro
+    networks: ["demo_observability"]
     depends_on:
       prometheus-demo:
         condition: service_started
@@ -82,3 +84,8 @@ services:
 volumes:
   prometheus_demo_data:
   grafana_demo_data:
+
+networks:
+  default: {}
+  demo_observability:
+    internal: true
