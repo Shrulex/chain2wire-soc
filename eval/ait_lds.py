@@ -16,7 +16,7 @@ import gzip
 import hashlib
 import io
 import json
-import logging
+import math
 import os
 import re
 import shutil
@@ -25,9 +25,8 @@ import tempfile
 import zipfile
 from collections import Counter
 from pathlib import Path, PurePosixPath
-from typing import Any, BinaryIO, TextIO
+from typing import Any, TextIO
 
-LOGGER = logging.getLogger(__name__)
 
 DATASET_ID = "ait-log-data-set-v2.1"
 DATASET_VERSION = "v2.1"
@@ -38,6 +37,9 @@ DEFAULT_MAX_ARCHIVE_BYTES = 2 * 1024**3
 DEFAULT_MAX_MEMBER_BYTES = 4 * 1024**3
 DEFAULT_MAX_TOTAL_EXPANDED_BYTES = 40 * 1024**3
 DEFAULT_MAX_COMPRESSION_RATIO = 1000.0
+DEFAULT_MAX_EVENT_LINE_BYTES = 8 * 1024**2
+DEFAULT_MAX_LABEL_ROWS_PER_FILE = 1_000_000
+DEFAULT_MAX_TOTAL_EVENTS = 50_000_000
 _TESTBED_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
@@ -124,6 +126,8 @@ def _read_ground_truth(
     *,
     max_member_bytes: int,
     max_compression_ratio: float,
+    max_line_bytes: int,
+    max_records: int,
 ) -> tuple[dict[int, dict[str, Any]], str, int]:
     if label_info.file_size > max_member_bytes:
         raise AitDatasetError(f"ground-truth member exceeds size limit: {label_info.filename}")
@@ -140,7 +144,11 @@ def _read_ground_truth(
     total = 0
     try:
         with archive.open(label_info, "r") as source:
-            for raw_line in source:
+            while raw_line := source.readline(max_line_bytes + 1):
+                if len(raw_line) > max_line_bytes:
+                    raise AitDatasetError(
+                        f"ground-truth line exceeds {max_line_bytes} bytes in {label_info.filename}"
+                    )
                 total += len(raw_line)
                 if total > max_member_bytes:
                     raise AitDatasetError(
@@ -196,6 +204,10 @@ def _read_ground_truth(
                 if line_number in labels:
                     raise AitDatasetError(
                         f"duplicate ground-truth line {line_number} in {label_info.filename}"
+                    )
+                if len(labels) >= max_records:
+                    raise AitDatasetError(
+                        f"ground-truth member exceeds the {max_records}-record limit: {label_info.filename}"
                     )
                 labels[line_number] = {
                     "labels": list(names),
@@ -253,6 +265,9 @@ def export_ait_archive(
     max_member_bytes: int = DEFAULT_MAX_MEMBER_BYTES,
     max_total_expanded_bytes: int = DEFAULT_MAX_TOTAL_EXPANDED_BYTES,
     max_compression_ratio: float = DEFAULT_MAX_COMPRESSION_RATIO,
+    max_event_line_bytes: int = DEFAULT_MAX_EVENT_LINE_BYTES,
+    max_label_rows_per_file: int = DEFAULT_MAX_LABEL_ROWS_PER_FILE,
+    max_total_events: int = DEFAULT_MAX_TOTAL_EVENTS,
 ) -> dict[str, Any]:
     """Stream paired AIT log/label ZIP members into a deterministic JSONL.GZ export.
 
@@ -263,15 +278,30 @@ def export_ait_archive(
         raise AitDatasetError("testbed must be a simple lowercase identifier such as shaw")
     if any(
         isinstance(value, bool) or not isinstance(value, int) or value <= 0
-        for value in (max_archive_bytes, max_member_bytes, max_total_expanded_bytes)
+        for value in (
+            max_archive_bytes,
+            max_member_bytes,
+            max_total_expanded_bytes,
+            max_event_line_bytes,
+            max_label_rows_per_file,
+            max_total_events,
+        )
     ):
-        raise AitDatasetError("byte limits must be positive integers")
-    if isinstance(max_compression_ratio, bool) or not isinstance(max_compression_ratio, (int, float)) or max_compression_ratio <= 1:
-        raise AitDatasetError("maximum compression ratio must be greater than one")
+        raise AitDatasetError("byte, row and event limits must be positive integers")
+    if (
+        isinstance(max_compression_ratio, bool)
+        or not isinstance(max_compression_ratio, (int, float))
+        or not math.isfinite(max_compression_ratio)
+        or max_compression_ratio <= 1
+    ):
+        raise AitDatasetError("maximum compression ratio must be finite and greater than one")
 
-    archive_file = Path(archive_path).expanduser().resolve(strict=True)
-    if not archive_file.is_file() or archive_file.is_symlink():
-        raise AitDatasetError("AIT input must be a regular non-symlink ZIP file")
+    archive_candidate = Path(archive_path).expanduser()
+    if archive_candidate.is_symlink():
+        raise AitDatasetError("AIT input must not be a symbolic link")
+    archive_file = archive_candidate.resolve(strict=True)
+    if not archive_file.is_file():
+        raise AitDatasetError("AIT input must be a regular ZIP file")
     archive_digest, archive_bytes = _sha256_path(archive_file, max_bytes=max_archive_bytes)
     destination = Path(output_directory).expanduser().absolute()
     if destination.exists():
@@ -347,6 +377,8 @@ def export_ait_archive(
                                 label_info,
                                 max_member_bytes=max_member_bytes,
                                 max_compression_ratio=max_compression_ratio,
+                                max_line_bytes=max_event_line_bytes,
+                                max_records=max_label_rows_per_file,
                             )
                             host = _host_from_gather_name(gather_name)
                             log_digest = hashlib.sha256()
@@ -355,8 +387,16 @@ def export_ait_archive(
                             normal_lines = 0
                             try:
                                 with archive.open(log_info, "r") as log_stream:
-                                    for raw_line in log_stream:
+                                    while raw_line := log_stream.readline(max_event_line_bytes + 1):
+                                        if len(raw_line) > max_event_line_bytes:
+                                            raise AitDatasetError(
+                                                f"log line exceeds {max_event_line_bytes} bytes in {gather_name}"
+                                            )
                                         log_lines += 1
+                                        if aggregate["log_lines"] + log_lines > max_total_events:
+                                            raise AitDatasetError(
+                                                f"archive exceeds the {max_total_events}-event limit"
+                                            )
                                         log_digest.update(raw_line)
                                         annotation = annotations.get(log_lines)
                                         if annotation is None:
@@ -406,6 +446,10 @@ def export_ait_archive(
                 os.fsync(binary_output.fileno())
             os.chmod(events_path, stat.S_IRUSR | stat.S_IWUSR)
 
+        events_digest, events_bytes = _sha256_path(
+            events_path,
+            max_bytes=max_total_expanded_bytes,
+        )
         result = {
             "dataset_id": f"{DATASET_ID}:{testbed}",
             "dataset_name": "AIT Log Data Set",
@@ -417,6 +461,8 @@ def export_ait_archive(
             "testbed": testbed,
             "source_archive_sha256": archive_digest,
             "source_archive_size_bytes": archive_bytes,
+            "events_jsonl_gzip_sha256": events_digest,
+            "events_jsonl_gzip_size_bytes": events_bytes,
             "paired_log_file_count": aggregate["log_files"],
             "event_count": aggregate["log_lines"],
             "attack_event_count": aggregate["attack_lines"],
@@ -476,6 +522,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-member-bytes", type=int, default=DEFAULT_MAX_MEMBER_BYTES)
     parser.add_argument("--max-total-expanded-bytes", type=int, default=DEFAULT_MAX_TOTAL_EXPANDED_BYTES)
     parser.add_argument("--max-compression-ratio", type=float, default=DEFAULT_MAX_COMPRESSION_RATIO)
+    parser.add_argument("--max-event-line-bytes", type=int, default=DEFAULT_MAX_EVENT_LINE_BYTES)
+    parser.add_argument("--max-label-rows-per-file", type=int, default=DEFAULT_MAX_LABEL_ROWS_PER_FILE)
+    parser.add_argument("--max-total-events", type=int, default=DEFAULT_MAX_TOTAL_EVENTS)
     args = parser.parse_args(argv)
 
     report = export_ait_archive(
@@ -486,11 +535,13 @@ def main(argv: list[str] | None = None) -> int:
         max_member_bytes=args.max_member_bytes,
         max_total_expanded_bytes=args.max_total_expanded_bytes,
         max_compression_ratio=args.max_compression_ratio,
+        max_event_line_bytes=args.max_event_line_bytes,
+        max_label_rows_per_file=args.max_label_rows_per_file,
+        max_total_events=args.max_total_events,
     )
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     raise SystemExit(main())
