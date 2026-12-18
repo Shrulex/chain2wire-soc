@@ -84,6 +84,7 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     compose = _yaml("compose.observability.demo.yaml")
     services = compose["services"]
     gid = chr(36) + "{OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    kafka_gid = chr(36) + "{KAFKA_CERT_GID:-1000}"
     assert services["prometheus-demo"]["profiles"] == ["observability-demo"]
     assert services["grafana-demo"]["profiles"] == ["observability-demo"]
     assert services["prometheus-demo"]["networks"] == ["default", "demo_observability"]
@@ -105,6 +106,8 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
         )
         assert services[service_name]["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
         assert gid in services[service_name]["group_add"]
+        if service_name == "ingestion-api":
+            assert kafka_gid in services[service_name]["group_add"]
         assert ".local-secrets/observability/demo-metrics-token" in _mount_sources(
             services[service_name]
         )
@@ -120,6 +123,7 @@ def test_live_observability_compose_only_attaches_scraper_to_live_private_networ
     compose = _yaml("compose.observability.live.yaml")
     services = compose["services"]
     gid = chr(36) + "{OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    kafka_gid = chr(36) + "{KAFKA_CERT_GID:-1000}"
     assert services["prometheus-live"]["profiles"] == ["observability-live"]
     assert services["grafana-live"]["profiles"] == ["observability-live"]
     assert services["prometheus-live"]["networks"] == ["live_private", "live_observability"]
@@ -139,6 +143,7 @@ def test_live_observability_compose_only_attaches_scraper_to_live_private_networ
     assert live_api["environment"]["METRICS_AUTH_TOKEN_FILE"] == "/run/secrets/metrics-token"
     assert live_api["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
     assert gid in live_api["group_add"]
+    assert kafka_gid in live_api["group_add"]
     assert ".local-secrets/observability/live-metrics-token" in _mount_sources(live_api)
     assert ".local-secrets/observability/live-metrics-token" in _mount_sources(
         services["prometheus-live"]
