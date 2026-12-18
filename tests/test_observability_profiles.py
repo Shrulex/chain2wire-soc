@@ -123,11 +123,11 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     assert demo_api["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
     assert gid in demo_api["group_add"]
     assert kafka_gid in demo_api["group_add"]
-    assert ".local-secrets/observability/demo-metrics-token" in _mount_sources(demo_api)
-    assert ".local-secrets/observability/demo-metrics-token" in _mount_sources(
+    assert "./.local-secrets/observability/demo-metrics-token" in _mount_sources(demo_api)
+    assert "./.local-secrets/observability/demo-metrics-token" in _mount_sources(
         services["prometheus-demo"]
     )
-    assert ".local-secrets/observability/demo-grafana-admin" in _mount_sources(
+    assert "./.local-secrets/observability/demo-grafana-admin" in _mount_sources(
         services["grafana-demo"]
     )
 
@@ -159,11 +159,11 @@ def test_live_observability_compose_only_attaches_scraper_to_live_private_networ
     assert live_api["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
     assert gid in live_api["group_add"]
     assert kafka_gid in live_api["group_add"]
-    assert ".local-secrets/observability/live-metrics-token" in _mount_sources(live_api)
-    assert ".local-secrets/observability/live-metrics-token" in _mount_sources(
+    assert "./.local-secrets/observability/live-metrics-token" in _mount_sources(live_api)
+    assert "./.local-secrets/observability/live-metrics-token" in _mount_sources(
         services["prometheus-live"]
     )
-    assert ".local-secrets/observability/live-grafana-admin" in _mount_sources(
+    assert "./.local-secrets/observability/live-grafana-admin" in _mount_sources(
         services["grafana-live"]
     )
 
