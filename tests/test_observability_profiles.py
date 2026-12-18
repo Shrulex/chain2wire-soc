@@ -97,7 +97,6 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     compose = _yaml("compose.observability.demo.yaml")
     services = compose["services"]
     gid = chr(36) + "{OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
-    kafka_gid = chr(36) + "{KAFKA_CERT_GID:-1000}"
     assert services["prometheus-demo"]["profiles"] == ["observability-demo"]
     assert services["grafana-demo"]["profiles"] == ["observability-demo"]
     _assert_restricted_monitoring_container(services["prometheus-demo"], "prom/prometheus:v3.17.0")
@@ -122,7 +121,6 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     assert demo_api["environment"]["METRICS_AUTH_TOKEN_FILE"] == "/run/secrets/metrics-token"
     assert demo_api["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
     assert gid in demo_api["group_add"]
-    assert kafka_gid in demo_api["group_add"]
     assert "./.local-secrets/observability/demo-metrics-token" in _mount_sources(demo_api)
     assert "./.local-secrets/observability/demo-metrics-token" in _mount_sources(
         services["prometheus-demo"]
@@ -158,7 +156,6 @@ def test_live_observability_compose_only_attaches_scraper_to_live_private_networ
     assert live_api["environment"]["METRICS_AUTH_TOKEN_FILE"] == "/run/secrets/metrics-token"
     assert live_api["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
     assert gid in live_api["group_add"]
-    assert kafka_gid in live_api["group_add"]
     assert "./.local-secrets/observability/live-metrics-token" in _mount_sources(live_api)
     assert "./.local-secrets/observability/live-metrics-token" in _mount_sources(
         services["prometheus-live"]
@@ -267,7 +264,7 @@ def test_real_docker_compose_merge_keeps_demo_and_live_monitoring_isolated():
         "SOC_API_TOKEN": "ci-soc-write-validation-only",
         "SOC_API_READ_TOKEN": "ci-soc-read-validation-only",
         "KAFKA_CERT_GID": "1000",
-        "OBSERVABILITY_GID": "1000",
+        "OBSERVABILITY_GID": "2000",
     }
     demo_env = {
         **common_env,
@@ -341,7 +338,7 @@ def test_real_docker_compose_merge_keeps_demo_and_live_monitoring_isolated():
     assert set(demo_prom["networks"]) == {"demo_private", "demo_observability"}
     assert set(demo_grafana["networks"]) == {"demo_observability"}
     assert set(demo_prom["depends_on"]) == {"demo-api"}
-    assert {"1000"} <= {str(value) for value in demo_api["group_add"]}
+    assert {"1000", "2000"} <= {str(value) for value in demo_api["group_add"]}
     assert all(
         port.get("host_ip") == "127.0.0.1"
         for service_name in ("prometheus-demo", "grafana-demo")
@@ -362,7 +359,7 @@ def test_real_docker_compose_merge_keeps_demo_and_live_monitoring_isolated():
     assert set(live_prom["networks"]) == {"live_private", "live_observability"}
     assert set(live_grafana["networks"]) == {"live_observability"}
     assert set(live_prom["depends_on"]) == {"live-api"}
-    assert {"1000"} <= {str(value) for value in live_api["group_add"]}
+    assert {"1000", "2000"} <= {str(value) for value in live_api["group_add"]}
     assert all(
         port.get("host_ip") == "127.0.0.1"
         for service_name in ("prometheus-live", "grafana-live")
