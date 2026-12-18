@@ -85,6 +85,9 @@ def test_ait_adapter_pairs_label_files_streams_logs_and_marks_only_explicit_pair
 
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["source_archive_sha256"] == report["source_archive_sha256"]
+    assert len(manifest["events_jsonl_gzip_sha256"]) == 64
+    assert manifest["events_jsonl_gzip_size_bytes"] == (output / "events.jsonl.gz").stat().st_size
+    assert manifest["archive_member_count"] == 5
     assert len(manifest["file_manifest"]) == 2
     assert all(len(row["log_sha256"]) == 64 for row in manifest["file_manifest"])
     assert all(len(row["labels_sha256"]) == 64 for row in manifest["file_manifest"])
@@ -158,3 +161,57 @@ def test_ait_adapter_rejects_invalid_testbed_identifier(tmp_path: Path):
     archive = _build_archive(tmp_path / "testbed.zip")
     with pytest.raises(AitDatasetError, match="simple lowercase identifier"):
         export_ait_archive(archive, tmp_path / "out", testbed="../shaw")
+
+
+
+def test_ait_adapter_rejects_oversized_log_line(tmp_path: Path):
+    archive = tmp_path / "large-line.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+        zipped.writestr("shaw/gather/host/logs/audit.log", "123456789\n")
+        zipped.writestr("shaw/labels/host/logs/audit.log", "")
+    with pytest.raises(AitDatasetError, match="log line exceeds"):
+        export_ait_archive(archive, tmp_path / "out", testbed="shaw", max_event_line_bytes=8)
+    assert not (tmp_path / "out").exists()
+
+
+def test_ait_adapter_rejects_oversized_label_line(tmp_path: Path):
+    archive = tmp_path / "large-label-line.zip"
+    oversized = json.dumps({"line": 1, "labels": ["attack"]}) + (" " * 30) + "\n"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+        zipped.writestr("shaw/gather/host/logs/audit.log", "event\n")
+        zipped.writestr("shaw/labels/host/logs/audit.log", oversized)
+    with pytest.raises(AitDatasetError, match="ground-truth line exceeds"):
+        export_ait_archive(archive, tmp_path / "out", testbed="shaw", max_event_line_bytes=16)
+    assert not (tmp_path / "out").exists()
+
+
+def test_ait_adapter_rejects_label_row_limit_before_emitting_output(tmp_path: Path):
+    archive = _build_archive(tmp_path / "label-count.zip")
+    with pytest.raises(AitDatasetError, match="record limit"):
+        export_ait_archive(archive, tmp_path / "out", testbed="shaw", max_label_rows_per_file=1)
+    assert not (tmp_path / "out").exists()
+
+
+def test_ait_adapter_rejects_total_event_limit_before_emitting_output(tmp_path: Path):
+    archive = _build_archive(tmp_path / "event-count.zip")
+    with pytest.raises(AitDatasetError, match="event limit"):
+        export_ait_archive(archive, tmp_path / "out", testbed="shaw", max_total_events=2)
+    assert not (tmp_path / "out").exists()
+
+
+def test_ait_adapter_bounds_zip_central_directory_member_count(tmp_path: Path):
+    archive = _build_archive(tmp_path / "many-members.zip")
+    with pytest.raises(AitDatasetError, match="member limit"):
+        export_ait_archive(archive, tmp_path / "out", testbed="shaw", max_archive_members=2)
+    assert not (tmp_path / "out").exists()
+
+
+def test_ait_adapter_rejects_archive_symlink(tmp_path: Path):
+    archive = _build_archive(tmp_path / "original.zip")
+    symlink = tmp_path / "linked.zip"
+    try:
+        symlink.symlink_to(archive)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    with pytest.raises(AitDatasetError, match="symbolic link"):
+        export_ait_archive(symlink, tmp_path / "out", testbed="shaw")
