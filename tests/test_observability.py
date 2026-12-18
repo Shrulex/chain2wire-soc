@@ -168,3 +168,47 @@ def test_metrics_endpoint_rejects_private_group_file_with_wrong_configured_gid(t
         )
     assert response.status_code == 503
     assert "wrong-group-secret" not in response.text
+
+
+
+@pytest.mark.skipif(os.name != "posix" or not hasattr(os, "O_NOFOLLOW"), reason="O_NOFOLLOW is unavailable")
+def test_metrics_endpoint_rejects_symlinked_credential_file(tmp_path, monkeypatch):
+    target = tmp_path / "real-token"
+    target.write_text("do-not-follow-symlink\n", encoding="utf-8")
+    target.chmod(0o600)
+    link = tmp_path / "metrics-token"
+    link.symlink_to(target)
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(link))
+    app = create_ingestion_app(tmp_path / "symlink-auth.sqlite3")
+    with TestClient(app) as client:
+        response = client.get(
+            "/metrics",
+            headers={"Authorization": "Bearer do-not-follow-symlink"},
+        )
+    assert response.status_code == 503
+    assert "do-not-follow-symlink" not in response.text
+
+
+@pytest.mark.skipif(os.name != "posix" or not hasattr(os, "mkfifo"), reason="named pipes are unavailable")
+def test_metrics_endpoint_rejects_fifo_without_blocking(tmp_path, monkeypatch):
+    fifo = tmp_path / "metrics-token-fifo"
+    os.mkfifo(fifo, 0o600)
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(fifo))
+    app = create_ingestion_app(tmp_path / "fifo-auth.sqlite3")
+    with TestClient(app) as client:
+        response = client.get("/metrics")
+    assert response.status_code == 503
+
+
+def test_metrics_endpoint_rejects_oversized_credential_file(tmp_path, monkeypatch):
+    token_file = tmp_path / "oversized-token"
+    token_file.write_bytes(b"a" * 4097)
+    token_file.chmod(0o600)
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(token_file))
+    app = create_ingestion_app(tmp_path / "oversized-auth.sqlite3")
+    with TestClient(app) as client:
+        response = client.get("/metrics")
+    assert response.status_code == 503
