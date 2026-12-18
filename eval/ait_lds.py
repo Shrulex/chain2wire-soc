@@ -40,6 +40,7 @@ DEFAULT_MAX_TOTAL_EXPANDED_BYTES = 40 * 1024**3
 DEFAULT_MAX_COMPRESSION_RATIO = 1000.0
 DEFAULT_MAX_EVENT_LINE_BYTES = 8 * 1024**2
 DEFAULT_MAX_LABEL_ROWS_PER_FILE = 1_000_000
+DEFAULT_MAX_TOTAL_LABEL_ROWS = 5_000_000
 DEFAULT_MAX_TOTAL_EVENTS = 50_000_000
 DEFAULT_MAX_ARCHIVE_MEMBERS = 250_000
 _TESTBED_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -273,6 +274,7 @@ def export_ait_archive(
     max_label_rows_per_file: int = DEFAULT_MAX_LABEL_ROWS_PER_FILE,
     max_total_events: int = DEFAULT_MAX_TOTAL_EVENTS,
     max_archive_members: int = DEFAULT_MAX_ARCHIVE_MEMBERS,
+    max_total_label_rows: int = DEFAULT_MAX_TOTAL_LABEL_ROWS,
 ) -> dict[str, Any]:
     """Stream paired AIT log/label ZIP members into a deterministic JSONL.GZ export.
 
@@ -291,6 +293,7 @@ def export_ait_archive(
             max_label_rows_per_file,
             max_total_events,
             max_archive_members,
+            max_total_label_rows,
         )
     ):
         raise AitDatasetError("byte, row and event limits must be positive integers")
@@ -380,6 +383,7 @@ def export_ait_archive(
 
             aggregate = Counter()
             label_frequency: Counter[str] = Counter()
+            total_label_rows = 0
             file_manifest: list[dict[str, Any]] = []
             events_path = staging / "events.jsonl.gz"
             with events_path.open("wb") as binary_output:
@@ -392,14 +396,20 @@ def export_ait_archive(
                 ) as compressed:
                     with io.TextIOWrapper(compressed, encoding="utf-8", newline="\n") as writer:
                         for label_info, log_info, gather_name in paired:
+                            remaining_label_rows = max_total_label_rows - total_label_rows
+                            if remaining_label_rows <= 0:
+                                raise AitDatasetError(
+                                    f"archive exceeds the {max_total_label_rows}-label-row limit"
+                                )
                             annotations, labels_sha, _label_size = _read_ground_truth(
                                 archive,
                                 label_info,
                                 max_member_bytes=max_member_bytes,
                                 max_compression_ratio=max_compression_ratio,
                                 max_line_bytes=max_event_line_bytes,
-                                max_records=max_label_rows_per_file,
+                                max_records=min(max_label_rows_per_file, remaining_label_rows),
                             )
+                            total_label_rows += len(annotations)
                             host = _host_from_gather_name(gather_name)
                             log_digest = hashlib.sha256()
                             log_lines = 0
@@ -485,6 +495,7 @@ def export_ait_archive(
             "events_jsonl_gzip_sha256": events_digest,
             "events_jsonl_gzip_size_bytes": events_bytes,
             "paired_log_file_count": aggregate["log_files"],
+            "label_row_count": total_label_rows,
             "event_count": aggregate["log_lines"],
             "attack_event_count": aggregate["attack_lines"],
             "normal_event_count": aggregate["normal_lines"],
@@ -547,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-label-rows-per-file", type=int, default=DEFAULT_MAX_LABEL_ROWS_PER_FILE)
     parser.add_argument("--max-total-events", type=int, default=DEFAULT_MAX_TOTAL_EVENTS)
     parser.add_argument("--max-archive-members", type=int, default=DEFAULT_MAX_ARCHIVE_MEMBERS)
+    parser.add_argument("--max-total-label-rows", type=int, default=DEFAULT_MAX_TOTAL_LABEL_ROWS)
     args = parser.parse_args(argv)
 
     report = export_ait_archive(
@@ -561,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
         max_label_rows_per_file=args.max_label_rows_per_file,
         max_total_events=args.max_total_events,
         max_archive_members=args.max_archive_members,
+        max_total_label_rows=args.max_total_label_rows,
     )
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
