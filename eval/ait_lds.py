@@ -12,6 +12,7 @@ real-world detection accuracy.
 from __future__ import annotations
 
 import argparse
+import base64
 import gzip
 import hashlib
 import io
@@ -237,6 +238,7 @@ def _write_event(
     sample_material = (
         f"{archive_sha256}\0{testbed}\0{gather_name}\0{line_number}".encode("utf-8")
     )
+    event_bytes = raw_line.rstrip(b"\r\n")
     record = {
         "sample_id": hashlib.sha256(sample_material).hexdigest(),
         "dataset_id": f"{DATASET_ID}:{testbed}",
@@ -252,7 +254,8 @@ def _write_event(
         "label_source": "ait_v2.1_mirrored_line_ground_truth",
         "attack_step_labels": labels,
         "labeling_rules": rules,
-        "raw_event": raw_line.rstrip(b"\r\n").decode("utf-8", errors="replace"),
+        "raw_event_base64": base64.b64encode(event_bytes).decode("ascii"),
+        "raw_event": event_bytes.decode("utf-8", errors="replace"),
     }
     writer.write(json.dumps(record, sort_keys=True, ensure_ascii=True) + "\n")
 
@@ -335,6 +338,16 @@ def export_ait_archive(
                 info for name, info in by_name.items()
                 if "labels" in _safe_member_name(name).parts
             ]
+            mismatched_testbeds = sorted({
+                _safe_member_name(info.filename).parts[0]
+                for info in label_infos
+                if _safe_member_name(info.filename).parts[0] != testbed
+            })
+            if mismatched_testbeds:
+                raise AitDatasetError(
+                    "archive contains labelled files from testbed(s) that do not match "
+                    f"the requested testbed {testbed}: {', '.join(mismatched_testbeds[:5])}"
+                )
             if not label_infos:
                 raise AitDatasetError("AIT archive contains no mirrored labels/ ground-truth files")
 
