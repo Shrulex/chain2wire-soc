@@ -85,8 +85,20 @@ def _metrics_token() -> str:
                 raise PermissionError("metrics credential must be a regular file")
             if metadata.st_size < 1 or metadata.st_size > 4096:
                 raise ValueError("metrics credential file size is invalid")
-            if os.name == "posix" and metadata.st_mode & 0o077:
-                raise PermissionError("metrics credential file permissions must be owner-only")
+            if os.name == "posix":
+                permissions = stat.S_IMODE(metadata.st_mode)
+                owner_only = permissions == 0o600
+                group_read_only = permissions == 0o640
+                if group_read_only:
+                    configured_gid = os.getenv("METRICS_AUTH_TOKEN_GID", "").strip()
+                    if not configured_gid.isdecimal() or metadata.st_gid != int(configured_gid):
+                        raise PermissionError(
+                            "metrics credential group does not match METRICS_AUTH_TOKEN_GID"
+                        )
+                if not (owner_only or group_read_only):
+                    raise PermissionError(
+                        "metrics credential must be 0600 or 0640 with the configured private group"
+                    )
             token = path.read_text(encoding="utf-8").strip()
         except (OSError, UnicodeError, ValueError) as exc:
             raise RuntimeError("metrics credential file is unavailable or insecure") from exc
