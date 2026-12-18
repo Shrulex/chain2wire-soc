@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hmac
 import os
+import stat
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
@@ -65,6 +67,35 @@ def _enabled(default: bool) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _metrics_token() -> str:
+    """Resolve the scrape credential from a protected file or explicit env value.
+
+    A configured file is authoritative: unreadable, empty, non-regular,
+    symlinked, oversized, or group/world-readable files fail closed. Reading
+    the file on each scrape allows atomic credential rotation without restart.
+    """
+    configured_file = os.getenv("METRICS_AUTH_TOKEN_FILE", "").strip()
+    if configured_file:
+        path = Path(configured_file)
+        try:
+            if path.is_symlink():
+                raise PermissionError("metrics credential must not be a symbolic link")
+            metadata = path.stat()
+            if not stat.S_ISREG(metadata.st_mode):
+                raise PermissionError("metrics credential must be a regular file")
+            if metadata.st_size < 1 or metadata.st_size > 4096:
+                raise ValueError("metrics credential file size is invalid")
+            if os.name == "posix" and metadata.st_mode & 0o077:
+                raise PermissionError("metrics credential file permissions must be owner-only")
+            token = path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError, ValueError) as exc:
+            raise RuntimeError("metrics credential file is unavailable or insecure") from exc
+        if not token:
+            raise RuntimeError("metrics credential file is empty")
+        return token
+    return os.getenv("METRICS_AUTH_TOKEN", "").strip()
+
+
 def install_http_metrics(
     app: FastAPI,
     *,
@@ -110,7 +141,10 @@ def install_http_metrics(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> Response:
-        token = os.getenv("METRICS_AUTH_TOKEN", "").strip()
+        try:
+            token = _metrics_token()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail="metrics authentication is unavailable") from exc
         if token:
             supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
             if (
