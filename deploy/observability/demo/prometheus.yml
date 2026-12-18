@@ -7,18 +7,10 @@ rule_files:
   - /etc/prometheus/alerts.yml
 
 scrape_configs:
-  - job_name: chain2wire-demo-ingestion
+  - job_name: chain2wire-demo-api
     metrics_path: /metrics
     static_configs:
-      - targets: ["ingestion-api:8001"]
-    authorization:
-      type: Bearer
-      credentials_file: /run/secrets/metrics-token
-
-  - job_name: chain2wire-demo-soc
-    metrics_path: /metrics
-    static_configs:
-      - targets: ["soc-api:8002"]
+      - targets: ["demo-api:8002"]
     authorization:
       type: Bearer
       credentials_file: /run/secrets/metrics-token
