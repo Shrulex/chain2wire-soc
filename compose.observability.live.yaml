@@ -27,7 +27,7 @@ services:
       - ./deploy/observability/live/alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./.local-secrets/observability/live-metrics-token:/run/secrets/metrics-token:ro
       - prometheus_live_data:/prometheus
-    networks: ["live_private"]
+    networks: ["live_private", "live_observability"]
     depends_on:
       live-api:
         condition: service_healthy
@@ -62,7 +62,7 @@ services:
       - ./deploy/observability/live/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
       - ./deploy/observability/live/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
       - ./deploy/observability/live/dashboard.json:/var/lib/grafana/dashboards/chain2wire-live.json:ro
-    networks: ["live_private"]
+    networks: ["live_observability"]
     depends_on:
       prometheus-live:
         condition: service_started
@@ -79,3 +79,7 @@ services:
 volumes:
   prometheus_live_data:
   grafana_live_data:
+
+networks:
+  live_observability:
+    internal: true
