@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: Chain2Wire DEMO Operations
+    orgId: 1
+    folder: Chain2Wire DEMO
+    type: file
+    disableDeletion: true
+    editable: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
