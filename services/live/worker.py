@@ -216,11 +216,13 @@ def run_worker(
 ) -> None:
     config = settings or LiveSettings.from_env()
     config.validate(role="worker")
-    repo = repository or PostgresLiveRepository(config.database_url)
-    objects = object_store or S3ObjectStore(config)
-    bus = consumer or create_consumer(config)
-    quarantine_bus = dlq_producer or create_dlq_producer(config)
-    stop = stop_event or STOP
+    repo = repository
+    objects = object_store
+    bus = consumer
+    quarantine_bus = dlq_producer
+    owns_repository = repository is None
+    owns_object_store = object_store is None
+    stop = stop_event if stop_event is not None else STOP
 
     def request_stop(_signum: int, _frame: Any) -> None:
         stop.set()
@@ -229,6 +231,14 @@ def run_worker(
     signal.signal(signal.SIGINT, request_stop)
     last_heartbeat = 0.0
     try:
+        if repo is None:
+            repo = PostgresLiveRepository(config.database_url)
+        if objects is None:
+            objects = S3ObjectStore(config)
+        if bus is None:
+            bus = create_consumer(config)
+        if quarantine_bus is None:
+            quarantine_bus = create_dlq_producer(config)
         objects.check()
         repo.check()
         logger.info("LIVE consumer started topic=%s tenant=LIVE", config.kafka_topic)
@@ -286,31 +296,33 @@ def run_worker(
                     sleep(2)
                     break
     finally:
-        try:
+        if bus is not None:
             try:
-                bus.close(autocommit=False)
-            except TypeError:
-                bus.close()
-        except Exception:
-            logger.exception("could not close LIVE Kafka consumer cleanly")
-        try:
-            quarantine_bus.flush(timeout=15)
-        except Exception:
-            logger.exception("could not flush LIVE quarantine producer during shutdown")
-        try:
-            quarantine_bus.close(timeout=15)
-        except Exception:
-            logger.exception("could not close LIVE quarantine producer during shutdown")
-        if object_store is None:
+                try:
+                    bus.close(autocommit=False)
+                except TypeError:
+                    bus.close()
+            except Exception:
+                logger.exception("could not close LIVE Kafka consumer cleanly")
+        if quarantine_bus is not None:
+            try:
+                quarantine_bus.flush(timeout=15)
+            except Exception:
+                logger.exception("could not flush LIVE quarantine producer during shutdown")
+            try:
+                quarantine_bus.close(timeout=15)
+            except Exception:
+                logger.exception("could not close LIVE quarantine producer during shutdown")
+        if owns_object_store and objects is not None:
             try:
                 objects.close()
             except Exception:
                 logger.exception("could not close owned LIVE S3 object-store client")
-        if hasattr(repo, "close"):
+        if owns_repository and repo is not None and hasattr(repo, "close"):
             try:
                 repo.close()
             except Exception:
-                logger.exception("could not close LIVE PostgreSQL repository")
+                logger.exception("could not close owned LIVE PostgreSQL repository")
         logger.info("LIVE consumer stopped cleanly")
 
 
