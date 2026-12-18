@@ -80,6 +80,8 @@ def test_ait_adapter_pairs_label_files_streams_logs_and_marks_only_explicit_pair
     assert [row["label_name"] for row in audit] == ["normal", "attack", "attack", "normal"]
     assert audit[1]["attack_step_labels"] == ["attacker_change_user", "escalate"]
     assert audit[1]["labeling_rules"]["escalate"] == ["attacker.escalate.audit.su.login"]
+    import base64
+    assert base64.b64decode(audit[1]["raw_event_base64"]) == b"user escalated"
     assert {row["group_id"] for row in records} == {"shaw"}
     assert not any("unpaired_host" in row["source_log_path"] for row in records)
 
@@ -215,3 +217,30 @@ def test_ait_adapter_rejects_archive_symlink(tmp_path: Path):
         pytest.skip("symlink creation is unavailable on this platform")
     with pytest.raises(AitDatasetError, match="symbolic link"):
         export_ait_archive(symlink, tmp_path / "out", testbed="shaw")
+
+
+
+def test_ait_adapter_refuses_archive_with_multiple_testbed_roots(tmp_path: Path):
+    archive = tmp_path / "multi-testbed.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+        zipped.writestr("shaw/gather/host/logs/audit.log", "one\n")
+        zipped.writestr("shaw/labels/host/logs/audit.log", "")
+        zipped.writestr("wilson/gather/host/logs/audit.log", "two\n")
+        zipped.writestr("wilson/labels/host/logs/audit.log", "")
+    with pytest.raises(AitDatasetError, match="do not match the requested testbed"):
+        export_ait_archive(archive, tmp_path / "out", testbed="shaw")
+    assert not (tmp_path / "out").exists()
+
+
+def test_ait_adapter_preserves_non_utf8_source_line_bytes(tmp_path: Path):
+    archive = tmp_path / "binary-line.zip"
+    raw = b"event-with-invalid-utf8-\\xff\\xfe\n"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+        zipped.writestr("shaw/gather/host/logs/audit.log", raw)
+        zipped.writestr("shaw/labels/host/logs/audit.log", "")
+    output = tmp_path / "out"
+    export_ait_archive(archive, output, testbed="shaw")
+    row = _read_events(output)[0]
+    import base64
+    assert base64.b64decode(row["raw_event_base64"]) == raw.rstrip(b"\r\n")
+    assert "\ufffd" in row["raw_event"]
