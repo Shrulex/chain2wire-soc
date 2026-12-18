@@ -267,10 +267,10 @@ def run_stream_worker(
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
-    objects.check()
-    repository.check()
-    logger.info("SOC stream worker started mode=%s topic=%s", config.mode, config.kafka_topic)
     try:
+        objects.check()
+        repository.check()
+        logger.info("SOC stream worker started mode=%s topic=%s", config.mode, config.kafka_topic)
         while not stop.is_set():
             batches = bus.poll(timeout_ms=1000, max_records=1)
             messages = [item for records in batches.values() for item in records]
@@ -303,16 +303,31 @@ def run_stream_worker(
                     break
     finally:
         try:
-            bus.close(autocommit=False)
-        except TypeError:
-            bus.close()
+            try:
+                bus.close(autocommit=False)
+            except TypeError:
+                bus.close()
+        except Exception:
+            logger.exception("could not close SOC Kafka consumer cleanly")
         if owned_dlq:
-            quarantine_bus.flush(timeout=15)
-            quarantine_bus.close(timeout=15)
+            try:
+                quarantine_bus.flush(timeout=15)
+            except Exception:
+                logger.exception("could not flush owned SOC quarantine producer")
+            try:
+                quarantine_bus.close(timeout=15)
+            except Exception:
+                logger.exception("could not close owned SOC quarantine producer")
         if object_store is None:
-            objects.close()
+            try:
+                objects.close()
+            except Exception:
+                logger.exception("could not close owned SOC S3 object-store client")
         if store is None:
-            repository.close()
+            try:
+                repository.close()
+            except Exception:
+                logger.exception("could not close owned SOC PostgreSQL repository")
         logger.info("SOC stream worker stopped mode=%s", config.mode)
 
 
