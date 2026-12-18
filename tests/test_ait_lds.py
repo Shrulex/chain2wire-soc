@@ -90,6 +90,7 @@ def test_ait_adapter_pairs_label_files_streams_logs_and_marks_only_explicit_pair
     assert len(manifest["events_jsonl_gzip_sha256"]) == 64
     assert manifest["events_jsonl_gzip_size_bytes"] == (output / "events.jsonl.gz").stat().st_size
     assert manifest["archive_member_count"] == 5
+    assert manifest["label_row_count"] == 2
     assert len(manifest["file_manifest"]) == 2
     assert all(len(row["log_sha256"]) == 64 for row in manifest["file_manifest"])
     assert all(len(row["labels_sha256"]) == 64 for row in manifest["file_manifest"])
@@ -243,3 +244,22 @@ def test_ait_adapter_preserves_non_utf8_source_line_bytes(tmp_path: Path):
     row = _read_events(output)[0]
     assert base64.b64decode(row["raw_event_base64"]) == raw.rstrip(b"\r\n")
     assert "\ufffd" in row["raw_event"]
+
+
+
+def test_ait_adapter_enforces_global_label_row_budget_across_files(tmp_path: Path):
+    archive = tmp_path / "global-label-row-limit.zip"
+    one_label = json.dumps({"line": 1, "labels": ["attack"], "rules": {}}) + "\n"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+        for host in ("host-a", "host-b"):
+            zipped.writestr(f"shaw/gather/{host}/logs/audit.log", "event\n")
+            zipped.writestr(f"shaw/labels/{host}/logs/audit.log", one_label)
+    with pytest.raises(AitDatasetError, match="archive exceeds the 1-label-row limit"):
+        export_ait_archive(
+            archive,
+            tmp_path / "out",
+            testbed="shaw",
+            max_label_rows_per_file=10,
+            max_total_label_rows=1,
+        )
+    assert not (tmp_path / "out").exists()
