@@ -234,7 +234,7 @@ def test_ait_adapter_refuses_archive_with_multiple_testbed_roots(tmp_path: Path)
 
 def test_ait_adapter_preserves_non_utf8_source_line_bytes(tmp_path: Path):
     archive = tmp_path / "binary-line.zip"
-    raw = b"event-with-invalid-utf8-\\xff\\xfe\n"
+    raw = b"event-with-invalid-utf8-" + bytes([255, 254]) + b"\n"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
         zipped.writestr("shaw/gather/host/logs/audit.log", raw)
         zipped.writestr("shaw/labels/host/logs/audit.log", "")
