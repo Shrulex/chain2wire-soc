@@ -2,7 +2,7 @@ groups:
   - name: chain2wire-demo-operations
     rules:
       - alert: Chain2WireDemoScrapeTargetDown
-        expr: up{job=~"chain2wire-demo-.*"} == 0
+        expr: up{job="chain2wire-demo-api"} == 0
         for: 2m
         labels:
           severity: critical
@@ -14,9 +14,9 @@ groups:
       - alert: Chain2WireDemoHighServerErrorRatio
         expr: |
           (
-            sum by (service) (rate(chain2wire_http_requests_total{service=~"ingestion|soc",status=~"5.."}[5m]))
+            sum by (service) (rate(chain2wire_http_requests_total{service="soc",status=~"5.."}[5m]))
             /
-            clamp_min(sum by (service) (rate(chain2wire_http_requests_total{service=~"ingestion|soc"}[5m])), 0.001)
+            clamp_min(sum by (service) (rate(chain2wire_http_requests_total{service="soc"}[5m])), 0.001)
           ) > 0.05
         for: 5m
         labels:
@@ -27,7 +27,7 @@ groups:
           description: Check API logs using the privacy-safe request ID.
 
       - alert: Chain2WireDemoHighP95Latency
-        expr: histogram_quantile(0.95, sum by (le, service) (rate(chain2wire_http_request_duration_seconds_bucket{service=~"ingestion|soc"}[5m]))) > 1
+        expr: histogram_quantile(0.95, sum by (le, service) (rate(chain2wire_http_request_duration_seconds_bucket{service="soc"}[5m]))) > 1
         for: 10m
         labels:
           severity: warning
@@ -36,12 +36,3 @@ groups:
           summary: Chain2Wire DEMO API p95 latency exceeds one second
           description: Inspect request latency and local resource pressure.
 
-      - alert: Chain2WireDemoOutboxBacklog
-        expr: chain2wire_outbox_pending > 100
-        for: 10m
-        labels:
-          severity: warning
-          runtime_mode: demo
-        annotations:
-          summary: Chain2Wire DEMO ingestion outbox backlog exceeds 100 rows
-          description: Check Redpanda availability and publisher failure counters.
