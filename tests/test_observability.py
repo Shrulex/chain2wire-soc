@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from services.ingestion.main import create_app as create_ingestion_app
@@ -83,3 +87,46 @@ def test_metrics_can_be_disabled_without_mounting_public_endpoint(monkeypatch):
     with TestClient(app) as client:
         response = client.get("/metrics")
     assert response.status_code == 404
+
+
+def test_metrics_endpoint_accepts_owner_only_token_file(tmp_path, monkeypatch):
+    token_file = tmp_path / "metrics-token"
+    token_file.write_text("file-based-metrics-secret\n", encoding="utf-8")
+    if os.name == "posix":
+        token_file.chmod(0o600)
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(token_file))
+    monkeypatch.setenv("METRICS_AUTH_TOKEN", "must-not-be-used")
+    app = create_ingestion_app(tmp_path / "file-auth.sqlite3")
+    with TestClient(app) as client:
+        denied = client.get("/metrics")
+        wrong = client.get("/metrics", headers={"Authorization": "Bearer must-not-be-used"})
+        allowed = client.get("/metrics", headers={"Authorization": "Bearer file-based-metrics-secret"})
+    assert denied.status_code == 401
+    assert wrong.status_code == 401
+    assert allowed.status_code == 200
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file-mode checks are unavailable")
+def test_metrics_endpoint_fails_closed_for_group_or_world_readable_token_file(tmp_path, monkeypatch):
+    token_file = tmp_path / "unsafe-token"
+    token_file.write_text("unsafe-file-secret\n", encoding="utf-8")
+    token_file.chmod(0o644)
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(token_file))
+    monkeypatch.setenv("METRICS_AUTH_TOKEN", "fallback-must-not-be-used")
+    app = create_ingestion_app(tmp_path / "unsafe-auth.sqlite3")
+    with TestClient(app) as client:
+        response = client.get("/metrics", headers={"Authorization": "Bearer unsafe-file-secret"})
+    assert response.status_code == 503
+    assert "unsafe-file-secret" not in response.text
+
+
+def test_metrics_endpoint_fails_closed_for_missing_configured_token_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    monkeypatch.setenv("METRICS_AUTH_TOKEN_FILE", str(tmp_path / "missing-token"))
+    monkeypatch.setenv("METRICS_AUTH_TOKEN", "fallback-must-not-be-used")
+    app = create_ingestion_app(tmp_path / "missing-auth.sqlite3")
+    with TestClient(app) as client:
+        response = client.get("/metrics", headers={"Authorization": "Bearer fallback-must-not-be-used"})
+    assert response.status_code == 503
