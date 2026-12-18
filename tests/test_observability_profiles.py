@@ -83,15 +83,15 @@ def test_demo_and_live_grafana_datasources_and_dashboards_do_not_cross_modes():
 def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
     compose = _yaml("compose.observability.demo.yaml")
     services = compose["services"]
-    uid = chr(36) + "{OBSERVABILITY_UID:-1000}"
+    gid = chr(36) + "{OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     assert services["prometheus-demo"]["profiles"] == ["observability-demo"]
     assert services["grafana-demo"]["profiles"] == ["observability-demo"]
     assert services["prometheus-demo"]["networks"] == ["default", "demo_observability"]
     assert services["grafana-demo"]["networks"] == ["demo_observability"]
     assert set(_ports(services["prometheus-demo"])) == {"127.0.0.1:9090:9090"}
     assert set(_ports(services["grafana-demo"])) == {"127.0.0.1:3030:3000"}
-    assert services["prometheus-demo"]["user"] == uid + ":65534"
-    assert services["grafana-demo"]["user"] == uid + ":0"
+    assert gid in services["prometheus-demo"]["group_add"]
+    assert gid in services["grafana-demo"]["group_add"]
     assert all(
         port.startswith("127.0.0.1:")
         for service in services.values()
@@ -103,6 +103,8 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
         assert services[service_name]["environment"]["METRICS_AUTH_TOKEN_FILE"] == (
             "/run/secrets/metrics-token"
         )
+        assert services[service_name]["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
+        assert gid in services[service_name]["group_add"]
         assert ".local-secrets/observability/demo-metrics-token" in _mount_sources(
             services[service_name]
         )
@@ -117,15 +119,15 @@ def test_demo_observability_compose_is_loopback_bound_and_network_isolated():
 def test_live_observability_compose_only_attaches_scraper_to_live_private_network():
     compose = _yaml("compose.observability.live.yaml")
     services = compose["services"]
-    uid = chr(36) + "{OBSERVABILITY_UID:-1000}"
+    gid = chr(36) + "{OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     assert services["prometheus-live"]["profiles"] == ["observability-live"]
     assert services["grafana-live"]["profiles"] == ["observability-live"]
     assert services["prometheus-live"]["networks"] == ["live_private", "live_observability"]
     assert services["grafana-live"]["networks"] == ["live_observability"]
     assert set(_ports(services["prometheus-live"])) == {"127.0.0.1:9091:9090"}
     assert set(_ports(services["grafana-live"])) == {"127.0.0.1:3300:3000"}
-    assert services["prometheus-live"]["user"] == uid + ":65534"
-    assert services["grafana-live"]["user"] == uid + ":0"
+    assert gid in services["prometheus-live"]["group_add"]
+    assert gid in services["grafana-live"]["group_add"]
     assert all(
         port.startswith("127.0.0.1:")
         for service in services.values()
@@ -135,6 +137,8 @@ def test_live_observability_compose_only_attaches_scraper_to_live_private_networ
 
     live_api = services["live-api"]
     assert live_api["environment"]["METRICS_AUTH_TOKEN_FILE"] == "/run/secrets/metrics-token"
+    assert live_api["environment"]["METRICS_AUTH_TOKEN_GID"] == gid
+    assert gid in live_api["group_add"]
     assert ".local-secrets/observability/live-metrics-token" in _mount_sources(live_api)
     assert ".local-secrets/observability/live-metrics-token" in _mount_sources(
         services["prometheus-live"]
@@ -164,7 +168,8 @@ def test_monitoring_secret_bootstrap_creates_distinct_owner_only_mode_files(tmp_
     if os.name == "posix":
         assert (demo_metrics.parent.stat().st_mode & 0o777) == 0o700
         for path in (demo_metrics, demo_grafana, live_metrics, live_grafana):
-            assert (path.stat().st_mode & 0o777) == 0o600
+            assert (path.stat().st_mode & 0o777) == 0o640
+            assert path.stat().st_gid == os.getgid()
 
 
 def test_monitoring_secret_bootstrap_refuses_overwrite_and_preserves_existing_values(tmp_path):
