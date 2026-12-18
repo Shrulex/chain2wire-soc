@@ -227,11 +227,11 @@ def run_worker(
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
-    objects.check()
-    repo.check()
-    logger.info("LIVE consumer started topic=%s tenant=LIVE", config.kafka_topic)
     last_heartbeat = 0.0
     try:
+        objects.check()
+        repo.check()
+        logger.info("LIVE consumer started topic=%s tenant=LIVE", config.kafka_topic)
         while not stop.is_set():
             batches = bus.poll(timeout_ms=1000, max_records=1)
             messages = [message for records in batches.values() for message in records]
@@ -287,15 +287,30 @@ def run_worker(
                     break
     finally:
         try:
-            bus.close(autocommit=False)
-        except TypeError:
-            bus.close()
-        quarantine_bus.flush(timeout=15)
-        quarantine_bus.close(timeout=15)
+            try:
+                bus.close(autocommit=False)
+            except TypeError:
+                bus.close()
+        except Exception:
+            logger.exception("could not close LIVE Kafka consumer cleanly")
+        try:
+            quarantine_bus.flush(timeout=15)
+        except Exception:
+            logger.exception("could not flush LIVE quarantine producer during shutdown")
+        try:
+            quarantine_bus.close(timeout=15)
+        except Exception:
+            logger.exception("could not close LIVE quarantine producer during shutdown")
         if object_store is None:
-            objects.close()
+            try:
+                objects.close()
+            except Exception:
+                logger.exception("could not close owned LIVE S3 object-store client")
         if hasattr(repo, "close"):
-            repo.close()
+            try:
+                repo.close()
+            except Exception:
+                logger.exception("could not close LIVE PostgreSQL repository")
         logger.info("LIVE consumer stopped cleanly")
 
 
