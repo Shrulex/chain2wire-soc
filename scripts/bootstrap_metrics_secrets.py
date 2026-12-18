@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create mode-isolated metrics scrape and Grafana administrator credentials.
 
-Files are created once with exclusive-create semantics, owner-only permissions,
+Files are created once with exclusive-create semantics, private-primary-group permissions,
 and fsync. Existing credentials are never overwritten or printed.
 """
 from __future__ import annotations
@@ -39,9 +39,10 @@ def create_secret_bundle(mode: str, directory: str | Path = ".local-secrets/obse
             "run as a non-root WSL/Linux user with a non-root private primary group"
         )
 
+    group_read_permissions = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP
     specifications = (
-        (root / f"{selected}-metrics-token", secrets.token_urlsafe(48), stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP),
-        (root / f"{selected}-grafana-admin", secrets.token_urlsafe(32), stat.S_IRUSR | stat.S_IWUSR),
+        (root / f"{selected}-metrics-token", secrets.token_urlsafe(48), group_read_permissions),
+        (root / f"{selected}-grafana-admin", secrets.token_urlsafe(32), group_read_permissions),
     )
     created: list[Path] = []
     try:
