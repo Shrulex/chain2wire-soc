@@ -44,7 +44,7 @@ This endpoint is instrumentation only. Optional local Prometheus/Grafana stacks 
 
 Run these commands from the repository root inside WSL/Linux. Secret creation refuses non-POSIX hosts because Windows ACLs cannot be verified using POSIX mode bits.
 
-Use a non-root WSL/Linux account with a private primary group. Export that primary group ID before creating secrets or starting Compose. The bootstrap rejects the root group (GID 0):
+Use a non-root WSL/Linux account with a private primary group. Export that primary group ID before creating secrets or starting Compose. The bootstrap rejects root execution (effective UID 0) and the root primary group (GID 0):
 
 ~~~bash
 export OBSERVABILITY_GID="$(id -g)"
