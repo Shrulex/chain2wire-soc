@@ -5,19 +5,26 @@ services:
   ingestion-api:
     environment:
       METRICS_AUTH_TOKEN_FILE: /run/secrets/metrics-token
+      METRICS_AUTH_TOKEN_GID: "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    group_add:
+      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     volumes:
       - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
 
   soc-api:
     environment:
       METRICS_AUTH_TOKEN_FILE: /run/secrets/metrics-token
+      METRICS_AUTH_TOKEN_GID: "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
+    group_add:
+      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     volumes:
       - ./.local-secrets/observability/demo-metrics-token:/run/secrets/metrics-token:ro
 
   prometheus-demo:
     image: prom/prometheus:v3.17.0
-    user: "${OBSERVABILITY_UID:-1000}:65534"
     profiles: ["observability-demo"]
+    group_add:
+      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -48,8 +55,9 @@ services:
 
   grafana-demo:
     image: grafana/grafana:13.4.0
-    user: "${OBSERVABILITY_UID:-1000}:0"
     profiles: ["observability-demo"]
+    group_add:
+      - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-admin-password
