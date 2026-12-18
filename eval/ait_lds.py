@@ -328,7 +328,7 @@ def export_ait_archive(
             for info in infos:
                 if info.is_dir():
                     continue
-                path = _safe_member_name(info.filename)
+                _safe_member_name(info.filename)
                 if info.filename in by_name:
                     raise AitDatasetError(f"duplicate ZIP member name: {info.filename}")
                 if _is_symlink(info):
