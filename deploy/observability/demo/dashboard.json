@@ -1,0 +1,128 @@
+{
+  "uid": "chain2wire-demo-ops",
+  "title": "Chain2Wire DEMO Operations",
+  "tags": [
+    "chain2wire",
+    "demo",
+    "operations"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP requests / second",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-demo-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (service, status) (rate(chain2wire_http_requests_total[5m]))",
+          "refId": "A",
+          "legendFormat": "{{service}} {{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP p95 latency",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-demo-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(chain2wire_http_request_duration_seconds_bucket[5m])))",
+          "refId": "A",
+          "legendFormat": "{{service}} p95"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Pending ingestion outbox rows",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-demo-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "chain2wire_outbox_pending",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Normalized telemetry events / second",
+      "gridPos": {
+        "h": 8,
+        "w": 18,
+        "x": 6,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-demo-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (source_format, outcome) (rate(chain2wire_telemetry_events_total[5m]))",
+          "refId": "A",
+          "legendFormat": "{{source_format}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Typed SOC records / second",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-demo-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (record_type, outcome) (rate(chain2wire_soc_records_total[5m]))",
+          "refId": "A",
+          "legendFormat": "{{record_type}} {{outcome}}"
+        }
+      ]
+    }
+  ]
+}
