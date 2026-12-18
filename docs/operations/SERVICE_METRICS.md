@@ -56,15 +56,16 @@ export OBSERVABILITY_GID="$(id -g)"
 python scripts/bootstrap_metrics_secrets.py --mode demo
 docker compose \
   -f docker-compose.yml \
+  -f compose.demo.yaml \
   -f compose.observability.demo.yaml \
-  --profile full-lab \
+  --profile demo \
   --profile observability-demo \
   up --build
 ~~~
 
 Open Grafana at http://127.0.0.1:3030 and Prometheus at http://127.0.0.1:9090.
 
-The DEMO scraper targets only ingestion-api:8001 and soc-api:8002. Grafana is on the isolated demo_observability network and cannot directly reach either API. Only Prometheus is attached to the application network used for scraping.
+The DEMO scraper targets only the unified demo-api:8002 inside demo_private. It does not scrape the legacy full-lab ingestion-api or soc-api services. Grafana is on the isolated demo_observability network and cannot directly reach demo-api; only Prometheus is attached to the application network used for scraping.
 
 ### LIVE
 
