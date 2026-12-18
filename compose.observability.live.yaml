@@ -10,7 +10,6 @@ services:
       METRICS_AUTH_TOKEN_FILE: /run/secrets/metrics-token
       METRICS_AUTH_TOKEN_GID: "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     group_add:
-      - "${KAFKA_CERT_GID:-1000}"
       - "${OBSERVABILITY_GID:?Set OBSERVABILITY_GID to the WSL primary group ID}"
     volumes:
       - ./.local-secrets/observability/live-metrics-token:/run/secrets/metrics-token:ro
