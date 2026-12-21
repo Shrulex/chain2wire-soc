@@ -10,6 +10,8 @@ from shared.schemas import (
     EncryptedFlowAlert,
     FlowDriftObservation,
     SandboxVerdict,
+    SecurityTelemetryEvent,
+    ZeekConnectionEvent,
     SigmaRuleMatchEvent,
     VerificationVerdict,
 )
@@ -416,3 +418,95 @@ def test_sigma_match_with_missing_source_event_remains_unlinked_context():
 
     assert incident.edges == []
     assert incident.sigma_match_ids == ["sigma-match-001"]
+
+
+def _telemetry(**overrides):
+    values = {
+        "event_id": "telemetry-001",
+        "scenario_id": "scenario-001",
+        "timestamp": "2026-12-20T10:00:00Z",
+        "source_name": "suricata",
+        "source_format": "suricata-eve-json",
+        "canonical_record_sha256": "a" * 64,
+        "timestamp_quality": "source",
+        "category": "network",
+        "src_ip": "192.0.2.10",
+        "src_port": 53000,
+        "dst_ip": "198.51.100.20",
+        "dst_port": 443,
+        "protocol": "tcp",
+    }
+    values.update(overrides)
+    return SecurityTelemetryEvent(**values)
+
+
+def _zeek(**overrides):
+    values = {
+        "event_id": "zeek-001",
+        "scenario_id": "scenario-001",
+        "timestamp": "2026-12-20T10:00:02Z",
+        "zeek_uid": "Ctest001",
+        "src_ip": "192.0.2.10",
+        "src_port": 53000,
+        "dst_ip": "198.51.100.20",
+        "dst_port": 443,
+        "transport_protocol": "tcp",
+        "application_protocol": "https",
+    }
+    values.update(overrides)
+    return ZeekConnectionEvent(**values)
+
+
+def test_endpoint_and_time_match_is_context_not_causal_edge():
+    incident = ProvenanceCorrelator(context_window_seconds=5).correlate(
+        [code_alert(commit_sha="b" * 40), flow_alert(commit_sha="c" * 40),
+         _telemetry(), _zeek()],
+        "scenario-001",
+    )
+    assert incident.edges == []
+    assert len(incident.contextual_associations) == 1
+    association = incident.contextual_associations[0]
+    assert association.status == "matched"
+    assert association.target_record_id == "zeek-001"
+    assert association.relation == "endpoint_tuple_within_time_window_non_causal"
+    assert association.time_delta_seconds == pytest.approx(2.0)
+
+
+def test_context_match_rejects_ingest_time_as_source_causality():
+    incident = ProvenanceCorrelator().correlate(
+        [_telemetry(timestamp_quality="ingest_time"), _zeek()],
+        "scenario-001",
+    )
+    assert incident.contextual_associations == []
+
+
+def test_context_match_reports_ambiguous_port_reuse_without_selecting_target():
+    second = _zeek(
+        event_id="zeek-002",
+        zeek_uid="Ctest002",
+        timestamp="2026-12-20T10:00:03Z",
+    )
+    incident = ProvenanceCorrelator().correlate(
+        [_telemetry(), _zeek(), second],
+        "scenario-001",
+    )
+    assert len(incident.contextual_associations) == 1
+    association = incident.contextual_associations[0]
+    assert association.status == "ambiguous"
+    assert association.target_record_id is None
+    assert set(association.candidate_record_ids) == {"zeek-001", "zeek-002"}
+
+
+def test_context_match_requires_full_endpoint_tuple_and_transport():
+    partial = _telemetry(dst_port=None)
+    incident = ProvenanceCorrelator().correlate(
+        [partial, _zeek()],
+        "scenario-001",
+    )
+    assert incident.contextual_associations == []
+
+
+def test_context_window_must_be_bounded_and_finite():
+    for value in (0, -1, 301, float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="context_window_seconds"):
+            ProvenanceCorrelator(context_window_seconds=value)
