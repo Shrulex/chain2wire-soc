@@ -98,6 +98,37 @@ class CorrelationEdge(BaseModel):
     evidence_refs: list[str] = Field(default_factory=list)
 
 
+class ContextualAssociation(BaseModel):
+    """Non-causal endpoint/time association for analyst context only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    association_id: str = Field(min_length=1)
+    source_record_id: str = Field(min_length=1)
+    source_record_type: Literal["security_telemetry"] = "security_telemetry"
+    target_record_type: Literal["zeek_connection"] = "zeek_connection"
+    status: Literal["matched", "ambiguous"]
+    relation: Literal["endpoint_tuple_within_time_window_non_causal"] = (
+        "endpoint_tuple_within_time_window_non_causal"
+    )
+    target_record_id: str | None = None
+    candidate_record_ids: list[str] = Field(min_length=1)
+    matched_fields: list[str] = Field(min_length=1)
+    time_delta_seconds: float | None = Field(default=None, ge=0.0)
+    window_seconds: float = Field(gt=0.0)
+
+    @model_validator(mode="after")
+    def validate_contextual_status(self) -> "ContextualAssociation":
+        if self.status == "matched":
+            if not self.target_record_id or self.candidate_record_ids != [self.target_record_id]:
+                raise ValueError("a matched contextual association must identify exactly one target")
+            if self.time_delta_seconds is None:
+                raise ValueError("a matched contextual association requires a time delta")
+        elif self.target_record_id is not None or len(self.candidate_record_ids) < 2:
+            raise ValueError("an ambiguous contextual association requires multiple candidates and no selected target")
+        return self
+
+
 class CorrelatedIncident(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -111,6 +142,7 @@ class CorrelatedIncident(BaseModel):
     drift_observation_ids: list[str] = Field(default_factory=list)
     sigma_match_ids: list[str] = Field(default_factory=list)
     edges: list[CorrelationEdge] = Field(default_factory=list)
+    contextual_associations: list[ContextualAssociation] = Field(default_factory=list)
     evidence_refs: list[str] = Field(default_factory=list)
 
 
