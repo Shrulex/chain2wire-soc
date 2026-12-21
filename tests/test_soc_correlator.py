@@ -474,7 +474,7 @@ def test_endpoint_and_time_match_is_context_not_causal_edge():
 
 def test_context_match_rejects_ingest_time_as_source_causality():
     incident = ProvenanceCorrelator().correlate(
-        [_telemetry(timestamp_quality="ingest_time"), _zeek()],
+        [code_alert(), _telemetry(timestamp_quality="ingest_time"), _zeek()],
         "scenario-001",
     )
     assert incident.contextual_associations == []
@@ -487,7 +487,7 @@ def test_context_match_reports_ambiguous_port_reuse_without_selecting_target():
         timestamp="2026-12-20T10:00:03Z",
     )
     incident = ProvenanceCorrelator().correlate(
-        [_telemetry(), _zeek(), second],
+        [code_alert(), _telemetry(), _zeek(), second],
         "scenario-001",
     )
     assert len(incident.contextual_associations) == 1
@@ -500,7 +500,7 @@ def test_context_match_reports_ambiguous_port_reuse_without_selecting_target():
 def test_context_match_requires_full_endpoint_tuple_and_transport():
     partial = _telemetry(dst_port=None)
     incident = ProvenanceCorrelator().correlate(
-        [partial, _zeek()],
+        [code_alert(), partial, _zeek()],
         "scenario-001",
     )
     assert incident.contextual_associations == []
