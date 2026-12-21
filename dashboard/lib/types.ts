@@ -29,6 +29,20 @@ export type CorrelationEdge = {
   evidence_refs: string[];
 };
 
+export type ContextualAssociation = {
+  association_id: string;
+  source_record_id: string;
+  source_record_type: "security_telemetry";
+  target_record_type: "zeek_connection";
+  status: "matched" | "ambiguous";
+  relation: "endpoint_tuple_within_time_window_non_causal";
+  target_record_id?: string | null;
+  candidate_record_ids: string[];
+  matched_fields: string[];
+  time_delta_seconds?: number | null;
+  window_seconds: number;
+};
+
 export type Incident = {
   incident_id: string;
   scenario_id: string;
@@ -39,6 +53,7 @@ export type Incident = {
   sandbox_verdict_ids: string[];
   drift_observation_ids?: string[];
   edges: CorrelationEdge[];
+  contextual_associations?: ContextualAssociation[];
   evidence_refs: string[];
   decision?: Decision | null;
 };
