@@ -1,8 +1,10 @@
-"""Explicit-identifier provenance correlation; never links by time proximity."""
+"""Explicit provenance edges plus separately typed non-causal endpoint/time context."""
 from __future__ import annotations
 
 import hashlib
 import json
+import ipaddress
+import math
 from itertools import combinations
 from typing import Iterable
 
@@ -12,10 +14,13 @@ from shared.schemas import (
     FlowDriftObservation,
     SandboxVerdict,
     SigmaRuleMatchEvent,
+    SecurityTelemetryEvent,
+    ZeekConnectionEvent,
 )
 from services.soc.models import (
     CorrelatedIncident,
     CorrelationEdge,
+    ContextualAssociation,
     SocRecord,
     get_alert_id,
     get_record_id,
@@ -80,8 +85,115 @@ def _explicit_matches(left: SocRecord, right: SocRecord) -> tuple[list[str], lis
     return sorted(set(matched)), shared_refs
 
 
+def _normalise_transport(value: object) -> str | None:
+    raw = str(getattr(value, "value", value)).strip().casefold()
+    if raw == "quic":
+        return "udp"
+    return raw if raw in {"tcp", "udp"} else None
+
+
+def _endpoint_context_key(record: SecurityTelemetryEvent | ZeekConnectionEvent) -> tuple | None:
+    if isinstance(record, SecurityTelemetryEvent):
+        src_ip, dst_ip = record.src_ip, record.dst_ip
+        src_port, dst_port = record.src_port, record.dst_port
+        transport = _normalise_transport(record.protocol)
+    else:
+        src_ip, dst_ip = record.src_ip, record.dst_ip
+        src_port, dst_port = record.src_port, record.dst_port
+        transport = _normalise_transport(record.transport_protocol)
+
+    if None in (src_ip, dst_ip, src_port, dst_port) or transport is None:
+        return None
+    try:
+        endpoints = sorted((
+            (ipaddress.ip_address(str(src_ip)).compressed, int(src_port)),
+            (ipaddress.ip_address(str(dst_ip)).compressed, int(dst_port)),
+        ))
+    except (TypeError, ValueError):
+        return None
+    return (transport, endpoints[0], endpoints[1])
+
+
+def _build_contextual_associations(
+    records: list[SocRecord],
+    *,
+    window_seconds: float,
+) -> list[ContextualAssociation]:
+    """Join only complete endpoint tuples and trusted source timestamps.
+
+    These associations are intentionally not CorrelationEdge instances. Ambiguous
+    port-reuse candidates are surfaced without selecting a target.
+    """
+    zeek_by_key: dict[tuple, list[ZeekConnectionEvent]] = {}
+    for record in records:
+        if isinstance(record, ZeekConnectionEvent):
+            key = _endpoint_context_key(record)
+            if key is not None:
+                zeek_by_key.setdefault(key, []).append(record)
+
+    for candidates in zeek_by_key.values():
+        candidates.sort(key=lambda item: item.timestamp)
+
+    associations: list[ContextualAssociation] = []
+    for telemetry in records:
+        if not isinstance(telemetry, SecurityTelemetryEvent):
+            continue
+        if telemetry.timestamp_quality != "source":
+            continue
+        key = _endpoint_context_key(telemetry)
+        if key is None:
+            continue
+
+        matches = [
+            candidate for candidate in zeek_by_key.get(key, [])
+            if abs((telemetry.timestamp - candidate.timestamp).total_seconds()) <= window_seconds
+        ]
+        if not matches:
+            continue
+
+        candidate_ids = sorted(candidate.event_id for candidate in matches)
+        is_ambiguous = len(candidate_ids) > 1
+        target = None if is_ambiguous else candidate_ids[0]
+        delta = None
+        if target is not None:
+            target_record = next(candidate for candidate in matches if candidate.event_id == target)
+            delta = abs((telemetry.timestamp - target_record.timestamp).total_seconds())
+
+        digest = hashlib.sha256(json.dumps(
+            [telemetry.event_id, candidate_ids, window_seconds],
+            separators=(",", ":"),
+        ).encode("utf-8")).hexdigest()[:20]
+        associations.append(ContextualAssociation(
+            association_id=f"context-{digest}",
+            source_record_id=telemetry.event_id,
+            status="ambiguous" if is_ambiguous else "matched",
+            target_record_id=target,
+            candidate_record_ids=candidate_ids,
+            matched_fields=[
+                "source_and_destination_ip",
+                "source_and_destination_port",
+                "transport_protocol",
+                "source_timestamp_within_window",
+            ],
+            time_delta_seconds=delta,
+            window_seconds=window_seconds,
+        ))
+
+    return sorted(associations, key=lambda item: item.association_id)
+
+
 class ProvenanceCorrelator:
-    """Builds edges only from explicit identifiers or exact evidence references."""
+    """Builds causal edges only from explicit identifiers; endpoint/time matches remain context."""
+
+    def __init__(self, *, context_window_seconds: float = 5.0) -> None:
+        if (
+            isinstance(context_window_seconds, bool)
+            or not isinstance(context_window_seconds, (int, float))
+            or not math.isfinite(float(context_window_seconds))
+            or not 0.0 < float(context_window_seconds) <= 300.0
+        ):
+            raise ValueError("context_window_seconds must be finite and in (0, 300]")
+        self.context_window_seconds = float(context_window_seconds)
 
     def correlate(self, records: Iterable[SocRecord], scenario_id: str) -> CorrelatedIncident:
         scenario_records = [
@@ -142,6 +254,10 @@ class ProvenanceCorrelator:
                 separators=(",", ":"),
             ).encode("utf-8")
         ).hexdigest()[:24]
+        contextual_associations = _build_contextual_associations(
+            scenario_records,
+            window_seconds=self.context_window_seconds,
+        )
         evidence_refs = sorted({
             reference
             for record in scenario_records
@@ -160,5 +276,6 @@ class ProvenanceCorrelator:
             }),
             sigma_match_ids=sorted({r.event_id for r in sigma_matches}),
             edges=sorted(edges, key=lambda edge: edge.edge_id),
+            contextual_associations=contextual_associations,
             evidence_refs=evidence_refs,
         )
