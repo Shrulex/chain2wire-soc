@@ -201,6 +201,27 @@ def summarize_record(record: SocRecord) -> dict[str, Any]:
         },
         "details": {},
     }
+    if isinstance(record, SecurityTelemetryEvent):
+        result["details"] = {
+            "source_name": record.source_name,
+            "source_format": record.source_format,
+            "category": record.category,
+            "action": record.action,
+            "severity": record.severity,
+            "outcome": record.outcome,
+            "host_name": record.host_name,
+            "user_name": record.user_name,
+            "process_name": record.process_name,
+            "process_id": record.process_id,
+            "parent_process_id": record.parent_process_id,
+            "executable": record.executable,
+            "source_ip": str(record.src_ip) if record.src_ip is not None else None,
+            "source_port": record.src_port,
+            "destination_ip": str(record.dst_ip) if record.dst_ip is not None else None,
+            "destination_port": record.dst_port,
+            "protocol": record.protocol,
+            "timestamp_quality": record.timestamp_quality,
+        }
 
     if isinstance(record, CodeStaticCandidate):
         result["details"] = {
