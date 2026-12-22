@@ -2345,6 +2345,38 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     if restored_record is None:
         raise RuntimeError("LIVE PostgreSQL event was not present after database and worker restart")
 
+    restored_context_detail = expect(
+        base + "/v1/incidents/" + context_correlation["incident_id"],
+        token=read_token,
+    )
+    restored_context_incident = (
+        restored_context_detail.get("incident")
+        if isinstance(restored_context_detail, dict) else None
+    )
+    if not isinstance(restored_context_incident, dict):
+        raise RuntimeError("LIVE contextual incident did not survive PostgreSQL/API restart")
+    restored_context_associations = restored_context_incident.get("contextual_associations")
+    expected_association = context_correlation.get("contextual_association")
+    expected_association_id = (
+        expected_association.get("association_id")
+        if isinstance(expected_association, dict) else None
+    )
+    if not isinstance(restored_context_associations, list) or not any(
+        isinstance(item, dict)
+        and item.get("association_id") == expected_association_id
+        and item.get("status") == "matched"
+        for item in restored_context_associations
+    ):
+        raise RuntimeError("LIVE contextual association did not survive PostgreSQL/API restart")
+    restored_context_evidence = restored_context_incident.get("evidence")
+    restored_context_evidence_types = {
+        item.get("event_type")
+        for item in restored_context_evidence
+        if isinstance(item, dict) and isinstance(item.get("event_type"), str)
+    } if isinstance(restored_context_evidence, list) else set()
+    if not required_evidence.issubset(restored_context_evidence_types):
+        raise RuntimeError("LIVE contextual evidence links did not survive PostgreSQL/API restart")
+
     _verify_live_raw_object_after_restart(
         bucket=raw_object["bucket"],
         key=raw_object["key"],
