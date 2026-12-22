@@ -344,3 +344,19 @@ python -m services.soc.demo_cli reset
 Each scenario emits inert, schema-validated synthetic records through the DEMO Kafka topic and object bucket. The dashboard timeline shows the broker/worker ingestion and I-C-J/provenance stages when the worker completes them. The reset increments a DEMO epoch, clears only DEMO records/incidents/runs and deletes only the DEMO prefix from the DEMO buckets. Any already queued message from an earlier epoch is discarded by the worker. It cannot address LIVE database tables, buckets, topics, credentials or SOAR actions.
 
 The DEMO profile retains static, distinct local operator tokens for the examiner lab. For public exposure, put the dashboard behind the provided HTTPS ingress and do not publish the API, PostgreSQL, MinIO or Redpanda ports. The existing Render Free dashboard remains the older read-only synthetic showcase; it is not this interactive profile.
+
+
+## LIVE dashboard workflow — Zeek and late-arriving context
+
+The local LIVE dashboard is served at `http://127.0.0.1:3000/live` by the LIVE Compose profile. The page uses the server-side `LIVE_SOC_API_BASE_URL` proxy; do not point it at the public read-only Render API.
+
+1. Enter an investigation `scenario_id` that matches the code/flow alerts already in the case.
+2. Upload Zeek `conn.log` JSONL or TSV from the telemetry panel. Choose the explicit format when known; `auto` is available for supported input detection. The upload is bounded and the raw source is retained in the LIVE raw bucket.
+3. Add a typed pull-request or build event through the context panel. Supply a stable `event_id`, the same `scenario_id`, and the explicit provenance identifiers such as `commit_sha`, `pr_id`, `build_id` or `container_id`.
+4. Refresh the incident list. The network-context column reports `matched` or `ambiguous`, the candidate Zeek record IDs and the bounded time delta. The evidence list on incident detail contains the original alerts and the late context records.
+
+The context API is `POST /v1/context` and accepts only `pull_request`, `build_scenario` and `zeek_connection`; it does not accept detector verdicts. File telemetry uses `POST /v1/telemetry`. Use an Analyst/Admin/Ingestor JWT with `context:write` for context, an Ingestor JWT with `telemetry:write` for telemetry, and a Read-Only/Analyst/Admin JWT with `live:read` to inspect cases. Context identifiers must be stable, bounded and free of control characters.
+
+**Interpretation boundary:** explicit shared identifiers (for example, the same commit SHA) can create provenance edges. Endpoint/time matching between Suricata telemetry and Zeek connection metadata is a contextual association only. An `ambiguous` association is retained with its candidate IDs; it is never promoted to a causal edge or a detector verdict. Late context re-analysis preserves the existing incident ID and enriches its evidence rather than creating a second case.
+
+The dashboard and API do not make LIVE writes available on the hosted Render showcase. Run the isolated LIVE profile locally or in an appropriately provisioned private environment; see the no-charge and hosted-LIVE boundary above.
