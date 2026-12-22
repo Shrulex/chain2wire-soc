@@ -137,6 +137,7 @@ def create_app(
             allowed_roles = {
                 "telemetry:write": ("Admin", "Ingestor"),
                 "alert:write": ("Admin", "Ingestor", "Analyst"),
+                "context:write": ("Admin", "Ingestor", "Analyst"),
                 "live:read": ("Admin", "Read-Only", "Ingestor", "Analyst"),
             }[scope]
             try:
@@ -154,6 +155,7 @@ def create_app(
         tokens = {
             "telemetry:write": config.ingest_token,
             "alert:write": config.alert_token,
+            "context:write": config.alert_token,
             "live:read": config.read_token,
         }
         expected = tokens[scope]
@@ -345,9 +347,9 @@ def create_app(
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
         """Accept strict, typed PR/build/Zeek context; never a detector verdict."""
-        fingerprint = authenticate(authorization, "alert:write", request)
+        fingerprint = authenticate(authorization, "context:write", request)
         repo, objects, bus = state(request)
-        rate_limit(repo, "alert:write", fingerprint, config.alert_rpm)
+        rate_limit(repo, "context:write", fingerprint, config.alert_rpm)
         if record_request.record_type not in {"pull_request", "build_scenario", "zeek_connection"}:
             raise HTTPException(
                 status_code=422,
