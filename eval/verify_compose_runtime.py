@@ -1425,11 +1425,288 @@ def verify_demo(timeout: int = 150) -> dict[str, Any]:
     }
 
 
+def _exercise_live_context_correlation(
+    base: str,
+    *,
+    ingest_token: str,
+    analyst_token: str,
+    read_token: str,
+    timeout: int = 120,
+) -> dict[str, Any]:
+    """Exercise alert -> late build/telemetry/Zeek context through the real LIVE worker."""
+    now = datetime.now(timezone.utc)
+    scenario_id = "compose-context-" + now.strftime("%Y%m%d%H%M%S%f")
+    commit_sha = "a" * 40
+    timestamp = now.isoformat()
+
+    def post_json(path: str, token: str, value: dict[str, Any]) -> dict[str, Any]:
+        status, body = request(
+            base + path,
+            method="POST",
+            token=token,
+            payload=json.dumps(value, separators=(",", ":")).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        if status not in {200, 202} or not isinstance(body, dict):
+            raise RuntimeError(f"LIVE {path} failed (HTTP {status}): {body}")
+        return body
+
+    code_alert = {
+        "event_id": scenario_id + "-code",
+        "alert_id": scenario_id + "-code-alert",
+        "scenario_id": scenario_id,
+        "timestamp": timestamp,
+        "evidence_refs": [f"artifact://{scenario_id}/code"],
+        "source": "npm_pkg",
+        "repository": "owner/repo",
+        "file_path": "package/index.js",
+        "language": "javascript",
+        "sink_symbol": "child_process.exec",
+        "gnn_score": 0.82,
+        "sliced_code": "exec(userInput)",
+        "commit_sha": commit_sha,
+    }
+    flow_alert = {
+        "event_id": scenario_id + "-flow",
+        "alert_id": scenario_id + "-flow-alert",
+        "scenario_id": scenario_id,
+        "timestamp": timestamp,
+        "evidence_refs": [f"artifact://{scenario_id}/flow"],
+        "commit_sha": commit_sha,
+        "transport_protocol": "tcp",
+        "application_protocol": "https",
+        "anomaly_score": 0.91,
+        "model_version": "compose-context-test-v1",
+        "flow_feature_ref": f"feature://{scenario_id}/flow",
+    }
+    for record_type, payload in (
+        ("code_alert", code_alert),
+        ("flow_alert", flow_alert),
+    ):
+        accepted = post_json(
+            "/v1/alerts",
+            analyst_token,
+            {"record_type": record_type, "payload": payload},
+        )
+        if accepted.get("accepted") is not True:
+            raise RuntimeError(f"LIVE {record_type} was not accepted: {accepted}")
+
+    def scenario_incidents() -> list[dict[str, Any]]:
+        body = expect(base + "/v1/incidents?limit=100", token=read_token)
+        items = body.get("items") if isinstance(body, dict) else None
+        if not isinstance(items, list):
+            return []
+        return [
+            item for item in items
+            if isinstance(item, dict) and item.get("scenario_id") == scenario_id
+        ]
+
+    deadline = time.monotonic() + timeout
+    initial: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        initial = scenario_incidents()
+        if len(initial) == 1:
+            break
+        time.sleep(2)
+    if len(initial) != 1:
+        raise RuntimeError(
+            "LIVE code+flow alerts did not create exactly one incident; "
+            f"scenario={scenario_id!r}; matches={len(initial)}"
+        )
+    initial_incident_id = initial[0].get("incident_id")
+    if not isinstance(initial_incident_id, str) or not initial_incident_id:
+        raise RuntimeError("LIVE incident response omitted incident_id")
+
+    build_context = {
+        "event_id": scenario_id + "-build",
+        "scenario_id": scenario_id,
+        "timestamp": timestamp,
+        "evidence_refs": [f"artifact://{scenario_id}/build"],
+        "repository": "owner/repo",
+        "commit_sha": commit_sha,
+        "build_id": scenario_id + "-build-001",
+        "container_id": scenario_id + "-container-001",
+        "package_manager": "npm",
+        "scenario_kind": "benign",
+    }
+    build_accepted = post_json(
+        "/v1/context",
+        analyst_token,
+        {"record_type": "build_scenario", "payload": build_context},
+    )
+    if build_accepted.get("queued") is not True:
+        raise RuntimeError(f"LIVE build context was not queued: {build_accepted}")
+
+    telemetry_record = {
+        "timestamp": timestamp,
+        "event_type": "alert",
+        "src_ip": "192.0.2.10",
+        "src_port": 53000,
+        "dest_ip": "198.51.100.20",
+        "dest_port": 443,
+        "proto": "TCP",
+        "flow_id": 4170001,
+        "alert": {
+            "signature": "Chain2Wire late-context correlation probe",
+            "category": "Potentially Bad Traffic",
+            "severity": 1,
+        },
+        "app_proto": "tls",
+    }
+    telemetry_raw = (json.dumps(telemetry_record, separators=(",", ":")) + "\n").encode("utf-8")
+    telemetry_status, telemetry_accepted = request(
+        base + "/v1/telemetry",
+        method="POST",
+        token=ingest_token,
+        payload=telemetry_raw,
+        headers={
+            "X-Source-Format": "suricata-eve-json",
+            "X-Source-Name": "compose-context-suricata-eve.json",
+            "X-Scenario-ID": scenario_id,
+            "Content-Type": "application/json",
+        },
+    )
+    if (
+        telemetry_status not in {202, 207}
+        or not isinstance(telemetry_accepted, dict)
+        or telemetry_accepted.get("accepted", 0) != 1
+    ):
+        raise RuntimeError(
+            f"LIVE context telemetry upload failed (HTTP {telemetry_status}): {telemetry_accepted}"
+        )
+    telemetry_ids = telemetry_accepted.get("event_ids")
+    if not isinstance(telemetry_ids, list) or len(telemetry_ids) != 1:
+        raise RuntimeError("LIVE context telemetry upload omitted its stable event ID")
+    telemetry_event_id = telemetry_ids[0]
+
+    zeek_record = {
+        "ts": now.timestamp() + 1.0,
+        "uid": "C-COMPOSE-CONTEXT-417",
+        "id.orig_h": "192.0.2.10",
+        "id.orig_p": 53000,
+        "id.resp_h": "198.51.100.20",
+        "id.resp_p": 443,
+        "proto": "tcp",
+        "service": "ssl",
+    }
+    zeek_raw = (json.dumps(zeek_record, separators=(",", ":")) + "\n").encode("utf-8")
+    zeek_status, zeek_accepted = request(
+        base + "/v1/telemetry",
+        method="POST",
+        token=ingest_token,
+        payload=zeek_raw,
+        headers={
+            "X-Source-Format": "zeek-jsonl",
+            "X-Source-Name": "compose-context-conn.log.jsonl",
+            "X-Scenario-ID": scenario_id,
+            "Content-Type": "application/x-ndjson",
+        },
+    )
+    if (
+        zeek_status not in {202, 207}
+        or not isinstance(zeek_accepted, dict)
+        or zeek_accepted.get("record_type") != "zeek_connection"
+        or zeek_accepted.get("accepted", 0) != 1
+    ):
+        raise RuntimeError(f"LIVE Zeek context upload failed (HTTP {zeek_status}): {zeek_accepted}")
+    zeek_ids = zeek_accepted.get("event_ids")
+    if not isinstance(zeek_ids, list) or len(zeek_ids) != 1:
+        raise RuntimeError("LIVE Zeek upload omitted its stable event ID")
+    zeek_event_id = zeek_ids[0]
+
+    deadline = time.monotonic() + timeout
+    final_incident: dict[str, Any] | None = None
+    association: dict[str, Any] | None = None
+    while time.monotonic() < deadline:
+        matches = scenario_incidents()
+        if len(matches) == 1:
+            candidate = matches[0]
+            associations = candidate.get("contextual_associations")
+            if isinstance(associations, list):
+                association = next(
+                    (
+                        item for item in associations
+                        if isinstance(item, dict)
+                        and item.get("source_record_id") == telemetry_event_id
+                        and item.get("target_record_id") == zeek_event_id
+                        and item.get("status") == "matched"
+                    ),
+                    None,
+                )
+            if association is not None:
+                final_incident = candidate
+                break
+        time.sleep(2)
+
+    if final_incident is None or association is None:
+        raise RuntimeError(
+            "LIVE worker did not enrich the existing incident with the matched telemetry/Zeek association; "
+            f"scenario={scenario_id!r}; telemetry_event_id={telemetry_event_id!r}; "
+            f"zeek_event_id={zeek_event_id!r}; matches={scenario_incidents()!r}"
+        )
+    if final_incident.get("incident_id") != initial_incident_id:
+        raise RuntimeError("LIVE late context changed the incident ID instead of enriching the existing case")
+    if "commit_sha" not in (final_incident.get("matched_keys") or []):
+        raise RuntimeError("LIVE incident omitted the explicit commit_sha provenance key")
+    if "source_timestamp_within_window" not in (association.get("matched_fields") or []):
+        raise RuntimeError("LIVE network context association omitted its bounded source-time match")
+
+    detail = expect(
+        base + "/v1/incidents/" + initial_incident_id,
+        token=read_token,
+    )
+    detail_incident = detail.get("incident") if isinstance(detail, dict) else None
+    if not isinstance(detail_incident, dict):
+        raise RuntimeError("LIVE incident detail response omitted the incident object")
+    evidence = detail_incident.get("evidence")
+    evidence_types = {
+        item.get("event_type")
+        for item in evidence
+        if isinstance(item, dict) and isinstance(item.get("event_type"), str)
+    } if isinstance(evidence, list) else set()
+    required_evidence = {
+        "code_alert", "flow_alert", "build_scenario",
+        "security_telemetry", "zeek_connection",
+    }
+    if not required_evidence.issubset(evidence_types):
+        raise RuntimeError(
+            "LIVE incident evidence omitted late-arriving context records: "
+            f"missing={sorted(required_evidence - evidence_types)!r}"
+        )
+    detail_associations = detail_incident.get("contextual_associations")
+    if not isinstance(detail_associations, list) or not any(
+        isinstance(item, dict)
+        and item.get("source_record_id") == telemetry_event_id
+        and item.get("target_record_id") == zeek_event_id
+        and item.get("status") == "matched"
+        for item in detail_associations
+    ):
+        raise RuntimeError("LIVE incident detail omitted its persisted network context association")
+    final_matches = scenario_incidents()
+    if len(final_matches) != 1:
+        raise RuntimeError(
+            "LIVE late context created duplicate incidents for one investigation scope"
+        )
+
+    return {
+        "scenario_id": scenario_id,
+        "incident_id": initial_incident_id,
+        "stable_incident_identity": True,
+        "single_incident_after_context": True,
+        "evidence_types": sorted(evidence_types),
+        "telemetry_event_id": telemetry_event_id,
+        "zeek_event_id": zeek_event_id,
+        "contextual_association": association,
+        "explicit_provenance_keys": final_incident.get("matched_keys", []),
+    }
+
+
 def verify_live(timeout: int = 180) -> dict[str, Any]:
     base = os.getenv("LIVE_CI_API_URL", "http://127.0.0.1:8010").rstrip("/")
     live_env = read_dotenv(".env.live")
     ingest_token = make_ci_jwt("Ingestor", live_env)
     read_token = make_ci_jwt("Read-Only", live_env)
+    analyst_token = make_ci_jwt("Analyst", live_env)
 
     deadline = time.monotonic() + 120
     initial_health: dict[str, Any] | None = None
@@ -1516,6 +1793,14 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         raise RuntimeError("LIVE worker did not persist the submitted event into the LIVE PostgreSQL event store")
     if health is None:
         raise RuntimeError("LIVE worker heartbeat did not become healthy after processing the submitted event")
+
+    context_correlation = _exercise_live_context_correlation(
+        base,
+        ingest_token=ingest_token,
+        analyst_token=analyst_token,
+        read_token=read_token,
+        timeout=timeout,
+    )
 
     dashboard_status, _dashboard = request("http://127.0.0.1:3000/live")
     if dashboard_status != 200:
@@ -2051,7 +2336,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     _restart_live_services(restarted_services)
     recovered_health = _wait_for_live_recovery(base, timeout=max(timeout, 180))
 
-    restored_events = expect(base + "/v1/events?limit=100", token=read_token)
+    restored_events = expect(base + "/v1/events?limit=500", token=read_token)
     restored_items = restored_events.get("items") if isinstance(restored_events, dict) else None
     restored_record = (
         next((item for item in restored_items if item.get("raw_sha256") == raw_sha), None)
@@ -2059,6 +2344,39 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     )
     if restored_record is None:
         raise RuntimeError("LIVE PostgreSQL event was not present after database and worker restart")
+
+    restored_context_detail = expect(
+        base + "/v1/incidents/" + context_correlation["incident_id"],
+        token=read_token,
+    )
+    restored_context_incident = (
+        restored_context_detail.get("incident")
+        if isinstance(restored_context_detail, dict) else None
+    )
+    if not isinstance(restored_context_incident, dict):
+        raise RuntimeError("LIVE contextual incident did not survive PostgreSQL/API restart")
+    restored_context_associations = restored_context_incident.get("contextual_associations")
+    expected_association = context_correlation.get("contextual_association")
+    expected_association_id = (
+        expected_association.get("association_id")
+        if isinstance(expected_association, dict) else None
+    )
+    if not isinstance(restored_context_associations, list) or not any(
+        isinstance(item, dict)
+        and item.get("association_id") == expected_association_id
+        and item.get("status") == "matched"
+        for item in restored_context_associations
+    ):
+        raise RuntimeError("LIVE contextual association did not survive PostgreSQL/API restart")
+    restored_context_evidence = restored_context_incident.get("evidence")
+    restored_context_evidence_types = {
+        item.get("event_type")
+        for item in restored_context_evidence
+        if isinstance(item, dict) and isinstance(item.get("event_type"), str)
+    } if isinstance(restored_context_evidence, list) else set()
+    expected_context_evidence_types = set(context_correlation.get("evidence_types", []))
+    if not expected_context_evidence_types.issubset(restored_context_evidence_types):
+        raise RuntimeError("LIVE contextual evidence links did not survive PostgreSQL/API restart")
 
     _verify_live_raw_object_after_restart(
         bucket=raw_object["bucket"],
@@ -2096,6 +2414,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         "accepted": accepted.get("accepted"),
         "raw_sha256": raw_sha,
         "persisted_event_id": found.get("event_id"),
+        "context_correlation": context_correlation,
         "raw_object": {
             "bucket": raw_object["bucket"],
             "key": raw_object["key"],
@@ -2157,6 +2476,9 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         "restart_recovery": {
             "services_restarted": list(restarted_services),
             "postgres_event_survived": True,
+            "contextual_incident_survived": True,
+            "contextual_association_survived": True,
+            "contextual_evidence_links_survived": True,
             "object_sha256_reverified": True,
             "worker_heartbeat_recovered": True,
             "dashboard_http_status": recovered_dashboard_status,

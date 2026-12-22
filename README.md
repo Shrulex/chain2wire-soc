@@ -383,3 +383,14 @@ PR #146 is merged to `main`. The repository now contains one shared typed SOC pr
 Use [LIVE and DEMO operations](docs/live/OPERATIONS.md), [the operator manual](docs/USER_OPERATOR_MANUAL.md), [production-readiness gates](docs/live/PRODUCTION_READINESS.md), and [SOAR/evaluation/sandbox boundaries](docs/live/SOAR_EVALUATION_AND_SANDBOX.md).
 
 **Status:** main `4d1d2c1b1f2cdfe242e0393f6ac9e9c1d3ed0eae` additionally verifies abrupt consumer-member loss and bounded backlog drain in DEMO/LIVE, plus evidence-backed schema-v2 dataset review. These are controlled single-host CI/lab validations; off-host DR, multi-broker HA, repeated rebalance churn, production IdP lifecycle, independent security review and real-world detection evaluation remain unproven. Existing Render Free services remain the legacy read-only synthetic showcase; Production LIVE remains NO-GO.
+
+
+## LIVE late-context correlation — 22 December 2026
+
+PR #230 adds a bounded Zeek `conn.log` JSONL/TSV import path, typed pull-request/build/Zeek context ingestion, and a LIVE dashboard workflow for attaching late evidence to an existing incident. The shared engine now re-analyzes scenarios when context arrives, preserves the original incident ID, stores contextual associations separately from causal provenance edges, and exposes matched/ambiguous network context in the incident API and dashboard.
+
+A regression in the LIVE alert persistence SQL was also corrected: the alert deduplication `ON CONFLICT` target now matches the partial unique-index predicate. The dual-runtime acceptance harness exercises code+flow alert creation, late build context, Suricata telemetry, Zeek correlation, evidence retrieval and service restart recovery. Endpoint/time associations are explicitly non-causal.
+
+Implementation and operations details: [LIVE dashboard workflow](docs/live/OPERATIONS.md#live-dashboard-workflow--zeek-and-late-arriving-context), [operator manual](docs/USER_OPERATOR_MANUAL.md), [LIVE production-readiness gates](docs/live/PRODUCTION_READINESS.md).
+
+The complete DEMO+LIVE Compose acceptance passed on commit `72a9d12713bb3f635b7085d30e49aef4539370e5` ([run 51085905695](https://github.com/Shrulex/chain2wire-soc/actions/runs/51085905695)). It includes incident/evidence durability across a full service restart, encrypted backup/restore, RLS and tenant, S3-prefix and Kafka-ACL isolation. The hosted Render Free services remain the legacy read-only synthetic showcase. They are not a deployed LIVE data plane; do not send real telemetry or expect hosted mutations. Full LIVE ingestion remains an isolated local/private Compose profile under the zero-purchase constraint.

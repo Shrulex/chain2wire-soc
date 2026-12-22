@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 
 from services.live.settings import LiveSettings
-from services.live.worker import process_envelope, run_worker
+from services.live.worker import process_envelope, run_worker, validate_envelope
 from shared.schemas import SecurityTelemetryEvent
 
 
@@ -583,3 +583,44 @@ def test_worker_closes_partial_resources_when_dlq_construction_fails(monkeypatch
 
     assert consumer.closed is True
     assert owned_objects.closed is True
+
+
+def test_live_worker_accepts_typed_zeek_context_from_raw_bucket():
+    raw = b'{"zeek_uid":"C417"}'
+    digest = hashlib.sha256(raw).hexdigest()
+    payload = {
+        "event_id": "live:zeek-file:00000",
+        "schema_version": "0.1.0",
+        "scenario_id": "investigation-417",
+        "timestamp": "2026-12-20T10:00:00+00:00",
+        "evidence_refs": ["zeek:conn:C417", "sha256:" + digest],
+        "zeek_uid": "C417",
+        "src_ip": "192.0.2.10",
+        "src_port": 53000,
+        "dst_ip": "198.51.100.20",
+        "dst_port": 443,
+        "transport_protocol": "tcp",
+        "application_protocol": "unknown",
+    }
+    message = {
+        "mode": "LIVE",
+        "tenant_id": "LIVE",
+        "schema_version": "0.1.0",
+        "record_type": "zeek_connection",
+        "event_id": payload["event_id"],
+        "payload": payload,
+        "raw_object": {
+            "bucket": make_settings().raw_bucket,
+            "key": "LIVE/raw/sha256/" + digest[:2] + "/" + digest,
+            "sha256": digest,
+            "size_bytes": len(raw),
+        },
+    }
+
+    validated = validate_envelope(
+        message, settings=make_settings(), object_store=FakeObjectStore()
+    )
+
+    assert validated["record_type"] == "zeek_connection"
+    assert validated["payload"]["zeek_uid"] == "C417"
+    assert validated["payload"]["scenario_id"] == "investigation-417"

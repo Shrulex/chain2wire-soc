@@ -439,6 +439,21 @@ class PostgresSocStore:
                     details={"scenario_id": incident.scenario_id, "record_count": len(incident.record_ids)},
                 )
 
+    def get_incident_by_scenario(self, scenario_id: str) -> CorrelatedIncident | None:
+        """Return the latest tenant-scoped incident for one investigation scope."""
+        with self.pool.connection() as conn:
+            self._set_tenant(conn)
+            row = conn.execute(
+                """
+                SELECT payload FROM soc_incidents
+                WHERE tenant_id=%s AND scenario_id=%s
+                ORDER BY updated_at DESC, created_at DESC
+                LIMIT 1
+                """,
+                (self.tenant, scenario_id),
+            ).fetchone()
+        return CorrelatedIncident.model_validate(row["payload"]) if row else None
+
     def get_incident(self, incident_id: str) -> CorrelatedIncident | None:
         with self.pool.connection() as conn:
             self._set_tenant(conn)

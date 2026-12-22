@@ -186,6 +186,16 @@ docker compose --env-file .env.live -f docker-compose.yml -f compose.live.yaml -
 
 Do not add `-v` unless you deliberately intend to delete the LIVE PostgreSQL and object-store volumes.
 
+### LIVE investigations: import Zeek and attach late context
+
+Open `http://127.0.0.1:3000/live` while the isolated LIVE Compose profile is running. Use the investigation's existing `scenario_id` for every related upload:
+
+- Import Zeek `conn.log` JSONL or TSV from the telemetry panel. Select the exact format when known; retain the source name and investigation scope.
+- Submit a typed pull-request or build record through the context panel. Keep `event_id` stable across retries and include explicit identifiers such as `commit_sha`, `pr_id`, `build_id` and `container_id`.
+- Review the incident's network-context column and detail evidence. A unique endpoint/time match is labelled `matched`; multiple candidates remain `ambiguous`.
+
+The worker re-correlates late context into the existing case and preserves its incident ID. Shared commit/build/PR identifiers may form explicit provenance edges. Suricata-to-Zeek endpoint/time matches remain contextual associations, not causal edges, attack verdicts or proof of execution. Use the required LIVE JWT scopes described in [LIVE operations](live/OPERATIONS.md#live-dashboard-workflow--zeek-and-late-arriving-context). The hosted Render site remains read-only and is not a LIVE backend.
+
 ## 5. Understand the processing and decision boundaries
 
 - The system correlates records through exact shared identifiers and evidence references, not coincident timestamps, IPs or hostnames.

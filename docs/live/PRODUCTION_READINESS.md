@@ -218,3 +218,32 @@ Exact-head [CPU/contract CI](https://github.com/Shrulex/chain2wire-soc/actions/r
 PR [#206](https://github.com/Shrulex/chain2wire-soc/pull/206) upgrades generic benchmark/training manifests to schema 2.0.0. It requires a licence review matching the top-level licence, explicit allowed-use permissions, timezone-aware review time and HTTPS evidence URL/digest; label provenance must define positive, negative and unknown labels, name two distinct independent reviewers, state the agreement metric and predeclared threshold, and retain a hashed evidence reference. Training is blocked unless the licence review includes `training`; evaluation requires `evaluation`. Generic and real-telemetry evaluation reports preserve review metadata.
 
 Exact-head [CPU/contract and mandatory real-age CI](https://github.com/Shrulex/chain2wire-soc/actions/runs/49714754150) and [Python/dashboard dependency audits](https://github.com/Shrulex/chain2wire-soc/actions/runs/49714754171) passed. The validator checks schema/scope/timezone/evidence URL and digest syntax; it does not independently fetch/hash evidence, authenticate reviewer identity or make a legal determination. No dataset was admitted or model trained by this PR.
+
+
+## Late-context correlation and restart durability acceptance — 22 December 2026
+
+**Verified commit:** `72a9d12713bb3f635b7085d30e49aef4539370e5`  
+**Pull request:** [#230 — Zeek and supply-chain context end to end](https://github.com/Shrulex/chain2wire-soc/pull/230)  
+**Full dual-runtime acceptance:** [GitHub Actions run 51085905695](https://github.com/Shrulex/chain2wire-soc/actions/runs/51085905695) — completed successfully.
+
+The LIVE Compose acceptance now exercises a real worker-backed investigation rather than checking only service health:
+
+- Ingest code and encrypted-flow alerts and create one incident.
+- Attach a typed build event sharing an explicit commit identifier.
+- Ingest a Suricata EVE telemetry record and a Zeek `conn.log` record through the telemetry API.
+- Persist a bounded endpoint/time association with matched candidate IDs; preserve ambiguity rather than manufacturing a causal edge.
+- Re-analyze late context into the existing incident without changing its incident ID or creating a duplicate case.
+- Retrieve all five evidence types and the contextual association from incident detail.
+- Restart PostgreSQL, MinIO, Redpanda, the worker and API; verify the original event, incident, association and evidence links remain available.
+- Verify LIVE backup/restore, encrypted bucket snapshot, fixed-tenant RLS, runtime grants, dashboard access, S3 prefix isolation and Kafka ACL isolation.
+
+The same workflow completed the interactive DEMO profile. The commit also passed the repository CI, dependency security audit, public telemetry smoke, CISA KEV compatibility, malicious-package compatibility and OpenSSF dataset-admission checks.
+
+### Interpretation and deployment boundary
+
+- Endpoint/time matching between telemetry and Zeek is **contextual evidence**, not a causal provenance edge, execution proof or detector verdict. Only explicit identifiers can support deterministic provenance links.
+- The context API accepts typed pull-request, build and Zeek records; identifiers are bounded and reject control characters. Stable event IDs support idempotent retries.
+- The hosted Render Free API/dashboard remain a **read-only showcase**. The successful LIVE Compose run is not evidence that a public LIVE data plane has been deployed to Render.
+- No paid services, billing changes or new hosted infrastructure were used. A real production deployment still requires an appropriately provisioned private data plane, organization-specific identity/secrets, operational monitoring, incident-response procedures and an independent security review.
+- Integration acceptance proves the tested execution paths and isolation controls; it does not establish detector accuracy, GNN generalization, dataset representativeness or research-effectiveness claims. Those require separate licensed-dataset admission, leakage-controlled evaluation and reported baselines.
+

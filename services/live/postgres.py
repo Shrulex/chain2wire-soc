@@ -98,6 +98,18 @@ class PostgresLiveRepository:
             ).fetchone()
             if revocation_migration is None:
                 raise RuntimeError("LIVE JWT revocation migration 0004 is required before API startup")
+            context_migration = conn.execute(
+                "SELECT version FROM live_schema_migrations "
+                "WHERE version = '0005_live_context_event_types'"
+            ).fetchone()
+            if context_migration is None:
+                raise RuntimeError("LIVE typed-context migration 0005 is required before API startup")
+            association_migration = conn.execute(
+                "SELECT version FROM live_schema_migrations "
+                "WHERE version = '0006_live_contextual_associations'"
+            ).fetchone()
+            if association_migration is None:
+                raise RuntimeError("LIVE contextual-associations migration 0006 is required before API startup")
         self.soc_store.check()
         return True
 
@@ -319,7 +331,11 @@ class PostgresLiveRepository:
         canonical_payload = record.model_dump(mode="json")
         event_id = str(canonical_payload.get("event_id") or get_record_id(record))
         inserted = False
-        actor_scope = "alert:write" if record_type in {"code_alert", "flow_alert"} else "telemetry:write"
+        actor_scope = (
+            "alert:write" if record_type in {"code_alert", "flow_alert"}
+            else "context:write" if record_type in {"pull_request", "build_scenario", "zeek_connection"}
+            else "telemetry:write"
+        )
 
         with self.pool.connection() as conn:
             with conn.transaction():
@@ -381,7 +397,7 @@ class PostgresLiveRepository:
                                     tenant_id, alert_id, event_id, alert_type, scenario_id,
                                     payload, raw_bucket, raw_object_key, raw_sha256, dedup_key
                                 ) VALUES ('LIVE', %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s)
-                                ON CONFLICT (tenant_id, dedup_key) DO NOTHING
+                                ON CONFLICT (tenant_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
                                 """,
                                 (
                                     alert_id, event_id, record_type, record.scenario_id,
@@ -479,11 +495,11 @@ class PostgresLiveRepository:
                     INSERT INTO live_incidents(
                         tenant_id, incident_id, scenario_id, status, title,
                         rationale, confidence, matched_keys, severity,
-                        severity_score, case_status, sla_due_at, updated_at
+                        severity_score, case_status, sla_due_at, contextual_associations, updated_at
                     ) VALUES (
                         'LIVE', %s, %s, %s,
                         'Shared provenance and dialectical SOC analysis',
-                        %s, %s, %s::jsonb, %s, %s, 'NEW', %s, now()
+                        %s, %s, %s::jsonb, %s, %s, 'NEW', %s, %s::jsonb, now()
                     )
                     ON CONFLICT (tenant_id, incident_id) DO UPDATE SET
                         status=EXCLUDED.status,
@@ -493,12 +509,14 @@ class PostgresLiveRepository:
                         severity=EXCLUDED.severity,
                         severity_score=GREATEST(live_incidents.severity_score, EXCLUDED.severity_score),
                         sla_due_at=LEAST(COALESCE(live_incidents.sla_due_at, EXCLUDED.sla_due_at), EXCLUDED.sla_due_at),
+                        contextual_associations=EXCLUDED.contextual_associations,
                         updated_at=now()
                     """,
                     (
                         incident_id, scenario_id, status, rationale,
                         confidence, _canonical(matched_keys), severity,
                         strongest_score, sla_due_at,
+                        _canonical(incident.get("contextual_associations", [])),
                     ),
                 )
                 for record in records:
@@ -684,7 +702,7 @@ class PostgresLiveRepository:
             rows = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       matched_keys, contextual_associations, severity, severity_score, case_status, assigned_to,
                        assigned_by, sla_due_at, acknowledged_at, resolved_at,
                        last_operator_update_at, created_at, updated_at
                 FROM live_incidents
@@ -701,7 +719,7 @@ class PostgresLiveRepository:
             incident = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       matched_keys, contextual_associations, severity, severity_score, case_status, assigned_to,
                        assigned_by, sla_due_at, acknowledged_at, resolved_at,
                        last_operator_update_at, created_at, updated_at
                 FROM live_incidents

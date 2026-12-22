@@ -17,6 +17,7 @@ from fastapi import FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from services.ingestion.normalization import ParseError, TelemetryInputError, normalize_batch
+from services.ingestion.zeek_adapter import parse_zeek_conn_batch
 from services.live.kafka_io import LiveKafkaPublisher
 from services.live.object_store import S3ObjectStore
 from services.live.postgres import PostgresLiveRepository
@@ -136,6 +137,7 @@ def create_app(
             allowed_roles = {
                 "telemetry:write": ("Admin", "Ingestor"),
                 "alert:write": ("Admin", "Ingestor", "Analyst"),
+                "context:write": ("Admin", "Ingestor", "Analyst"),
                 "live:read": ("Admin", "Read-Only", "Ingestor", "Analyst"),
             }[scope]
             try:
@@ -153,6 +155,7 @@ def create_app(
         tokens = {
             "telemetry:write": config.ingest_token,
             "alert:write": config.alert_token,
+            "context:write": config.alert_token,
             "live:read": config.read_token,
         }
         expected = tokens[scope]
@@ -225,15 +228,42 @@ def create_app(
         body = await request.body()
         if not body:
             raise HTTPException(status_code=422, detail="telemetry upload must not be empty")
+
+        record_type = "security_telemetry"
         try:
-            parsed = normalize_batch(
+            parsed_zeek = parse_zeek_conn_batch(
                 body,
                 file_format=x_source_format,
                 source_name=x_source_name,
                 scenario_id=x_scenario_id,
             )
-        except TelemetryInputError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except TelemetryInputError as zeek_error:
+            if x_source_format.strip().lower() in {"zeek-jsonl", "zeek-tsv"}:
+                raise HTTPException(status_code=422, detail=str(zeek_error)) from zeek_error
+            try:
+                parsed = normalize_batch(
+                    body,
+                    file_format=x_source_format,
+                    source_name=x_source_name,
+                    scenario_id=x_scenario_id,
+                )
+            except TelemetryInputError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            if parsed.detected_format in {"zeek-jsonl", "zeek-tsv"}:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Zeek input was detected but failed typed connection-event parsing",
+                ) from zeek_error
+            events = parsed.events
+            errors = parsed.errors
+            detected_format = parsed.detected_format
+            records_seen = parsed.records_seen
+        else:
+            events = parsed_zeek.events
+            errors = parsed_zeek.errors
+            detected_format = parsed_zeek.detected_format
+            records_seen = parsed_zeek.records_seen
+            record_type = "zeek_connection"
 
         raw = objects.put_raw(
             body,
@@ -241,17 +271,19 @@ def create_app(
         )
         accepted: list[str] = []
         publish_errors: list[str] = []
-        for index, event in enumerate(parsed.events):
-            # A content-derived event ID makes client retries idempotent even
-            # when the normalizer generated a fresh UUID for each parse.
+        for index, event in enumerate(events):
+            # File hash + row ordinal makes retries stable across API restarts.
             stable_id = f"live:{raw.sha256}:{index:05d}"
-            event = event.model_copy(update={"event_id": stable_id})
+            event = event.model_copy(update={
+                "event_id": stable_id,
+                "evidence_refs": sorted(set(event.evidence_refs + [f"sha256:{raw.sha256}"])),
+            })
             payload = event.model_dump(mode="json")
             envelope = {
                 "mode": "LIVE",
                 "tenant_id": "LIVE",
                 "schema_version": event.schema_version,
-                "record_type": "security_telemetry",
+                "record_type": record_type,
                 "event_id": stable_id,
                 "payload": payload,
                 "raw_object": {
@@ -267,8 +299,8 @@ def create_app(
             except Exception as exc:
                 publish_errors.append(type(exc).__name__)
                 break
-        metrics.record_telemetry(parsed.detected_format, "accepted", len(accepted))
-        metrics.record_telemetry(parsed.detected_format, "rejected", len(parsed.errors) + len(publish_errors))
+        metrics.record_telemetry(detected_format, "accepted", len(accepted))
+        metrics.record_telemetry(detected_format, "rejected", len(errors) + len(publish_errors))
         if publish_errors:
             raise HTTPException(
                 status_code=503,
@@ -279,20 +311,106 @@ def create_app(
                     "raw_sha256": raw.sha256,
                 },
             )
-        response.status_code = 202 if not parsed.errors else 207
+        response.status_code = 202 if not errors else 207
         return {
             "mode": "LIVE",
             "tenant_id": "LIVE",
             "raw_object": {"bucket": raw.bucket, "key": raw.key, "sha256": raw.sha256, "size_bytes": raw.size_bytes},
             "accepted": len(accepted),
-            "rejected": len(parsed.errors),
+            "rejected": len(errors),
+            "records_seen": records_seen,
             "event_ids": accepted,
             "record_errors": [
                 {"record_number": item.record_number, "reason": item.message}
-                for item in parsed.errors[:100]
+                for item in errors[:100]
             ],
-            "detected_format": parsed.detected_format,
+            "detected_format": detected_format,
+            "record_type": record_type,
             "note": "LIVE records are queued for continuous worker processing; incidents are created only from explicit correlated code/flow alerts.",
+        }
+
+    @app.post("/v1/context")
+    def ingest_context(
+        record_request: RecordInput,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        """Accept strict, typed PR/build/Zeek context; never a detector verdict."""
+        fingerprint = authenticate(authorization, "context:write", request)
+        repo, objects, bus = state(request)
+        rate_limit(repo, "context:write", fingerprint, config.alert_rpm)
+        if record_request.record_type not in {"pull_request", "build_scenario", "zeek_connection"}:
+            raise HTTPException(
+                status_code=422,
+                detail="LIVE context endpoint accepts only pull_request, build_scenario or zeek_connection records",
+            )
+        if not isinstance(record_request.payload.get("event_id"), str) or not record_request.payload["event_id"].strip():
+            raise HTTPException(
+                status_code=422,
+                detail="context event_id is required for idempotent LIVE retries",
+            )
+        try:
+            record = parse_soc_record(record_request.record_type, record_request.payload)
+        except (ValidationError, ValueError, TypeError) as exc:
+            raise HTTPException(status_code=422, detail="context payload failed strict schema validation") from exc
+        for field_name, value, maximum in (
+            ("event_id", record.event_id, 512),
+            ("scenario_id", record.scenario_id, 128),
+        ):
+            if (
+                len(value) > maximum
+                or any(ord(character) < 32 or ord(character) == 127 for character in value)
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"context {field_name} exceeds safe identifier bounds",
+                )
+        body = json.dumps(
+            record.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")
+        raw = (
+            objects.put_raw(body, content_type="application/json")
+            if record_request.record_type == "zeek_connection"
+            else objects.put_evidence(body, content_type="application/json")
+        )
+        event_id = str(record.event_id)
+        envelope = {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "schema_version": record.schema_version,
+            "record_type": record_request.record_type,
+            "event_id": event_id,
+            "payload": record.model_dump(mode="json"),
+            "raw_object": {
+                "bucket": raw.bucket,
+                "key": raw.key,
+                "sha256": raw.sha256,
+                "size_bytes": raw.size_bytes,
+            },
+        }
+        try:
+            bus.publish(event_id, envelope)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "message": "LIVE context was stored as evidence but broker delivery was not confirmed; retry the same event_id",
+                    "error_class": type(exc).__name__,
+                },
+            ) from exc
+        return {
+            "mode": "LIVE",
+            "tenant_id": "LIVE",
+            "accepted": True,
+            "record_type": record_request.record_type,
+            "event_id": event_id,
+            "scenario_id": record.scenario_id,
+            "evidence_sha256": raw.sha256,
+            "queued": True,
+            "note": "Context is not a detector verdict; provenance edges require explicit shared identifiers or evidence references.",
         }
 
     @app.post("/v1/alerts")

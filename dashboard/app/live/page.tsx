@@ -17,6 +17,17 @@ type LiveOverview = {
   };
 };
 
+type LiveContextualAssociation = {
+  association_id: string;
+  status: "matched" | "ambiguous";
+  source_record_id: string;
+  target_record_id: string | null;
+  candidate_record_ids: string[];
+  matched_fields: string[];
+  time_delta_seconds: number | null;
+  window_seconds: number;
+};
+
 type LiveIncident = {
   incident_id: string;
   scenario_id: string;
@@ -25,6 +36,7 @@ type LiveIncident = {
   rationale: string;
   confidence: string | number;
   matched_keys: string[];
+  contextual_associations: LiveContextualAssociation[];
   severity: string;
   severity_score: number;
   case_status: string;
@@ -48,6 +60,13 @@ export default function LiveWorkspacePage() {
   const [notice, setNotice] = useState("");
   const [drafts, setDrafts] = useState<Record<string, { case_status: string; assigned_to: string }>>({});
   const [saving, setSaving] = useState("");
+  const [zeekFile, setZeekFile] = useState<File | null>(null);
+  const [zeekFormat, setZeekFormat] = useState("auto");
+  const [scenarioId, setScenarioId] = useState("");
+  const [uploadingZeek, setUploadingZeek] = useState(false);
+  const [contextType, setContextType] = useState("build_scenario");
+  const [contextJson, setContextJson] = useState("");
+  const [submittingContext, setSubmittingContext] = useState(false);
 
   async function load() {
     setState("loading");
@@ -144,11 +163,107 @@ export default function LiveWorkspacePage() {
     }
   }
 
+  async function uploadZeek() {
+    if (!zeekFile) {
+      setError("Choose a Zeek conn.log file first.");
+      return;
+    }
+    if (zeekFile.size > 10 * 1024 * 1024) {
+      setError("The selected file exceeds the 10 MiB limit.");
+      return;
+    }
+    setUploadingZeek(true);
+    setError("");
+    setNotice("");
+    try {
+      const headers = new Headers({
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/octet-stream",
+        "X-Source-Format": zeekFormat,
+        "X-Source-Name": zeekFile.name,
+      });
+      if (scenarioId.trim()) headers.set("X-Scenario-ID", scenarioId.trim());
+      const response = await fetch("/api/live/telemetry", {
+        method: "POST",
+        headers,
+        body: zeekFile,
+        cache: "no-store",
+      });
+      const body = await response.json();
+      if (!response.ok && response.status !== 207) {
+        throw new Error(body.detail || "Zeek telemetry import failed.");
+      }
+      if (body.mode !== "LIVE" || body.tenant_id !== "LIVE" || body.record_type !== "zeek_connection") {
+        throw new Error("Zeek import response failed LIVE tenant or record-type validation.");
+      }
+      setNotice(
+        "Queued " + body.accepted + " Zeek connection records; " + body.rejected
+        + " rows rejected. Context alone does not create an incident. Refresh the workspace after worker processing.",
+      );
+      setZeekFile(null);
+      try { await refreshIncidents(); } catch { /* The queued write remains accepted; refresh is optional. */ }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unexpected Zeek import error.");
+    } finally {
+      setUploadingZeek(false);
+    }
+  }
+
+  async function submitContext() {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(contextJson);
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        throw new Error("Context payload must be a JSON object.");
+      }
+      const value = payload as Record<string, unknown>;
+      if (typeof value.event_id !== "string" || !value.event_id.trim()) {
+        throw new Error("Context payload requires a stable event_id for safe retries.");
+      }
+      if (typeof value.scenario_id !== "string" || !value.scenario_id.trim()) {
+        throw new Error("Context payload requires a scenario_id shared with related evidence.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Context payload must be valid JSON.");
+      return;
+    }
+
+    setSubmittingContext(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/live/context", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ record_type: contextType, payload }),
+        cache: "no-store",
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail || "LIVE context submission failed.");
+      if (body.mode !== "LIVE" || body.tenant_id !== "LIVE" || body.queued !== true) {
+        throw new Error("Context response failed LIVE tenant or queue validation.");
+      }
+      setNotice(
+        "Queued " + body.record_type + " context for scope " + body.scenario_id
+        + ". It is not a detector verdict and does not create an incident by itself.",
+      );
+      try { await refreshIncidents(); } catch { /* The queued write remains accepted; refresh is optional. */ }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unexpected LIVE context error.");
+    } finally {
+      setSubmittingContext(false);
+    }
+  }
+
   function lock() {
     setToken("");
     setOverview(null);
     setIncidents([]);
     setDrafts({});
+    setZeekFile(null);
     setError("");
     setNotice("");
     setState("locked");
@@ -222,6 +337,83 @@ export default function LiveWorkspacePage() {
 
               <section className="panel incident-panel">
                 <div className="panel-header">
+                  <div><div className="eyebrow">LIVE INPUT ADAPTER</div><h2>Import Zeek connection context</h2></div>
+                  <span className="count-chip">MAX 10 MiB</span>
+                </div>
+                <p className="policy-line">Upload Zeek conn.log JSONL or TSV. Use the same investigation scope ID on related imports; scope groups evidence but does not create a provenance edge. Zeek endpoint/time matches remain analyst-only context.</p>
+                <div className="form-grid">
+                  <div>
+                    <label className="field-label" htmlFor="live-zeek-file">Zeek conn.log file</label>
+                    <input
+                      id="live-zeek-file"
+                      className="file-input"
+                      type="file"
+                      accept=".jsonl,.ndjson,.tsv,.log,.gz"
+                      onChange={(event) => setZeekFile(event.target.files?.[0] || null)}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="live-zeek-format">Input format</label>
+                    <select id="live-zeek-format" className="filter-select full-width" value={zeekFormat} onChange={(event) => setZeekFormat(event.target.value)}>
+                      <option value="auto">Auto-detect</option>
+                      <option value="zeek-jsonl">Zeek JSONL</option>
+                      <option value="zeek-tsv">Zeek TSV</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="live-scenario-id">Investigation scope ID</label>
+                    <input
+                      id="live-scenario-id"
+                      className="search-input full-width"
+                      value={scenarioId}
+                      onChange={(event) => setScenarioId(event.target.value)}
+                      maxLength={128}
+                      placeholder="e.g. investigation-417"
+                    />
+                    <p className="field-help">Reuse this exact ID for related telemetry and build/PR context.</p>
+                  </div>
+                </div>
+                <div className="table-actions">
+                  <button className="secondary-button" onClick={() => void uploadZeek()} disabled={!zeekFile || uploadingZeek}>
+                    {uploadingZeek ? "UPLOADING…" : "IMPORT ZEEK CONTEXT"}
+                  </button>
+                </div>
+              </section>
+
+              <section className="panel incident-panel">
+                <div className="panel-header">
+                  <div><div className="eyebrow">SUPPLY-CHAIN CONTEXT</div><h2>Submit build or pull-request evidence</h2></div>
+                  <span className="count-chip">STRICT SCHEMA</span>
+                </div>
+                <p className="policy-line">Submit a typed BuildScenarioEvent or PullRequestEvent with explicit provenance identifiers. The payload must contain a stable event_id and the same scenario_id used by related alerts and telemetry.</p>
+                <div className="form-grid">
+                  <div>
+                    <label className="field-label" htmlFor="live-context-type">Context record type</label>
+                    <select id="live-context-type" className="filter-select full-width" value={contextType} onChange={(event) => setContextType(event.target.value)}>
+                      <option value="build_scenario">Build scenario</option>
+                      <option value="pull_request">Pull request</option>
+                    </select>
+                  </div>
+                </div>
+                <label className="field-label" htmlFor="live-context-json">Typed context JSON payload</label>
+                <textarea
+                  id="live-context-json"
+                  className="search-input full-width"
+                  rows={8}
+                  value={contextJson}
+                  onChange={(event) => setContextJson(event.target.value)}
+                  placeholder={'{"event_id":"build-417","scenario_id":"investigation-417","repository":"owner/repo","commit_sha":"<40-character SHA>","build_id":"build-417","container_id":"container-417","package_manager":"npm","scenario_kind":"benign"}'}
+                  spellCheck={false}
+                />
+                <div className="table-actions">
+                  <button className="secondary-button" onClick={() => void submitContext()} disabled={!contextJson.trim() || submittingContext}>
+                    {submittingContext ? "SUBMITTING…" : "SUBMIT CONTEXT"}
+                  </button>
+                </div>
+              </section>
+
+              <section className="panel incident-panel">
+                <div className="panel-header">
                   <div><div className="eyebrow">DURABLE INCIDENT & CASE QUEUE</div><h2>Live incidents <span className="count-chip">{incidents.length}</span></h2></div>
                   <span className="heading-meta">JWT ROLE GATES · AUDITED CASE UPDATES</span>
                 </div>
@@ -230,7 +422,7 @@ export default function LiveWorkspacePage() {
                 ) : (
                   <div className="incident-table-wrap">
                     <table className="incident-table">
-                      <thead><tr><th>INCIDENT / MACHINE VERDICT</th><th>SEVERITY / SLA</th><th>CASE STATE / ASSIGNEE</th><th>PROVENANCE KEYS</th><th>CREATED</th></tr></thead>
+                      <thead><tr><th>INCIDENT / MACHINE VERDICT</th><th>SEVERITY / SLA</th><th>CASE STATE / ASSIGNEE</th><th>PROVENANCE KEYS</th><th>NETWORK CONTEXT</th><th>CREATED</th></tr></thead>
                       <tbody>
                         {incidents.map((incident) => {
                           const draft = drafts[incident.incident_id] || {
@@ -283,6 +475,27 @@ export default function LiveWorkspacePage() {
                                 </button>
                               </td>
                               <td>{Array.isArray(incident.matched_keys) ? incident.matched_keys.join(", ") : "—"}</td>
+                              <td>
+                                {Array.isArray(incident.contextual_associations) && incident.contextual_associations.length > 0 ? (
+                                  <div className="context-association-list">
+                                    {incident.contextual_associations.map((association) => (
+                                      <div key={association.association_id} className="context-association">
+                                        <span className={"status-pill " + (association.status === "matched" ? "status-neutral" : "status-review")}>
+                                          {association.status.toUpperCase()}
+                                        </span>
+                                        <small className="table-sub">
+                                          {association.time_delta_seconds === null
+                                            ? association.candidate_record_ids.length + " candidates within " + association.window_seconds + "s"
+                                            : association.time_delta_seconds + "s endpoint/time delta"}
+                                        </small>
+                                        <small className="table-sub">
+                                          {association.source_record_id} {association.target_record_id ? "to " + association.target_record_id : "to ambiguous candidates"}
+                                        </small>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : <small className="table-sub">No network context association</small>}
+                              </td>
                               <td>{new Date(incident.created_at).toLocaleString()}</td>
                             </tr>
                           );

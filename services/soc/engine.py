@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from services.soc.models import get_record_id, parse_soc_record
+from services.soc.models import get_record_id, get_record_type, parse_soc_record
 
 
 class SharedSocEngine:
@@ -30,12 +30,18 @@ class SharedSocEngine:
             "decision": None,
             "graph": None,
         }
-        # Raw telemetry and context events remain context only. Correlation
-        # starts once there is an explicit code+flow pair or Sigma match. New
-        # verifier evidence re-runs the judge over the complete scenario.
-        if record_type in {"code_alert", "flow_alert", "sigma_rule_match", "sandbox_verdict", "code_static_candidate"}:
+        # Context never creates an incident by itself. Once a scenario has
+        # an explicit code+flow pair or Sigma match, however, late-arriving
+        # telemetry/Zeek/PR/build evidence must refresh the stored incident so
+        # analyst context and provenance do not depend on Kafka arrival order.
+        # Verifier evidence also re-runs the judge over the complete scenario.
+        if record_type in {
+            "code_alert", "flow_alert", "sigma_rule_match", "sandbox_verdict",
+            "code_static_candidate", "security_telemetry", "zeek_connection",
+            "pull_request", "build_scenario", "flow_drift_observation",
+        }:
             scenario_records = self.store.records_for_scenario(record.scenario_id)
-            types = {getattr(item, "event_type", "") for item in scenario_records}
+            types = {get_record_type(item) for item in scenario_records}
             has_code = "code_alert" in types
             has_flow = "flow_alert" in types
             has_sigma = "sigma_rule_match" in types
@@ -50,6 +56,13 @@ class SharedSocEngine:
 
         records = self.store.records_for_scenario(scenario_id)
         incident = self.correlator.correlate(records, scenario_id)
+        # Keep one durable incident identity per investigation scope. Context
+        # may arrive after alerts and must enrich the existing case, not create
+        # a second incident with a new digest-derived ID.
+        lookup = getattr(self.store, "get_incident_by_scenario", None)
+        existing = lookup(scenario_id) if callable(lookup) else None
+        if existing is not None and existing.incident_id != incident.incident_id:
+            incident = incident.model_copy(update={"incident_id": existing.incident_id})
         self.store.save_incident(incident)
         decision = run_dialectical_triage(incident, records)
         self.store.save_decision(decision)
