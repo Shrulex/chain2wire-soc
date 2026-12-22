@@ -319,7 +319,11 @@ class PostgresLiveRepository:
         canonical_payload = record.model_dump(mode="json")
         event_id = str(canonical_payload.get("event_id") or get_record_id(record))
         inserted = False
-        actor_scope = "alert:write" if record_type in {"code_alert", "flow_alert"} else "telemetry:write"
+        actor_scope = (
+            "alert:write" if record_type in {"code_alert", "flow_alert"}
+            else "context:write" if record_type in {"pull_request", "build_scenario", "zeek_connection"}
+            else "telemetry:write"
+        )
 
         with self.pool.connection() as conn:
             with conn.transaction():
