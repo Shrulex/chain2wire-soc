@@ -136,13 +136,41 @@ def inventory_archive(
                 raise ValueError("attackmate.json exceeds bounded metadata read limit")
             raw = archive.read(info)
             try:
-                ground_truth = json.loads(raw)
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise ValueError("attackmate.json is not valid UTF-8 JSON") from exc
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise ValueError("attackmate.json is not valid UTF-8") from exc
+            try:
+                ground_truth = json.loads(text)
+                records = ground_truth if isinstance(ground_truth, list) else [ground_truth]
+                encoding = "json"
+            except json.JSONDecodeError:
+                records = []
+                for line_number, line in enumerate(text.splitlines(), start=1):
+                    if not line.strip():
+                        continue
+                    try:
+                        records.append(json.loads(line))
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(
+                            f"attackmate.json is neither JSON nor valid JSONL (line {line_number})"
+                        ) from exc
+                if not records:
+                    raise ValueError("attackmate.json contains no JSON records")
+                encoding = "jsonl"
+            if any(not isinstance(record, dict) for record in records):
+                raise ValueError("attackmate.json records must be JSON objects")
+            keys = sorted({key for record in records for key in record.keys()})[:100]
+            first_record = records[0]
             attackmate_summary = {
                 "member": attackmate_names[0],
-                "json_type": type(ground_truth).__name__,
-                "top_level_keys": sorted(ground_truth.keys())[:100] if isinstance(ground_truth, dict) else [],
+                "encoding": encoding,
+                "record_count": len(records),
+                "top_level_keys": keys,
+                "first_record_keys": sorted(first_record.keys())[:100],
+                "first_record_value_types": {
+                    key: type(first_record[key]).__name__
+                    for key in sorted(first_record.keys())[:100]
+                },
                 "raw_bytes": len(raw),
                 "sha256": hashlib.sha256(raw).hexdigest(),
             }
