@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from services.soc.models import get_record_id, parse_soc_record
+from services.soc.models import get_record_id, get_record_type, parse_soc_record
 
 
 class SharedSocEngine:
@@ -41,7 +41,7 @@ class SharedSocEngine:
             "pull_request", "build_scenario", "flow_drift_observation",
         }:
             scenario_records = self.store.records_for_scenario(record.scenario_id)
-            types = {getattr(item, "event_type", "") for item in scenario_records}
+            types = {get_record_type(item) for item in scenario_records}
             has_code = "code_alert" in types
             has_flow = "flow_alert" in types
             has_sigma = "sigma_rule_match" in types
