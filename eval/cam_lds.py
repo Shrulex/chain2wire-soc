@@ -38,9 +38,10 @@ def _safe_member_name(raw_name: str) -> str:
         raise ValueError(f"unsafe archive member name: {raw_name!r}")
     if raw_name.startswith("/") or re.match(r"^[A-Za-z]:", raw_name):
         raise ValueError(f"absolute archive member path is forbidden: {raw_name!r}")
-    path = PurePosixPath(raw_name)
-    if any(part in ("", ".", "..") for part in path.parts):
+    segments = raw_name.split("/")
+    if any(part in ("", ".", "..") for part in segments):
         raise ValueError(f"traversal or non-canonical archive member path: {raw_name!r}")
+    path = PurePosixPath(raw_name)
     return path.as_posix()
 
 
