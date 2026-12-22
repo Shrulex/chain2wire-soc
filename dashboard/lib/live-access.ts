@@ -143,7 +143,7 @@ export async function proxyLiveContext(request: Request): Promise<NextResponse> 
     typeof payload.event_id !== "string" ||
     !payload.event_id.trim() ||
     payload.event_id.length > 512 ||
-    /[\\u0000-\\u001f\\u007f]/.test(payload.event_id)
+    /[\u0000-\u001f\u007f]/.test(payload.event_id)
   ) {
     return privateJson("Context payload requires a bounded, control-free event_id.", 422);
   }
@@ -151,7 +151,7 @@ export async function proxyLiveContext(request: Request): Promise<NextResponse> 
     typeof payload.scenario_id !== "string" ||
     !payload.scenario_id.trim() ||
     payload.scenario_id.length > 128 ||
-    /[\\u0000-\\u001f\\u007f]/.test(payload.scenario_id)
+    /[\u0000-\u001f\u007f]/.test(payload.scenario_id)
   ) {
     return privateJson("Context payload requires a bounded, control-free scenario_id.", 422);
   }
