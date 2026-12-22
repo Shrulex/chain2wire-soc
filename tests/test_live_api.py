@@ -714,6 +714,22 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
             },
             headers={"Authorization": "Bearer " + api_settings().alert_token},
         )
+        control_event_id = client.post(
+            "/v1/context",
+            json={
+                "record_type": "build_scenario",
+                "payload": {**payload, "event_id": "bad\\nevent"},
+            },
+            headers={"Authorization": "Bearer " + api_settings().alert_token},
+        )
+        control_scenario_id = client.post(
+            "/v1/context",
+            json={
+                "record_type": "build_scenario",
+                "payload": {**payload, "scenario_id": "bad\\nscenario"},
+            },
+            headers={"Authorization": "Bearer " + api_settings().alert_token},
+        )
 
     assert accepted.status_code == 200
     assert accepted.json()["record_type"] == "build_scenario"
@@ -725,4 +741,8 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
     assert rejected.status_code == 422
     assert missing_id.status_code == 422
     assert "event_id is required" in missing_id.json()["detail"]
+    assert control_event_id.status_code == 422
+    assert "event_id exceeds safe identifier bounds" in control_event_id.json()["detail"]
+    assert control_scenario_id.status_code == 422
+    assert "scenario_id exceeds safe identifier bounds" in control_scenario_id.json()["detail"]
     assert len(publisher.messages) == 2
