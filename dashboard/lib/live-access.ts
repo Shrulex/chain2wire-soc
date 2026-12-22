@@ -151,10 +151,17 @@ export async function proxyLiveTelemetry(request: Request): Promise<NextResponse
     return privateJson("LIVE file import currently accepts auto-detected or explicit Zeek JSONL/TSV only.", 422);
   }
   const sourceName = (request.headers.get("x-source-name") || "zeek-conn.log")
-    .replace(/[\\r\\n\\t]/g, "_").trim().slice(0, 256);
+    .replaceAll(String.fromCharCode(13), "_")
+    .replaceAll(String.fromCharCode(10), "_")
+    .replaceAll(String.fromCharCode(9), "_")
+    .trim().slice(0, 256);
   if (!sourceName) return privateJson("Source label must contain at least one character.", 422);
   const scenarioId = (request.headers.get("x-scenario-id") || "").trim();
-  if (scenarioId.length > 128 || /[\\x00-\\x1f\\x7f]/.test(scenarioId)) {
+  const hasControl = Array.from(scenarioId).some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+  if (scenarioId.length > 128 || hasControl) {
     return privateJson("Investigation scope ID must be at most 128 characters without control characters.", 422);
   }
 
