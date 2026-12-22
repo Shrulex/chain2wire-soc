@@ -489,11 +489,11 @@ class PostgresLiveRepository:
                     INSERT INTO live_incidents(
                         tenant_id, incident_id, scenario_id, status, title,
                         rationale, confidence, matched_keys, severity,
-                        severity_score, case_status, sla_due_at, updated_at
+                        severity_score, case_status, sla_due_at, contextual_associations, updated_at
                     ) VALUES (
                         'LIVE', %s, %s, %s,
                         'Shared provenance and dialectical SOC analysis',
-                        %s, %s, %s::jsonb, %s, %s, 'NEW', %s, now()
+                        %s, %s, %s::jsonb, %s, %s, 'NEW', %s, %s::jsonb, now()
                     )
                     ON CONFLICT (tenant_id, incident_id) DO UPDATE SET
                         status=EXCLUDED.status,
@@ -503,12 +503,14 @@ class PostgresLiveRepository:
                         severity=EXCLUDED.severity,
                         severity_score=GREATEST(live_incidents.severity_score, EXCLUDED.severity_score),
                         sla_due_at=LEAST(COALESCE(live_incidents.sla_due_at, EXCLUDED.sla_due_at), EXCLUDED.sla_due_at),
+                        contextual_associations=EXCLUDED.contextual_associations,
                         updated_at=now()
                     """,
                     (
                         incident_id, scenario_id, status, rationale,
                         confidence, _canonical(matched_keys), severity,
                         strongest_score, sla_due_at,
+                        _canonical(incident.get("contextual_associations", [])),
                     ),
                 )
                 for record in records:
@@ -694,7 +696,7 @@ class PostgresLiveRepository:
             rows = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       matched_keys, contextual_associations, severity, severity_score, case_status, assigned_to,
                        assigned_by, sla_due_at, acknowledged_at, resolved_at,
                        last_operator_update_at, created_at, updated_at
                 FROM live_incidents
@@ -711,7 +713,7 @@ class PostgresLiveRepository:
             incident = conn.execute(
                 """
                 SELECT incident_id, scenario_id, status, title, rationale, confidence,
-                       matched_keys, severity, severity_score, case_status, assigned_to,
+                       matched_keys, contextual_associations, severity, severity_score, case_status, assigned_to,
                        assigned_by, sla_due_at, acknowledged_at, resolved_at,
                        last_operator_update_at, created_at, updated_at
                 FROM live_incidents
