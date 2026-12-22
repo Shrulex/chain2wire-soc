@@ -29,11 +29,11 @@ def _zeek_record(uid="C417"):
 def test_zeek_jsonl_becomes_typed_context_with_stable_file_retry_identity():
     raw = (json.dumps(_zeek_record()) + "\n").encode()
     first = parse_zeek_conn_batch(
-        raw, file_format="zeek-jsonl", source_name="conn.log",
+        raw, file_format="auto", source_name="conn.log",
         scenario_id="investigation-417",
     )
     replay = parse_zeek_conn_batch(
-        raw, file_format="zeek-jsonl", source_name="conn.log",
+        raw, file_format="auto", source_name="conn.log",
         scenario_id="investigation-417",
     )
 
