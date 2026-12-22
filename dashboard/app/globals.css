@@ -81,6 +81,9 @@ h1 { font-size: clamp(24px, 3vw, 31px); letter-spacing: -.045em; line-height: 1.
 .incident-id { color: #d7f7fc; font: 11px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace; }
 .incident-id:hover, .open-link:hover { color: var(--cyan); }
 .table-sub { display: block; margin-top: 5px; color: #617484; font-size: 9px; }
+.context-association-list { display: flex; flex-direction: column; gap: 8px; min-width: 180px; }
+.context-association { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+
 .number-cell { font: 12px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace; color: #d8e5ed; }
 .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid; border-radius: 4px; font: 8px ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace; letter-spacing: .06em; white-space: nowrap; }
 .status-pill:before { content: ""; width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
