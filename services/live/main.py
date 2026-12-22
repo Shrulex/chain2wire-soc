@@ -355,6 +355,11 @@ def create_app(
                 status_code=422,
                 detail="LIVE context endpoint accepts only pull_request, build_scenario or zeek_connection records",
             )
+        if not isinstance(record_request.payload.get("event_id"), str) or not record_request.payload["event_id"].strip():
+            raise HTTPException(
+                status_code=422,
+                detail="context event_id is required for idempotent LIVE retries",
+            )
         try:
             record = parse_soc_record(record_request.record_type, record_request.payload)
         except (ValidationError, ValueError, TypeError) as exc:
