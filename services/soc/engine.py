@@ -56,6 +56,13 @@ class SharedSocEngine:
 
         records = self.store.records_for_scenario(scenario_id)
         incident = self.correlator.correlate(records, scenario_id)
+        # Keep one durable incident identity per investigation scope. Context
+        # may arrive after alerts and must enrich the existing case, not create
+        # a second incident with a new digest-derived ID.
+        lookup = getattr(self.store, "get_incident_by_scenario", None)
+        existing = lookup(scenario_id) if callable(lookup) else None
+        if existing is not None and existing.incident_id != incident.incident_id:
+            incident = incident.model_copy(update={"incident_id": existing.incident_id})
         self.store.save_incident(incident)
         decision = run_dialectical_triage(incident, records)
         self.store.save_decision(decision)
