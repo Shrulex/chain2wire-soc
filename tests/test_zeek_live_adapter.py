@@ -93,4 +93,5 @@ def test_zeek_adapter_rejects_boolean_numeric_fields():
     )
     assert parsed.events == []
     assert len(parsed.errors) == 1
+    assert parsed.records_seen == 1
     assert "booleans" in parsed.errors[0].message
