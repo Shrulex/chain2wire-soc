@@ -359,7 +359,11 @@ def create_app(
             separators=(",", ":"),
             ensure_ascii=False,
         ).encode("utf-8")
-        raw = objects.put_evidence(body, content_type="application/json")
+        raw = (
+            objects.put_raw(body, content_type="application/json")
+            if record_request.record_type == "zeek_connection"
+            else objects.put_evidence(body, content_type="application/json")
+        )
         event_id = str(record.event_id)
         envelope = {
             "mode": "LIVE",
