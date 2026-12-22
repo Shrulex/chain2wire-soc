@@ -488,6 +488,54 @@ def group_bootstrap_intervals(rows: list[dict[str, Any]], threshold: float, *,
             "warning": None if valid == iterations else "Some bootstrap replicates lacked both classes and were omitted."}
 
 
+def validate_chronological_splits(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Require strict train -> validation -> test chronology using source timestamps."""
+    by_split = {name: [row for row in rows if row["split"] == name] for name in SPLITS}
+    bounds: dict[str, dict[str, str]] = {}
+    parsed_bounds = {}
+    for split in SPLITS:
+        timestamps = []
+        for row in by_split[split]:
+            raw = row.get("timestamp")
+            if not isinstance(raw, str) or not raw.strip():
+                raise ValueError(
+                    f"chronological evaluation requires timestamp on every {split} prediction"
+                )
+            try:
+                value = datetime.fromisoformat(
+                    raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+                )
+            except ValueError as exc:
+                raise ValueError(
+                    f"chronological evaluation timestamp must be ISO-8601: {raw!r}"
+                ) from exc
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError("chronological evaluation timestamps must include a timezone")
+            timestamps.append(value)
+        if not timestamps:
+            raise ValueError(f"chronological evaluation requires a non-empty {split} split")
+        parsed_bounds[split] = (min(timestamps), max(timestamps))
+        bounds[split] = {
+            "start": min(timestamps).isoformat(),
+            "end": max(timestamps).isoformat(),
+        }
+
+    if not (
+        parsed_bounds["train"][1] < parsed_bounds["validation"][0]
+        and parsed_bounds["validation"][1] < parsed_bounds["test"][0]
+    ):
+        raise ValueError(
+            "chronological split leakage: require max(train) < min(validation) "
+            "<= max(validation) < min(test)"
+        )
+    return {
+        "chronological": True,
+        "timestamp_field": "timestamp",
+        "split_time_bounds": bounds,
+        "strict_order": "max(train) < min(validation) and max(validation) < min(test)",
+    }
+
+
 def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
                   source_commit: str, target_recall: float = 0.90,
                   bootstrap_iterations: int = 1000, seed: int = 42) -> dict[str, Any]:
@@ -497,6 +545,12 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
     rows = load_predictions(
         predictions_path, manifest["dataset_id"], manifest["dataset_sha256"]
     )
+    evaluation_protocol = manifest.get("evaluation_protocol", {})
+    if not isinstance(evaluation_protocol, dict):
+        raise ValueError("evaluation_protocol must be an object when present")
+    temporal_audit = None
+    if evaluation_protocol.get("temporal_order_required") is True:
+        temporal_audit = validate_chronological_splits(rows)
     prediction_commits = {row["source_commit"] for row in rows}
     if prediction_commits != {source_commit.lower()}:
         raise ValueError(
@@ -554,6 +608,7 @@ def run_benchmark(predictions_path: str | Path, manifest_path: str | Path, *,
                               "family_slices": family_slices,
                               "interpretation": "Test metrics use a threshold selected on validation; family slices are descriptive and under-supported slices are withheld. Results are dataset- and split-specific, not production performance."},
             "split_integrity": {"group_disjoint": True, "train_validation_test_all_present": True,
+                                "temporal_audit": temporal_audit,
                                 "minimum_independent_groups_per_class_per_split": 2,
                                 "independent_groups_by_split_and_label": group_support,
                                 "test_used_for_model_or_threshold_selection": False}}

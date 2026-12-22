@@ -4,7 +4,7 @@ import pytest
 
 from eval.benchmark import (
     compute_metrics, group_bootstrap_intervals, load_predictions,
-    run_benchmark, select_threshold,
+    run_benchmark, select_threshold, validate_chronological_splits,
 )
 
 
@@ -442,3 +442,82 @@ def test_family_slice_with_insufficient_groups_is_not_scored():
     rare = result["slices"]["rare"]
     assert rare["status"] == "insufficient_independent_group_support"
     assert rare["metrics"] is None
+
+
+def test_chronological_split_audit_accepts_strict_order():
+    rows = []
+    for split, day in (("train", 1), ("validation", 2), ("test", 3)):
+        for index, label in enumerate((0, 1)):
+            rows.append({
+                "split": split,
+                "timestamp": f"2026-12-0{day}T0{index}:00:00+00:00",
+            })
+    result = validate_chronological_splits(rows)
+    assert result["chronological"] is True
+    assert result["timestamp_field"] == "timestamp"
+
+
+def test_chronological_split_audit_rejects_overlap_and_missing_time():
+    rows = [
+        {"split": "train", "timestamp": "2026-12-01T00:00:00Z"},
+        {"split": "validation", "timestamp": "2026-12-02T00:00:00Z"},
+        {"split": "test", "timestamp": "2026-12-02T00:00:00Z"},
+    ]
+    with pytest.raises(ValueError, match="chronological split leakage"):
+        validate_chronological_splits(rows)
+
+    rows[-1].pop("timestamp")
+    with pytest.raises(ValueError, match="requires timestamp"):
+        validate_chronological_splits(rows)
+
+
+def test_chronological_split_audit_rejects_naive_timestamps():
+    rows = [
+        {"split": "train", "timestamp": "2026-12-01T00:00:00"},
+        {"split": "validation", "timestamp": "2026-12-02T00:00:00Z"},
+        {"split": "test", "timestamp": "2026-12-03T00:00:00Z"},
+    ]
+    with pytest.raises(ValueError, match="include a timezone"):
+        validate_chronological_splits(rows)
+
+
+def test_chronological_mode_is_opt_in_and_recorded_in_benchmark(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    predictions = tmp_path / "predictions.jsonl"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["evaluation_protocol"] = {"temporal_order_required": True}
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+
+    rows = _rows()
+    for row in rows:
+        day = {"train": "01", "validation": "02", "test": "03"}[row["split"]]
+        row["timestamp"] = f"2026-12-{day}T12:00:00Z"
+    _write_rows(predictions, rows)
+
+    result = run_benchmark(
+        predictions, manifest, source_commit="a" * 40,
+        target_recall=1.0, bootstrap_iterations=20, seed=11,
+    )
+    audit = result["split_integrity"]["temporal_audit"]
+    assert audit["chronological"] is True
+    assert audit["strict_order"].startswith("max(train)")
+
+
+def test_chronological_mode_rejects_non_chronological_dataset(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    predictions = tmp_path / "predictions.jsonl"
+    _manifest(manifest)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["evaluation_protocol"] = {"temporal_order_required": True}
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+
+    rows = _rows()
+    for row in rows:
+        row["timestamp"] = "2026-12-02T12:00:00Z"
+    _write_rows(predictions, rows)
+    with pytest.raises(ValueError, match="chronological split leakage"):
+        run_benchmark(
+            predictions, manifest, source_commit="a" * 40,
+            target_recall=1.0, bootstrap_iterations=20, seed=11,
+        )
