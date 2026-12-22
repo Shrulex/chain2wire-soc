@@ -23,7 +23,8 @@ function configuredBase(): URL | null {
 async function readBoundedBody(request: Request, maximumBytes: number): Promise<Uint8Array> {
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > maximumBytes) {
+    const parsedLength = Number(declaredLength);
+    if (!Number.isSafeInteger(parsedLength) || parsedLength < 0 || parsedLength > maximumBytes) {
       throw new RangeError("request body exceeds the configured limit");
     }
   }
