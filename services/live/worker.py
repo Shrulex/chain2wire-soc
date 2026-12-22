@@ -22,7 +22,7 @@ from shared.schemas import CodeSliceAlert, EncryptedFlowAlert, SecurityTelemetry
 
 logger = logging.getLogger("chain2wire.live.worker")
 STOP = threading.Event()
-ALLOWED_TYPES = {"security_telemetry", "code_alert", "flow_alert"}
+ALLOWED_TYPES = {"security_telemetry", "code_alert", "flow_alert", "zeek_connection", "pull_request", "build_scenario"}
 
 
 class InvalidLiveEnvelope(ValueError):
@@ -105,7 +105,7 @@ def validate_envelope(envelope: Any, *, settings: LiveSettings, object_store: An
         or not re.fullmatch(r"[0-9a-f]{64}", sha256)
     ):
         raise InvalidLiveEnvelope("raw_object_reference_invalid")
-    expected_bucket = settings.raw_bucket if record_type == "security_telemetry" else settings.evidence_bucket
+    expected_bucket = settings.raw_bucket if record_type in {"security_telemetry", "zeek_connection"} else settings.evidence_bucket
     if bucket != expected_bucket:
         raise InvalidLiveEnvelope("raw_object_wrong_bucket")
     try:
