@@ -217,13 +217,15 @@ export async function proxyLiveTelemetry(request: Request): Promise<NextResponse
     "x-source-name": sourceName,
   };
   if (scenarioId) headers["x-scenario-id"] = scenarioId;
+  const uploadBody = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(uploadBody).set(bytes);
 
   let upstream: Response;
   try {
     upstream = await fetch(new URL("/v1/telemetry", base), {
       method: "POST",
       headers,
-      body: bytes,
+      body: uploadBody,
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),
     });
