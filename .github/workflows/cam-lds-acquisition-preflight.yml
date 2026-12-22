@@ -1,0 +1,65 @@
+name: CAM-LDS v2 acquisition preflight
+
+on:
+  pull_request:
+    paths:
+      - "eval/cam_lds.py"
+      - "tests/test_cam_lds.py"
+      - ".github/workflows/cam-lds-acquisition-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cam-lds-acquisition-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pinned-public-data-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run archive safety unit tests
+        run: python tests/test_cam_lds.py -v
+
+      - name: Download two pinned CAM-LDS v2 scenario runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/cam-lds artifacts/cam-lds
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://zenodo.org/records/18861762/files/scenario_2_rootkit.zip?download=1" \
+            --output .cache/cam-lds/scenario_2_rootkit.zip
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://zenodo.org/records/18861762/files/scenario_3_ssh_apt.zip?download=1" \
+            --output .cache/cam-lds/scenario_3_ssh_apt.zip
+          sha256sum .cache/cam-lds/*.zip | tee artifacts/cam-lds/source-sha256.txt
+          du -h .cache/cam-lds/*.zip
+
+      - name: Verify pinned Zenodo checksums and inventory without extraction
+        run: |
+          python -m eval.cam_lds \
+            --archive ".cache/cam-lds/scenario_2_rootkit.zip=322b249ab429a1718e97f0086a321645" \
+            --archive ".cache/cam-lds/scenario_3_ssh_apt.zip=0837edd952382f1d917d5491775cd0af" \
+            --output artifacts/cam-lds/acquisition-preflight.json
+
+      - name: Upload metadata-only acquisition evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: cam-lds-v2-acquisition-preflight
+          path: artifacts/cam-lds/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove downloaded public dataset archives
+        if: always()
+        run: rm -rf .cache/cam-lds
