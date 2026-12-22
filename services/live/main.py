@@ -353,6 +353,18 @@ def create_app(
             record = parse_soc_record(record_request.record_type, record_request.payload)
         except (ValidationError, ValueError, TypeError) as exc:
             raise HTTPException(status_code=422, detail="context payload failed strict schema validation") from exc
+        for field_name, value, maximum in (
+            ("event_id", record.event_id, 512),
+            ("scenario_id", record.scenario_id, 128),
+        ):
+            if (
+                len(value) > maximum
+                or any(ord(character) < 32 or ord(character) == 127 for character in value)
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"context {field_name} exceeds safe identifier bounds",
+                )
         body = json.dumps(
             record.model_dump(mode="json"),
             sort_keys=True,
