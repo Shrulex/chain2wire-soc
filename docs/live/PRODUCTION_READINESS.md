@@ -5,7 +5,7 @@
 The exact PR-head workflow [#51085905695](https://github.com/Shrulex/chain2wire-soc/actions/runs/51085905695) passed on `691a71c793713f2e7ac39a1f44b2d99492949a9c`. The LIVE evidence artifact records a single stable incident after code/flow alerts, build context, Suricata telemetry and Zeek connection metadata; the endpoint/time association is explicitly `endpoint_tuple_within_time_window_non_causal`. The same acceptance verified persistence of incident, evidence links and contextual association across a full restart of PostgreSQL, object storage, Redpanda, worker and API; JWT revocation survived restart; database, broker and object-store outage recovery; and loopback-only service exposure. DEMO acceptance verified the real simulator-to-broker-to-worker pipeline, abrupt consumer-member loss, backlog drain, broker/database outage replay, forced RLS, fixed-tenant isolation and reset-token boundaries. These are reproducible single-host CI/lab checks, not off-host DR, multi-broker HA or production security certification.
 
 
-**Current status (22 December 2026):** current main is `349c730a6ff8ad78839d8a70108686778b282fff` (PRs #225, #226 and #230 merged). PR #230 adds bounded Zeek JSONL/TSV ingestion, typed pull-request/build context, late-context incident refresh, durable contextual-association storage and authenticated LIVE dashboard import workflows. The exact PR-head dual-runtime acceptance [run #51085905695](https://github.com/Shrulex/chain2wire-soc/actions/runs/51085905695) passed both LIVE and DEMO jobs, and all 12 PR-head checks passed. The post-merge `main` dual-runtime acceptance [run #51117885485](https://github.com/Shrulex/chain2wire-soc/actions/runs/51117885485) is running; do not treat the post-merge gate as complete until it succeeds. Render Free API/dashboard last deployed `61d2e717`, not `349c730`; they remain a read-only synthetic showcase, not hosted interactive DEMO/LIVE infrastructure. LIVE remains **NO-GO for production** because off-host disaster recovery, multi-broker HA, independent security review, external identity lifecycle and real-data detection effectiveness are not established.
+**Current status (22 December 2026):** current main is `349c730a6ff8ad78839d8a70108686778b282fff` (PRs #225, #226 and #230 merged). PR #230 adds bounded Zeek JSONL/TSV ingestion, typed pull-request/build context, late-context incident refresh, durable contextual-association storage and authenticated LIVE dashboard import workflows. The exact PR-head dual-runtime acceptance [run #51085905695](https://github.com/Shrulex/chain2wire-soc/actions/runs/51085905695) passed both LIVE and DEMO jobs, and all 12 PR-head checks passed. The post-merge `main` dual-runtime acceptance [run #51117885485](https://github.com/Shrulex/chain2wire-soc/actions/runs/51117885485) completed successfully with both DEMO and LIVE jobs passing on `349c730a6ff8ad78839d8a70108686778b282fff`. Both Render Free services subsequently built and deployed that exact commit successfully (API deployment `dep-dclatlk9v7es73absln0`; dashboard deployment `dep-dclatlk9v7es73abslsg`). They remain a read-only synthetic showcase, not hosted interactive DEMO/LIVE infrastructure. LIVE remains **NO-GO for production** because off-host disaster recovery, multi-broker HA, independent security review, external identity lifecycle and real-data detection effectiveness are not established.
 
 ## Latest dual-runtime acceptance evidence — 22 December 2026
 
@@ -252,3 +252,35 @@ The same workflow completed the interactive DEMO profile. The commit also passed
 - No paid services, billing changes or new hosted infrastructure were used. A real production deployment still requires an appropriately provisioned private data plane, organization-specific identity/secrets, operational monitoring, incident-response procedures and an independent security review.
 - Integration acceptance proves the tested execution paths and isolation controls; it does not establish detector accuracy, GNN generalization, dataset representativeness or research-effectiveness claims. Those require separate licensed-dataset admission, leakage-controlled evaluation and reported baselines.
 
+
+
+## Final-lap acceptance register — 22 December 2026
+
+The merged-main dual-runtime gate is now green: [run #51117885485](https://github.com/Shrulex/chain2wire-soc/actions/runs/51117885485), commit `349c730a6ff8ad78839d8a70108686778b282fff`. Both Render Free services deployed the same commit successfully. This closes the previously pending post-merge acceptance and deployment-version alignment gates; it does not close production LIVE readiness.
+
+| Final gate | Evidence required before green | Current state |
+|---|---|---|
+| Core DEMO/LIVE integration | Repeatable post-merge full Compose run with both jobs passing | **PASS** — run #51117885485 |
+| Public showcase deployment | API and dashboard deploy events point to the accepted main SHA and finish successfully | **PASS** — both Render deployments are live on `349c730` |
+| Input and correlation hardening | Valid/invalid/partial/oversized/duplicate/conflicting input tests; causal/contextual boundary tests | **PARTIAL** — core parser, bounds, stable-ID, ambiguity and late-context tests pass; complete adversarial matrix remains to be executed |
+| Recovery and resilience | Repeated worker/database/object-store/broker interruption, restart, replay and rebalance tests | **PARTIAL** — bounded CI scenarios pass; sustained load, repeated rebalance churn and multi-broker failover remain unproven |
+| Browser-level workflow | Authenticated UI import, incident enrichment, case update and denial paths tested in browser automation | **OPEN** — HTTP/API and build checks are not equivalent to browser E2E |
+| Real-data experiment readiness | Licensed dataset admitted with verified hashes/labels, reproducible preprocessing, leakage-controlled splits and baseline runner | **PARTIAL** — admission protocol and evaluation code exist; no balanced independently reviewed real telemetry corpus/checkpoint is admitted |
+| Research effectiveness | Reproducible baseline/ablation metrics and uncertainty intervals on eligible data | **OPEN** — synthetic mechanism tests only; no real-world detection claim |
+| Off-host DR | Independently administered destination, independent key custody, off-host transfer and separate-host restore | **OPEN** — publisher contract/fake-S3 tests do not prove real DR |
+| High availability | Multi-broker replication, leader failover and sustained workload evidence | **OPEN** — single-node lab/CI broker only |
+| Independent security review | External threat model, penetration test and remediation evidence | **OPEN** |
+| Production LIVE release | All required security, DR, HA, identity, monitoring, SLO and data-evaluation gates pass | **NO-GO** |
+
+### Final-lap testing sequence
+
+1. Run the Python contract/unit/security suite, dashboard lint/typecheck/build and dependency audits against the accepted main commit.
+2. Run the DEMO and LIVE Compose integration independently and together; retain artifacts and verify their JSON summaries, not just job conclusions.
+3. Execute negative-input, duplicate/replay, identifier-conflict, malformed Zeek, oversize, timestamp-quality, ambiguity, NAT/clock-skew and cross-tenant denial tests.
+4. Execute recovery/fault tests for database, object store, broker and worker, including repeated restart/rebalance and bounded backlog drain. Record at-least-once semantics accurately.
+5. Add browser E2E for login/token handling, upload, incident context refresh, case workflow, denied actions and error states.
+6. Run dataset admission checks before any training/evaluation; verify licence, SHA-256, labels, group identity, time order and split leakage. Do not infer benign labels from unlabelled data.
+7. Run and report isolated baselines and ablations: rule-only, provenance-only, context-only, provenance+context, I-C-J stages and graph model only if a valid dataset is admitted. Include macro/per-class precision/recall/F1, PR-AUC, FPR, calibration, uncertainty and latency where supported.
+8. Re-run the full acceptance matrix after fixes and update this register with exact workflow, commit, artifact and deployment references.
+
+No production-ready or 100%-complete claim is permitted while any production gate above remains open. The zero-purchase constraint remains in force; no paid infrastructure should be provisioned as a shortcut.
