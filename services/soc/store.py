@@ -539,6 +539,17 @@ class SQLiteSocStore:
                 (incident.incident_id, incident.scenario_id, payload),
             )
 
+    def get_incident_by_scenario(self, scenario_id: str) -> CorrelatedIncident | None:
+        """Return the latest incident for one investigation scope, if present."""
+        with self._lock:
+            row = self._connection.execute(
+                "SELECT payload_json FROM incidents WHERE scenario_id = ? ORDER BY rowid DESC LIMIT 1",
+                (scenario_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return CorrelatedIncident.model_validate(json.loads(row["payload_json"]))
+
     def get_incident(self, incident_id: str) -> CorrelatedIncident | None:
         with self._lock:
             row = self._connection.execute(
