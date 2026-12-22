@@ -17,6 +17,17 @@ type LiveOverview = {
   };
 };
 
+type LiveContextualAssociation = {
+  association_id: string;
+  status: "matched" | "ambiguous";
+  source_record_id: string;
+  target_record_id: string | null;
+  candidate_record_ids: string[];
+  matched_fields: string[];
+  time_delta_seconds: number | null;
+  window_seconds: number;
+};
+
 type LiveIncident = {
   incident_id: string;
   scenario_id: string;
@@ -25,6 +36,7 @@ type LiveIncident = {
   rationale: string;
   confidence: string | number;
   matched_keys: string[];
+  contextual_associations: LiveContextualAssociation[];
   severity: string;
   severity_score: number;
   case_status: string;
@@ -410,7 +422,7 @@ export default function LiveWorkspacePage() {
                 ) : (
                   <div className="incident-table-wrap">
                     <table className="incident-table">
-                      <thead><tr><th>INCIDENT / MACHINE VERDICT</th><th>SEVERITY / SLA</th><th>CASE STATE / ASSIGNEE</th><th>PROVENANCE KEYS</th><th>CREATED</th></tr></thead>
+                      <thead><tr><th>INCIDENT / MACHINE VERDICT</th><th>SEVERITY / SLA</th><th>CASE STATE / ASSIGNEE</th><th>PROVENANCE KEYS</th><th>NETWORK CONTEXT</th><th>CREATED</th></tr></thead>
                       <tbody>
                         {incidents.map((incident) => {
                           const draft = drafts[incident.incident_id] || {
@@ -463,6 +475,27 @@ export default function LiveWorkspacePage() {
                                 </button>
                               </td>
                               <td>{Array.isArray(incident.matched_keys) ? incident.matched_keys.join(", ") : "—"}</td>
+                              <td>
+                                {Array.isArray(incident.contextual_associations) && incident.contextual_associations.length > 0 ? (
+                                  <div className="context-association-list">
+                                    {incident.contextual_associations.map((association) => (
+                                      <div key={association.association_id} className="context-association">
+                                        <span className={"status-pill " + (association.status === "matched" ? "status-review" : "status-warning")}>
+                                          {association.status.toUpperCase()}
+                                        </span>
+                                        <small className="table-sub">
+                                          {association.time_delta_seconds === null
+                                            ? association.candidate_record_ids.length + " candidates within " + association.window_seconds + "s"
+                                            : association.time_delta_seconds + "s endpoint/time delta"}
+                                        </small>
+                                        <small className="table-sub">
+                                          {association.source_record_id} {association.target_record_id ? "to " + association.target_record_id : "to ambiguous candidates"}
+                                        </small>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : <small className="table-sub">No network context association</small>}
+                              </td>
                               <td>{new Date(incident.created_at).toLocaleString()}</td>
                             </tr>
                           );
