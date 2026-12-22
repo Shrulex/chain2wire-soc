@@ -2336,7 +2336,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     _restart_live_services(restarted_services)
     recovered_health = _wait_for_live_recovery(base, timeout=max(timeout, 180))
 
-    restored_events = expect(base + "/v1/events?limit=100", token=read_token)
+    restored_events = expect(base + "/v1/events?limit=500", token=read_token)
     restored_items = restored_events.get("items") if isinstance(restored_events, dict) else None
     restored_record = (
         next((item for item in restored_items if item.get("raw_sha256") == raw_sha), None)
