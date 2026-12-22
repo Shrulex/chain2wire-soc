@@ -230,22 +230,16 @@ def create_app(
             raise HTTPException(status_code=422, detail="telemetry upload must not be empty")
 
         record_type = "security_telemetry"
-        if x_source_format.strip().lower() in {"zeek-jsonl", "zeek-tsv"}:
-            try:
-                parsed_zeek = parse_zeek_conn_batch(
-                    body,
-                    file_format=x_source_format,
-                    source_name=x_source_name,
-                    scenario_id=x_scenario_id,
-                )
-            except TelemetryInputError as exc:
-                raise HTTPException(status_code=422, detail=str(exc)) from exc
-            events = parsed_zeek.events
-            errors = parsed_zeek.errors
-            detected_format = parsed_zeek.detected_format
-            records_seen = parsed_zeek.records_seen
-            record_type = "zeek_connection"
-        else:
+        try:
+            parsed_zeek = parse_zeek_conn_batch(
+                body,
+                file_format=x_source_format,
+                source_name=x_source_name,
+                scenario_id=x_scenario_id,
+            )
+        except TelemetryInputError as zeek_error:
+            if x_source_format.strip().lower() in {"zeek-jsonl", "zeek-tsv"}:
+                raise HTTPException(status_code=422, detail=str(zeek_error)) from zeek_error
             try:
                 parsed = normalize_batch(
                     body,
@@ -256,25 +250,20 @@ def create_app(
             except TelemetryInputError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             if parsed.detected_format in {"zeek-jsonl", "zeek-tsv"}:
-                try:
-                    parsed_zeek = parse_zeek_conn_batch(
-                        body,
-                        file_format=parsed.detected_format,
-                        source_name=x_source_name,
-                        scenario_id=x_scenario_id,
-                    )
-                except TelemetryInputError as exc:
-                    raise HTTPException(status_code=422, detail=str(exc)) from exc
-                events = parsed_zeek.events
-                errors = parsed_zeek.errors
-                detected_format = parsed_zeek.detected_format
-                records_seen = parsed_zeek.records_seen
-                record_type = "zeek_connection"
-            else:
-                events = parsed.events
-                errors = parsed.errors
-                detected_format = parsed.detected_format
-                records_seen = parsed.records_seen
+                raise HTTPException(
+                    status_code=422,
+                    detail="Zeek input was detected but failed typed connection-event parsing",
+                ) from zeek_error
+            events = parsed.events
+            errors = parsed.errors
+            detected_format = parsed.detected_format
+            records_seen = parsed.records_seen
+        else:
+            events = parsed_zeek.events
+            errors = parsed_zeek.errors
+            detected_format = parsed_zeek.detected_format
+            records_seen = parsed_zeek.records_seen
+            record_type = "zeek_connection"
 
         raw = objects.put_raw(
             body,
