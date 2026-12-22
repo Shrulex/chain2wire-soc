@@ -98,6 +98,12 @@ class PostgresLiveRepository:
             ).fetchone()
             if revocation_migration is None:
                 raise RuntimeError("LIVE JWT revocation migration 0004 is required before API startup")
+            context_migration = conn.execute(
+                "SELECT version FROM live_schema_migrations "
+                "WHERE version = '0005_live_context_event_types'"
+            ).fetchone()
+            if context_migration is None:
+                raise RuntimeError("LIVE typed-context migration 0005 is required before API startup")
         self.soc_store.check()
         return True
 
