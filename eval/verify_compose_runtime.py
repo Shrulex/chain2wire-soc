@@ -2374,7 +2374,8 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         for item in restored_context_evidence
         if isinstance(item, dict) and isinstance(item.get("event_type"), str)
     } if isinstance(restored_context_evidence, list) else set()
-    if not required_evidence.issubset(restored_context_evidence_types):
+    expected_context_evidence_types = set(context_correlation.get("evidence_types", []))
+    if not expected_context_evidence_types.issubset(restored_context_evidence_types):
         raise RuntimeError("LIVE contextual evidence links did not survive PostgreSQL/API restart")
 
     _verify_live_raw_object_after_restart(
