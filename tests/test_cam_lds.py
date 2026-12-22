@@ -41,7 +41,7 @@ class CamLdsArchivePreflightTests(unittest.TestCase):
         self.assertTrue(report["archive_md5_verified"])
         self.assertEqual(report["archive_sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
         self.assertEqual(report["member_count"], 3)
-        self.assertEqual(report["candidate_log_file_count"], 2)
+        self.assertEqual(report["candidate_log_file_count"], 3)
         self.assertEqual(report["attackmate_ground_truth"]["top_level_keys"], ["steps"])
         self.assertIn("controlled testbed", report["limitations"][0].lower())
 
