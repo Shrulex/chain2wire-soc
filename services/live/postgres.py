@@ -397,7 +397,7 @@ class PostgresLiveRepository:
                                     tenant_id, alert_id, event_id, alert_type, scenario_id,
                                     payload, raw_bucket, raw_object_key, raw_sha256, dedup_key
                                 ) VALUES ('LIVE', %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s)
-                                ON CONFLICT (tenant_id, dedup_key) DO NOTHING
+                                ON CONFLICT (tenant_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
                                 """,
                                 (
                                     alert_id, event_id, record_type, record.scenario_id,
