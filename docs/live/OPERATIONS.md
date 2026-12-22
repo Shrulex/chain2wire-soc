@@ -61,6 +61,23 @@ The LIVE API publishes only to the LIVE topic namespace. The worker rejects non-
 
    Typed code/flow alerts use POST /v1/alerts with a short-lived LIVE JWT carrying Admin, Ingestor or Analyst role. They must match the strict CodeSliceAlert or EncryptedFlowAlert schemas. Ordinary telemetry by itself does not create an incident. Static LIVE_ALERT_TOKEN is used only when manually selecting local static-token compatibility mode, not in this JWT profile.
 
+8. Import Zeek connection metadata and supply-chain context into the same investigation scope:
+
+       curl --fail-with-body -X POST http://127.0.0.1:8010/v1/telemetry \
+         -H "Authorization: Bearer $LIVE_INGESTOR_JWT" \
+         -H "X-Source-Format: zeek-jsonl" \
+         -H "X-Source-Name: sensor-east-conn.log.jsonl" \
+         -H "X-Scenario-ID: investigation-417" \
+         -H "Content-Type: application/x-ndjson" \
+         --data-binary @conn.log.jsonl
+
+   Zeek JSONL/TSV is converted to typed `ZeekConnectionEvent` records, not generic security telemetry. One gzip wrapper is supported within the 10 MiB expanded-input cap. The source file is stored in the LIVE raw bucket and each record is queued with a stable file-hash/row identity. For related imports, use the same `X-Scenario-ID` on every telemetry file and the same `scenario_id` in typed context records. If omitted, each file receives its own deterministic scope and will not be correlated with other uploads.
+
+   Submit typed pull-request or build context through `POST /v1/context` using an Admin, Ingestor or Analyst JWT. The JSON body is `{"record_type":"build_scenario","payload":{...}}` or `{"record_type":"pull_request","payload":{...}}`; the payload must include a stable `event_id` and the shared `scenario_id`. Retry with the exact same event ID and payload. This endpoint rejects detector alert types. Context records are stored in the evidence bucket and remain context only.
+
+   Zeek endpoint/time matches are analyst-only associations. They do not create causal provenance edges, prove a malicious connection, or infer DoH/HTTP3 from a port or TLS service label. Context alone never creates an incident. A code+flow alert pair or Sigma rule match is still required. If context arrives after an incident, the shared engine refreshes that existing incident and preserves its case ID.
+
+
 ## Authenticated LIVE operator endpoints
 
 In the LIVE profile, all protected endpoints require a short-lived operator JWT in Authorization: Bearer <token>. When SOC_JWT_JWKS_URL is configured, the API verifies an asymmetric RS256, ES256 or EdDSA signature against the configured HTTPS JWKS endpoint, plus issuer, audience, expiry, not-before, issued-at, subject, jti, role and tenant_id=LIVE. When JWKS is not configured, the local compatibility path verifies HS256 using SOC_JWT_SIGNING_KEYS. Accepted roles are Admin, Analyst, Ingestor and Read-Only. Admin may perform all API roles; Ingestor may submit telemetry/alerts; Analyst may submit typed alerts and use analyst-only capabilities; Read-Only can only read. No DEMO-tenant JWT is accepted by LIVE. The `jti` is required for audit correlation and persistent revocation. An active Admin can revoke a LIVE token with `POST /v1/auth/revocations` by supplying its `jti`; the endpoint returns only the SHA-256 fingerprint, never the raw identifier. The revocation row and hash-chain audit entry are committed in one PostgreSQL transaction. Repeated revocation is idempotent. Entries are retained for 61 minutes after revocation, covering the verifier's one-hour maximum token lifetime plus its 30-second clock-skew leeway. Every protected JWT request checks PostgreSQL; if revocation state is unavailable, the API returns 503 and denies the request rather than failing open. Do not put secrets or personal data in the optional 256-character audit reason.
