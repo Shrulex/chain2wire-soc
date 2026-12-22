@@ -2475,6 +2475,9 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
         "restart_recovery": {
             "services_restarted": list(restarted_services),
             "postgres_event_survived": True,
+            "contextual_incident_survived": True,
+            "contextual_association_survived": True,
+            "contextual_evidence_links_survived": True,
             "object_sha256_reverified": True,
             "worker_heartbeat_recovered": True,
             "dashboard_http_status": recovered_dashboard_status,
