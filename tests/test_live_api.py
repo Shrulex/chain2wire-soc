@@ -646,7 +646,7 @@ def test_live_zeek_conn_log_upload_publishes_typed_context_event(monkeypatch):
             },
         )
 
-    assert response.status_code == 202
+    assert response.status_code == 202, response.json()
     body = response.json()
     assert body["record_type"] == "zeek_connection"
     assert body["accepted"] == 1
