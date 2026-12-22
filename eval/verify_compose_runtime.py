@@ -1655,7 +1655,10 @@ def _exercise_live_context_correlation(
         base + "/v1/incidents/" + initial_incident_id,
         token=read_token,
     )
-    evidence = detail.get("evidence") if isinstance(detail, dict) else None
+    detail_incident = detail.get("incident") if isinstance(detail, dict) else None
+    if not isinstance(detail_incident, dict):
+        raise RuntimeError("LIVE incident detail response omitted the incident object")
+    evidence = detail_incident.get("evidence")
     evidence_types = {
         item.get("event_type")
         for item in evidence
@@ -1670,6 +1673,15 @@ def _exercise_live_context_correlation(
             "LIVE incident evidence omitted late-arriving context records: "
             f"missing={sorted(required_evidence - evidence_types)!r}"
         )
+    detail_associations = detail_incident.get("contextual_associations")
+    if not isinstance(detail_associations, list) or not any(
+        isinstance(item, dict)
+        and item.get("source_record_id") == telemetry_event_id
+        and item.get("target_record_id") == zeek_event_id
+        and item.get("status") == "matched"
+        for item in detail_associations
+    ):
+        raise RuntimeError("LIVE incident detail omitted its persisted network context association")
     final_matches = scenario_incidents()
     if len(final_matches) != 1:
         raise RuntimeError(
