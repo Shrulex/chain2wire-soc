@@ -104,6 +104,12 @@ class PostgresLiveRepository:
             ).fetchone()
             if context_migration is None:
                 raise RuntimeError("LIVE typed-context migration 0005 is required before API startup")
+            association_migration = conn.execute(
+                "SELECT version FROM live_schema_migrations "
+                "WHERE version = '0006_live_contextual_associations'"
+            ).fetchone()
+            if association_migration is None:
+                raise RuntimeError("LIVE contextual-associations migration 0006 is required before API startup")
         self.soc_store.check()
         return True
 
