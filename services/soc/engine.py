@@ -30,10 +30,16 @@ class SharedSocEngine:
             "decision": None,
             "graph": None,
         }
-        # Raw telemetry and context events remain context only. Correlation
-        # starts once there is an explicit code+flow pair or Sigma match. New
-        # verifier evidence re-runs the judge over the complete scenario.
-        if record_type in {"code_alert", "flow_alert", "sigma_rule_match", "sandbox_verdict", "code_static_candidate"}:
+        # Context never creates an incident by itself. Once a scenario has
+        # an explicit code+flow pair or Sigma match, however, late-arriving
+        # telemetry/Zeek/PR/build evidence must refresh the stored incident so
+        # analyst context and provenance do not depend on Kafka arrival order.
+        # Verifier evidence also re-runs the judge over the complete scenario.
+        if record_type in {
+            "code_alert", "flow_alert", "sigma_rule_match", "sandbox_verdict",
+            "code_static_candidate", "security_telemetry", "zeek_connection",
+            "pull_request", "build_scenario", "flow_drift_observation",
+        }:
             scenario_records = self.store.records_for_scenario(record.scenario_id)
             types = {getattr(item, "event_type", "") for item in scenario_records}
             has_code = "code_alert" in types
