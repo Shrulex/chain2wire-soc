@@ -74,3 +74,128 @@ export async function proxyLiveRead(
     },
   });
 }
+
+
+export async function proxyLiveContext(request: Request): Promise<NextResponse> {
+  const authorization = request.headers.get("authorization") || "";
+  if (!/^Bearer [A-Za-z0-9._~-]{40,16384}$/.test(authorization)) {
+    return privateJson("A valid operator JWT is required.", 401);
+  }
+  const base = configuredBase();
+  if (!base) return privateJson("LIVE backend URL is not configured or is not HTTPS.", 503);
+
+  let parsed: unknown;
+  try {
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength === 0) return privateJson("Context request body is empty.", 400);
+    if (bytes.byteLength > 1024 * 1024) return privateJson("Context request exceeds the 1 MiB limit.", 413);
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return privateJson("Context request must be valid JSON.", 400);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return privateJson("Context request must be a JSON object.", 422);
+  }
+  const value = parsed as Record<string, unknown>;
+  if (!["pull_request", "build_scenario", "zeek_connection"].includes(String(value.record_type))) {
+    return privateJson("Only pull_request, build_scenario and zeek_connection context records are accepted.", 422);
+  }
+  if (!value.payload || typeof value.payload !== "object" || Array.isArray(value.payload)) {
+    return privateJson("Context payload must be a JSON object.", 422);
+  }
+  const payload = value.payload as Record<string, unknown>;
+  if (typeof payload.event_id !== "string" || !payload.event_id.trim()) {
+    return privateJson("Context payload requires a stable event_id for retries.", 422);
+  }
+  if (typeof payload.scenario_id !== "string" || !payload.scenario_id.trim()) {
+    return privateJson("Context payload requires an investigation scenario_id.", 422);
+  }
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(new URL("/v1/context", base), {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        authorization,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(value),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    return privateJson("LIVE backend is unavailable. Check its health and network access.", 503);
+  }
+  const body = await upstream.text();
+  return new NextResponse(body, {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") || "application/json",
+      "Cache-Control": "private, no-store, max-age=0",
+      Vary: "Authorization",
+    },
+  });
+}
+
+export async function proxyLiveTelemetry(request: Request): Promise<NextResponse> {
+  const authorization = request.headers.get("authorization") || "";
+  if (!/^Bearer [A-Za-z0-9._~-]{40,16384}$/.test(authorization)) {
+    return privateJson("A valid operator JWT is required.", 401);
+  }
+  const base = configuredBase();
+  if (!base) return privateJson("LIVE backend URL is not configured or is not HTTPS.", 503);
+
+  const format = request.headers.get("x-source-format") || "auto";
+  if (!["auto", "zeek-jsonl", "zeek-tsv"].includes(format)) {
+    return privateJson("LIVE file import currently accepts auto-detected or explicit Zeek JSONL/TSV only.", 422);
+  }
+  const sourceName = (request.headers.get("x-source-name") || "zeek-conn.log")
+    .replace(/[\\r\\n\\t]/g, "_").trim().slice(0, 256);
+  if (!sourceName) return privateJson("Source label must contain at least one character.", 422);
+  const scenarioId = (request.headers.get("x-scenario-id") || "").trim();
+  if (scenarioId.length > 128 || /[\\x00-\\x1f\\x7f]/.test(scenarioId)) {
+    return privateJson("Investigation scope ID must be at most 128 characters without control characters.", 422);
+  }
+
+  let bytes: Uint8Array;
+  try {
+    const body = await request.arrayBuffer();
+    if (body.byteLength === 0) return privateJson("Choose a Zeek file to import.", 400);
+    if (body.byteLength > 10 * 1024 * 1024) return privateJson("The file exceeds the 10 MiB upload limit.", 413);
+    bytes = new Uint8Array(body);
+  } catch {
+    return privateJson("The upload body could not be read.", 400);
+  }
+
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    authorization,
+    "content-type": "application/octet-stream",
+    "x-source-format": format,
+    "x-source-name": sourceName,
+  };
+  if (scenarioId) headers["x-scenario-id"] = scenarioId;
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(new URL("/v1/telemetry", base), {
+      method: "POST",
+      headers,
+      body: bytes,
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    return privateJson("LIVE backend is unavailable. Check its health and network access.", 503);
+  }
+  const body = await upstream.text();
+  return new NextResponse(body, {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") || "application/json",
+      "Cache-Control": "private, no-store, max-age=0",
+      Vary: "Authorization",
+    },
+  });
+}
