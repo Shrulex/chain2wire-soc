@@ -50,7 +50,7 @@ class CamLdsArchivePreflightTests(unittest.TestCase):
             {"asctime": "2026-01-01 10:00:00", "levelname": "INFO", "message": "step started"},
             {"asctime": "2026-01-01 10:00:01", "levelname": "INFO", "message": "step finished"},
         ]
-        payload = ("\\n".join(json.dumps(row) for row in rows) + "\\n").encode()
+        payload = (chr(10).join(json.dumps(row) for row in rows) + chr(10)).encode()
         path, md5 = self._archive([
             ("attacker/logs/attackmate.json", payload),
             ("host-a/logs/auth.log", b"sample log"),
