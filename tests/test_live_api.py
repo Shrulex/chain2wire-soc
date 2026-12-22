@@ -686,10 +686,20 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
             json={"record_type": "code_alert", "payload": {}},
             headers={"Authorization": "Bearer " + api_settings().alert_token},
         )
+        missing_id = client.post(
+            "/v1/context",
+            json={
+                "record_type": "build_scenario",
+                "payload": {key: value for key, value in payload.items() if key != "event_id"},
+            },
+            headers={"Authorization": "Bearer " + api_settings().alert_token},
+        )
 
     assert accepted.status_code == 200
     assert accepted.json()["record_type"] == "build_scenario"
     assert accepted.json()["scenario_id"] == "live-investigation-417"
     assert publisher.messages[0][1]["raw_object"]["bucket"] == "chain2wire-live-evidence"
     assert rejected.status_code == 422
+    assert missing_id.status_code == 422
+    assert "event_id is required" in missing_id.json()["detail"]
     assert len(publisher.messages) == 1
