@@ -9,6 +9,17 @@
 
 This document operationalises both question sets. It is a living acceptance framework, not a claim that every capability is already complete. Every examiner question must be answered from current repository state and evidence. A missing capability must be labelled as a gap, limitation, or out-of-scope item—not disguised by polished wording.
 
+## Current evidence addendum — 22 December 2026
+
+**Current main:** `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af` (PR #225 and #226 merged). The exact-current-main [dual-runtime Compose run #51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) passed both LIVE and interactive DEMO jobs. LIVE covered JWT ingestion, durable worker persistence, encrypted S3/PostgreSQL backup and restore, fixed-tenant RLS/runtime grants, dashboard integration and S3/Kafka isolation. DEMO covered the simulator/broker/worker path, dashboard, tenant/runtime boundaries and reset. Both profiles checked loopback-only published ports and destroyed ephemeral test resources. Render Free API and dashboard deployments of `61d2e717` report live, but the hosted application remains a read-only synthetic showcase; the interactive profiles are local Compose targets.
+
+PR #226 adds analyst-only endpoint/time context associations and opt-in strict chronological benchmark split validation. The associations are deliberately not causal provenance edges and do not alter the final disposition. The chronological audit requires timezone-aware timestamps and strict train-before-validation-before-test separation when enabled. Neither change admits a dataset or supplies model-performance evidence.
+
+**Current research and production boundary:** no balanced independently label-audited public dataset is admitted for training or predictive evaluation; no public-data model is trained; no real-world detection precision, recall, FPR, AUROC or latency is claimed. LIVE remains **NO-GO for production** pending independent security review, real external identity-provider acceptance, multi-broker HA, off-host restore/key-custody exercises, hostile-code microVM isolation, and sustained-load/SLO validation. See [LIVE production readiness](../live/PRODUCTION_READINESS.md), [the operator manual](../USER_OPERATOR_MANUAL.md), and [the execution audit plan](../EXECUTION_VALIDATION_AUDIT_PLAN.md).
+
+This addendum supplements the 12 December examiner framework; older audit notes below retain their original historical dates and must not be mistaken for current-main evidence.
+
+
 ---
 
 ## 1. The quick reality check
