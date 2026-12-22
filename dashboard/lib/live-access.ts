@@ -20,6 +20,40 @@ function configuredBase(): URL | null {
   return new URL(configured);
 }
 
+async function readBoundedBody(request: Request, maximumBytes: number): Promise<Uint8Array> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null) {
+    if (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > maximumBytes) {
+      throw new RangeError("request body exceeds the configured limit");
+    }
+  }
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const item = await reader.read();
+      if (item.done) break;
+      total += item.value.byteLength;
+      if (total > maximumBytes) {
+        await reader.cancel();
+        throw new RangeError("request body exceeds the configured limit");
+      }
+      chunks.push(item.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
 export async function proxyLiveRead(
   request: Request,
   path: string,
@@ -86,11 +120,11 @@ export async function proxyLiveContext(request: Request): Promise<NextResponse> 
 
   let parsed: unknown;
   try {
-    const bytes = await request.arrayBuffer();
+    const bytes = await readBoundedBody(request, 1024 * 1024);
     if (bytes.byteLength === 0) return privateJson("Context request body is empty.", 400);
-    if (bytes.byteLength > 1024 * 1024) return privateJson("Context request exceeds the 1 MiB limit.", 413);
     parsed = JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
+  } catch (error) {
+    if (error instanceof RangeError) return privateJson("Context request exceeds the 1 MiB limit.", 413);
     return privateJson("Context request must be valid JSON.", 400);
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -167,11 +201,10 @@ export async function proxyLiveTelemetry(request: Request): Promise<NextResponse
 
   let bytes: Uint8Array;
   try {
-    const body = await request.arrayBuffer();
-    if (body.byteLength === 0) return privateJson("Choose a Zeek file to import.", 400);
-    if (body.byteLength > 10 * 1024 * 1024) return privateJson("The file exceeds the 10 MiB upload limit.", 413);
-    bytes = new Uint8Array(body);
-  } catch {
+    bytes = await readBoundedBody(request, 10 * 1024 * 1024);
+    if (bytes.byteLength === 0) return privateJson("Choose a Zeek file to import.", 400);
+  } catch (error) {
+    if (error instanceof RangeError) return privateJson("The file exceeds the 10 MiB upload limit.", 413);
     return privateJson("The upload body could not be read.", 400);
   }
 
