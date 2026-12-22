@@ -6,6 +6,7 @@ invent packet sizes/IAT sequences or infer DoH/HTTP3 from a transport port.
 from __future__ import annotations
 
 import hashlib
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -39,7 +40,10 @@ def _optional_float(value: Any) -> float | None:
         return None
     if isinstance(value, bool):
         raise ValueError("Zeek numeric fields must not be booleans")
-    return float(value)
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("Zeek numeric fields must be finite")
+    return result
 
 
 def _optional_int(value: Any) -> int | None:
@@ -47,7 +51,12 @@ def _optional_int(value: Any) -> int | None:
         return None
     if isinstance(value, bool):
         raise ValueError("Zeek integer fields must not be booleans")
-    return int(value)
+    if isinstance(value, float) and not value.is_integer():
+        raise ValueError("Zeek integer fields must be whole numbers")
+    result = int(value)
+    if result < 0:
+        raise ValueError("Zeek integer fields must not be negative")
+    return result
 
 
 def _transport(value: str) -> TransportProtocol:
@@ -136,7 +145,7 @@ def parse_zeek_conn_batch(
     if len(rows) + len(errors) > MAX_RECORDS:
         raise TelemetryInputError(f"upload contains more than {MAX_RECORDS} records")
 
-    safe_source_name = source_name.strip().replace("\\r", "_").replace("\\n", "_").replace("\\t", "_")[:256]
+    safe_source_name = source_name.strip().replace(chr(13), "_").replace(chr(10), "_").replace(chr(9), "_")[:256]
     safe_source_name = safe_source_name or "zeek-conn.log"
     if scenario_id is not None:
         if not isinstance(scenario_id, str):
@@ -154,6 +163,7 @@ def parse_zeek_conn_batch(
         (safe_source_name + "|" + detected + "|" + batch_sha256).encode("utf-8")
     ).hexdigest()[:20]
 
+    records_seen = len(rows) + len(errors)
     events: list[ZeekConnectionEvent] = []
     for index, row in enumerate(rows):
         try:
@@ -171,5 +181,5 @@ def parse_zeek_conn_batch(
         scenario_id=batch_id,
         events=events,
         errors=errors,
-        records_seen=len(rows) + len(errors),
+        records_seen=records_seen,
     )
