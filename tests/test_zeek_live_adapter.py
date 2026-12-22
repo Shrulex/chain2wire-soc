@@ -47,7 +47,7 @@ def test_zeek_jsonl_becomes_typed_context_with_stable_file_retry_identity():
     assert event.zeek_uid == "C417"
     assert event.transport_protocol == "tcp"
     assert event.application_protocol == "unknown"
-    assert event.src_ip == "192.0.2.10"
+    assert str(event.src_ip) == "192.0.2.10"
     assert event.dst_port == 443
     assert event.event_id == replay.events[0].event_id
     assert f"sha256:{__import__('hashlib').sha256(raw).hexdigest()}" in event.evidence_refs
