@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import hashlib
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
@@ -110,6 +111,22 @@ class ApiRepository:
 class ApiObjects:
     def check(self):
         return True
+
+    @staticmethod
+    def _stored(bucket, body):
+        digest = hashlib.sha256(body).hexdigest()
+        return SimpleNamespace(
+            bucket=bucket,
+            key=f"LIVE/evidence/sha256/{digest[:2]}/{digest}",
+            sha256=digest,
+            size_bytes=len(body),
+        )
+
+    def put_raw(self, body, *, content_type="application/octet-stream"):
+        return self._stored("chain2wire-live-raw", body)
+
+    def put_evidence(self, body, *, content_type="application/json"):
+        return self._stored("chain2wire-live-evidence", body)
 
 
 class ApiPublisher:
@@ -598,3 +615,81 @@ def test_live_settings_reject_external_http_jwks_endpoint(monkeypatch):
     monkeypatch.setenv("SOC_JWT_SIGNING_KEYS", "")
     with pytest.raises(RuntimeError, match="absolute HTTPS URL"):
         api_settings().validate()
+
+
+def test_live_zeek_conn_log_upload_publishes_typed_context_event(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "static")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    raw = (json.dumps({
+        "ts": 1797760800.0,
+        "uid": "C-LIVE-417",
+        "id.orig_h": "192.0.2.10",
+        "id.orig_p": 53000,
+        "id.resp_h": "198.51.100.20",
+        "id.resp_p": 443,
+        "proto": "tcp",
+        "service": "ssl",
+    }) + "\\n").encode()
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/telemetry",
+            content=raw,
+            headers={
+                "Authorization": "Bearer " + api_settings().ingest_token,
+                "X-Source-Format": "auto",
+                "X-Source-Name": "zeek-conn.jsonl",
+                "X-Scenario-ID": "live-investigation-417",
+            },
+        )
+
+    assert response.status_code == 202
+    body = response.json()
+    assert body["record_type"] == "zeek_connection"
+    assert body["accepted"] == 1
+    assert body["rejected"] == 0
+    assert len(publisher.messages) == 1
+    event_id, envelope = publisher.messages[0]
+    assert envelope["record_type"] == "zeek_connection"
+    assert envelope["event_id"] == event_id
+    assert envelope["payload"]["scenario_id"] == "live-investigation-417"
+    assert envelope["payload"]["zeek_uid"] == "C-LIVE-417"
+    assert envelope["raw_object"]["bucket"] == "chain2wire-live-raw"
+
+
+def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(monkeypatch):
+    monkeypatch.setenv("SOC_AUTH_MODE", "static")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    payload = {
+        "event_id": "build-live-417",
+        "scenario_id": "live-investigation-417",
+        "repository": "owner/repo",
+        "commit_sha": "a" * 40,
+        "build_id": "build-417",
+        "container_id": "container-417",
+        "package_manager": "npm",
+        "scenario_kind": "benign",
+    }
+
+    with TestClient(app) as client:
+        accepted = client.post(
+            "/v1/context",
+            json={"record_type": "build_scenario", "payload": payload},
+            headers={"Authorization": "Bearer " + api_settings().alert_token},
+        )
+        rejected = client.post(
+            "/v1/context",
+            json={"record_type": "code_alert", "payload": {}},
+            headers={"Authorization": "Bearer " + api_settings().alert_token},
+        )
+
+    assert accepted.status_code == 200
+    assert accepted.json()["record_type"] == "build_scenario"
+    assert accepted.json()["scenario_id"] == "live-investigation-417"
+    assert publisher.messages[0][1]["raw_object"]["bucket"] == "chain2wire-live-evidence"
+    assert rejected.status_code == 422
+    assert len(publisher.messages) == 1
