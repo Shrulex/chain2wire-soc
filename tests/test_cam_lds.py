@@ -45,6 +45,23 @@ class CamLdsArchivePreflightTests(unittest.TestCase):
         self.assertEqual(report["attackmate_ground_truth"]["top_level_keys"], ["steps"])
         self.assertIn("controlled testbed", report["limitations"][0].lower())
 
+    def test_accepts_attackmate_jsonl_execution_log(self) -> None:
+        rows = [
+            {"asctime": "2026-01-01 10:00:00", "levelname": "INFO", "message": "step started"},
+            {"asctime": "2026-01-01 10:00:01", "levelname": "INFO", "message": "step finished"},
+        ]
+        payload = ("\\n".join(json.dumps(row) for row in rows) + "\\n").encode()
+        path, md5 = self._archive([
+            ("attacker/logs/attackmate.json", payload),
+            ("host-a/logs/auth.log", b"sample log"),
+        ])
+        report = inventory_archive(path, expected_md5=md5)
+        summary = report["attackmate_ground_truth"]
+        self.assertEqual(summary["encoding"], "jsonl")
+        self.assertEqual(summary["record_count"], 2)
+        self.assertEqual(summary["first_record_keys"], ["asctime", "levelname", "message"])
+        self.assertEqual(summary["first_record_value_types"]["asctime"], "str")
+
     def test_rejects_wrong_pinned_md5(self) -> None:
         path, _ = self._archive([("attacker/logs/attackmate.json", b"{}")])
         with self.assertRaisesRegex(ValueError, "MD5"):
