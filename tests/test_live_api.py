@@ -632,7 +632,7 @@ def test_live_zeek_conn_log_upload_publishes_typed_context_event(monkeypatch):
         "id.resp_p": 443,
         "proto": "tcp",
         "service": "ssl",
-    }) + "\\n").encode()
+    }) + "\n").encode()
 
     with TestClient(app) as client:
         response = client.post(
