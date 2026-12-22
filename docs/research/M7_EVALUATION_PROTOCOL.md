@@ -16,6 +16,20 @@ One JSONL row represents one held-out item and contains:
 
 The manifest must use manifest_schema_version 2.0.0 and include dataset_id, release, source_url, license, feature_version, label_policy, dataset_sha256, license_verified=true, labels_verified=true, a structured license_review, and a structured label_provenance. Each prediction row must carry the same dataset_sha256. The evaluator rejects unverified review records, licence-scope mismatches, invalid timestamps/evidence references, insufficient independent label review, invalid labels/scores, duplicate sample IDs, model mixing, incomplete splits, group leakage, and dataset hash mismatch.
 
+## Chronological holdout audit (opt-in)
+
+A dataset manifest may set `evaluation_protocol.temporal_order_required: true`. When enabled, every prediction row in each of the train, validation and test splits must contain an ISO-8601 `timestamp` with an explicit timezone, and all three splits must be non-empty. The evaluator requires strict temporal separation:
+
+```text
+max(train.timestamp) < min(validation.timestamp)
+max(validation.timestamp) < min(test.timestamp)
+```
+
+The benchmark report records the timestamp field, per-split time bounds and strict-order assertion under `split_integrity.temporal_audit`. Missing, malformed or timezone-naive timestamps and overlapping/out-of-order windows fail the run. This is an opt-in chronological leakage guard, not proof that groups, source identities, repositories, campaigns or near-duplicate samples are independent; retain group-level and source-family audits as separate controls. It does not approve a dataset or create labels.
+
+The default remains opt-in for compatibility with existing non-temporal datasets. For time-dependent intrusion-detection claims, the research protocol should enable it and predeclare the time windows before examining test results.
+
+
 
 ## Machine-readable manifest schema 2.0.0
 
