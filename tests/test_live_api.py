@@ -718,7 +718,7 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
             "/v1/context",
             json={
                 "record_type": "build_scenario",
-                "payload": {**payload, "event_id": "bad\\nevent"},
+                "payload": {**payload, "event_id": "bad\nevent"},
             },
             headers={"Authorization": "Bearer " + api_settings().alert_token},
         )
@@ -726,7 +726,7 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
             "/v1/context",
             json={
                 "record_type": "build_scenario",
-                "payload": {**payload, "scenario_id": "bad\\nscenario"},
+                "payload": {**payload, "scenario_id": "bad\nscenario"},
             },
             headers={"Authorization": "Bearer " + api_settings().alert_token},
         )
