@@ -2,18 +2,18 @@
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
 **Last checked:** 22 December 2026.  
-**Implementation baseline:** main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`; recent changes include PR #225 (Next.js 16.5.3 security/dependency update) and PR #226 (non-causal network context associations and chronological evaluation gate), on top of PRs #146, #155/#158/#159, #161/#170/#172/#181–#206 and #208/#211. The latest full dual-runtime integration [run #51070375155](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070375155) passed both DEMO and LIVE jobs on `c35cca3dffaf4d590069144768d8e77ecd870115`, immediately before PR #226. It is not an exact-SHA CI result for current main `61d2e717`. Both Render Free services have since deployed `61d2e717`; provider deployment status is live, but external browser/HTTP verification is not recorded here. This is lab/CI evidence, not production certification or real-data detection validation.
+**Implementation baseline:** main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`; recent changes include PR #225 (Next.js 16.5.3 security/dependency update) and PR #226 (non-causal network context associations and chronological evaluation gate), on top of PRs #146, #155/#158/#159, #161/#170/#172/#181–#206 and #208/#211. The exact-current-main dual-runtime integration [run #51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) passed both DEMO and LIVE jobs on `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`. Both Render Free services also deployed `61d2e717`; provider deployment status is live, but external browser/HTTP verification is not recorded here. This is lab/CI evidence, not production certification or real-data detection validation.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
 ## Latest verified integration evidence — 22 December 2026
 
-The post-merge dual-runtime workflow [#51070375155](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070375155) completed successfully for both jobs:
+The post-merge dual-runtime workflow [#51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) completed successfully for both jobs on exact current main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`:
 
 - **LIVE:** full profile startup; loopback-only published ports; JWT ingestion and durable worker persistence; S3 backup/delete-marker restore; encrypted bucket snapshot/additive restore; fixed-tenant RLS/runtime grants; dashboard, S3-prefix and Kafka-ACL isolation; ephemeral database teardown.
 - **DEMO:** full interactive profile startup; loopback-only ports; scenario execution through the real simulator/broker/worker pipeline; dashboard, S3-prefix and Kafka-ACL isolation; runtime grants, fixed-tenant RLS and DEMO reset; ephemeral resource teardown.
 
-The run's head was `c35cca3dffaf4d590069144768d8e77ecd870115`; PR #226 was merged afterwards as current main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`. Treat the workflow as strong full-stack evidence for the preceding mainline state, not as a current-head CI attestation. The public Render deployment remains read-only synthetic showcase hosting; the interactive profiles remain local Compose targets. LIVE is still not approved for production traffic.
+This is exact-SHA full-stack integration evidence for the current merged implementation. The public Render deployment remains read-only synthetic showcase hosting; the interactive profiles remain local Compose targets. LIVE is still not approved for production traffic.
 
 
 ## 1. Choose the operating mode
