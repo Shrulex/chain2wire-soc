@@ -681,6 +681,26 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
             json={"record_type": "build_scenario", "payload": payload},
             headers={"Authorization": "Bearer " + api_settings().alert_token},
         )
+        zeek_context = client.post(
+            "/v1/context",
+            json={
+                "record_type": "zeek_connection",
+                "payload": {
+                    "event_id": "zeek-context-417",
+                    "scenario_id": "live-investigation-417",
+                    "timestamp": "2026-12-20T10:00:00Z",
+                    "evidence_refs": ["zeek:conn:C417"],
+                    "zeek_uid": "C417",
+                    "src_ip": "192.0.2.10",
+                    "src_port": 53000,
+                    "dst_ip": "198.51.100.20",
+                    "dst_port": 443,
+                    "transport_protocol": "tcp",
+                    "application_protocol": "unknown",
+                },
+            },
+            headers={"Authorization": "Bearer " + api_settings().alert_token},
+        )
         rejected = client.post(
             "/v1/context",
             json={"record_type": "code_alert", "payload": {}},
@@ -699,7 +719,10 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
     assert accepted.json()["record_type"] == "build_scenario"
     assert accepted.json()["scenario_id"] == "live-investigation-417"
     assert publisher.messages[0][1]["raw_object"]["bucket"] == "chain2wire-live-evidence"
+    assert zeek_context.status_code == 200
+    assert publisher.messages[1][1]["record_type"] == "zeek_connection"
+    assert publisher.messages[1][1]["raw_object"]["bucket"] == "chain2wire-live-raw"
     assert rejected.status_code == 422
     assert missing_id.status_code == 422
     assert "event_id is required" in missing_id.json()["detail"]
-    assert len(publisher.messages) == 1
+    assert len(publisher.messages) == 2
