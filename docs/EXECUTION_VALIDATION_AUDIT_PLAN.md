@@ -1,8 +1,8 @@
 # Chain2Wire-SOC Execution, Testing, Validation and Audit Plan
 
-**Revision:** 1.8  
-**Date:** 17 December 2026  
-**Baseline:** main `e3426bf4451adeb1750d4d063bee7211b415b485` (PRs #208, #210 and #211 merged; post-merge dual-runtime Compose run #49860185990 passed)  
+**Revision:** 1.9  
+**Date:** 22 December 2026  
+**Baseline:** main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af` (PRs #225/#226 merged; exact-current-main dual-runtime Compose run #51070395982 passed)  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,7 +10,8 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `e3426bf4451adeb1750d4d063bee7211b415b485` (PRs #208, #210 and #211 merged). Post-merge dual-runtime Compose integration run [#49860185990](https://github.com/Shrulex/chain2wire-soc/actions/runs/49860185990) passed both DEMO and LIVE jobs. It includes the unified DEMO/LIVE runtime, DB/RLS, OIDC/JWKS, persistent LIVE JWT revocation, encrypted PostgreSQL/object snapshot tools, offset fail-stop in both workers, MinIO/Redpanda stop/restart replay, graceful and abrupt consumer-member loss acceptance, bounded backlog drain in both modes, CI smoke-token log masking, and evidence-backed dataset manifest schema v2. These are controlled CI/lab checks, not multi-broker HA, off-host DR or real-data detection evidence.
+- The default branch `main` is at `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`. PR #225 upgrades Next.js to 16.5.3; PR #226 adds analyst-only endpoint/time associations that remain explicitly non-causal, plus an opt-in strict chronological holdout audit. Exact-current-main dual-runtime Compose integration run [#51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) passed both DEMO and LIVE jobs. LIVE verified JWT ingestion, durable worker persistence, encrypted backup/restore, fixed-tenant RLS/runtime grants and S3/Kafka isolation; DEMO verified the simulator-to-broker-to-worker pipeline, dashboard, RLS/runtime grants and reset. Both jobs checked loopback-only published ports and destroyed ephemeral test resources. These are controlled CI/lab checks, not multi-broker HA, off-host DR or real-data detection evidence.
+- Both existing Render Free services report successful deployments of commit `61d2e717`. They remain a read-only synthetic showcase; the interactive DEMO and LIVE Compose profiles are not hosted there. Provider deployment status and startup logs are available, but independent external browser/HTTP health verification is not recorded.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
