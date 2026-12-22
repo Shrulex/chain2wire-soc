@@ -480,7 +480,7 @@ export default function LiveWorkspacePage() {
                                   <div className="context-association-list">
                                     {incident.contextual_associations.map((association) => (
                                       <div key={association.association_id} className="context-association">
-                                        <span className={"status-pill " + (association.status === "matched" ? "status-review" : "status-warning")}>
+                                        <span className={"status-pill " + (association.status === "matched" ? "status-neutral" : "status-review")}>
                                           {association.status.toUpperCase()}
                                         </span>
                                         <small className="table-sub">
