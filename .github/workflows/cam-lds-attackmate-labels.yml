@@ -1,0 +1,126 @@
+name: CAM-LDS AttackMate label normalization
+
+on:
+  pull_request:
+    paths:
+      - "eval/cam_lds_labels.py"
+      - "tests/test_cam_lds_labels.py"
+      - "eval/cam_lds_associate.py"
+      - "tests/test_cam_lds_associate.py"
+      - ".github/workflows/cam-lds-attackmate-labels.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cam-lds-labels-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  normalize-pinned-ground-truth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run AttackMate normalizer and association unit tests
+        run: |
+          PYTHONPATH=. python tests/test_cam_lds_labels.py -v
+          PYTHONPATH=. python tests/test_cam_lds_associate.py -v
+
+      - name: Download pinned CAM-LDS scenario archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/cam-lds artifacts/cam-lds-labels
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://zenodo.org/records/18861762/files/scenario_2_rootkit.zip?download=1" \
+            --output .cache/cam-lds/scenario_2_rootkit.zip
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://zenodo.org/records/18861762/files/scenario_3_ssh_apt.zip?download=1" \
+            --output .cache/cam-lds/scenario_3_ssh_apt.zip
+
+      - name: Normalize pinned AttackMate command-start context
+        run: |
+          python -m eval.cam_lds_labels \
+            --archive .cache/cam-lds/scenario_2_rootkit.zip \
+            --expected-md5 322b249ab429a1718e97f0086a321645 \
+            --output artifacts/cam-lds-labels/scenario_2_command_context.json
+          python -m eval.cam_lds_labels \
+            --archive .cache/cam-lds/scenario_3_ssh_apt.zip \
+            --expected-md5 0837edd952382f1d917d5491775cd0af \
+            --output artifacts/cam-lds-labels/scenario_3_command_context.json
+
+      - name: Build bounded non-causal temporal candidate links
+        run: |
+          python -m eval.cam_lds_associate \
+            --archive .cache/cam-lds/scenario_2_rootkit.zip \
+            --expected-md5 322b249ab429a1718e97f0086a321645 \
+            --window-seconds 5 \
+            --output artifacts/cam-lds-labels/scenario_2_temporal_candidates.json
+          python -m eval.cam_lds_associate \
+            --archive .cache/cam-lds/scenario_3_ssh_apt.zip \
+            --expected-md5 0837edd952382f1d917d5491775cd0af \
+            --window-seconds 5 \
+            --output artifacts/cam-lds-labels/scenario_3_temporal_candidates.json
+
+      - name: Verify real-data normalization and association boundaries
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          expected = {
+              "scenario_2": ("scenario_2_command_context.json", "scenario_2_temporal_candidates.json", 43),
+              "scenario_3": ("scenario_3_command_context.json", "scenario_3_temporal_candidates.json", 55),
+          }
+          for scenario, (label_file, association_file, expected_records) in expected.items():
+              labels = json.loads(Path("artifacts/cam-lds-labels", label_file).read_text())
+              assoc = json.loads(Path("artifacts/cam-lds-labels", association_file).read_text())
+              assert labels["record_count"] == expected_records, (scenario, labels["record_count"])
+              assert labels["normalized_event_count"] == expected_records
+              assert labels["invalid_record_count"] == 0
+              assert assoc["attackmate_command_start_record_count"] == expected_records
+              assert assoc["host_event_count"] > 0
+              for association in assoc["associations"]:
+                  for candidate in association["candidates"]:
+                      assert candidate["causal"] is False
+                      assert candidate["ground_truth_match"] is False
+                      assert candidate["selected_as_match"] is False
+                      assert candidate["host_event_label"] is None
+                      assert candidate["host_path_role"] == "attacker_host"
+              assert assoc["cross_host_temporal_association_performed"] is False
+              assert assoc["attacker_host_timezone_offset_hypothesis"]["verified"] is False
+              assert assoc["attacker_host_timezone_offset_hypothesis"]["verified"] is False
+              print(json.dumps({
+                  "scenario": scenario,
+                  "attackmate_records": labels["normalized_event_count"],
+                  "host_events": assoc["host_event_count"],
+                  "candidate_links": assoc["temporal_candidate_link_count"],
+                  "unique_time_candidates": assoc["attackmate_records_with_one_candidate"],
+                  "ambiguous_time_candidates": assoc["attackmate_records_with_ambiguous_candidates"],
+                  "unmatched": assoc["attackmate_records_unmatched"],
+                  "timezone_offset_hypothesis": assoc["attacker_host_timezone_offset_hypothesis"]["status"],
+                  "timezone_offset_seconds": assoc["attacker_host_timezone_offset_hypothesis"]["offset_seconds"],
+                  "status": "passed_no_causal_or_ground_truth_claims",
+              }))
+          PY
+
+      - name: Upload normalized context and temporal candidate evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: cam-lds-attackmate-and-association-evidence
+          path: artifacts/cam-lds-labels/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove downloaded dataset archives
+        if: always()
+        run: rm -rf .cache/cam-lds

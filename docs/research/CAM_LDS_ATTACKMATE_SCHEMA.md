@@ -43,3 +43,10 @@ The AttackMate normalizer emits:
 The CAM-LDS attack-testbed supports parser coverage, command-context-to-host-log association, scenario-specific attack manifestation analysis and manually audited mapping precision. It does not contain a benign user-behaviour baseline according to the publisher's dataset description. Do not report false-positive rate, specificity, benign accuracy, or production detection effectiveness from this dataset.
 
 For the next phase, select host logs from the same scenario run, normalize their timestamps without guessing timezones, and create an auditable candidate-link table. Evaluate association precision on manually reviewed links, report coverage and abstention, and split by scenario run rather than by individual log rows.
+
+
+## 23 December 2026 — observed temporal-correlation limits
+
+The two pinned archives contain 43 and 55 command-start records. All 98 AttackMate timestamps are timezone-unspecified. In the selected host telemetry, almost all timestamps are timezone-aware and the attacker-path log timestamps show a consistent +00:00 offset (697 and 707 samples respectively). The experiment applies this only as an **unverified same-host offset hypothesis** to generate candidate links against the attacker path group; it does not prove that the AttackMate process inherited the log writer's timezone. The report marks this hypothesis as unverified.
+
+The pilot produced 15 candidate links for five Scenario 2 command records and four links for two Scenario 3 command records. All seven command records are ambiguous; no unique candidate was produced. No victim/environment cross-host comparison was performed because clock synchronization and host identity mapping are not verified. These candidates are not causal edges or ground-truth matches. See [CAM-LDS temporal association results](CAM_LDS_TEMPORAL_ASSOCIATION_RESULTS.md).

@@ -281,7 +281,7 @@ jobs:
           retention-days: 14
 
   artifact-download-v8-roundtrip:
-    name: Artifact download v8 digest round-trip
+    name: Artifact download v7 digest round-trip
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -294,16 +294,17 @@ jobs:
           printf 'Chain2Wire artifact download v8 integrity check\n' > artifact-input/source.txt
           (cd artifact-input && sha256sum source.txt > SHA256SUMS)
       - name: Upload the test artifact
+        id: upload
         uses: actions/upload-artifact@v7
         with:
           name: chain2wire-artifact-download-v8-smoke
           path: artifact-input/
           if-no-files-found: error
           retention-days: 1
-      - name: Download with v8 and verify digest
+      - name: Download by artifact ID with v7 and verify digest
         uses: actions/download-artifact@v7
         with:
-          name: chain2wire-artifact-download-v8-smoke
+          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
           path: artifact-output
       - name: Verify downloaded bytes and file set
         run: |

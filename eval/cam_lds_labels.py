@@ -59,12 +59,13 @@ def normalize_attackmate_archive(
     path = Path(archive_path)
     if not path.is_file() or not zipfile.is_zipfile(path):
         raise ValueError("archive must be an existing ZIP file")
-    archive_hash = hashlib.sha256(path.read_bytes()).hexdigest()
-    import hashlib as _hashlib
-    md5 = _hashlib.md5(usedforsecurity=False)
+    sha256 = hashlib.sha256()
+    md5 = hashlib.md5(usedforsecurity=False)
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            sha256.update(chunk)
             md5.update(chunk)
+    archive_hash = sha256.hexdigest()
     if expected_md5 and md5.hexdigest().lower() != expected_md5.lower():
         raise ValueError("archive MD5 does not match the pinned source")
 
