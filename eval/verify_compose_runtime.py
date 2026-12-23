@@ -109,6 +109,41 @@ def expect(url: str, *, token: str | None = None, status: int = 200) -> Any:
 
 
 
+def _validate_incident_evidence_links(
+    evidence: Any,
+    *,
+    required_event_ids: set[str] | None = None,
+) -> set[str]:
+    """Require every incident evidence row to resolve to a content-addressed raw object."""
+    if not isinstance(evidence, list) or not evidence:
+        raise RuntimeError("incident detail omitted its evidence-link list")
+    event_ids: set[str] = set()
+    for index, item in enumerate(evidence):
+        if not isinstance(item, dict):
+            raise RuntimeError(f"incident evidence row {index} is not an object")
+        event_id = item.get("event_id")
+        evidence_role = item.get("evidence_role")
+        event_type = item.get("event_type")
+        raw_bucket = item.get("raw_bucket")
+        raw_key = item.get("raw_object_key")
+        raw_sha256 = item.get("raw_sha256")
+        if not all(isinstance(value, str) and value.strip() for value in (
+            event_id, evidence_role, event_type, raw_bucket, raw_key, raw_sha256
+        )):
+            raise RuntimeError(f"incident evidence row {index} has an incomplete event/object reference")
+        if len(raw_sha256) != 64 or any(character not in "0123456789abcdef" for character in raw_sha256):
+            raise RuntimeError(f"incident evidence row {index} has an invalid SHA-256 reference")
+        if "/sha256/" not in raw_key or not raw_key.endswith(raw_sha256):
+            raise RuntimeError(f"incident evidence row {index} object key does not bind to its SHA-256")
+        if event_id in event_ids:
+            raise RuntimeError(f"incident evidence contains duplicate event_id {event_id!r}")
+        event_ids.add(event_id)
+    missing = set(required_event_ids or set()) - event_ids
+    if missing:
+        raise RuntimeError(f"incident evidence links omitted required context event IDs: {sorted(missing)!r}")
+    return event_ids
+
+
 def _compose_prefix(mode: str) -> list[str]:
     selected = mode.strip().lower()
     if selected not in {"demo", "live"}:
@@ -1659,6 +1694,10 @@ def _exercise_live_context_correlation(
     if not isinstance(detail_incident, dict):
         raise RuntimeError("LIVE incident detail response omitted the incident object")
     evidence = detail_incident.get("evidence")
+    evidence_event_ids = _validate_incident_evidence_links(
+        evidence,
+        required_event_ids={telemetry_event_id, zeek_event_id},
+    )
     evidence_types = {
         item.get("event_type")
         for item in evidence
@@ -1694,6 +1733,7 @@ def _exercise_live_context_correlation(
         "stable_incident_identity": True,
         "single_incident_after_context": True,
         "evidence_types": sorted(evidence_types),
+        "evidence_event_ids": sorted(evidence_event_ids),
         "telemetry_event_id": telemetry_event_id,
         "zeek_event_id": zeek_event_id,
         "contextual_association": association,
@@ -2369,6 +2409,10 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
     ):
         raise RuntimeError("LIVE contextual association did not survive PostgreSQL/API restart")
     restored_context_evidence = restored_context_incident.get("evidence")
+    restored_evidence_event_ids = _validate_incident_evidence_links(
+        restored_context_evidence,
+        required_event_ids={telemetry_event_id, zeek_event_id},
+    )
     restored_context_evidence_types = {
         item.get("event_type")
         for item in restored_context_evidence
@@ -2479,6 +2523,7 @@ def verify_live(timeout: int = 180) -> dict[str, Any]:
             "contextual_incident_survived": True,
             "contextual_association_survived": True,
             "contextual_evidence_links_survived": True,
+            "validated_evidence_event_ids": sorted(restored_evidence_event_ids),
             "object_sha256_reverified": True,
             "worker_heartbeat_recovered": True,
             "dashboard_http_status": recovered_dashboard_status,
