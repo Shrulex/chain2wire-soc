@@ -26,8 +26,9 @@ def _dataset(tmp_path: Path) -> Path:
             """
             SELECT * FROM (
                 VALUES
-                  ('proc_a', 1, 'EVENT_OPEN', 'file_a', 2, 'event-1', 1000),
-                  ('proc_a', 1, 'EVENT_READ', 'file_a', 2, 'event-2', 2000)
+                  ('proc_a', 1, 'EVENT_OPEN', 'file_a', 2, 'event-1', 1523386456000000000),
+                  ('proc_a', 1, 'EVENT_READ', 'file_a', 2, 'event-2', 1523472000000000000),
+                  ('proc_a', 1, 'EVENT_WRITE', 'file_a', 2, 'event-3', 1523553996000000000)
             ) AS t(src_node, src_index_id, operation, dst_node, dst_index_id, event_uuid, timestamp_rec)
             """,
         )
@@ -53,7 +54,7 @@ def _dataset(tmp_path: Path) -> Path:
             SELECT * FROM (
                 VALUES
                   ('chain-1', 'file_a', 'attack', 'event-1'),
-                  ('chain-1', 'proc_a', 'contaminated', 'event-2')
+                  ('chain-1', 'proc_a', 'contaminated', 'event-3')
             ) AS t(attack_chain, vertex_uuid, vertex_label, edge_uuid)
             """,
         )
@@ -76,7 +77,7 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     report = inspect_dataset(root)
 
     assert set(report["tables"]) == set(TABLES)
-    assert report["summary"]["event_rows"] == 2
+    assert report["summary"]["event_rows"] == 3
     assert report["summary"]["event_uuid_unique"] is True
     assert report["summary"]["event_uuid_nulls"] == 0
     assert report["summary"]["timestamp_nulls"] == 0
@@ -105,24 +106,27 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
         "unmatched_event_rows": 0,
         "distinct_matched_events": 2,
         "distinct_vertex_uuids": 2,
-        "timestamp_rec_min": 1000,
-        "timestamp_rec_max": 2000,
-        "start_day_us_eastern": "1969-12-31",
-        "end_day_us_eastern": "1969-12-31",
+        "timestamp_rec_min": 1523386456000000000,
+        "timestamp_rec_max": 1523553996000000000,
+        "start_day_us_eastern": "2018-04-10",
+        "end_day_us_eastern": "2018-04-12",
     }]
     assert report["attack_chain_profiles"]["node_labels"] == [{
         "attack_chain": "chain-1",
         "label_rows": 1,
         "distinct_node_uuids": 1,
     }]
-    assert report["event_endpoint_resolution"]["both_endpoints_resolved_rows"] == 2
+    assert report["event_endpoint_resolution"]["both_endpoints_resolved_rows"] == 3
     assert report["event_endpoint_resolution"]["both_endpoints_resolved_percent"] == 100.0
     assert report["semantic_field_coverage"]["process_nodes"]["path_completeness_percent"] == 0.0
     assert report["process_label_scoring_scope"]["distinct_attack_process_uuids"] == 1
     assert report["process_label_scoring_scope"]["unlabeled_process_node_count"] == 0
     assert report["temporal_split"]["timezone"] == "US/Eastern"
-    assert report["temporal_split"]["t3_event_rows"] == 0
-    assert report["acceptance"]["t3_events_present"] is False
+    assert report["temporal_split"]["t3_event_rows"] == 3
+    assert report["temporal_split"]["validation_event_rows"] == 1
+    assert report["temporal_split"]["train_event_rows"] == 1
+    assert report["temporal_split"]["test_event_rows"] == 1
+    assert report["acceptance"]["t3_events_present"] is True
 
 
 def test_preflight_rejects_missing_required_table(tmp_path):
