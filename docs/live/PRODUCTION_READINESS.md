@@ -2,9 +2,15 @@
 
 ## Current status — 23 December 2026
 
-Current main is `f23fe6d17b1f36af4a62a00b313c8a92476909a4`. PRs #236, #241, #242 and #243 are merged. Their exact PR-head CPU/application CI, dependency audits, CAM-LDS manifest, THEIA E3 preflight, optional GNN tests, optional LangGraph tests and live relay runtime smoke all passed. Exact links and research boundaries are in [the current status and acceptance snapshot](../STATUS_AND_ACCEPTANCE_2026-12-23.md).
+Current main is 597473b6c34232c30e9ff838200fa32490b4f934. PRs #253, #254, #256 and #257 are also merged. Artifact integrity, CPU/application CI, dependency audits, CAM-LDS/THEIA baselines, optional GNN/LangGraph tests and full dual-runtime acceptance passed. Exact links and boundaries are in the [current status and acceptance report](../STATUS_AND_ACCEPTANCE_2026-12-23.md).
 
-The dataset work establishes attack-step label inventory and THEIA event/provenance schema readiness only; no model-performance result is claimed. No balanced independently audited benign benchmark is admitted. The Render Free services remain a read-only synthetic showcase, with latest provider-reported live deploys on `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`; interactive DEMO/LIVE profiles are local Compose targets. LIVE remains **NO-GO for production** pending off-host recovery, multi-broker HA, external identity lifecycle, production ingress/TLS, independent security review and real-data effectiveness evidence.
+The research work now includes a grouped CAM-LDS multi-label baseline and a canonical THEIA T3 executable/path allowlist baseline. These are baseline metrics only; no trained graph detector or proof of the main provenance hypothesis is claimed. CAM-LDS is attack-only; THEIA negative semantics apply only to audited T3 process nodes. No general balanced benign benchmark is admitted. The Render Free services remain a read-only synthetic showcase, with latest provider-reported live deploys on `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`; interactive DEMO/LIVE profiles are local Compose targets. LIVE remains **NO-GO for production** pending off-host recovery, multi-broker HA, external identity lifecycle, production ingress/TLS, independent security review and real-data effectiveness evidence.
+
+## Latest full-stack and hosted acceptance — 23 December 2026
+
+- [Full DEMO/LIVE Compose acceptance #51408305835](https://github.com/Shrulex/chain2wire-soc/actions/runs/51408305835) passed both jobs. LIVE verified 48-event backlog recovery, consumer rebalance, broker/database/object-store recovery, JWT revocation persistence, non-causal Zeek/Suricata context association, stable incident identity, five evidence types and unique content-addressed event/object references surviving restart.
+- [Render public read-only smoke #51407897794](https://github.com/Shrulex/chain2wire-soc/actions/runs/51407897794) passed 20/20 checks. Seven dashboard pages and API reads returned 200, feeds matched, ingestion remained disabled (503), missing operator token was rejected (401), and four write probes were rejected (405).
+- [CAM-LDS grouped baseline #51407608744](https://github.com/Shrulex/chain2wire-soc/actions/runs/51407608744) and [THEIA T3 allowlist baseline #51406180171](https://github.com/Shrulex/chain2wire-soc/actions/runs/51406180171) now provide reproducible public-data baselines; they do not prove graph-model effectiveness.
 
 ## Latest late-context acceptance — PR #230
 
