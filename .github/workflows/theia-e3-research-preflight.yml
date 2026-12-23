@@ -39,7 +39,7 @@ jobs:
       - name: Install pinned Parquet inspector and test runner
         run: |
           python -m pip install --upgrade pip
-          python -m pip install duckdb==1.4.3 pytest==9.0.3
+          python -m pip install -e ".[research]" duckdb==1.4.3 pytest==9.0.3
 
       - name: Run metadata preflight unit tests
         env:
