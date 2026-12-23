@@ -33,9 +33,9 @@ REQUIRED_EVENT_COLUMNS = {
 }
 REQUIRED_TABLE_COLUMNS = {
     "event_table.parquet": REQUIRED_EVENT_COLUMNS,
-    "process_node_table.parquet": {"node_uuid", "path", "cmd"},
-    "file_node_table.parquet": {"node_uuid", "path"},
-    "netflow_node_table.parquet": {"node_uuid", "src_addr", "src_port", "dst_addr", "dst_port"},
+    "process_node_table.parquet": {"node_uuid", "index_id", "path", "cmd"},
+    "file_node_table.parquet": {"node_uuid", "index_id", "path"},
+    "netflow_node_table.parquet": {"node_uuid", "index_id", "src_addr", "src_port", "dst_addr", "dst_port"},
     "reapr_edge_labels.parquet": {"attack_chain", "vertex_uuid", "vertex_label", "edge_uuid"},
     "reapr_node_labels.parquet": {"attack_chain", "uuid", "process_name", "label"},
 }
@@ -323,22 +323,22 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
         endpoint_resolution = connection.execute(
             """
             WITH all_nodes AS (
-                SELECT node_uuid FROM read_parquet(?)
+                SELECT index_id FROM read_parquet(?)
                 UNION
-                SELECT node_uuid FROM read_parquet(?)
+                SELECT index_id FROM read_parquet(?)
                 UNION
-                SELECT node_uuid FROM read_parquet(?)
+                SELECT index_id FROM read_parquet(?)
             )
             SELECT
                 COUNT(*),
-                COUNT(*) FILTER (WHERE s.node_uuid IS NOT NULL),
-                COUNT(*) FILTER (WHERE d.node_uuid IS NOT NULL),
-                COUNT(*) FILTER (WHERE s.node_uuid IS NOT NULL AND d.node_uuid IS NOT NULL),
-                COUNT(*) FILTER (WHERE e.src_node IS NULL),
-                COUNT(*) FILTER (WHERE e.dst_node IS NULL)
+                COUNT(*) FILTER (WHERE s.index_id IS NOT NULL),
+                COUNT(*) FILTER (WHERE d.index_id IS NOT NULL),
+                COUNT(*) FILTER (WHERE s.index_id IS NOT NULL AND d.index_id IS NOT NULL),
+                COUNT(*) FILTER (WHERE e.src_index_id IS NULL),
+                COUNT(*) FILTER (WHERE e.dst_index_id IS NULL)
             FROM read_parquet(?) AS e
-            LEFT JOIN all_nodes AS s ON e.src_node = s.node_uuid
-            LEFT JOIN all_nodes AS d ON e.dst_node = d.node_uuid
+            LEFT JOIN all_nodes AS s ON e.src_index_id = s.index_id
+            LEFT JOIN all_nodes AS d ON e.dst_index_id = d.index_id
             """,
             [process_path, file_path, netflow_path, event_path],
         ).fetchone()
