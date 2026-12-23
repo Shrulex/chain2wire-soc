@@ -350,6 +350,7 @@ def associate_archive(
         attack_time = attack["_datetime"]
         candidates = []
         basis = None
+        pool = []
         if attack_time is None:
             status = "unmatched_unparseable_attackmate_timestamp"
             incompatible_count = len(host_events)
@@ -375,15 +376,17 @@ def associate_archive(
             pool = attacker_aware_events[index:end]
             basis = "same_attacker_host_timezone_aware_utc"
             incompatible_count = len(host_events) - len(attacker_aware_events)
-            for host in pool:
-                host_time = host["_datetime"]
-                if basis.endswith("_utc"):
-                    delta = (host_time.astimezone(timezone.utc) - attack_time.astimezone(timezone.utc)).total_seconds()
-                else:
-                    delta = (host_time - attack_time).total_seconds()
-                candidates.append((abs(delta), delta, host))
-            candidates.sort(key=lambda item: (item[0], item[2]["event_id"]))
-            total = len(candidates)
+
+        for host in pool:
+            host_time = host["_datetime"]
+            if basis is not None and basis.endswith("_utc"):
+                delta = (host_time.astimezone(timezone.utc) - attack_time.astimezone(timezone.utc)).total_seconds()
+            else:
+                delta = (host_time - attack_time).total_seconds()
+            candidates.append((abs(delta), delta, host))
+        candidates.sort(key=lambda item: (item[0], item[2]["event_id"]))
+        total = len(candidates)
+        if attack_time is not None:
             if total == 0:
                 status = "unmatched"
             elif total == 1:
