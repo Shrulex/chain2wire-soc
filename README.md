@@ -10,7 +10,7 @@ Current main is 597473b6c34232c30e9ff838200fa32490b4f934. Latest merged work inc
 The latest full DEMO+LIVE Compose acceptance passed with unique event IDs and content-addressed evidence links verified before and after restart. The hosted Render read-only smoke passed 20/20 checks. CAM-LDS and THEIA E3 now have reproducible real-data baseline results; neither proves the central provenance/GNN thesis. See the [23 December status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-23.md) for exact metrics, CI links, limitations and remaining gates.
 
 **Current boundary:** ready for a controlled academic/lab demonstration; not production-certified. CAM-LDS is attack-only and cannot establish benign FPR. THEIA's negative process-node semantics apply only within the audited T3 REAPr protocol. LIVE remains NO-GO for production traffic.
-Earlier merged milestones remain relevant: PR #146 unified the DEMO/LIVE runtime; #155/#158/#159 established database, tenant and object-store controls; #161/#172 added worker replay; #170/#192/#195/#197/#200/#203/#205 cover bounded failure and broker-recovery tests; #181–#191 add OIDC/JWKS, revocation and encrypted backup/restore; #206 governs dataset admission; and #208/#210/#211 update parser, Node typing and provenance-artifact workflows. Kafka transport remains at-least-once; idempotent persistence/replay tests do not establish end-to-end exactly-once delivery. All queue/rebalance tests are bounded single-node CI observations, not HA or a throughput SLA. No balanced independently audited dataset is admitted, no public-data model has been trained, and no real-world detection metric is claimed.
+Earlier merged milestones remain relevant: PR #146 unified the DEMO/LIVE runtime; #155/#158/#159 established database, tenant and object-store controls; #161/#172 added worker replay; #170/#192/#195/#197/#200/#203/#205 cover bounded failure and broker-recovery tests; #181–#191 add OIDC/JWKS, revocation and encrypted backup/restore; #206 governs dataset admission; and #208/#210/#211 update parser, Node typing and provenance-artifact workflows. Kafka transport remains at-least-once; idempotent persistence/replay tests do not establish end-to-end exactly-once delivery. All queue/rebalance tests are bounded single-node CI observations, not HA or a throughput SLA. No balanced independently label-audited benign dataset is admitted. Public-data baseline classifiers have been run on CAM-LDS and THEIA, but no Chain2Wire graph/GNN detector checkpoint or central-thesis performance result is claimed.
 
 The merged codebase supports one shared typed SOC processing engine with separate `SOC_MODE=demo` and `SOC_MODE=live` runtime boundaries. DEMO has an inert scenario simulator and epoch-fenced DEMO-only reset. LIVE has a separate API/worker, PostgreSQL evidence store, S3-compatible raw/evidence buckets, Kafka transport, JWT/RBAC, case workflow and DRY_RUN-only SOAR planning. Each mode has separate environment configuration, database/schema, buckets, topics and operator paths.
 
@@ -289,7 +289,7 @@ See:
 - [Experiment log](docs/research/EXPERIMENT_LOG.md)
 - [Failure and contradiction register](docs/research/FAILURE_ANALYSIS.md)
 
-No public dataset has been acquired, no model has been trained, and no public benchmark metric is available yet. M7 tooling is not complete until the CI suite passes and a license-reviewed, independently audited dataset is admitted.
+The generic M7 binary benchmark admission gate remains separate from the CAM-LDS and THEIA baseline experiments reported in the current research status. No Chain2Wire graph/GNN checkpoint is trained and the central provenance/deterministic-verification hypothesis remains untested. M7 tooling still requires a rights-cleared, independently reviewed dataset admitted for that specific task.
 
 ### M7 benchmark implementation
 
@@ -297,7 +297,7 @@ The generic benchmark evaluator is `eval/benchmark.py`. It binds predictions to 
 
 The CGT eThor reentrancy/SWC-107 subset was quarantined after its own paper reported 166 problematic/incorrect classifications for this weakness category; it is not an approved training set. Its label audit is documented in [CGT Evaluation Protocol](docs/research/CGT_EVALUATION_PROTOCOL.md). ReentrancyStudy-Data is under investigation but not approved. SmartBugs Curated remains a separate weakly supervised localization candidate. See [M7 Evaluation Protocol](docs/research/M7_EVALUATION_PROTOCOL.md) and [M7 Research Log](docs/research/M7_RESEARCH_LOG.md).
 
-No public data, graph artifacts, or model checkpoints are committed. Source contracts retain original per-file licenses. No public benchmark result is claimed.
+No raw public dataset, graph artifacts or trained model checkpoints are committed. Source contracts retain original per-file licenses. Aggregate CAM-LDS and THEIA baseline results are documented separately; no Chain2Wire graph-model effectiveness claim is made.
 
 
 ## P2 — Version-aware SBOM vulnerability context
