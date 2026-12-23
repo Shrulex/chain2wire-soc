@@ -1,6 +1,18 @@
 name: Chain2Wire-SOC optional GNN model tests
 
 on:
+  push:
+    branches:
+      - main
+      - ci/gnn-optional-model-tests
+    paths:
+      - "services/graph_ml/**"
+      - "services/wire_ml/**"
+      - "tests/test_pyg_model.py"
+      - "tests/test_wire_model.py"
+      - "tests/test_wire_tent.py"
+      - ".github/workflows/gnn-optional-model-tests.yml"
+      - "pyproject.toml"
   pull_request:
     paths:
       - "services/graph_ml/**"
