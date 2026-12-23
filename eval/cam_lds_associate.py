@@ -346,8 +346,8 @@ def associate_archive(
                 status = "ambiguous_multiple_temporal_candidates"
         total_candidate_links += len(candidates)
         summary_counts[status] += 1
-        if basis == "timezone_unspecified_wall_clock":
-            summary_counts["attackmate_timezone_unspecified_compared"] += 1
+        if basis == "same_attacker_host_timezone_unspecified_wall_clock":
+            summary_counts["attackmate_timezone_unspecified_same_attacker_host_compared"] += 1
         elif basis == "timezone_aware_utc":
             summary_counts["attackmate_timezone_aware_compared"] += 1
         links = []
@@ -406,10 +406,12 @@ def associate_archive(
         "interpretation_boundary": (
             "All links are time-window candidates only. A unique time match is not a causal "
             "edge or a ground-truth match. AttackMate records contain command-start context "
-            "without return code or host identity. Timezone-unspecified timestamps are compared "
-            "only as wall-clock values and remain unqualified. No host event is assigned a "
-            "malicious/benign label; no precision, recall, FPR, specificity or detection "
-            "effectiveness metric is calculated."
+            "without return code or host identity. Timezone-unspecified AttackMate timestamps "
+            "are compared only against attacker-host logs from the same archive path group; "
+            "they are not compared against victim/environment logs with unknown timezone. "
+            "Aware timestamps are compared in UTC. Any resulting links remain non-causal "
+            "time-window candidates. No host event is assigned a malicious/benign label; no "
+            "precision, recall, FPR, specificity or detection effectiveness metric is calculated."
         ),
     }
 
