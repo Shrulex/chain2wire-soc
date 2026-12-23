@@ -36,6 +36,27 @@ The acquisition workflow pins the full repository revision, verifies all six SHA
 - The preflight records schemas, row counts, event UUID uniqueness/null counts, timestamp bounds, operation counts, and REAPr label-value distributions.
 - The preflight is metadata-only. It does not train a model, create new labels, or calculate detection metrics.
 
+## First pinned preflight findings
+
+The first completed full-file scan is available in [workflow run #51288560589](https://github.com/Shrulex/chain2wire-soc/actions/runs/51288560589). All six SHA-256 checks passed and all six Parquet tables were readable.
+
+| Table | Observed rows |
+|---|---:|
+| Event table | 44,408,090 |
+| File nodes | 1,021,955 |
+| Netflow nodes | 186,100 |
+| Process nodes | 279,369 |
+| REAPr edge labels | 68,929 |
+| REAPr node labels | 127 |
+
+Event UUIDs were unique across the pinned event file and there were no null event UUIDs or timestamps. The most common operations were EVENT_RECVFROM (14,219,453), EVENT_READ (8,369,451), and EVENT_OPEN (6,613,272).
+
+**A source-count discrepancy was found:** the Hugging Face dataset viewer advertises 45,964,570 rows, while DuckDB counts 44,408,090 rows in the pinned `event_table.parquet`. The difference is 1,556,480 rows. The file SHA-256 matches the pinned mirror revision, so this is not a partial-download error; it needs investigation against the mirror's viewer conversion and upstream DARPA release before publication.
+
+**Label coverage is sparse and attack-only in the first inventory:** the edge-label table contains 68,925 `attack` and 4 `contaminated` records; the node-label table contains 125 `attack` and 2 `contaminated` records. There are no explicit benign labels in either label table. Unlabelled events must remain unknown and must not be silently treated as benign. This dataset cannot support FPR/specificity claims from REAPr labels alone.
+
+The follow-up preflight now also measures edge UUID-to-event UUID and label vertex/node UUID join coverage. Those join rates must be reviewed before any model experiment.
+
 ## Fit to Chain2Wire-SOC research
 
 THEIA E3 is a stronger provenance-graph benchmark than CAM-LDS for testing graph-based detection. Its event table represents source/destination entities and operations, while the process/file/netflow tables define node types. The separate REAPr node and edge labels provide a path to evaluate node- and edge-level detection.
