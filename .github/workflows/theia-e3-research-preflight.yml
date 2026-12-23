@@ -6,12 +6,16 @@ on:
       - main
     paths:
       - "eval/theia_e3_preflight.py"
+      - "eval/theia_e3_allowlist_baseline.py"
       - "tests/test_theia_e3_preflight.py"
+      - "tests/test_theia_e3_allowlist_baseline.py"
       - ".github/workflows/theia-e3-research-preflight.yml"
   pull_request:
     paths:
       - "eval/theia_e3_preflight.py"
+      - "eval/theia_e3_allowlist_baseline.py"
       - "tests/test_theia_e3_preflight.py"
+      - "tests/test_theia_e3_allowlist_baseline.py"
       - ".github/workflows/theia-e3-research-preflight.yml"
   workflow_dispatch:
 
@@ -43,7 +47,7 @@ jobs:
       - name: Run metadata preflight unit tests
         env:
           PYTHONPATH: .
-        run: python -m pytest -q tests/test_theia_e3_preflight.py
+        run: python -m pytest -q tests/test_theia_e3_preflight.py tests/test_theia_e3_allowlist_baseline.py
 
       - name: Download pinned THEIA E3 tables with REAPr labels
         shell: bash
@@ -82,7 +86,15 @@ jobs:
             --dataset-dir .cache/theia-e3 \
             --output artifacts/theia-e3/theia-e3-preflight.json
 
-      - name: Upload metadata-only research evidence
+      - name: Run canonical T3 executable/path allowlist diagnostic
+        env:
+          PYTHONPATH: .
+        run: |
+          python -m eval.theia_e3_allowlist_baseline \
+            --dataset-dir .cache/theia-e3 \
+            --output artifacts/theia-e3/theia-e3-allowlist-baseline.json
+
+      - name: Upload metadata-only research evidence and aggregate baseline metrics
         uses: actions/upload-artifact@v7
         with:
           name: theia-e3-reapr-metadata-preflight
