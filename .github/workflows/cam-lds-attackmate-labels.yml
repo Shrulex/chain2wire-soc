@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .cache/cam-lds artifacts/cam-lds-labels
-          curl --fail --location --retry 5 --retry-all-errors \
+          curl --fail --location --connect-timeout 30 --max-time 600 --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 1200 \
             "https://zenodo.org/records/18861762/files/scenario_2_rootkit.zip?download=1" \
             --output .cache/cam-lds/scenario_2_rootkit.zip
           curl --fail --location --retry 5 --retry-all-errors \
