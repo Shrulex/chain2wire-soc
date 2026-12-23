@@ -98,7 +98,14 @@ jobs:
                       assert candidate["host_path_role"] == "attacker_host"
               assert assoc["cross_host_temporal_association_performed"] is False
               assert assoc["attacker_host_timezone_offset_hypothesis"]["verified"] is False
-              assert assoc["attacker_host_timezone_offset_hypothesis"]["verified"] is False
+              sensitivity = assoc["window_sensitivity"]
+              assert sensitivity["windows_seconds"] == [1, 5, 30, 60]
+              windows = sensitivity["results"]
+              assert windows["5"]["candidate_links"] == assoc["temporal_candidate_link_count"]
+              assert windows["1"]["candidate_links"] <= windows["5"]["candidate_links"]
+              assert windows["5"]["candidate_links"] <= windows["30"]["candidate_links"]
+              assert windows["30"]["candidate_links"] <= windows["60"]["candidate_links"]
+              assert all(row["ground_truth_matches"] == 0 for row in windows.values())
               print(json.dumps({
                   "scenario": scenario,
                   "attackmate_records": labels["normalized_event_count"],
@@ -109,6 +116,7 @@ jobs:
                   "unmatched": assoc["attackmate_records_unmatched"],
                   "timezone_offset_hypothesis": assoc["attacker_host_timezone_offset_hypothesis"]["status"],
                   "timezone_offset_seconds": assoc["attacker_host_timezone_offset_hypothesis"]["offset_seconds"],
+                  "window_sensitivity": windows,
                   "status": "passed_no_causal_or_ground_truth_claims",
               }))
           PY
