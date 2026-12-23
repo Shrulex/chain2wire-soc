@@ -97,7 +97,8 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         self.assertEqual(by_index[2]["candidate_count"], 0)
         self.assertEqual(by_index[3]["candidate_status"], "unmatched_unparseable_attackmate_timestamp")
         self.assertEqual(report["attacker_host_timezone_offset_hypothesis"]["status"], "consistent_attacker_host_offset_hypothesis")
-        self.assertEqual(report["attacker_host_timezone_calibration"]["offset_seconds"], 0)
+        self.assertEqual(report["attacker_host_timezone_offset_hypothesis"]["offset_seconds"], 0)
+        self.assertFalse(report["attacker_host_timezone_offset_hypothesis"]["verified"])
         self.assertFalse(report["cross_host_temporal_association_performed"])
 
         for association in report["associations"]:
