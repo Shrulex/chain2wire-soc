@@ -288,7 +288,7 @@ jobs:
       - name: Prepare a deterministic artifact and checksum
         run: |
           mkdir -p artifact-input
-          printf 'Chain2Wire artifact cross-job integrity check\\n' > artifact-input/source.txt
+          printf '%s' 'Chain2Wire artifact cross-job integrity check' > artifact-input/source.txt
           (cd artifact-input && sha256sum source.txt > SHA256SUMS)
       - name: Upload the test artifact
         uses: actions/upload-artifact@v4
