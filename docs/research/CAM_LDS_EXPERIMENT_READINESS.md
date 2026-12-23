@@ -1,6 +1,6 @@
 # CAM-LDS v2 acquisition and experiment-readiness gate
 
-**Status:** acquisition preflight implemented; execution evidence pending CI. This is a controlled attack-testbed dataset, not naturally collected enterprise telemetry.
+**Status:** acquisition preflight passed on 23 December 2026 (GitHub Actions run [#51163191480](https://github.com/Shrulex/chain2wire-soc/actions/runs/51163191480)). Bounded sample profiling and AttackMate normalization are the next active gates. This is a controlled attack-testbed dataset, not naturally collected enterprise telemetry.
 
 ## Pinned source
 
@@ -14,6 +14,17 @@
 - Source paper: M. Landauer, W. Hotwagner, T. Boenke, F. Skopik and M. Wurzenberger, “CAM-LDS: Cyber Attack Manifestations for Automatic Interpretation of System Logs and Security Alerts,” *International Journal of Information Security*, 25(5), 2026. https://doi.org/10.1007/s10207-026-01318-x
 
 The publisher describes seven attack scenarios and multiple host, network, Wazuh and Suricata sources, with `attacker/logs/attackmate.json` providing attack execution/technique context. It explicitly states that normal/benign user behaviour was not simulated. This dataset therefore supports controlled attack-manifestation, technique-context and parser/correlation studies; it does not support estimating benign false-positive rate, specificity or normal enterprise behaviour.
+
+## Verified acquisition result
+
+The successful preflight artifact `cam-lds-v2-acquisition-preflight` contains metadata-only evidence for both pinned archives:
+
+| Scenario archive | ZIP members | Candidate log files | AttackMate JSONL records | Archive SHA-256 |
+|---|---:|---:|---:|---|
+| `scenario_2_rootkit.zip` | 9,024 | 114 | 43 | `1ba8950cdbc7912e0c10094792e3e5affc90f55cf56d2ad4786883c58a190936` |
+| `scenario_3_ssh_apt.zip` | 12,545 | 136 | 55 | `7fbb7379964987c0894ce95d2fa6e5fc635b57b68cf4e687c047aaa489a7e482` |
+
+Both publisher-listed MD5 values matched, and the archive CRC/member-safety checks passed. The workflow retained only metadata evidence and removed the raw ZIPs from the runner. AttackMate records are JSONL, not a single JSON document. The observed fields are `start-datetime`, `type`, `cmd`, and `parameters`; see [AttackMate ground-truth semantics](CAM_LDS_ATTACKMATE_SCHEMA.md).
 
 ## Acquisition preflight implementation
 
