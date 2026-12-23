@@ -1,6 +1,6 @@
 # DARPA TC E3 THEIA / REAPr benchmark readiness
 
-**Status:** pinned metadata preflight implemented; full acquisition and schema inspection pending CI. This dataset is the next provenance benchmark after the CAM-LDS command-context pilot.
+**Status:** pinned acquisition/schema preflight and canonical T3 executable/path allowlist baseline passed on the pinned mirror revision. The baseline is deterministic and reproducible; it is not a GNN result or proof of the Chain2Wire research hypothesis.
 
 ## Source, licence and attribution
 
@@ -119,3 +119,19 @@ The reference protocol is important because it warns that apparent GNN gains can
 ## Acceptance boundary
 
 A passing preflight proves only that the pinned public files were downloaded intact, their schemas can be read, required tables are present, and metadata/label distributions were inventoried. It does not prove the labels are complete, that the graph detector works, that the research hypothesis is supported, or that the production SOC is ready.
+
+
+## 23 December 2026 — canonical T3 allowlist baseline result
+
+The pinned THEIA E3 workflow now runs a deterministic executable/path novelty diagnostic aligned to the official Theseus evaluation protocol. It uses active T3 process nodes only, the US/Eastern chronological split (validation 10 April, train 11 April, test 12–13 April 2018), REAPr attack labels as positives, and excludes contaminated process nodes. Validation is not used for model training or threshold tuning.
+
+| Baseline | TP | FP | FN | TN | Precision | Recall | F1 | FPR | MCC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Executable novelty | 40 | 186 | 27 | 77,306 | 17.70% | 59.70% | 27.31% | 0.24% | 0.324 |
+| Full-command novelty | 42 | 7,126 | 25 | 70,366 | 0.59% | 62.69% | 1.16% | 9.19% | 0.054 |
+
+The test scoring universe contains 77,559 active process nodes: 67 REAPr attack-labelled and 77,492 unlabelled process nodes treated as benign under this audited T3 protocol; one contaminated process node is excluded. Training has 55,958 active process nodes. Validation has 29,799 active process nodes, including 49 attack-labelled nodes, and is not used for threshold tuning.
+
+Full-command novelty adds only modest recall while greatly increasing false positives. Executable novelty is more selective. This is a deterministic allowlist diagnostic; it is not a graph neural detector, does not score unlabelled event/file/netflow nodes as benign, and does not test Chain2Wire provenance correlation or deterministic verification.
+
+**Evidence:** pinned THEIA baseline workflow [run #51406180171](https://github.com/Shrulex/chain2wire-soc/actions/runs/51406180171); evaluator and synthetic tests merged in [PR #254](https://github.com/Shrulex/chain2wire-soc/pull/254). Dataset revision: 690e8889c36429db1f62da22ec7ac06254d76e6a.
