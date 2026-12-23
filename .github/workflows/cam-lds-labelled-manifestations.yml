@@ -1,0 +1,72 @@
+name: CAM-LDS labelled manifestations manifest
+
+on:
+  pull_request:
+    paths:
+      - "eval/cam_lds_manifestations.py"
+      - "tests/test_cam_lds_manifestations.py"
+      - ".github/workflows/cam-lds-labelled-manifestations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cam-lds-labelled-manifestations-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pinned-filtered-manifestations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run labelled-manifestation unit tests
+        run: PYTHONPATH=. python tests/test_cam_lds_manifestations.py -v
+
+      - name: Acquire pinned CAM-LDS v2 filtered step manifestations and label metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/cam-lds artifacts/cam-lds-manifestations
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 1200 \
+            "https://zenodo.org/records/18861762/files/manifestations_filtered.zip?download=1" \
+            --output .cache/cam-lds/manifestations_filtered.zip
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 120 \
+            "https://raw.githubusercontent.com/ait-aecid/attack-manifestations-interpretation/42bbd2cf8409f64a1e6c8fc936c91725e8c558b2/labels.json" \
+            --output .cache/cam-lds/labels.json
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 120 \
+            "https://raw.githubusercontent.com/ait-aecid/attack-manifestations-interpretation/42bbd2cf8409f64a1e6c8fc936c91725e8c558b2/attack_times.csv" \
+            --output .cache/cam-lds/attack_times.csv
+          sha256sum .cache/cam-lds/* | tee artifacts/cam-lds-manifestations/source-sha256.txt
+          du -h .cache/cam-lds/*
+
+      - name: Build deduplicated step-level ground-truth manifest without extraction
+        run: |
+          PYTHONPATH=. python -m eval.cam_lds_manifestations \
+            --archive .cache/cam-lds/manifestations_filtered.zip \
+            --expected-md5 cfc14140b2e396a60989b8379eafca1f \
+            --labels-json .cache/cam-lds/labels.json \
+            --attack-times-csv .cache/cam-lds/attack_times.csv \
+            --expected-labels-blob-sha1 556d3ffb0b231bfef752991b838fdaeff6861c37 \
+            --expected-attack-times-blob-sha1 070d86ac8aae1a941d366d3dff40a09724dd3221 \
+            --output artifacts/cam-lds-manifestations/step-manifest.json
+
+      - name: Upload metadata-only step manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: cam-lds-labelled-step-manifest
+          path: artifacts/cam-lds-manifestations/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove raw dataset and upstream label files
+        if: always()
+        run: rm -rf .cache/cam-lds
