@@ -2,7 +2,7 @@
 
 **Revision:** 2.0  
 **Date:** 23 December 2026  
-**Baseline:** main 597473b6c34232c30e9ff838200fa32490b4f934 (PRs #253, #254, #256 and #257 also merged; artifact round-trip, THEIA/CAM baselines, full dual-runtime acceptance and Render read-only smoke passed; see [status and acceptance report](STATUS_AND_ACCEPTANCE_2026-12-23.md))  
+**Validated implementation baseline:** 597473b6c34232c30e9ff838200fa32490b4f934; documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66 (PRs #253, #254, #256 and #257 also merged; artifact round-trip, THEIA/CAM baselines, full dual-runtime acceptance and Render read-only smoke passed; see [status and acceptance report](STATUS_AND_ACCEPTANCE_2026-12-23.md))  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
