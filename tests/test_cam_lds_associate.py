@@ -87,7 +87,7 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         self.assertEqual(report["temporal_candidate_link_count"], 1)
 
         by_index = {item["record_index"]: item for item in report["associations"]}
-        self.assertEqual(by_index[1]["timestamp_basis"], "same_attacker_host_fixed_offset_calibrated_utc")
+        self.assertEqual(by_index[1]["timestamp_basis"], "same_attacker_host_fixed_offset_hypothesis_utc")
         self.assertEqual(by_index[1]["candidate_status"], "one_temporal_candidate")
         self.assertEqual(by_index[1]["candidate_count"], 1)
         self.assertEqual(by_index[1]["candidates"][0]["host_path_group"], "attacker")
@@ -96,7 +96,7 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         self.assertEqual(by_index[2]["candidate_status"], "unmatched")
         self.assertEqual(by_index[2]["candidate_count"], 0)
         self.assertEqual(by_index[3]["candidate_status"], "unmatched_unparseable_attackmate_timestamp")
-        self.assertEqual(report["attacker_host_timezone_calibration"]["status"], "consistent_attacker_host_fixed_offset")
+        self.assertEqual(report["attacker_host_timezone_offset_hypothesis"]["status"], "consistent_attacker_host_offset_hypothesis")
         self.assertEqual(report["attacker_host_timezone_calibration"]["offset_seconds"], 0)
         self.assertFalse(report["cross_host_temporal_association_performed"])
 

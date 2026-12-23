@@ -97,6 +97,7 @@ jobs:
                       assert candidate["host_event_label"] is None
                       assert candidate["host_path_role"] == "attacker_host"
               assert assoc["cross_host_temporal_association_performed"] is False
+              assert assoc["attacker_host_timezone_offset_hypothesis"]["verified"] is False
               print(json.dumps({
                   "scenario": scenario,
                   "attackmate_records": labels["normalized_event_count"],
@@ -105,6 +106,8 @@ jobs:
                   "unique_time_candidates": assoc["attackmate_records_with_one_candidate"],
                   "ambiguous_time_candidates": assoc["attackmate_records_with_ambiguous_candidates"],
                   "unmatched": assoc["attackmate_records_unmatched"],
+                  "timezone_offset_hypothesis": assoc["attacker_host_timezone_offset_hypothesis"]["status"],
+                  "timezone_offset_seconds": assoc["attacker_host_timezone_offset_hypothesis"]["offset_seconds"],
                   "status": "passed_no_causal_or_ground_truth_claims",
               }))
           PY

@@ -327,6 +327,8 @@ def associate_archive(
     )
     timezone_calibration = {
         "status": "unavailable",
+        "verified": False,
+        "assumption": "AttackMate process uses the same timezone offset as the attacker-host log writer; this is not independently verified.",
         "offset_seconds": None,
         "sample_count": sum(attacker_offset_counts.values()),
         "offset_counts": {str(key): value for key, value in sorted(attacker_offset_counts.items())},
@@ -335,7 +337,7 @@ def associate_archive(
     if len(attacker_offset_counts) == 1 and sum(attacker_offset_counts.values()) >= 5:
         calibrated_offset_seconds = next(iter(attacker_offset_counts))
         timezone_calibration.update({
-            "status": "consistent_attacker_host_fixed_offset",
+            "status": "consistent_attacker_host_offset_hypothesis",
             "offset_seconds": calibrated_offset_seconds,
         })
     elif len(attacker_offset_counts) > 1:
@@ -361,7 +363,7 @@ def associate_archive(
             end = bisect_right(attacker_aware_times, calibrated_time + timedelta(seconds=window_seconds))
             pool = attacker_aware_events[index:end]
             attack_time = attack_time.replace(tzinfo=offset)
-            basis = "same_attacker_host_fixed_offset_calibrated_utc"
+            basis = "same_attacker_host_fixed_offset_hypothesis_utc"
             incompatible_count = len(host_events) - len(attacker_aware_events)
         elif attack_time.tzinfo is None:
             index = bisect_left(attacker_naive_times, attack_time - timedelta(seconds=window_seconds))
@@ -396,7 +398,7 @@ def associate_archive(
         total_candidate_links += len(candidates)
         summary_counts[status] += 1
         if basis == "same_attacker_host_fixed_offset_calibrated_utc":
-            summary_counts["attackmate_timezone_calibrated_from_same_host_offset"] += 1
+            summary_counts["attackmate_timezone_offset_hypothesis_applied"] += 1
         elif basis == "same_attacker_host_timezone_unspecified_wall_clock":
             summary_counts["attackmate_timezone_unspecified_same_attacker_host_compared"] += 1
         elif basis == "same_attacker_host_timezone_aware_utc":
@@ -443,7 +445,7 @@ def associate_archive(
             event["timestamp_timezone"] for event in attack_events
         ).items())),
         "time_window_seconds": window_seconds,
-        "attacker_host_timezone_calibration": timezone_calibration,
+        "attacker_host_timezone_offset_hypothesis": timezone_calibration,
         "cross_host_temporal_association_performed": False,
         "cross_host_association_reason": "No verified cross-host clock synchronization or timezone mapping is available.",
         **host_summary,

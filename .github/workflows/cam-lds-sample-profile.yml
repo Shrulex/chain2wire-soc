@@ -1,0 +1,72 @@
+name: CAM-LDS v2 bounded log sample profile
+
+on:
+  pull_request:
+    paths:
+      - "eval/cam_lds_profile.py"
+      - "tests/test_cam_lds_profile.py"
+      - ".github/workflows/cam-lds-sample-profile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cam-lds-profile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bounded-log-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run bounded profiler unit tests
+        run: PYTHONPATH=. python tests/test_cam_lds_profile.py -v
+
+      - name: Download pinned CAM-LDS scenario archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/cam-lds artifacts/cam-lds-profile
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://zenodo.org/records/18861762/files/scenario_2_rootkit.zip?download=1" \
+            --output .cache/cam-lds/scenario_2_rootkit.zip
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://zenodo.org/records/18861762/files/scenario_3_ssh_apt.zip?download=1" \
+            --output .cache/cam-lds/scenario_3_ssh_apt.zip
+
+      - name: Reverify publisher checksums before profiling
+        run: |
+          python -m eval.cam_lds \
+            --archive ".cache/cam-lds/scenario_2_rootkit.zip=322b249ab429a1718e97f0086a321645" \
+            --archive ".cache/cam-lds/scenario_3_ssh_apt.zip=0837edd952382f1d917d5491775cd0af" \
+            --output artifacts/cam-lds-profile/acquisition-verification.json
+
+      - name: Profile bounded representative log samples
+        run: |
+          python -m eval.cam_lds_profile \
+            --archive .cache/cam-lds/scenario_2_rootkit.zip \
+            --output artifacts/cam-lds-profile/scenario_2_profile.json
+          python -m eval.cam_lds_profile \
+            --archive .cache/cam-lds/scenario_3_ssh_apt.zip \
+            --output artifacts/cam-lds-profile/scenario_3_profile.json
+
+      - name: Upload metadata-only profile evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: cam-lds-v2-bounded-log-profiles
+          path: artifacts/cam-lds-profile/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove downloaded dataset archives
+        if: always()
+        run: rm -rf .cache/cam-lds
