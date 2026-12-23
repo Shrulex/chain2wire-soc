@@ -96,6 +96,23 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     assert report["label_semantics"]["explicit_benign_edge_label_rows"] == 0
     assert report["label_semantics"]["explicit_benign_node_label_rows"] == 0
     assert report["summary"]["event_row_count_delta_vs_mirror_viewer"] > 0
+    edge_chains = report["attack_chain_profiles"]["edge_labels"]
+    assert edge_chains == [{
+        "attack_chain": "chain-1",
+        "label_rows": 2,
+        "distinct_edge_uuids": 2,
+        "matched_event_rows": 2,
+        "unmatched_event_rows": 0,
+        "distinct_matched_events": 2,
+        "distinct_vertex_uuids": 2,
+        "timestamp_rec_min": 1000,
+        "timestamp_rec_max": 2000,
+    }]
+    assert report["attack_chain_profiles"]["node_labels"] == [{
+        "attack_chain": "chain-1",
+        "label_rows": 1,
+        "distinct_node_uuids": 1,
+    }]
 
 
 def test_preflight_rejects_missing_required_table(tmp_path):
