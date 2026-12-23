@@ -77,6 +77,33 @@ This benchmark can test:
 
 It does **not** by itself test Chain2Wire's supply-chain build provenance, Forge verification or real enterprise network telemetry. Keep those claims separate. THEIA netflow nodes are part of this provenance dataset; they are not a substitute for an independent network-sensor benchmark.
 
+## Canonical evaluation protocol to reproduce
+
+The Chain2Wire THEIA experiment will use the published Theseus evaluation protocol as the comparability baseline, while adding a stricter deployment-like split as a sensitivity experiment.
+
+- Reference implementation: https://github.com/lorenzo9uerra/theseus
+- Reference paper: Guerra et al., “How Benchmarks and Evaluation Protocols Shape Conclusions in Provenance-Based Intrusion Detection,” NDSS 2027 accepted preprint, https://doi.org/10.14722/ndss.2027.230448 (arXiv:2608.01454).
+- The official Theseus config selects THEIA E3 time slice **T3**, the final stable slice, in **US/Eastern** time: 10–14 April 2018.
+- Published comparability split: training day 11 April; validation day 10 April; test days 12–13 April. All development data precede the test days, but validation precedes the training day; this is an offline benchmark protocol, not a strict streaming train-then-validate simulation.
+- A second Chain2Wire sensitivity run will use a stricter chronological protocol: earlier benign training period, later benign validation period, then untouched 12–13 April test. Attack-labelled process nodes must be excluded from benign training where appropriate. The two protocols must be reported separately, never blended.
+
+**Scoring scope and labels**
+- Score process nodes only. Attack-labelled process nodes are positive.
+- Exclude contaminated process nodes from scoring; do not silently convert them to benign.
+- File and netflow nodes remain graph context/message-passing nodes and are not scored as endpoint alerts.
+- Under the audited REAPr E3 protocol, unlabelled process nodes can serve as benign process examples only after T3 selection and documented artifact filtering. This does not make unlabelled file/netflow nodes or arbitrary unlabelled events benign.
+- Keep REAPr edge labels separate from process-node labels. The 897 unmatched edge labels and duplicate edge UUIDs must remain visible in data-quality reporting.
+
+**Required baselines and operating-point discipline**
+- Include an executable/path allowlist novelty baseline (unseen process path/command relative to training). The reference study found this simple baseline can match or exceed learned models on several provenance datasets; a GNN result is not meaningful without it.
+- Select model checkpoints using validation AP only. Calibrate the alert threshold using the maximum benign validation anomaly score; never tune on test labels.
+- Run the five published seeds (65129, 923457, 56604, 9382, 58371) where practical, and report mean and standard deviation.
+- Report AP, AUROC, F1, precision, recall, MCC and false-positive rate at the declared process-level operating point. Also report ADP (attack detection precision) separately from node-level ranking metrics, and report alert volume / analyst investigation utility separately.
+- Preserve attack-chain grouping and report per-chain metrics. Six attack chains are not six thousand independent experiments; do not inflate sample size by treating events as independent.
+- Use 15-minute graph snapshots for the first comparable graph experiment, and retain a separate deterministic allowlist/rule baseline.
+
+The reference protocol is important because it warns that apparent GNN gains can disappear under stronger allowlist baselines, label-quality controls and different evaluation metrics. Chain2Wire must test the incremental value of provenance-aware correlation rather than assume it.
+
 ## Required experiment protocol
 
 1. Complete the pinned preflight and inspect the exact label schemas/distributions before implementing joins.
