@@ -60,6 +60,7 @@ drift = [
 research = [
   "duckdb>=1.4,<2",
   "tzdata>=2025.2,<2027",
+  "scikit-learn>=1.4,<2",
 ]
 dev = [
   # pytest 8.4.2 is affected by PYSEC-2026-1845; require the fixed 9.0.3 line.
