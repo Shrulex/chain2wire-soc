@@ -31,6 +31,14 @@ REQUIRED_EVENT_COLUMNS = {
     "event_uuid",
     "timestamp_rec",
 }
+REQUIRED_TABLE_COLUMNS = {
+    "event_table.parquet": REQUIRED_EVENT_COLUMNS,
+    "process_node_table.parquet": {"node_uuid", "path", "cmd"},
+    "file_node_table.parquet": {"node_uuid", "path"},
+    "netflow_node_table.parquet": {"node_uuid", "src_addr", "src_port", "dst_addr", "dst_port"},
+    "reapr_edge_labels.parquet": {"attack_chain", "vertex_uuid", "vertex_label", "edge_uuid"},
+    "reapr_node_labels.parquet": {"attack_chain", "uuid", "process_name", "label"},
+}
 
 
 def _eastern_day(timestamp_ns: int | None) -> str | None:
@@ -73,6 +81,9 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
                 for row in describe
             ]
             column_names = {column["name"] for column in columns}
+            missing_columns = sorted(REQUIRED_TABLE_COLUMNS[name] - column_names)
+            if missing_columns:
+                raise ValueError(f"{name} missing required columns: {missing_columns}")
             row_count = connection.execute(
                 "SELECT COUNT(*) FROM read_parquet(?)", [str(path)]
             ).fetchone()[0]
