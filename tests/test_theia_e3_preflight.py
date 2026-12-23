@@ -35,17 +35,17 @@ def _dataset(tmp_path: Path) -> Path:
         _write_parquet(
             connection,
             root / "file_node_table.parquet",
-            "SELECT 'file_a' AS node_uuid, 2 AS index_id, NULL::VARCHAR AS path, 'FILE' AS node_type",
+            "SELECT 'file_a' AS node_uuid, 'file_a' AS hash_id, 2 AS index_id, NULL::VARCHAR AS path, 'FILE' AS node_type",
         )
         _write_parquet(
             connection,
             root / "netflow_node_table.parquet",
-            "SELECT 'flow_a' AS node_uuid, 3 AS index_id, NULL::VARCHAR AS src_addr, NULL::BIGINT AS src_port, NULL::VARCHAR AS dst_addr, NULL::BIGINT AS dst_port, 'NETFLOW' AS node_type",
+            "SELECT 'flow_a' AS node_uuid, 'flow_a' AS hash_id, 3 AS index_id, NULL::VARCHAR AS src_addr, NULL::BIGINT AS src_port, NULL::VARCHAR AS dst_addr, NULL::BIGINT AS dst_port, 'NETFLOW' AS node_type",
         )
         _write_parquet(
             connection,
             root / "process_node_table.parquet",
-            "SELECT 'proc_a' AS node_uuid, 1 AS index_id, NULL::VARCHAR AS path, NULL::VARCHAR AS cmd, 'PROCESS' AS node_type",
+            "SELECT 'proc_a' AS node_uuid, 'proc_a' AS hash_id, 1 AS index_id, NULL::VARCHAR AS path, NULL::VARCHAR AS cmd, 'PROCESS' AS node_type",
         )
         _write_parquet(
             connection,
@@ -118,6 +118,8 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     }]
     assert report["event_endpoint_resolution"]["both_endpoints_resolved_rows"] == 3
     assert report["event_endpoint_resolution"]["both_endpoints_resolved_percent"] == 100.0
+    assert report["event_endpoint_hash_resolution"]["both_hashes_resolved_rows"] == 3
+    assert report["node_index_identity"]["duplicate_index_id_rows_across_node_tables"] == 0
     assert report["semantic_field_coverage"]["process_nodes"]["path_completeness_percent"] == 0.0
     assert report["process_label_scoring_scope"]["distinct_attack_process_uuids"] == 1
     assert report["process_label_scoring_scope"]["unlabeled_process_node_count"] == 0
