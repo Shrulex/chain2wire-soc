@@ -61,7 +61,7 @@ def test_canonical_t3_allowlist_excludes_contaminated_and_reports_fpr(tmp_path):
     report = run_theia_allowlist_baseline(tmp_path)
 
     assert report["split"]["train_active_process_count"] == 2
-    assert report["split"]["validation_active_process_count"] if "validation_active_process_count" in report["split"] else True
+    assert report["validation"]["active_process_count"] == 1
     assert report["split"]["test_active_process_count"] == 3
     assert report["split"]["test_contaminated_excluded"] == 1
     assert report["split"]["test_scoring_universe"] == 2
@@ -84,17 +84,23 @@ def test_rejects_unknown_process_label_values(tmp_path):
     connection = duckdb.connect(":memory:")
     labels = tmp_path / "reapr_node_labels.parquet"
     connection.execute(
-        "CREATE TABLE bad_labels AS SELECT * FROM read_parquet(?)",
-        [str(labels)],
+        "CREATE TABLE bad_labels(attack_chain VARCHAR, uuid VARCHAR, label VARCHAR)"
     )
-    connection.execute("INSERT INTO bad_labels VALUES ('chain-x', 'process-6', 'unknown')")
-    connection.execute(
-        "COPY bad_labels TO ? (FORMAT PARQUET, OVERWRITE_OR_IGNORE true)",
-        [str(tmp_path / "bad.parquet")],
+    connection.executemany(
+        "INSERT INTO bad_labels VALUES (?, ?, ?)",
+        [
+            ("chain-a", "process-4", "attack"),
+            ("chain-b", "process-5", "contaminated"),
+            ("chain-x", "process-6", "unknown"),
+        ],
     )
     connection.close()
     labels.unlink()
-    (tmp_path / "bad.parquet").rename(labels)
+    connection = duckdb.connect(":memory:")
+    bad_labels_path = tmp_path / "bad-labels.parquet"
+    connection.execute("COPY bad_labels TO ? (FORMAT PARQUET)", [str(bad_labels_path)])
+    connection.close()
+    bad_labels_path.rename(labels)
 
     with pytest.raises(ValueError, match="unexpected REAPr process label values"):
         run_theia_allowlist_baseline(tmp_path)
