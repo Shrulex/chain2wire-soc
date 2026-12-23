@@ -406,3 +406,22 @@
 - The v2 filtered-manifestations inventory passed in [run #51287014674](https://github.com/Shrulex/chain2wire-soc/actions/runs/51287014674). It mapped 883/883 step keys to external labels, preserved 904 time intervals, and covered 34 variants, seven scenarios, 97 subtechnique IDs, 81 top-level techniques and 13 tactics. There are 198 multi-label step keys.
 - The archive contains 17,242 file members and 4.44 GB uncompressed. The primary steps tree contains 4,744 files and 599,858,934 bytes. SHA-256 deduplication found 107 duplicate-content groups, all within individual step folders; no cross-step or cross-variant exact-content duplicates were found. The filtered view contains no Suricata EVE; network-layer testing requires the separate raw manifestations archive.
 - This establishes a leakage-aware, multi-label technique benchmark dataset. No classifier has been trained yet; no F1/top-k or detection-effectiveness result is claimed. The corpus is attack-only and cannot support FPR/specificity.
+
+
+## 2026-12-23 — reproducible THEIA T3 allowlist baseline
+
+- Implemented and ran the canonical executable/path novelty diagnostic on pinned THEIA E3/REAPr revision 690e8889c36429db1f62da22ec7ac06254d76e6a. The T3 split is validation 10 April, train 11 April, test 12–13 April 2018 US/Eastern. Only active process nodes are scored; contaminated nodes are excluded; unlabelled T3 process nodes are treated as benign only under the official audited REAPr protocol.
+- Test universe: 77,559 processes (67 attack-labelled, 77,492 protocol-negative); one contaminated process excluded. Executable novelty: TP40/FP186/FN27/TN77306, FPR 0.24%, F1 27.31%, MCC 0.324. Full-command novelty: TP42/FP7126/FN25/TN70366, FPR 9.19%, F1 1.16%, MCC 0.054.
+- This shows full-command novelty creates many more false alarms for little recall gain. It is a deterministic baseline, not a GNN or Chain2Wire correlation result. Unlabelled events/files/netflow nodes are not treated as benign.
+
+## 2026-12-23 — grouped CAM-LDS multi-label baseline and normalized ablations
+
+- Implemented 5-fold GroupKFold by scenario_variant across 883 labelled steps, 34 groups and 97 technique labels. Consumed files are SHA-256 checked against the pinned manifest; attacker-host files and label-bearing Wazuh files are excluded; raw data is not uploaded.
+- Text-only TF-IDF + LinearSVC reached micro-F1 28.75% (95% group-bootstrap CI 26.12–31.70%) and macro-F1 47.80% (43.60–50.33%). L2-normalized structured-only features reached 3.66% micro-F1; normalized combined text+structured reached 28.21%. Combined and text-only intervals overlap; no observed gain from the simple structured block.
+- This is attack-step technique classification only. CAM-LDS has no benign baseline and cannot support FPR/specificity claims. It does not establish the main provenance/GNN hypothesis.
+
+## 2026-12-23 — current DEMO/LIVE and hosted read-only acceptance
+
+- PR #257 added validation that incident evidence rows have unique event IDs and valid content-addressed SHA-256 object references; required telemetry and Zeek event IDs and the evidence links are rechecked after PostgreSQL/API restart. Full DEMO and LIVE Compose acceptance passed in [run #51408305835](https://github.com/Shrulex/chain2wire-soc/actions/runs/51408305835).
+- Public Render read-only smoke passed 20/20 in [run #51407897794](https://github.com/Shrulex/chain2wire-soc/actions/runs/51407897794): API and dashboard reads 200, seven pages 200, dashboard proxies matched API, ingestion 503, candidate inventory without token 401, and four write probes 405. This is a synthetic read-only showcase, not the LIVE data plane.
+- Production remains NO-GO: no off-host restore/host-loss DR proof, multi-broker HA, external IdP lifecycle, independent security review or production-capacity/SLO evidence.
