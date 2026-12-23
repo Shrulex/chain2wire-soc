@@ -73,7 +73,7 @@ def _line_timestamp(text: str) -> datetime | None:
 
 def _source_kind(member: str) -> str | None:
     name = member.lower()
-    if "/attacker/" in name or "/attackmate.json" in name:
+    if "/attackmate.json" in name:
         return None
     if "/suricata/" in name and name.endswith(".json"):
         return "suricata"
@@ -90,9 +90,17 @@ def _source_kind(member: str) -> str | None:
     return None
 
 
-def _host_id(member: str) -> str:
+def _host_path_group(member: str) -> str:
     parts = Path(member).parts
     return parts[1] if len(parts) > 2 else "unknown"
+
+
+def _host_path_role(group: str) -> str:
+    if group == "attacker":
+        return "attacker_host"
+    if group == "wazuh":
+        return "siem_manager"
+    return "environment_host"
 
 
 def _event_category(source: str, record: dict[str, Any] | None, text: str) -> tuple[str, str | None]:
@@ -159,6 +167,7 @@ def _read_host_events(
     total_member_bytes = 0
     events: list[dict[str, Any]] = []
     source_counts: Counter[str] = Counter()
+    role_counts: Counter[str] = Counter()
     no_timestamp = Counter()
     parse_errors = Counter()
     timezone_counts = Counter()
@@ -204,10 +213,13 @@ def _read_host_events(
                 aware = event_time.tzinfo is not None
                 timezone_counts["aware" if aware else "unspecified"] += 1
                 category, subcategory = _event_category(source, record, text)
+                path_group = _host_path_group(member)
+                path_role = _host_path_role(path_group)
                 event = {
                     "event_id": _hash_event_id(archive_sha, member, line_no, raw),
                     "member": member,
-                    "host_ref": _host_id(member),
+                    "host_path_group": path_group,
+                    "host_path_role": path_role,
                     "source": source,
                     "event_category": category,
                     "event_subcategory": subcategory,
@@ -217,6 +229,7 @@ def _read_host_events(
                 }
                 events.append(event)
                 source_counts[source] += 1
+                role_counts[path_role] += 1
                 if len(events) >= MAX_HOST_EVENTS:
                     break
             if len(events) >= MAX_HOST_EVENTS:
@@ -226,6 +239,7 @@ def _read_host_events(
         "host_log_members_used": members_used,
         "host_event_count": len(events),
         "host_events_by_source": dict(sorted(source_counts.items())),
+        "host_events_by_path_role": dict(sorted(role_counts.items())),
         "host_events_without_parseable_timestamp_by_source": dict(sorted(no_timestamp.items())),
         "host_event_parse_errors_by_source": dict(sorted(parse_errors.items())),
         "host_event_timestamp_timezone_counts": dict(sorted(timezone_counts.items())),
@@ -280,11 +294,15 @@ def associate_archive(
         (event for event in host_events if event["_datetime"].tzinfo is None),
         key=lambda event: event["_datetime"],
     )
+    attacker_naive_events = sorted(
+        (event for event in naive_events if event["host_path_role"] == "attacker_host"),
+        key=lambda event: event["_datetime"],
+    )
     aware_events = sorted(
         (event for event in host_events if event["_datetime"].tzinfo is not None),
         key=lambda event: event["_datetime"].astimezone(timezone.utc),
     )
-    naive_times = [event["_datetime"] for event in naive_events]
+    attacker_naive_times = [event["_datetime"] for event in attacker_naive_events]
     aware_times = [event["_datetime"].astimezone(timezone.utc) for event in aware_events]
 
     associations = []
@@ -296,18 +314,21 @@ def associate_archive(
         basis = None
         if attack_time is None:
             status = "unmatched_unparseable_attackmate_timestamp"
+            incompatible_count = len(host_events)
         else:
             if attack_time.tzinfo is None:
-                index = bisect_left(naive_times, attack_time - timedelta(seconds=window_seconds))
-                end = bisect_right(naive_times, attack_time + timedelta(seconds=window_seconds))
-                pool = naive_events[index:end]
-                basis = "timezone_unspecified_wall_clock"
+                index = bisect_left(attacker_naive_times, attack_time - timedelta(seconds=window_seconds))
+                end = bisect_right(attacker_naive_times, attack_time + timedelta(seconds=window_seconds))
+                pool = attacker_naive_events[index:end]
+                basis = "same_attacker_host_timezone_unspecified_wall_clock"
+                incompatible_count = len(host_events) - len(attacker_naive_events)
             else:
                 target = attack_time.astimezone(timezone.utc)
                 index = bisect_left(aware_times, target - timedelta(seconds=window_seconds))
                 end = bisect_right(aware_times, target + timedelta(seconds=window_seconds))
                 pool = aware_events[index:end]
                 basis = "timezone_aware_utc"
+                incompatible_count = len(naive_events)
             for host in pool:
                 host_time = host["_datetime"]
                 if basis == "timezone_aware_utc":
@@ -333,7 +354,8 @@ def associate_archive(
         for _, delta, host in candidates[:MAX_CANDIDATES_PER_COMMAND]:
             links.append({
                 "host_event_id": host["event_id"],
-                "host_ref": host["host_ref"],
+                "host_path_group": host["host_path_group"],
+                "host_path_role": host["host_path_role"],
                 "source": host["source"],
                 "event_category": host["event_category"],
                 "event_subcategory": host["event_subcategory"],
@@ -350,6 +372,7 @@ def associate_archive(
             "action_type": attack["action_type"],
             "attackmate_timestamp_raw": attack["timestamp_raw"],
             "timestamp_basis": basis,
+            "timestamp_incompatible_host_event_count": incompatible_count,
             "candidate_status": status,
             "candidate_count": len(candidates),
             "candidate_links_truncated": len(candidates) > MAX_CANDIDATES_PER_COMMAND,
