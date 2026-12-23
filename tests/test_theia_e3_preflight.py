@@ -135,7 +135,8 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     assert report["t3_graph_scoring_scope"]["distinct_netflow_nodes"] == 0
     assert report["t3_graph_scoring_scope"]["process_scoring_nodes"] == 1
     assert report["t3_graph_scoring_scope"]["attack_process_nodes"] == 1
-    assert report["t3_graph_scoring_scope"]["attack_labels_outside_t3_process_graph"] == 0    assert report["acceptance"]["t3_events_present"] is True
+    assert report["t3_graph_scoring_scope"]["attack_labels_outside_t3_process_graph"] == 0
+    assert report["acceptance"]["t3_events_present"] is True
     assert report["acceptance"]["t3_endpoint_index_ids_resolve"] is True
     assert report["acceptance"]["all_attack_process_labels_in_t3_graph"] is True
 
