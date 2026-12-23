@@ -22,18 +22,18 @@ MAX_MEMBERS_TO_PROFILE = 48
 MAX_BYTES_PER_MEMBER = 64 * 1024
 MAX_TOTAL_BYTES = 2 * 1024 * 1024
 TIMESTAMP_PATTERNS = {
-    "iso8601": re.compile(r"\\b\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}"),
-    "syslog": re.compile(r"\\b[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}"),
-    "epoch": re.compile(r"(?<!\\d)\\d{10}(?:\\.\\d+)?(?!\\d)"),
+    "iso8601": re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}"),
+    "syslog": re.compile(r"\b[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}"),
+    "epoch": re.compile(r"(?<!\d)\d{10}(?:\.\d+)?(?!\d)"),
 }
 SIGNATURES = {
-    "ssh_auth": re.compile(r"\\b(sshd|Accepted password|Failed password|authentication failure)\\b", re.I),
-    "sudo": re.compile(r"\\bsudo\\b", re.I),
-    "auditd": re.compile(r"\\b(type=SYSCALL|type=EXECVE|audit\\()"),
-    "suricata": re.compile(r"\\b(alert|flow_id|src_ip|dest_ip)\\b", re.I),
-    "zeek": re.compile(r"\\b(conn_state|orig_bytes|resp_bytes|id\\.orig_h)\\b"),
-    "wazuh": re.compile(r"\\b(rule\\s*id|agent\\s*name|full_log)\\b", re.I),
-    "systemd": re.compile(r"\\b(systemd|journal)\\b", re.I),
+    "ssh_auth": re.compile(r"\b(sshd|Accepted password|Failed password|authentication failure)\b", re.I),
+    "sudo": re.compile(r"\bsudo\b", re.I),
+    "auditd": re.compile(r"\b(type=SYSCALL|type=EXECVE|audit\()"),
+    "suricata": re.compile(r"\b(alert|flow_id|src_ip|dest_ip)\b", re.I),
+    "zeek": re.compile(r"\b(conn_state|orig_bytes|resp_bytes|id\.orig_h)\b"),
+    "wazuh": re.compile(r"\b(rule\s*id|agent\s*name|full_log)\b", re.I),
+    "systemd": re.compile(r"\b(systemd|journal)\b", re.I),
 }
 
 
@@ -111,7 +111,7 @@ def _profile_member(name: str, raw: bytes) -> dict[str, Any]:
     if kind == "json":
         result["structure"] = _json_profile(text)
     elif kind in {"csv", "tsv"}:
-        delimiter = "," if kind == "csv" else "\\t"
+        delimiter = "," if kind == "csv" else "\t"
         try:
             rows = csv.reader(io.StringIO(text), delimiter=delimiter)
             result["header_fields"] = next(rows, [])[:100]
@@ -185,7 +185,7 @@ def main() -> None:
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
-        json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\\n",
+        json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     print(json.dumps({
