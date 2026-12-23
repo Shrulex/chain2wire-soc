@@ -291,7 +291,7 @@ jobs:
       - name: Prepare a deterministic artifact and checksum
         run: |
           mkdir -p artifact-input
-          printf 'Chain2Wire artifact download v8 integrity check\n' > artifact-input/source.txt
+          printf 'Chain2Wire artifact download v7 integrity check\n' > artifact-input/source.txt
           (cd artifact-input && sha256sum source.txt > SHA256SUMS)
       - name: Upload the test artifact
         id: upload
@@ -301,11 +301,10 @@ jobs:
           path: artifact-input/
           if-no-files-found: error
           retention-days: 1
-      - name: Download by artifact ID with v7 and verify digest
+      - name: Download by artifact name with v7 and verify digest
         uses: actions/download-artifact@v7
         with:
-          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
-          github-token: ${{ github.token }}
+          name: chain2wire-artifact-download-v7-smoke
           path: artifact-output
       - name: Verify downloaded bytes and file set
         run: |
