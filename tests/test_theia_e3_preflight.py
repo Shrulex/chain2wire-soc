@@ -107,12 +107,22 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
         "distinct_vertex_uuids": 2,
         "timestamp_rec_min": 1000,
         "timestamp_rec_max": 2000,
+        "start_day_us_eastern": "1969-12-31",
+        "end_day_us_eastern": "1969-12-31",
     }]
     assert report["attack_chain_profiles"]["node_labels"] == [{
         "attack_chain": "chain-1",
         "label_rows": 1,
         "distinct_node_uuids": 1,
     }]
+    assert report["event_endpoint_resolution"]["both_endpoints_resolved_rows"] == 2
+    assert report["event_endpoint_resolution"]["both_endpoints_resolved_percent"] == 100.0
+    assert report["semantic_field_coverage"]["process_nodes"]["path_completeness_percent"] == 0.0
+    assert report["process_label_scoring_scope"]["distinct_attack_process_uuids"] == 1
+    assert report["process_label_scoring_scope"]["unlabeled_process_node_count"] == 0
+    assert report["temporal_split"]["timezone"] == "US/Eastern"
+    assert report["temporal_split"]["t3_event_rows"] == 0
+    assert report["acceptance"]["t3_events_present"] is False
 
 
 def test_preflight_rejects_missing_required_table(tmp_path):
