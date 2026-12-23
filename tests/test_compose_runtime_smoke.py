@@ -16,10 +16,47 @@ from eval.verify_compose_runtime import (
     _exercise_redpanda_outage,
     _exercise_worker_backlog_drain,
     _wait_for_worker_failure,
+    _validate_incident_evidence_links,
 )
 from eval.create_compose_smoke_env import create
 from eval.verify_compose_runtime import make_ci_jwt, read_dotenv
 from shared.jwt_rbac import load_jwt_keys, verify_soc_jwt
+
+
+
+def test_incident_evidence_links_require_event_ids_and_content_addressed_objects():
+    evidence = [
+        {
+            "event_id": "telemetry-1",
+            "evidence_role": "security_telemetry",
+            "event_type": "security_telemetry",
+            "raw_bucket": "chain2wire-live-raw",
+            "raw_object_key": "LIVE/raw/sha256/ab/" + "a" * 64,
+            "raw_sha256": "a" * 64,
+        },
+        {
+            "event_id": "zeek-1",
+            "evidence_role": "zeek_connection",
+            "event_type": "zeek_connection",
+            "raw_bucket": "chain2wire-live-raw",
+            "raw_object_key": "LIVE/raw/sha256/bc/" + "b" * 64,
+            "raw_sha256": "b" * 64,
+        },
+    ]
+    assert _validate_incident_evidence_links(
+        evidence, required_event_ids={"telemetry-1", "zeek-1"}
+    ) == {"telemetry-1", "zeek-1"}
+
+    with pytest.raises(RuntimeError, match="omitted required context event IDs"):
+        _validate_incident_evidence_links(evidence[:1], required_event_ids={"zeek-1"})
+
+    broken = [dict(evidence[0], raw_object_key="LIVE/raw/sha256/ab/" + "c" * 64)]
+    with pytest.raises(RuntimeError, match="does not bind to its SHA-256"):
+        _validate_incident_evidence_links(broken)
+
+    duplicate = [evidence[0], dict(evidence[0])]
+    with pytest.raises(RuntimeError, match="duplicate event_id"):
+        _validate_incident_evidence_links(duplicate)
 
 
 def test_compose_env_generator_replaces_placeholders_and_links_demo_database_credentials(tmp_path, monkeypatch):
