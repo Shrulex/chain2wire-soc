@@ -1,0 +1,56 @@
+name: Chain2Wire-SOC optional GNN model tests
+
+on:
+  pull_request:
+    paths:
+      - "services/graph_ml/**"
+      - "services/wire_ml/**"
+      - "tests/test_pyg_model.py"
+      - "tests/test_wire_model.py"
+      - "tests/test_wire_tent.py"
+      - ".github/workflows/gnn-optional-model-tests.yml"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gnn-model-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cpu-pytorch-geometric:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pinned CPU PyTorch and PyG
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install torch-geometric==2.6.1 pytest==9.0.3
+          python -m pip install -e .
+
+      - name: Record model-test environment
+        run: |
+          python - <<'PY'
+          import torch
+          import torch_geometric
+          print({"torch": torch.__version__, "torch_geometric": torch_geometric.__version__, "cuda_available": torch.cuda.is_available()})
+          assert not torch.cuda.is_available(), "This job must exercise the CPU-only model path"
+          PY
+
+      - name: Run all optional graph and wire model tests
+        env:
+          PYTHONPATH: .
+        run: |
+          python -m pytest -q             tests/test_pyg_model.py             tests/test_wire_model.py             tests/test_wire_tent.py
