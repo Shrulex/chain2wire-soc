@@ -17,7 +17,8 @@ from typing import Any
 
 import numpy as np
 from scipy.sparse import hstack
-from sklearn.feature_extraction import DictVectorizer, TfidfVectorizer
+from sklearn.feature_extraction import DictVectorizer
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import precision_recall_fscore_support
 from sklearn.model_selection import GroupKFold
 from sklearn.svm import LinearSVC
