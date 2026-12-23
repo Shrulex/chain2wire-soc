@@ -144,6 +144,78 @@ class CamLdsManifestationManifestTests(unittest.TestCase):
                 expected_attack_times_blob_sha1=self.times_sha,
             )
 
+    def test_rejects_path_traversal(self) -> None:
+        with zipfile.ZipFile(self.archive, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("manifestations_filtered/steps/1_variant-1/host-a/logs/auth.log", b"safe\\n")
+            archive.writestr("../outside.txt", b"unsafe\\n")
+        md5 = hashlib.md5(self.archive.read_bytes(), usedforsecurity=False).hexdigest()
+        with self.assertRaisesRegex(ValueError, "unsafe ZIP member path|traversal"):
+            build_manifestation_manifest(
+                self.archive,
+                expected_md5=md5,
+                labels_json_path=self.labels,
+                attack_times_csv_path=self.times,
+                expected_labels_blob_sha1=self.labels_sha,
+                expected_attack_times_blob_sha1=self.times_sha,
+            )
+
+    def test_rejects_symbolic_link_member(self) -> None:
+        symlink = zipfile.ZipInfo("manifestations_filtered/steps/1_variant-1/host-a/logs/link")
+        symlink.create_system = 3
+        symlink.external_attr = 0o120777 << 16
+        with zipfile.ZipFile(self.archive, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(
+                "manifestations_filtered/steps/1_variant-1/host-a/logs/auth.log",
+                b"safe\\n",
+            )
+            archive.writestr(symlink, b"target")
+        md5 = hashlib.md5(self.archive.read_bytes(), usedforsecurity=False).hexdigest()
+        with self.assertRaisesRegex(ValueError, "symbolic link"):
+            build_manifestation_manifest(
+                self.archive,
+                expected_md5=md5,
+                labels_json_path=self.labels,
+                attack_times_csv_path=self.times,
+                expected_labels_blob_sha1=self.labels_sha,
+                expected_attack_times_blob_sha1=self.times_sha,
+            )
+
+    def test_rejects_duplicate_normalized_member_path(self) -> None:
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(self.archive, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr(
+                    "manifestations_filtered/steps/1_variant-1/host-a/logs/auth.log",
+                    b"first\\n",
+                )
+                archive.writestr(
+                    "manifestations_filtered/steps/1_variant-1/host-a/logs/auth.log",
+                    b"second\\n",
+                )
+        md5 = hashlib.md5(self.archive.read_bytes(), usedforsecurity=False).hexdigest()
+        with self.assertRaisesRegex(ValueError, "duplicate normalized ZIP member path"):
+            build_manifestation_manifest(
+                self.archive,
+                expected_md5=md5,
+                labels_json_path=self.labels,
+                attack_times_csv_path=self.times,
+                expected_labels_blob_sha1=self.labels_sha,
+                expected_attack_times_blob_sha1=self.times_sha,
+            )
+
+    def test_rejects_wrong_pinned_labels_blob_sha(self) -> None:
+        md5 = self._archive()
+        with self.assertRaisesRegex(ValueError, "labels.json Git blob SHA-1"):
+            build_manifestation_manifest(
+                self.archive,
+                expected_md5=md5,
+                labels_json_path=self.labels,
+                attack_times_csv_path=self.times,
+                expected_labels_blob_sha1="0" * 40,
+                expected_attack_times_blob_sha1=self.times_sha,
+            )
+
     def test_rejects_wrong_archive_md5(self) -> None:
         self._archive()
         with self.assertRaisesRegex(ValueError, "MD5"):
