@@ -31,7 +31,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install research experiment dependencies
-        run: python -m pip install -e ".[research]"
+        run: python -m pip install -e ".[research,dev]"
 
       - name: Run labelled-manifestation and grouped-baseline unit tests
         run: |
