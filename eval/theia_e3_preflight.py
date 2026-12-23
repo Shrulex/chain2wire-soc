@@ -258,6 +258,8 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
                     "distinct_vertex_uuids": int(row[6]),
                     "timestamp_rec_min": int(row[7]) if row[7] is not None else None,
                     "timestamp_rec_max": int(row[8]) if row[8] is not None else None,
+                    "start_day_us_eastern": _eastern_day(int(row[7])) if row[7] is not None else None,
+                    "end_day_us_eastern": _eastern_day(int(row[8])) if row[8] is not None else None,
                 }
                 for row in edge_chain_rows
             ],
@@ -269,6 +271,125 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
                 }
                 for row in node_chain_rows
             ],
+        }
+        daily_rows = connection.execute(
+            """
+            SELECT
+                CAST(to_timestamp(timestamp_rec / 1000000000.0) - INTERVAL '4 hours' AS DATE) AS eastern_day,
+                COUNT(*) AS event_rows
+            FROM read_parquet(?)
+            GROUP BY eastern_day
+            ORDER BY eastern_day
+            """,
+            [event_path],
+        ).fetchall()
+        daily_event_counts = [
+            {"day_us_eastern": str(row[0]), "event_rows": int(row[1])}
+            for row in daily_rows
+        ]
+        daily_lookup = {row["day_us_eastern"]: row["event_rows"] for row in daily_event_counts}
+        t3_event_rows = sum(
+            count for day, count in daily_lookup.items()
+            if "2018-04-10" <= day < "2018-04-14"
+        )
+        temporal_split = {
+            "timezone": "US/Eastern",
+            "timestamp_rec_unit": "nanoseconds since Unix epoch",
+            "t3_start_inclusive": "2018-04-10",
+            "t3_end_exclusive": "2018-04-14",
+            "train_days": ["2018-04-11"],
+            "validation_days": ["2018-04-10"],
+            "test_days": ["2018-04-12", "2018-04-13"],
+            "daily_event_counts": daily_event_counts,
+            "t3_event_rows": t3_event_rows,
+            "train_event_rows": daily_lookup.get("2018-04-11", 0),
+            "validation_event_rows": daily_lookup.get("2018-04-10", 0),
+            "test_event_rows": sum(daily_lookup.get(day, 0) for day in ("2018-04-12", "2018-04-13")),
+            "pre_t3_event_rows": sum(count for day, count in daily_lookup.items() if day < "2018-04-10"),
+            "post_t3_event_rows": sum(count for day, count in daily_lookup.items() if day >= "2018-04-14"),
+            "split_source": "Theseus NDSS 2027 THEIA_E3 canonical config",
+        }
+        endpoint_resolution = connection.execute(
+            """
+            WITH all_nodes AS (
+                SELECT node_uuid FROM read_parquet(?)
+                UNION
+                SELECT node_uuid FROM read_parquet(?)
+                UNION
+                SELECT node_uuid FROM read_parquet(?)
+            )
+            SELECT
+                COUNT(*),
+                COUNT(*) FILTER (WHERE s.node_uuid IS NOT NULL),
+                COUNT(*) FILTER (WHERE d.node_uuid IS NOT NULL),
+                COUNT(*) FILTER (WHERE s.node_uuid IS NOT NULL AND d.node_uuid IS NOT NULL),
+                COUNT(*) FILTER (WHERE e.src_node IS NULL),
+                COUNT(*) FILTER (WHERE e.dst_node IS NULL)
+            FROM read_parquet(?) AS e
+            LEFT JOIN all_nodes AS s ON e.src_node = s.node_uuid
+            LEFT JOIN all_nodes AS d ON e.dst_node = d.node_uuid
+            """,
+            [process_path, file_path, netflow_path, event_path],
+        ).fetchone()
+        semantic_coverage = {
+            "process_nodes": connection.execute(
+                """
+                SELECT COUNT(*),
+                    COUNT(*) FILTER (WHERE path IS NOT NULL AND TRIM(path) <> ''),
+                    COUNT(*) FILTER (WHERE cmd IS NOT NULL AND TRIM(cmd) <> '')
+                FROM read_parquet(?)
+                """,
+                [process_path],
+            ).fetchone(),
+            "file_nodes": connection.execute(
+                """
+                SELECT COUNT(*),
+                    COUNT(*) FILTER (WHERE path IS NOT NULL AND TRIM(path) <> '')
+                FROM read_parquet(?)
+                """,
+                [file_path],
+            ).fetchone(),
+            "netflow_nodes": connection.execute(
+                """
+                SELECT COUNT(*),
+                    COUNT(*) FILTER (
+                        WHERE src_addr IS NOT NULL AND TRIM(src_addr) <> ''
+                          AND src_port IS NOT NULL
+                          AND dst_addr IS NOT NULL AND TRIM(dst_addr) <> ''
+                          AND dst_port IS NOT NULL
+                    )
+                FROM read_parquet(?)
+                """,
+                [netflow_path],
+            ).fetchone(),
+        }
+        process_label_scope = connection.execute(
+            """
+            SELECT
+                COUNT(*),
+                COUNT(DISTINCT uuid),
+                COUNT(DISTINCT CASE WHEN LOWER(label) = 'attack' THEN uuid END),
+                COUNT(DISTINCT CASE WHEN LOWER(label) = 'contaminated' THEN uuid END),
+                COUNT(DISTINCT CASE WHEN LOWER(label) = 'attack' AND uuid IN (
+                    SELECT uuid FROM read_parquet(?) WHERE LOWER(label) = 'contaminated'
+                ) THEN uuid END)
+            FROM read_parquet(?)
+            """,
+            [node_path, node_path],
+        ).fetchone()
+        process_node_rows = int(tables["process_node_table.parquet"]["row_count"])
+        process_label_scope_report = {
+            "process_node_rows": process_node_rows,
+            "label_rows": int(process_label_scope[0]),
+            "distinct_labeled_process_uuids": int(process_label_scope[1]),
+            "distinct_attack_process_uuids": int(process_label_scope[2]),
+            "distinct_contaminated_process_uuids": int(process_label_scope[3]),
+            "attack_contaminated_overlap_uuids": int(process_label_scope[4]),
+            "unlabeled_process_nodes": process_node_rows - int(process_label_scope[1]),
+            "scoring_scope": "process nodes only",
+            "contaminated_nodes": "excluded from scoring",
+            "file_and_netflow_nodes": "available for graph message passing; not scored",
+            "unlabeled_process_nodes": "benign only under audited REAPr E3 protocol after T3/artifact filtering",
         }
     finally:
         connection.close()
