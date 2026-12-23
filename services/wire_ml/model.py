@@ -151,7 +151,7 @@ class TemporalGraphFlowDetector(nn.Module):
             output_dim=hidden_dim,
         )
         self.classifier = nn.Sequential(
-            nn.Linear(hidden_dim * 3, hidden_dim),
+            nn.Linear(hidden_dim * 4, hidden_dim),
             nn.GELU(),
             nn.Dropout(dropout),
             nn.Linear(hidden_dim, 1),
