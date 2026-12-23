@@ -97,8 +97,10 @@ def test_rejects_unknown_process_label_values(tmp_path):
     connection.close()
     labels.unlink()
     connection = duckdb.connect(":memory:")
-    connection.execute("COPY bad_labels TO ? (FORMAT PARQUET)", [str(labels)])
+    bad_labels_path = tmp_path / "bad-labels.parquet"
+    connection.execute("COPY bad_labels TO ? (FORMAT PARQUET)", [str(bad_labels_path)])
     connection.close()
+    bad_labels_path.rename(labels)
 
     with pytest.raises(ValueError, match="unexpected REAPr process label values"):
         run_theia_allowlist_baseline(tmp_path)
