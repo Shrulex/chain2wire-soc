@@ -670,8 +670,16 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "train_event_rows": temporal_split["train_event_rows"],
             "validation_event_rows": temporal_split["validation_event_rows"],
             "test_event_rows": temporal_split["test_event_rows"],
-            "both_endpoints_resolved_percent": round(
+            "t3_process_nodes": t3_graph_report["distinct_process_nodes"],
+            "t3_attack_process_nodes": t3_graph_report["attack_process_nodes"],
+            "t3_unlabeled_process_nodes": t3_graph_report["unlabeled_process_nodes_benign_under_audited_protocol"],
+            "t3_file_nodes": t3_graph_report["distinct_file_nodes"],
+            "t3_netflow_nodes": t3_graph_report["distinct_netflow_nodes"],
+            "both_index_id_endpoints_resolved_percent": round(
                 100.0 * int(endpoint_resolution[3]) / max(1, int(endpoint_resolution[0])), 4
+            ),
+            "both_hash_endpoints_resolved_percent": round(
+                100.0 * int(endpoint_hash_resolution[3]) / max(1, int(endpoint_hash_resolution[0])), 4
             ),
         },
         "acceptance": {
