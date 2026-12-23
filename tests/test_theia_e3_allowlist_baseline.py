@@ -92,12 +92,10 @@ def test_rejects_unknown_process_label_values(tmp_path):
             ("chain-x", "process-6", "unknown"),
         ],
     )
-    connection.close()
-    labels.unlink()
-    connection = duckdb.connect(":memory:")
     bad_labels_path = tmp_path / "bad-labels.parquet"
     connection.execute("COPY bad_labels TO ? (FORMAT PARQUET)", [str(bad_labels_path)])
     connection.close()
+    labels.unlink()
     bad_labels_path.rename(labels)
 
     with pytest.raises(ValueError, match="unexpected REAPr process label values"):
