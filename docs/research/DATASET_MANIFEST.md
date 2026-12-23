@@ -1,7 +1,7 @@
 # Dataset Manifest
 
-**Manifest version:** 1.0.0  
-**Last reviewed:** 22 December 2026.  
+**Manifest version:** 1.1.0  
+**Last reviewed:** 23 December 2026.  
 **Status:** no balanced, independently label-audited public dataset has been approved for model training or performance evaluation. Two positive-only software-package metadata feeds (Datadog and OpenSSF) are admitted solely for local SBOM analyst context. No model has been trained and no benchmark result is claimed. The benchmark evaluator now supports an opt-in strict chronological train/validation/test split audit when `evaluation_protocol.temporal_order_required=true`; this is a validation control, not dataset admission, label verification or evidence of model performance. See [M7 Evaluation Protocol](M7_EVALUATION_PROTOCOL.md#chronological-holdout-audit-opt-in).
 
 | Dataset | Intended role | Version / release | License | SHA-256 | Labels verified? | Split manifest | Status / limitations |

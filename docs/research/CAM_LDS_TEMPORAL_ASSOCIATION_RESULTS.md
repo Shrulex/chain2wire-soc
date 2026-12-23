@@ -24,7 +24,7 @@ The two pinned CAM-LDS v2 scenario archives were acquired, checksum-verified, pr
 | Measure | Scenario 2: rootkit | Scenario 3: SSH / APT |
 |---|---:|---:|
 | AttackMate JSONL command-start records | 43 | 55 |
-| Candidate text/log members | 114 | 136 |
+| Candidate text/log members | 105 | 131 |
 | Bounded members profiled | 48 | 48 |
 | Host events parsed by association tool | 78,930 | 180,249 |
 | Auditd records | 68,319 | 167,919 |
