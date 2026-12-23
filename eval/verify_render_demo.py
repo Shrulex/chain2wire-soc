@@ -249,6 +249,27 @@ def verify(
             require_request_id=backend_proxy,
         )
 
+    report["source_revision"] = os.getenv("GITHUB_SHA")
+    report["read_only_contract"] = {
+        "api_health_read_only": health.get("read_only") is True,
+        "ingestion_disabled": isinstance(import_disabled, dict)
+            and "disabled" in str(import_disabled.get("detail", "")).lower(),
+        "write_probes_rejected": all(
+            item["status"] == 405
+            for item in report["checks"]
+            if item["name"] in {
+                "api_record_write_blocked",
+                "api_correlation_write_blocked",
+                "api_triage_write_blocked",
+                "dashboard_triage_write_blocked",
+            }
+        ),
+        "dashboard_proxy_consistent": dashboard_incidents == incidents and dashboard_drift == drift,
+        "rendered_dashboard_pages": [
+            item["name"] for item in report["checks"]
+            if item["name"].startswith("dashboard_") and item["name"].endswith("_page")
+        ],
+    }
     report["check_count"] = len(report["checks"])
     report["passed"] = True
     return report
