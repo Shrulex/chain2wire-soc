@@ -35,17 +35,17 @@ def _dataset(tmp_path: Path) -> Path:
         _write_parquet(
             connection,
             root / "file_node_table.parquet",
-            "SELECT 'file_a' AS node_uuid, NULL::VARCHAR AS path, 'FILE' AS node_type",
+            "SELECT 'file_a' AS node_uuid, 2 AS index_id, NULL::VARCHAR AS path, 'FILE' AS node_type",
         )
         _write_parquet(
             connection,
             root / "netflow_node_table.parquet",
-            "SELECT 'flow_a' AS node_uuid, NULL::VARCHAR AS src_addr, NULL::BIGINT AS src_port, NULL::VARCHAR AS dst_addr, NULL::BIGINT AS dst_port, 'NETFLOW' AS node_type",
+            "SELECT 'flow_a' AS node_uuid, 3 AS index_id, NULL::VARCHAR AS src_addr, NULL::BIGINT AS src_port, NULL::VARCHAR AS dst_addr, NULL::BIGINT AS dst_port, 'NETFLOW' AS node_type",
         )
         _write_parquet(
             connection,
             root / "process_node_table.parquet",
-            "SELECT 'proc_a' AS node_uuid, NULL::VARCHAR AS path, NULL::VARCHAR AS cmd, 'PROCESS' AS node_type",
+            "SELECT 'proc_a' AS node_uuid, 1 AS index_id, NULL::VARCHAR AS path, NULL::VARCHAR AS cmd, 'PROCESS' AS node_type",
         )
         _write_parquet(
             connection,
