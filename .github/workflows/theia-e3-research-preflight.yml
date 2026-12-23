@@ -90,8 +90,8 @@ jobs:
         env:
           PYTHONPATH: .
         run: |
-          python -m eval.theia_e3_allowlist_baseline \\
-            --dataset-dir .cache/theia-e3 \\
+          python -m eval.theia_e3_allowlist_baseline \
+            --dataset-dir .cache/theia-e3 \
             --output artifacts/theia-e3/theia-e3-allowlist-baseline.json
 
       - name: Upload metadata-only research evidence and aggregate baseline metrics
