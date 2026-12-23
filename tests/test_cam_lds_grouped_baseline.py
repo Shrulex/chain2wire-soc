@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("sklearn")
 
-from eval.cam_lds_grouped_baseline import load_samples, run_grouped_baseline
+from eval.cam_lds_grouped_baseline import _metrics, _micro_macro_f1_fast, load_samples, run_grouped_baseline
 
 
 def _fixture(tmp_path):
@@ -89,6 +89,9 @@ def test_grouped_baseline_has_disjoint_splits_and_aggregate_metrics(tmp_path):
     assert report["split"]["group_disjoint_per_fold"] is True
     assert report["split"]["scenario_group_count"] == 3
     assert report["split"]["step_count"] == 6
+    assert "L2-normalized per sample" in report["feature_policy"]["structured"]
+    assert "unit L2 norm" in report["feature_policy"]["combined_scaling"]
+    assert all("test_labels_absent_from_training" in fold for fold in report["folds"])
     assert len(report["folds"]) == 3
     for fold in report["folds"]:
         assert not set(fold["train_scenario_groups"]).intersection(fold["test_scenario_groups"])
@@ -111,3 +114,14 @@ def test_rejects_manifest_with_modified_archive_member(tmp_path):
         assert "SHA-256 or size mismatch" in str(exc)
     else:
         raise AssertionError("modified archive member must be rejected")
+
+
+def test_fast_group_bootstrap_metric_matches_full_metric():
+    import numpy as np
+
+    truth = np.asarray([[1, 0, 1], [0, 1, 0], [1, 1, 0]], dtype=np.int8)
+    scores = np.asarray([[0.5, -0.2, 0.1], [-0.1, 0.4, -0.3], [0.2, 0.1, -0.2]])
+    full = _metrics(truth, scores)
+    micro, macro = _micro_macro_f1_fast(truth, scores)
+    assert micro == pytest.approx(full["micro_f1"])
+    assert macro == pytest.approx(full["macro_f1"])
