@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feat/theia-e3-research-preflight
     paths:
       - "eval/theia_e3_preflight.py"
       - "tests/test_theia_e3_preflight.py"
