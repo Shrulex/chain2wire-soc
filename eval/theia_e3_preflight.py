@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from typing import Any
 
 DATASET_ID = "alafage/darpa_tc_e3_theia"
@@ -29,6 +31,17 @@ REQUIRED_EVENT_COLUMNS = {
     "event_uuid",
     "timestamp_rec",
 }
+
+
+def _eastern_day(timestamp_ns: int | None) -> str | None:
+    if timestamp_ns is None:
+        return None
+    return (
+        datetime.fromtimestamp(timestamp_ns / 1_000_000_000, timezone.utc)
+        .astimezone(ZoneInfo("US/Eastern"))
+        .date()
+        .isoformat()
+    )
 
 
 def _duckdb():
