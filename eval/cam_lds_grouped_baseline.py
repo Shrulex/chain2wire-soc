@@ -320,13 +320,15 @@ def run_grouped_baseline(
         structured_normalizer = Normalizer(norm="l2")
         x_struct_train = structured_normalizer.fit_transform(x_struct_train)
         x_struct_test = structured_normalizer.transform(x_struct_test)
+        x_combined_train = hstack([x_text_train, x_struct_train]).tocsr()
+        x_combined_test = hstack([x_text_test, x_struct_test]).tocsr()
+        combined_normalizer = Normalizer(norm="l2")
+        x_combined_train = combined_normalizer.fit_transform(x_combined_train)
+        x_combined_test = combined_normalizer.transform(x_combined_test)
         views = {
             "text_only": (x_text_train, x_text_test),
             "structured_only": (x_struct_train, x_struct_test),
-            "combined": (
-                hstack([x_text_train, x_struct_train]).tocsr(),
-                hstack([x_text_test, x_struct_test]).tocsr(),
-            ),
+            "combined": (x_combined_train, x_combined_test),
         }
         fold_supported: dict[str, int] = {}
         for name, (train_matrix, test_matrix) in views.items():
@@ -399,7 +401,7 @@ def run_grouped_baseline(
         "feature_policy": {
             "text": "victim-host log contents only; no archive paths, step IDs, event IDs or attacker-host files",
             "structured": "victim-host source and extension counts plus file/byte counts; L2-normalized per sample",
-            "combined_scaling": "TF-IDF text block and L2-normalized structured block concatenated without raw-count dominance",
+            "combined_scaling": "TF-IDF text and L2-normalized structured blocks concatenated, then row-normalized to unit L2 norm",
             "wazuh": "exclude individual Wazuh files containing ATT&CK IDs or known technique names",
             "preprocessing": "TF-IDF fitted within each training fold",
         },
