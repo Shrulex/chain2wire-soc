@@ -301,10 +301,10 @@ jobs:
           path: artifact-input/
           if-no-files-found: error
           retention-days: 1
-      - name: Download by artifact ID with v7 and verify digest
+      - name: Download by artifact name with v7 and verify digest
         uses: actions/download-artifact@v7
         with:
-          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
+          name: chain2wire-artifact-download-v8-smoke
           path: artifact-output
       - name: Verify downloaded bytes and file set
         run: |
