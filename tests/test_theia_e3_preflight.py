@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import duckdb
 import pytest
+
+duckdb = pytest.importorskip("duckdb")
 
 from eval.theia_e3_preflight import TABLES, inspect_dataset
 
@@ -82,8 +83,8 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     assert report["acceptance"]["preflight_only"] is True
     assert report["acceptance"]["model_trained"] is False
     assert report["tables"]["reapr_edge_labels.parquet"]["label_value_counts"]["label"] == [
-        {"value": "malicious", "records": 1},
         {"value": "benign", "records": 1},
+        {"value": "malicious", "records": 1},
     ]
 
 
