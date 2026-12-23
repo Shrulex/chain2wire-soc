@@ -171,6 +171,7 @@ def _read_host_events(
     no_timestamp = Counter()
     parse_errors = Counter()
     timezone_counts = Counter()
+    offset_counts_by_group: dict[str, Counter[str]] = {}
     members_used = []
     for info in infos:
         if total_member_bytes + info.file_size > MAX_TOTAL_MEMBER_BYTES:
@@ -215,6 +216,11 @@ def _read_host_events(
                 category, subcategory = _event_category(source, record, text)
                 path_group = _host_path_group(member)
                 path_role = _host_path_role(path_group)
+                if aware:
+                    offset = event_time.utcoffset()
+                    if offset is not None:
+                        offset_label = f"{int(offset.total_seconds()):+d}"
+                        offset_counts_by_group.setdefault(path_group, Counter())[offset_label] += 1
                 event = {
                     "event_id": _hash_event_id(archive_sha, member, line_no, raw),
                     "member": member,
@@ -243,6 +249,10 @@ def _read_host_events(
         "host_events_without_parseable_timestamp_by_source": dict(sorted(no_timestamp.items())),
         "host_event_parse_errors_by_source": dict(sorted(parse_errors.items())),
         "host_event_timestamp_timezone_counts": dict(sorted(timezone_counts.items())),
+        "host_event_utc_offset_counts_by_path_group": {
+            group: dict(sorted(counts.items()))
+            for group, counts in sorted(offset_counts_by_group.items())
+        },
         "member_bytes_considered": total_member_bytes,
         "event_limit_reached": len(events) >= MAX_HOST_EVENTS,
     }
@@ -298,12 +308,40 @@ def associate_archive(
         (event for event in naive_events if event["host_path_role"] == "attacker_host"),
         key=lambda event: event["_datetime"],
     )
-    aware_events = sorted(
-        (event for event in host_events if event["_datetime"].tzinfo is not None),
+    attacker_aware_events = sorted(
+        (
+            event for event in host_events
+            if event["host_path_role"] == "attacker_host"
+            and event["_datetime"].tzinfo is not None
+        ),
         key=lambda event: event["_datetime"].astimezone(timezone.utc),
     )
     attacker_naive_times = [event["_datetime"] for event in attacker_naive_events]
-    aware_times = [event["_datetime"].astimezone(timezone.utc) for event in aware_events]
+    attacker_aware_times = [
+        event["_datetime"].astimezone(timezone.utc) for event in attacker_aware_events
+    ]
+    attacker_offset_counts = Counter(
+        int(event["_datetime"].utcoffset().total_seconds())
+        for event in attacker_aware_events
+        if event["_datetime"].utcoffset() is not None
+    )
+    timezone_calibration = {
+        "status": "unavailable",
+        "offset_seconds": None,
+        "sample_count": sum(attacker_offset_counts.values()),
+        "offset_counts": {str(key): value for key, value in sorted(attacker_offset_counts.items())},
+        "source": "attacker_host_path_group_log_timestamps",
+    }
+    if len(attacker_offset_counts) == 1 and sum(attacker_offset_counts.values()) >= 5:
+        calibrated_offset_seconds = next(iter(attacker_offset_counts))
+        timezone_calibration.update({
+            "status": "consistent_attacker_host_fixed_offset",
+            "offset_seconds": calibrated_offset_seconds,
+        })
+    elif len(attacker_offset_counts) > 1:
+        timezone_calibration["status"] = "multiple_offsets_no_automatic_calibration"
+    elif sum(attacker_offset_counts.values()) < 5:
+        timezone_calibration["status"] = "insufficient_attacker_host_offset_samples"
 
     associations = []
     summary_counts = Counter()
@@ -315,23 +353,31 @@ def associate_archive(
         if attack_time is None:
             status = "unmatched_unparseable_attackmate_timestamp"
             incompatible_count = len(host_events)
+        elif attack_time.tzinfo is None and timezone_calibration["status"] == "consistent_attacker_host_fixed_offset":
+            offset = timezone(timedelta(seconds=timezone_calibration["offset_seconds"]))
+            calibrated_time = attack_time.replace(tzinfo=offset).astimezone(timezone.utc)
+            index = bisect_left(attacker_aware_times, calibrated_time - timedelta(seconds=window_seconds))
+            end = bisect_right(attacker_aware_times, calibrated_time + timedelta(seconds=window_seconds))
+            pool = attacker_aware_events[index:end]
+            attack_time = attack_time.replace(tzinfo=offset)
+            basis = "same_attacker_host_fixed_offset_calibrated_utc"
+            incompatible_count = len(host_events) - len(attacker_aware_events)
+        elif attack_time.tzinfo is None:
+            index = bisect_left(attacker_naive_times, attack_time - timedelta(seconds=window_seconds))
+            end = bisect_right(attacker_naive_times, attack_time + timedelta(seconds=window_seconds))
+            pool = attacker_naive_events[index:end]
+            basis = "same_attacker_host_timezone_unspecified_wall_clock"
+            incompatible_count = len(host_events) - len(attacker_naive_events)
         else:
-            if attack_time.tzinfo is None:
-                index = bisect_left(attacker_naive_times, attack_time - timedelta(seconds=window_seconds))
-                end = bisect_right(attacker_naive_times, attack_time + timedelta(seconds=window_seconds))
-                pool = attacker_naive_events[index:end]
-                basis = "same_attacker_host_timezone_unspecified_wall_clock"
-                incompatible_count = len(host_events) - len(attacker_naive_events)
-            else:
-                target = attack_time.astimezone(timezone.utc)
-                index = bisect_left(aware_times, target - timedelta(seconds=window_seconds))
-                end = bisect_right(aware_times, target + timedelta(seconds=window_seconds))
-                pool = aware_events[index:end]
-                basis = "timezone_aware_utc"
-                incompatible_count = len(naive_events)
+            target = attack_time.astimezone(timezone.utc)
+            index = bisect_left(attacker_aware_times, target - timedelta(seconds=window_seconds))
+            end = bisect_right(attacker_aware_times, target + timedelta(seconds=window_seconds))
+            pool = attacker_aware_events[index:end]
+            basis = "same_attacker_host_timezone_aware_utc"
+            incompatible_count = len(host_events) - len(attacker_aware_events)
             for host in pool:
                 host_time = host["_datetime"]
-                if basis == "timezone_aware_utc":
+                if basis.endswith("_utc"):
                     delta = (host_time.astimezone(timezone.utc) - attack_time.astimezone(timezone.utc)).total_seconds()
                 else:
                     delta = (host_time - attack_time).total_seconds()
@@ -392,6 +438,9 @@ def associate_archive(
             event["timestamp_timezone"] for event in attack_events
         ).items())),
         "time_window_seconds": window_seconds,
+        "attacker_host_timezone_calibration": timezone_calibration,
+        "cross_host_temporal_association_performed": False,
+        "cross_host_association_reason": "No verified cross-host clock synchronization or timezone mapping is available.",
         **host_summary,
         "association_counts": dict(sorted(summary_counts.items())),
         "attackmate_records_with_candidate_links": sum(
