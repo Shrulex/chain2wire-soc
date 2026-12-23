@@ -380,7 +380,6 @@ def associate_archive(
         "attackmate_records_unmatched": summary_counts["unmatched"] + summary_counts["unmatched_unparseable_attackmate_timestamp"],
         "temporal_candidate_link_count": total_candidate_links,
         "associations": associations,
-        "host_event_index": public_host_events,
         "interpretation_boundary": (
             "All links are time-window candidates only. A unique time match is not a causal "
             "edge or a ground-truth match. AttackMate records contain command-start context "
