@@ -74,15 +74,18 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         md5 = self._write(members)
         report = associate_archive(self.archive, expected_md5=md5, window_seconds=5)
         self.assertEqual(report["attackmate_command_start_record_count"], 3)
-        self.assertEqual(report["host_event_count"], 4)
-        self.assertEqual(report["attackmate_records_with_ambiguous_candidates"], 2)
+        self.assertEqual(report["host_event_count"], 5)
+        self.assertEqual(report["attackmate_records_with_ambiguous_candidates"], 1)
+        self.assertEqual(report["attackmate_records_with_one_candidate"], 1)
         self.assertEqual(report["attackmate_records_unmatched"], 1)
-        self.assertEqual(report["temporal_candidate_link_count"], 4)
+        self.assertEqual(report["temporal_candidate_link_count"], 3)
 
         by_index = {item["record_index"]: item for item in report["associations"]}
-        self.assertEqual(by_index[1]["timestamp_basis"], "timezone_unspecified_wall_clock")
-        self.assertEqual(by_index[1]["candidate_status"], "ambiguous_multiple_temporal_candidates")
-        self.assertEqual(by_index[1]["candidate_count"], 2)
+        self.assertEqual(by_index[1]["timestamp_basis"], "same_attacker_host_timezone_unspecified_wall_clock")
+        self.assertEqual(by_index[1]["candidate_status"], "one_temporal_candidate")
+        self.assertEqual(by_index[1]["candidate_count"], 1)
+        self.assertEqual(by_index[1]["candidates"][0]["host_path_group"], "attacker")
+        self.assertEqual(by_index[1]["candidates"][0]["host_path_role"], "attacker_host")
         self.assertEqual(by_index[2]["timestamp_basis"], "timezone_aware_utc")
         self.assertEqual(by_index[2]["candidate_status"], "ambiguous_multiple_temporal_candidates")
         self.assertEqual(by_index[2]["candidate_count"], 2)
@@ -98,7 +101,8 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         self.assertNotIn("sudo cat /etc/shadow", serialized)
         self.assertNotIn("secret-user", serialized)
         self.assertNotIn("192.0.2.1", serialized)
-        self.assertNotIn("attacker/logs/log/auth.log", serialized)
+        self.assertIn("attacker/logs/log/auth.log", serialized)
+        self.assertNotIn("host-a/logs/log/auth.log", json.dumps(by_index[1]["candidates"]))
 
     def test_rejects_wrong_pinned_archive_checksum(self) -> None:
         md5 = self._write([
