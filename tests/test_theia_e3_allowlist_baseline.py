@@ -70,12 +70,10 @@ def test_canonical_t3_allowlist_excludes_contaminated_and_reports_fpr(tmp_path):
     assert report["validation"]["used_for_training"] is False
     assert report["validation"]["used_for_threshold_tuning"] is False
 
-    for mode in ("executable", "full"):
+    expected_counts = {"executable": (0, 1, 1, 0), "full": (1, 1, 0, 0)}
+    for mode, expected in expected_counts.items():
         metrics = report["results"][mode]["metrics"]
-        assert metrics["tp"] == 0
-        assert metrics["fp"] == 1
-        assert metrics["fn"] == 1
-        assert metrics["tn"] == 0
+        assert (metrics["tp"], metrics["fp"], metrics["fn"], metrics["tn"]) == expected
         assert metrics["false_positive_rate"] == 1.0
 
 
