@@ -33,9 +33,9 @@ REQUIRED_EVENT_COLUMNS = {
 }
 REQUIRED_TABLE_COLUMNS = {
     "event_table.parquet": REQUIRED_EVENT_COLUMNS,
-    "process_node_table.parquet": {"node_uuid", "index_id", "path", "cmd"},
-    "file_node_table.parquet": {"node_uuid", "index_id", "path"},
-    "netflow_node_table.parquet": {"node_uuid", "index_id", "src_addr", "src_port", "dst_addr", "dst_port"},
+    "process_node_table.parquet": {"node_uuid", "hash_id", "index_id", "path", "cmd"},
+    "file_node_table.parquet": {"node_uuid", "hash_id", "index_id", "path"},
+    "netflow_node_table.parquet": {"node_uuid", "hash_id", "index_id", "src_addr", "src_port", "dst_addr", "dst_port"},
     "reapr_edge_labels.parquet": {"attack_chain", "vertex_uuid", "vertex_label", "edge_uuid"},
     "reapr_node_labels.parquet": {"attack_chain", "uuid", "process_name", "label"},
 }
@@ -342,6 +342,41 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             """,
             [process_path, file_path, netflow_path, event_path],
         ).fetchone()
+        endpoint_hash_resolution = connection.execute(
+            """
+            WITH all_hashes AS (
+                SELECT hash_id FROM read_parquet(?)
+                UNION
+                SELECT hash_id FROM read_parquet(?)
+                UNION
+                SELECT hash_id FROM read_parquet(?)
+            )
+            SELECT
+                COUNT(*),
+                COUNT(*) FILTER (WHERE s.hash_id IS NOT NULL),
+                COUNT(*) FILTER (WHERE d.hash_id IS NOT NULL),
+                COUNT(*) FILTER (WHERE s.hash_id IS NOT NULL AND d.hash_id IS NOT NULL)
+            FROM read_parquet(?) AS e
+            LEFT JOIN all_hashes AS s ON e.src_node = s.hash_id
+            LEFT JOIN all_hashes AS d ON e.dst_node = d.hash_id
+            """,
+            [process_path, file_path, netflow_path, event_path],
+        ).fetchone()
+        index_identity_counts = connection.execute(
+            """
+            WITH all_indexes AS (
+                SELECT index_id FROM read_parquet(?)
+                UNION ALL
+                SELECT index_id FROM read_parquet(?)
+                UNION ALL
+                SELECT index_id FROM read_parquet(?)
+            )
+            SELECT COUNT(*), COUNT(DISTINCT index_id)
+            FROM all_indexes
+            WHERE index_id IS NOT NULL
+            """,
+            [process_path, file_path, netflow_path],
+        ).fetchone()
         semantic_coverage = {
             "process_nodes": connection.execute(
                 """
@@ -447,6 +482,7 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
         "attack_chain_profiles": attack_chain_profiles,
         "temporal_split": temporal_split,
         "event_endpoint_resolution": {
+            "join_key": "src_index_id/dst_index_id -> node_table.index_id (Theseus-compatible)",
             "event_rows": int(endpoint_resolution[0]),
             "source_endpoint_rows_resolved": int(endpoint_resolution[1]),
             "destination_endpoint_rows_resolved": int(endpoint_resolution[2]),
@@ -456,6 +492,21 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "both_endpoints_resolved_percent": round(
                 100.0 * int(endpoint_resolution[3]) / max(1, int(endpoint_resolution[0])), 4
             ),
+        },
+        "event_endpoint_hash_resolution": {
+            "join_key": "src_node/dst_node -> node_table.hash_id",
+            "event_rows": int(endpoint_hash_resolution[0]),
+            "source_hash_rows_resolved": int(endpoint_hash_resolution[1]),
+            "destination_hash_rows_resolved": int(endpoint_hash_resolution[2]),
+            "both_hashes_resolved_rows": int(endpoint_hash_resolution[3]),
+            "both_hashes_resolved_percent": round(
+                100.0 * int(endpoint_hash_resolution[3]) / max(1, int(endpoint_hash_resolution[0])), 4
+            ),
+        },
+        "node_index_identity": {
+            "non_null_index_ids_across_node_tables": int(index_identity_counts[0]),
+            "distinct_index_ids_across_node_tables": int(index_identity_counts[1]),
+            "duplicate_index_id_rows_across_node_tables": int(index_identity_counts[0]) - int(index_identity_counts[1]),
         },
         "semantic_field_coverage": {
             "process_nodes": {
