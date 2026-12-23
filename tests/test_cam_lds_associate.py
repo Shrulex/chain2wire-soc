@@ -68,28 +68,37 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
             ),
             (
                 "scenario_2_rootkit/attacker/logs/log/auth.log",
-                b"2025-01-01T10:00:01 attacker sshd: Failed password for nobody\n",
+                (
+                    "2025-01-01T10:00:01+00:00 attacker sshd: Failed password for nobody\n"
+                    "2025-01-01T10:02:00+00:00 attacker sshd: Accepted password for nobody\n"
+                    "2025-01-01T10:03:00+00:00 attacker sudo: command executed\n"
+                    "2025-01-01T10:04:00+00:00 attacker sudo: command executed\n"
+                    "2025-01-01T10:05:00+00:00 attacker sudo: command executed\n"
+                ).encode(),
             ),
         ]
         md5 = self._write(members)
         report = associate_archive(self.archive, expected_md5=md5, window_seconds=5)
         self.assertEqual(report["attackmate_command_start_record_count"], 3)
-        self.assertEqual(report["host_event_count"], 5)
-        self.assertEqual(report["attackmate_records_with_ambiguous_candidates"], 1)
+        self.assertEqual(report["host_event_count"], 9)
+        self.assertEqual(report["attackmate_records_with_ambiguous_candidates"], 0)
         self.assertEqual(report["attackmate_records_with_one_candidate"], 1)
         self.assertEqual(report["attackmate_records_unmatched"], 1)
-        self.assertEqual(report["temporal_candidate_link_count"], 3)
+        self.assertEqual(report["temporal_candidate_link_count"], 1)
 
         by_index = {item["record_index"]: item for item in report["associations"]}
-        self.assertEqual(by_index[1]["timestamp_basis"], "same_attacker_host_timezone_unspecified_wall_clock")
+        self.assertEqual(by_index[1]["timestamp_basis"], "same_attacker_host_fixed_offset_calibrated_utc")
         self.assertEqual(by_index[1]["candidate_status"], "one_temporal_candidate")
         self.assertEqual(by_index[1]["candidate_count"], 1)
         self.assertEqual(by_index[1]["candidates"][0]["host_path_group"], "attacker")
         self.assertEqual(by_index[1]["candidates"][0]["host_path_role"], "attacker_host")
-        self.assertEqual(by_index[2]["timestamp_basis"], "timezone_aware_utc")
-        self.assertEqual(by_index[2]["candidate_status"], "ambiguous_multiple_temporal_candidates")
-        self.assertEqual(by_index[2]["candidate_count"], 2)
+        self.assertEqual(by_index[2]["timestamp_basis"], "same_attacker_host_timezone_aware_utc")
+        self.assertEqual(by_index[2]["candidate_status"], "unmatched")
+        self.assertEqual(by_index[2]["candidate_count"], 0)
         self.assertEqual(by_index[3]["candidate_status"], "unmatched_unparseable_attackmate_timestamp")
+        self.assertEqual(report["attacker_host_timezone_calibration"]["status"], "consistent_attacker_host_fixed_offset")
+        self.assertEqual(report["attacker_host_timezone_calibration"]["offset_seconds"], 0)
+        self.assertFalse(report["cross_host_temporal_association_performed"])
 
         for association in report["associations"]:
             for candidate in association["candidates"]:
