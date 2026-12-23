@@ -51,8 +51,10 @@ def _dataset(tmp_path: Path) -> Path:
             root / "reapr_edge_labels.parquet",
             """
             SELECT * FROM (
-                VALUES ('event-1', 'malicious'), ('event-2', 'benign')
-            ) AS t(event_uuid, label)
+                VALUES
+                  ('chain-1', 'file_a', 'attack', 'event-1'),
+                  ('chain-1', 'proc_a', 'contaminated', 'event-2')
+            ) AS t(attack_chain, vertex_uuid, vertex_label, edge_uuid)
             """,
         )
         _write_parquet(
@@ -60,8 +62,8 @@ def _dataset(tmp_path: Path) -> Path:
             root / "reapr_node_labels.parquet",
             """
             SELECT * FROM (
-                VALUES ('proc_a', 'malicious')
-            ) AS t(node_uuid, label)
+                VALUES ('chain-1', 'proc_a', 'process-a', 'attack')
+            ) AS t(attack_chain, uuid, process_name, label)
             """,
         )
     finally:
@@ -82,10 +84,18 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     assert report["summary"]["node_label_rows"] == 1
     assert report["acceptance"]["preflight_only"] is True
     assert report["acceptance"]["model_trained"] is False
-    assert report["tables"]["reapr_edge_labels.parquet"]["label_value_counts"]["label"] == [
-        {"value": "benign", "records": 1},
-        {"value": "malicious", "records": 1},
+    assert report["tables"]["reapr_edge_labels.parquet"]["label_value_counts"]["vertex_label"] == [
+        {"value": "attack", "records": 1},
+        {"value": "contaminated", "records": 1},
     ]
+    joins = report["label_join_integrity"]
+    assert joins["edge_label_rows_matching_event_uuid"] == 2
+    assert joins["edge_label_rows_matching_any_node_uuid"] == 2
+    assert joins["node_label_rows_matching_process_node_uuid"] == 1
+    assert joins["node_label_rows_matching_any_node_uuid"] == 1
+    assert report["label_semantics"]["explicit_benign_edge_label_rows"] == 0
+    assert report["label_semantics"]["explicit_benign_node_label_rows"] == 0
+    assert report["summary"]["event_row_count_delta_vs_mirror_viewer"] > 0
 
 
 def test_preflight_rejects_missing_required_table(tmp_path):
