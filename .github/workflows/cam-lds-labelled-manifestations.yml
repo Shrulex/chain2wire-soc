@@ -35,8 +35,7 @@ jobs:
 
       - name: Run labelled-manifestation and grouped-baseline unit tests
         run: |
-          PYTHONPATH=. python tests/test_cam_lds_manifestations.py -v
-          PYTHONPATH=. python tests/test_cam_lds_grouped_baseline.py -v
+          PYTHONPATH=. python -m pytest -q tests/test_cam_lds_manifestations.py tests/test_cam_lds_grouped_baseline.py
 
       - name: Acquire pinned CAM-LDS v2 filtered step manifestations and label metadata
         shell: bash
