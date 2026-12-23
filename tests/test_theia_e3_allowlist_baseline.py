@@ -104,6 +104,22 @@ def test_rejects_unknown_process_label_values(tmp_path):
 
 def test_strict_chronological_protocol_orders_train_validation_test(tmp_path):
     _write_fixture(tmp_path)
+    # Simulate a labelled attack in the earlier training window. The strict
+    # sensitivity protocol must not let it seed the benign allowlist vocabulary.
+    connection = duckdb.connect(":memory:")
+    labels = tmp_path / "reapr_node_labels.parquet"
+    connection.execute("CREATE TABLE labels(attack_chain VARCHAR, uuid VARCHAR, label VARCHAR)")
+    connection.executemany(
+        "INSERT INTO labels VALUES (?, ?, ?)",
+        [
+            ("chain-a", "process-3", "attack"),
+            ("chain-b", "process-4", "attack"),
+            ("chain-c", "process-5", "contaminated"),
+        ],
+    )
+    connection.execute("COPY labels TO ? (FORMAT PARQUET)", [str(labels)])
+    connection.close()
+
     report = run_theia_allowlist_baseline(tmp_path, protocol="strict_chronological")
 
     assert report["evaluation_protocol"] == "strict_chronological"
@@ -113,8 +129,8 @@ def test_strict_chronological_protocol_orders_train_validation_test(tmp_path):
     assert report["split"]["strict_train_before_validation"] is True
     assert report["validation"]["used_for_training"] is False
     assert report["validation"]["used_for_threshold_tuning"] is False
-    assert report["split"]["train_vocabulary_process_count"] == 1
-    assert report["split"]["labelled_train_nodes_excluded_from_vocabulary"] == 0
+    assert report["split"]["train_vocabulary_process_count"] == 0
+    assert report["split"]["labelled_train_nodes_excluded_from_vocabulary"] == 1
 
 
 def test_rejects_unknown_evaluation_protocol(tmp_path):
