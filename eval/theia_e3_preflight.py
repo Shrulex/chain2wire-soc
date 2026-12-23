@@ -423,6 +423,97 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             """,
             [node_path, node_path],
         ).fetchone()
+        t3_graph_counts = connection.execute(
+            """
+            WITH t3_events AS (
+                SELECT src_index_id, dst_index_id
+                FROM read_parquet(?)
+                WHERE CAST(to_timestamp(timestamp_rec / 1000000000.0) - INTERVAL '4 hours' AS DATE)
+                      >= DATE '2018-04-10'
+                  AND CAST(to_timestamp(timestamp_rec / 1000000000.0) - INTERVAL '4 hours' AS DATE)
+                      < DATE '2018-04-14'
+            ),
+            t3_endpoint_ids AS (
+                SELECT src_index_id AS index_id FROM t3_events WHERE src_index_id IS NOT NULL
+                UNION
+                SELECT dst_index_id AS index_id FROM t3_events WHERE dst_index_id IS NOT NULL
+            ),
+            all_nodes AS (
+                SELECT 'process' AS node_type, node_uuid, index_id FROM read_parquet(?)
+                UNION ALL
+                SELECT 'file' AS node_type, node_uuid, index_id FROM read_parquet(?)
+                UNION ALL
+                SELECT 'netflow' AS node_type, node_uuid, index_id FROM read_parquet(?)
+            )
+            SELECT
+                (SELECT COUNT(*) FROM t3_events),
+                (SELECT COUNT(DISTINCT index_id) FROM t3_endpoint_ids),
+                (SELECT COUNT(DISTINCT n.node_uuid) FROM all_nodes n JOIN t3_endpoint_ids t USING (index_id) WHERE n.node_type = 'process'),
+                (SELECT COUNT(DISTINCT n.node_uuid) FROM all_nodes n JOIN t3_endpoint_ids t USING (index_id) WHERE n.node_type = 'file'),
+                (SELECT COUNT(DISTINCT n.node_uuid) FROM all_nodes n JOIN t3_endpoint_ids t USING (index_id) WHERE n.node_type = 'netflow'),
+                (SELECT COUNT(DISTINCT t.index_id) FROM t3_endpoint_ids t LEFT JOIN all_nodes n USING (index_id) WHERE n.index_id IS NULL)
+            """,
+            [event_path, process_path, file_path, netflow_path],
+        ).fetchone()
+        t3_process_label_counts = connection.execute(
+            """
+            WITH t3_events AS (
+                SELECT src_index_id, dst_index_id
+                FROM read_parquet(?)
+                WHERE CAST(to_timestamp(timestamp_rec / 1000000000.0) - INTERVAL '4 hours' AS DATE)
+                      >= DATE '2018-04-10'
+                  AND CAST(to_timestamp(timestamp_rec / 1000000000.0) - INTERVAL '4 hours' AS DATE)
+                      < DATE '2018-04-14'
+            ),
+            t3_endpoint_ids AS (
+                SELECT src_index_id AS index_id FROM t3_events WHERE src_index_id IS NOT NULL
+                UNION
+                SELECT dst_index_id AS index_id FROM t3_events WHERE dst_index_id IS NOT NULL
+            ),
+            t3_process_nodes AS (
+                SELECT DISTINCT p.node_uuid
+                FROM read_parquet(?) p
+                JOIN t3_endpoint_ids t USING (index_id)
+            )
+            SELECT
+                COUNT(DISTINCT p.node_uuid),
+                COUNT(DISTINCT CASE WHEN LOWER(l.label) = 'attack' THEN p.node_uuid END),
+                COUNT(DISTINCT CASE WHEN LOWER(l.label) = 'contaminated' THEN p.node_uuid END),
+                COUNT(DISTINCT CASE WHEN l.uuid IS NULL THEN p.node_uuid END),
+                COUNT(*) FILTER (WHERE l.uuid IS NOT NULL),
+                COUNT(DISTINCT CASE WHEN LOWER(l.label) = 'attack' AND l.uuid IS NOT NULL THEN p.node_uuid END)
+            FROM t3_process_nodes p
+            LEFT JOIN read_parquet(?) l ON p.node_uuid = l.uuid
+            """,
+            [event_path, process_path, node_path],
+        ).fetchone()
+        t3_attack_labels_outside = connection.execute(
+            """
+            WITH t3_events AS (
+                SELECT src_index_id, dst_index_id
+                FROM read_parquet(?)
+                WHERE CAST(to_timestamp(timestamp_rec / 1000000000.0) - INTERVAL '4 hours' AS DATE)
+                      >= DATE '2018-04-10'
+                  AND CAST(to_timestamp(timestamp_rec / 1000000000.0) - INTERVAL '4 hours' AS DATE)
+                      < DATE '2018-04-14'
+            ),
+            t3_endpoint_ids AS (
+                SELECT src_index_id AS index_id FROM t3_events WHERE src_index_id IS NOT NULL
+                UNION
+                SELECT dst_index_id AS index_id FROM t3_events WHERE dst_index_id IS NOT NULL
+            ),
+            t3_process_nodes AS (
+                SELECT DISTINCT p.node_uuid
+                FROM read_parquet(?) p
+                JOIN t3_endpoint_ids t USING (index_id)
+            )
+            SELECT COUNT(DISTINCT l.uuid)
+            FROM read_parquet(?) l
+            WHERE LOWER(l.label) = 'attack'
+              AND NOT EXISTS (SELECT 1 FROM t3_process_nodes p WHERE p.node_uuid = l.uuid)
+            """,
+            [event_path, process_path, node_path],
+        ).fetchone()[0]
         process_node_rows = int(tables["process_node_table.parquet"]["row_count"])
         process_label_scope_report = {
             "process_node_rows": process_node_rows,
@@ -436,6 +527,21 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "contaminated_nodes": "excluded from scoring",
             "file_and_netflow_nodes": "available for graph message passing; not scored",
             "unlabeled_process_node_interpretation": "benign only under audited REAPr E3 protocol after T3/artifact filtering",
+        }
+        t3_graph_report = {
+            "event_rows": int(t3_graph_counts[0]),
+            "distinct_endpoint_index_ids": int(t3_graph_counts[1]),
+            "distinct_process_nodes": int(t3_graph_counts[2]),
+            "distinct_file_nodes": int(t3_graph_counts[3]),
+            "distinct_netflow_nodes": int(t3_graph_counts[4]),
+            "unresolved_endpoint_index_ids": int(t3_graph_counts[5]),
+            "process_scoring_nodes": int(t3_process_label_counts[0]),
+            "attack_process_nodes": int(t3_process_label_counts[1]),
+            "contaminated_process_nodes_excluded": int(t3_process_label_counts[2]),
+            "unlabeled_process_nodes_benign_under_audited_protocol": int(t3_process_label_counts[3]),
+            "matched_process_label_rows": int(t3_process_label_counts[4]),
+            "attack_process_nodes_matched": int(t3_process_label_counts[5]),
+            "attack_labels_outside_t3_process_graph": int(t3_attack_labels_outside),
         }
     finally:
         connection.close()
@@ -536,6 +642,7 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             },
         },
         "process_label_scoring_scope": process_label_scope_report,
+        "t3_graph_scoring_scope": t3_graph_report,
         "label_semantics": {
             "edge_label_values": edge_label_values,
             "node_label_values": node_label_values,
