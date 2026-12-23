@@ -395,10 +395,12 @@ def associate_archive(
                 status = "ambiguous_multiple_temporal_candidates"
         total_candidate_links += len(candidates)
         summary_counts[status] += 1
-        if basis == "same_attacker_host_timezone_unspecified_wall_clock":
+        if basis == "same_attacker_host_fixed_offset_calibrated_utc":
+            summary_counts["attackmate_timezone_calibrated_from_same_host_offset"] += 1
+        elif basis == "same_attacker_host_timezone_unspecified_wall_clock":
             summary_counts["attackmate_timezone_unspecified_same_attacker_host_compared"] += 1
-        elif basis == "timezone_aware_utc":
-            summary_counts["attackmate_timezone_aware_compared"] += 1
+        elif basis == "same_attacker_host_timezone_aware_utc":
+            summary_counts["attackmate_timezone_aware_same_attacker_host_compared"] += 1
         links = []
         for _, delta, host in candidates[:MAX_CANDIDATES_PER_COMMAND]:
             links.append({
