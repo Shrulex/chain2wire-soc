@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — overall status and acceptance report
 
 **Date:** 23 December 2026  
-**Main baseline:** 597473b6c34232c30e9ff838200fa32490b4f934  
+**Validated implementation baseline:** 597473b6c34232c30e9ff838200fa32490b4f934; documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66  
 **Repository:** https://github.com/Shrulex/chain2wire-soc
 
 ## Executive assessment
