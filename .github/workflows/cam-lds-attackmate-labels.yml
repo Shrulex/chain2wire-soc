@@ -98,6 +98,7 @@ jobs:
                       assert candidate["host_path_role"] == "attacker_host"
               assert assoc["cross_host_temporal_association_performed"] is False
               assert assoc["attacker_host_timezone_offset_hypothesis"]["verified"] is False
+              assert assoc["attacker_host_timezone_offset_hypothesis"]["verified"] is False
               print(json.dumps({
                   "scenario": scenario,
                   "attackmate_records": labels["normalized_event_count"],

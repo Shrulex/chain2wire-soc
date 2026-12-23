@@ -397,7 +397,7 @@ def associate_archive(
                 status = "ambiguous_multiple_temporal_candidates"
         total_candidate_links += len(candidates)
         summary_counts[status] += 1
-        if basis == "same_attacker_host_fixed_offset_calibrated_utc":
+        if basis == "same_attacker_host_fixed_offset_hypothesis_utc":
             summary_counts["attackmate_timezone_offset_hypothesis_applied"] += 1
         elif basis == "same_attacker_host_timezone_unspecified_wall_clock":
             summary_counts["attackmate_timezone_unspecified_same_attacker_host_compared"] += 1
@@ -433,7 +433,7 @@ def associate_archive(
         })
 
     return {
-        "association_version": "cam-lds-temporal-candidates-0.2.0",
+        "association_version": "cam-lds-temporal-candidates-0.3.0",
         "dataset_id": "cam-lds-v2",
         "source_archive": path.name,
         "source_archive_sha256": archive_sha,
