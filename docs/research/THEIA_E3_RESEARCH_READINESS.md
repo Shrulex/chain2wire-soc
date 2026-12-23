@@ -1,0 +1,66 @@
+# DARPA TC E3 THEIA / REAPr benchmark readiness
+
+**Status:** pinned metadata preflight implemented; full acquisition and schema inspection pending CI. This dataset is the next provenance benchmark after the CAM-LDS command-context pilot.
+
+## Source, licence and attribution
+
+- Dataset mirror: https://huggingface.co/datasets/alafage/darpa_tc_e3_theia
+- Pinned mirror revision: `690e8889c36429db1f62da22ec7ac06254d76e6a`
+- Dataset card licence: CC0-1.0.
+- Original DARPA TC E3 release: https://github.com/darpa-i2o/Transparent-Computing/blob/master/README-E3.md
+- DARPA describes the original E3 files as public domain and explicitly warns that the research-prototype data is released as-is and may be imperfect.
+- The mirror contains the THEIA provenance event table, process/file/netflow node tables, and REAPr edge/node label tables. It is approximately 601 MB and the event table has 45,964,570 rows.
+- REAPr labels must be explicitly identified as REAPr and cited:
+  - J. Liu, M. A. Inam, A. Goyal, A. Riddle, K. Westfall and A. Bates, “What We Talk About When We Talk About Logs: Understanding the Effects of Dataset Quality on Endpoint Threat Detection Research,” IEEE Symposium on Security and Privacy, 2025, DOI: https://doi.org/10.1109/SP61157.2025.00112
+  - REAPr ground-truth repository: https://bitbucket.org/sts-lab/reapr-ground-truth/
+  - The mirror README identifies the REAPr node-label commit `c33e624caf6ef47d4cdda180fc26b8c3d09a65b0` and edge-label commit `9c3a48ea0b8b49c13935dbc7c1d2fbccc9e759f8`.
+
+## Pinned files and SHA-256
+
+| File | Approximate size | SHA-256 |
+|---|---:|---|
+| `event_table.parquet` | 536 MB | `08c006812b25b56c0e1f1e3fbceac144027fcee43f1adc81cd92491497f570e1` |
+| `file_node_table.parquet` | 45.9 MB | `d387e79c1b0094535fbe0d9e7b1c040d6a779e8cb699a5e90e30650927bad198` |
+| `netflow_node_table.parquet` | 7.74 MB | `173377c0e476a1f69e5896a460dabdf3dd5e38a32ff9e636f1406d4817f581e9` |
+| `process_node_table.parquet` | 10.6 MB | `69a057f2fce1da35d4f8c22e4ee8b73ce2fd5c14a02689bc123c67d29a08543b` |
+| `reapr_edge_labels.parquet` | 494,650 bytes | `c77aa8a99386043aac42524c12527c9653c508d8d628a6474c380ad5862d80d8` |
+| `reapr_node_labels.parquet` | 2,914 bytes | `4ec8b53b9507f47dc6afb1917ef4fd13ed1dca7007744dcbd97686ed8e54f860` |
+
+The acquisition workflow pins the full repository revision, verifies all six SHA-256 values, inspects Parquet schemas and row counts with DuckDB, emits metadata-only evidence, and deletes the downloaded data from the runner. It does not commit or retain the Parquet files.
+
+## Implementation
+
+- Inspector: `python -m eval.theia_e3_preflight`
+- Unit tests: `python -m pytest -q tests/test_theia_e3_preflight.py`
+- Workflow: [THEIA E3 REAPr research preflight](../../.github/workflows/theia-e3-research-preflight.yml)
+- The preflight records schemas, row counts, event UUID uniqueness/null counts, timestamp bounds, operation counts, and REAPr label-value distributions.
+- The preflight is metadata-only. It does not train a model, create new labels, or calculate detection metrics.
+
+## Fit to Chain2Wire-SOC research
+
+THEIA E3 is a stronger provenance-graph benchmark than CAM-LDS for testing graph-based detection. Its event table represents source/destination entities and operations, while the process/file/netflow tables define node types. The separate REAPr node and edge labels provide a path to evaluate node- and edge-level detection.
+
+This benchmark can test:
+1. typed provenance graph construction and entity resolution;
+2. graph model and non-graph baseline comparisons;
+3. whether provenance-aware aggregation adds value over isolated event features;
+4. temporal drift and robustness under imperfect provenance records;
+5. alert calibration, abstention and analyst-facing evidence recovery.
+
+It does **not** by itself test Chain2Wire's supply-chain build provenance, Forge verification or real enterprise network telemetry. Keep those claims separate. THEIA netflow nodes are part of this provenance dataset; they are not a substitute for an independent network-sensor benchmark.
+
+## Required experiment protocol
+
+1. Complete the pinned preflight and inspect the exact label schemas/distributions before implementing joins.
+2. Verify that event/node identifiers and REAPr labels join as intended; report unmatched and duplicate labels.
+3. Preserve REAPr labels and their original semantics. Do not silently convert missing labels into benign.
+4. Use chronological and attack-group-aware splits. With only a small number of attack engagements, report the limited independent group count and avoid random event-row splitting.
+5. Compare at least: isolated rule/feature baseline, provenance-aware non-GNN baseline, GNN/provenance model, and Chain2Wire correlation/triage. Keep deterministic evidence verification separate from learned scores.
+6. Report event-, edge- and node-level precision/recall/F1 and PR-AUC where the label schema supports them; report benign-window false positives and alert volume only where the benign labels are defensible.
+7. Include confidence intervals or group-level variability; report per-attack results rather than only a pooled score.
+8. Record dataset revision, six file hashes, label source/commit, code commit, split manifest, parser/schema version, model hash, random seed, environment and prediction artifact hashes.
+9. Treat the DARPA release as imperfect research data. Perform label-quality checks and document known missing, malformed or ambiguous records.
+
+## Acceptance boundary
+
+A passing preflight proves only that the pinned public files were downloaded intact, their schemas can be read, required tables are present, and metadata/label distributions were inventoried. It does not prove the labels are complete, that the graph detector works, that the research hypothesis is supported, or that the production SOC is ready.
