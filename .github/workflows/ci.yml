@@ -280,38 +280,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  artifact-download-v8-roundtrip:
+  artifact-upload-v4-roundtrip:
+    name: Artifact upload v4 integrity fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prepare a deterministic artifact and checksum
+        run: |
+          mkdir -p artifact-input
+          printf 'Chain2Wire artifact cross-job integrity check\\n' > artifact-input/source.txt
+          (cd artifact-input && sha256sum source.txt > SHA256SUMS)
+      - name: Upload the test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chain2wire-artifact-cross-job-v4-smoke
+          path: artifact-input/
+          if-no-files-found: error
+          retention-days: 1
+
+  artifact-download-v4-roundtrip:
     name: Artifact download v4 digest round-trip
+    needs: artifact-upload-v4-roundtrip
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     timeout-minutes: 5
     steps:
-      - name: Prepare a deterministic artifact and checksum
-        run: |
-          mkdir -p artifact-input
-          printf 'Chain2Wire artifact download v4 integrity check\n' > artifact-input/source.txt
-          (cd artifact-input && sha256sum source.txt > SHA256SUMS)
-      - name: Upload the test artifact
-        id: upload
-        uses: actions/upload-artifact@v4
-        with:
-          name: chain2wire-artifact-download-v4-smoke
-          path: artifact-input/
-          if-no-files-found: error
-          retention-days: 1
-      - name: Download by artifact name with v4 and verify digest
+      - name: Download artifact from completed upload job
         uses: actions/download-artifact@v4
         with:
-          name: chain2wire-artifact-download-v4-smoke
+          name: chain2wire-artifact-cross-job-v4-smoke
           path: artifact-output
       - name: Verify downloaded bytes and file set
         run: |
           test -s artifact-output/source.txt
           test -s artifact-output/SHA256SUMS
           (cd artifact-output && sha256sum --check --strict SHA256SUMS)
-          diff -u artifact-input/source.txt artifact-output/source.txt
+          test "$(cat artifact-output/source.txt)" = "Chain2Wire artifact cross-job integrity check"
 
   age-crypto-roundtrip:
     runs-on: ubuntu-latest
