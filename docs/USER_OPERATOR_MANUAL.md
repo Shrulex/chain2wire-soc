@@ -2,7 +2,7 @@
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
 **Last checked:** 23 December 2026.  
-**Implementation baseline:** main 597473b6c34232c30e9ff838200fa32490b4f934. PRs #253, #254, #256 and #257 add cross-job artifact integrity, THEIA/CAM baselines and strict event/evidence link verification. Full DEMO/LIVE Compose acceptance passed in run #51408305835; Render public read-only smoke passed 20/20 in run #51407897794. The Render Free deployment remains a synthetic read-only showcase on provider-reported app commit 0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f. This is controlled lab/CI evidence, not production certification.
+**Implementation validation baseline:** 597473b6c34232c30e9ff838200fa32490b4f934; documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. PRs #253, #254, #256 and #257 add cross-job artifact integrity, THEIA/CAM baselines and strict event/evidence link verification. Full DEMO/LIVE Compose acceptance passed in run #51408305835; Render public read-only smoke passed 20/20 in run #51407897794. The Render Free deployment remains a synthetic read-only showcase on provider-reported app commit 0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f. This is controlled lab/CI evidence, not production certification.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
