@@ -202,6 +202,61 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "node_label_rows_matching_any_node_uuid": int(node_join[2]),
             "distinct_node_label_uuids": int(node_join[3]),
         }
+        edge_chain_rows = connection.execute(
+            """
+            SELECT
+                l.attack_chain,
+                COUNT(*) AS label_rows,
+                COUNT(DISTINCT l.edge_uuid) AS distinct_edge_uuids,
+                COUNT(*) FILTER (WHERE e.event_uuid IS NOT NULL) AS matched_event_rows,
+                COUNT(*) FILTER (WHERE e.event_uuid IS NULL) AS unmatched_event_rows,
+                COUNT(DISTINCT e.event_uuid) AS distinct_matched_events,
+                COUNT(DISTINCT l.vertex_uuid) AS distinct_vertex_uuids,
+                MIN(e.timestamp_rec) AS timestamp_rec_min,
+                MAX(e.timestamp_rec) AS timestamp_rec_max
+            FROM read_parquet(?) AS l
+            LEFT JOIN read_parquet(?) AS e ON l.edge_uuid = e.event_uuid
+            GROUP BY l.attack_chain
+            ORDER BY l.attack_chain
+            """,
+            [edge_path, event_path],
+        ).fetchall()
+        node_chain_rows = connection.execute(
+            """
+            SELECT
+                attack_chain,
+                COUNT(*) AS label_rows,
+                COUNT(DISTINCT uuid) AS distinct_node_uuids
+            FROM read_parquet(?)
+            GROUP BY attack_chain
+            ORDER BY attack_chain
+            """,
+            [node_path],
+        ).fetchall()
+        attack_chain_profiles = {
+            "edge_labels": [
+                {
+                    "attack_chain": str(row[0]),
+                    "label_rows": int(row[1]),
+                    "distinct_edge_uuids": int(row[2]),
+                    "matched_event_rows": int(row[3]),
+                    "unmatched_event_rows": int(row[4]),
+                    "distinct_matched_events": int(row[5]),
+                    "distinct_vertex_uuids": int(row[6]),
+                    "timestamp_rec_min": int(row[7]) if row[7] is not None else None,
+                    "timestamp_rec_max": int(row[8]) if row[8] is not None else None,
+                }
+                for row in edge_chain_rows
+            ],
+            "node_labels": [
+                {
+                    "attack_chain": str(row[0]),
+                    "label_rows": int(row[1]),
+                    "distinct_node_uuids": int(row[2]),
+                }
+                for row in node_chain_rows
+            ],
+        }
     finally:
         connection.close()
 
@@ -238,6 +293,7 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
         },
         "tables": tables,
         "label_join_integrity": label_join_integrity,
+        "attack_chain_profiles": attack_chain_profiles,
         "label_semantics": {
             "edge_label_values": edge_label_values,
             "node_label_values": node_label_values,
