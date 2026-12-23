@@ -21,6 +21,7 @@ from sklearn.feature_extraction import DictVectorizer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import precision_recall_fscore_support
 from sklearn.model_selection import GroupKFold
+from sklearn.preprocessing import Normalizer
 from sklearn.svm import LinearSVC
 
 TECHNIQUE_ID_RE = re.compile(r"\bT\d{4}(?:\.\d{3})?\b", re.IGNORECASE)
@@ -226,6 +227,25 @@ def _metrics(y_true: np.ndarray, scores: np.ndarray) -> dict[str, float]:
     }
 
 
+def _micro_macro_f1_fast(y_true: np.ndarray, scores: np.ndarray) -> tuple[float, float]:
+    """Vectorized micro/macro F1 for bootstrap resamples; skips ranking work."""
+    truth = y_true.astype(bool, copy=False)
+    predicted = scores > 0
+    tp = np.logical_and(truth, predicted).sum(axis=0, dtype=np.int64)
+    fp = np.logical_and(~truth, predicted).sum(axis=0, dtype=np.int64)
+    fn = np.logical_and(truth, ~predicted).sum(axis=0, dtype=np.int64)
+    micro_denominator = int(2 * tp.sum() + fp.sum() + fn.sum())
+    micro_f1 = float((2 * tp.sum()) / micro_denominator) if micro_denominator else 0.0
+    per_label_denominator = 2 * tp + fp + fn
+    per_label_f1 = np.divide(
+        2 * tp,
+        per_label_denominator,
+        out=np.zeros_like(tp, dtype=float),
+        where=per_label_denominator > 0,
+    )
+    return micro_f1, float(np.mean(per_label_f1))
+
+
 def _group_bootstrap_ci(
     y_true: np.ndarray,
     scores: np.ndarray,
@@ -241,9 +261,9 @@ def _group_bootstrap_ci(
     for _ in range(samples):
         draw = rng.choice(unique_groups, size=len(unique_groups), replace=True)
         indices = np.concatenate([by_group[group] for group in draw])
-        metric = _metrics(y_true[indices], scores[indices])
-        values["micro_f1"].append(metric["micro_f1"])
-        values["macro_f1"].append(metric["macro_f1"])
+        micro_f1, macro_f1 = _micro_macro_f1_fast(y_true[indices], scores[indices])
+        values["micro_f1"].append(micro_f1)
+        values["macro_f1"].append(macro_f1)
     return {
         key: {
             "lower_95": float(np.percentile(items, 2.5)),
@@ -296,6 +316,10 @@ def run_grouped_baseline(
         structured_vectorizer = DictVectorizer(sparse=True)
         x_struct_train = structured_vectorizer.fit_transform([structured[index] for index in train_index])
         x_struct_test = structured_vectorizer.transform([structured[index] for index in test_index])
+        # Normalize each row so byte/file counts cannot swamp the TF-IDF block.
+        structured_normalizer = Normalizer(norm="l2")
+        x_struct_train = structured_normalizer.fit_transform(x_struct_train)
+        x_struct_test = structured_normalizer.transform(x_struct_test)
         views = {
             "text_only": (x_text_train, x_text_test),
             "structured_only": (x_struct_train, x_struct_test),
@@ -311,6 +335,12 @@ def run_grouped_baseline(
             )
             out_of_fold[name][test_index] = scores
             fold_supported[name] = len(supported)
+        train_positive_counts = y[train_index].sum(axis=0)
+        test_positive_counts = y[test_index].sum(axis=0)
+        absent_training_labels = [
+            classes[index] for index in range(len(classes))
+            if train_positive_counts[index] == 0 and test_positive_counts[index] > 0
+        ]
         fold_reports.append({
             "fold": fold_number,
             "train_step_count": int(len(train_index)),
@@ -319,6 +349,7 @@ def run_grouped_baseline(
             "test_scenario_groups": sorted(test_groups),
             "supported_label_count": fold_supported,
             "test_positive_label_count": int(y[test_index].sum()),
+            "test_labels_absent_from_training": absent_training_labels,
         })
 
     results: dict[str, Any] = {}
@@ -330,7 +361,13 @@ def run_grouped_baseline(
             ),
         }
     zero_scores = np.full_like(out_of_fold["text_only"], -1.0)
-    results["zero_prediction_baseline"] = {"metrics": _metrics(y, zero_scores)}
+    zero_metrics = _metrics(y, zero_scores)
+    for ranking_metric in ("top1_recall", "top5_recall", "top10_recall", "mean_reciprocal_rank"):
+        zero_metrics.pop(ranking_metric, None)
+    results["zero_prediction_baseline"] = {
+        "metrics": zero_metrics,
+        "ranking_metrics": "not_applicable_for_zero-score_baseline",
+    }
 
     combined_predictions = out_of_fold["combined"] > 0
     per_label = []
@@ -361,7 +398,8 @@ def run_grouped_baseline(
         },
         "feature_policy": {
             "text": "victim-host log contents only; no archive paths, step IDs, event IDs or attacker-host files",
-            "structured": "victim-host source and extension counts plus file/byte counts",
+            "structured": "victim-host source and extension counts plus file/byte counts; L2-normalized per sample",
+            "combined_scaling": "TF-IDF text block and L2-normalized structured block concatenated without raw-count dominance",
             "wazuh": "exclude individual Wazuh files containing ATT&CK IDs or known technique names",
             "preprocessing": "TF-IDF fitted within each training fold",
         },
