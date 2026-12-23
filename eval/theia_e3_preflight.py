@@ -435,6 +435,12 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
                 "Threat Detection Research, IEEE Symposium on Security and "
                 "Privacy, 2025, DOI 10.1109/SP61157.2025.00112"
             ),
+            "evaluation_protocol_reference": (
+                "Guerra et al., How Benchmarks and Evaluation Protocols Shape "
+                "Conclusions in Provenance-Based Intrusion Detection, NDSS 2027 "
+                "accepted preprint, DOI 10.14722/ndss.2027.230448"
+            ),
+            "evaluation_reference_implementation": "https://github.com/lorenzo9uerra/theseus",
         },
         "tables": tables,
         "label_join_integrity": label_join_integrity,
