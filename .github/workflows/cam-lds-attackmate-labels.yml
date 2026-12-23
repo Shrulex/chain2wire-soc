@@ -5,6 +5,8 @@ on:
     paths:
       - "eval/cam_lds_labels.py"
       - "tests/test_cam_lds_labels.py"
+      - "eval/cam_lds_associate.py"
+      - "tests/test_cam_lds_associate.py"
       - ".github/workflows/cam-lds-attackmate-labels.yml"
   workflow_dispatch:
 
@@ -12,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cam-lds-labels-\${{ github.ref }}
+  group: cam-lds-labels-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
