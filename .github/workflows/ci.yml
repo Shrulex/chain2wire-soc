@@ -297,7 +297,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v7
         with:
-          name: chain2wire-artifact-download-v8-smoke
+          name: chain2wire-artifact-download-v7-smoke
           path: artifact-input/
           if-no-files-found: error
           retention-days: 1
@@ -305,6 +305,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           artifact-ids: ${{ steps.upload.outputs.artifact-id }}
+          github-token: ${{ github.token }}
           path: artifact-output
       - name: Verify downloaded bytes and file set
         run: |
