@@ -150,6 +150,16 @@ def load_samples(
     return texts, structured, labels, groups, audit
 
 
+def _sklearn_sparse32(matrix: Any) -> Any:
+    """Normalize CSR index buffers for scikit-learn's supported sparse ABI."""
+    value = matrix.tocsr()
+    if value.nnz >= 2**31 or value.shape[0] >= 2**31 or value.shape[1] >= 2**31:
+        raise ValueError("sparse feature matrix exceeds the 32-bit index safety bound")
+    value.indices = value.indices.astype(np.int32, copy=False)
+    value.indptr = value.indptr.astype(np.int32, copy=False)
+    return value
+
+
 def _scores_for_view(
     train_matrix: Any,
     train_y: np.ndarray,
@@ -157,6 +167,8 @@ def _scores_for_view(
     *,
     seed: int,
 ) -> tuple[np.ndarray, list[int]]:
+    train_matrix = _sklearn_sparse32(train_matrix)
+    test_matrix = _sklearn_sparse32(test_matrix)
     class_count = train_y.shape[1]
     scores = np.full((test_matrix.shape[0], class_count), -1_000_000.0, dtype=float)
     supported: list[int] = []
