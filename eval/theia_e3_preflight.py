@@ -122,7 +122,7 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
                         SELECT {quoted}, COUNT(*)
                         FROM read_parquet(?)
                         GROUP BY {quoted}
-                        ORDER BY COUNT(*) DESC
+                        ORDER BY COUNT(*) DESC, {quoted}
                         LIMIT 100
                         """,
                         [str(path)],
