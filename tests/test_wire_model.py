@@ -12,6 +12,8 @@ from services.wire_ml.train import _tensor_batch
 
 def test_tcn_graphsage_detector_forward_shape():
     model = TemporalGraphFlowDetector(hidden_dim=16, tcn_levels=2)
+    # One temporal embedding plus source, destination and difference embeddings.
+    assert model.classifier[0].in_features == 16 * 4
     sequences = torch.randn(2, 3, 16)
     masks = torch.ones(2, 16)
     host_features = torch.randn(3, 8)
