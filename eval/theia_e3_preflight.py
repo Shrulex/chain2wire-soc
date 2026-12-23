@@ -132,12 +132,95 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
                         for value, count in values
                     ]
             tables[name] = entry
+
+        event_path = str((dataset_dir / "event_table.parquet").resolve())
+        file_path = str((dataset_dir / "file_node_table.parquet").resolve())
+        netflow_path = str((dataset_dir / "netflow_node_table.parquet").resolve())
+        process_path = str((dataset_dir / "process_node_table.parquet").resolve())
+        edge_path = str((dataset_dir / "reapr_edge_labels.parquet").resolve())
+        node_path = str((dataset_dir / "reapr_node_labels.parquet").resolve())
+
+        edge_event = connection.execute(
+            """
+            SELECT
+                COUNT(*),
+                COUNT(*) FILTER (WHERE e.event_uuid IS NOT NULL),
+                COUNT(DISTINCT e.event_uuid),
+                COUNT(DISTINCT l.edge_uuid)
+            FROM read_parquet(?) AS l
+            LEFT JOIN read_parquet(?) AS e ON l.edge_uuid = e.event_uuid
+            """,
+            [edge_path, event_path],
+        ).fetchone()
+        edge_vertex = connection.execute(
+            """
+            WITH all_nodes AS (
+                SELECT node_uuid FROM read_parquet(?)
+                UNION
+                SELECT node_uuid FROM read_parquet(?)
+                UNION
+                SELECT node_uuid FROM read_parquet(?)
+            )
+            SELECT
+                COUNT(*),
+                COUNT(*) FILTER (WHERE n.node_uuid IS NOT NULL),
+                COUNT(DISTINCT l.vertex_uuid)
+            FROM read_parquet(?) AS l
+            LEFT JOIN all_nodes AS n ON l.vertex_uuid = n.node_uuid
+            """,
+            [file_path, netflow_path, process_path, edge_path],
+        ).fetchone()
+        node_join = connection.execute(
+            """
+            WITH all_nodes AS (
+                SELECT node_uuid FROM read_parquet(?)
+                UNION
+                SELECT node_uuid FROM read_parquet(?)
+                UNION
+                SELECT node_uuid FROM read_parquet(?)
+            )
+            SELECT
+                COUNT(*),
+                COUNT(*) FILTER (WHERE p.node_uuid IS NOT NULL),
+                COUNT(*) FILTER (WHERE n.node_uuid IS NOT NULL),
+                COUNT(DISTINCT l.uuid)
+            FROM read_parquet(?) AS l
+            LEFT JOIN read_parquet(?) AS p ON l.uuid = p.node_uuid
+            LEFT JOIN all_nodes AS n ON l.uuid = n.node_uuid
+            """,
+            [file_path, netflow_path, process_path, node_path, process_path],
+        ).fetchone()
+        label_join_integrity = {
+            "edge_label_rows": int(edge_event[0]),
+            "edge_label_rows_matching_event_uuid": int(edge_event[1]),
+            "distinct_matched_event_uuids": int(edge_event[2]),
+            "distinct_edge_uuids": int(edge_event[3]),
+            "edge_label_rows_matching_any_node_uuid": int(edge_vertex[1]),
+            "distinct_edge_vertex_uuids": int(edge_vertex[2]),
+            "node_label_rows": int(node_join[0]),
+            "node_label_rows_matching_process_node_uuid": int(node_join[1]),
+            "node_label_rows_matching_any_node_uuid": int(node_join[2]),
+            "distinct_node_label_uuids": int(node_join[3]),
+        }
     finally:
         connection.close()
 
     edge_labels = tables["reapr_edge_labels.parquet"]
     node_labels = tables["reapr_node_labels.parquet"]
     event_table = tables["event_table.parquet"]
+    event_rows = event_table["row_count"]
+    mirror_viewer_rows = 45964570
+    edge_label_values = edge_labels.get("label_value_counts", {}).get("vertex_label", [])
+    node_label_values = node_labels.get("label_value_counts", {}).get("label", [])
+    explicitly_benign_values = {"benign", "normal", "clean"}
+    explicit_benign_edge_rows = sum(
+        item["records"] for item in edge_label_values
+        if item["value"].strip().lower() in explicitly_benign_values
+    )
+    explicit_benign_node_rows = sum(
+        item["records"] for item in node_label_values
+        if item["value"].strip().lower() in explicitly_benign_values
+    )
     return {
         "dataset": {
             "id": DATASET_ID,
@@ -154,8 +237,19 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             ),
         },
         "tables": tables,
+        "label_join_integrity": label_join_integrity,
+        "label_semantics": {
+            "edge_label_values": edge_label_values,
+            "node_label_values": node_label_values,
+            "explicit_benign_edge_label_rows": explicit_benign_edge_rows,
+            "explicit_benign_node_label_rows": explicit_benign_node_rows,
+            "unlabeled_events_must_not_be_treated_as_benign": True,
+        },
         "summary": {
-            "event_rows": event_table["row_count"],
+            "event_rows": event_rows,
+            "mirror_viewer_reported_event_rows": mirror_viewer_rows,
+            "event_row_count_delta_vs_mirror_viewer": mirror_viewer_rows - event_rows,
+            "pinned_file_matches_mirror_viewer_row_count": event_rows == mirror_viewer_rows,
             "edge_label_rows": edge_labels["row_count"],
             "node_label_rows": node_labels["row_count"],
             "event_uuid_unique": (
@@ -178,6 +272,8 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "This is a metadata/schema preflight, not a detection experiment.",
             "REAPr labels must be identified by name and cited in research outputs.",
             "Do not assume every source event is independently adjudicated or complete.",
+            "The Hugging Face viewer reports 45,964,570 rows while the pinned event_table.parquet contains 44,408,090; investigate this 1,556,480-row discrepancy before publication.",
+            "REAPr labels cover attack/contaminated records; missing labels are unknown, not benign.",
             "Do not mix THEIA identifiers with CAM-LDS, LANL or other dataset identities.",
             "Chronological and attack-group splits must be built before model evaluation.",
         ],
