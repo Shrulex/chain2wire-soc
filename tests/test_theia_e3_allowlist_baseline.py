@@ -100,3 +100,23 @@ def test_rejects_unknown_process_label_values(tmp_path):
 
     with pytest.raises(ValueError, match="unexpected REAPr process label values"):
         run_theia_allowlist_baseline(tmp_path)
+
+
+def test_strict_chronological_protocol_orders_train_validation_test(tmp_path):
+    _write_fixture(tmp_path)
+    report = run_theia_allowlist_baseline(tmp_path, protocol="strict_chronological")
+
+    assert report["evaluation_protocol"] == "strict_chronological"
+    assert report["split"]["train_days"] == ["2018-04-10"]
+    assert report["split"]["validation_days"] == ["2018-04-11"]
+    assert report["split"]["test_days"] == ["2018-04-12", "2018-04-13"]
+    assert report["split"]["strict_train_before_validation"] is True
+    assert report["validation"]["used_for_training"] is False
+    assert report["validation"]["used_for_threshold_tuning"] is False
+    assert report["split"]["train_vocabulary_process_count"] == 1
+    assert report["split"]["labelled_train_nodes_excluded_from_vocabulary"] == 0
+
+
+def test_rejects_unknown_evaluation_protocol(tmp_path):
+    with pytest.raises(ValueError, match="protocol must be canonical"):
+        run_theia_allowlist_baseline(tmp_path, protocol="not-a-protocol")
