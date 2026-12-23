@@ -47,6 +47,9 @@ jobs:
       - name: Record LangGraph version
         run: python -c "import langgraph; print(langgraph.__version__)"
 
+      - name: Record LangGraph version
+        run: python -c "import langgraph; print(langgraph.__version__)"
+
       - name: Run LangGraph and deterministic parity test
         env:
           PYTHONPATH: .
