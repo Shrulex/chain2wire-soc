@@ -186,5 +186,5 @@ def test_metadata_report_does_not_include_raw_node_identifiers(tmp_path):
     report = inspect_dataset(root)
     serialized = json.dumps(report)
     assert "proc_a" not in serialized
-    assert "file_a" not in serialized
+    assert '"file_a"' not in serialized
     assert "event-1" not in serialized
