@@ -348,11 +348,15 @@ def associate_archive(
     associations = []
     summary_counts = Counter()
     total_candidate_links = 0
+    sensitivity_windows = (1, 5, 30, 60)
+    sensitivity_counts = {str(window): Counter() for window in sensitivity_windows}
     for attack in attack_events:
         attack_time = attack["_datetime"]
         candidates = []
         basis = None
         pool = []
+        search_times = None
+        search_attack_time = None
         if attack_time is None:
             status = "unmatched_unparseable_attackmate_timestamp"
             incompatible_count = len(host_events)
@@ -363,12 +367,16 @@ def associate_archive(
             end = bisect_right(attacker_aware_times, calibrated_time + timedelta(seconds=window_seconds))
             pool = attacker_aware_events[index:end]
             attack_time = attack_time.replace(tzinfo=offset)
+            search_times = attacker_aware_times
+            search_attack_time = calibrated_time
             basis = "same_attacker_host_fixed_offset_hypothesis_utc"
             incompatible_count = len(host_events) - len(attacker_aware_events)
         elif attack_time.tzinfo is None:
             index = bisect_left(attacker_naive_times, attack_time - timedelta(seconds=window_seconds))
             end = bisect_right(attacker_naive_times, attack_time + timedelta(seconds=window_seconds))
             pool = attacker_naive_events[index:end]
+            search_times = attacker_naive_times
+            search_attack_time = attack_time
             basis = "same_attacker_host_timezone_unspecified_wall_clock"
             incompatible_count = len(host_events) - len(attacker_naive_events)
         else:
@@ -376,8 +384,26 @@ def associate_archive(
             index = bisect_left(attacker_aware_times, target - timedelta(seconds=window_seconds))
             end = bisect_right(attacker_aware_times, target + timedelta(seconds=window_seconds))
             pool = attacker_aware_events[index:end]
+            search_times = attacker_aware_times
+            search_attack_time = target
             basis = "same_attacker_host_timezone_aware_utc"
             incompatible_count = len(host_events) - len(attacker_aware_events)
+
+        for window in sensitivity_windows:
+            metrics = sensitivity_counts[str(window)]
+            if search_times is None or search_attack_time is None:
+                metrics["unparseable_command_timestamps"] += 1
+                continue
+            lower = search_attack_time - timedelta(seconds=window)
+            upper = search_attack_time + timedelta(seconds=window)
+            left = bisect_left(search_times, lower)
+            right = bisect_right(search_times, upper)
+            count = right - left
+            metrics["commands_with_candidates"] += int(count > 0)
+            metrics["commands_with_one_candidate"] += int(count == 1)
+            metrics["commands_with_multiple_candidates"] += int(count > 1)
+            metrics["unmatched_commands"] += int(count == 0)
+            metrics["candidate_links"] += count
 
         for host in pool:
             host_time = host["_datetime"]
@@ -458,6 +484,22 @@ def associate_archive(
         "attackmate_records_with_ambiguous_candidates": summary_counts["ambiguous_multiple_temporal_candidates"],
         "attackmate_records_unmatched": summary_counts["unmatched"] + summary_counts["unmatched_unparseable_attackmate_timestamp"],
         "temporal_candidate_link_count": total_candidate_links,
+        "window_sensitivity": {
+            "windows_seconds": list(sensitivity_windows),
+            "results": {
+                window: {
+                    "commands_with_candidates": counts["commands_with_candidates"],
+                    "commands_with_one_candidate": counts["commands_with_one_candidate"],
+                    "commands_with_multiple_candidates": counts["commands_with_multiple_candidates"],
+                    "unmatched_commands": counts["unmatched_commands"],
+                    "candidate_links": counts["candidate_links"],
+                    "non_causal_time_candidates_only": True,
+                    "ground_truth_matches": 0,
+                }
+                for window, counts in sorted(sensitivity_counts.items(), key=lambda item: int(item[0]))
+            },
+            "interpretation": "Window sensitivity measures candidate volume and ambiguity only; it does not measure match precision, recall, causality or detection effectiveness.",
+        },
         "associations": associations,
         "interpretation_boundary": (
             "All links are time-window candidates only. A unique time match is not a causal "
