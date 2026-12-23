@@ -95,6 +95,8 @@ jobs:
                       assert candidate["ground_truth_match"] is False
                       assert candidate["selected_as_match"] is False
                       assert candidate["host_event_label"] is None
+                      assert candidate["host_path_role"] == "attacker_host"
+              assert assoc["cross_host_temporal_association_performed"] is False
               print(json.dumps({
                   "scenario": scenario,
                   "attackmate_records": labels["normalized_event_count"],
