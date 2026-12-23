@@ -12,6 +12,8 @@ from services.wire_ml.train import _tensor_batch
 
 def test_tcn_graphsage_detector_forward_shape():
     model = TemporalGraphFlowDetector(hidden_dim=16, tcn_levels=2)
+    # One temporal embedding plus source, destination and difference embeddings.
+    assert model.classifier[0].in_features == 16 * 4
     sequences = torch.randn(2, 3, 16)
     masks = torch.ones(2, 16)
     host_features = torch.randn(3, 8)
@@ -23,6 +25,21 @@ def test_tcn_graphsage_detector_forward_shape():
         sequences, masks, host_features, edge_index, flow_src, flow_dst
     )
     assert logits.shape == (2,)
+    assert torch.isfinite(logits).all()
+
+
+def test_temporal_graph_fusion_scales_with_custom_hidden_dimension():
+    model = TemporalGraphFlowDetector(hidden_dim=8, tcn_levels=1)
+    assert model.classifier[0].in_features == 8 * 4
+    logits = model(
+        torch.randn(1, 3, 4),
+        torch.ones(1, 4),
+        torch.randn(2, 8),
+        torch.tensor([[0], [1]], dtype=torch.long),
+        torch.tensor([0], dtype=torch.long),
+        torch.tensor([1], dtype=torch.long),
+    )
+    assert logits.shape == (1,)
     assert torch.isfinite(logits).all()
 
 
