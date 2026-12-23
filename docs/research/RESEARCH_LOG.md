@@ -406,3 +406,11 @@
 - The v2 filtered-manifestations inventory passed in [run #51287014674](https://github.com/Shrulex/chain2wire-soc/actions/runs/51287014674). It mapped 883/883 step keys to external labels, preserved 904 time intervals, and covered 34 variants, seven scenarios, 97 subtechnique IDs, 81 top-level techniques and 13 tactics. There are 198 multi-label step keys.
 - The archive contains 17,242 file members and 4.44 GB uncompressed. The primary steps tree contains 4,744 files and 599,858,934 bytes. SHA-256 deduplication found 107 duplicate-content groups, all within individual step folders; no cross-step or cross-variant exact-content duplicates were found. The filtered view contains no Suricata EVE; network-layer testing requires the separate raw manifestations archive.
 - This establishes a leakage-aware, multi-label technique benchmark dataset. No classifier has been trained yet; no F1/top-k or detection-effectiveness result is claimed. The corpus is attack-only and cannot support FPR/specificity.
+
+
+## 2026-12-23 — CPU multi-label benchmark implementation started
+
+- Added a grouped evaluation runner using TF-IDF + One-vs-Rest LinearSVC and structured source/host features. It evaluates subtechnique and top-level labels under scenario-variant, scenario-step-template and leave-one-scenario-out splits.
+- Added a bounded label-leakage audit for ATT&CK IDs and MITRE/technique fields by log source. Primary host-text features exclude attacker and Wazuh logs; Wazuh-only and combined views are separate leakage-sensitive ablations.
+- The feature normalizer masks direct ATT&CK IDs, timestamps, IPs, MACs, UUIDs and long hashes. It deduplicates identical file content within each step and emits metrics only.
+- The workflow is CPU-only and uses the pinned filtered archive plus pinned upstream label files. It is a first baseline, not a GNN result or production detection claim. Full run evidence is pending.

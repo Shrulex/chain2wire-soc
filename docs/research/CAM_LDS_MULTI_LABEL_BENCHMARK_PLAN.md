@@ -10,6 +10,7 @@
 - 883 step groups across 34 scenario variants and seven scenario families.
 - 97 subtechnique IDs, 81 top-level techniques and 13 tactics.
 - 198 step groups have multiple technique labels; 18 step keys have multiple time intervals.
+- Label cardinality: 685 single-label, 147 two-label, 25 three-label, seven four-label, one five-label and 18 thirteen-label step groups. The 18 thirteen-label groups are all event 13 across scenario-1 variants and share the same 13 discovery-technique labels.
 - Preserve all intervals, but do not treat intervals as independent samples.
 - Use the step label metadata; do not infer techniques from command text.
 - Do not include scenario key, event ID, technique folder paths or attacker command content as model features.
@@ -37,7 +38,9 @@ The manifest found 107 identical-content file groups, all within a single step f
 ## Splits
 
 - Primary: five-fold GroupKFold by scenario_variant (34 groups), with label-support and unseen-label coverage reported for every fold.
+- Step-template sensitivity: five-fold GroupKFold by scenario_id-event_id so repeated step positions across variants (especially the 18 scenario-1 event-13 discovery samples) remain in one fold.
 - Stress test: leave-one-scenario-family-out across seven scenarios. Report sparse-fold limitations and classes absent from training.
+- Report a sensitivity result with and without the 18 thirteen-label event-13 samples so repeated high-cardinality discovery labels do not dominate the score.
 - All preprocessing/vectorizer fitting occurs inside each training fold.
 - Keep the 29 technique IDs with fewer than five labelled steps visible in reports. Do not silently remove them; report both supported-label metrics and full-label coverage.
 

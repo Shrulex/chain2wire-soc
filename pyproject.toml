@@ -57,6 +57,9 @@ solidity = [
 drift = [
   "river>=0.22,<1",
 ]
+research = [
+  "scikit-learn>=1.6,<2",
+]
 dev = [
   # pytest 8.4.2 is affected by PYSEC-2026-1845; require the fixed 9.0.3 line.
   "pytest>=9.0.3,<10",
