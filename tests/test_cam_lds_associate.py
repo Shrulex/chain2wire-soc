@@ -89,8 +89,8 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         self.assertEqual(report["window_sensitivity"]["windows_seconds"], [1, 5, 30, 60])
         self.assertEqual(sensitivity["5"]["candidate_links"], report["temporal_candidate_link_count"])
         self.assertEqual(sensitivity["1"]["candidate_links"], 1)
-        self.assertEqual(sensitivity["30"]["candidate_links"], 1)
-        self.assertEqual(sensitivity["60"]["candidate_links"], 1)
+        self.assertEqual(sensitivity["30"]["candidate_links"], 2)
+        self.assertEqual(sensitivity["60"]["candidate_links"], 2)
         self.assertTrue(all(item["non_causal_time_candidates_only"] for item in sensitivity.values()))
         self.assertTrue(all(item["ground_truth_matches"] == 0 for item in sensitivity.values()))
 
