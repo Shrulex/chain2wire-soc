@@ -94,6 +94,15 @@ jobs:
             --dataset-dir .cache/theia-e3 \
             --output artifacts/theia-e3/theia-e3-allowlist-baseline.json
 
+      - name: Run strict chronological THEIA sensitivity diagnostic
+        env:
+          PYTHONPATH: .
+        run: |
+          python -m eval.theia_e3_allowlist_baseline \
+            --dataset-dir .cache/theia-e3 \
+            --protocol strict_chronological \
+            --output artifacts/theia-e3/theia-e3-strict-chronological-sensitivity.json
+
       - name: Upload metadata-only research evidence and aggregate baseline metrics
         uses: actions/upload-artifact@v7
         with:
