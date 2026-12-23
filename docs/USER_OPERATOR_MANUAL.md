@@ -207,7 +207,7 @@ The worker re-correlates late context into the existing case and preserves its i
 - The system correlates records through exact shared identifiers and evidence references, not coincident timestamps, IPs or hostnames.
 - The shared deterministic Investigator/Challenger/Judge logic keeps missing, contradictory or timed-out evidence in `NEEDS_HUMAN`.
 - A telemetry event or Sigma/threat-intelligence match is context; it does not independently create an incident or prove malicious activity.
-- The optional graph/model path is not a deployed, trained real-world detector. No real-data precision, recall, FPR, AUROC or production time-to-detect claim is available.
+- The optional graph/model path is not a deployed, trained real-world detector. Public-data baseline metrics now exist for CAM-LDS attack-step classification and THEIA T3 process-node allowlist diagnostics; these are not Chain2Wire graph-detector results, and no production precision/recall/FPR/AUROC or time-to-detect claim is made.
 - kafka-python workers use synchronous `KafkaConsumer.commit()` only after durable persistence. On a processing or commit-ack failure they seek the original `TopicPartition(topic, partition)` and offset; idempotent storage handles re-delivery. Do not change this to an asynchronous commit or infer a partition from a non-existent `ConsumerRecord.topic_partition` field.
 - SOAR plan generation is DRY_RUN. There is no active automatic firewall block, account disablement, host quarantine or vendor action adapter.
 - Static ZIP/TAR inspection is bounded metadata/source inspection. It does not execute the contents and is not a malware verdict or a VM-grade hostile-code isolation boundary.
