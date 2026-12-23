@@ -51,11 +51,18 @@ The first completed full-file scan is available in [workflow run #51288560589](h
 
 Event UUIDs were unique across the pinned event file and there were no null event UUIDs or timestamps. The most common operations were EVENT_RECVFROM (14,219,453), EVENT_READ (8,369,451), and EVENT_OPEN (6,613,272).
 
-**A source-count discrepancy was found:** the Hugging Face dataset viewer advertises 45,964,570 rows, while DuckDB counts 44,408,090 rows in the pinned `event_table.parquet`. The difference is 1,556,480 rows. The file SHA-256 matches the pinned mirror revision, so this is not a partial-download error; it needs investigation against the mirror's viewer conversion and upstream DARPA release before publication.
+**A source-count discrepancy was found:** the Hugging Face dataset viewer advertises 45,964,570 rows, while DuckDB counts 44,408,090 rows in the pinned `event_table.parquet`. The difference is 1,556,480 rows (about 3.4% of the viewer count). The file SHA-256 matches the pinned mirror revision, so this is not a partial-download error; it needs investigation against the mirror's viewer conversion and upstream DARPA release before publication. The pinned Parquet file is the reproducible input for now, but the discrepancy remains an open data-quality blocker.
 
-**Label coverage is sparse and attack-only in the first inventory:** the edge-label table contains 68,925 `attack` and 4 `contaminated` records; the node-label table contains 125 `attack` and 2 `contaminated` records. There are no explicit benign labels in either label table. Unlabelled events must remain unknown and must not be silently treated as benign. This dataset cannot support FPR/specificity claims from REAPr labels alone.
+**Label coverage is sparse and attack-only:** the edge-label table contains 68,925 `attack` and 4 `contaminated` records; the node-label table contains 125 `attack` and 2 `contaminated` records. There are no explicit benign labels in either label table. Unlabelled events must remain unknown and must not be silently treated as benign. This dataset cannot support FPR/specificity claims from REAPr labels alone.
 
-The follow-up preflight now also measures edge UUID-to-event UUID and label vertex/node UUID join coverage. Those join rates must be reviewed before any model experiment.
+**Join audit results** from the follow-up full scan:
+- 68,032 of 68,929 edge-label rows (98.70%) join to an event by `edge_uuid = event_uuid`; 897 rows (1.30%) do not join.
+- Those joins cover 68,027 distinct event UUIDs from 68,924 distinct edge UUIDs, indicating five duplicate edge UUID entries among the matched labels.
+- All 68,929 edge-label rows' `vertex_uuid` values resolve to a node UUID across the process/file/netflow node tables; there are 126 distinct vertex UUIDs.
+- All 127 node-label rows resolve to process-node UUIDs; there are 126 distinct node-label UUIDs, so one UUID is repeated.
+- No benign label values were observed in either REAPr table.
+
+These are data-integrity observations, not detection metrics. The unmatched 897 edge labels and the five duplicate edge UUIDs must be preserved and investigated rather than silently dropped or deduplicated.
 
 ## Fit to Chain2Wire-SOC research
 
