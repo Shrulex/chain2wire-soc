@@ -2,7 +2,7 @@
 
 ## Current status — 23 December 2026
 
-Current main is 597473b6c34232c30e9ff838200fa32490b4f934. PRs #253, #254, #256 and #257 are also merged. Artifact integrity, CPU/application CI, dependency audits, CAM-LDS/THEIA baselines, optional GNN/LangGraph tests and full dual-runtime acceptance passed. Exact links and boundaries are in the [current status and acceptance report](../STATUS_AND_ACCEPTANCE_2026-12-23.md).
+Validated implementation baseline was 597473b6c34232c30e9ff838200fa32490b4f934; documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. PRs #253, #254, #256 and #257 are also merged. Artifact integrity, CPU/application CI, dependency audits, CAM-LDS/THEIA baselines, optional GNN/LangGraph tests and full dual-runtime acceptance passed. Exact links and boundaries are in the [current status and acceptance report](../STATUS_AND_ACCEPTANCE_2026-12-23.md).
 
 The research work now includes a grouped CAM-LDS multi-label baseline and a canonical THEIA T3 executable/path allowlist baseline. These are baseline metrics only; no trained graph detector or proof of the main provenance hypothesis is claimed. CAM-LDS is attack-only; THEIA negative semantics apply only to audited T3 process nodes. No general balanced benign benchmark is admitted. The Render Free services remain a read-only synthetic showcase, with latest provider-reported live deploys on `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`; interactive DEMO/LIVE profiles are local Compose targets. LIVE remains **NO-GO for production** pending off-host recovery, multi-broker HA, external identity lifecycle, production ingress/TLS, independent security review and real-data effectiveness evidence.
 
