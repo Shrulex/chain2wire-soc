@@ -13,7 +13,7 @@ import re
 import zipfile
 from bisect import bisect_left, bisect_right
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -298,8 +298,8 @@ def associate_archive(
             status = "unmatched_unparseable_attackmate_timestamp"
         else:
             if attack_time.tzinfo is None:
-                index = bisect_left(naive_times, attack_time.replace(microsecond=0) - __import__("datetime").timedelta(seconds=window_seconds))
-                end = bisect_right(naive_times, attack_time.replace(microsecond=0) + __import__("datetime").timedelta(seconds=window_seconds))
+                index = bisect_left(naive_times, attack_time - timedelta(seconds=window_seconds))
+                end = bisect_right(naive_times, attack_time + timedelta(seconds=window_seconds))
                 pool = naive_events[index:end]
                 basis = "timezone_unspecified_wall_clock"
             else:
@@ -357,10 +357,6 @@ def associate_archive(
             "candidates": links,
         })
 
-    public_host_events = [
-        {key: value for key, value in event.items() if key != "_datetime"}
-        for event in host_events
-    ]
     return {
         "association_version": "cam-lds-temporal-candidates-0.1.0",
         "dataset_id": "cam-lds-v2",
