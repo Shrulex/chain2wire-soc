@@ -68,10 +68,10 @@ jobs:
 
       - name: Run grouped, scenario-disjoint CAM-LDS multi-label baselines
         run: |
-          PYTHONPATH=. python -m eval.cam_lds_grouped_baseline \\
-            --archive .cache/cam-lds/manifestations_filtered.zip \\
-            --step-manifest artifacts/cam-lds-manifestations/step-manifest.json \\
-            --folds 5 --seed 42 --bootstrap-samples 500 \\
+          PYTHONPATH=. python -m eval.cam_lds_grouped_baseline \
+            --archive .cache/cam-lds/manifestations_filtered.zip \
+            --step-manifest artifacts/cam-lds-manifestations/step-manifest.json \
+            --folds 5 --seed 42 --bootstrap-samples 500 \
             --output artifacts/cam-lds-manifestations/grouped-baseline.json
 
       - name: Upload metadata-only step manifest and aggregate experiment results
