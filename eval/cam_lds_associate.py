@@ -356,7 +356,7 @@ def associate_archive(
         if attack_time is None:
             status = "unmatched_unparseable_attackmate_timestamp"
             incompatible_count = len(host_events)
-        elif attack_time.tzinfo is None and timezone_calibration["status"] == "consistent_attacker_host_fixed_offset":
+        elif attack_time.tzinfo is None and timezone_calibration["status"] == "consistent_attacker_host_offset_hypothesis":
             offset = timezone(timedelta(seconds=timezone_calibration["offset_seconds"]))
             calibrated_time = attack_time.replace(tzinfo=offset).astimezone(timezone.utc)
             index = bisect_left(attacker_aware_times, calibrated_time - timedelta(seconds=window_seconds))
