@@ -304,7 +304,6 @@ def associate_archive(
                 basis = "timezone_unspecified_wall_clock"
             else:
                 target = attack_time.astimezone(timezone.utc)
-                from datetime import timedelta
                 index = bisect_left(aware_times, target - timedelta(seconds=window_seconds))
                 end = bisect_right(aware_times, target + timedelta(seconds=window_seconds))
                 pool = aware_events[index:end]
