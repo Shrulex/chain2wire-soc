@@ -687,6 +687,10 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "attack_contaminated_label_overlap_absent": (
                 process_label_scope_report["attack_contaminated_overlap_uuids"] == 0
             ),
+            "t3_endpoint_index_ids_resolve": t3_graph_report["unresolved_endpoint_index_ids"] == 0,
+            "all_attack_process_labels_in_t3_graph": (
+                t3_graph_report["attack_labels_outside_t3_process_graph"] == 0
+            ),
             "preflight_only": True,
             "model_trained": False,
             "detection_effectiveness_established": False,
