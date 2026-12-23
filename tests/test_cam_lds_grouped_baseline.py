@@ -4,6 +4,10 @@ import hashlib
 import json
 import zipfile
 
+import pytest
+
+pytest.importorskip("sklearn")
+
 from eval.cam_lds_grouped_baseline import load_samples, run_grouped_baseline
 
 
