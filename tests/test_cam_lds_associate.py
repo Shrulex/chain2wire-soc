@@ -85,6 +85,14 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         self.assertEqual(report["attackmate_records_with_one_candidate"], 1)
         self.assertEqual(report["attackmate_records_unmatched"], 2)
         self.assertEqual(report["temporal_candidate_link_count"], 1)
+        sensitivity = report["window_sensitivity"]["results"]
+        self.assertEqual(report["window_sensitivity"]["windows_seconds"], [1, 5, 30, 60])
+        self.assertEqual(sensitivity["5"]["candidate_links"], report["temporal_candidate_link_count"])
+        self.assertEqual(sensitivity["1"]["candidate_links"], 1)
+        self.assertEqual(sensitivity["30"]["candidate_links"], 1)
+        self.assertEqual(sensitivity["60"]["candidate_links"], 1)
+        self.assertTrue(all(item["non_causal_time_candidates_only"] for item in sensitivity.values()))
+        self.assertTrue(all(item["ground_truth_matches"] == 0 for item in sensitivity.values()))
 
         by_index = {item["record_index"]: item for item in report["associations"]}
         self.assertEqual(by_index[1]["timestamp_basis"], "same_attacker_host_fixed_offset_hypothesis_utc")
