@@ -129,6 +129,36 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     assert report["acceptance"]["t3_events_present"] is True
 
 
+
+def test_preflight_preserves_unmatched_and_duplicate_edge_label_rows(tmp_path):
+    root = _dataset(tmp_path)
+    connection = duckdb.connect(":memory:")
+    try:
+        _write_parquet(
+            connection,
+            root / "reapr_edge_labels.parquet",
+            """
+            SELECT * FROM (
+                VALUES
+                  ('chain-1', 'file_a', 'attack', 'event-1'),
+                  ('chain-1', 'proc_a', 'contaminated', 'event-3'),
+                  ('chain-1', 'file_a', 'attack', 'missing-event'),
+                  ('chain-1', 'file_a', 'attack', 'event-1')
+            ) AS t(attack_chain, vertex_uuid, vertex_label, edge_uuid)
+            """,
+        )
+    finally:
+        connection.close()
+
+    report = inspect_dataset(root)
+    joins = report["label_join_integrity"]
+    assert joins["edge_label_rows"] == 4
+    assert joins["edge_label_rows_matching_event_uuid"] == 3
+    assert joins["distinct_matched_event_uuids"] == 2
+    assert joins["distinct_edge_uuids"] == 3
+    assert joins["edge_label_rows_matching_any_node_uuid"] == 4
+
+
 def test_preflight_rejects_missing_required_table(tmp_path):
     root = _dataset(tmp_path)
     (root / "reapr_edge_labels.parquet").unlink()
