@@ -128,7 +128,14 @@ def test_preflight_reports_event_schema_and_reapr_label_counts(tmp_path):
     assert report["temporal_split"]["validation_event_rows"] == 1
     assert report["temporal_split"]["train_event_rows"] == 1
     assert report["temporal_split"]["test_event_rows"] == 1
-    assert report["acceptance"]["t3_events_present"] is True
+    assert report["t3_graph_scoring_scope"]["event_rows"] == 3
+    assert report["t3_graph_scoring_scope"]["distinct_endpoint_index_ids"] == 2
+    assert report["t3_graph_scoring_scope"]["distinct_process_nodes"] == 1
+    assert report["t3_graph_scoring_scope"]["distinct_file_nodes"] == 1
+    assert report["t3_graph_scoring_scope"]["distinct_netflow_nodes"] == 0
+    assert report["t3_graph_scoring_scope"]["process_scoring_nodes"] == 1
+    assert report["t3_graph_scoring_scope"]["attack_process_nodes"] == 1
+    assert report["t3_graph_scoring_scope"]["attack_labels_outside_t3_process_graph"] == 0    assert report["acceptance"]["t3_events_present"] is True
 
 
 
