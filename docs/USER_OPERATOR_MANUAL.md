@@ -2,13 +2,15 @@
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
 **Last checked:** 23 December 2026.  
-**Implementation baseline:** main `f23fe6d17b1f36af4a62a00b313c8a92476909a4`. Latest research/CI changes are PRs #236, #241, #242 and #243; their exact PR-head CPU/application CI, security audits and dedicated CAM-LDS, THEIA E3, LangGraph, GNN and relay checks passed. See [current status and acceptance snapshot](STATUS_AND_ACCEPTANCE_2026-12-23.md). Render Free services remain the legacy read-only showcase on the latest provider-reported deployment commit `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`; external browser/HTTP verification is not recorded. This is lab/CI evidence, not production certification or real-data detection validation.
+**Implementation baseline:** main 597473b6c34232c30e9ff838200fa32490b4f934. PRs #253, #254, #256 and #257 add cross-job artifact integrity, THEIA/CAM baselines and strict event/evidence link verification. Full DEMO/LIVE Compose acceptance passed in run #51408305835; Render public read-only smoke passed 20/20 in run #51407897794. The Render Free deployment remains a synthetic read-only showcase on provider-reported app commit 0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f. This is controlled lab/CI evidence, not production certification.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
 ## Latest verified integration evidence — 23 December 2026
 
-The PR-head validation set passed after the artifact and security audit repairs: [application CI #51402409684](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409684), [dependency audit #51402409679](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409679), [THEIA E3 preflight #51402409698](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409698), [live relay smoke #51402409851](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409851), [optional GNN tests #51402409690](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409690), and [LangGraph tests #51402338861](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402338861). These are PR-head checks before merge, not an exact-SHA post-merge rerun. See the [status snapshot](STATUS_AND_ACCEPTANCE_2026-12-23.md).
+The latest full DEMO/LIVE Compose acceptance [run #51408305835](https://github.com/Shrulex/chain2wire-soc/actions/runs/51408305835) passed both jobs. LIVE verified unique event IDs and SHA-256-addressed evidence object references, including required telemetry and Zeek event IDs after PostgreSQL/API restart. It also exercised 48-event backlog drain, consumer recovery, broker/database/object-store recovery, JWT revocation persistence, stable incident identity and non-causal context association.
+
+The hosted Render read-only smoke [run #51407897794](https://github.com/Shrulex/chain2wire-soc/actions/runs/51407897794) passed 20/20 checks: API and dashboard reads 200, seven pages 200, feeds consistent, ingestion 503, candidate inventory without token 401 and four write probes 405. The hosted surface is synthetic and read-only. Research results and their limits are in the [status and acceptance report](STATUS_AND_ACCEPTANCE_2026-12-23.md).
 
 ## Earlier dual-runtime integration evidence — 22 December 2026
 
