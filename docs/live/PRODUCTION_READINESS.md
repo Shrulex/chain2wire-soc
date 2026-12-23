@@ -1,5 +1,11 @@
 # LIVE production readiness and acceptance gates
 
+## Current status — 23 December 2026
+
+Current main is `f23fe6d17b1f36af4a62a00b313c8a92476909a4`. PRs #236, #241, #242 and #243 are merged. Their exact PR-head CPU/application CI, dependency audits, CAM-LDS manifest, THEIA E3 preflight, optional GNN tests, optional LangGraph tests and live relay runtime smoke all passed. Exact links and research boundaries are in [the current status and acceptance snapshot](../STATUS_AND_ACCEPTANCE_2026-12-23.md).
+
+The dataset work establishes attack-step label inventory and THEIA event/provenance schema readiness only; no model-performance result is claimed. No balanced independently audited benign benchmark is admitted. The Render Free services remain a read-only synthetic showcase, with latest provider-reported live deploys on `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`; interactive DEMO/LIVE profiles are local Compose targets. LIVE remains **NO-GO for production** pending off-host recovery, multi-broker HA, external identity lifecycle, production ingress/TLS, independent security review and real-data effectiveness evidence.
+
 ## Latest late-context acceptance — PR #230
 
 The exact PR-head workflow [#51085905695](https://github.com/Shrulex/chain2wire-soc/actions/runs/51085905695) passed on `691a71c793713f2e7ac39a1f44b2d99492949a9c`. The LIVE evidence artifact records a single stable incident after code/flow alerts, build context, Suricata telemetry and Zeek connection metadata; the endpoint/time association is explicitly `endpoint_tuple_within_time_window_non_causal`. The same acceptance verified persistence of incident, evidence links and contextual association across a full restart of PostgreSQL, object storage, Redpanda, worker and API; JWT revocation survived restart; database, broker and object-store outage recovery; and loopback-only service exposure. DEMO acceptance verified the real simulator-to-broker-to-worker pipeline, abrupt consumer-member loss, backlog drain, broker/database outage replay, forced RLS, fixed-tenant isolation and reset-token boundaries. These are reproducible single-host CI/lab checks, not off-host DR, multi-broker HA or production security certification.

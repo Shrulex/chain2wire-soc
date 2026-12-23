@@ -1,8 +1,8 @@
 # Chain2Wire-SOC Execution, Testing, Validation and Audit Plan
 
-**Revision:** 1.9  
-**Date:** 22 December 2026  
-**Baseline:** main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af` (PRs #225/#226 merged; exact-current-main dual-runtime Compose run #51070395982 passed)  
+**Revision:** 2.0  
+**Date:** 23 December 2026  
+**Baseline:** main `f23fe6d17b1f36af4a62a00b313c8a92476909a4` (PRs #236, #241, #242 and #243 merged; PR-head CI, security, CAM-LDS, THEIA E3, LangGraph, GNN and relay checks passed; see [status snapshot](STATUS_AND_ACCEPTANCE_2026-12-23.md))  
 **Related charter:** [Project Charter](PROJECT_CHARTER.md)  
 **Primary research baseline:** `deep-research-report.md`
 
@@ -10,8 +10,8 @@
 
 ### Main branch and existing service
 
-- The default branch `main` is at `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`. PR #225 upgrades Next.js to 16.5.3; PR #226 adds analyst-only endpoint/time associations that remain explicitly non-causal, plus an opt-in strict chronological holdout audit. Exact-current-main dual-runtime Compose integration run [#51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) passed both DEMO and LIVE jobs. LIVE verified JWT ingestion, durable worker persistence, encrypted backup/restore, fixed-tenant RLS/runtime grants and S3/Kafka isolation; DEMO verified the simulator-to-broker-to-worker pipeline, dashboard, RLS/runtime grants and reset. Both jobs checked loopback-only published ports and destroyed ephemeral test resources. These are controlled CI/lab checks, not multi-broker HA, off-host DR or real-data detection evidence.
-- Both existing Render Free services report successful deployments of commit `61d2e717`. They remain a read-only synthetic showcase; the interactive DEMO and LIVE Compose profiles are not hosted there. Provider deployment status and startup logs are available, but independent external browser/HTTP health verification is not recorded.
+- The default branch `main` is at `f23fe6d17b1f36af4a62a00b313c8a92476909a4`. PR #236 adds CAM-LDS labelled step-manifest normalization; PR #241 repairs the artifact integrity smoke test and the non-security Git blob SHA-1 audit finding; PR #242 adds the optional LangGraph backend test workflow; PR #243 adds the pinned THEIA E3/REAPr metadata preflight. Exact PR-head CPU/application CI, dependency audits and dedicated workflows passed; see [status snapshot](STATUS_AND_ACCEPTANCE_2026-12-23.md). Historical exact-SHA dual-runtime Compose integration run from 22 December [#51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) passed both DEMO and LIVE jobs. LIVE verified JWT ingestion, durable worker persistence, encrypted backup/restore, fixed-tenant RLS/runtime grants and S3/Kafka isolation; DEMO verified the simulator-to-broker-to-worker pipeline, dashboard, RLS/runtime grants and reset. Both jobs checked loopback-only published ports and destroyed ephemeral test resources. These are controlled CI/lab checks, not multi-broker HA, off-host DR or real-data detection evidence.
+- Both existing Render Free services most recently report live deployments of commit `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`. Later main changes are research/CI/workflow-only. They remain a read-only synthetic showcase; the interactive DEMO and LIVE Compose profiles are not hosted there. Provider deployment status and startup logs are available, but independent external browser/HTTP health verification is not recorded.
 - PR #145 merged the user-approved project charter and execution/validation audit plan before the implementation merge.
 - The existing Render deployment remains the legacy read-only synthetic showcase. It is not the newly merged interactive DEMO profile and is not a LIVE ingestion endpoint.
 - The repository retains the earlier M1–M8 research/demo modules, benchmark admission controls, operator documentation and CI tests. The merged implementation extends the same system rather than replacing it with a parallel SOC engine.
