@@ -51,7 +51,7 @@ jobs:
           --output artifacts/drift/m7_e3_synthetic_drift.json
       - name: Upload synthetic M7-E3 drift artifacts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: m7-e3-synthetic-flow-drift
           path: artifacts/drift/
@@ -161,7 +161,7 @@ jobs:
         run: python -m eval.run_soc_demo --output-dir artifacts/demo/m8
       - name: Upload synthetic M8 SOC demo artifacts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: m8-soc-e2e-demo
           path: artifacts/demo/m8/
@@ -172,7 +172,7 @@ jobs:
         run: python -m eval.run_ablations --output-dir artifacts/ablations/m6 --seed 42
       - name: Upload synthetic M6 ablation artifacts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: m6-synthetic-ablation-results
           path: artifacts/ablations/m6/
@@ -273,7 +273,7 @@ jobs:
 
       - name: Upload full-stack smoke evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: full-stack-read-only-smoke
           path: artifacts/deployment/
@@ -281,7 +281,7 @@ jobs:
           retention-days: 14
 
   artifact-download-v8-roundtrip:
-    name: Artifact download v7 digest round-trip
+    name: Artifact download v4 digest round-trip
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -291,20 +291,20 @@ jobs:
       - name: Prepare a deterministic artifact and checksum
         run: |
           mkdir -p artifact-input
-          printf 'Chain2Wire artifact download v7 integrity check\n' > artifact-input/source.txt
+          printf 'Chain2Wire artifact download v4 integrity check\n' > artifact-input/source.txt
           (cd artifact-input && sha256sum source.txt > SHA256SUMS)
       - name: Upload the test artifact
         id: upload
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
-          name: chain2wire-artifact-download-v7-smoke
+          name: chain2wire-artifact-download-v4-smoke
           path: artifact-input/
           if-no-files-found: error
           retention-days: 1
-      - name: Download by artifact name with v7 and verify digest
-        uses: actions/download-artifact@v7
+      - name: Download by artifact name with v4 and verify digest
+        uses: actions/download-artifact@v4
         with:
-          name: chain2wire-artifact-download-v7-smoke
+          name: chain2wire-artifact-download-v4-smoke
           path: artifact-output
       - name: Verify downloaded bytes and file set
         run: |
