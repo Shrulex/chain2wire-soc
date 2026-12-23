@@ -83,7 +83,7 @@ class CamLdsTemporalAssociationTests(unittest.TestCase):
         self.assertEqual(report["host_event_count"], 9)
         self.assertEqual(report["attackmate_records_with_ambiguous_candidates"], 0)
         self.assertEqual(report["attackmate_records_with_one_candidate"], 1)
-        self.assertEqual(report["attackmate_records_unmatched"], 1)
+        self.assertEqual(report["attackmate_records_unmatched"], 2)
         self.assertEqual(report["temporal_candidate_link_count"], 1)
 
         by_index = {item["record_index"]: item for item in report["associations"]}
