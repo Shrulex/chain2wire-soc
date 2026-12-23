@@ -83,3 +83,17 @@ All 19 candidate links are from the attacker path group, principally authenticat
 ## Acceptance boundary
 
 The acquisition, profiling, normalization and candidate-generation pipeline is reproducible and passed its current CI gates. Event matching, timezone equivalence, cross-host correlation, label adjudication, model training and detection-effectiveness evaluation remain open. This is a controlled public-data research pilot, not a production detection validation.
+
+
+## 23 December 2026 — window sensitivity
+
+The same-attacker-path offset-hypothesis experiment was repeated at 1, 5, 30 and 60 seconds in [run #51286438211](https://github.com/Shrulex/chain2wire-soc/actions/runs/51286438211):
+
+| Window | Scenario 2 links | Scenario 2 commands with candidates | Scenario 3 links | Scenario 3 commands with candidates |
+|---:|---:|---:|---:|---:|
+| 1 s | 13 | 4 | 0 | 0 |
+| 5 s | 15 | 5 | 4 | 2 |
+| 30 s | 64 | 11 | 34 | 12 |
+| 60 s | 132 | 16 | 60 | 20 |
+
+No candidate-bearing command had a unique candidate at any window. Wider windows rapidly increase ambiguity; they do not establish precision, recall, causality or detection effectiveness. The zero ground-truth-match field in the artifact is a non-claim marker because no host-event adjudication set exists, not a measured zero-match accuracy result.

@@ -1,6 +1,6 @@
 # Dataset Manifest
 
-**Manifest version:** 1.1.0  
+**Manifest version:** 1.2.0  
 **Last reviewed:** 23 December 2026.  
 **Status:** no balanced, independently label-audited public dataset has been approved for model training or performance evaluation. Two positive-only software-package metadata feeds (Datadog and OpenSSF) are admitted solely for local SBOM analyst context. No model has been trained and no benchmark result is claimed. The benchmark evaluator now supports an opt-in strict chronological train/validation/test split audit when `evaluation_protocol.temporal_order_required=true`; this is a validation control, not dataset admission, label verification or evidence of model performance. See [M7 Evaluation Protocol](M7_EVALUATION_PROTOCOL.md#chronological-holdout-audit-opt-in).
 
@@ -215,3 +215,8 @@ See [CAM-LDS v2 candidate audit](../../research/datasets/CAM_LDS_V2_CANDIDATE_AU
 ## CAM-LDS v2 pilot admission — 23 December 2026
 
 The 20 December candidate screen is superseded for the two pinned scenario archives only. The acquisition, checksum, bounded profiling, AttackMate normalization and temporal-candidate workflows now pass. This is a restricted pilot admission for parser/association engineering, not a benchmark admission. The publisher-declared CC BY 4.0 licence is recorded at the dataset-record level; preserve attribution and do not assume that it independently relicenses any third-party artifacts embedded in the logs. The archive hashes, record counts, timestamp limitations, candidate-link counts and non-claims are recorded in [CAM-LDS temporal association results](CAM_LDS_TEMPORAL_ASSOCIATION_RESULTS.md). The corpus has no benign-user simulation, and no host event has an independently adjudicated malicious/benign label. No model was trained and no detection-performance metric is claimed.
+
+
+## CAM-LDS filtered manifestations inventory — 23 December 2026
+
+The metadata-only manifest from run [#51287014674](https://github.com/Shrulex/chain2wire-soc/actions/runs/51287014674) confirms complete coverage of all 883 label keys in the filtered steps tree. The 4,744 step files contain 599,858,934 uncompressed bytes. Exact content deduplication found 107 duplicate hash groups, all confined to a single step folder, with no cross-step or cross-variant exact duplicates. The full archive's uncompressed member total is 4,442,710,861 bytes; only the steps tree is used as the primary sample source because the sequence and technique views duplicate logs. The filtered view does not contain Suricata EVE network telemetry; acquire the raw manifestations archive separately for network-layer robustness experiments. The model benchmark has not yet run.

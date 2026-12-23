@@ -1,6 +1,6 @@
 # CAM-LDS v2 acquisition and experiment-readiness gate
 
-**Status:** acquisition, bounded profiling, AttackMate normalization and same-host temporal-candidate generation passed on 23 December 2026. This is a controlled attack-testbed dataset, not naturally collected enterprise telemetry. The current result is a parser/association pilot, not a validated detection benchmark.
+**Status:** acquisition, bounded profiling, AttackMate normalization, temporal-candidate sensitivity and the full filtered step-manifest inventory passed on 23 December 2026. The labelled step corpus covers 883/883 keys across 34 scenario variants. This is a controlled attack-testbed dataset, not naturally collected enterprise telemetry. The multi-label model benchmark is the next phase.
 
 ## Pinned source
 
@@ -36,6 +36,10 @@ Both publisher-listed MD5 values matched, and the archive CRC/member-safety chec
 - Candidate links are restricted to the attacker path group. The offset hypothesis is based on 697/707 attacker-log timestamps with a consistent +00:00 offset, but the AttackMate process timezone is not independently verified. No victim/environment cross-host comparison was performed.
 - No causal edge, ground-truth match, host malicious/benign label, MITRE technique label, FPR, specificity, recall, accuracy or detection-effectiveness result is claimed. See [detailed results](CAM_LDS_TEMPORAL_ASSOCIATION_RESULTS.md).
 
+## Labelled step-manifest inventory
+
+The filtered manifestations archive passed [run #51287014674](https://github.com/Shrulex/chain2wire-soc/actions/runs/51287014674): 883/883 label keys covered, 904 intervals preserved, 4,744 step files (599,858,934 bytes), 34 variants, 97 subtechnique IDs, 81 top-level techniques and 13 tactics. The 107 duplicate file-content groups are all within one step; no cross-step or cross-variant exact-content duplicates were found. The filtered view has no Suricata EVE network logs; the raw manifestations archive is still required for network-layer experiments. See [labelled manifestations inventory](CAM_LDS_LABELLED_MANIFESTATIONS.md).
+
 ## Acquisition preflight implementation
 
 - Tool: `python -m eval.cam_lds`
@@ -47,17 +51,18 @@ Both publisher-listed MD5 values matched, and the archive CRC/member-safety chec
 
 ## Required next experiment steps
 
-1. Independently verify the AttackMate process timezone or capture environment configuration before treating the same-host offset hypothesis as a calibrated clock conversion.
-2. Manually adjudicate the current 19 candidate links against the raw source records in a controlled review environment; preserve ambiguous/unmatched cases and record reviewer, rationale and source hashes.
-3. Add explicit time-window sensitivity runs (for example 1, 5, 30 and 60 seconds) without promoting wider windows into confirmed links.
-4. Do not attempt victim/environment cross-host time joins until host identity mapping and clock-synchronization evidence are established for the participating systems.
-5. Expand acquisition beyond the two pilot archives to additional independent scenario runs; preserve run-level groups and avoid row-random splits.
-6. Obtain a separately licensed, independently labelled benign dataset before any FPR, specificity or benign-accuracy claim.
-7. Keep command-start context, host telemetry, deterministic provenance, network observations and contextual time associations as distinct typed relations.
-8. Record source archive SHA-256, manifest hash, code commit, parser/normalizer version, timezone assumption, split manifest, feature version, model hash, seed, environment, prediction hash, metrics and limitations.
+1. Build the multi-label technique benchmark from one step folder per sample; preserve the 904 time intervals and the 198 multi-label step keys.
+2. Use scenario-variant-grouped splits (34 groups) and report per-fold technique support/unseen-label coverage. Deduplicate the 107 within-step duplicate files before feature aggregation; do not split sequence/technique copies as independent samples.
+3. Exclude attacker-host command-side logs from primary features. Audit Wazuh/SIEM fields for technique-label leakage and report them as a separate ablation if they contain direct technique tags.
+4. Compare text-only host logs, source-specific isolated models, structured source-count features and combined multi-source features. Report subtechnique and top-level results separately.
+5. Report micro/macro/sample F1, top-1/top-5/top-10, MRR, per-class support and unseen-label coverage. Keep the 29 low-support technique classes visible; do not silently discard them.
+6. Run leave-one-scenario-out stress testing across the seven scenario families, with clear caveats for sparse scenarios and labels.
+7. Acquire the separate raw manifestations archive to test Suricata EVE/network context and noisier log evidence; keep raw and filtered views as separate experiments.
+8. Add GNN/graph and test-time-adaptation comparisons only after CPU baselines and split manifests are reproducible.
+9. Obtain a separately licensed, independently labelled benign dataset before any FPR, specificity or benign-detection claim.
 
 ## Acceptance boundary
 
-The current pilot passing means the pinned archives were acquired and verified, bounded samples profiled, 98 AttackMate command-start records normalized, and a conservative same-attacker-path candidate report generated. It does not mean the offset hypothesis is independently verified, candidate links are ground truth, victim-host events are correlated, labels are adjudicated, a model is trained, or detection performance is established.
+The current evidence means the two pinned scenario archives and the filtered manifestations archive were acquired and verified, 98 AttackMate command-start records normalized, 883/883 step labels mapped, and a metadata-only file-hash manifest generated. The temporal candidate links remain an unverified same-host offset hypothesis. No model has been trained, no event-level technique adjudication is complete, no victim-host temporal correlation is established, and no detection-performance result exists.
 
 CAM-LDS is public synthetic attack-testbed data. The term “real-data experiment” in the project must be qualified as a real public dataset experiment, not live production telemetry or independently collected enterprise traffic.
