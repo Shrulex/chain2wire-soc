@@ -28,6 +28,21 @@ def test_tcn_graphsage_detector_forward_shape():
     assert torch.isfinite(logits).all()
 
 
+def test_temporal_graph_fusion_scales_with_custom_hidden_dimension():
+    model = TemporalGraphFlowDetector(hidden_dim=8, tcn_levels=1)
+    assert model.classifier[0].in_features == 8 * 4
+    logits = model(
+        torch.randn(1, 3, 4),
+        torch.ones(1, 4),
+        torch.randn(2, 8),
+        torch.tensor([[0], [1]], dtype=torch.long),
+        torch.tensor([0], dtype=torch.long),
+        torch.tensor([1], dtype=torch.long),
+    )
+    assert logits.shape == (1,)
+    assert torch.isfinite(logits).all()
+
+
 def test_training_batch_builds_one_multi_flow_session_graph():
     packets = [
         PacketObservation(1.0, "192.0.2.1", 50000, "198.51.100.2", 443, "tcp", 100),
