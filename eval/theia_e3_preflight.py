@@ -385,11 +385,11 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "distinct_attack_process_uuids": int(process_label_scope[2]),
             "distinct_contaminated_process_uuids": int(process_label_scope[3]),
             "attack_contaminated_overlap_uuids": int(process_label_scope[4]),
-            "unlabeled_process_nodes": process_node_rows - int(process_label_scope[1]),
+            "unlabeled_process_node_count": process_node_rows - int(process_label_scope[1]),
             "scoring_scope": "process nodes only",
             "contaminated_nodes": "excluded from scoring",
             "file_and_netflow_nodes": "available for graph message passing; not scored",
-            "unlabeled_process_nodes": "benign only under audited REAPr E3 protocol after T3/artifact filtering",
+            "unlabeled_process_node_interpretation": "benign only under audited REAPr E3 protocol after T3/artifact filtering",
         }
     finally:
         connection.close()
@@ -428,11 +428,54 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
         "tables": tables,
         "label_join_integrity": label_join_integrity,
         "attack_chain_profiles": attack_chain_profiles,
+        "temporal_split": temporal_split,
+        "event_endpoint_resolution": {
+            "event_rows": int(endpoint_resolution[0]),
+            "source_endpoint_rows_resolved": int(endpoint_resolution[1]),
+            "destination_endpoint_rows_resolved": int(endpoint_resolution[2]),
+            "both_endpoints_resolved_rows": int(endpoint_resolution[3]),
+            "null_source_endpoint_rows": int(endpoint_resolution[4]),
+            "null_destination_endpoint_rows": int(endpoint_resolution[5]),
+            "both_endpoints_resolved_percent": round(
+                100.0 * int(endpoint_resolution[3]) / max(1, int(endpoint_resolution[0])), 4
+            ),
+        },
+        "semantic_field_coverage": {
+            "process_nodes": {
+                "rows": int(semantic_coverage["process_nodes"][0]),
+                "path_present": int(semantic_coverage["process_nodes"][1]),
+                "cmd_present": int(semantic_coverage["process_nodes"][2]),
+                "path_completeness_percent": round(
+                    100.0 * int(semantic_coverage["process_nodes"][1]) / max(1, int(semantic_coverage["process_nodes"][0])), 4
+                ),
+                "cmd_completeness_percent": round(
+                    100.0 * int(semantic_coverage["process_nodes"][2]) / max(1, int(semantic_coverage["process_nodes"][0])), 4
+                ),
+            },
+            "file_nodes": {
+                "rows": int(semantic_coverage["file_nodes"][0]),
+                "path_present": int(semantic_coverage["file_nodes"][1]),
+                "path_completeness_percent": round(
+                    100.0 * int(semantic_coverage["file_nodes"][1]) / max(1, int(semantic_coverage["file_nodes"][0])), 4
+                ),
+            },
+            "netflow_nodes": {
+                "rows": int(semantic_coverage["netflow_nodes"][0]),
+                "complete_flow_endpoints": int(semantic_coverage["netflow_nodes"][1]),
+                "complete_flow_completeness_percent": round(
+                    100.0 * int(semantic_coverage["netflow_nodes"][1]) / max(1, int(semantic_coverage["netflow_nodes"][0])), 4
+                ),
+            },
+        },
+        "process_label_scoring_scope": process_label_scope_report,
         "label_semantics": {
             "edge_label_values": edge_label_values,
             "node_label_values": node_label_values,
             "explicit_benign_edge_label_rows": explicit_benign_edge_rows,
             "explicit_benign_node_label_rows": explicit_benign_node_rows,
+            "unlabeled_process_nodes": "benign only under audited REAPr E3 protocol after T3 and artifact filtering",
+            "file_and_netflow_nodes": "message-passing context only; excluded from scoring",
+            "contaminated_process_nodes": "excluded from scoring",
             "unlabeled_events_must_not_be_treated_as_benign": True,
         },
         "summary": {
@@ -448,12 +491,27 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             ),
             "event_uuid_nulls": event_table["event_integrity"]["null_event_uuid_count"],
             "timestamp_nulls": event_table["event_integrity"]["null_timestamp_count"],
+            "t3_event_rows": temporal_split["t3_event_rows"],
+            "train_event_rows": temporal_split["train_event_rows"],
+            "validation_event_rows": temporal_split["validation_event_rows"],
+            "test_event_rows": temporal_split["test_event_rows"],
+            "both_endpoints_resolved_percent": round(
+                100.0 * int(endpoint_resolution[3]) / max(1, int(endpoint_resolution[0])), 4
+            ),
         },
         "acceptance": {
             "required_tables_present": True,
             "event_schema_valid": True,
             "edge_labels_present": edge_labels["row_count"] > 0,
             "node_labels_present": node_labels["row_count"] > 0,
+            "t3_events_present": temporal_split["t3_event_rows"] > 0,
+            "process_label_uuids_resolve_to_process_nodes": (
+                label_join_integrity["node_label_rows_matching_process_node_uuid"]
+                == label_join_integrity["node_label_rows"]
+            ),
+            "attack_contaminated_label_overlap_absent": (
+                process_label_scope_report["attack_contaminated_overlap_uuids"] == 0
+            ),
             "preflight_only": True,
             "model_trained": False,
             "detection_effectiveness_established": False,
@@ -462,10 +520,13 @@ def inspect_dataset(dataset_dir: Path) -> dict[str, Any]:
             "This is a metadata/schema preflight, not a detection experiment.",
             "REAPr labels must be identified by name and cited in research outputs.",
             "Do not assume every source event is independently adjudicated or complete.",
-            "The Hugging Face viewer reports 45,964,570 rows while the pinned event_table.parquet contains 44,408,090; investigate this 1,556,480-row discrepancy before publication.",
-            "REAPr labels cover attack/contaminated records; missing labels are unknown, not benign.",
+            "The Hugging Face viewer reports 45,964,570 rows while the pinned event_table.parquet contains 44,408,090; investigate this 1,556,480-row discrepancy against the official Theseus processed archive before publication.",
+            "Use only the stable T3 slice (US/Eastern, 10–14 April 2018) and the canonical train/validation/test split; do not train on T1/T2.",
+            "Primary scoring is process-level: attack processes are positive, contaminated processes are excluded, and file/netflow nodes are context only.",
+            "Unlabelled process nodes may be treated as benign only under the audited REAPr E3 scoring protocol after T3/artifact filtering; unlabelled events and non-process nodes are not benign labels.",
+            "The official benchmark protocol requires an executable/path allowlist baseline, validation-only AP checkpoint selection, benign-validation threshold calibration, and multiple seeds.",
             "Do not mix THEIA identifiers with CAM-LDS, LANL or other dataset identities.",
-            "Chronological and attack-group splits must be built before model evaluation.",
+            "Chronological and attack-chain splits must be built before model evaluation.",
         ],
     }
 
