@@ -1,12 +1,16 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
-**Last checked:** 22 December 2026.  
-**Implementation baseline:** main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`; recent changes include PR #225 (Next.js 16.5.3 security/dependency update) and PR #226 (non-causal network context associations and chronological evaluation gate), on top of PRs #146, #155/#158/#159, #161/#170/#172/#181–#206 and #208/#211. The exact-current-main dual-runtime integration [run #51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) passed both DEMO and LIVE jobs on `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`. Both Render Free services also deployed `61d2e717`; provider deployment status is live, but external browser/HTTP verification is not recorded here. This is lab/CI evidence, not production certification or real-data detection validation.
+**Last checked:** 23 December 2026.  
+**Implementation baseline:** main `f23fe6d17b1f36af4a62a00b313c8a92476909a4`. Latest research/CI changes are PRs #236, #241, #242 and #243; their exact PR-head CPU/application CI, security audits and dedicated CAM-LDS, THEIA E3, LangGraph, GNN and relay checks passed. See [current status and acceptance snapshot](STATUS_AND_ACCEPTANCE_2026-12-23.md). Render Free services remain the legacy read-only showcase on the latest provider-reported deployment commit `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`; external browser/HTTP verification is not recorded. This is lab/CI evidence, not production certification or real-data detection validation.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
-## Latest verified integration evidence — 22 December 2026
+## Latest verified integration evidence — 23 December 2026
+
+The PR-head validation set passed after the artifact and security audit repairs: [application CI #51402409684](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409684), [dependency audit #51402409679](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409679), [THEIA E3 preflight #51402409698](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409698), [live relay smoke #51402409851](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409851), [optional GNN tests #51402409690](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402409690), and [LangGraph tests #51402338861](https://github.com/Shrulex/chain2wire-soc/actions/runs/51402338861). These are PR-head checks before merge, not an exact-SHA post-merge rerun. See the [status snapshot](STATUS_AND_ACCEPTANCE_2026-12-23.md).
+
+## Earlier dual-runtime integration evidence — 22 December 2026
 
 The post-merge dual-runtime workflow [#51070395982](https://github.com/Shrulex/chain2wire-soc/actions/runs/51070395982) completed successfully for both jobs on exact current main `61d2e717d618400d1cd6b2ff2096bb7e3df8e8af`:
 
