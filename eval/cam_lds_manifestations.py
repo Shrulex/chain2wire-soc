@@ -43,7 +43,7 @@ def _sha256_file(path: Path) -> str:
 
 def _git_blob_sha1(data: bytes) -> str:
     header = b"blob " + str(len(data)).encode("ascii") + b"\0"
-    return hashlib.sha1(header + data).hexdigest()
+    return hashlib.sha1(header + data, usedforsecurity=False).hexdigest()
 
 
 def _normalize_member_path(raw_name: str) -> str:
