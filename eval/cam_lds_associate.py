@@ -380,7 +380,7 @@ def associate_archive(
         })
 
     return {
-        "association_version": "cam-lds-temporal-candidates-0.1.0",
+        "association_version": "cam-lds-temporal-candidates-0.2.0",
         "dataset_id": "cam-lds-v2",
         "source_archive": path.name,
         "source_archive_sha256": archive_sha,
