@@ -50,7 +50,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install torch-geometric==2.6.1 pytest==9.0.3
-          python -m pip install -e .
+          python -m pip install -e ".[graph]"
 
       - name: Record model-test environment
         run: |
