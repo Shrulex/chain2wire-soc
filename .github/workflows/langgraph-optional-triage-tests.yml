@@ -45,7 +45,7 @@ jobs:
           python -m pip install -e ".[soc,dev]"
 
       - name: Record LangGraph version
-        run: python -c "import langgraph; print(langgraph.__version__)"
+        run: python -c "from importlib.metadata import version; print(version(\"langgraph\"))"
 
       - name: Record LangGraph version
         run: python -c "import langgraph; print(langgraph.__version__)"
