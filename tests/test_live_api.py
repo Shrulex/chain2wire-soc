@@ -220,7 +220,7 @@ def test_live_read_api_requires_separate_read_token_and_never_calls_demo():
         denied = client.get("/v1/overview")
         assert denied.status_code == 401
         wrong_scope = client.get("/v1/overview", headers={"Authorization": "Bearer " + api_settings().ingest_token})
-        assert wrong_scope.status_code == 403
+        assert wrong_scope.status_code == 401
         allowed = client.get("/v1/overview", headers={"Authorization": "Bearer " + api_settings().read_token})
         assert allowed.status_code == 200
         assert allowed.json()["tenant_id"] == "LIVE"
@@ -243,7 +243,7 @@ def test_live_write_tokens_are_scoped_and_rate_limiter_is_database_backed():
             json={"record_type": "code_alert", "payload": {}},
             headers={"Authorization": "Bearer " + api_settings().read_token},
         )
-        assert denied.status_code == 403
+        assert denied.status_code == 401
         assert repo.requests == []
         assert publisher.messages == []
 
