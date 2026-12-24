@@ -21,6 +21,7 @@ on:
       - "shared/**"
       - "tests/**"
       - "pyproject.toml"
+      - "requirements/**"
       - "TODO.md"
       - "docs/research/DATASET_MANIFEST.md"
       - ".github/workflows/release-reproducibility.yml"
