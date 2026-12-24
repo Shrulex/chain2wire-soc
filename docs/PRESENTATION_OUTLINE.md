@@ -2,7 +2,7 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** 24 December 2026 evidence update; align figures/screenshots with the final local demo before presenting.
+**Status:** final evidence refresh, 24 December 2026; merged main baseline `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`. Align figures/screenshots with the final local demo before presenting.
 
 ## Slide 1 — Title
 - Chain2Wire-SOC: provenance-aware security operations for multi-stage CI/CD attack investigation.
@@ -80,16 +80,25 @@
 - Judge selected Access Control for all 20 test rows; no ICJ lift.
 - M4-E2 verifier mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
 - Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim.
+- Bastet is vulnerability-finding taxonomy, not incident-level SOC triage; no ICJ lift.
 
 ## Slide 14 — Security, operations and production boundary
 - Gitleaks full history: 0 findings; Trivy config/dependency: 0 HIGH/CRITICAL; Syft SBOM: 126 components.
 - k6: 720 requests, zero failures, p95 14.68 ms.
-- Encrypted cross-runner backup/restore passed; durable offsite/host-loss recovery remains open.
+- Encrypted backup S3 API publication/read-back and cross-runner restore passed against Moto; separate operator-controlled offsite target/host-loss restore remains open.
+- Three-broker RF=3 failover passed on one Docker host; Keycloak 26.3.3 OIDC lifecycle/RBAC passed with PostgreSQL-backed dev profile.
 - Render is synthetic read-only; no public LIVE data plane; SOAR remains dry-run.
 
 ## Slide 15 — Conclusion and remaining gates
 - Chain2Wire-SOC is ready for a controlled academic/lab demonstration.
 - The central cross-layer provenance + deterministic-verification hypothesis remains unproven; negative findings are reported honestly.
-- Multi-broker failover and Keycloak OIDC/RBAC lifecycle validation are pending at this report snapshot.
-- Browser E2E, external security review, durable off-host DR, production SLOs and independent detection effectiveness remain gates.
+- Three-broker lab failover and Keycloak OIDC/RBAC lifecycle validation are now complete within single-host/dev-profile scope.
+- Production gates remain: independently administered offsite DR, multi-host fault domains, production IdP/secret custody, external penetration review, sustained capacity/SLOs, and independently labelled SOC incident data.
 - Demo sequence: start local DEMO, run one scenario, inspect incident/evidence, show API/dashboard, then show acceptance and research artifacts.
+
+
+## Final evidence note for presenter
+
+- Attack-side TTA replay: frozen and pseudo-label-gated recall/FPR/F1 were both 2.291%/1.338%/4.212%; the confidence-only gate accepted 3 malicious C2 flows among 23 updates.
+- Retrospective KSWIN distribution-shift signal timing: 11/12 attack captures signalled after onset; median 746.86 seconds, p95 3,529.94 seconds. Do not present this as classifier alert latency.
+- Research claim boundary: no evidence yet that cross-layer provenance plus deterministic verification reduces real-world false positives or improves SOC incident detection.
