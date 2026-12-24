@@ -108,7 +108,7 @@ def user_token_fails(username: str) -> bool:
 
 def get_user(admin: str, username: str) -> dict[str, Any]:
     status, users = http_json(
-        f"{BASE}/admin/realms/{REALM}/users?username={username}&exact=true",
+        f"{BASE}/admin/realms/{REALM}/users?username={username}&exact=true&briefRepresentation=false",
         token=admin,
     )
     if status != 200 or not users:
