@@ -22,7 +22,7 @@ from services.live.settings import LiveSettings
 from shared.jwt_rbac import JwtAuthError, verify_soc_oidc_jwt
 
 
-BASE = "http://127.0.0.1:8080"
+BASE = os.getenv("KEYCLOAK_BASE_URL", "http://127.0.0.1:8080").rstrip("/")
 REALM = "chain2wire"
 CLIENT_ID = "chain2wire-live"
 CLIENT_SECRET = "chain2wire-test-client-secret-not-for-production"
