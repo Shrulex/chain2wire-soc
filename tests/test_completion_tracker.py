@@ -29,7 +29,7 @@ def test_live_completion_tracker_covers_ordered_priorities_and_evidence():
         "P4.1 — Documentation reconciliation",
         "P4.2 — Dataset manifest structural/source/license/hash/label audit",
         "P4.3 — Architecture/data-flow diagrams",
-        "P4.4 — Reproducibility",
+        "P4.4 — Clean-clone reproducibility baseline",
         "P4.5 — Final-year report, paper and presentation",
         "P4.6 — Final acceptance and release tag",
     ):
