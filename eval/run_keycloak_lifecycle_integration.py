@@ -182,6 +182,7 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
     admin_user = get_user(admin, "soc-admin")
     foreign = get_user(admin, "soc-foreign-tenant")
 
+    os.environ["SOC_MODE"] = "LIVE"
     os.environ["SOC_AUTH_MODE"] = "jwt"
     os.environ["SOC_JWT_ISSUER"] = f"{BASE}/realms/{REALM}"
     os.environ["SOC_JWT_AUDIENCE"] = CLIENT_ID
