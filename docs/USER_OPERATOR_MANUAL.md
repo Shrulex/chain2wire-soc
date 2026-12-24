@@ -214,11 +214,11 @@ The worker re-correlates late context into the existing case and preserves its i
 
 ## 6. Backups, retention and recovery
 
-The local LIVE Compose topology uses one Redpanda broker, PostgreSQL and MinIO volumes. Normal container recreation preserves volumes, but does not protect against host loss. Versioning/lifecycle rules are not immutable/WORM storage.
+The default local LIVE Compose topology uses one Redpanda broker, PostgreSQL and MinIO volumes; the separate three-broker HA profile is a lab acceptance configuration. Normal container recreation preserves volumes, but does not protect against host loss. Versioning/lifecycle rules are not immutable/WORM storage.
 
 The PostgreSQL backup scripts now use age encryption by default: `pg_dump` streams directly into `age`, producing a `.dump.age` file and SHA-256 sidecar. Restore verifies the sidecar and streams authenticated decryption into a single-transaction `pg_restore`. Generate separate age identities for DEMO and LIVE; keep each private identity outside the repository and separate from the off-host ciphertext. Plaintext dump mode requires an explicit opt-in and is only for disposable, non-sensitive lab data.
 
-These scripts cover PostgreSQL only. They do not automatically back up SILO objects, copy backups off-host, schedule retention, or provide PITR. After creating a dump, an operator must copy both the encrypted file and its sidecar to a separate access-controlled destination and perform a restore exercise on the intended recovery host. Do not use Render `/tmp` as durable evidence storage.
+These scripts cover PostgreSQL only. The offsite publisher `services/live/offsite_backup.py` can publish the already age-encrypted dump and checksum sidecar to a versioned S3-compatible destination, then verify the exact uploaded versions by remote read-back SHA-256 and byte count. See the [offsite backup runbook](live/OFFSITE_BACKUP_RUNBOOK.md). The CI test uses Moto and GitHub artifact storage; it is not proof of a separately administered production bucket, host-loss recovery, PITR or immutable retention. The operator must provision separate credentials, storage administration and key custody, then restore from the real remote destination. Do not use Render `/tmp` as durable evidence storage.
 
 PR #159 verified an application-role object backup/delete-marker/restore drill in the same ephemeral Silo instance. PR #161 verified database-unavailability replay. Neither is an off-host disaster-recovery, PITR, cross-region replication or host-loss test.
 
