@@ -1,0 +1,57 @@
+# R1 — Graph/GNN effectiveness evaluation: admission and execution gate
+
+**Review date:** 24 December 2026  
+**Baseline:** `5eff3c304ede293fbb9ee1dc00f9442e1ba0237a`
+
+## Current implementation
+
+The repository already contains a real heterogeneous graph model, not a placeholder:
+- `services/graph_ml/model.py`: relation-aware R-GCN message passing followed by per-relation GATv2 attention; node and graph heads.
+- `services/graph_ml/dataset.py`: graph-level binary dataset loader with strict IDs, one dataset identity, group-disjoint train/validation/test splits and at least two independent groups per class per split.
+- `services/graph_ml/train_contract_gnn.py`: CPU/GPU training, train-only optimization, validation average-precision checkpoint selection, dataset/manifest/config hashes, prediction export and no held-out test tuning.
+- `eval/benchmark.py`: validation-only threshold selection, held-out test metrics and group-level bootstrap intervals.
+- `.github/workflows/gnn-optional-model-tests.yml`: pinned CPU PyTorch/PyG environment and optional model tests.
+
+This establishes implementation readiness, not trained effectiveness.
+
+## Candidate audit outcome
+
+### DIVE (Zenodo 18519253)
+
+The record is described as CC BY 4.0 and the existing workflow checks the record's license, publisher MD5s, archive bounds and schema. The paper's aggregate labels are produced through a six-tool voting and post-hoc filtering process; they are not independent manual ground truth. The published duplicate opcode-skeleton rate is 15.47%, requiring connected-component grouping before splitting. Third-party source-code rights are not automatically settled by the dataset record's metadata licence. The repository's existing DIVE audit therefore correctly keeps DIVE unadmitted for predictive-performance claims.
+
+### SmartBugs Curated
+
+The existing audit found 143 contracts and 212 annotated positive syntax nodes, but no SPDX declaration on the contract files, only filename-derived labels, and unannotated nodes cannot be treated as verified negatives. Exact-source grouping also does not rule out clone/family leakage. It is not an approved binary GNN benchmark.
+
+### THEIA E3 / REAPr
+
+The available label protocol provides a small process-node target set under a specific audited T3 interpretation. The existing GNN is a Solidity code graph model; converting THEIA process/flow records into its syntax/symbol/call/hook graph would be a task mismatch. A host-provenance GNN would require a distinct graph schema and model, and unlabelled events must not be recast as benign.
+
+### CAM-LDS
+
+CAM-LDS labels attack manifestations/techniques, not syntax-node or contract-level vulnerabilities. Its current victim-host log text benchmark does not directly supply the labels/graph schema expected by the contract GNN trainer.
+
+## Decision
+
+**Do not train or publish a real-data GNN effectiveness number from the currently admitted evidence.** The strict manifest requires source-use approval and independent label provenance; weakening it, fabricating reviewer attestations, treating unknowns as negatives, or repurposing a code model for process telemetry would invalidate the evaluation.
+
+The first open item therefore remains open pending an admissible public dataset/label source. The repository can still validate the training pipeline on explicitly synthetic fixtures, but that result must be named a training-path smoke test, never effectiveness evidence. The external gate is not a paid resource: it is a defensible public-data rights and label-admission requirement. If a dataset with adequate source rights and independently audited labels cannot be identified, record the GNN effectiveness claim as not established rather than manufacture a benchmark.
+
+## Required next actions
+
+1. Find and audit candidate public datasets with a relevant graph task, explicit source reuse rights, independently supported binary labels and enough independent groups per class.
+2. Freeze a source/label audit and exact SHA-256 manifest before graph extraction.
+3. Generate source graphs and leakage connected components; freeze group and temporal split before model selection.
+4. Run at least three seeds for the R-GCN/GATv2 model and fair non-graph baselines on identical samples/splits.
+5. Use validation only for checkpoint/threshold selection; score test once and compute group-bootstrap intervals.
+6. Upload checkpoint, prediction files, training config, dataset/split manifests, environment and metrics as reproducible CI artifacts.
+7. Mark R1 complete only if the dataset admission gate passes and results are reproducible.
+
+## Evidence
+
+- [M7 evaluation protocol](M7_EVALUATION_PROTOCOL.md)
+- [Dataset manifest](DATASET_MANIFEST.md)
+- [DIVE audit](DIVE_DATASET_AUDIT.md)
+- [THEIA readiness](THEIA_E3_RESEARCH_READINESS.md)
+- [CPU GNN model workflow](https://github.com/Shrulex/chain2wire-soc/actions/workflows/gnn-optional-model-tests.yml)
