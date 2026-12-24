@@ -22,7 +22,7 @@ from services.live.kafka_io import LiveKafkaPublisher
 from services.live.object_store import S3ObjectStore
 from services.live.postgres import PostgresLiveRepository
 from services.live.settings import LiveSettings
-from shared.jwt_rbac import JwtAuthError, verify_authorization_header
+from shared.jwt_rbac import JwtAuthError, JwtAuthorizationError, verify_authorization_header
 from services.observability import install_http_metrics
 from shared.request_body_limits import RequestBodyLimitMiddleware
 from shared.request_logging import SafeRequestLoggingMiddleware
@@ -146,6 +146,8 @@ def create_app(
                     tenant_id="LIVE",
                     allowed_roles=allowed_roles,
                 )
+            except JwtAuthorizationError as exc:
+                raise HTTPException(status_code=403, detail=str(exc)) from exc
             except JwtAuthError as exc:
                 raise HTTPException(status_code=401, detail=str(exc)) from exc
             repo, _objects, _publisher = state(request)
