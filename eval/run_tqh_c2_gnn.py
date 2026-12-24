@@ -387,7 +387,24 @@ def run() -> dict[str, Any]:
     baseline_predictions = baseline_test_probs >= baseline_threshold
     from sklearn.metrics import average_precision_score
 
+    baseline_artifact = {
+        "model": "balanced-logistic-regression-flow-features-v1",
+        "feature_names": ["log_total_bytes", "log_total_packets", "log_duration_ms", "log_packets_per_second", "log_directional_byte_ratio"],
+        "edge_scaler": {"mean": edge_scaler.mean_.tolist(), "scale": edge_scaler.scale_.tolist()},
+        "coefficients": baseline.coef_.tolist(),
+        "intercept": baseline.intercept_.tolist(),
+        "validation_threshold": baseline_threshold,
+        "threshold_rule": "max validation recall subject to validation FPR <= 0.05",
+    }
+    baseline_artifact_path = OUTPUT / "edge-logistic-baseline.json"
+    baseline_artifact_path.write_text(
+        json.dumps(baseline_artifact, indent=2, sort_keys=True) + "\\n",
+        encoding="utf-8",
+    )
+    baseline_artifact["artifact_sha256"] = hashlib.sha256(baseline_artifact_path.read_bytes()).hexdigest()
     baseline_result = {
+        "artifact": baseline_artifact_path.name,
+        "artifact_sha256": baseline_artifact["artifact_sha256"],
         "validation_threshold": baseline_threshold,
         "test_average_precision": float(average_precision_score(test_edge_labels, baseline_test_probs)),
         "test_metrics": metrics(test_edge_labels, baseline_predictions),
