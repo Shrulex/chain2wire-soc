@@ -203,6 +203,74 @@ def _bootstrap_group_intervals(
     }
 
 
+def temporal_drift_diagnostic(
+    frame,
+    labels: np.ndarray,
+    drift_flags: np.ndarray,
+) -> dict[str, Any]:
+    """Measure retrospective KSWIN timing relative to labelled C2 onset.
+
+    This is a temporal distribution-shift diagnostic, not an attack classifier:
+    labels are consulted only after replay to calculate delay and are never fed
+    into the drift monitors or pseudo-label update gate.
+    """
+    labels = np.asarray(labels, dtype=np.int64)
+    drift_flags = np.asarray(drift_flags, dtype=bool)
+    if len(frame) != len(labels) or len(labels) != len(drift_flags):
+        raise ValueError("temporal drift diagnostic inputs must have equal lengths")
+    timestamps = frame["ts"].to_numpy(dtype=np.float64)
+    if not np.isfinite(timestamps).all():
+        raise ValueError("temporal drift diagnostic timestamps must be finite")
+
+    attack_captures = 0
+    post_onset_signalled = 0
+    pre_onset_signalled = 0
+    no_post_onset_signal = 0
+    benign_captures = 0
+    benign_with_drift = 0
+    delays_seconds: list[float] = []
+
+    for _capture_id, index_values in frame.groupby("capture_id", sort=True).indices.items():
+        positions = np.asarray(index_values, dtype=np.int64)
+        attack_positions = positions[labels[positions] == 1]
+        capture_drift = positions[drift_flags[positions]]
+        if len(attack_positions) == 0:
+            benign_captures += 1
+            benign_with_drift += int(len(capture_drift) > 0)
+            continue
+
+        attack_captures += 1
+        onset = int(attack_positions[0])
+        before = capture_drift[capture_drift < onset]
+        after = capture_drift[capture_drift >= onset]
+        pre_onset_signalled += int(len(before) > 0)
+        if len(after) == 0:
+            no_post_onset_signal += 1
+            continue
+        post_onset_signalled += 1
+        first_signal = int(after[0])
+        delays_seconds.append(max(0.0, float(timestamps[first_signal] - timestamps[onset])))
+
+    return {
+        "interpretation": (
+            "retrospective KSWIN feature-distribution signal timing after the first "
+            "labelled C2 flow in each capture; not a classifier alert or causal detection delay"
+        ),
+        "attack_captures": attack_captures,
+        "attack_captures_with_post_onset_drift_signal": post_onset_signalled,
+        "attack_captures_without_post_onset_drift_signal": no_post_onset_signal,
+        "attack_captures_with_pre_onset_drift_signal": pre_onset_signalled,
+        "median_post_onset_signal_delay_seconds": (
+            float(np.median(delays_seconds)) if delays_seconds else None
+        ),
+        "p95_post_onset_signal_delay_seconds": (
+            float(np.quantile(delays_seconds, 0.95)) if delays_seconds else None
+        ),
+        "benign_captures": benign_captures,
+        "benign_captures_with_any_drift_signal": benign_with_drift,
+    }
+
+
 def run() -> dict[str, Any]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="tqh-c2-tta-") as temporary:
@@ -265,6 +333,7 @@ def run() -> dict[str, Any]:
     accepted_oracle = accepted_pseudo = 0
     accepted_oracle_attack = accepted_pseudo_attack = 0
     drift_observations = 0
+    drift_flags: list[bool] = []
     capture_groups: list[str] = []
 
     for capture_id, indexes in test_frame.groupby("capture_id", sort=True).indices.items():
@@ -299,6 +368,7 @@ def run() -> dict[str, Any]:
                 observation = monitor.update(float(x[feature_index]))
                 drift_detected = drift_detected or observation.drift_detected
             drift_observations += int(drift_detected)
+            drift_flags.append(drift_detected)
 
             oracle_x = np.asarray(oracle_adapter.transform(x), dtype=np.float64)
             pseudo_x = np.asarray(pseudo_adapter.transform(x), dtype=np.float64)
@@ -334,6 +404,9 @@ def run() -> dict[str, Any]:
     oracle_probability_array = np.asarray(oracle_probabilities, dtype=np.float64)
     pseudo_probability_array = np.asarray(pseudo_probabilities, dtype=np.float64)
     groups = np.asarray(capture_groups, dtype=str)
+    temporal_drift = temporal_drift_diagnostic(
+        test_frame, test_y, np.asarray(drift_flags, dtype=bool)
+    )
     results = {
         "frozen": {
             "metrics": metrics(test_y, baseline_array),
@@ -392,12 +465,14 @@ def run() -> dict[str, Any]:
             "adaptation": {"algorithm": "GatedFeatureAdapter online mean/variance", "learning_rate": 0.02, "max_updates_per_capture": 100, "update_anomaly_score_max": 0.15},
         },
         "drift_windows_signalled": drift_observations,
+        "temporal_drift_diagnostic": temporal_drift,
         "results": results,
         "limitations": [
             "This is a controlled testbed cross-transport evaluation, not enterprise traffic or general production IDS performance.",
             "Testbed D shares the Merlin C2 framework with Testbed B; this is a transport/profile holdout, not a fully independent adversary.",
             "Oracle-confirmed adaptation uses held-out labels only as a retrospective upper bound; it is not a deployable feedback channel.",
             "Pseudo-label adaptation is self-training and may accept misclassified attacks; accepted_attack_updates is reported as a poisoning diagnostic.",
+            "KSWIN signal timing relative to attack onset is retrospective and does not measure a production detector's alert delay.",
             "TQH-C2 benign background is independently labelled within the controlled testbed but is not representative of all benign Internet or enterprise traffic.",
         ],
     }

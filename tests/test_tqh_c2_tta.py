@@ -9,7 +9,7 @@ pytest.importorskip("river")
 import numpy as np
 import pandas as pd
 
-from eval.run_tqh_c2_tta import binary_eligible_mask, derive_features, labels_from_frame, metrics, select_threshold
+from eval.run_tqh_c2_tta import binary_eligible_mask, derive_features, labels_from_frame, metrics, select_threshold, temporal_drift_diagnostic
 
 
 def test_tqh_feature_engineering_excludes_nonfinite_rows_and_never_uses_identifiers():
@@ -60,3 +60,52 @@ def test_tqh_malicious_recon_is_excluded_from_c2_binary_task():
         "y": [0, 0, 1],
     })
     assert binary_eligible_mask(frame).tolist() == [True, False, True]
+
+
+
+def test_temporal_drift_diagnostic_reports_post_onset_delay_and_pre_onset_signals():
+    frame = pd.DataFrame({
+        "capture_id": ["attack-a", "attack-a", "attack-a", "attack-a",
+                       "attack-b", "attack-b", "benign"],
+        "ts": [0.0, 2.0, 4.0, 9.0, 0.0, 3.0, 0.0],
+    })
+    labels = np.array([0, 0, 1, 1, 0, 1, 0])
+    drift = np.array([True, False, False, True, False, False, True])
+    result = temporal_drift_diagnostic(frame, labels, drift)
+
+    assert result["attack_captures"] == 2
+    assert result["attack_captures_with_post_onset_drift_signal"] == 1
+    assert result["attack_captures_without_post_onset_drift_signal"] == 1
+    assert result["attack_captures_with_pre_onset_drift_signal"] == 1
+    assert result["median_post_onset_signal_delay_seconds"] == 5.0
+    assert result["p95_post_onset_signal_delay_seconds"] == 5.0
+    assert result["benign_captures"] == 1
+    assert result["benign_captures_with_any_drift_signal"] == 1
+    assert "not a classifier alert" in result["interpretation"]
+
+
+def test_temporal_drift_diagnostic_rejects_misaligned_inputs_and_invalid_time():
+    frame = pd.DataFrame({"capture_id": ["a"], "ts": [1.0]})
+    with pytest.raises(ValueError, match="equal lengths"):
+        temporal_drift_diagnostic(frame, np.array([0]), np.array([], dtype=bool))
+    frame.loc[0, "ts"] = float("nan")
+    with pytest.raises(ValueError, match="timestamps must be finite"):
+        temporal_drift_diagnostic(frame, np.array([0]), np.array([False]))
+
+
+
+def test_temporal_drift_diagnostic_handles_benign_only_capture_without_inventing_delay():
+    frame = pd.DataFrame({
+        "capture_id": ["benign-only", "benign-only"],
+        "ts": [1.0, 2.0],
+    })
+    result = temporal_drift_diagnostic(
+        frame,
+        np.array([0, 0]),
+        np.array([False, True]),
+    )
+    assert result["attack_captures"] == 0
+    assert result["attack_captures_with_post_onset_drift_signal"] == 0
+    assert result["median_post_onset_signal_delay_seconds"] is None
+    assert result["benign_captures"] == 1
+    assert result["benign_captures_with_any_drift_signal"] == 1
