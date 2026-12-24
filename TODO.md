@@ -6,7 +6,7 @@
 
 ## Current final-main acceptance snapshot — 25 December 2026
 
-- [x] **Exact-main CI matrix:** all 13 required push workflows passed on the baseline SHA on `197128b2e9f9bff670a29caa44ae54d32d87f34d`; 30/30 commit check-run records succeeded. Zero open PRs observed.
+- [x] **Exact-main CI matrix:** all 13 required push workflows passed on the baseline SHA `197128b2e9f9bff670a29caa44ae54d32d87f34d`; 30/30 commit check-run records succeeded. Zero open PRs observed.
 - [x] **Published release candidate:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). This is an engineering/research lab prerelease, not a production release.
 - [x] **Final report/manuscript/presentation/tracker reconciled** to the exact-main snapshot and current experiment outputs. The manuscript remains for supervisor review and is not peer-reviewed/camera-ready.
 - [x] **Quarantine primitive:** candidate pseudo-labels remain quarantined until trusted reviewer confirmation; unit tests cover reject/commit/rollback and capacity/duplicate paths.
@@ -15,7 +15,7 @@
 - [ ] **R3 Judge collapse and calibrated review:** full 166-row/42-repository four-fold result confirms Access Control prediction on 158/166. Label-order sensitivity is not a calibrated abstention policy; ICJ underperforms TF-IDF.
 - [ ] **R4 deployed adaptation quarantine:** quarantine primitive is unit-tested, but authenticated reviewer identity, durable audit, crash-safe rollback and integration into a live adaptation control plane remain open. TTA produced no detector lift.
 - [x] **Self-hostable Compose LIVE, local TLS, Keycloak OIDC test profile, Prometheus/Grafana files, encrypted backup scripts/runbooks:** committed and CI-tested within the stated lab scope.
-- [ ] **Kubernetes LIVE workload template:** manifests and strict schema-validation workflow added in this follow-up PR; cluster apply/acceptance remains external and untested.
+- [ ] **Kubernetes LIVE workload template:** PR #296 includes API/worker/dashboard, migration Job, ingress, NetworkPolicies, PDB/HPA and strict schema-validation workflow. PR CI is pending; cluster apply/acceptance remains external and untested.
 - [ ] **External production controls:** independently administered off-site bucket/versioning/retention, offline key custody, multi-host broker/DB failover, production DNS/public CA/IdP secrets, browser E2E, independent pentest and operator sign-off.
 - [ ] **Research submission acceptance:** external human review/adjudication, independent data rights/labels and paper/supervisor sign-off remain necessary.
 
@@ -49,7 +49,7 @@
 
 - [x] **P1.5 — PR #282 dual-runtime gate closed and merged.** [Run #51554282256](https://github.com/Shrulex/chain2wire-soc/actions/runs/51554282256): DEMO and LIVE jobs both passed on PR head `5aec87c578c9c075545a1b6753ba5e41dd96e0f8`; PR #282 merged as `477cc0478c9fcc30a187b4f3b3a3e9470375a3dc`. PR #283 then merged R1 temporal calibration as current main `319c11758ec781ccc3a15f850c2b360be645c96d`. The final main SHA still requires its own full dual-runtime/security/CI sweep after all remaining PRs.
 
-- [x] **P1.6 — PR #284 R3 implementation merged.** The final-main four-fold R3 rerun [#51637779824](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779824) scored 166 selected single-tag rows across 42 repository groups; artifact `17791405337`, SHA-256 `4a843898ab8df41e0c5b7e68c98af1c877d072c8c94587bb82079bd540ce1537`. ICJ macro-F1 .0566 (95% group-bootstrap CI .0313–.0845), text-only .0895, TF-IDF .2897; Judge Access Control 158/166. R3 remains partial: class collapse persists and abstention is not calibrated.
+- [x] **P1.6 — PR #284 R3 implementation merged.** The exact-current-main four-fold R3 rerun [#51644718092](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718092) scored 166 selected single-tag rows across 42 repository groups; artifact `17793555548`, ZIP SHA-256 `edf3321fe7367a1772f2132b0344f2dcee9a03da9d9daab1e69efb9d5f64d8f0`. ICJ macro-F1 .0566 (95% group-bootstrap CI .0313–.0845), text-only .0895, TF-IDF .2897; Judge Access Control 158/166. R3 remains partial: class collapse persists and abstention is not calibrated.
 
 ## Priority 2 — Central research thesis (R1–R4)
 
@@ -75,7 +75,7 @@
 - [x] **P4.3 — Architecture/data-flow diagrams.** `docs/architecture/CHAIN2WIRE_DATA_FLOW.md` contains logical event/evidence flow, DEMO/LIVE trust boundaries, evidence/triage lifecycle, backup/recovery flow and leakage-safe model-evaluation path. The diagrams explicitly distinguish contextual association from causal provenance and CI backup emulation from durable offsite recovery.
 - [x] **P4.4 — Clean-clone reproducibility baseline.** Exact-current-main clean-clone [#51644718037](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718037) passed on `197128b2e9f9bff670a29caa44ae54d32d87f34d`; inspect artifact `17791079485` for suite output. The manifest audit remains structural and does not independently download/re-hash all external archives.
 - [x] **P4.5 — Final-year report, paper and presentation.** Report, manuscript, presentation, tracker and R3 supplement now record the final-main 166-row/42-repository R3 out-of-fold metrics, class-wise precision/recall/F1, confusion matrices, group-bootstrap intervals, dataset CSV SHA-256 and exact workflow/artifact references. They preserve negative findings and do not claim the central hypothesis or production readiness. Scholarly/author review and the open independent research gates remain required.
-- [x] **P4.6 — Final acceptance and research/lab release candidate.** Exact-main matrix passed on `197128b2e9f9bff670a29caa44ae54d32d87f34d`; zero open PRs were observed; immutable tag and published prerelease [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2) exist. Release body is being corrected for escaped SHA/tag rendering; release classification remains lab/research only. R1–R4 and production gates remain open.
+- [x] **P4.6 — Final acceptance and research/lab release candidate.** Exact-main matrix passed on `197128b2e9f9bff670a29caa44ae54d32d87f34d`; zero open PRs were observed; immutable tag and published prerelease [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2) exist. PR #296 fixes release-note SHA rendering, advances to rc.3 and adds the 14th Kubernetes schema gate; merge and exact-main CI are pending. Research and production gates remain open.
 
 ## Evidence ledger — PR #292 exact candidate head (`da22f4d163d385397b7d45282bd7f6da3cf1e62f`)
 
@@ -88,7 +88,7 @@
 | Redpanda HA | [#51578937045](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578937045) | candidate | Passed; 6.389 s recovery, 2.241 s drain, 900/900 acknowledged, no duplicate/missing IDs |
 | GNN / CESNET benign calibration | [#51578936445](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936445) | candidate | Passed execution; calibrated benign FPR 4.8193%; attack recall not estimable; provenance ablation open |
 | TTA / causal replay | [#51578936487](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936487) | candidate | Passed execution; no detection lift; 8 malicious pseudo-updates in ordinary seeds and 100/9,820 forced replay |
-| Bastet ICJ | [#51637779824](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779824) | final main | Passed execution; 166 rows/42 repo groups; ICJ macro-F1 .0566; Judge Access Control 158/166 |
+| Bastet ICJ | [#51644718092](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718092) | exact current main | Passed execution; 166 rows/42 repo groups; ICJ macro-F1 .0566; Judge Access Control 158/166 |
 | Verifier ablation | [#51578936603](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936603) | candidate | Passed mechanism execution; independent-group ground truth still missing |
 | Encrypted backup/restore | [#51578936535](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936535) | candidate | Both jobs passed; not operator-owned offsite durability |
 | Clean-clone + manifest audit | [#51578936444](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936444) | candidate | Passed 940/15/1; 27 manifest rows, 6 admitted; metadata-only audit |
