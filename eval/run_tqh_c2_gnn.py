@@ -77,9 +77,6 @@ def build_capture_graphs(frame: pd.DataFrame, edge_features: np.ndarray, labels:
         group = frame.iloc[indexes].reset_index(drop=True)
         flow_x = edge_features[indexes]
         flow_y = labels[indexes]
-        if len(np.unique(flow_y)) != 2:
-            raise ValueError(f"capture {capture_id} must contain both benign and attack flows")
-
         endpoints = sorted(set(group["orig_h"].astype(str)) | set(group["resp_h"].astype(str)))
         node_index = {address: index for index, address in enumerate(endpoints)}
         n_nodes = len(endpoints)
