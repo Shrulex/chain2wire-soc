@@ -248,7 +248,7 @@ def run() -> dict[str, Any]:
     eligible_days = daily_counts[daily_counts >= 2].index
     eligible_mask = valid_frame["capture_id"].isin(eligible_days).to_numpy()
     valid_frame = valid_frame.loc[eligible_mask].reset_index(drop=True)
-    edge_features = edge_features[valid][eligible_mask]
+    edge_features = edge_features[eligible_mask]
     dummy_labels = np.zeros(len(valid_frame), dtype=np.int64)
     records = build_capture_graphs(valid_frame, edge_features, dummy_labels, warmup_fraction=0.2)
     if not records:
