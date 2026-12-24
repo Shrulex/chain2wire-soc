@@ -3,7 +3,7 @@
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 24 December 2026  
-**Merged implementation baseline:** main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284 merge; 24 December 2026). **Release-candidate operations/research work:** PRs #284–#287 remain subject to their exact-head acceptance gates.
+**Merged implementation baseline:** main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284 merge; 24 December 2026). **Release-candidate operations/research work:** consolidated in PR #292, subject to exact-head acceptance gates.
 **Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
 
 ## Abstract
@@ -224,4 +224,4 @@ R1's temporal threshold calibration controls benign FPR but cannot estimate atta
 
 ### Operational/release candidate boundary
 
-PR #287 adds a ten-minute mixed LIVE load/backpressure/worker-restart benchmark, sustained three-broker Redpanda recovery, dataset-manifest validator, age key-custody runbook and clean-clone reproducibility workflow. Until those exact-head workflows complete successfully and are merged, these are implementation candidates rather than verified release evidence. Even after local/CI acceptance, single-host CI does not certify multi-host HA, durable separately administered offsite storage, independent penetration testing or production LIVE readiness.
+PR #292 adds a ten-minute mixed LIVE load/backpressure/worker-restart benchmark, sustained three-broker Redpanda recovery, dataset-manifest validator, age key-custody runbook, local TLS profile and clean-clone reproducibility workflow. Until those exact-head workflows complete successfully and are merged, these are implementation candidates rather than verified release evidence. Even after local/CI acceptance, single-host CI does not certify multi-host HA, durable separately administered offsite storage, independent penetration testing or production LIVE readiness.
