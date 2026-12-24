@@ -86,11 +86,29 @@ def inspect_archives(directory: Path) -> dict[str, Any]:
                 parquet = pq.ParquetFile(parquet_path)
                 columns = parquet.schema.names
                 metadata = parquet.metadata
+                selected = [
+                    name for name in (
+                        "label_raw", "y", "profile", "encryption_profile",
+                        "interval_s", "jitter_pct", "capture_id",
+                    ) if name in columns
+                ]
+                table = pq.read_table(parquet_path, columns=selected)
+                aggregates: dict[str, dict[str, int]] = {}
+                for field in selected:
+                    if field in {"label_raw", "y", "profile", "encryption_profile", "interval_s", "jitter_pct"}:
+                        counts: dict[str, int] = {}
+                        for value in table[field].to_pylist():
+                            label = str(value)
+                            counts[label] = counts.get(label, 0) + 1
+                        aggregates[field] = dict(sorted(counts.items()))
+                capture_ids = table["capture_id"].to_pylist() if "capture_id" in selected else []
                 entry["parquet_files"].append({
                     "relative_path": str(parquet_path.relative_to(extracted)),
                     "rows": metadata.num_rows,
                     "row_groups": metadata.num_row_groups,
                     "columns": columns,
+                    "aggregate_value_counts": aggregates,
+                    "unique_capture_count": len(set(capture_ids)),
                 })
             for jsonl_path in jsonl_files:
                 rows = 0
