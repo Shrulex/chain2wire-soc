@@ -73,8 +73,14 @@ def derive_features(frame) -> tuple[np.ndarray, np.ndarray]:
     return features.astype(np.float64), valid
 
 
+def binary_eligible_mask(frame) -> np.ndarray:
+    """Exclude malicious reconnaissance: published y encodes C2 only."""
+    raw = frame["label_raw"].astype(str).str.lower()
+    return (raw != "malicious_recon").to_numpy(dtype=bool)
+
+
 def labels_from_frame(frame) -> np.ndarray:
-    mapping = {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": 1}
+    mapping = {"benign": 0, "benign_external": 0, "malicious_c2": 1}
     raw = frame["label_raw"].astype(str).str.lower()
     unknown = sorted(set(raw) - set(mapping))
     if unknown:
@@ -198,6 +204,10 @@ def run() -> dict[str, Any]:
     train_mask = ~validation_mask
     train_raw = train_frame.loc[train_mask].reset_index(drop=True)
     validation_raw = train_frame.loc[validation_mask].reset_index(drop=True)
+    train_recon_excluded = int((~binary_eligible_mask(train_raw)).sum())
+    validation_recon_excluded = int((~binary_eligible_mask(validation_raw)).sum())
+    train_raw = train_raw.loc[binary_eligible_mask(train_raw)].reset_index(drop=True)
+    validation_raw = validation_raw.loc[binary_eligible_mask(validation_raw)].reset_index(drop=True)
     if train_raw["capture_id"].isin(validation_raw["capture_id"]).any():
         raise RuntimeError("capture leakage between training and validation")
     if set(train_raw["capture_id"]) & set(test_frame["capture_id"]):
@@ -226,6 +236,8 @@ def run() -> dict[str, Any]:
     threshold = select_threshold(validation_y, validation_probabilities, max_fpr=0.05)
 
     test_frame = test_frame.sort_values(["capture_id", "ts"], kind="mergesort").reset_index(drop=True)
+    test_recon_excluded = int((~binary_eligible_mask(test_frame)).sum())
+    test_frame = test_frame.loc[binary_eligible_mask(test_frame)].reset_index(drop=True)
     test_x_all, test_valid = derive_features(test_frame)
     test_y_all = labels_from_frame(test_frame)
     test_frame = test_frame.loc[test_valid].reset_index(drop=True)
@@ -335,7 +347,8 @@ def run() -> dict[str, Any]:
             "validation_rows": int(len(validation_y)),
             "train_capture_count": int(train_raw["capture_id"].nunique()),
             "validation_capture_count": int(validation_raw["capture_id"].nunique()),
-            "label_mapping": {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": 1},
+            "label_mapping": {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": "excluded (y encodes C2 only)"},
+            "excluded_malicious_recon_rows": {"train": train_recon_excluded, "validation": validation_recon_excluded, "test": test_recon_excluded},
             "feature_names": list(FEATURE_NAMES),
             "identifier_fields_used_as_model_features": False,
             "raw_payload_used": False,
