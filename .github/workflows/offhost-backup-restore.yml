@@ -10,6 +10,15 @@ on:
       - "docs/live/OFFSITE_BACKUP_RUNBOOK.md"
       - "services/live/offsite_backup.py"
       - "tests/test_offsite_backup.py"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/backup_soc_database.sh"
+      - "scripts/restore_soc_database.sh"
+      - ".github/workflows/offhost-backup-restore.yml"
+      - "docs/live/OFFSITE_BACKUP_RUNBOOK.md"
+      - "services/live/offsite_backup.py"
+      - "tests/test_offsite_backup.py"
   workflow_dispatch:
 
 permissions:
