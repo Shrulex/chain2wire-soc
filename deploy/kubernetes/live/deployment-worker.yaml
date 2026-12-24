@@ -43,7 +43,7 @@ spec:
             - configMapRef:
                 name: chain2wire-live-config
             - secretRef:
-                name: chain2wire-live-runtime
+                name: chain2wire-live-worker-runtime
           volumeMounts:
             - name: kafka-client
               mountPath: /etc/chain2wire/kafka
