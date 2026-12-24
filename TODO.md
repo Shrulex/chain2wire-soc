@@ -1,6 +1,7 @@
 # Chain2Wire-SOC — Live execution and release tracker
 
-**Tracker baseline:** `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (main at PR #293 merge; documentation branch parent).\n**Latest merge:** `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (PR #293; fail-closed pseudo-label quarantine/rollback). **Prior tagged baseline:** `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. This tracker is being reconciled on a follow-up documentation branch; the follow-up merge SHA and exact-main runs must replace this provisional pointer.
+**Tracker baseline:** `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (main at PR #293 merge; documentation branch parent).
+**Latest merge:** `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (PR #293; fail-closed pseudo-label quarantine/rollback). **Prior tagged baseline:** `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. This tracker is being reconciled on a follow-up documentation branch; the follow-up merge SHA and exact-main runs must replace this provisional pointer.
 **Previous baseline reconciled:** `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`.
 **Policy:** zero-purchase; open-source tooling; public datasets and reproducible GitHub Actions/local environments only. No paid accounts, payment methods, or synthetic-to-real claims.
 **Evidence rule:** a checkbox is complete only when implementation, reproducible execution, artifacts, and exact commit/run evidence exist. A green workflow does not imply that its research or operational claim is proven.
