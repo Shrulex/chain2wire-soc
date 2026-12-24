@@ -1,8 +1,8 @@
 # R4 — Causal TTA replay, drift seeds and poisoning stress results
 
-**Final-main reproduction:** [#51637779767](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779767), commit `435c470bd2c901da5a04fd404efee3cd8626ac49`.  
-**Artifact:** `tqh-c2-held-out-tta-results`, artifact ID `17789840355`, SHA-256 `d869fa0f9e578a5ee612f82ef95ed8def07d6e185baf840580212882b686a877`.  
-The earlier PR-head reproduction is historical; use this final-main run for release evidence.
+**Exact-current-main reproduction:** [#51644718016](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718016), commit `197128b2e9f9bff670a29caa44ae54d32d87f34d`.  
+**Artifact:** `tqh-c2-held-out-tta-results`, artifact ID `17792770305`, ZIP SHA-256 `74d907020553c0a69f81a0c58f0ffa6d0ac7554f1fc6ca13f4789026aebc207f`.  
+The older #51637779767 run is a predecessor snapshot; use the exact-current-main run above for release evidence.
 
 ## Dataset and evaluation scope
 
