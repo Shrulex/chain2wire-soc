@@ -51,3 +51,16 @@ The exact intake schema and pre-registration protocol are now available in [R2 i
 
 - [Current ablation protocol and adverse result](DETERMINISTIC_VERIFICATION_ABLATION_2026-12-24.md)
 - [Workflow evidence](https://github.com/Shrulex/chain2wire-soc/actions/workflows/deterministic-verification-ablation.yml)
+
+
+## Public dataset screening — candidates not admitted for R2
+
+The public-data search did not identify a dataset that supplies independent runtime execution groups for this exact paired cross-layer verifier task. The following candidates were reviewed and deliberately not promoted to R2 ground truth:
+
+| Candidate | Public evidence | Why it is not admitted as R2 ground truth |
+|---|---|---|
+| [CVE Smart Contracts](https://zenodo.org/records/22172881), repository [smartbugs/CVE-Smart-Contracts](https://github.com/smartbugs/CVE-Smart-Contracts) | 491 non-refuted CVE-to-contract claims with source/deployed bytecode, taxonomy labels and function locations; original dataset/research metadata CC BY 4.0, but third-party artifacts retain their own terms. | The dataset authors explicitly state that the underlying CVE vulnerability claims are not independently verified. Artifact correspondence validation is not runtime exploit adjudication; no matching cross-layer build/worker/provenance trace is provided. |
+| [SmartBugs Consolidated Ground Truth](https://github.com/smartbugs/smartbugs/blob/master/doc/datasets.md) | Described by SmartBugs as 20,455 manually checked positive/negative assessments across source, deployment and runtime contract corpora. | The available dataset description does not establish paired, independently adjudicated runtime execution groups for this verifier's Foundry/strace and package-sinkhole signals. Licence and full data lineage would also need a separate audit before admission. |
+| [SolidiFI benchmark](https://github.com/DependableSystemsLab/SolidiFI-benchmark) | 9,369 injected bugs across seven types and 50 base contracts, with injection logs. | Useful for synthetic mechanism stress only. Injection-derived labels are not independent human adjudication or real SOC incident ground truth; repeated injected cases must be grouped by base contract to avoid pseudo-replication. |
+
+These datasets may support separately scoped smart-contract analysis experiments. They do not justify relabelling the current verifier rows, computing group-bootstrap intervals over reused fixtures, or claiming real-world cross-layer provenance-plus-verifier lift. The independent reviewer intake and frozen protocol remain the required admission route.
