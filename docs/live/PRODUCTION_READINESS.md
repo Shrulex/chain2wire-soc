@@ -2,7 +2,7 @@
 
 ## Current verified position — 24 December 2026
 
-**Current merged main at this report snapshot:** `319c11758ec781ccc3a15f850c2b360be645c96d` (PR #283). Candidate work is in PR #290 and must not be treated as merged. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
+**Current merged main at this report snapshot:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). Candidate work is in PR #290 and must not be treated as merged. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
 
 ### Merged engineering and evidence
 
