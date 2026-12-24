@@ -25,7 +25,7 @@ The three-broker test now sends 300 records at a target of 10 messages/second in
 2. One broker stopped; leaders must remain on the two surviving brokers and acks=all writes must continue with the two-replica minimum ISR. Kafka metadata ISR may lag the broker-down transition, so the data-plane acknowledgement check is authoritative for this phase.
 3. After quorum-loss fail-closed verification and broker restart, all three replicas must rejoin the ISR before recovery traffic is sent.
 
-The recovery timer starts immediately before the workflow's Docker broker restart command and stops only after all three brokers are present, all partition leaders are stable and all replicas have returned to ISR. The recovery phase then produces the final 300 records and consumes all 900 acknowledged records, measuring backlog drain time. The unacknowledged quorum-loss probe uses numeric message ID 999 and must not appear after recovery.
+The recovery timer starts immediately before the workflow's Docker broker restart command and stops only after all three brokers are present, all partition leaders are stable and all replicas have returned to ISR. The recovery phase then produces the final 300 records and consumes all 900 acknowledged records, measuring backlog drain time. The unacknowledged quorum-loss probe uses numeric message ID 999 and is reported separately: a producer timeout has an ambiguous delivery outcome, so the record may or may not become visible after recovery. It is not counted among the 900 positively acknowledged records.
 
 This remains a single Docker-host failure-domain test. It does not establish multi-AZ/host-loss HA, production TLS/SASL deployment, or object-store/PostgreSQL failover.
 
@@ -39,3 +39,8 @@ Report actual measured throughput, p95/p99 latency, dropped iterations, worker d
 The first sustained-traffic attempt, workflow [#51563435375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51563435375), failed closed during the one-broker-down phase because the Kafka metadata snapshot continued to list the stopped broker in ISR after leader election. Broker logs showed the node marked unavailable and leadership moved to a surviving broker, but the metadata-based ISR equality assertion did not converge within the timeout. The test had not yet exercised sustained writes in that failed attempt.
 
 The acceptance was corrected to avoid treating a lagging Kafka metadata field as authoritative: the topic now enforces min.insync.replicas=2, producers use acks=all, surviving leaders are required during single-broker loss, and the test sends 300 acknowledged records at the sustained target rate. On recovery, all three replicas must be present in ISR before the remaining traffic and 900-record drain are accepted. The subsequent workflow result is the evidence of whether this corrected data-plane contract passes.
+
+
+## Kafka ambiguous-delivery correction
+
+A producer-side timeout or error during a no-quorum write does not prove that the broker never appended the record. The record may become visible after replicas recover. The acceptance therefore validates all 900 positively acknowledged records, rejects duplicates/missing acknowledged IDs, and reports the ID 999 probe separately as an unknown-delivery outcome. It does not assert non-delivery for an unacknowledged write. This reflects Kafka producer semantics and avoids treating at-least-once/ambiguous delivery as a guaranteed drop.
