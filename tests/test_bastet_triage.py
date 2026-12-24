@@ -6,7 +6,7 @@ pytest.importorskip("gdown")
 pytest.importorskip("pandas")
 pytest.importorskip("sklearn")
 
-from eval.run_bastet_triage import _clean_text, _confusion_matrix, _group_oof_splits, _group_split, _metrics, _parse_tag, _prompt
+from eval.run_bastet_triage import (_apply_stability_abstention, _calibrate_stability_gate, _clean_text, _confusion_matrix, _group_oof_splits, _group_split, _metrics, _parse_tag, _prompt, _wilson_lower_bound)
 
 
 def test_bastet_tag_parser_accepts_only_exact_allowed_labels():
@@ -99,3 +99,35 @@ def test_bastet_oof_split_scores_every_row_once_without_repository_leakage():
     for train, test in folds:
         assert not (set(frame.iloc[train]["repo_path"]) & set(frame.iloc[test]["repo_path"]))
         assert set(labels[train]) == set(labels)
+
+
+def test_bastet_order_stability_gate_uses_validation_only_and_fails_closed():
+    import numpy as np
+    gate = _calibrate_stability_gate(
+        ["DoS"] * 10,
+        ["DoS"] * 10,
+        np.asarray(["DoS"] * 10),
+        min_stable=10,
+        target_wilson_lower=0.70,
+    )
+    assert gate["accept_stable_predictions"] is True
+    assert gate["wilson_95_lower_bound"] >= 0.70
+    assert _apply_stability_abstention("DoS", "DoS", gate_enabled=True) == "DoS"
+    assert _apply_stability_abstention("DoS", "Access Control", gate_enabled=True) == "ABSTAIN"
+    assert _apply_stability_abstention("DoS", "DoS", gate_enabled=False) == "ABSTAIN"
+
+
+def test_bastet_order_stability_gate_rejects_small_or_weak_validation_evidence():
+    import numpy as np
+    small = _calibrate_stability_gate(
+        ["DoS"] * 9, ["DoS"] * 9, np.asarray(["DoS"] * 9),
+        min_stable=10, target_wilson_lower=0.70,
+    )
+    weak = _calibrate_stability_gate(
+        ["DoS"] * 10, ["DoS"] * 10,
+        np.asarray(["Access Control"] * 10),
+        min_stable=10, target_wilson_lower=0.70,
+    )
+    assert small["accept_stable_predictions"] is False
+    assert weak["accept_stable_predictions"] is False
+    assert _wilson_lower_bound(0, 0) == 0.0
