@@ -81,7 +81,14 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     train_samples = [sample for sample in samples if sample.split == "train"]
     validation_samples = [sample for sample in samples if sample.split == "validation"]
     test_samples = [sample for sample in samples if sample.split == "test"]
-    for split_name, split_samples in (("validation", validation_samples), ("test", test_samples)):
+    partitions = {
+        "train": train_samples,
+        "validation": validation_samples,
+        "test": test_samples,
+    }
+    for split_name, split_samples in partitions.items():
+        if not split_samples:
+            raise ValueError(f"{split_name} split must not be empty")
         split_labels = [value for sample in split_samples for value in sample.labels.values()]
         if set(split_labels) != {0, 1}:
             raise ValueError(f"{split_name} split must contain both binary node labels")
@@ -117,9 +124,6 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
-
-    if not train_samples or not validation_samples or not test_samples:
-        raise ValueError("train, validation, and test samples are all required")
 
     node_types, edge_types = expected_metadata
     model = HeterogeneousCodeSliceScorer(
