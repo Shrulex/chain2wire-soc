@@ -217,7 +217,7 @@ def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> 
     )
     error_name: str | None = None
     try:
-        future = producer.send(TOPIC, key=b"quorum-loss", value=b"must-not-commit")
+        future = producer.send(TOPIC, key=b"999", value=json.dumps({"id": 999, "event": "must-not-commit"}).encode())
         future.get(timeout=10)
     except KafkaError as exc:
         error_name = type(exc).__name__
@@ -271,6 +271,8 @@ def _consume_expected() -> dict:
     missing = sorted(expected - observed)
     if missing:
         raise AssertionError(f"recovery read missed acknowledged message IDs: {missing[:20]}")
+    if 999 in unexpected:
+        raise AssertionError("unacknowledged quorum-loss probe became visible after recovery")
     return {
         "expected_acknowledged_messages": len(expected),
         "observed_acknowledged_messages": len(observed),
