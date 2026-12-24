@@ -1,13 +1,13 @@
 # Chain2Wire-SOC — Status and acceptance report
 
 **Date:** 24 December 2026  
-**Merged main baseline:** `319c11758ec781ccc3a15f850c2b360be645c96d` (PR #283).  
-**Current release-candidate PR:** [#290](https://github.com/Shrulex/chain2wire-soc/pull/290), candidate commit `a89044e8b659eb7f2a9750141323398cdf8f4ca5` at the time this report was authored. Its workflows are still being evaluated; update this report after the exact candidate-head run set completes.  
+**Merged main baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284).  
+**Current release-candidate branch:** `release/final-rc-2026-12-24-v2`; final PR number/head is assigned after all candidate files are frozen. Current-main core CI #51567570081 and security #51567570096 passed; current-main Bastet rerun #51567570135 is in progress.  
 **Repository:** https://github.com/Shrulex/chain2wire-soc
 
 ## Executive assessment
 
-Chain2Wire-SOC has a substantial dual-runtime SOC implementation and repeatable lab/CI acceptance. PR #282's integrated DEMO and LIVE jobs both passed in run #51554282256 before merge. PR #283 merged the temporal GraphSAGE/CESNET calibration work. Mainline CI, security audit and R1 evaluation passed on main `319c11758ec781ccc3a15f850c2b360be645c96d` in runs #51563850083, #51563850145 and #51563850050.
+Chain2Wire-SOC has a substantial dual-runtime SOC implementation and repeatable lab/CI acceptance. PR #282's integrated DEMO and LIVE jobs both passed in run #51554282256 before merge. PR #283 merged the temporal GraphSAGE/CESNET calibration work. Mainline CI and security audit passed on main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` in runs #51567570081 and #51567570096; the current-main Bastet rerun #51567570135 is in progress.
 
 The project is suitable for a controlled academic/lab demonstration with its documented limits. It is **not production-certified**, and the central cross-layer provenance plus deterministic-verification hypothesis is **not proven**. R2 still requires independent adjudication; R1/R3/R4 have important limitations and adverse findings.
 
@@ -24,10 +24,10 @@ Full class-wise metrics/confusion matrices and limitations are in the [R3 report
 
 ## Operational and release gates
 
-- PR #290 adds a ten-minute mixed-workload LIVE benchmark with write bursts, concurrent reads, worker restart and acknowledged-write backlog-drain verification.
-- PR #290 adds sustained three-broker Redpanda traffic through single-broker loss, quorum loss and recovery, with measured recovery and acknowledged backlog drain.
+- The release candidate adds a ten-minute mixed-workload LIVE benchmark with write bursts, concurrent reads, worker restart and acknowledged-write backlog-drain verification.
+- The release candidate adds sustained three-broker Redpanda traffic through single-broker loss, quorum loss and recovery, with measured recovery and acknowledged backlog drain.
 - Encrypted PostgreSQL backup/restore, S3-compatible encrypted object publication, SHA-256 validation, age key-custody/rotation guidance and offsite runbook are present. CI/Moto/cross-runner restore does not prove a separately administered offsite failure domain.
-- PR #290 adds dataset-manifest structural validation and a clean-clone workflow that records exact commit, git fsck, test output, resolved package inventory and manifest digest.
+- The release candidate adds dataset-manifest structural validation and a clean-clone workflow that records exact commit, git fsck, test output, resolved package inventory and manifest digest.
 - The public Render surface remains synthetic/read-only; it is not the LIVE data plane.
 - The current candidate's CI, security, dual-runtime, GNN, TTA, Bastet, HA, backup/restore and clean-clone workflows must all pass on the exact same head before merge. After merge, repeat the final-main sweep and record the exact main SHA and run IDs.
 
@@ -42,3 +42,8 @@ Full class-wise metrics/confusion matrices and limitations are in the [R3 report
 ## Release decision
 
 A research/lab tag may identify the exact reproducible candidate after all self-hostable CI gates pass and all open PRs are closed. Such a tag must retain the adverse R1/R3/R4 results and R2 blocker. It must not be described as production-ready or as proof of the central research hypothesis. Production LIVE remains **NO-GO**.
+
+
+### Self-hosted TLS addition
+
+The release candidate now includes a loopback-only Caddy TLS reverse proxy, internal development CA export/verification scripts, separate dashboard/API routes, secure response headers, a disposable TLS smoke topology and a runbook. It does not provide a public certificate or production IdP/DNS configuration. The exact-head TLS workflow must pass before merge.
