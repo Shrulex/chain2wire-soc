@@ -343,3 +343,8 @@ No production-ready or 100%-complete claim is permitted while any production gat
 - R2 remains blocked: four mechanism rows reuse two Forge and two package executions; no independent non-circular labels or valid grouped inference.
 - PR #290 contains candidate ten-minute mixed-load/backpressure/worker-restart, sustained three-broker failover, encrypted backup restore, clean-clone reproducibility and updated documentation. Only exact-head green workflows can move these candidate gates to passed.
 - Production LIVE remains NO-GO. Local/CI acceptance cannot substitute for an independently administered offsite target/key custody, external identity/TLS sign-off, third-party penetration review or multi-host fault-domain test.
+
+
+### Self-hosted TLS profile added to the release candidate
+
+PR #292 candidate adds a loopback-only Caddy TLS reverse proxy for the local LIVE profile, with an internal development CA, dashboard/API routes, security headers, root-CA export/verification scripts and an isolated CI TLS smoke. See [TLS reverse-proxy runbook](TLS_REVERSE_PROXY_RUNBOOK.md). This closes the self-hostable local TLS configuration task only; it does not satisfy production DNS/CA, deployment OIDC/JWKS, secret custody/rotation or external monitoring sign-off. Exact workflow evidence is pending on the final candidate head.
