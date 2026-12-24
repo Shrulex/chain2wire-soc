@@ -82,6 +82,29 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     if args.capture_baseline:
         baseline = fetch_overview(url, token)
+        previous = baseline
+        stable_rounds = 0
+        stable_started = time.monotonic()
+        while stable_rounds < 5 and time.monotonic() - stable_started < 45:
+            time.sleep(2)
+            current = fetch_overview(url, token)
+            before_counts = (
+                int(previous["telemetry_events"]),
+                int(previous["worker"]["processed_count"]),
+                int(previous["worker"]["quarantined_count"]),
+            )
+            current_counts = (
+                int(current["telemetry_events"]),
+                int(current["worker"]["processed_count"]),
+                int(current["worker"]["quarantined_count"]),
+            )
+            stable_rounds = stable_rounds + 1 if current_counts == before_counts else 0
+            previous = current
+            baseline = current
+        if stable_rounds < 5:
+            raise SystemExit("LIVE counters did not become quiescent before sustained load")
+        baseline["baseline_stable_rounds"] = stable_rounds
+        baseline["baseline_stable_seconds"] = time.monotonic() - stable_started
         (output_dir / "overview-before.json").write_text(
             json.dumps(baseline, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
@@ -89,6 +112,7 @@ def main() -> None:
             "captured": True,
             "telemetry_events": baseline["telemetry_events"],
             "worker_processed_count": baseline["worker"]["processed_count"],
+            "stable_rounds": stable_rounds,
         }, sort_keys=True))
         return
 
