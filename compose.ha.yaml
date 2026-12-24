@@ -1,0 +1,118 @@
+name: chain2wire-redpanda-ha-lab
+
+networks:
+  redpanda_ha:
+    driver: bridge
+
+volumes:
+  redpanda-ha-0:
+  redpanda-ha-1:
+  redpanda-ha-2:
+
+services:
+  redpanda-0:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - internal://redpanda-0:9092
+      - --rpc-addr
+      - 0.0.0.0:33145
+      - --advertise-rpc-addr
+      - redpanda-0:33145
+      - --mode
+      - dev-container
+      - --set
+      - redpanda.node_id=0
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --default-log-level=info
+    volumes:
+      - redpanda-ha-0:/var/lib/redpanda/data
+    networks: [redpanda_ha]
+
+  redpanda-1:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - internal://redpanda-1:9092
+      - --rpc-addr
+      - 0.0.0.0:33145
+      - --advertise-rpc-addr
+      - redpanda-1:33145
+      - --mode
+      - dev-container
+      - --set
+      - redpanda.node_id=1
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --default-log-level=info
+      - --seeds
+      - redpanda-0:33145
+    volumes:
+      - redpanda-ha-1:/var/lib/redpanda/data
+    networks: [redpanda_ha]
+    depends_on: [redpanda-0]
+
+  redpanda-2:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - internal://redpanda-2:9092
+      - --rpc-addr
+      - 0.0.0.0:33145
+      - --advertise-rpc-addr
+      - redpanda-2:33145
+      - --mode
+      - dev-container
+      - --set
+      - redpanda.node_id=2
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --default-log-level=info
+      - --seeds
+      - redpanda-0:33145
+    volumes:
+      - redpanda-ha-2:/var/lib/redpanda/data
+    networks: [redpanda_ha]
+    depends_on: [redpanda-0]
+
+  ha-test:
+    image: python:3.12-slim
+    command: ["sh", "-c", "sleep infinity"]
+    working_dir: /app
+    environment:
+      PYTHONPATH: /app
+      KAFKA_BOOTSTRAP_SERVERS: redpanda-0:9092,redpanda-1:9092,redpanda-2:9092
+      HA_RESULTS_PATH: /artifacts/ha-summary.json
+    volumes:
+      - ./:/app:ro
+      - ./artifacts/redpanda-ha:/artifacts
+    networks: [redpanda_ha]
+    depends_on:
+      - redpanda-0
+      - redpanda-1
+      - redpanda-2
