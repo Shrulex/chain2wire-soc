@@ -1,9 +1,12 @@
 import http from "k6/http";
 import { check } from "k6";
 import { Counter } from "k6/metrics";
+import exec from "k6/execution";
 
 const ingestPosts = new Counter("live_ingest_posts");
 const overviewReads = new Counter("live_overview_reads");
+const ingestStatuses = new Counter("live_ingest_status");
+const overviewStatuses = new Counter("live_overview_status");
 const tokens = JSON.parse(__ENV.K6_INGEST_TOKENS_JSON || "[]");
 const base = __ENV.LIVE_API_URL || "http://127.0.0.1:8010";
 
@@ -42,7 +45,7 @@ if (tokens.length !== 40) {
 }
 
 export default function () {
-  const vuToken = tokens[(__VU - 1) % tokens.length];
+  const vuToken = tokens[(exec.vu.idInTest - 1) % tokens.length];
   const now = Date.now();
   const flowId = 700000000 + (__VU * 1000000) + __ITER;
   const payload = JSON.stringify({
@@ -73,6 +76,10 @@ export default function () {
     timeout: "5s",
   });
   ingestPosts.add(1);
+  ingestStatuses.add(1, { status: String(write.status) });
+  if (write.status >= 400 && __ITER === 0) {
+    console.error(JSON.stringify({ kind: "ingest_error_sample", status: write.status, body: String(write.body).slice(0, 240), vu: exec.vu.idInTest }));
+  }
   check(write, {
     "LIVE telemetry accepted": (r) => r.status === 202 || r.status === 207,
   });
@@ -83,6 +90,10 @@ export default function () {
       timeout: "5s",
     });
     overviewReads.add(1);
+    overviewStatuses.add(1, { status: String(read.status) });
+    if (read.status >= 400 && __ITER === 0) {
+      console.error(JSON.stringify({ kind: "overview_error_sample", status: read.status, body: String(read.body).slice(0, 240), vu: exec.vu.idInTest }));
+    }
     check(read, { "LIVE overview read": (r) => r.status === 200 });
   }
 }
