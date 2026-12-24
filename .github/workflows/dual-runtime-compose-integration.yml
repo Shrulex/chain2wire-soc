@@ -76,6 +76,7 @@ on:
       - "tests/test_compose_runtime_smoke.py"
       - "tests/test_data_plane_isolation.py"
       - "tests/test_demo_postgres_runtime.py"
+      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:
