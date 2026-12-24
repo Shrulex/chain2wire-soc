@@ -2,6 +2,8 @@
 
 ## Current verified position — 24 December 2026
 
+**Candidate acceptance note:** PR #292 exact head `da22f4d163d385397b7d45282bd7f6da3cf1e62f` passed all 13 candidate workflows. The merged main remains `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` until merge and exact-main reruns complete.
+
 **Current merged main at this report snapshot:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). **Consolidated release candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`; its exact-head CI, security, DEMO/LIVE, GNN, TTA, Bastet, verifier, HA, backup, clean-clone, TLS and OIDC workflows passed (runs #51578936442–#51578937045). PR #292 remains unmerged in this snapshot. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
 
 ### Merged engineering and evidence
@@ -23,11 +25,11 @@
 | Independent benign/TTA | **PARTIAL** | CESNET known-service benign cohort and three-seed TTA completed; adaptation did not improve FPR. Attack recall, detection delay and replay/poisoning stress tests remain open. |
 | Real-data ICJ | **SCOPED COMPARISON COMPLETE; no lift** | Bastet taxonomy comparison completed; no adjudicated end-to-end SOC incident triage benchmark. |
 | Deterministic verification ablation | **PARTIAL / research claim unproven** | Four-case raw execution-oracle mechanism test; independent labels and enough independent groups for inferential uncertainty remain absent. |
-| Off-host disaster recovery | **PARTIAL** | Encrypted cross-runner restore passed; separate operator-owned storage, independent key custody, retention/PITR and host-loss restore remain open. |
-| Multi-broker HA | **PENDING** | Three-broker Redpanda Raft leader failover workflow is under validation in PR #273. Single-host failure domain only. |
-| External identity lifecycle/RBAC | **PENDING** | Self-hosted Keycloak OIDC lifecycle and role-denial semantics are under validation in PR #270. |
-| Automated security audit | **PASS, CI scope** | PR #276: Gitleaks 0 findings, Trivy config/dependency 0 HIGH/CRITICAL, 126-component SBOM. Not an independent penetration test. |
-| Load benchmark | **PASS, bounded synthetic scope** | k6 run #51504073994: 720 requests, 0 failures, p95 14.68 ms. No sustained or multi-host capacity evidence. |
+| Off-host disaster recovery | **PARTIAL** | PR #292 encrypted backup/cross-runner restore #51578936535 passed. Separate operator-owned storage, independent key custody, retention/Object Lock, PITR and host-loss restore remain open. |
+| Multi-broker HA | **PASS, single-host lab scope** | PR #292 run #51578937045: broker recovery 6.389 s; all 900 acknowledged records drained in 2.241 s with no missing/duplicate IDs. Three brokers share one Docker host; no multi-host/multi-AZ claim. |
+| External identity lifecycle/RBAC | **PASS, self-hosted Keycloak CI scope** | PR #292 run #51578936442 passed. Production issuer/audience/JWKS configuration and external IdP sign-off remain deployment-specific. |
+| Automated security audit | **PASS, candidate CI scope** | PR #292 security run #51578936457 passed all Python dependency, secret/IaC and dashboard dependency jobs. Prior detailed Gitleaks/Trivy/Bandit/npm/SBOM evidence remains #51512537090. Not an independent penetration test. |
+| Load benchmark | **PASS, 10-minute single-host lab scope** | PR #292 run #51578937027: 9,600 writes, 1,928 reads, 11,528 requests, zero drops/failures, p95 46.99 ms, p99 169.24 ms; all writes persisted after worker restart. No production/multi-host SLO claim. |
 | Browser-level workflow | **OPEN** | HTTP/API acceptance and dashboard build are not authenticated browser E2E. |
 | Production LIVE release | **NO-GO** | External security review, off-host DR, multi-host HA, browser E2E, deployment-specific identity/TLS/secrets, monitoring/SLOs and independent detector effectiveness remain gates. |
 
