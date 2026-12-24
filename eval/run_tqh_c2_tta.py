@@ -327,7 +327,9 @@ def _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, *, seed:
             x = test_scaled[position]
             y = int(test_y[position])
             baseline_p = float(model.predict_proba(x.reshape(1, -1))[0, 1])
-            drift = any(monitor.update(float(x[i])).drift_detected for i, monitor in enumerate(monitors))
+            drift = False
+            for i, monitor in enumerate(monitors):
+                drift = monitor.update(float(x[i])).drift_detected or drift
             counts["drift_observations"] += int(drift)
             ox = np.asarray(oracle.transform(x), dtype=np.float64)
             px = np.asarray(pseudo.transform(x), dtype=np.float64)
