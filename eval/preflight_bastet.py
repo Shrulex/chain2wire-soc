@@ -34,11 +34,17 @@ def inspect_csv(path: Path) -> dict[str, Any]:
         reader = csv.DictReader(stream)
         fields = reader.fieldnames or []
         rows = 0
+        labelled_rows = 0
+        reviewed_status_counts: dict[str, int] = {}
+        severity_counts: dict[str, int] = {}
         project_values: set[str] = set()
         tag_counts: dict[str, int] = {}
         subtag_counts: dict[str, int] = {}
+        sample_properties: list[str] = []
         for row in reader:
             rows += 1
+            if (row.get("tag") or "").strip() or (row.get("subtag") or "").strip():
+                labelled_rows += 1
             for field in fields:
                 key = field.lower().strip()
                 value = (row.get(field) or "").strip()
@@ -46,19 +52,30 @@ def inspect_csv(path: Path) -> dict[str, Any]:
                     continue
                 if any(token in key for token in ("repo", "project", "protocol")):
                     project_values.add(value)
-                if key in {"tag", "tags", "vulnerability_tag"}:
+                if key == "tag":
                     tag_counts[value] = tag_counts.get(value, 0) + 1
-                if key in {"subtag", "subtags", "vulnerability_subtag"}:
+                if key == "subtag":
                     subtag_counts[value] = subtag_counts.get(value, 0) + 1
+                if key == "reviewed_status":
+                    reviewed_status_counts[value] = reviewed_status_counts.get(value, 0) + 1
+                if key == "severity":
+                    severity_counts[value] = severity_counts.get(value, 0) + 1
+                if key == "property" and len(sample_properties) < 20:
+                    sample_properties.append(value)
         return {
-            "file": path.name, "rows": rows, "columns": fields,
+            "file": path.name, "rows": rows, "labelled_rows": labelled_rows,
+            "columns": fields,
             "unique_project_or_repo_values": len(project_values),
+            "reviewed_status_counts": dict(sorted(reviewed_status_counts.items())),
+            "severity_counts": dict(sorted(severity_counts.items())),
             "tag_counts": dict(sorted(tag_counts.items())),
             "subtag_counts": dict(sorted(subtag_counts.items())),
+            "sample_property_ids": sample_properties,
         }
 
-
 def inspect_zip(path: Path) -> dict[str, Any]:
+    import re
+
     with zipfile.ZipFile(path) as archive:
         members = archive.infolist()
         for member in members:
@@ -66,25 +83,52 @@ def inspect_zip(path: Path) -> dict[str, Any]:
             if member_path.is_absolute() or ".." in member_path.parts:
                 raise RuntimeError(f"unsafe archive member path: {member.filename}")
         suffix_counts: dict[str, int] = {}
+        repo_roots: set[str] = set()
+        root_license_paths: list[str] = []
+        spdx_counts: dict[str, int] = {}
+        sample_paths: list[str] = []
         for member in members:
+            parts = Path(member.filename).parts
             suffix = Path(member.filename).suffix.lower() or "[no extension]"
             suffix_counts[suffix] = suffix_counts.get(suffix, 0) + 1
-        license_names = [
-            member.filename for member in members
-            if Path(member.filename).name.lower() in {
-                "license", "license.txt", "license.md", "copying", "notice", "notice.txt"
-            }
-        ]
+            if len(parts) >= 2 and parts[0] == "repos":
+                repo_roots.add(parts[1])
+                if len(parts) == 3 and Path(parts[-1]).name.lower() in {
+                    "license", "license.txt", "license.md", "copying", "notice", "notice.txt"
+                }:
+                    root_license_paths.append(member.filename)
+                    if not member.is_dir() and member.file_size <= 1024 * 1024:
+                        text = archive.read(member).decode("utf-8", "replace")[:16000]
+                        matches = re.findall(
+                            r"SPDX-License-Identifier:\\s*([A-Za-z0-9.+-]+)", text
+                        )
+                        if matches:
+                            for identifier in set(matches):
+                                spdx_counts[identifier] = spdx_counts.get(identifier, 0) + 1
+                        else:
+                            upper = text.upper()
+                            inferred = (
+                                "MIT" if "MIT LICENSE" in upper else
+                                "APACHE-2.0" if "APACHE LICENSE" in upper else
+                                "GPL" if "GNU GENERAL PUBLIC LICENSE" in upper else
+                                "BSD" if "BSD LICENSE" in upper else
+                                "UNCLASSIFIED"
+                            )
+                            spdx_counts[inferred] = spdx_counts.get(inferred, 0) + 1
+            if suffix == ".sample" and len(sample_paths) < 30:
+                sample_paths.append(member.filename)
         return {
             "file": path.name, "member_count": len(members),
             "uncompressed_bytes": sum(member.file_size for member in members),
             "suffix_counts": dict(sorted(suffix_counts.items())),
-            "license_notice_paths": sorted(license_names),
+            "repo_count": len(repo_roots),
+            "root_license_file_count": len(root_license_paths),
+            "root_license_spdx_or_text_counts": dict(sorted(spdx_counts.items())),
+            "sample_file_examples": sorted(sample_paths),
             "solidity_source_count": sum(
                 member.filename.lower().endswith(".sol") for member in members
             ),
         }
-
 
 def main() -> None:
     import gdown
