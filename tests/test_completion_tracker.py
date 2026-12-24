@@ -1,35 +1,39 @@
 from pathlib import Path
 
 
-def test_remaining_completion_tracker_covers_requested_workstreams():
+def test_live_completion_tracker_covers_ordered_priorities_and_evidence():
     tracker = Path(__file__).resolve().parents[1] / "TODO.md"
     text = tracker.read_text(encoding="utf-8")
 
     for section in (
-        "## Research evaluations",
-        "## Production LIVE readiness",
-        "## Closure and release gates",
+        "## Priority 1 — Integrated validation",
+        "## Priority 2 — Central research thesis (R1–R4)",
+        "## Priority 3 — Operational readiness",
+        "## Priority 4 — Final release and submission",
         "## Evidence ledger",
     ):
         assert section in text
 
     for task in (
-        "R1 — Trained graph/GNN effectiveness evaluation",
-        "R2 — Deterministic verification ablation",
-        "R3 — Real-data Investigate–Challenge–Judge comparison",
-        "R4 — Independent benign benchmark and TTA evaluation",
-        "P1 — Off-host disaster recovery",
-        "P2 — Multi-broker HA",
-        "P3 — External identity lifecycle/RBAC",
-        "P4 — Automated security audit and load benchmarks",
-        "C1 — End-to-end regression",
-        "C2 — Documentation and artifact ledger",
-        "C3 — Final review",
+        "R1 — GraphSAGE/provenance generalization",
+        "R2 — Deterministic verifier ablation",
+        "R3 — ICJ real-data triage",
+        "R4 — Causal online TTA/drift",
+        "P3.1 — Sustained mixed-workload load/backpressure/recovery",
+        "P3.2 — Three-broker HA under sustained traffic",
+        "P3.3 — Backup/DR completion",
+        "P3.4 — OIDC lifecycle/RBAC integration tests",
+        "P3.5 — TLS/deployment configuration",
+        "P4.1 — Documentation reconciliation",
+        "P4.2 — Dataset manifest audit",
+        "P4.3 — Architecture/data-flow diagrams",
+        "P4.4 — Reproducibility",
+        "P4.5 — Final-year report, paper and presentation",
+        "P4.6 — Final acceptance and release tag",
     ):
         assert task in text
 
     assert "zero-purchase" in text
-    assert "no synthetic-to-real claims" in text
-    assert "Do not mark any remaining row complete" in text or (
-        "does not mark any remaining row complete" in text
-    )
+    assert "synthetic-to-real claims" in text
+    assert "Do not mark project 100% complete" in text
+    assert "8d057505e8d93f283440e1171abca78820c9303e" in text
