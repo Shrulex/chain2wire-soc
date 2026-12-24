@@ -221,7 +221,7 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
     profile = {
         "attributes": attributes,
         "groups": list(profile.get("groups") or []),
-        "unmanagedAttributePolicy": "DISABLED",
+        "unmanagedAttributePolicy": "ADMIN_EDIT",
     }
     payload = json.dumps(profile).encode()
     print("KEYCLOAK_USER_PROFILE_UPDATE_PAYLOAD", json.dumps(profile, sort_keys=True))
