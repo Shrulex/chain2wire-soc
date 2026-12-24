@@ -29,6 +29,8 @@ jobs:
           set -Eeuo pipefail
           mkdir -p "$RUNNER_TEMP/chain2wire-k8s"
           kubectl kustomize deploy/kubernetes/live > "$RUNNER_TEMP/chain2wire-k8s/rendered.yaml"
+          printf "\\n---\\n" >> "$RUNNER_TEMP/chain2wire-k8s/rendered.yaml"
+          cat deploy/kubernetes/live/migration-job.yaml >> "$RUNNER_TEMP/chain2wire-k8s/rendered.yaml"
           test -s "$RUNNER_TEMP/chain2wire-k8s/rendered.yaml"
       - name: Validate Kubernetes API schemas
         run: |
