@@ -463,18 +463,57 @@ def run() -> dict[str, Any]:
     temporal_drift = temporal_drift_diagnostic(
         test_frame, test_y, np.asarray(drift_flags, dtype=bool)
     )
+    causal_alerts = {
+        "frozen": causal_classifier_alert_delay(test_frame, test_y, baseline_array),
+        "oracle_confirmed_benign_upper_bound": causal_classifier_alert_delay(test_frame, test_y, oracle_array),
+        "pseudo_label_gated": causal_classifier_alert_delay(test_frame, test_y, pseudo_array),
+    }
+    multi_seed_details: dict[str, Any] = {}
+    frozen_fprs, frozen_recalls, pseudo_fprs, pseudo_recalls = [], [], [], []
+    for seed, stream in stream_by_seed.items():
+        frozen_metrics = metrics(test_y, stream["baseline_predictions"])
+        pseudo_metrics = metrics(test_y, stream["pseudo_predictions"])
+        frozen_fprs.append(frozen_metrics["false_positive_rate"])
+        frozen_recalls.append(frozen_metrics["recall"])
+        pseudo_fprs.append(pseudo_metrics["false_positive_rate"])
+        pseudo_recalls.append(pseudo_metrics["recall"])
+        multi_seed_details[str(seed)] = {
+            "frozen": frozen_metrics,
+            "pseudo_label_gated": pseudo_metrics,
+            "accepted_pseudo_updates": stream["accepted_pseudo"],
+            "accepted_pseudo_attack_updates": stream["accepted_pseudo_attack"],
+            "drift_windows_signalled": stream["drift_observations"],
+            "causal_alert_delay": causal_classifier_alert_delay(test_frame, test_y, stream["pseudo_predictions"]),
+        }
+    multi_seed_summary = {
+        "seeds": [42, 43, 44],
+        "seed_scope": "KSWIN detector randomness only; classifier and split are fixed",
+        "frozen_mean_fpr": float(np.mean(frozen_fprs)),
+        "frozen_fpr_range": [float(np.min(frozen_fprs)), float(np.max(frozen_fprs))],
+        "frozen_mean_attack_recall": float(np.mean(frozen_recalls)),
+        "pseudo_mean_fpr": float(np.mean(pseudo_fprs)),
+        "pseudo_fpr_range": [float(np.min(pseudo_fprs)), float(np.max(pseudo_fprs))],
+        "pseudo_mean_attack_recall": float(np.mean(pseudo_recalls)),
+    }
+    adversarial_poisoning = _adversarial_replay_stress(
+        test_scaled[test_y == 1],
+        primary["baseline_probabilities"][test_y == 1],
+        replay_rounds=5,
+    )
     results = {
         "frozen": {
             "metrics": metrics(test_y, baseline_array),
             "ranking_metrics": ranking_metrics(test_y, baseline_probability_array),
             "fixed_0_5_threshold_diagnostic": metrics(test_y, baseline_probability_array >= 0.5),
             "group_bootstrap_95": _bootstrap_group_intervals(test_y, baseline_array, groups),
+            "causal_classifier_alert_delay": causal_alerts["frozen"],
         },
         "oracle_confirmed_benign_upper_bound": {
             "metrics": metrics(test_y, oracle_array),
             "ranking_metrics": ranking_metrics(test_y, oracle_probability_array),
             "fixed_0_5_threshold_diagnostic": metrics(test_y, oracle_probability_array >= 0.5),
             "group_bootstrap_95": _bootstrap_group_intervals(test_y, oracle_array, groups),
+            "causal_classifier_alert_delay": causal_alerts["oracle_confirmed_benign_upper_bound"],
             "accepted_updates": accepted_oracle,
             "accepted_attack_updates": accepted_oracle_attack,
             "feedback_source": "held-out ground-truth label; oracle upper bound only, not a deployable feedback source",
@@ -484,6 +523,7 @@ def run() -> dict[str, Any]:
             "ranking_metrics": ranking_metrics(test_y, pseudo_probability_array),
             "fixed_0_5_threshold_diagnostic": metrics(test_y, pseudo_probability_array >= 0.5),
             "group_bootstrap_95": _bootstrap_group_intervals(test_y, pseudo_array, groups),
+            "causal_classifier_alert_delay": causal_alerts["pseudo_label_gated"],
             "accepted_updates": accepted_pseudo,
             "accepted_attack_updates": accepted_pseudo_attack,
             "feedback_source": "model probability <= 0.15; self-training proxy, not independent analyst confirmation",
@@ -517,11 +557,14 @@ def run() -> dict[str, Any]:
             "threshold": threshold,
             "threshold_selection": "highest validation recall subject to validation FPR <= 0.05",
             "classifier": "class-weighted logistic regression; train-only StandardScaler",
-            "drift": {"detector": "River KSWIN", "window_size": 100, "stat_size": 30, "family_alpha": 0.01, "features": list(FEATURE_NAMES)},
+            "drift": {"detector": "River KSWIN", "window_size": 100, "stat_size": 30, "family_alpha": 0.01, "features": list(FEATURE_NAMES), "random_seeds": [42, 43, 44]},
             "adaptation": {"algorithm": "GatedFeatureAdapter online mean/variance", "learning_rate": 0.02, "max_updates_per_capture": 100, "update_anomaly_score_max": 0.15},
         },
         "drift_windows_signalled": drift_observations,
         "temporal_drift_diagnostic": temporal_drift,
+        "multi_seed_comparison": multi_seed_summary,
+        "multi_seed_details": multi_seed_details,
+        "adversarial_poisoning_stress": adversarial_poisoning,
         "results": results,
         "limitations": [
             "This is a controlled testbed cross-transport evaluation, not enterprise traffic or general production IDS performance.",
