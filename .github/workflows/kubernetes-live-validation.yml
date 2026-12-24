@@ -39,6 +39,21 @@ jobs:
             -v "$RUNNER_TEMP/chain2wire-k8s:/work:ro" \
             ghcr.io/yannh/kubeconform:v0.6.7 \
             -strict -summary -kubernetes-version 1.30.0 /work/rendered.yaml
+      - name: Validate Prometheus configuration, alert rules and Grafana dashboard JSON
+        run: |
+          set -Eeuo pipefail
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
+            prom/prometheus:v2.53.0 check config /etc/prometheus/prometheus-kubernetes.yml
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
+            prom/prometheus:v2.53.0 check rules /etc/prometheus/alerts.yml
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          json.loads(Path("deploy/observability/live/dashboard.json").read_text(encoding="utf-8"))
+          print("Grafana dashboard JSON is valid")
+          PY
       - name: Assert no insecure default endpoints or plaintext secret manifests
         run: |
           set -Eeuo pipefail
