@@ -1,0 +1,376 @@
+"""Real Keycloak OIDC lifecycle, RBAC, tenant and revocation integration test."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from services.live.main import create_app
+from services.live.settings import LiveSettings
+from shared.jwt_rbac import JwtAuthError, verify_soc_oidc_jwt
+
+
+BASE = "http://127.0.0.1:8080"
+REALM = "chain2wire"
+CLIENT_ID = "chain2wire-live"
+CLIENT_SECRET = "chain2wire-test-client-secret-not-for-production"
+TEST_PASSWORD = "test-only-password"
+
+
+def http_json(url: str, *, method: str = "GET", data: dict[str, Any] | None = None, token: str | None = None):
+    body = urlencode(data).encode() if data is not None else None
+    headers = {"Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(url, data=body, headers=headers, method=method)
+    try:
+        with urlopen(request, timeout=10) as response:
+            payload = response.read()
+            return response.status, json.loads(payload) if payload else {}
+    except HTTPError as exc:
+        payload = exc.read()
+        try:
+            parsed = json.loads(payload) if payload else {}
+        except json.JSONDecodeError:
+            parsed = {"body": payload.decode("utf-8", "replace")[:500]}
+        return exc.code, parsed
+
+
+def wait_for_keycloak(timeout_seconds: int = 180) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            status, _ = http_json(f"{BASE}/realms/master/.well-known/openid-configuration")
+            if status == 200:
+                return
+        except Exception:
+            pass
+        time.sleep(2)
+    raise TimeoutError("Keycloak did not become ready within 180 seconds")
+
+
+def admin_token() -> str:
+    status, result = http_json(
+        f"{BASE}/realms/master/protocol/openid-connect/token",
+        method="POST",
+        data={
+            "grant_type": "password", "client_id": "admin-cli",
+            "username": os.getenv("KEYCLOAK_ADMIN", "admin"),
+            "password": os.getenv("KEYCLOAK_ADMIN_PASSWORD", "admin-test-password"),
+        },
+    )
+    if status != 200 or "access_token" not in result:
+        raise RuntimeError(f"Keycloak admin authentication failed: HTTP {status}")
+    return result["access_token"]
+
+
+def user_token(username: str) -> str:
+    status, result = http_json(
+        f"{BASE}/realms/{REALM}/protocol/openid-connect/token",
+        method="POST",
+        data={
+            "grant_type": "password", "client_id": CLIENT_ID,
+            "client_secret": CLIENT_SECRET,
+            "username": username, "password": TEST_PASSWORD,
+        },
+    )
+    if status != 200 or "access_token" not in result:
+        raise RuntimeError(f"Keycloak user token issue failed for {username}: HTTP {status}")
+    return result["access_token"]
+
+
+def user_token_fails(username: str) -> bool:
+    status, result = http_json(
+        f"{BASE}/realms/{REALM}/protocol/openid-connect/token",
+        method="POST",
+        data={
+            "grant_type": "password", "client_id": CLIENT_ID,
+            "client_secret": CLIENT_SECRET,
+            "username": username, "password": TEST_PASSWORD,
+        },
+    )
+    return status == 400 and result.get("error") == "invalid_grant"
+
+
+def get_user(admin: str, username: str) -> dict[str, Any]:
+    status, users = http_json(
+        f"{BASE}/admin/realms/{REALM}/users?username={username}&exact=true",
+        token=admin,
+    )
+    if status != 200 or not users:
+        raise RuntimeError(f"Keycloak user lookup failed for {username}: HTTP {status}")
+    return users[0]
+
+
+def update_user(admin: str, user: dict[str, Any]) -> None:
+    status, _ = http_json(
+        f"{BASE}/admin/realms/{REALM}/users/{user['id']}",
+        method="PUT", data=None, token=admin,
+    ) if False else (None, None)
+    # Admin REST requires JSON rather than form encoding.
+    payload = json.dumps(user).encode()
+    request = Request(
+        f"{BASE}/admin/realms/{REALM}/users/{user['id']}",
+        data=payload,
+        headers={"Authorization": f"Bearer {admin}", "Content-Type": "application/json"},
+        method="PUT",
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            if response.status not in {200, 204}:
+                raise RuntimeError(f"Keycloak user update failed: HTTP {response.status}")
+    except HTTPError as exc:
+        raise RuntimeError(f"Keycloak user update failed: HTTP {exc.code}") from exc
+
+
+class MemoryRepository:
+    def __init__(self):
+        self.revoked: set[str] = set()
+
+    def check(self):
+        return True
+
+    def overview(self):
+        return {"mode": "LIVE", "tenant_id": "LIVE", "incidents": 0}
+
+    def is_token_revoked(self, jti: str):
+        return jti in self.revoked
+
+    def consume_rate_limit(self, _key: str, *, window_start: int, limit: int):
+        return 1
+
+    def revoke_token(self, jti: str, *, actor_id: str, reason: str):
+        if not jti or len(jti) > 128:
+            raise ValueError("invalid jti")
+        self.revoked.add(jti)
+        return {
+            "revoked": True,
+            "jti_sha256": hashlib.sha256(jti.encode()).hexdigest(),
+            "actor_id": actor_id,
+            "reason": reason,
+        }
+
+
+class MemoryObjectStore:
+    def check(self):
+        return True
+
+
+class MemoryPublisher:
+    def close(self):
+        return None
+
+
+def _decode_claims(token: str) -> dict[str, Any]:
+    return jwt.decode(token, options={"verify_signature": False, "verify_aud": False})
+
+
+def run_keycloak_lifecycle() -> dict[str, Any]:
+    wait_for_keycloak()
+    admin = admin_token()
+    analyst = get_user(admin, "soc-analyst")
+    admin_user = get_user(admin, "soc-admin")
+    foreign = get_user(admin, "soc-foreign-tenant")
+
+    os.environ["SOC_AUTH_MODE"] = "jwt"
+    os.environ["SOC_JWT_ISSUER"] = f"{BASE}/realms/{REALM}"
+    os.environ["SOC_JWT_AUDIENCE"] = CLIENT_ID
+    os.environ["SOC_JWT_JWKS_URL"] = f"{BASE}/realms/{REALM}/protocol/openid-connect/certs"
+    os.environ["SOC_JWT_ROLE_CLAIM"] = "role"
+    os.environ["SOC_JWT_TENANT_CLAIM"] = "tenant_id"
+
+    repository = MemoryRepository()
+    app = create_app(
+        settings=LiveSettings.from_env(),
+        repository=repository,
+        object_store=MemoryObjectStore(),
+        publisher=MemoryPublisher(),
+    )
+    report: dict[str, Any] = {
+        "provider": "Keycloak 26.3.3",
+        "issuer": os.environ["SOC_JWT_ISSUER"],
+        "client_id": CLIENT_ID,
+        "tests": {},
+        "limitations": [
+            "JWT role changes apply to newly issued tokens; old access tokens remain valid until expiry or explicit jti revocation.",
+            "The integration uses an in-memory repository for revocation behavior; the existing PostgreSQL migration and repository are covered by separate database integration tests.",
+            "The realm and credentials are ephemeral CI fixtures and must never be copied into a deployment.",
+        ],
+    }
+    with TestClient(app) as client:
+        analyst_token = user_token("soc-analyst")
+        claims = _decode_claims(analyst_token)
+        assert claims["role"] == "Analyst" and claims["tenant_id"] == "LIVE" and claims["aud"] == CLIENT_ID
+        assert client.get("/v1/overview", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 200
+        # Analyst is allowed to write alerts; invalid payload reaches schema validation.
+        assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 422
+        report["tests"]["oidc_issuance_signature_issuer_audience_and_analyst_rbac"] = "passed"
+
+        foreign_token = user_token("soc-foreign-tenant")
+        assert client.get("/v1/overview", headers={"Authorization": f"Bearer {foreign_token}"}).status_code == 401
+        report["tests"]["tenant_isolation"] = "passed"
+
+        analyst["attributes"]["soc_role"] = ["Read-Only"]
+        update_user(admin, analyst)
+        readonly_token = user_token("soc-analyst")
+        assert _decode_claims(readonly_token)["role"] == "Read-Only"
+        assert client.get("/v1/overview", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 200
+        assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 401
+        # The previous Analyst token is still valid until expiry/revocation.
+        assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 422
+        report["tests"]["role_change_new_token_and_old_token_semantics"] = "passed"
+
+        analyst["enabled"] = False
+        update_user(admin, analyst)
+        assert user_token_fails("soc-analyst")
+        # Explicit revocation is the immediate deprovisioning mechanism.
+        admin_token_value = user_token("soc-admin")
+        admin_claims = _decode_claims(admin_token_value)
+        assert admin_claims["role"] == "Admin"
+        jti = claims["jti"]
+        revoked = client.post(
+            "/v1/auth/revocations",
+            json={"jti": jti, "reason": "identity-user-disabled"},
+            headers={"Authorization": f"Bearer {admin_token_value}"},
+        )
+        assert revoked.status_code == 201 and revoked.json()["revoked"] is True
+        assert client.get("/v1/overview", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 401
+        report["tests"]["disabled_user_and_immediate_jti_revocation"] = "passed"
+
+        # Delete the deprovisioned identity and verify that no new token is issued.
+        delete_request = Request(
+            f"{BASE}/admin/realms/{REALM}/users/{analyst['id']}",
+            headers={"Authorization": f"Bearer {admin}", "Content-Type": "application/json"},
+            method="DELETE",
+        )
+        try:
+            with urlopen(delete_request, timeout=10) as response:
+                assert response.status in {200, 204}
+        except HTTPError as exc:
+            raise RuntimeError(f"Keycloak user deletion failed: HTTP {exc.code}") from exc
+        assert user_token_fails("soc-analyst")
+        report["tests"]["deleted_user_cannot_reauthenticate"] = "passed"
+
+        # A non-admin cannot revoke another token.
+        readonly_revocation = client.post(
+            "/v1/auth/revocations",
+            json={"jti": _decode_claims(readonly_token)["jti"], "reason": "must-deny"},
+            headers={"Authorization": f"Bearer {readonly_token}"},
+        )
+        assert readonly_revocation.status_code == 401
+        report["tests"]["revocation_admin_only"] = "passed"
+
+    return report
+
+
+class MutableJwksHandler(BaseHTTPRequestHandler):
+    keys: list[dict[str, Any]] = []
+
+    def do_GET(self):
+        body = json.dumps({"keys": self.keys}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, _format, *_args):
+        return
+
+
+def _jwk(public_key, kid: str) -> dict[str, Any]:
+    value = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(public_key))
+    value.update({"kid": kid, "use": "sig", "alg": "RS256"})
+    return value
+
+
+def _rotating_token(private_key, kid: str) -> str:
+    now = int(time.time())
+    return jwt.encode(
+        {
+            "iss": "https://rotation.example.test/",
+            "aud": "chain2wire-live",
+            "sub": "rotation-user",
+            "jti": f"rotation-{kid}",
+            "iat": now,
+            "exp": now + 300,
+            "tenant_id": "LIVE",
+            "role": "Analyst",
+        },
+        private_key,
+        algorithm="RS256",
+        headers={"kid": kid},
+    )
+
+
+def run_jwks_rotation() -> dict[str, str]:
+    old_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    new_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    MutableJwksHandler.keys = [_jwk(old_key.public_key(), "old-key")]
+    server = HTTPServer(("127.0.0.1", 0), MutableJwksHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{server.server_port}/jwks"
+    try:
+        old_token = _rotating_token(old_key, "old-key")
+        verify_soc_oidc_jwt(
+            old_token, tenant_id="LIVE", issuer="https://rotation.example.test/",
+            audience="chain2wire-live", jwks_url=url,
+        )
+        MutableJwksHandler.keys = [_jwk(new_key.public_key(), "new-key")]
+        new_token = _rotating_token(new_key, "new-key")
+        verify_soc_oidc_jwt(
+            new_token, tenant_id="LIVE", issuer="https://rotation.example.test/",
+            audience="chain2wire-live", jwks_url=url,
+        )
+        try:
+            verify_soc_oidc_jwt(
+                old_token, tenant_id="LIVE", issuer="https://rotation.example.test/",
+                audience="chain2wire-live", jwks_url=url,
+            )
+        except JwtAuthError:
+            old_key_rejected_after_rotation = True
+        else:
+            old_key_rejected_after_rotation = False
+        assert old_key_rejected_after_rotation
+        return {
+            "old_key_token": "accepted_before_rotation",
+            "new_key_token": "accepted_after_rotation",
+            "old_key_token_after_removal": "rejected",
+        }
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+
+
+def main() -> None:
+    report = {
+        "experiment_id": "keycloak-oidc-lifecycle-rbac-v1",
+        "keycloak": run_keycloak_lifecycle(),
+        "jwks_rotation": run_jwks_rotation(),
+        "claim_boundary": "External identity integration tests, not a third-party identity-provider certification.",
+    }
+    output = os.getenv("KEYCLOAK_LIFECYCLE_OUTPUT", "artifacts/keycloak-lifecycle/report.json")
+    path = __import__("pathlib").Path(output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
