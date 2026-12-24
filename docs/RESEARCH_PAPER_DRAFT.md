@@ -1,8 +1,8 @@
 # Research Paper Draft — Chain2Wire-SOC
 
 **Working title:** Architecture and Preliminary Benchmarking of Chain2Wire-SOC for Multi-Stage CI/CD Attack Investigation  
-**Date:** 23 December 2026  
-**Status:** preliminary research draft; not submission-ready until graph/provenance ablations and the remaining evaluation gates are completed.
+**Date:** 24 December 2026  
+**Status:** preliminary research draft; scoped public flow-edge GNN, independent benign/TTA, real-data ICJ and runtime-derived verifier mechanism experiments have been added. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; the paper is not submission-ready.
 
 ## Abstract
 
@@ -10,7 +10,7 @@ Multi-stage CI/CD and software supply-chain attacks generate evidence across rep
 
 The implementation combines a Redpanda-backed event pipeline, typed evidence normalization, durable incident/evidence storage, investigator–challenger–judge triage, provenance/context association, and a read-only dashboard/API surface. Controlled DEMO and LIVE Compose acceptance verifies backlog recovery, consumer loss recovery, database/object-store recovery, JWT revocation persistence and content-addressed evidence links across restart. A public Render read-only showcase passed 20/20 checks.
 
-Two public-data baselines are evaluated. On CAM-LDS v2, a 5-fold scenario-grouped TF-IDF/LinearSVC model reaches 28.75% micro-F1 and 47.80% macro-F1. L2-normalized structured-only features perform substantially worse; combined text+structured features show no observed gain over text-only. On THEIA E3/REAPr T3, an executable novelty allowlist obtains 0.24% FPR under the audited process-node protocol, while full-command novelty obtains 9.19% FPR for only modest recall gain. These results establish reproducible baselines, not evidence that Chain2Wire's graph/GNN or deterministic-verification approach improves detection. Production LIVE remains NO-GO.
+Four additional evaluations are reported with explicit scope limits. On TQH-C2, three GraphSAGE seeds reach 0.9559–1.0000 AP and 0.9640–0.9934 F1 on a Testbed D profile holdout; however, the frozen GNN produces 78.90% false positives on an independent CESNET-QUIC22 known-service benign cohort. Three-seed gated TTA on the edge-logistic baseline slightly worsens benign FPR (8.01% frozen versus 8.19–8.25% adapted). On the Bastet public vulnerability-finding taxonomy, Investigate–Challenge–Judge (ICJ) does not outperform text-only LLM or TF-IDF. A four-case Foundry/strace mechanism ablation derives labels from raw runtime evidence but is not independent ground truth and does not establish incremental verifier lift. Together with CAM-LDS and THEIA baselines, these experiments establish reproducible, sometimes adverse findings—not evidence that the central provenance/GNN/verification thesis is proven. Production LIVE remains NO-GO.
 
 **Keywords:** security operations, software supply chain, CI/CD security, provenance, event correlation, evidence integrity, SOC, multi-label classification.
 
@@ -76,6 +76,59 @@ The test universe contains 77,559 active process nodes: 67 attack-labelled and 7
 
 This is a deterministic baseline, not a GNN or Chain2Wire graph-model result. The negative semantics are not extended to unlabelled events, files or netflow nodes.
 
+## 5.3 TQH-C2 flow-interaction GraphSAGE
+
+TQH-C2 v1.2.5 (CC BY 4.0; DOI 10.5281/zenodo.23905375) was admitted for a narrow benign-versus-C2 flow-edge task. Three GraphSAGE seeds were trained on Testbeds A/B/C and evaluated once on 12 Testbed D captures. The first 20% of each capture formed chronological graph context; the later 80% were prediction targets. Reconnaissance labels were excluded rather than recoded as benign. Testbed D is a profile holdout, not an adversary-family holdout: the Merlin C2 family also appears in training Testbed B.
+
+| Seed | AP | F1 | Precision | Recall | FPR |
+|---:|---:|---:|---:|---:|---:|
+| 42 | 0.9559 | 0.9652 | 0.9470 | 0.9842 | 0.0103 |
+| 43 | 1.0000 | 0.9640 | 1.0000 | 0.9305 | 0.0000 |
+| 44 | 1.0000 | 0.9934 | 1.0000 | 0.9869 | 0.0000 |
+
+The edge-only logistic baseline (same flow-summary feature view, validation-selected threshold) achieved AP 0.2606, F1 0, recall 0 and FPR 0.0131 on this split. The within-dataset GraphSAGE result is strong, but the baseline's zero recall and shared C2 family constrain the claim.
+
+## 5.4 Independent CESNET benign transfer and gated TTA
+
+CESNET-QUIC22 (CC BY 4.0; DOI 10.5281/zenodo.7963302) supplied 80,013 target flows from 32 daily groups and 102 known application/service classes. Unknown/background classes were excluded. These are known-service benign observations, not maliciousness labels or analyst feedback.
+
+| Model / policy | Benign FPR | Day-cluster bootstrap 95% |
+|---|---:|---:|
+| Frozen TQH-trained GraphSAGE | 78.90% | 77.59–79.90% |
+| Frozen TQH-trained edge logistic | 8.007% | 7.815–8.223% |
+| Edge logistic gated TTA, seed 42 | 8.219% | 7.991–8.451% |
+| Edge logistic gated TTA, seed 43 | 8.249% | 8.023–8.465% |
+| Edge logistic gated TTA, seed 44 | 8.186% | 7.976–8.412% |
+
+The GNN's external benign transfer is poor. Gated TTA did not improve the edge-logistic benign FPR; point estimates were slightly worse and bootstrap intervals overlap. The adaptation gate used model pseudo-benign probability and drift signals, not CESNET service labels. Attack recall and poisoning cannot be measured on this benign-only cohort.
+
+A separate TQH-C2 labelled attack TTA replay (11,528 held-out flows) had frozen recall 0.0229 and FPR 0.0134. Pseudo-label adaptation left threshold metrics unchanged, slightly reduced AP (0.3271 to 0.3231), and accepted 23 updates including three attack-labelled flows. This is a warning about pseudo-label contamination, not evidence of a safe adaptive detector.
+
+## 5.5 Real-data ICJ taxonomy comparison
+
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The repo-disjoint split used 27 training groups (110 rows), 10 validation groups (36 rows) and five test groups (20 rows). The public CSV contained 572 tagged rows versus 849 expert annotations described in the paper; row-level reviewer identity/status was not available. The local Qwen2.5-0.5B model served all three prompt-separated ICJ roles.
+
+| Method | Accuracy | Macro-F1 | Coverage | Human-review rate |
+|---|---:|---:|---:|---:|
+| TF-IDF + LinearSVC | 0.25 | 0.1606 | 1.00 | 0.00 |
+| Local LLM text-only | 0.25 | 0.0694 | 0.95 | 0.05 |
+| Local LLM ICJ | 0.25 | 0.0667 | 1.00 | 0.00 |
+
+The ICJ Judge predicted Access Control for all 20 test rows. ICJ did not improve on the text-only LLM and was worse than TF-IDF on macro-F1 while requiring about 3.3 times the inference time. The test set is small and has only five repo groups; the result is a negative finding, not evidence of multi-agent lift.
+
+## 5.6 Deterministic-verification mechanism ablation
+
+The M4-E2 controlled run no longer reads hand-authored attack booleans. It derives labels from raw Foundry invariant before/after output and sinkhole HTTP bytes, and records SHA-256 hashes of the raw evidence. Four scenario rows reuse two base Foundry executions and two package executions.
+
+| Condition | Accuracy | F1 | Recall | FPR |
+|---|---:|---:|---:|---:|
+| Score only | 0.75 | 0.80 | 1.00 | 0.50 |
+| Provenance + score | 0.75 | 0.667 | 0.50 | 0.00 |
+| Verifier only | 1.00 | 1.00 | 1.00 | 0.00 |
+| Provenance + verifier | 0.75 | 0.667 | 0.50 | 0.00 |
+
+The verifier-only perfect result is circular: the runtime oracle is derived from the same underlying Foundry and sinkhole executions. The combined condition does not show incremental deterministic-verification lift in this four-row fixture. No group-bootstrap interval is reported because the rows reuse only two base Forge and two package executions; treating them as independent groups would be pseudo-replication. This is mechanism/integration evidence only, not an independent research ablation.
+
 ## 6. Discussion
 
 The experiments demonstrate that dataset protocol and feature design matter. Group-disjoint CAM-LDS evaluation prevents scenario-variant leakage, while the normalized ablation shows no observed gain from the simple structured feature block. THEIA's executable-level allowlist is more selective than full-command novelty under the official T3 process protocol.
@@ -84,17 +137,19 @@ Neither result establishes the central hypothesis. The next experiment must comp
 
 ## 7. Limitations
 
-1. No trained graph/GNN detector has a reproducible held-out effectiveness result.
-2. No controlled ablation isolates deterministic verification or the multi-agent triage contribution.
-3. CAM-LDS is attack-only and cannot support benign FPR/specificity.
-4. THEIA negative labels are defensible only for active T3 process nodes under the audited protocol.
-5. The tested Zeek/Suricata association is contextual and non-causal.
-6. Off-host restore, host-loss recovery, multi-broker HA, external IdP lifecycle, independent penetration testing and production capacity/SLO evidence remain open.
-7. The public Render deployment is read-only synthetic showcase hosting, not the LIVE data plane.
+1. A trained GraphSAGE flow-edge detector has a reproducible controlled TQH-C2 holdout result, but it fails to transfer to the independent CESNET benign cohort; this is not a cross-layer provenance GNN result.
+2. The four-case deterministic-verification mechanism ablation uses runtime-derived labels but lacks independent ground truth, sufficient independent groups and a valid grouped uncertainty estimate.
+3. The Bastet ICJ comparison is a small vulnerability-finding taxonomy task, not SOC incident triage, and shows no ICJ lift.
+4. CAM-LDS is attack-only and cannot support benign FPR/specificity; CESNET supplies a known-service benign cohort but no attack labels.
+5. THEIA negative labels are defensible only for active T3 process nodes under the audited protocol.
+6. The tested Zeek/Suricata association is contextual and non-causal.
+7. TTA detection delay and replay/poisoning stress tests remain incomplete.
+8. Durable operator-owned offsite restore, multi-broker failover, external IdP lifecycle, secret/config/IaC scanning, independent penetration testing and production capacity/SLO evidence remain open.
+9. The public Render deployment is read-only synthetic showcase hosting, not the LIVE data plane.
 
 ## 8. Conclusion
 
-Chain2Wire-SOC provides a substantial integrated SOC pipeline with repeatable controlled-lab acceptance and a public read-only showcase. Two public-data baselines are now reproducible and reveal useful feature/protocol trade-offs. The results are preliminary and do not prove that the proposed provenance/GNN approach improves detection. Further graph-model, deterministic-verification and triage ablations are required before a definitive research conclusion or production claim.
+Chain2Wire-SOC provides a substantial integrated SOC pipeline with repeatable controlled-lab acceptance and a public read-only showcase. Two public-data baselines are now reproducible and reveal useful feature/protocol trade-offs. The results are preliminary and do not prove that the proposed provenance/GNN approach improves detection. Further independent provenance and deterministic-verification ablations, larger SOC incident triage benchmarks, attack-labelled TTA stress tests and production hardening are required before a definitive research conclusion or production claim.
 
 ## References
 
