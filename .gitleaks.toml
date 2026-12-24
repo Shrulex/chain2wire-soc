@@ -1,0 +1,19 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Commit-pinned review: these generic-api-key hits are non-secret placeholders, deterministic test credentials, UUIDs, service/resource identifiers, or example deployment references. Other Gitleaks rules remain enabled."
+rule_ids = ["generic-api-key"]
+paths = [
+  '''(^|/)\.env(\.[^/]+)?\.example$''',
+  '''^dashboard/\.env(\.[^/]+)?\.example$''',
+  '''^tests/test_soc_demo_simulator\.py$''',
+  '''^tests/test_live_api\.py$''',
+  '''^tests/test_live_pipeline\.py$''',
+  '''^tests/test_soc_relay\.py$''',
+  '''^eval/verify_kafka_cross_mode_acls\.py$''',
+  '''^README\.md$''',
+  '''^docs/research/ENGINEERING_EVIDENCE_LEDGER_2026-12-12\.md$''',
+  '''^docs/deployment/RENDER_RESEARCH_DEMO\.md$''',
+  '''^research/method/IMPLEMENTATION_RESEARCH_LINKAGE\.md$''',
+]
