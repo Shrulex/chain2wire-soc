@@ -10,6 +10,7 @@ def test_lab_release_tag_is_gated_by_all_mainline_acceptance_workflows():
 
     required = (
         "Chain2Wire-SOC CI",
+        "Live CISA KEV feed compatibility",
         "Chain2Wire-SOC Dependency Security Audit",
         "Dual-runtime Compose integration",
         "TQH-C2 held-out flow interaction GraphSAGE evaluation",
