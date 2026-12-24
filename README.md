@@ -1,6 +1,7 @@
 # Chain2Wire-SOC
 
-> **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, the isolated local interactive DEMO, the local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
+> **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md)  
+> **Local LIVE HTTPS:** [TLS reverse-proxy runbook](docs/live/TLS_REVERSE_PROXY_RUNBOOK.md) describes the loopback-only Caddy development profile and its production boundary. explains the public read-only Render showcase, the isolated local interactive DEMO, the local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
 ## Current release candidate — 24 December 2026
