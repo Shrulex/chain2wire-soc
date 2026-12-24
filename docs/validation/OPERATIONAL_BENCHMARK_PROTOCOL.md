@@ -19,10 +19,10 @@ This is a one-host Docker CI benchmark. It does not establish production capacit
 
 ## Three-broker Redpanda recovery
 
-The three-broker test now sends 300 records at a target of 10 messages/second in each of three phases:
+The three-broker test now sends 300 records at a target of 10 messages/second in each of three phases. The topic sets min.insync.replicas=2 and producers use acks=all:
 
 1. All three brokers healthy.
-2. One broker stopped, while the remaining two replicas retain full expected ISR and accept sustained traffic.
+2. One broker stopped; leaders must remain on the two surviving brokers and acks=all writes must continue with the two-replica minimum ISR. Kafka metadata ISR may lag the broker-down transition, so the data-plane acknowledgement check is authoritative for this phase.
 3. After quorum-loss fail-closed verification and broker restart, all three replicas must rejoin the ISR before recovery traffic is sent.
 
 The recovery timer starts immediately before the workflow's Docker broker restart command and stops only after all three brokers are present, all partition leaders are stable and all replicas have returned to ISR. The recovery phase then produces the final 300 records and consumes all 900 acknowledged records, measuring backlog drain time. The unacknowledged quorum-loss probe uses numeric message ID 999 and must not appear after recovery.
