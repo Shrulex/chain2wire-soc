@@ -63,6 +63,7 @@ class GraphRecord:
             edge_attr=torch.tensor(edge_x, dtype=torch.float32),
             y=torch.tensor(self.labels, dtype=torch.float32),
             num_nodes=len(node_x),
+            capture_id=self.capture_id,
         )
 
 
@@ -201,6 +202,8 @@ def _train_one_seed(
     seed: int,
     args: dict[str, Any],
     output_dir: Path,
+    scaler_metadata: dict[str, list[float]],
+    dataset_hashes: list[dict[str, Any]],
 ) -> dict[str, Any]:
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -280,6 +283,10 @@ def _train_one_seed(
             "best_validation_average_precision": best_ap,
             "validation_threshold": threshold,
             "config": args,
+            "scalers": scaler_metadata,
+            "dataset_hashes": dataset_hashes,
+            "node_feature_names": ["log_out_flows", "log_in_flows", "log_out_bytes", "log_in_bytes", "log_unique_peers", "log_unique_ports", "log_mean_duration", "log_mean_packets_per_second"],
+            "edge_feature_names": ["log_total_bytes", "log_total_packets", "log_duration_ms", "log_packets_per_second", "log_directional_byte_ratio"],
             "graph_protocol": "one transductive communication graph per capture; IPs are ephemeral node keys only",
         },
     }, checkpoint_path)
@@ -370,6 +377,11 @@ def run() -> dict[str, Any]:
         _train_one_seed(
             train_graphs, validation_graphs, test_graphs,
             seed=seed, args=config, output_dir=OUTPUT,
+            scaler_metadata={
+                "node_mean": node_scaler.mean_.tolist(), "node_scale": node_scaler.scale_.tolist(),
+                "edge_mean": edge_scaler.mean_.tolist(), "edge_scale": edge_scaler.scale_.tolist(),
+            },
+            dataset_hashes=downloads,
         )
         for seed in SEEDS
     ]
