@@ -19,7 +19,7 @@ import pandas as pd
 import torch
 
 from eval.run_tqh_c2_gnn import build_capture_graphs
-from eval.run_tqh_c2_tta import derive_features
+from eval.run_tqh_c2_tta import FEATURE_NAMES, derive_features
 from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
 
 DATASET_DOI = "10.5281/zenodo.7963302"
