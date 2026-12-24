@@ -75,11 +75,15 @@ def wait_for_isr(
     expected: int, *, timeout_seconds: int = 150,
     bootstrap_servers: list[str] | None = None,
     allowed_leaders: set[int] | None = None,
+    allowed_isr: set[int] | None = None,
+    stable_rounds: int = 3,
 ) -> list[dict]:
     """Read broker metadata without routing admin requests through a failed controller."""
     deadline = time.time() + timeout_seconds
     last_error: Exception | None = None
     last_partitions: list[dict] = []
+    last_signature: tuple | None = None
+    stable_count = 0
     while time.time() < deadline:
         consumer = None
         try:
@@ -108,15 +112,30 @@ def wait_for_isr(
                     "leader": metadata.leader,
                 })
             last_partitions = partitions
-            if all(
+            healthy = all(
                 len(partition["isr"]) >= expected
                 and partition["leader"] is not None
                 and partition["leader"] >= 0
                 and (allowed_leaders is None or partition["leader"] in allowed_leaders)
+                and (allowed_isr is None or set(partition["isr"]).issubset(allowed_isr))
                 and len(partition["replicas"]) == 3
                 for partition in partitions
-            ):
-                return partitions
+            )
+            if healthy:
+                signature = tuple(
+                    (
+                        item["partition"], item["leader"],
+                        tuple(sorted(item["isr"])), tuple(sorted(item["replicas"])),
+                    )
+                    for item in partitions
+                )
+                stable_count = stable_count + 1 if signature == last_signature else 1
+                last_signature = signature
+                if stable_count >= stable_rounds:
+                    return partitions
+            else:
+                stable_count = 0
+                last_signature = None
         except Exception as exc:
             last_error = exc
         finally:
@@ -149,13 +168,13 @@ def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) 
                 "tenant": f"tenant-{message_id % 3}",
                 "event": "ha-replication-probe",
             }, sort_keys=True).encode()
-            producer.send(TOPIC, key=str(message_id).encode(), value=payload).get(timeout=20)
-        producer.flush(timeout=20)
+            producer.send(TOPIC, key=str(message_id).encode(), value=payload).get(timeout=30)
+        producer.flush(timeout=30)
     except KafkaError:
         try:
-            producer.close(timeout=1)
+            producer.close(timeout=1, null_logger=True)
         except KafkaError:
-            pass
+            producer._closed = True
         raise
     else:
         producer.close(timeout=10)
@@ -180,9 +199,9 @@ def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> 
         try:
             # A pending failed send may also time out during flush/close. That
             # is part of the expected no-quorum path, not a second test failure.
-            producer.close(timeout=1)
+            producer.close(timeout=1, null_logger=True)
         except KafkaError:
-            pass
+            producer._closed = True
     if error_name is None:
         raise AssertionError("write unexpectedly succeeded without a two-replica quorum")
     return error_name
