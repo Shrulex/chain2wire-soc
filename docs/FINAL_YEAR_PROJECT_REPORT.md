@@ -3,7 +3,7 @@
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 24 December 2026  
-**Merged implementation baseline:** main `319c11758ec781ccc3a15f850c2b360be645c96d` (PR #283 merge; 24 December 2026). **Release-candidate operations/research work:** PRs #284–#287 remain subject to their exact-head acceptance gates.
+**Merged implementation baseline:** main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284 merge; 24 December 2026). **Release-candidate operations/research work:** PRs #284–#287 remain subject to their exact-head acceptance gates.
 **Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
 
 ## Abstract
