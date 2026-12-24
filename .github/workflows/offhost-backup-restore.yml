@@ -106,13 +106,13 @@ jobs:
         env:
           MINIO_ROOT_USER: offsite-test
           MINIO_ROOT_PASSWORD: offsite-test-password-with-sufficient-length
-          MINIO_KMS_SECRET_KEY: chain2wire-ci: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+          MINIO_KMS_SECRET_KEY: chain2wire-ci:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
         run: |
           docker run -d --name offsite-minio \
             -p 127.0.0.1:9000:9000 \
             -e MINIO_ROOT_USER="$MINIO_ROOT_USER" \
             -e MINIO_ROOT_PASSWORD="$MINIO_ROOT_PASSWORD" \
-            -e MINIO_KMS_SECRET_KEY="${MINIO_KMS_SECRET_KEY//: /:}" \
+            -e MINIO_KMS_SECRET_KEY="$MINIO_KMS_SECRET_KEY" \
             -e MINIO_KMS_AUTO_ENCRYPTION=on \
             quay.io/minio/minio:RELEASE.2025-06-13T11-33-47Z server /data
           for attempt in $(seq 1 40); do
