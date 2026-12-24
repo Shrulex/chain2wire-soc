@@ -9,7 +9,10 @@ pytest.importorskip("river")
 import numpy as np
 import pandas as pd
 
-from eval.run_tqh_c2_tta import binary_eligible_mask, derive_features, labels_from_frame, metrics, select_threshold, temporal_drift_diagnostic
+from eval.run_tqh_c2_tta import (
+    _adversarial_replay_stress, binary_eligible_mask, causal_classifier_alert_delay,
+    derive_features, labels_from_frame, metrics, select_threshold, temporal_drift_diagnostic,
+)
 
 
 def test_tqh_feature_engineering_excludes_nonfinite_rows_and_never_uses_identifiers():
@@ -109,3 +112,38 @@ def test_temporal_drift_diagnostic_handles_benign_only_capture_without_inventing
     assert result["median_post_onset_signal_delay_seconds"] is None
     assert result["benign_captures"] == 1
     assert result["benign_captures_with_any_drift_signal"] == 1
+
+
+
+def test_causal_classifier_alert_delay_uses_first_post_onset_alert_only():
+    frame = pd.DataFrame({
+        "capture_id": ["attack-a", "attack-a", "attack-a", "attack-a",
+                       "attack-b", "attack-b", "benign"],
+        "ts": [0.0, 2.0, 4.0, 9.0, 0.0, 3.0, 0.0],
+    })
+    labels = np.array([0, 0, 1, 1, 0, 1, 0])
+    predictions = np.array([True, False, False, True, False, False, True])
+    result = causal_classifier_alert_delay(frame, labels, predictions)
+    assert result["attack_captures"] == 2
+    assert result["captures_with_post_onset_classifier_alert"] == 1
+    assert result["captures_without_post_onset_classifier_alert"] == 1
+    assert result["captures_with_pre_onset_classifier_alert"] == 1
+    assert result["median_post_onset_alert_delay_seconds"] == 5.0
+
+
+def test_causal_classifier_alert_delay_rejects_misaligned_and_nonfinite_inputs():
+    frame = pd.DataFrame({"capture_id": ["a"], "ts": [float("nan")]})
+    with pytest.raises(ValueError, match="equal lengths"):
+        causal_classifier_alert_delay(frame, np.array([0]), np.array([], dtype=bool))
+    with pytest.raises(ValueError, match="timestamps must be finite"):
+        causal_classifier_alert_delay(frame, np.array([0]), np.array([False]))
+
+
+def test_adversarial_replay_stress_distinguishes_confidence_and_trusted_gates():
+    features = np.zeros((2, 5), dtype=np.float64)
+    probabilities = np.asarray([0.05, 0.10], dtype=np.float64)
+    result = _adversarial_replay_stress(features, probabilities, replay_rounds=5)
+    assert result["attempted_attack_updates"] == 10
+    assert result["confidence_only_gate_accepted_attack_updates"] == 10
+    assert result["trusted_feedback_gate_accepted_attack_updates"] == 0
+    assert result["confidence_only_final_update_count"] == 10
