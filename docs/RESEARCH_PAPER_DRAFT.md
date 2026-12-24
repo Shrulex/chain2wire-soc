@@ -1,8 +1,8 @@
-# Research Paper Draft — Chain2Wire-SOC
+# Chain2Wire-SOC — Research Paper: Architecture and Preliminary Evaluation
 
 **Working title:** Architecture and Preliminary Benchmarking of Chain2Wire-SOC for Multi-Stage CI/CD Attack Investigation  
 **Date:** 24 December 2026  
-**Status:** preliminary research draft; candidate PR #292 exact-head GNN, TTA, Bastet, verifier and reproducibility workflows passed. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation and R2 independent adjudication are open; the paper is not submission-ready.
+**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Prior tagged lab baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 quarantine/rollback merge `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. The exact-main workflows for this later commit are pending. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation and R2 independent adjudication remain open.
 
 ## Abstract
 
@@ -179,3 +179,10 @@ These are mixed and adverse findings. The central hypothesis—cross-layer prove
 ### Reproducibility and release status
 
 PR #292 contains candidate workflows for ten-minute mixed-load/backpressure recovery, sustained three-broker HA, dataset-manifest structure validation and clean-clone reproducibility. Their results must be cited only after exact-head runs complete and the candidate is merged. R2 independent ground truth, independent attack-family evaluation, an independently adjudicated incident corpus, separately administered offsite storage and third-party penetration review remain distinct limitations; none is resolved by a green CI pipeline.
+
+
+## Reproducibility and release record
+
+The tagged engineering baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7` passed 13 exact-main workflows: core CI #51609494060; security #51609494181; DEMO/LIVE #51609494111; GraphSAGE #51609494211; TTA #51609494084; Bastet #51609494146; verifier #51609494141; Redpanda HA #51609494163; backup/restore #51609494087; clean-clone #51609494241; TLS #51609494192; OIDC #51609494198; KEV #51609494095. PR #293 adds fail-closed pseudo-label quarantine/rollback. Its PR-head core #51623071362, security #51623071408, optional GNN #51623071353 and clean-clone #51623071434 passed on `3f53c3467d851f25aee9c5333b1bc7bf05801f20`; the merge commit `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` must be validated independently.
+
+Reproduction entry point: `git clone https://github.com/Shrulex/chain2wire-soc.git && cd chain2wire-soc && git checkout <tag-or-commit> && python -m pip install -r requirements/ci-py311-linux.lock && pytest -q`. Dataset acquisition, checksum verification and experiment runners are separately documented in `docs/research/DATASET_MANIFEST.md` and the individual R1–R4 protocols/results. The general test suite is not a substitute for downloading and rerunning each full experiment.
