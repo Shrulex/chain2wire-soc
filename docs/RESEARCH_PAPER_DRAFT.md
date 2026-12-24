@@ -1,7 +1,7 @@
 # Research Paper Draft — Chain2Wire-SOC
 
 **Working title:** Architecture and Preliminary Benchmarking of Chain2Wire-SOC for Multi-Stage CI/CD Attack Investigation  
-**Date:** 24 December 2026  
+**Date:** 24 December 2026 — final evidence refresh  
 **Status:** preliminary research draft; scoped public flow-edge GNN, independent benign/TTA, real-data ICJ and runtime-derived verifier mechanism experiments have been added. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; the paper is not submission-ready.
 
 ## Abstract
@@ -163,3 +163,28 @@ Chain2Wire-SOC provides a substantial integrated SOC pipeline with repeatable co
 ### Chronological sensitivity analysis
 
 To test sensitivity to the canonical T3 validation-before-training ordering, a separate strict chronological allowlist diagnostic trained on 10 April, validated on 11 April, and tested on 12–13 April 2018 (US/Eastern). Attack- and contaminated-labelled training processes were excluded from benign vocabulary construction. Executable novelty yielded TP=61, FP=104, FN=6, TN=77,388 (precision 36.97%, recall 91.04%, F1 52.59%, FPR 0.134%, MCC 0.580). Full-command novelty yielded TP=63, FP=7,412, FN=4, TN=70,080 (precision 0.843%, recall 94.03%, F1 1.67%, FPR 9.565%, MCC 0.084%). The strict and canonical outputs are not pooled. The apparent improvement over the canonical executable baseline is descriptive only: the training period and learned vocabulary differ, the test contains only 67 attack-labelled processes, and no multi-seed or confidence interval is available. The result remains a deterministic novelty baseline, not a graph/provenance model or evidence for the central hypothesis. See [workflow #51443043375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043375).
+
+
+## Additional final evidence and negative findings — 24 December 2026
+
+### Flow-interaction GraphSAGE and external benign transfer
+
+The final three-seed TQH-C2 GraphSAGE run [#51537768128](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537768128), artifact SHA-256 `b0771328e6dcb4f0a6888ee95fd8a5576ad5a4b756305579ffcbaf6e7f59ac1f`, retained a chronological per-capture context/target split. Testbed-D F1 ranged from 0.9640 to 0.9934. This is a profile holdout within a controlled testbed; Testbed D shares the Merlin C2 family with training Testbed B. On independent CESNET-QUIC22 known-service benign traffic, frozen GraphSAGE FPR was 78.90%, compared with 8.01% for the edge-logistic baseline. Three-seed gated TTA raised edge-logistic FPR to 8.19–8.25%; the day-cluster intervals overlap. This is negative external-transfer and adaptation evidence, not a production model result.
+
+### Attack-side TTA and temporal distribution shift
+
+The TQH-C2 attack-side replay [#51537768090](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537768090), artifact SHA-256 `3073083ac11ce77fdd2d87cfac00788f1a7fa83843f3dea9854d3ba04e39cf03`, found frozen and gated recall/FPR/F1 both 2.291%/1.338%/4.212%. The confidence-only gate accepted 23 pseudo-label updates, 3 of which were later-labelled C2 attacks. A retrospective KSWIN diagnostic emitted post-onset distribution-shift signals in 11 of 12 attack captures (median 746.86 seconds; p95 3,529.94 seconds). This is not classifier alert latency and does not establish causal detection delay.
+
+### Real-data ICJ comparison
+
+The Bastet experiment [#51504850518](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504850518) compared TF-IDF, local text-only LLM and prompt-separated ICJ on 20 repo-disjoint vulnerability-finding taxonomy test rows. Macro-F1 was 0.1606, 0.0694 and 0.0667 respectively. The Judge selected Access Control for every test row. The dataset is CC BY-NC 4.0 and the downloaded CSV did not expose row-level reviewer identities/status. This is not an incident-level SOC triage benchmark; the result provides no ICJ lift.
+
+### Deterministic verification ablation boundary
+
+The four-row M4-E2 mechanism experiment [#51535467476](https://github.com/Shrulex/chain2wire-soc/actions/runs/51535467476) now derives labels from raw Foundry invariant values and sinkhole transfer bytes rather than hand-authored attack booleans. However, the verifier-only score is circular because the raw execution oracle reuses the same verifier executions; four rows reuse two base Forge and two package executions. No group-bootstrap interval is reported. The central deterministic-verification efficacy claim remains untested.
+
+## Reproducibility and deployment boundary
+
+Latest main: `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`. Three-broker Redpanda HA, encrypted offsite S3 API publication/read-back and cross-runner restore, Keycloak OIDC lifecycle/RBAC, and dual-runtime DEMO/LIVE Compose integration have passed in CI. These are bounded single-host/self-hosted integration results. Production LIVE remains NO-GO pending a separately administered remote backup site and host-loss restore, multi-host broker fault domains, production IdP/secret custody, external penetration review and sustained multi-host SLO evidence.
+
+**Paper status:** preliminary and not submission-ready. The central hypothesis remains unproven. A real, independently adjudicated SOC incident dataset and an independent deterministic-verification oracle are required before claiming reduced false positives or improved real-world multi-stage attack detection.
