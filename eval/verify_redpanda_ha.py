@@ -10,6 +10,7 @@ from pathlib import Path
 
 from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer
 from kafka.admin import NewTopic
+from kafka.structs import TopicPartition
 from kafka.errors import KafkaError
 
 TOPIC = "chain2wire-ha-acceptance"
@@ -75,25 +76,48 @@ def wait_for_isr(
     expected: int, *, timeout_seconds: int = 150,
     bootstrap_servers: list[str] | None = None,
 ) -> list[dict]:
+    """Read broker metadata without routing admin requests through a failed controller."""
     deadline = time.time() + timeout_seconds
     last_error: Exception | None = None
     while time.time() < deadline:
-        admin = None
+        consumer = None
         try:
-            admin = admin_client(bootstrap_servers)
-            partitions = _partitions(admin)
+            consumer = KafkaConsumer(
+                bootstrap_servers=bootstrap_servers or BOOTSTRAP.split(","),
+                client_id="chain2wire-ha-metadata-probe",
+                enable_auto_commit=False,
+                request_timeout_ms=10_000,
+                api_version_auto_timeout_ms=10_000,
+            )
+            partition_ids = consumer.partitions_for_topic(TOPIC) or set()
+            if len(partition_ids) != 3:
+                raise RuntimeError(f"expected 3 topic partitions, observed {len(partition_ids)}")
+            cluster = consumer._client.cluster
+            partitions = []
+            for partition_id in sorted(partition_ids):
+                topic_partition = TopicPartition(TOPIC, partition_id)
+                replicas = cluster.replicas_for_partition(topic_partition) or []
+                isr = cluster.isr_for_partition(topic_partition) or []
+                leader = cluster.leader_for_partition(topic_partition)
+                partitions.append({
+                    "partition": partition_id,
+                    "replicas": list(replicas),
+                    "isr": list(isr),
+                    "leader": leader,
+                })
             if all(
-                len(partition.get("isr", [])) == expected
-                and int(partition.get("leader", -1)) >= 0
-                and len(partition.get("replicas", [])) == 3
+                len(partition["isr"]) == expected
+                and partition["leader"] is not None
+                and partition["leader"] >= 0
+                and len(partition["replicas"]) == 3
                 for partition in partitions
             ):
                 return partitions
         except Exception as exc:
             last_error = exc
         finally:
-            if admin is not None:
-                admin.close()
+            if consumer is not None:
+                consumer.close()
         time.sleep(2)
     raise TimeoutError(f"partitions did not converge to ISR={expected}; last_error={last_error}")
 
@@ -224,6 +248,7 @@ def run(phase: str) -> dict:
             admin.create_topics([
                 NewTopic(
                     TOPIC, num_partitions=3, replication_factor=3,
+                    topic_configs={"min.insync.replicas": "2"},
                 )
             ], timeout_ms=30_000)
         finally:
