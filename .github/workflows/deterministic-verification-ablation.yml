@@ -26,6 +26,7 @@ on:
       - "TODO.md"
 
 permissions:
+      - "docs/release/V1.0.0_RC_NOTES.md"
   contents: read
 
 jobs:
