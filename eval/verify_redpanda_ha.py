@@ -77,6 +77,7 @@ def wait_for_partition_leaders(
     *, timeout_seconds: int = 150,
     bootstrap_servers: list[str] | None = None,
     allowed_leaders: set[int] | None = None,
+    expected_isr: set[int] | None = None,
     stable_rounds: int = 3,
 ) -> list[dict]:
     """Read broker metadata without routing admin requests through a failed controller."""
@@ -118,6 +119,7 @@ def wait_for_partition_leaders(
                 and partition["leader"] >= 0
                 and (allowed_leaders is None or partition["leader"] in allowed_leaders)
                 and set(partition["replicas"]) == {0, 1, 2}
+                and (expected_isr is None or set(partition["isr"]) == expected_isr)
                 for partition in partitions
             )
             if healthy:
@@ -318,7 +320,7 @@ def run(phase: str) -> dict:
             ], timeout_ms=30_000)
         finally:
             admin.close()
-        partitions = wait_for_partition_leaders(allowed_leaders={0, 1, 2})
+        partitions = wait_for_partition_leaders(allowed_leaders={0, 1, 2}, expected_isr={0, 1, 2})
         production = _produce(range(0, MESSAGES_PER_PHASE))
         result = {
             "partition_replication": [
@@ -335,6 +337,7 @@ def run(phase: str) -> dict:
         partitions = wait_for_partition_leaders(
             bootstrap_servers=surviving,
             allowed_leaders={1, 2},
+            expected_isr={1, 2},
         )
         print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         production = _produce(range(MESSAGES_PER_PHASE, 2 * MESSAGES_PER_PHASE), bootstrap_servers=surviving)
@@ -384,7 +387,7 @@ def run(phase: str) -> dict:
                 f"expected broker node IDs [0, 1, 2], observed {recovered_broker_ids}; "
                 f"cluster_info_keys={sorted(cluster_info) if isinstance(cluster_info, dict) else type(cluster_info).__name__}"
             )
-        partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
+        partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2}, expected_isr={0, 1, 2})
         broker_recovery_seconds = time.time() - recovery_started_epoch
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         production = _produce(range(2 * MESSAGES_PER_PHASE, 3 * MESSAGES_PER_PHASE))
