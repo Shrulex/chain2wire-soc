@@ -59,7 +59,8 @@ def test_current_fixture_is_v2_and_all_oracle_rows_are_accounted_for():
     full = triage["full_investigator_challenger_judge"]
     matrix = full["confusion_matrix"]
     assert sum(sum(row.values()) for row in matrix.values()) == 16
-    assert set(triage["per_scenario"]) == {
+    assert len(triage["per_scenario"]) == 16
+    assert set(triage["per_scenario"][0]) == {
         "scenario_id", "ground_truth_disposition", "m5_disposition",
         "explicit_code_flow_edge", "ground_truth_cross_layer_link",
         "linked_alert_ids", "verifier_count",
