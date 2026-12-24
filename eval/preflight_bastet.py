@@ -41,6 +41,8 @@ def inspect_csv(path: Path) -> dict[str, Any]:
         tag_counts: dict[str, int] = {}
         subtag_counts: dict[str, int] = {}
         sample_properties: list[str] = []
+        sample_repo_paths: list[str] = []
+        tag_groups: dict[str, set[str]] = {}
         for row in reader:
             rows += 1
             if (row.get("tag") or "").strip() or (row.get("subtag") or "").strip():
@@ -54,6 +56,12 @@ def inspect_csv(path: Path) -> dict[str, Any]:
                     project_values.add(value)
                 if key == "tag":
                     tag_counts[value] = tag_counts.get(value, 0) + 1
+                    repo = (row.get("repo_path") or "").strip()
+                    for tag in (part.strip() for part in value.split(",")):
+                        if tag and repo:
+                            tag_groups.setdefault(tag, set()).add(repo)
+                if key == "repo_path" and len(sample_repo_paths) < 20:
+                    sample_repo_paths.append(value)
                 if key == "subtag":
                     subtag_counts[value] = subtag_counts.get(value, 0) + 1
                 if key == "reviewed_status":
@@ -71,6 +79,8 @@ def inspect_csv(path: Path) -> dict[str, Any]:
             "tag_counts": dict(sorted(tag_counts.items())),
             "subtag_counts": dict(sorted(subtag_counts.items())),
             "sample_property_ids": sample_properties,
+            "sample_repo_paths": sample_repo_paths,
+            "tag_group_counts": {key: len(value) for key, value in sorted(tag_groups.items())},
         }
 
 def inspect_zip(path: Path) -> dict[str, Any]:
@@ -87,6 +97,9 @@ def inspect_zip(path: Path) -> dict[str, Any]:
         root_license_paths: list[str] = []
         spdx_counts: dict[str, int] = {}
         sample_paths: list[str] = []
+        repo_license_map: dict[str, str] = {}
+        solidity_spdx_counts: dict[str, int] = {}
+        solidity_spdx_by_repo: dict[str, dict[str, int]] = {}
         for member in members:
             parts = Path(member.filename).parts
             suffix = Path(member.filename).suffix.lower() or "[no extension]"
@@ -115,6 +128,15 @@ def inspect_zip(path: Path) -> dict[str, Any]:
                                 "UNCLASSIFIED"
                             )
                             spdx_counts[inferred] = spdx_counts.get(inferred, 0) + 1
+            if suffix == ".sol" and member.file_size <= 2 * 1024 * 1024:
+                header = archive.read(member)[:4096].decode("utf-8", "replace")
+                match = re.search(r"SPDX-License-Identifier:\\s*([A-Za-z0-9.+-]+)", header)
+                if match:
+                    identifier = match.group(1)
+                    solidity_spdx_counts[identifier] = solidity_spdx_counts.get(identifier, 0) + 1
+                    if len(parts) >= 2 and parts[0] == "repos":
+                        counts = solidity_spdx_by_repo.setdefault(parts[1], {})
+                        counts[identifier] = counts.get(identifier, 0) + 1
             if suffix == ".sample" and len(sample_paths) < 30:
                 sample_paths.append(member.filename)
         return {
@@ -124,6 +146,9 @@ def inspect_zip(path: Path) -> dict[str, Any]:
             "repo_count": len(repo_roots),
             "root_license_file_count": len(root_license_paths),
             "root_license_spdx_or_text_counts": dict(sorted(spdx_counts.items())),
+            "root_license_map": dict(sorted(repo_license_map.items())),
+            "solidity_file_spdx_counts": dict(sorted(solidity_spdx_counts.items())),
+            "solidity_spdx_by_repo": {key: dict(sorted(value.items())) for key, value in sorted(solidity_spdx_by_repo.items())},
             "sample_file_examples": sorted(sample_paths),
             "solidity_source_count": sum(
                 member.filename.lower().endswith(".sol") for member in members
