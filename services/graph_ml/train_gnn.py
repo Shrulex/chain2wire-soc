@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from eval.benchmark import validate_training_dataset_manifest
 from services.graph_ml.dataset import CodeTrainingSample, load_training_jsonl
 from services.graph_ml.pyg_adapter import FEATURE_DIM, to_pyg_heterodata
 
@@ -68,6 +69,48 @@ def _average_precision(probabilities: list[float], labels: list[int]) -> float:
 
 
 def train(args: argparse.Namespace) -> dict[str, Any]:
+    if not __import__("re").fullmatch(r"[0-9a-fA-F]{7,40}", args.source_commit):
+        raise ValueError("--source-commit must be a 7-40 character hexadecimal Git SHA")
+
+    dataset_path = Path(args.dataset)
+    samples = load_training_jsonl(dataset_path)
+    reviewed_manifest, manifest_sha256 = validate_training_dataset_manifest(
+        args.manifest, dataset_path, samples[0].dataset_id
+    )
+    dataset_sha256 = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
+    train_samples = [sample for sample in samples if sample.split == "train"]
+    validation_samples = [sample for sample in samples if sample.split == "validation"]
+    test_samples = [sample for sample in samples if sample.split == "test"]
+    partitions = {
+        "train": train_samples,
+        "validation": validation_samples,
+        "test": test_samples,
+    }
+    for split_name, split_samples in partitions.items():
+        if not split_samples:
+            raise ValueError(f"{split_name} split must not be empty")
+        split_labels = [value for sample in split_samples for value in sample.labels.values()]
+        if set(split_labels) != {0, 1}:
+            raise ValueError(f"{split_name} split must contain both binary node labels")
+        for label in (0, 1):
+            independent_groups = {
+                sample.group_id for sample in split_samples
+                if label in sample.labels.values()
+            }
+            if len(independent_groups) < 2:
+                raise ValueError(
+                    f"{split_name} split must represent node label {label} in at least two independent groups"
+                )
+
+    first_bundle = to_pyg_heterodata(train_samples[0].graph)
+    expected_metadata = first_bundle.data.metadata()
+    for sample in samples[1:]:
+        metadata = to_pyg_heterodata(sample.graph).data.metadata()
+        if metadata != expected_metadata:
+            raise ValueError(
+                "all graph samples must share identical node and edge type schemas"
+            )
+
     try:
         import torch
         import torch.nn.functional as F
@@ -82,18 +125,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
-    dataset_path = Path(args.dataset)
-    samples = load_training_jsonl(dataset_path)
-    train_samples = [sample for sample in samples if sample.split == "train"]
-    validation_samples = [
-        sample for sample in samples if sample.split == "validation"
-    ]
-    test_samples = [sample for sample in samples if sample.split == "test"]
-    if not train_samples or not validation_samples or not test_samples:
-        raise ValueError("train, validation, and test samples are all required")
-
-    first_bundle = to_pyg_heterodata(train_samples[0].graph)
-    node_types, edge_types = first_bundle.data.metadata()
+    node_types, edge_types = expected_metadata
     model = HeterogeneousCodeSliceScorer(
         node_types=node_types,
         edge_types=edge_types,
@@ -186,9 +218,11 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
                 "model_version": "rgcn-gatv2-0.1.0",
                 "schema_version": "0.1.0",
                 "seed": args.seed,
-                "dataset_sha256": hashlib.sha256(
-                    dataset_path.read_bytes()
-                ).hexdigest(),
+                "dataset_sha256": dataset_sha256,
+                "dataset_manifest_sha256": manifest_sha256,
+                "dataset_id": samples[0].dataset_id,
+                "source_commit": args.source_commit.lower(),
+                "license_review": reviewed_manifest["license_review"],
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
             torch.save(checkpoint, output_path)
@@ -200,7 +234,10 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     result = {
         "model_version": "rgcn-gatv2-0.1.0",
         "checkpoint": str(output_path),
-        "dataset_sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest(),
+        "dataset_sha256": dataset_sha256,
+        "dataset_manifest_sha256": manifest_sha256,
+        "dataset_id": samples[0].dataset_id,
+        "source_commit": args.source_commit.lower(),
         "seed": args.seed,
         "best_validation_average_precision": best_validation_ap,
         "held_out_test_average_precision": test_ap,
@@ -216,6 +253,8 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", required=True, help="Curated graph-label JSONL")
+    parser.add_argument("--manifest", required=True, help="Reviewed dataset manifest bound to exact JSONL SHA-256")
+    parser.add_argument("--source-commit", required=True, help="Chain2Wire source Git commit SHA")
     parser.add_argument("--output", default="artifacts/graph-ml/best.pt")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--hidden-dim", type=int, default=64)
