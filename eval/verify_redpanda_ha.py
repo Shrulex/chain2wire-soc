@@ -16,6 +16,7 @@ TOPIC = "chain2wire-ha-acceptance"
 MESSAGES_PER_PHASE = 300
 SUSTAINED_RATE_PER_SECOND = 10.0
 MINIMUM_OBSERVED_RATE_PER_SECOND = 8.0
+MIN_IN_SYNC_REPLICAS = 2
 BOOTSTRAP = os.getenv(
     "KAFKA_BOOTSTRAP_SERVERS",
     "redpanda-0:9092,redpanda-1:9092,redpanda-2:9092",
@@ -303,6 +304,7 @@ def _record(phase: str, result: dict) -> None:
         "producer_acks": "all",
         "sustained_rate_target_per_second": SUSTAINED_RATE_PER_SECOND,
         "minimum_observed_rate_per_second": MINIMUM_OBSERVED_RATE_PER_SECOND,
+        "minimum_in_sync_replicas": MIN_IN_SYNC_REPLICAS,
         "messages_per_phase": MESSAGES_PER_PHASE,
         "bootstrap_servers": "redpanda-0/1/2 internal Docker network",
     }
@@ -310,7 +312,8 @@ def _record(phase: str, result: dict) -> None:
         "Three brokers share one Docker host and one failure domain; this is a quorum/failover lab, not multi-AZ or host-loss HA.",
         "Plaintext Kafka is isolated to a private test-only Docker network; production TLS/SASL/ACL deployment is a separate control.",
         "The test validates Kafka replication and client recovery, not PostgreSQL/object-store multi-region failover.",
-        "The measured broker_recovery_seconds starts when the recovery phase process begins, after the workflow restarts both stopped brokers; it includes broker join and stable partition leader/ISR convergence, not the external Docker restart command.",
+        "The measured broker_recovery_seconds starts before the workflow Docker restart command and ends after all three brokers are present, leaders are stable and all replicas are back in ISR.",
+        "During one-broker loss, kafka-python ISR metadata may retain the offline replica until broker failure detection completes; acceptance therefore verifies leader placement and successful acks=all writes with min.insync.replicas=2, then requires full ISR on recovery.",
         "Backlog drain is measured by consuming all 900 acknowledged records after the recovery production phase; it is a bounded single-host lab measurement, not a production queue SLO.",
     ]
     RESULTS_PATH.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -323,7 +326,7 @@ def run(phase: str) -> dict:
             admin.create_topics([
                 NewTopic(
                     TOPIC, num_partitions=3, replication_factor=3,
-                    
+                    topic_configs={"min.insync.replicas": str(MIN_IN_SYNC_REPLICAS)},
                 )
             ], timeout_ms=30_000)
         finally:
@@ -345,7 +348,6 @@ def run(phase: str) -> dict:
         partitions = wait_for_partition_leaders(
             bootstrap_servers=surviving,
             allowed_leaders={1, 2},
-            expected_isr={1, 2},
         )
         print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         production = _produce(range(MESSAGES_PER_PHASE, 2 * MESSAGES_PER_PHASE), bootstrap_servers=surviving)
