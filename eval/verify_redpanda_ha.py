@@ -94,14 +94,16 @@ def wait_for_isr(
             cluster = consumer._client.cluster
             partitions = []
             for partition_id in sorted(partition_ids):
-                metadata = cluster.partition_metadata(TOPIC, partition_id)
+                # kafka-python exposes only the leader via public methods;
+                # replica/ISR arrays live in its cached PartitionMetadata.
+                metadata = cluster._partitions.get(TOPIC, {}).get(partition_id)
                 if metadata is None:
                     raise RuntimeError(f"metadata missing for partition {partition_id}")
                 partitions.append({
                     "partition": partition_id,
-                    "replicas": list(metadata.replicas or []),
-                    "isr": list(metadata.isr or []),
-                    "leader": metadata.leader,
+                    "replicas": list(metadata.replica_nodes or []),
+                    "isr": list(metadata.isr_nodes or []),
+                    "leader": metadata.leader_id,
                 })
             if all(
                 len(partition["isr"]) == expected
