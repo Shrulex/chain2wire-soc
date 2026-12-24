@@ -239,10 +239,39 @@ def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> 
     return error_name
 
 
+def classify_recovered_message_ids(message_ids: list[int]) -> dict:
+    expected = set(range(3 * MESSAGES_PER_PHASE))
+    counts: dict[int, int] = {}
+    for message_id in message_ids:
+        counts[message_id] = counts.get(message_id, 0) + 1
+    observed = {message_id for message_id in counts if message_id in expected}
+    missing = sorted(expected - observed)
+    duplicates = sorted(message_id for message_id, count in counts.items() if count > 1)
+    unexpected = sorted(message_id for message_id in counts if message_id not in expected)
+    if missing:
+        raise AssertionError(f"recovery read missed acknowledged message IDs: {missing[:20]}")
+    if duplicates:
+        raise AssertionError(f"recovery read observed duplicate message IDs: {duplicates[:20]}")
+    if set(unexpected) - {999}:
+        raise AssertionError(f"recovery read observed unexpected message IDs: {unexpected}")
+    return {
+        "expected_acknowledged_messages": len(expected),
+        "observed_acknowledged_messages": len(observed),
+        "missing_acknowledged_messages": missing,
+        "duplicate_message_ids": duplicates,
+        "unacknowledged_probe_visible_after_recovery": 999 in unexpected,
+        "unexpected_message_ids": unexpected,
+        "quorum_loss_probe_semantics": (
+            "ambiguous producer outcome: a timed-out write may still be appended/committed after recovery; "
+            "consumers must deduplicate using a stable event/message ID"
+        ),
+    }
+
+
 def _consume_expected() -> dict:
+    message_ids: list[int] = []
     expected = set(range(3 * MESSAGES_PER_PHASE))
     observed: set[int] = set()
-    unexpected: set[int] = set()
     consumer = KafkaConsumer(
         TOPIC,
         bootstrap_servers=BOOTSTRAP.split(","),
@@ -268,37 +297,30 @@ def _consume_expected() -> dict:
                         message_id = int(message.key.decode())
                     except Exception:
                         continue
+                    message_ids.append(message_id)
                     if message_id in expected:
                         observed.add(message_id)
-                    else:
-                        unexpected.add(message_id)
+        if not expected.issubset(observed):
+            missing = sorted(expected - observed)
+            raise AssertionError(f"recovery read missed acknowledged message IDs: {missing[:20]}")
+        # Drain any immediately available trailing record (including the
+        # unacknowledged quorum-loss probe) without treating a timeout as proof
+        # that the broker did not append it.
+        for _ in range(3):
+            records = consumer.poll(timeout_ms=500, max_records=500)
+            if not records:
+                continue
+            for batch in records.values():
+                for message in batch:
+                    try:
+                        message_ids.append(int(message.key.decode()))
+                    except Exception:
+                        continue
     finally:
         consumer.close()
-    missing = sorted(expected - observed)
-    if missing:
-        raise AssertionError(f"recovery read missed acknowledged message IDs: {missing[:20]}")
-    return {
-        "expected_acknowledged_messages": len(expected),
-        "observed_acknowledged_messages": len(observed),
-        "missing_acknowledged_messages": missing,
-        "unacknowledged_probe_visible_after_recovery": 999 in unexpected,
-        "unacknowledged_probe_outcome": _unacknowledged_probe_outcome(unexpected),
-        "unacknowledged_probe_semantics": (
-            "delivery outcome is unknown after a producer timeout; the record may or may not become visible after recovery, "
-            "and is never counted among the 900 acknowledged records"
-        ),
-        "unexpected_message_ids": sorted(unexpected),
-        "backlog_drain_seconds": time.monotonic() - drain_started,
-    }
-
-
-def _unacknowledged_probe_outcome(unexpected: set[int]) -> str:
-    """Describe a timed-out Kafka write without claiming delivery certainty."""
-    return (
-        "visible_after_recovery_delivery_outcome_unknown"
-        if 999 in unexpected
-        else "not_observed_delivery_outcome_unknown"
-    )
+    result = classify_recovered_message_ids(message_ids)
+    result["backlog_drain_seconds"] = time.monotonic() - drain_started
+    return result
 
 
 def _record(phase: str, result: dict) -> None:
@@ -327,6 +349,7 @@ def _record(phase: str, result: dict) -> None:
         "The measured broker_recovery_seconds starts before the workflow Docker restart command and ends after all three brokers are present, leaders are stable and all replicas are back in ISR.",
         "During one-broker loss, kafka-python ISR metadata may retain the offline replica until broker failure detection completes; acceptance therefore verifies leader placement and successful acks=all writes with min.insync.replicas=2, then requires full ISR on recovery.",
         "Backlog drain is measured by consuming all 900 acknowledged records after the recovery production phase; it is a bounded single-host lab measurement, not a production queue SLO.",
+        "A quorum-loss write that times out has an ambiguous outcome: it may become visible after replica recovery. The test permits at most one such probe and fails on duplicate IDs; consumers must deduplicate using stable IDs because the pipeline is at-least-once.",
     ]
     RESULTS_PATH.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
