@@ -30,9 +30,9 @@ export function isAllowedLiveApiBase(value: string | undefined): boolean {
     if (base.username || base.password || base.search || base.hash || base.pathname !== "/") return false;
 
     const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-    // "live-api" is the fixed service name on the private Compose network.
-    // It is intentionally the only non-loopback host allowed to use HTTP.
-    const privateComposeHosts = new Set(["live-api"]);
+    // These exact service names are private east-west endpoints on Compose/Kubernetes networks.
+    // They are the only non-loopback hosts allowed to use HTTP; public ingress remains HTTPS.
+    const privateComposeHosts = new Set(["live-api", "chain2wire-live-api"]);
     if (
       base.protocol !== "https:"
       && !localHosts.has(base.hostname.toLowerCase())
