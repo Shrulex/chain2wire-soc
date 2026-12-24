@@ -173,11 +173,11 @@ CESNET-QUIC22 (CC BY 4.0; DOI 10.5281/zenodo.7963302) contributed 80,013 target 
 | Gated TTA, seed 43 | 8.249% | 8.023–8.465% |
 | Gated TTA, seed 44 | 8.186% | 7.976–8.412% |
 
-The GraphSAGE model transfers poorly to this independent benign cohort. Gated TTA slightly worsens the edge-logistic FPR point estimate; the confidence intervals overlap. A separate labelled TQH attack TTA replay has recall 0.0229/FPR 0.0134 at the fixed threshold and accepts 23 pseudo-label updates, including three attack-labelled flows. Detection delay and replay/poisoning stress tests remain open.
+The GraphSAGE model transfers poorly to this independent benign cohort. Gated TTA slightly worsens the edge-logistic FPR point estimate; the confidence intervals overlap. A separate labelled TQH attack TTA replay has recall 2.291%/FPR 1.338% at the fixed threshold; causal first-alert delay was median 234.93 s and p95 955.57 s. Confidence-only adaptation accepted eight malicious updates across three seeds and 100/9,820 in forced replay. Independent attack-family validation and analyst-confirmed feedback/rollback remain open.
 
 ### Bastet real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The repo-disjoint split used 27 train, 10 validation and five test groups (20 test rows). The local Qwen2.5-0.5B model served prompt-separated Investigator, Challenger and Judge roles.
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The expanded four-fold repository-disjoint split used 33 test findings across nine repositories, with the available 166-row single-tag CSV. The local Qwen2.5-0.5B model served prompt-separated Investigator, Challenger and Judge roles.
 
 | Method | Accuracy | Macro-F1 |
 |---|---:|---:|
@@ -185,7 +185,7 @@ The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task
 | Local LLM text-only | 0.25 | 0.0694 |
 | Local LLM ICJ | 0.25 | 0.0667 |
 
-The Judge selected Access Control for all 20 test rows. ICJ shows no lift and is slower than text-only. The public CSV has incomplete reviewer-level provenance and the test set is small.
+The fixed Judge predicted Access Control on 32/33 rows and abstained once. The reverse-label-order diagnostic on the same inputs reached macro-F1 0.1139 with 18.18% human review, still below TF-IDF. ICJ shows no lift. The public CSV lacks the full paper-reported 849 annotations and reviewer-status metadata.
 
 ### Runtime-derived deterministic-verification mechanism ablation
 
@@ -197,7 +197,7 @@ PR #276 added full-history Gitleaks, Trivy configuration and dependency scans, a
 
 ### Current acceptance boundary
 
-Encrypted PostgreSQL backup and cross-runner restore passed in [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055), but no operator-owned offsite target or host-loss restore has been proven. The Render deployment remains a synthetic read-only showcase. Multi-broker failover and Keycloak OIDC/RBAC lifecycle workflows are still under validation in PRs #273 and #270 at this report snapshot. Production LIVE remains NO-GO.
+Encrypted PostgreSQL backup and cross-runner restore passed in [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055), but no operator-owned offsite target or host-loss restore has been proven. The Render deployment remains a synthetic read-only showcase. Three-broker single-host HA and Keycloak OIDC/RBAC lifecycle tests passed on the prior tagged baseline; multi-host HA and production identity-provider configuration remain external deployment gates. Production LIVE remains NO-GO.
 
 
 ## 11. Latest research closeout update — 24 December 2026
