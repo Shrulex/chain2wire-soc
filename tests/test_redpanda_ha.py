@@ -5,6 +5,14 @@ pytest.importorskip("kafka")
 from eval.verify_redpanda_ha import TOPIC, _consume_expected, _expect_quorum_write_failure
 
 
+def test_three_broker_configuration_requires_explicit_unique_node_ids():
+    from pathlib import Path
+
+    compose = Path("compose.ha.yaml").read_text(encoding="utf-8")
+    for node_id in range(3):
+        assert f"redpanda.node_id={node_id}" in compose
+
+
 def test_ha_acceptance_topic_name_is_stable():
     assert TOPIC == "chain2wire-ha-acceptance"
 
