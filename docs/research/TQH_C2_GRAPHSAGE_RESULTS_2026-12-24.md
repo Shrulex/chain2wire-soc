@@ -62,3 +62,15 @@ The same [run #51506601050](https://github.com/Shrulex/chain2wire-soc/actions/ru
 | 44 | 8.0074% | 8.1862% | 89 | 189 |
 
 Day-cluster bootstrap 95% intervals: frozen 7.8148–8.2226%; adapted 7.9907–8.4514% (seed 42), 8.0232–8.4647% (seed 43), 7.9758–8.4115% (seed 44). The intervals overlap; the point estimates are slightly worse after adaptation. This is a negative/neutral transfer result, not an adaptation improvement. CESNET has no attack labels, so attack recall and poisoning rate cannot be estimated there. The GNN's independent-benign FPR remains 78.90%, so the graph model is not production-safe on this external cohort.
+
+## Retrospective KSWIN timing and pseudo-label poisoning diagnostic
+
+The updated held-out TTA workflow [run #51537428369](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537428369) retained the original replay protocol and added a capture-level timing diagnostic. The artifact SHA-256 is `7c78d72f96638c10eb8a3a78df52062312d3ede6b96d48b050c22a3fb6009124`.
+
+Across the 12 held-out attack-containing captures, KSWIN emitted at least one post-onset feature-distribution signal in 11 captures; one capture had no post-onset signal. No capture had a signal before its first labelled C2 flow. The median time from first labelled C2 flow to the first subsequent KSWIN signal was 746.86 seconds (12.45 minutes); the 95th percentile was 3,529.94 seconds (58.83 minutes). Thirty drift windows were signalled across the full replay. There were no benign-only captures in Testbed D, so this run cannot estimate benign drift-alert frequency.
+
+This is a **retrospective distribution-shift timing diagnostic**, not a classifier alert or causal detection delay. The first C2 label is used only after replay to calculate timing; it is not passed to KSWIN or the pseudo-label update gate.
+
+At the validation-selected threshold, frozen and pseudo-label-gated results remained identical: recall 2.291%, FPR 1.338%, F1 4.212%. Pseudo-label adaptation accepted 23 updates, including 3 flows later identified as malicious C2 (13.0% of accepted updates). This is direct evidence that the current confidence-only pseudo-label gate can absorb attack flows and did not improve this test. The oracle-confirmed-benign upper bound accepted 20 updates and no attack flows, but is not deployable feedback.
+
+**R4 remains open.** The attack-side replay has only one model/drift seed and uses the same controlled testbed's labels. It does not supply an independent attack benchmark, adversarial feature/replay poisoning stress, or operational detection latency. The independent CESNET benign TTA experiment remains negative/neutral and cannot estimate attack recall because CESNET labels are benign service classes only.
