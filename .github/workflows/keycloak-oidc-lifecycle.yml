@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install project test dependencies
-        run: python -m pip install -e ".[dev]" "PyJWT[crypto]==2.10.1"
+        run: python -m pip install -e ".[dev,service,live]"
       - name: Start isolated Keycloak test realm
         run: |
           docker run -d --name chain2wire-keycloak \
