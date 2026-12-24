@@ -1,8 +1,8 @@
 # Chain2Wire-SOC — Presentation Outline
 
 **Audience:** final-year project review / technical examiner  
-**Target length:** 12–15 slides, 10–12 minutes  
-**Status:** outline draft; align figures/screenshots with the final local demo before presenting.
+**Target length:** 15 slides, 10–12 minutes  
+**Status:** 24 December 2026 evidence update; align figures/screenshots with the final local demo before presenting.
 
 ## Slide 1 — Title
 - Chain2Wire-SOC: provenance-aware security operations for multi-stage CI/CD attack investigation.
@@ -46,6 +46,8 @@
 - DEMO: 30-event backlog, consumer loss/rejoin, RLS/reset boundary.
 - LIVE: 48-event backlog, broker/database/object-store recovery, JWT revocation persistence.
 - Evidence links and event IDs survive restart.
+- Encrypted PostgreSQL backup/restore across separate CI runners.
+- k6: 720 requests, zero failures, 14.68 ms p95; single-host synthetic benchmark.
 - Dashboard returns 200; SOAR not executed.
 
 ## Slide 9 — Public Render verification
@@ -67,17 +69,27 @@
 - Similar recall but full-command baseline has many more false positives.
 - Explain audited REAPr negative semantics and contamination exclusion.
 
-## Slide 12 — What is proven and what is not
-- Proven: working pipeline, controlled failure/recovery, evidence-link integrity, read-only public surface, reproducible baselines.
-- Not proven: GNN superiority, deterministic-verification lift, multi-agent triage lift, benign FPR on CAM-LDS, production readiness.
+## Slide 12 — TQH-C2 GraphSAGE and independent benign transfer
+- Three GraphSAGE seeds: Testbed-D holdout AP 0.9559–1.0000, F1 0.9640–0.9934.
+- External CESNET known-service benign cohort: frozen GNN FPR 78.90%.
+- Edge-logistic baseline FPR 8.007%; three-seed gated TTA FPR 8.187–8.249%.
+- Interpretation: strong internal holdout does not transfer; TTA does not improve benign FPR.
 
-## Slide 13 — Remaining work
-- Graph/provenance detector training and ablations.
-- Deterministic verification and I-C-J stage ablations.
-- Drift/TTA chronological evaluation.
-- Off-host DR, multi-broker HA, external IdP, independent security review.
+## Slide 13 — Real-data ICJ and deterministic verification
+- Bastet vulnerability-finding taxonomy: ICJ macro-F1 0.0667; text-only LLM 0.0694; TF-IDF 0.1606.
+- Judge selected Access Control for all 20 test rows; no ICJ lift.
+- M4-E2 verifier mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
+- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim.
 
-## Slide 14 — Conclusion and demo plan
-- Chain2Wire-SOC is ready for controlled academic/lab demonstration.
-- LIVE production remains NO-GO.
-- Demo sequence: start local DEMO, run one scenario, inspect incident/evidence, show API/dashboard, then show LIVE acceptance artifact and research results.
+## Slide 14 — Security, operations and production boundary
+- Gitleaks full history: 0 findings; Trivy config/dependency: 0 HIGH/CRITICAL; Syft SBOM: 126 components.
+- k6: 720 requests, zero failures, p95 14.68 ms.
+- Encrypted cross-runner backup/restore passed; durable offsite/host-loss recovery remains open.
+- Render is synthetic read-only; no public LIVE data plane; SOAR remains dry-run.
+
+## Slide 15 — Conclusion and remaining gates
+- Chain2Wire-SOC is ready for a controlled academic/lab demonstration.
+- The central cross-layer provenance + deterministic-verification hypothesis remains unproven; negative findings are reported honestly.
+- Multi-broker failover and Keycloak OIDC/RBAC lifecycle validation are pending at this report snapshot.
+- Browser E2E, external security review, durable off-host DR, production SLOs and independent detection effectiveness remain gates.
+- Demo sequence: start local DEMO, run one scenario, inspect incident/evidence, show API/dashboard, then show acceptance and research artifacts.
