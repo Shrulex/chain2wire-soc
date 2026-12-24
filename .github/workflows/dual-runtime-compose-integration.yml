@@ -246,7 +246,7 @@ jobs:
             -e K6_INGEST_TOKENS_JSON="$K6_INGEST_TOKENS_JSON" \
             -v "$PWD/tests/load/live_ingest.js:/scripts/live_ingest.js:ro" \
             -v "$PWD/artifacts/load:/out" \
-            grafana/k6:0.54.0 run --summary-export=/out/k6-summary.json /scripts/live_ingest.js
+            grafana/k6:0.54.0 run /scripts/live_ingest.js
 
       - name: Validate load benchmark thresholds and emit report
         run: python -m eval.verify_k6_summary
