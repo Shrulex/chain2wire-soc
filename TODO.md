@@ -118,3 +118,5 @@
 ## Priority 4 — Final release and submission
 
 - [ ] **P4.6 — Final acceptance and release tag.** Do not merge or tag until the current PR head has a complete green required-workflow matrix, the post-merge `main` SHA has the full exact-main matrix, the tracker and report identify that exact SHA, and no open pull requests or failed required workflows remain. This remains an engineering/lab release candidate; external research and production acceptance are separate.
+
+- [x] **P4.7 — IEEE paper-by-paper traceability matrix (documentation authored; merge/CI pending).** `research/literature/IEEE_PAPER_TRACEABILITY_MATRIX.md` maps 21 IEEE papers to methods/assumptions, limitations, repository paths, audited code snapshot `197128b2e9f9bff670a29caa44ae54d32d87f34d`, related experiment artifacts where available, and explicit deviations. The matrix does not claim paper reproduction. Bibliographic metadata, publisher versions and third-party rights still require final human verification before submission.
