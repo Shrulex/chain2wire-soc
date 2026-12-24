@@ -72,10 +72,9 @@ def _wait_for_admin(
 
 
 def wait_for_partition_leaders(
-    expected: int, *, timeout_seconds: int = 150,
+    *, timeout_seconds: int = 150,
     bootstrap_servers: list[str] | None = None,
     allowed_leaders: set[int] | None = None,
-    allowed_isr: set[int] | None = None,
     stable_rounds: int = 3,
 ) -> list[dict]:
     """Read broker metadata without routing admin requests through a failed controller."""
@@ -201,7 +200,7 @@ def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> 
         except KafkaError:
             producer._closed = True
     if error_name is None:
-        raise AssertionError("write unexpectedly succeeded without a two-replica quorum")
+        raise AssertionError("write unexpectedly succeeded without a Raft majority")
     return error_name
 
 
@@ -281,12 +280,12 @@ def run(phase: str) -> dict:
             admin.create_topics([
                 NewTopic(
                     TOPIC, num_partitions=3, replication_factor=3,
-                    topic_configs={"min.insync.replicas": "2"},
+                    
                 )
             ], timeout_ms=30_000)
         finally:
             admin.close()
-        partitions = wait_for_isr(3)
+        partitions = wait_for_partition_leaders(allowed_leaders={0, 1, 2})
         _produce(range(0, 30))
         result = {
             "partition_replication": [
