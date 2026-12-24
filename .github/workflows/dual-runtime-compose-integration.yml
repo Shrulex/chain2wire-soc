@@ -26,6 +26,7 @@ on:
       - "eval/verify_k6_summary.py"
       - "eval/verify_load_backlog.py"
       - "tests/load/**"
+      - "tests/test_load_backlog.py"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
       - "eval/verify_demo_postgres_runtime.py"
