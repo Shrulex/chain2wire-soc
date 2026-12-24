@@ -6,7 +6,7 @@ pytest.importorskip("gdown")
 pytest.importorskip("pandas")
 pytest.importorskip("sklearn")
 
-from eval.run_bastet_triage import _clean_text, _metrics, _parse_tag, _prompt
+from eval.run_bastet_triage import _clean_text, _confusion_matrix, _group_split, _metrics, _parse_tag, _prompt
 
 
 def test_bastet_tag_parser_accepts_only_exact_allowed_labels():
@@ -38,3 +38,39 @@ def test_bastet_metrics_count_abstentions_as_human_review_and_errors():
     assert result["human_review_rate"] == 1 / 3
     assert result["coverage"] == 2 / 3
     assert result["accuracy_all_cases_abstain_is_error"] == 1 / 3
+
+
+
+def test_bastet_confusion_matrix_exposes_class_collapse_and_abstentions():
+    np = __import__("numpy")
+    result = _confusion_matrix(
+        np.asarray(["DoS", "Access Control", "Arithmetic", "DoS"]),
+        np.asarray(["Access Control", "Access Control", "ABSTAIN", "Access Control"]),
+        ["Access Control", "Arithmetic", "DoS"],
+    )
+    assert result["labels_true_rows_predicted_columns"] == [
+        "Access Control", "Arithmetic", "DoS", "ABSTAIN"
+    ]
+    assert result["prediction_distribution"] == {
+        "Access Control": 3, "Arithmetic": 0, "DoS": 0, "ABSTAIN": 1
+    }
+    assert result["counts"][2] == [1, 0, 0, 1]
+
+
+def test_bastet_four_fold_split_is_repo_disjoint_and_has_larger_test_partition():
+    import pandas as pd
+    labels = [label for label in ["DoS", "Input Validation", "Access Control",
+                                  "Arithmetic", "Logic error", "Accounting Error"] for _ in range(12)]
+    frame = pd.DataFrame({
+        "repo_path": [f"repo-{index}" for index in range(len(labels))],
+    })
+    train, validation, test, seed = _group_split(frame, __import__("numpy").asarray(labels))
+    assert len(test) >= 35
+    assert len(validation) >= 35
+    groups = frame["repo_path"].to_numpy()
+    assert not (set(groups[train]) & set(groups[validation]))
+    assert not (set(groups[train]) & set(groups[test]))
+    assert not (set(groups[validation]) & set(groups[test]))
+    assert set(labels[index] for index in train) == set(labels)
+    assert set(labels[index] for index in validation) == set(labels)
+    assert set(labels[index] for index in test) == set(labels)
