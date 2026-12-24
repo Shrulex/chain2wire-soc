@@ -7,6 +7,7 @@ are not model inputs. Oracle-feedback TTA is explicitly an upper bound.
 """
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import json
 import tempfile
@@ -509,7 +510,7 @@ def _adversarial_replay_stress(
         pending_after_rollback = ledger.pending_count
         committed_after_rollback = ledger.committed_count
         trusted_updates_after_rollback = trusted.adaptation_count
-        audit_actions = [row["action"] for row in ledger.audit_log]
+        audit_action_counts = dict(Counter(row["action"] for row in ledger.audit_log))
     return {
         "attack_rows_per_round": int(len(attack_features)),
         "replay_rounds": replay_rounds,
@@ -527,7 +528,7 @@ def _adversarial_replay_stress(
         "durable_quarantine_committed_after_rollback": committed_after_rollback,
         "trusted_adapter_updates_after_rollback": trusted_updates_after_rollback,
         "authorized_rollback_status": rollback.status,
-        "audit_actions": audit_actions,
+        "audit_action_counts": audit_action_counts,
         "final_adapter_mean": pseudo.state["mean"],
         "protocol": (
             "held-out attack feature rows replayed five times with drift forced true; "
