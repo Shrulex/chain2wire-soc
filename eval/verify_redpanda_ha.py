@@ -313,7 +313,7 @@ def run(phase: str) -> dict:
             "acknowledged_message_ids": [30, 59],
         }
     elif phase == "quorum-loss":
-        # Only broker 2 remains reachable; acks=all must fail below min ISR=2.
+        # Only broker 2 remains reachable; one of three Raft replicas cannot form a majority.
         error = _expect_quorum_write_failure(["redpanda-2:9092"])
         expected_quorum_errors = {
             "NotLeaderForPartitionError",
@@ -330,13 +330,21 @@ def run(phase: str) -> dict:
             "live_brokers": 1,
         }
     elif phase == "recovery":
+        admin = _wait_for_admin()
+        try:
+            recovered_brokers = admin.describe_cluster()
+        finally:
+            admin.close()
+        if len(recovered_brokers) != 3:
+            raise RuntimeError(f"expected 3 recovered brokers, observed {len(recovered_brokers)}")
         partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(60, 90))
         consumed = _consume_expected()
         result = {
-            "partition_isr_after_recovery": [
-                {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"]), "leader": p["leader"]}
+            "recovered_broker_count": len(recovered_brokers),
+            "partition_metadata_after_recovery": [
+                {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
             ],
             "acknowledged_message_ids": [60, 89],
