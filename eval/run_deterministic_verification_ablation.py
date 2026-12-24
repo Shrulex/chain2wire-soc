@@ -1,7 +1,7 @@
-"""Controlled ablation using actual local Foundry and strace verifier outputs.
+"""Controlled Foundry/strace ablation with labels derived from raw runtime evidence.
 
-The fixture labels are known by construction. Results validate the execution and
-correlation mechanism only; they are not public-data detector effectiveness.
+This is a mechanism validation on repository-owned fixtures, not public-data
+detector effectiveness or a substitute for independent incident ground truth.
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +103,65 @@ def _clone_verdict(
     })
 
 
+def _execution_oracle(
+    foundry_dir: Path,
+    docker_dir: Path,
+    *,
+    forge_event_id: str,
+    forge_scenario: FoundryScenario,
+    strace_event_id: str,
+    strace_fixture: PackageFixture,
+) -> dict[str, Any]:
+    """Derive the label from raw test invariant and independent sinkhole bytes.
+
+    This deliberately does not read the SandboxVerdict or any scenario attack
+    flag. The Forge invariant and sinkhole HTTP event log are parsed separately.
+    """
+    forge_case_key = hashlib.sha256(
+        f"{forge_event_id}:{forge_event_id}:{forge_scenario.value}".encode()
+    ).hexdigest()[:16]
+    forge_run_dir = foundry_dir / forge_case_key
+    forge_stdout = forge_run_dir / "forge.stdout.txt"
+    forge_stderr = forge_run_dir / "forge.stderr.txt"
+    if not forge_stdout.is_file() or not forge_stderr.is_file():
+        raise RuntimeError(f"raw Foundry evidence missing for {forge_event_id}")
+    forge_text = forge_stdout.read_text(encoding="utf-8") + "\n" + forge_stderr.read_text(encoding="utf-8")
+    matches = re.findall(
+        r"CHAIN2WIRE_INVARIANT:(?P<invariant>[A-Za-z0-9_]+)\\s+(?P<before>\\d+)\\s+(?P<after>\\d+)",
+        forge_text,
+    )
+    if len(matches) != 1:
+        raise RuntimeError(f"expected exactly one raw Foundry invariant for {forge_event_id}")
+    invariant_id, before_text, after_text = matches[0]
+    before, after = int(before_text), int(after_text)
+
+    strace_case_key = hashlib.sha256(
+        f"{strace_event_id}:{strace_event_id}:{strace_fixture.value}".encode()
+    ).hexdigest()[:16]
+    sinkhole_events_path = docker_dir / strace_case_key / "sinkhole.events.jsonl"
+    if not sinkhole_events_path.is_file():
+        raise RuntimeError(f"raw sinkhole evidence missing for {strace_event_id}")
+    event_lines = [
+        line for line in sinkhole_events_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    events = [json.loads(line) for line in event_lines]
+    if any(type(item.get("bytes_received")) is not int or item["bytes_received"] < 0 for item in events):
+        raise RuntimeError(f"malformed raw sinkhole byte evidence for {strace_event_id}")
+    transferred_bytes = sum(item["bytes_received"] for item in events)
+    exploit_invariant = invariant_id == "unauthorized_owner_balance" and after < before
+    return {
+        "ground_truth_attack": bool(exploit_invariant and transferred_bytes > 0),
+        "forge_invariant_id": invariant_id,
+        "forge_invariant_before": before,
+        "forge_invariant_after": after,
+        "sinkhole_bytes_received": transferred_bytes,
+        "forge_stdout_sha256": hashlib.sha256(forge_stdout.read_bytes()).hexdigest(),
+        "forge_stderr_sha256": hashlib.sha256(forge_stderr.read_bytes()).hexdigest(),
+        "sinkhole_events_sha256": hashlib.sha256(sinkhole_events_path.read_bytes()).hexdigest(),
+    }
+
+
 def run() -> dict[str, Any]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     foundry_dir = OUTPUT / "foundry"
@@ -134,13 +194,24 @@ def run() -> dict[str, Any]:
     _require_expected("strace benign fixture", strace_benign, VerificationVerdict.NO_EXPLOIT)
 
     specifications = [
-        ("attack-correlated", True, True, 0.85, 0.82, forge_vulnerable, strace_upload),
-        ("attack-provenance-mismatch", True, False, 0.80, 0.80, forge_vulnerable, strace_upload),
-        ("benign-correlated", False, True, 0.12, 0.18, forge_patched, strace_benign),
-        ("benign-flow-noise", False, False, 0.10, 0.90, forge_patched, strace_benign),
+        ("attack-correlated", True, 0.85, 0.82, forge_vulnerable, strace_upload,
+         "base-forge-vulnerable", FoundryScenario.VULNERABLE_VAULT,
+         "base-strace-upload", PackageFixture.SINKHOLE_UPLOAD),
+        ("attack-provenance-mismatch", False, 0.80, 0.80, forge_vulnerable, strace_upload,
+         "base-forge-vulnerable", FoundryScenario.VULNERABLE_VAULT,
+         "base-strace-upload", PackageFixture.SINKHOLE_UPLOAD),
+        ("benign-correlated", True, 0.12, 0.18, forge_patched, strace_benign,
+         "base-forge-patched", FoundryScenario.PATCHED_VAULT,
+         "base-strace-benign", PackageFixture.BENIGN),
+        ("benign-flow-noise", False, 0.10, 0.90, forge_patched, strace_benign,
+         "base-forge-patched", FoundryScenario.PATCHED_VAULT,
+         "base-strace-benign", PackageFixture.BENIGN),
     ]
     rows: list[dict[str, Any]] = []
-    for scenario_id, attack, shared_commit, code_score, flow_score, forge_result, strace_result in specifications:
+    for (
+        scenario_id, shared_commit, code_score, flow_score, forge_result, strace_result,
+        forge_event_id, forge_scenario, strace_event_id, strace_fixture,
+    ) in specifications:
         code_event = f"code-{scenario_id}"
         flow_event = f"flow-{scenario_id}"
         code_alert_id = f"code-alert-{scenario_id}"
@@ -179,9 +250,14 @@ def run() -> dict[str, Any]:
             {edge.source_record_type, edge.target_record_type} == {"code_alert", "flow_alert"}
             for edge in incident.edges
         )
+        execution_oracle = _execution_oracle(
+            foundry_dir, docker_dir,
+            forge_event_id=forge_event_id, forge_scenario=forge_scenario,
+            strace_event_id=strace_event_id, strace_fixture=strace_fixture,
+        )
         rows.append({
             "scenario_id": scenario_id,
-            "ground_truth_attack": attack,
+            **execution_oracle,
             "code_score": code_score,
             "flow_score": flow_score,
             "explicit_cross_layer_edge": linked,
@@ -195,11 +271,17 @@ def run() -> dict[str, Any]:
     if [row["explicit_cross_layer_edge"] for row in rows] != [True, False, True, False]:
         raise RuntimeError("provenance correlator did not preserve the predeclared match/mismatch controls")
 
+    if [row["ground_truth_attack"] for row in rows] != [True, True, False, False]:
+        raise RuntimeError("raw execution oracle did not produce the expected controlled truth states")
+
     result = {
         "experiment": "M4-E2 deterministic verifier x provenance factorial ablation",
         "protocol_version": "1.0.0",
         "python_version": platform.python_version(),
-        "labels": "four repository-owned controlled fixtures; labels known by construction",
+        "labels": (
+            "derived per scenario from raw Forge invariant before/after values AND "
+            "independent sinkhole HTTP bytes; no attack boolean/fixture label is read"
+        ),
         "verification_sources": {
             "forge": "actual forge test execution on repository-owned vulnerable and patched vault fixtures",
             "strace": "actual DockerPackageVerifier execution with strace and sinkhole-side byte evidence",
@@ -210,10 +292,30 @@ def run() -> dict[str, Any]:
             "strace_upload": strace_upload.model_dump(mode="json"),
             "strace_benign": strace_benign.model_dump(mode="json"),
         },
+        "execution_oracle_rows": [
+            {
+                "scenario_id": row["scenario_id"],
+                "ground_truth_attack": row["ground_truth_attack"],
+                "forge_invariant_id": row["forge_invariant_id"],
+                "forge_invariant_before": row["forge_invariant_before"],
+                "forge_invariant_after": row["forge_invariant_after"],
+                "sinkhole_bytes_received": row["sinkhole_bytes_received"],
+                "forge_stdout_sha256": row["forge_stdout_sha256"],
+                "forge_stderr_sha256": row["forge_stderr_sha256"],
+                "sinkhole_events_sha256": row["sinkhole_events_sha256"],
+            }
+            for row in rows
+        ],
         "ablation": evaluate_scenarios(rows),
+        "uncertainty": (
+            "No group-bootstrap interval is reported: the four rows reuse only two "
+            "base Forge executions and two base package executions, so treating rows "
+            "as independent groups would be pseudo-replication."
+        ),
         "interpretation_limit": (
-            "Mechanism and integration experiment only. Four hand-constructed cases, "
-            "reused real verifier outputs, and fixture-derived labels do not establish "
+            "Mechanism and integration experiment only. Four hand-constructed cases "
+            "reuse two base exploit/benign executions; runtime-derived labels are not "
+            "independent analyst or public incident ground truth. This does not establish "
             "general detection accuracy, false-positive reduction, or research-hypothesis validity."
         ),
     }
