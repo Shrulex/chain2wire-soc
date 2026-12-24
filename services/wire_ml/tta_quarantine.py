@@ -174,6 +174,7 @@ class SQLitePseudoLabelQuarantine:
                     confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
                     status TEXT NOT NULL CHECK(status IN ('pending','committed','rejected','rolled_back')),
                     reviewer_id TEXT NOT NULL DEFAULT '',
+                    review_sequence INTEGER,
                     reason TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -192,6 +193,13 @@ class SQLitePseudoLabelQuarantine:
                     ON quarantine_audit(candidate_id, sequence);
                 """
             )
+            columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(quarantine_candidates)"
+                ).fetchall()
+            }
+            if "review_sequence" not in columns:
+                connection.execute("ALTER TABLE quarantine_candidates ADD COLUMN review_sequence INTEGER")
 
     def _validate(self, values: Sequence[float], confidence: float) -> tuple[tuple[float, ...], float]:
         sample = tuple(float(value) for value in values)
@@ -271,9 +279,12 @@ class SQLitePseudoLabelQuarantine:
                 return QuarantineDecision(candidate_id, "rejected", "reviewer_did_not_confirm_benign", self.committed_count)
             sample = tuple(float(value) for value in json.loads(row["features_json"]))
             confidence = float(row["confidence"])
+            review_sequence = int(connection.execute(
+                "SELECT COALESCE(MAX(review_sequence), 0) + 1 FROM quarantine_candidates"
+            ).fetchone()[0])
             connection.execute(
-                "UPDATE quarantine_candidates SET status='committed', reviewer_id=?, reason=?, updated_at=CURRENT_TIMESTAMP WHERE candidate_id=?",
-                (reviewer_id, "trusted_benign_feedback", candidate_id),
+                "UPDATE quarantine_candidates SET status='committed', reviewer_id=?, review_sequence=?, reason=?, updated_at=CURRENT_TIMESTAMP WHERE candidate_id=?",
+                (reviewer_id, review_sequence, "trusted_benign_feedback", candidate_id),
             )
             self._audit(connection, candidate_id, "approved_benign", reviewer_id,
                         {"confidence": confidence})
@@ -341,7 +352,7 @@ class SQLitePseudoLabelQuarantine:
     def baseline(self) -> tuple[tuple[float, ...], ...]:
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT features_json FROM quarantine_candidates WHERE status='committed' ORDER BY created_at, candidate_id"
+                "SELECT features_json FROM quarantine_candidates WHERE status='committed' ORDER BY review_sequence"
             ).fetchall()
         return tuple(tuple(float(value) for value in json.loads(row["features_json"])) for row in rows)
 
