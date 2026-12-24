@@ -167,7 +167,7 @@ To test sensitivity to the canonical T3 validation-before-training ordering, a s
 
 ## 10. Updated R1–R4 evidence and claim boundary — 24 December 2026
 
-The current merged implementation baseline is `319c11758ec781ccc3a15f850c2b360be645c96d`. The latest expanded Bastet experiment is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
+The current merged implementation baseline is `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`. The latest expanded Bastet experiment is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
 
 - **R1 (GraphSAGE):** frozen-threshold CESNET benign FPR remains 78.8984% for GraphSAGE versus 8.0074% for edge logistic. Validation-only calibration on W44–W46 yields untouched W47 benign FPR 4.8193% and 4.8143%, respectively. CESNET has no attack labels. The endpoint-context graph is not cross-layer provenance, and the experiment cannot estimate attack recall. R1 remains partial.
 - **R2 (deterministic verifier):** the four-row mechanism experiment reuses two base Forge and two package executions; its labels share runtime evidence with the verifier. It cannot support independent accuracy or valid grouped uncertainty. Independent adjudication on a distinct execution corpus is still required.
