@@ -116,6 +116,16 @@ def get_user(admin: str, username: str) -> dict[str, Any]:
     return users[0]
 
 
+def clear_user_cache(admin: str) -> None:
+    status, _ = http_json(
+        f"{BASE}/admin/realms/{REALM}/clear-user-cache",
+        method="POST",
+        token=admin,
+    )
+    if status not in {200, 204}:
+        raise RuntimeError(f"Keycloak clear-user-cache failed: HTTP {status}")
+
+
 def update_user(admin: str, user: dict[str, Any]) -> None:
     # Admin REST requires JSON rather than form encoding.
     payload = json.dumps(user).encode()
@@ -225,6 +235,9 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
 
         analyst.setdefault("attributes", {})["soc_role"] = ["Read-Only"]
         update_user(admin, analyst)
+        clear_user_cache(admin)
+        updated_analyst = get_user(admin, "soc-analyst")
+        assert updated_analyst.get("attributes", {}).get("soc_role") == ["Read-Only"]
         readonly_token = user_token("soc-analyst")
         assert _decode_claims(readonly_token)["role"] == "Read-Only"
         assert client.get("/v1/overview", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 200
@@ -235,6 +248,7 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
 
         analyst["enabled"] = False
         update_user(admin, analyst)
+        clear_user_cache(admin)
         assert user_token_fails("soc-analyst")
         # Explicit revocation is the immediate deprovisioning mechanism.
         admin_token_value = user_token("soc-admin")
