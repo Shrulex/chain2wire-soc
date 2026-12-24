@@ -63,9 +63,9 @@ No destination has been provisioned or tested by this repository. The CI suite u
 
 ## Automated zero-purchase acceptance
 
-The offsite publisher now has a dedicated CI integration exercise in [run #51537531567](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537531567). It creates a PostgreSQL fixture, generates an age-encrypted dump, publishes the ciphertext and checksum sidecar through boto3 to a pinned Moto S3 API emulator with bucket versioning enabled, verifies server-side encryption metadata and remote GET read-back SHA-256/byte counts, and restores the encrypted backup on a separate GitHub-hosted runner.
+The offsite publisher now has a dedicated CI integration exercise in [run #51537846232](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537846232). It creates a PostgreSQL fixture, generates an age-encrypted dump, publishes the ciphertext and checksum sidecar through boto3 to a pinned Moto S3 API emulator with bucket versioning enabled, verifies server-side encryption metadata and remote GET read-back SHA-256/byte counts, and restores the encrypted backup on a separate GitHub-hosted runner.
 
-- Artifact SHA-256: `8990d596c30c3981faaaf0428cd84157113d4faf328a385fdd15c186f57f7fc8`
+- Artifact SHA-256: `dc65ecde7eeba4da6c7c3e5d3fe616bef84f18ff1d0ad786c1a81ea0b6a3f49a`
 - The artifact includes `s3-publish-report.json`, the age-encrypted dump, its checksum sidecar and a manifest.
 - The S3 publish report records both encrypted objects as verified with real version IDs and matching remote SHA-256/byte counts.
 - The separate-runner restore verifies the expected three-row count and deterministic data fingerprint.
