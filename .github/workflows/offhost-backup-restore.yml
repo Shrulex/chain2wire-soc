@@ -55,6 +55,19 @@ jobs:
           echo "$RUNNER_TEMP/pg16-bin" >> "$GITHUB_PATH"
           pg_dump --version
           pg_restore --version
+          mkdir -p "$RUNNER_TEMP/pg16-bin"
+          cat > "$RUNNER_TEMP/pg16-bin/pg_dump" <<'SH'
+          #!/bin/sh
+          exec docker run --rm --network host postgres:16-alpine pg_dump "$@"
+          SH
+          cat > "$RUNNER_TEMP/pg16-bin/pg_restore" <<'SH'
+          #!/bin/sh
+          exec docker run --rm -i --network host postgres:16-alpine pg_restore "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/pg16-bin/pg_dump" "$RUNNER_TEMP/pg16-bin/pg_restore"
+          echo "$RUNNER_TEMP/pg16-bin" >> "$GITHUB_PATH"
+          pg_dump --version
+          pg_restore --version
       - name: Create deterministic multi-tenant restore fixture
         id: fixture
         env:
