@@ -44,6 +44,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tqh-c2-graphsage-and-cesnet-benign-results
-          path: |\n            artifacts/tqh-c2-gnn/\n            artifacts/cesnet-independent-benign/
+          path: |
+            artifacts/tqh-c2-gnn/
+            artifacts/cesnet-independent-benign/
           if-no-files-found: ignore
           retention-days: 30
