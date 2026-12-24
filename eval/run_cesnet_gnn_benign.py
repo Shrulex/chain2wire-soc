@@ -1,0 +1,352 @@
+"""External benign QUIC false-positive evaluation for the TQH-C2-trained GNN.
+
+CESNET-QUIC22 known web-service classes are treated as benign service traffic.
+Background/unknown classes are excluded. The TQH validation thresholds are
+frozen; no threshold is tuned on CESNET. IPs are used only as ephemeral graph
+node keys and never persisted. No SNI, user-agent, payload or raw flow records
+are written to artifacts.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import torch
+
+from eval.run_tqh_c2_gnn import build_capture_graphs
+from eval.run_tqh_c2_tta import derive_features
+from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
+
+DATASET_DOI = "10.5281/zenodo.7963302"
+DATASET_LICENSE = "CC BY 4.0"
+DATASET_SIZE = "XS"
+WEEKS = ("W-2022-44", "W-2022-45", "W-2022-46", "W-2022-47")
+MAX_FLOWS_PER_WEEK = 25_000
+OUTPUT = Path("artifacts/cesnet-independent-benign")
+
+
+class AffineScaler:
+    def __init__(self, mean: list[float], scale: list[float]) -> None:
+        self.mean = np.asarray(mean, dtype=np.float64)
+        self.scale = np.asarray(scale, dtype=np.float64)
+        if self.mean.shape != self.scale.shape or np.any(self.scale <= 0):
+            raise ValueError("invalid checkpoint scaler parameters")
+
+    def transform(self, values: np.ndarray) -> np.ndarray:
+        return (np.asarray(values, dtype=np.float64) - self.mean) / self.scale
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _known_service_classes(dataset) -> list[str]:
+    values = [str(value) for value in dataset.available_classes]
+    selected = sorted(
+        value for value in values
+        if value and value.casefold() != "default-background"
+        and not value.casefold().endswith("-background")
+        and value.casefold() not in {"unknown", "other", "unclassified"}
+    )
+    if len(selected) < 10:
+        raise RuntimeError(f"too few known benign service classes: {selected}")
+    return selected
+
+
+def _collect_week(dataset, period: str, *, known_classes: list[str], seed: int) -> tuple[pd.DataFrame, Counter]:
+    from cesnet_datazoo.config import AppSelection, DataLoaderOrder, DatasetConfig
+
+    config = DatasetConfig(
+        dataset=dataset,
+        train_period_name=period,
+        need_val_set=False,
+        need_test_set=False,
+        apps_selection=AppSelection.FIXED,
+        apps_selection_fixed_known=known_classes,
+        apps_selection_fixed_unknown=[],
+        min_train_samples_per_app=0,
+        random_state=seed,
+        train_workers=0,
+        batch_size=512,
+        train_size=MAX_FLOWS_PER_WEEK,
+        train_dataloader_order=DataLoaderOrder.SEQUENTIAL,
+        train_dataloader_seed=seed,
+        return_other_fields=True,
+        return_tensors=False,
+        disable_label_encoding=True,
+        use_packet_histograms=False,
+        use_tcp_features=False,
+        use_push_flags=False,
+    )
+    dataset.set_dataset_config_and_initialize(config, disable_indices_cache=True)
+    flow_names = list(dataset.dataset_config.get_flowstats_feature_names_expanded())
+    required = ("BYTES", "BYTES_REV", "PACKETS", "PACKETS_REV", "DURATION")
+    missing = sorted(set(required) - set(flow_names))
+    if missing:
+        raise RuntimeError(f"CESNET flow-stat schema missing required features: {missing}")
+    positions = {name: flow_names.index(name) for name in required}
+    frames: list[pd.DataFrame] = []
+    app_counts: Counter = Counter()
+    try:
+        for other_fields, _ppi_batch, flowstats_batch, app_labels in dataset.get_train_dataloader():
+            required_other = ("TIME_FIRST", "SRC_IP", "DST_IP", "SRC_PORT", "DST_PORT")
+            missing_other = [name for name in required_other if name not in other_fields.columns]
+            if missing_other:
+                raise RuntimeError(f"CESNET metadata missing graph keys: {missing_other}")
+            flowstats = np.asarray(flowstats_batch)
+            if flowstats.ndim != 2 or flowstats.shape[0] != len(other_fields):
+                raise RuntimeError("CESNET flow-stat batch shape mismatch")
+            times = pd.to_datetime(other_fields["TIME_FIRST"], utc=True, errors="coerce")
+            valid_time = times.notna().to_numpy()
+            if not valid_time.all():
+                other_fields = other_fields.loc[valid_time].reset_index(drop=True)
+                flowstats = flowstats[valid_time]
+                times = times.loc[valid_time].reset_index(drop=True)
+                app_labels = np.asarray(app_labels)[valid_time]
+            labels = [str(value) for value in app_labels]
+            app_counts.update(labels)
+            numeric = {
+                name: flowstats[:, positions[name]].astype(np.float64)
+                for name in required
+            }
+            batch = pd.DataFrame({
+                "ts": times.astype("int64").to_numpy(dtype=np.float64) / 1_000_000_000.0,
+                "capture_id": [f"{period}:{value}" for value in times.dt.strftime("%Y-%m-%d")],
+                "orig_h": other_fields["SRC_IP"].astype(str).to_numpy(),
+                "resp_h": other_fields["DST_IP"].astype(str).to_numpy(),
+                "orig_p": pd.to_numeric(other_fields["SRC_PORT"], errors="coerce").to_numpy(),
+                "resp_p": pd.to_numeric(other_fields["DST_PORT"], errors="coerce").to_numpy(),
+                "orig_bytes": numeric["BYTES"],
+                "resp_bytes": numeric["BYTES_REV"],
+                "orig_pkts": numeric["PACKETS"],
+                "resp_pkts": numeric["PACKETS_REV"],
+                "duration": numeric["DURATION"],
+            })
+            frames.append(batch)
+            del other_fields, flowstats, times, batch
+    finally:
+        train_dataset = getattr(dataset, "train_dataset", None)
+        cleanup = getattr(train_dataset, "cleanup", None)
+        if callable(cleanup):
+            cleanup()
+    if not frames:
+        raise RuntimeError(f"CESNET DataZoo returned no known-service flows for {period}")
+    return pd.concat(frames, ignore_index=True), app_counts
+
+
+def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    if total == 0:
+        return 0.0, 0.0
+    p = successes / total
+    denominator = 1 + z * z / total
+    center = (p + z * z / (2 * total)) / denominator
+    margin = z * np.sqrt((p * (1 - p) / total) + z * z / (4 * total * total)) / denominator
+    return float(max(0.0, center - margin)), float(min(1.0, center + margin))
+
+
+def _day_bootstrap(groups: np.ndarray, predictions: np.ndarray, *, seed: int = 42, samples: int = 1000):
+    rng = np.random.default_rng(seed)
+    unique = np.unique(groups)
+    by_group = {group: np.flatnonzero(groups == group) for group in unique}
+    values = []
+    for _ in range(samples):
+        chosen = rng.choice(unique, size=len(unique), replace=True)
+        idx = np.concatenate([by_group[group] for group in chosen])
+        values.append(float(np.mean(predictions[idx])))
+    return {
+        "lower_95": float(np.quantile(values, 0.025)),
+        "upper_95": float(np.quantile(values, 0.975)),
+    }
+
+
+def _load_checkpoint(output_dir: Path):
+    checkpoint_path = output_dir / "flow-graphsage-seed-42.pt"
+    baseline_path = output_dir / "edge-logistic-baseline.json"
+    if not checkpoint_path.is_file() or not baseline_path.is_file():
+        raise FileNotFoundError("TQH-C2 GraphSAGE checkpoint and logistic baseline must be produced first")
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    metadata = checkpoint["metadata"]
+    config = metadata["config"]
+    scalers = metadata["scalers"]
+    node_scaler = AffineScaler(scalers["node_mean"], scalers["node_scale"])
+    edge_scaler = AffineScaler(scalers["edge_mean"], scalers["edge_scale"])
+    model = FlowInteractionGraphSAGE(
+        node_feature_dim=8, edge_feature_dim=5,
+        hidden_dim=int(config["hidden_dim"]), dropout=float(config["dropout"]),
+    )
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.eval()
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    return model, node_scaler, edge_scaler, float(metadata["validation_threshold"]), baseline, checkpoint_path, baseline_path
+
+
+def run() -> dict[str, Any]:
+    import cesnet_datazoo
+    from cesnet_datazoo.datasets import CESNET_QUIC22
+
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    model, node_scaler, edge_scaler, gnn_threshold, baseline, checkpoint_path, baseline_path = _load_checkpoint(
+        Path("artifacts/tqh-c2-gnn")
+    )
+    data_root = Path("/tmp/chain2wire-cesnet-quic22")
+    data_root.mkdir(parents=True, exist_ok=True)
+    dataset = None
+    last_error = None
+    for attempt in range(3):
+        try:
+            dataset = CESNET_QUIC22(
+                str(data_root), size=DATASET_SIZE,
+                database_checks_at_init=True, silent=True,
+            )
+            break
+        except Exception as exc:
+            last_error = exc
+            if attempt < 2:
+                time.sleep(20 * (attempt + 1))
+    if dataset is None:
+        raise RuntimeError(f"CESNET-QUIC22 DataZoo XS download/initialization failed after retries: {last_error}")
+    known_classes = _known_service_classes(dataset)
+    database_path = data_root / "XS" / "CESNET-QUIC22-XS.h5"
+    service_map_path = data_root / "XS" / "servicemap.csv"
+    if not database_path.is_file() or not service_map_path.is_file():
+        raise RuntimeError("DataZoo initialized without the expected XS cache files")
+
+    all_frames: list[pd.DataFrame] = []
+    all_app_counts: Counter = Counter()
+    try:
+        for week_index, period in enumerate(WEEKS):
+            frame, counts = _collect_week(
+                dataset, period, known_classes=known_classes, seed=42 + week_index,
+            )
+            all_frames.append(frame)
+            all_app_counts.update(counts)
+        frame = pd.concat(all_frames, ignore_index=True)
+    finally:
+        cleanup = getattr(dataset, "cleanup", None)
+        if callable(cleanup):
+            cleanup()
+
+    edge_features, valid = derive_features(frame)
+    valid_frame = frame.loc[valid].copy().reset_index(drop=True)
+    if not len(valid_frame):
+        raise RuntimeError("no valid CESNET flows after numeric feature validation")
+    dummy_labels = np.zeros(len(valid_frame), dtype=np.int64)
+    records = build_capture_graphs(valid_frame, edge_features, dummy_labels, warmup_fraction=0.2)
+    if not records:
+        raise RuntimeError("no daily CESNET graphs were constructed")
+
+    gnn_probabilities: list[np.ndarray] = []
+    logistic_probabilities: list[np.ndarray] = []
+    day_groups: list[np.ndarray] = []
+    context_flows = 0
+    target_flows = 0
+    unseen_endpoint_appearances = 0
+    with torch.inference_mode():
+        for record in records:
+            data = record.to_data(node_scaler, edge_scaler)
+            logits = model(data)
+            gnn_probabilities.append(torch.sigmoid(logits).cpu().numpy())
+            edge_scaled = edge_scaler.transform(record.edge_features)
+            logits_baseline = (
+                edge_scaled @ np.asarray(baseline["coefficients"], dtype=np.float64).T
+                + np.asarray(baseline["intercept"], dtype=np.float64)
+            ).reshape(-1)
+            logistic_probabilities.append(1.0 / (1.0 + np.exp(-np.clip(logits_baseline, -60, 60))))
+            day_groups.append(np.repeat(record.capture_id, len(record.labels)))
+            context_flows += record.context_flow_count
+            target_flows += len(record.labels)
+            unseen_endpoint_appearances += record.unseen_endpoint_count
+
+    gnn_prob = np.concatenate(gnn_probabilities)
+    logistic_prob = np.concatenate(logistic_probabilities)
+    groups = np.concatenate(day_groups)
+    gnn_predictions = gnn_prob >= gnn_threshold
+    logistic_threshold = float(baseline["validation_threshold"])
+    logistic_predictions = logistic_prob >= logistic_threshold
+    gnn_false_positives = int(gnn_predictions.sum())
+    logistic_false_positives = int(logistic_predictions.sum())
+    gnn_low, gnn_high = _wilson_interval(gnn_false_positives, len(gnn_predictions))
+    logistic_low, logistic_high = _wilson_interval(logistic_false_positives, len(logistic_predictions))
+    report = {
+        "experiment_id": "cesnet-quic22-independent-benign-gnn-fpr-v1",
+        "dataset": {
+            "name": "CESNET-QUIC22",
+            "doi": DATASET_DOI,
+            "license": DATASET_LICENSE,
+            "license_source": "Zenodo record Rights field",
+            "datazoo_version": cesnet_datazoo.__version__ if hasattr(cesnet_datazoo, "__version__") else "see package metadata",
+            "size": DATASET_SIZE,
+            "xs_max_samples": 10_000_000,
+            "periods": list(WEEKS),
+            "max_flows_per_week": MAX_FLOWS_PER_WEEK,
+            "known_service_classes_selected": len(known_classes),
+            "background_classes_excluded": True,
+            "service_label_semantics": "known application/service labels; benign traffic cohort, not maliciousness ground truth",
+            "attack_labels_present": False,
+            "flows_after_numeric_validation": int(len(valid_frame)),
+            "daily_graph_count": len(records),
+            "source_client_ips_anonymized_by_dataset_paper": True,
+            "raw_ips_sni_user_agents_payloads_saved": False,
+            "cache_files": {
+                "database_sha256": _sha256(database_path),
+                "database_size_bytes": database_path.stat().st_size,
+                "service_map_sha256": _sha256(service_map_path),
+            },
+            "application_class_counts": dict(sorted(all_app_counts.items())),
+        },
+        "model": {
+            "gnn": "flow-interaction-graphsage-v1",
+            "gnn_checkpoint_sha256": _sha256(checkpoint_path),
+            "gnn_threshold_frozen_from_tqh_validation": gnn_threshold,
+            "logistic_baseline_checkpoint_sha256": _sha256(baseline_path),
+            "logistic_threshold_frozen_from_tqh_validation": logistic_threshold,
+            "no_cesnet_threshold_tuning": True,
+            "warmup_fraction": 0.2,
+        },
+        "evaluation": {
+            "target_benign_flows": int(len(gnn_predictions)),
+            "context_warmup_flows": int(context_flows),
+            "target_flows": int(target_flows),
+            "unseen_endpoint_appearances_in_targets": int(unseen_endpoint_appearances),
+            "day_groups": int(len(np.unique(groups))),
+            "graphsage": {
+                "false_positives": gnn_false_positives,
+                "false_positive_rate": float(np.mean(gnn_predictions)),
+                "wilson_95": {"lower": gnn_low, "upper": gnn_high},
+                "day_cluster_bootstrap_95": _day_bootstrap(groups, gnn_predictions),
+            },
+            "edge_only_logistic": {
+                "false_positives": logistic_false_positives,
+                "false_positive_rate": float(np.mean(logistic_predictions)),
+                "wilson_95": {"lower": logistic_low, "upper": logistic_high},
+                "day_cluster_bootstrap_95": _day_bootstrap(groups, logistic_predictions),
+            },
+        },
+        "limitations": [
+            "CESNET-QUIC22 contains known service/application labels, not attack labels; only benign false-positive rates are estimable.",
+            "The known-service cohort excludes all three background classes; results do not cover unknown/background traffic.",
+            "The 10M-flow XS cache is sampled by DataZoo; this evaluation further caps selection at 25,000 flows per week.",
+            "A 20% chronological warmup is used per day; this is a bounded offline replay, not a continuous production stream.",
+            "The model was trained on TQH-C2 controlled testbed traffic; domain shift to CESNET backbone QUIC is intentional and may produce high FPR.",
+            "IP values are transient graph keys only; they are not model features or written to artifacts.",
+        ],
+    }
+    path = OUTPUT / "cesnet-quic22-independent-benign-fpr.json"
+    path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report["report_sha256"] = _sha256(path)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return report
+
+
+if __name__ == "__main__":
+    run()
