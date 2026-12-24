@@ -3,22 +3,41 @@
 > **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, the isolated local interactive DEMO, the local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
-## Current release — 23 December 2026
+## Current release — 24 December 2026
 
-The validated application-code baseline was 597473b6c34232c30e9ff838200fa32490b4f934; the subsequent documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. Latest merged work includes [PR #236](https://github.com/Shrulex/chain2wire-soc/pull/236) (CAM-LDS labelled steps), [PR #253](https://github.com/Shrulex/chain2wire-soc/pull/253) (cross-job artifact integrity), [PR #254](https://github.com/Shrulex/chain2wire-soc/pull/254) (THEIA T3 allowlist baseline), [PR #256](https://github.com/Shrulex/chain2wire-soc/pull/256) (grouped CAM-LDS multi-label baselines), and [PR #257](https://github.com/Shrulex/chain2wire-soc/pull/257) (event/evidence-link verification across restart).
+**Validated main baseline:** `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`.
 
-The latest full DEMO+LIVE Compose acceptance passed with unique event IDs and content-addressed evidence links verified before and after restart. The hosted Render read-only smoke passed 20/20 checks. CAM-LDS and THEIA E3 now have reproducible real-data baseline results; neither proves the central provenance/GNN thesis. See the [23 December status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-23.md) for exact metrics, CI links, limitations and remaining gates.
+Latest merged work closes the requested engineering code/test scope for:
+- Three-broker Redpanda RF=3 failover in a single-host Docker lab ([PR #273](https://github.com/Shrulex/chain2wire-soc/pull/273)).
+- Raw-evidence Foundry/sinkhole verifier mechanism ablation ([PR #277](https://github.com/Shrulex/chain2wire-soc/pull/277)).
+- Age-encrypted offsite backup publisher, S3 API read-back and cross-runner restore ([PR #278](https://github.com/Shrulex/chain2wire-soc/pull/278)).
+- PostgreSQL-backed local Keycloak OIDC lifecycle/RBAC profile ([PR #270](https://github.com/Shrulex/chain2wire-soc/pull/270)).
+- Three-seed GraphSAGE and attack-side TTA timing/poisoning diagnostics ([PR #279](https://github.com/Shrulex/chain2wire-soc/pull/279)).
 
-**Current boundary:** ready for a controlled academic/lab demonstration; not production-certified. CAM-LDS is attack-only and cannot establish benign FPR. THEIA's negative process-node semantics apply only within the audited T3 REAPr protocol. LIVE remains NO-GO for production traffic.
+## Current research and deployment boundary
 
-## Final-year submission drafts
+The project supports a controlled academic/lab demonstration. It is **not production-certified**.
 
+- TQH-C2 GraphSAGE achieved high profile-D holdout scores but transferred poorly to independent CESNET benign QUIC traffic (78.90% GNN FPR). Three-seed gated TTA did not improve edge-logistic benign FPR.
+- Bastet ICJ did not improve over text-only LLM or TF-IDF on the scoped vulnerability-finding taxonomy; it is not incident-level SOC triage.
+- The deterministic-verifier mechanism ablation removes hand-authored attack flags, but its raw execution oracle is circular and does not prove independent verifier lift.
+- Attack-side TTA had 2.291% recall and accepted malicious pseudo-labels. The KSWIN timing metric is retrospective distribution-shift timing, not classifier alert latency.
+- Production LIVE remains NO-GO pending independent offsite storage/host-loss restore, multi-host broker fault domains, production IdP/secret custody, external penetration review and sustained capacity/SLO evidence.
+
+**Operator and evidence documents:**
+- [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md)
+- [Final validation and evidence report](docs/FINAL_VALIDATION_2026-12-24.md)
+- [Remaining completion tracker](TODO.md)
+- [LIVE production readiness](docs/live/PRODUCTION_READINESS.md)
+- [Offsite backup runbook](docs/live/OFFSITE_BACKUP_RUNBOOK.md)
+- [External OIDC runbook](docs/live/OIDC_IDENTITY_PROVIDER_RUNBOOK.md)
+- [Dataset manifest](docs/research/DATASET_MANIFEST.md)
 - [Final-year project report](docs/FINAL_YEAR_PROJECT_REPORT.md)
 - [Research paper draft](docs/RESEARCH_PAPER_DRAFT.md)
 - [Presentation outline](docs/PRESENTATION_OUTLINE.md)
-- [Overall status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-23.md)
 
-These are evidence-grounded drafts. The research paper is not submission-ready until the graph/provenance and deterministic-verification ablations are completed.
+These are evidence-grounded drafts. The research paper is not submission-ready until an independent deterministic-verification oracle and independently adjudicated SOC incident dataset support the central hypothesis.
+
 Earlier merged milestones remain relevant: PR #146 unified the DEMO/LIVE runtime; #155/#158/#159 established database, tenant and object-store controls; #161/#172 added worker replay; #170/#192/#195/#197/#200/#203/#205 cover bounded failure and broker-recovery tests; #181–#191 add OIDC/JWKS, revocation and encrypted backup/restore; #206 governs dataset admission; and #208/#210/#211 update parser, Node typing and provenance-artifact workflows. Kafka transport remains at-least-once; idempotent persistence/replay tests do not establish end-to-end exactly-once delivery. All queue/rebalance tests are bounded single-node CI observations, not HA or a throughput SLA. No balanced independently label-audited benign dataset is admitted. Public-data baseline classifiers have been run on CAM-LDS and THEIA, but no Chain2Wire graph/GNN detector checkpoint or central-thesis performance result is claimed.
 
 The merged codebase supports one shared typed SOC processing engine with separate `SOC_MODE=demo` and `SOC_MODE=live` runtime boundaries. DEMO has an inert scenario simulator and epoch-fenced DEMO-only reset. LIVE has a separate API/worker, PostgreSQL evidence store, S3-compatible raw/evidence buckets, Kafka transport, JWT/RBAC, case workflow and DRY_RUN-only SOAR planning. Each mode has separate environment configuration, database/schema, buckets, topics and operator paths.
