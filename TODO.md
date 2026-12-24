@@ -82,7 +82,7 @@ This section is the active source of truth for the remaining completion work. Ev
   - [ ] Pass the new cross-runner workflow: backup on one GitHub-hosted runner, transfer encrypted artifact through remote artifact storage, restore on a separate runner, compare deterministic row count/data fingerprint.
   - [ ] Add object-store backup/restore evidence and document retention, key custody, RPO/RTO and host-loss boundaries.
   - [ ] Do not claim independent account/region/host-loss DR from a same-provider CI artifact alone.
-  - Current PR: [#274](https://github.com/Shrulex/chain2wire-soc/pull/274); workflow: [off-host backup/restore](https://github.com/Shrulex/chain2wire-soc/actions/workflows/offhost-backup-restore.yml).
+  - Current PR: [#272](https://github.com/Shrulex/chain2wire-soc/pull/272); workflow: [off-host backup/restore](https://github.com/Shrulex/chain2wire-soc/actions/workflows/offhost-backup-restore.yml).
 
 - [ ] **P2 — Multi-broker HA and failover**
   - [ ] Pass real three-broker Redpanda acceptance: RF=3, all replicas in sync, one-broker loss continues acknowledged writes, two-broker loss fails closed without Raft majority, restart catches up and all acknowledged records are readable.
@@ -118,3 +118,6 @@ These are not blockers to completing code, configuration and CI evidence, but a 
 - An independent third-party penetration test and formal production SLO/load sign-off require an external assessor and an operator-defined production target.
 - Any production deployment of the reference Keycloak integration requires the operator's actual identity provider, domain, TLS and lifecycle policy.
 
+
+
+Checklist publication PR: [#274](https://github.com/Shrulex/chain2wire-soc/pull/274).
