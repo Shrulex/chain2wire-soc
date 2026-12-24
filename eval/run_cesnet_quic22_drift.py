@@ -22,8 +22,8 @@ from services.wire_ml.drift import EncryptedFlowDriftMonitor, FLOW_DRIFT_FEATURE
 DATASET_DOI = "10.5281/zenodo.7963302"
 DATASET_RECORD_URL = "https://zenodo.org/records/7963302"
 DATASET_ARTICLE_DOI = "10.1016/j.dib.2023.108888"
-DATASET_LICENSE = "CC BY 4.0"
-DATASET_LICENSE_STATUS = "VERIFIED_ON_ZENODO_RECORD_7963302"
+DATASET_LICENSE = None
+DATASET_LICENSE_STATUS = "RIGHTS_NOT_DISPLAYED_ON_RETRIEVED_ZENODO_RECORD_MANUAL_REVIEW_REQUIRED"
 DATAZOO_CODE_LICENSE = "BSD-3-Clause"
 DATASET_SIZE_SAMPLES = {"XS": 10_000_000}
 DEFAULT_WEEKS = ("W-2022-44", "W-2022-45", "W-2022-46", "W-2022-47")
@@ -401,7 +401,7 @@ def run_dataset_experiment(
             "dataset_article_doi": DATASET_ARTICLE_DOI,
             "dataset_license": DATASET_LICENSE,
             "dataset_license_status": DATASET_LICENSE_STATUS,
-            "data_article_license_note": "The Zenodo dataset record explicitly lists Creative Commons Attribution 4.0 International; the DataZoo software license is separate.",
+            "data_article_license_note": "The article is open access; the retrieved Zenodo dataset record does not expose a populated Rights/License value. Do not infer the dataset licence from DataZoo software or article access status.",
             "datazoo_code_license": DATAZOO_CODE_LICENSE,
             "datazoo_size": "XS",
             "datazoo_xs_max_samples": DATASET_SIZE_SAMPLES["XS"],
@@ -455,7 +455,9 @@ def run_cached_experiment(
 ) -> dict[str, Any]:
     if not confirm_dataset_rights_review:
         raise PermissionError(
-            ""Explicit operator acknowledgement is required before processing the cached CESNET-QUIC22 source, even though the Zenodo record lists CC BY 4.0.""
+            "The retrieved Zenodo dataset record does not expose a populated "
+            "Rights/License value. Review and clear the data-use terms before "
+            "processing any cached CESNET-QUIC22 source."
         )
     root, database_path, service_map_path = require_cached_quic22_xs(data_root)
     try:
