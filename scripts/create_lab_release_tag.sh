@@ -37,23 +37,32 @@ fi
 
 runs_json="$(gh api "repos/${GITHUB_REPOSITORY:?}/actions/runs?head_sha=$TARGET_SHA&per_page=100")"
 for workflow in "${required_workflows[@]}"; do
-  success_count="$(jq --arg name "$workflow" --arg sha "$TARGET_SHA" '
-    [.workflow_runs[] | select(.name == $name and .head_sha == $sha and .head_branch == "main" and .event == "push" and .status == "completed" and .conclusion == "success")] | length
+  latest_run="$(jq -c --arg name "$workflow" --arg sha "$TARGET_SHA" '
+    [.workflow_runs[]
+      | select(.name == $name and .head_sha == $sha and .head_branch == "main" and .event == "push")]
+    | sort_by(.run_number)
+    | last // empty
   ' <<<"$runs_json")"
-  if [[ "$success_count" -gt 0 ]]; then
-    echo "PASS: $workflow"
-    continue
+
+  if [[ -z "$latest_run" ]]; then
+    echo "WAITING: $workflow has no push run for exact main commit $TARGET_SHA"
+    exit 0
   fi
 
-  failure_count="$(jq --arg name "$workflow" --arg sha "$TARGET_SHA" '
-    [.workflow_runs[] | select(.name == $name and .head_sha == $sha and .head_branch == "main" and .event == "push" and .status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out"))] | length
-  ' <<<"$runs_json")"
-  if [[ "$failure_count" -gt 0 ]]; then
-    echo "BLOCKED: $workflow completed unsuccessfully for $TARGET_SHA" >&2
+  latest_status="$(jq -r '.status' <<<"$latest_run")"
+  latest_conclusion="$(jq -r '.conclusion // ""' <<<"$latest_run")"
+  latest_run_id="$(jq -r '.id' <<<"$latest_run")"
+
+  if [[ "$latest_status" != "completed" ]]; then
+    echo "WAITING: $workflow run $latest_run_id is $latest_status"
+    exit 0
+  fi
+  if [[ "$latest_conclusion" != "success" ]]; then
+    echo "BLOCKED: latest $workflow run $latest_run_id concluded $latest_conclusion" >&2
     exit 1
   fi
-  echo "WAITING: $workflow has not completed successfully on main $TARGET_SHA"
-  exit 0
+
+  echo "PASS: $workflow run $latest_run_id"
 done
 
 open_prs="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq 'length')"
