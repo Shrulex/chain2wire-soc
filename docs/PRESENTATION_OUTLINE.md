@@ -2,7 +2,7 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** 24 December 2026 evidence update; align figures/screenshots with the final local demo before presenting.
+**Status:** 24 December 2026 evidence update; merged-main baseline `8d057505e8d93f283440e1171abca78820c9303e`; align figures/screenshots with the final local demo before presenting.
 
 ## Slide 1 — Title
 - Chain2Wire-SOC: provenance-aware security operations for multi-stage CI/CD attack investigation.
@@ -93,3 +93,8 @@
 - Multi-broker failover and Keycloak OIDC/RBAC lifecycle validation are pending at this report snapshot.
 - Browser E2E, external security review, durable off-host DR, production SLOs and independent detection effectiveness remain gates.
 - Demo sequence: start local DEMO, run one scenario, inspect incident/evidence, show API/dashboard, then show acceptance and research artifacts.
+
+
+## Latest validation evidence update
+
+**Evidence baseline:** merged main `8d057505e8d93f283440e1171abca78820c9303e`; DEMO/LIVE integration and the 19-workflow mainline sweep passed (runs #51541817734 and #51541817682 plus dedicated suites). The dedicated workflows are green, but research gates R1–R4 and durable offsite/multi-host production gates remain open. Do not describe the project as production-certified or claim the central hypothesis is proven.
