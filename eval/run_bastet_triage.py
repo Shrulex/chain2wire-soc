@@ -211,8 +211,7 @@ def _group_bootstrap(
 
 def _parse_tag(text: str, prefix: str, labels: list[str]) -> str:
     match = re.search(rf"(?im)^\s*{re.escape(prefix)}\s*:\s*(.+?)\s*$", text)
-    if not match:
-        return "ABSTAIN"
+    candidate = (match.group(1) if match else text).strip().strip('"').strip("'").rstrip(".").strip()
     candidate = match.group(1).strip().strip('"').strip("'").rstrip(".").strip()
     if candidate.casefold() in {"abstain", "uncertain", "unknown"}:
         return "ABSTAIN"
