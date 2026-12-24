@@ -22,7 +22,8 @@ from sklearn.preprocessing import StandardScaler
 
 from eval.preflight_tqh_c2 import FILES, download_verified, safe_zip_members
 from services.wire_ml.drift import KSWINMonitor
-from services.wire_ml.tta import GatedFeatureAdapter
+from services.wire_ml.tta import GatedFeatureAdapter, QuarantinedFeatureAdapter
+from services.wire_ml.tta_quarantine import SQLitePseudoLabelQuarantine
 
 FEATURE_NAMES = (
     "log_total_bytes",
@@ -308,21 +309,71 @@ def causal_classifier_alert_delay(frame, labels: np.ndarray, predictions: np.nda
     }
 
 
-def _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, *, seed: int):
-    values = {key: [] for key in ("baseline_predictions", "oracle_predictions", "pseudo_predictions",
-                                   "baseline_probabilities", "oracle_probabilities", "pseudo_probabilities",
-                                   "groups", "drift_flags")}
-    counts = {"drift_observations": 0, "accepted_oracle": 0, "accepted_pseudo": 0,
-              "accepted_oracle_attack": 0, "accepted_pseudo_attack": 0}
+def _evaluate_stream(
+    test_frame, test_scaled, test_y, model, threshold, *,
+    quarantine_root: Path, seed: int,
+):
+    values = {
+        key: [] for key in (
+            "baseline_predictions", "oracle_predictions", "pseudo_predictions",
+            "quarantine_predictions", "baseline_probabilities", "oracle_probabilities",
+            "pseudo_probabilities", "quarantine_probabilities", "groups", "drift_flags",
+        )
+    }
+    counts = {
+        "drift_observations": 0,
+        "accepted_oracle": 0,
+        "accepted_pseudo": 0,
+        "accepted_oracle_attack": 0,
+        "accepted_pseudo_attack": 0,
+        "staged_quarantine": 0,
+        "pending_quarantine": 0,
+        "accepted_quarantine": 0,
+        "accepted_quarantine_attack": 0,
+        "quarantine_capacity_rejections": 0,
+    }
+    quarantine_root.mkdir(parents=True, exist_ok=True)
     for capture_id, indexes in test_frame.groupby("capture_id", sort=True).indices.items():
         positions = np.asarray(indexes, dtype=np.int64)
-        oracle = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
-        pseudo = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
+        oracle = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
+        pseudo = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
+        quarantined = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
         oracle.initialize([0.0] * len(FEATURE_NAMES))
         pseudo.initialize([0.0] * len(FEATURE_NAMES))
-        monitors = [KSWINMonitor(alpha=0.01 / len(FEATURE_NAMES), window_size=100, stat_size=30,
-                    seed=seed + i, detector=KSWIN(alpha=0.01 / len(FEATURE_NAMES), window_size=100,
-                    stat_size=30, seed=seed + i)) for i in range(len(FEATURE_NAMES))]
+        quarantined.initialize([0.0] * len(FEATURE_NAMES))
+        capture_hash = hashlib.sha256(str(capture_id).encode()).hexdigest()[:16]
+        oracle_ledger = SQLitePseudoLabelQuarantine(
+            quarantine_root / f"oracle-{seed}-{capture_hash}.sqlite3",
+            feature_count=len(FEATURE_NAMES),
+            max_pending=256,
+        )
+        quarantine_ledger = SQLitePseudoLabelQuarantine(
+            quarantine_root / f"review-required-{seed}-{capture_hash}.sqlite3",
+            feature_count=len(FEATURE_NAMES),
+            max_pending=256,
+        )
+        oracle_gate = QuarantinedFeatureAdapter(oracle, oracle_ledger)
+        quarantine_gate = QuarantinedFeatureAdapter(quarantined, quarantine_ledger)
+        monitors = [
+            KSWINMonitor(
+                alpha=0.01 / len(FEATURE_NAMES), window_size=100, stat_size=30,
+                seed=seed + i,
+                detector=KSWIN(
+                    alpha=0.01 / len(FEATURE_NAMES), window_size=100,
+                    stat_size=30, seed=seed + i,
+                ),
+            )
+            for i in range(len(FEATURE_NAMES))
+        ]
         for position in positions:
             x = test_scaled[position]
             y = int(test_y[position])
@@ -331,26 +382,78 @@ def _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, *, seed:
             for i, monitor in enumerate(monitors):
                 drift = monitor.update(float(x[i])).drift_detected or drift
             counts["drift_observations"] += int(drift)
+
             ox = np.asarray(oracle.transform(x), dtype=np.float64)
             px = np.asarray(pseudo.transform(x), dtype=np.float64)
+            qx = np.asarray(quarantine_gate.adapter.transform(x), dtype=np.float64)
             oracle_p = float(model.predict_proba(ox.reshape(1, -1))[0, 1])
             pseudo_p = float(model.predict_proba(px.reshape(1, -1))[0, 1])
+            quarantine_p = float(model.predict_proba(qx.reshape(1, -1))[0, 1])
             for key, value in (
-                ("baseline_probabilities", baseline_p), ("oracle_probabilities", oracle_p),
-                ("pseudo_probabilities", pseudo_p), ("baseline_predictions", int(baseline_p >= threshold)),
-                ("oracle_predictions", int(oracle_p >= threshold)), ("pseudo_predictions", int(pseudo_p >= threshold)),
-                ("groups", str(capture_id)), ("drift_flags", drift),
+                ("baseline_probabilities", baseline_p),
+                ("oracle_probabilities", oracle_p),
+                ("pseudo_probabilities", pseudo_p),
+                ("quarantine_probabilities", quarantine_p),
+                ("baseline_predictions", int(baseline_p >= threshold)),
+                ("oracle_predictions", int(oracle_p >= threshold)),
+                ("pseudo_predictions", int(pseudo_p >= threshold)),
+                ("quarantine_predictions", int(quarantine_p >= threshold)),
+                ("groups", str(capture_id)),
+                ("drift_flags", drift),
             ):
                 values[key].append(value)
-            od = oracle.observe(x, drift_detected=drift, anomaly_score=baseline_p, analyst_confirmed_benign=(y == 0))
-            pd = pseudo.observe(x, drift_detected=drift, anomaly_score=baseline_p, analyst_confirmed_benign=(baseline_p <= 0.15))
-            counts["accepted_oracle"] += int(od.accepted)
-            counts["accepted_pseudo"] += int(pd.accepted)
-            counts["accepted_oracle_attack"] += int(od.accepted and y == 1)
-            counts["accepted_pseudo_attack"] += int(pd.accepted and y == 1)
-    for key in ("baseline_predictions", "oracle_predictions", "pseudo_predictions"):
+
+            source_event_id = f"{capture_id}:{int(position)}"
+            oracle_candidate = oracle_gate.stage_candidate(
+                x, drift_detected=drift, anomaly_score=baseline_p,
+                source_event_id=source_event_id,
+            )
+            if oracle_candidate.status == "quarantined":
+                # Dataset labels are used only for this explicit oracle upper bound.
+                oracle_decision = oracle_gate.review_candidate(
+                    oracle_candidate.candidate_id,
+                    reviewer_id="offline-dataset-oracle",
+                    reviewer_authorized=True,
+                    benign_confirmed=(y == 0),
+                )
+                counts["accepted_oracle"] += int(oracle_decision.status == "committed")
+                counts["accepted_oracle_attack"] += int(
+                    oracle_decision.status == "committed" and y == 1
+                )
+
+            # Deliberately unsafe comparator: a self-score is treated as reviewer
+            # feedback to reproduce the pseudo-label poisoning failure mode.
+            pseudo_decision = pseudo.observe(
+                x, drift_detected=drift, anomaly_score=baseline_p,
+                analyst_confirmed_benign=(baseline_p <= 0.15),
+            )
+            counts["accepted_pseudo"] += int(pseudo_decision.accepted)
+            counts["accepted_pseudo_attack"] += int(pseudo_decision.accepted and y == 1)
+
+            # Production-path candidate: persist and quarantine, but no external
+            # authenticated reviewer is available in this offline experiment.
+            quarantine_decision = quarantine_gate.stage_candidate(
+                x, drift_detected=drift, anomaly_score=baseline_p,
+                source_event_id=source_event_id,
+            )
+            counts["staged_quarantine"] += int(quarantine_decision.status == "quarantined")
+            counts["quarantine_capacity_rejections"] += int(
+                quarantine_decision.reason == "quarantine_capacity_exhausted"
+            )
+            # No review_candidate call is made: an unreviewed sample must not adapt.
+        counts["pending_quarantine"] += quarantine_ledger.pending_count
+        counts["accepted_quarantine"] += quarantined.adaptation_count
+        counts["accepted_quarantine_attack"] += 0
+
+    for key in (
+        "baseline_predictions", "oracle_predictions", "pseudo_predictions",
+        "quarantine_predictions",
+    ):
         values[key] = np.asarray(values[key], dtype=np.int64)
-    for key in ("baseline_probabilities", "oracle_probabilities", "pseudo_probabilities"):
+    for key in (
+        "baseline_probabilities", "oracle_probabilities", "pseudo_probabilities",
+        "quarantine_probabilities",
+    ):
         values[key] = np.asarray(values[key], dtype=np.float64)
     values["groups"] = np.asarray(values["groups"], dtype=str)
     values["drift_flags"] = np.asarray(values["drift_flags"], dtype=bool)
