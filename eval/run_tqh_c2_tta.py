@@ -1,0 +1,413 @@
+"""Cross-profile TTA evaluation on TQH-C2's held-out Merlin/H2-TLS flows.
+
+The training/validation set uses Testbeds A/B/C; Testbed D is held out by
+transport profile. Cell captures are processed in timestamp order. Only flow
+summary features are used; identifiers, IPs, ports, SNI, and JA4 fingerprints
+are not model inputs. Oracle-feedback TTA is explicitly an upper bound.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pyarrow.parquet as pq
+from river.drift import KSWIN
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+
+from eval.preflight_tqh_c2 import FILES, download_verified, safe_zip_members
+from services.wire_ml.drift import KSWINMonitor
+from services.wire_ml.tta import GatedFeatureAdapter
+
+FEATURE_NAMES = (
+    "log_total_bytes",
+    "log_total_packets",
+    "log_duration_ms",
+    "log_packets_per_second",
+    "log_directional_byte_ratio",
+)
+SOURCE_COLUMNS = (
+    "ts", "capture_id", "interval_s", "jitter_pct", "orig_h", "orig_p", "resp_h", "resp_p",
+    "orig_bytes", "resp_bytes", "orig_pkts", "resp_pkts",
+    "duration", "label_raw", "y",
+)
+OUTPUT = Path("artifacts/tqh-c2-tta")
+
+
+def derive_features(frame) -> tuple[np.ndarray, np.ndarray]:
+    """Return finite flow-summary features and a row-validity mask."""
+    import pandas as pd
+
+    numeric_names = ("orig_bytes", "resp_bytes", "orig_pkts", "resp_pkts", "duration")
+    numeric = {
+        name: pd.to_numeric(frame[name], errors="coerce").to_numpy(dtype=float)
+        for name in numeric_names
+    }
+    valid = np.ones(len(frame), dtype=bool)
+    for values in numeric.values():
+        valid &= np.isfinite(values)
+    for name in ("orig_bytes", "resp_bytes", "orig_pkts", "resp_pkts", "duration"):
+        valid &= numeric[name] >= 0
+
+    orig_bytes = numeric["orig_bytes"][valid]
+    resp_bytes = numeric["resp_bytes"][valid]
+    total_bytes = orig_bytes + resp_bytes
+    total_packets = numeric["orig_pkts"][valid] + numeric["resp_pkts"][valid]
+    duration = numeric["duration"][valid]
+    safe_packets = np.maximum(total_packets, 1.0)
+    safe_duration = np.maximum(duration, 1e-6)
+    features = np.column_stack((
+        np.log1p(total_bytes),
+        np.log1p(total_packets),
+        np.log1p(duration * 1000.0),
+        np.log1p(total_packets / safe_duration),
+        np.log((orig_bytes + 1.0) / (resp_bytes + 1.0)),
+    ))
+    if not np.isfinite(features).all():
+        raise ValueError("derived flow features contain non-finite values")
+    return features.astype(np.float64), valid
+
+
+def binary_eligible_mask(frame) -> np.ndarray:
+    """Exclude malicious reconnaissance: published y encodes C2 only."""
+    raw = frame["label_raw"].astype(str).str.lower()
+    return (raw != "malicious_recon").to_numpy(dtype=bool)
+
+
+def labels_from_frame(frame) -> np.ndarray:
+    mapping = {"benign": 0, "benign_external": 0, "malicious_c2": 1}
+    raw = frame["label_raw"].astype(str).str.lower()
+    unknown = sorted(set(raw) - set(mapping))
+    if unknown:
+        raise ValueError(f"unrecognized TQH-C2 labels: {unknown}")
+    labels = raw.map(mapping).to_numpy(dtype=np.int64)
+    published_y = frame["y"].to_numpy(dtype=np.int64)
+    if not np.array_equal(labels, published_y):
+        raise ValueError("published y column disagrees with label_raw mapping")
+    return labels
+
+
+def metrics(labels: np.ndarray, predictions: np.ndarray) -> dict[str, Any]:
+    labels = np.asarray(labels, dtype=np.int64)
+    predictions = np.asarray(predictions, dtype=np.int64)
+    tp = int(np.sum((labels == 1) & (predictions == 1)))
+    fp = int(np.sum((labels == 0) & (predictions == 1)))
+    fn = int(np.sum((labels == 1) & (predictions == 0)))
+    tn = int(np.sum((labels == 0) & (predictions == 0)))
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    return {
+        "n": int(len(labels)), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+        "precision": precision, "recall": recall,
+        "f1": 2 * precision * recall / (precision + recall) if precision + recall else 0.0,
+        "false_positive_rate": fp / (fp + tn) if fp + tn else 0.0,
+        "accuracy": (tp + tn) / len(labels) if len(labels) else 0.0,
+    }
+
+
+def ranking_metrics(labels: np.ndarray, probabilities: np.ndarray) -> dict[str, float]:
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    labels = np.asarray(labels, dtype=np.int64)
+    probabilities = np.asarray(probabilities, dtype=np.float64)
+    return {
+        "roc_auc": float(roc_auc_score(labels, probabilities)),
+        "average_precision": float(average_precision_score(labels, probabilities)),
+    }
+
+
+def select_threshold(labels: np.ndarray, probabilities: np.ndarray, *, max_fpr: float = 0.05) -> float:
+    candidates = np.unique(np.concatenate(([0.0, 1.0], probabilities)))
+    eligible: list[tuple[float, float, float]] = []
+    for threshold in candidates:
+        result = metrics(labels, probabilities >= threshold)
+        if result["false_positive_rate"] <= max_fpr:
+            eligible.append((result["recall"], result["precision"], float(threshold)))
+    if not eligible:
+        return 1.0
+    return max(eligible)[2]
+
+
+def _read_parquet(path: Path):
+    import pandas as pd
+
+    table = pq.read_table(path, columns=list(SOURCE_COLUMNS))
+    frame = table.to_pandas()
+    frame["capture_id"] = frame["capture_id"].astype(str)
+    frame["label_raw"] = frame["label_raw"].astype(str)
+    return frame
+
+
+def _load_archives(root: Path) -> tuple[Any, Any, list[dict[str, Any]]]:
+    downloads = [
+        download_verified(name, md5, root)
+        for name, md5 in FILES.items()
+        if name in {"TQH-C2_features_v110.zip", "TQH-C2_features_D.zip"}
+    ]
+    frames: dict[str, Any] = {}
+    for archive_name in ("TQH-C2_features_v110.zip", "TQH-C2_features_D.zip"):
+        archive_path = root / archive_name
+        with zipfile.ZipFile(archive_path) as archive:
+            members = safe_zip_members(archive)
+            extracted = root / archive_path.stem
+            extracted.mkdir()
+            archive.extractall(extracted)
+        wanted = (
+            "features/testbed_A.parquet",
+            "features/testbed_B.parquet",
+            "features/testbed_C.parquet",
+        ) if archive_name.endswith("v110.zip") else ("features_D/testbed_D.parquet",)
+        for relative in wanted:
+            path = extracted / relative
+            if not path.is_file():
+                raise FileNotFoundError(f"required published feature table is missing: {relative}")
+            frames[relative] = _read_parquet(path)
+    train = __import__("pandas").concat(
+        [frames[f"features/testbed_{name}.parquet"] for name in "ABC"],
+        ignore_index=True,
+    )
+    test = frames["features_D/testbed_D.parquet"]
+    return train, test, downloads
+
+
+def _bootstrap_group_intervals(
+    labels: np.ndarray,
+    predictions: np.ndarray,
+    groups: np.ndarray,
+    *,
+    seed: int = 42,
+    samples: int = 500,
+) -> dict[str, dict[str, float]]:
+    rng = np.random.default_rng(seed)
+    unique_groups = np.unique(groups)
+    values: dict[str, list[float]] = {"fpr": [], "recall": [], "f1": []}
+    indices = {group: np.flatnonzero(groups == group) for group in unique_groups}
+    for _ in range(samples):
+        sampled = rng.choice(unique_groups, size=len(unique_groups), replace=True)
+        selected = np.concatenate([indices[group] for group in sampled])
+        result = metrics(labels[selected], predictions[selected])
+        values["fpr"].append(result["false_positive_rate"])
+        values["recall"].append(result["recall"])
+        values["f1"].append(result["f1"])
+    return {
+        key: {
+            "lower_95": float(np.quantile(items, 0.025)),
+            "upper_95": float(np.quantile(items, 0.975)),
+        }
+        for key, items in values.items()
+    }
+
+
+def run() -> dict[str, Any]:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="tqh-c2-tta-") as temporary:
+        train_frame, test_frame, downloads = _load_archives(Path(temporary))
+
+    validation_mask = (
+        (train_frame["interval_s"].astype(float) == 3600.0)
+        & (train_frame["jitter_pct"].astype(float) == 70.0)
+    )
+    train_mask = ~validation_mask
+    train_raw = train_frame.loc[train_mask].reset_index(drop=True)
+    validation_raw = train_frame.loc[validation_mask].reset_index(drop=True)
+    train_recon_excluded = int((~binary_eligible_mask(train_raw)).sum())
+    validation_recon_excluded = int((~binary_eligible_mask(validation_raw)).sum())
+    train_raw = train_raw.loc[binary_eligible_mask(train_raw)].reset_index(drop=True)
+    validation_raw = validation_raw.loc[binary_eligible_mask(validation_raw)].reset_index(drop=True)
+    if train_raw["capture_id"].isin(validation_raw["capture_id"]).any():
+        raise RuntimeError("capture leakage between training and validation")
+    if set(train_raw["capture_id"]) & set(test_frame["capture_id"]):
+        raise RuntimeError("capture leakage between train and held-out Testbed D")
+
+    train_x_all, train_valid = derive_features(train_raw)
+    train_y_all = labels_from_frame(train_raw)
+    train_x = train_x_all
+    train_y = train_y_all[train_valid]
+    validation_raw = validation_raw.copy()
+    validation_x_all, validation_valid = derive_features(validation_raw)
+    validation_y_all = labels_from_frame(validation_raw)
+    validation_x = validation_x_all
+    validation_y = validation_y_all[validation_valid]
+    if set(np.unique(train_y)) != {0, 1} or set(np.unique(validation_y)) != {0, 1}:
+        raise RuntimeError("both labels must be present in training and validation partitions")
+
+    scaler = StandardScaler()
+    train_scaled = scaler.fit_transform(train_x)
+    validation_scaled = scaler.transform(validation_x)
+    model = LogisticRegression(
+        class_weight="balanced", max_iter=2000, random_state=42, solver="liblinear"
+    )
+    model.fit(train_scaled, train_y)
+    validation_probabilities = model.predict_proba(validation_scaled)[:, 1]
+    threshold = select_threshold(validation_y, validation_probabilities, max_fpr=0.05)
+
+    test_frame = test_frame.sort_values(["capture_id", "ts"], kind="mergesort").reset_index(drop=True)
+    test_recon_excluded = int((~binary_eligible_mask(test_frame)).sum())
+    test_frame = test_frame.loc[binary_eligible_mask(test_frame)].reset_index(drop=True)
+    test_x_all, test_valid = derive_features(test_frame)
+    test_y_all = labels_from_frame(test_frame)
+    test_frame = test_frame.loc[test_valid].reset_index(drop=True)
+    test_x = test_x_all
+    test_y = test_y_all[test_valid]
+    test_scaled = scaler.transform(test_x)
+
+    baseline_predictions: list[int] = []
+    oracle_predictions: list[int] = []
+    pseudo_predictions: list[int] = []
+    baseline_probabilities: list[float] = []
+    oracle_probabilities: list[float] = []
+    pseudo_probabilities: list[float] = []
+    accepted_oracle = accepted_pseudo = 0
+    accepted_oracle_attack = accepted_pseudo_attack = 0
+    drift_observations = 0
+    capture_groups: list[str] = []
+
+    for capture_id, indexes in test_frame.groupby("capture_id", sort=True).indices.items():
+        positions = np.asarray(indexes, dtype=np.int64)
+        oracle_adapter = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
+        pseudo_adapter = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
+        oracle_adapter.initialize([0.0] * len(FEATURE_NAMES))
+        pseudo_adapter.initialize([0.0] * len(FEATURE_NAMES))
+        monitors = [
+            KSWINMonitor(
+                alpha=0.01 / len(FEATURE_NAMES),
+                window_size=100, stat_size=30, seed=42 + feature_index,
+                detector=KSWIN(
+                    alpha=0.01 / len(FEATURE_NAMES), window_size=100,
+                    stat_size=30, seed=42 + feature_index,
+                ),
+            )
+            for feature_index in range(len(FEATURE_NAMES))
+        ]
+        for position in positions:
+            x = test_scaled[position]
+            y = int(test_y[position])
+            baseline_probability = float(model.predict_proba(x.reshape(1, -1))[0, 1])
+            drift_detected = False
+            for feature_index, monitor in enumerate(monitors):
+                observation = monitor.update(float(x[feature_index]))
+                drift_detected = drift_detected or observation.drift_detected
+            drift_observations += int(drift_detected)
+
+            oracle_x = np.asarray(oracle_adapter.transform(x), dtype=np.float64)
+            pseudo_x = np.asarray(pseudo_adapter.transform(x), dtype=np.float64)
+            oracle_probability = float(model.predict_proba(oracle_x.reshape(1, -1))[0, 1])
+            pseudo_probability = float(model.predict_proba(pseudo_x.reshape(1, -1))[0, 1])
+            baseline_probabilities.append(baseline_probability)
+            oracle_probabilities.append(oracle_probability)
+            pseudo_probabilities.append(pseudo_probability)
+            baseline_predictions.append(int(baseline_probability >= threshold))
+            oracle_predictions.append(int(oracle_probability >= threshold))
+            pseudo_predictions.append(int(pseudo_probability >= threshold))
+            capture_groups.append(str(capture_id))
+
+            oracle_decision = oracle_adapter.observe(
+                x, drift_detected=drift_detected,
+                anomaly_score=baseline_probability,
+                analyst_confirmed_benign=(y == 0),
+            )
+            pseudo_decision = pseudo_adapter.observe(
+                x, drift_detected=drift_detected,
+                anomaly_score=baseline_probability,
+                analyst_confirmed_benign=(baseline_probability <= 0.15),
+            )
+            accepted_oracle += int(oracle_decision.accepted)
+            accepted_pseudo += int(pseudo_decision.accepted)
+            accepted_oracle_attack += int(oracle_decision.accepted and y == 1)
+            accepted_pseudo_attack += int(pseudo_decision.accepted and y == 1)
+
+    baseline_array = np.asarray(baseline_predictions, dtype=np.int64)
+    oracle_array = np.asarray(oracle_predictions, dtype=np.int64)
+    pseudo_array = np.asarray(pseudo_predictions, dtype=np.int64)
+    baseline_probability_array = np.asarray(baseline_probabilities, dtype=np.float64)
+    oracle_probability_array = np.asarray(oracle_probabilities, dtype=np.float64)
+    pseudo_probability_array = np.asarray(pseudo_probabilities, dtype=np.float64)
+    groups = np.asarray(capture_groups, dtype=str)
+    results = {
+        "frozen": {
+            "metrics": metrics(test_y, baseline_array),
+            "ranking_metrics": ranking_metrics(test_y, baseline_probability_array),
+            "fixed_0_5_threshold_diagnostic": metrics(test_y, baseline_probability_array >= 0.5),
+            "group_bootstrap_95": _bootstrap_group_intervals(test_y, baseline_array, groups),
+        },
+        "oracle_confirmed_benign_upper_bound": {
+            "metrics": metrics(test_y, oracle_array),
+            "ranking_metrics": ranking_metrics(test_y, oracle_probability_array),
+            "fixed_0_5_threshold_diagnostic": metrics(test_y, oracle_probability_array >= 0.5),
+            "group_bootstrap_95": _bootstrap_group_intervals(test_y, oracle_array, groups),
+            "accepted_updates": accepted_oracle,
+            "accepted_attack_updates": accepted_oracle_attack,
+            "feedback_source": "held-out ground-truth label; oracle upper bound only, not a deployable feedback source",
+        },
+        "pseudo_label_gated": {
+            "metrics": metrics(test_y, pseudo_array),
+            "ranking_metrics": ranking_metrics(test_y, pseudo_probability_array),
+            "fixed_0_5_threshold_diagnostic": metrics(test_y, pseudo_probability_array >= 0.5),
+            "group_bootstrap_95": _bootstrap_group_intervals(test_y, pseudo_array, groups),
+            "accepted_updates": accepted_pseudo,
+            "accepted_attack_updates": accepted_pseudo_attack,
+            "feedback_source": "model probability <= 0.15; self-training proxy, not independent analyst confirmation",
+        },
+    }
+    report = {
+        "experiment_id": "tqh-c2-testbed-d-tta-v1",
+        "dataset": {
+            "name": "TQH-C2", "version": "1.2.5",
+            "doi": "10.5281/zenodo.23905375", "license": "CC BY 4.0",
+            "train_validation_profiles": ["A_sliver_tls", "B_merlin_quic", "C_mythic_http"],
+            "held_out_test_profile": "D_merlin_http2_tls",
+            "held_out_rows": int(len(test_y)),
+            "label_counts": {"benign": int(np.sum(test_y == 0)), "malicious_c2": int(np.sum(test_y == 1))},
+            "held_out_captures": int(len(np.unique(groups))),
+            "train_rows": int(len(train_y)),
+            "validation_rows": int(len(validation_y)),
+            "train_capture_count": int(train_raw["capture_id"].nunique()),
+            "validation_capture_count": int(validation_raw["capture_id"].nunique()),
+            "label_mapping": {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": "excluded (y encodes C2 only)"},
+            "excluded_malicious_recon_rows": {"train": train_recon_excluded, "validation": validation_recon_excluded, "test": test_recon_excluded},
+            "feature_names": list(FEATURE_NAMES),
+            "identifier_fields_used_as_model_features": False,
+            "raw_payload_used": False,
+            "feature_exclusions": ["uid", "orig_h", "resp_h", "orig_p", "resp_p", "JA4 fingerprints", "profile/capture metadata"],
+            "downloads": downloads,
+        },
+        "protocol": {
+            "split": "Train on A/B/C except validation captures (interval=3600,jitter=70); validate on those held-out capture IDs; test only on all D captures.",
+            "test_order": "Within each held-out capture, rows sorted by source timestamp; KSWIN and TTA state reset at each capture boundary.",
+            "threshold": threshold,
+            "threshold_selection": "highest validation recall subject to validation FPR <= 0.05",
+            "classifier": "class-weighted logistic regression; train-only StandardScaler",
+            "drift": {"detector": "River KSWIN", "window_size": 100, "stat_size": 30, "family_alpha": 0.01, "features": list(FEATURE_NAMES)},
+            "adaptation": {"algorithm": "GatedFeatureAdapter online mean/variance", "learning_rate": 0.02, "max_updates_per_capture": 100, "update_anomaly_score_max": 0.15},
+        },
+        "drift_windows_signalled": drift_observations,
+        "results": results,
+        "limitations": [
+            "This is a controlled testbed cross-transport evaluation, not enterprise traffic or general production IDS performance.",
+            "Testbed D shares the Merlin C2 framework with Testbed B; this is a transport/profile holdout, not a fully independent adversary.",
+            "Oracle-confirmed adaptation uses held-out labels only as a retrospective upper bound; it is not a deployable feedback channel.",
+            "Pseudo-label adaptation is self-training and may accept misclassified attacks; accepted_attack_updates is reported as a poisoning diagnostic.",
+            "TQH-C2 benign background is independently labelled within the controlled testbed but is not representative of all benign Internet or enterprise traffic.",
+        ],
+    }
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    report_path = OUTPUT / "tqh-c2-tta-report.json"
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report["report_sha256"] = hashlib.sha256(report_path.read_bytes()).hexdigest()
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return report
+
+
+if __name__ == "__main__":
+    run()
