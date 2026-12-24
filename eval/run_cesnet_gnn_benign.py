@@ -409,8 +409,8 @@ def run() -> dict[str, Any]:
             target_flows += len(record.labels)
             unseen_endpoint_appearances += record.unseen_endpoint_count
 
-    gnn_prob = np.concatenate(gnn_probabilities)
-    logistic_prob = np.concatenate(logistic_probabilities)
+    gnn_prob = np.concatenate(gnn_probabilities).astype(np.float64)
+    logistic_prob = np.concatenate(logistic_probabilities).astype(np.float64)
     groups = np.concatenate(day_groups)
     capture_ids_array = np.concatenate(capture_ids)
     week_names = np.asarray([value.split(":", 1)[0] for value in capture_ids_array])
@@ -425,7 +425,11 @@ def run() -> dict[str, Any]:
     gnn_calibration_fpr = float(np.mean(gnn_prob[calibration_mask] >= gnn_calibrated_threshold))
     logistic_calibration_fpr = float(np.mean(logistic_prob[calibration_mask] >= logistic_calibrated_threshold))
     if gnn_calibration_fpr > 0.05 or logistic_calibration_fpr > 0.05:
-        raise RuntimeError("benign calibration exceeded the predeclared 5% empirical FPR budget")
+        raise RuntimeError(
+            "benign calibration exceeded the predeclared 5% empirical FPR budget: "
+            f"gnn={gnn_calibration_fpr:.8f} (n={int(calibration_mask.sum())}, threshold={gnn_calibrated_threshold:.12g}); "
+            f"logistic={logistic_calibration_fpr:.8f} (n={int(calibration_mask.sum())}, threshold={logistic_calibrated_threshold:.12g})"
+        )
     gnn_temporal_test_predictions = gnn_prob[temporal_test_mask] >= gnn_calibrated_threshold
     logistic_temporal_test_predictions = logistic_prob[temporal_test_mask] >= logistic_calibrated_threshold
     temporal_test_groups = groups[temporal_test_mask]
