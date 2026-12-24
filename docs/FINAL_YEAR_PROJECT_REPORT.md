@@ -181,9 +181,9 @@ The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task
 
 | Method | Accuracy | Macro-F1 |
 |---|---:|---:|
-| TF-IDF + LinearSVC | 0.25 | 0.1606 |
-| Local LLM text-only | 0.25 | 0.0694 |
-| Local LLM ICJ | 0.25 | 0.0667 |
+| TF-IDF + LinearSVC | 0.3333 | 0.3624 |
+| Local LLM text-only | 0.1818 | 0.1133 |
+| Local LLM ICJ | 0.1212 | 0.0370 |
 
 The fixed Judge predicted Access Control on 32/33 rows and abstained once. The reverse-label-order diagnostic on the same inputs reached macro-F1 0.1139 with 18.18% human review, still below TF-IDF. ICJ shows no lift. The public CSV lacks the full paper-reported 849 annotations and reviewer-status metadata.
 
