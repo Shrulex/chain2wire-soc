@@ -327,7 +327,7 @@ def test_live_jwt_rbac_enforces_role_and_tenant(monkeypatch):
             json={"record_type": "code_alert", "payload": {}},
             headers={"Authorization": "Bearer " + readonly},
         )
-        assert denied_write.status_code == 401
+        assert denied_write.status_code == 403
 
         demo_token = _jwt_for_test(tenant="DEMO", role="Read-Only")
         denied_cross_tenant = client.get(
