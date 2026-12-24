@@ -163,3 +163,19 @@ Chain2Wire-SOC provides a substantial integrated SOC pipeline with repeatable co
 ### Chronological sensitivity analysis
 
 To test sensitivity to the canonical T3 validation-before-training ordering, a separate strict chronological allowlist diagnostic trained on 10 April, validated on 11 April, and tested on 12–13 April 2018 (US/Eastern). Attack- and contaminated-labelled training processes were excluded from benign vocabulary construction. Executable novelty yielded TP=61, FP=104, FN=6, TN=77,388 (precision 36.97%, recall 91.04%, F1 52.59%, FPR 0.134%, MCC 0.580). Full-command novelty yielded TP=63, FP=7,412, FN=4, TN=70,080 (precision 0.843%, recall 94.03%, F1 1.67%, FPR 9.565%, MCC 0.084%). The strict and canonical outputs are not pooled. The apparent improvement over the canonical executable baseline is descriptive only: the training period and learned vocabulary differ, the test contains only 67 attack-labelled processes, and no multi-seed or confidence interval is available. The result remains a deterministic novelty baseline, not a graph/provenance model or evidence for the central hypothesis. See [workflow #51443043375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043375).
+
+
+## 10. Updated R1–R4 evidence and claim boundary — 24 December 2026
+
+The current merged implementation baseline is `319c11758ec781ccc3a15f850c2b360be645c96d`. The latest expanded Bastet experiment is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
+
+- **R1 (GraphSAGE):** frozen-threshold CESNET benign FPR remains 78.8984% for GraphSAGE versus 8.0074% for edge logistic. Validation-only calibration on W44–W46 yields untouched W47 benign FPR 4.8193% and 4.8143%, respectively. CESNET has no attack labels. The endpoint-context graph is not cross-layer provenance, and the experiment cannot estimate attack recall. R1 remains partial.
+- **R2 (deterministic verifier):** the four-row mechanism experiment reuses two base Forge and two package executions; its labels share runtime evidence with the verifier. It cannot support independent accuracy or valid grouped uncertainty. Independent adjudication on a distinct execution corpus is still required.
+- **R3 (ICJ):** four-fold repository-disjoint Bastet evaluation (33 findings, nine repositories) gives macro-F1 0.3624 TF-IDF, 0.1133 text-only LLM and 0.0370 ICJ. The Judge predicts Access Control on 32/33 cases. Reverse label order on identical inputs yields 0.1139 macro-F1 and 18.18% review, confirming prompt-order sensitivity rather than a selected improvement. The task is vulnerability taxonomy classification, not SOC incident triage.
+- **R4 (TTA):** causal replay median classifier-alert delay 234.93 s, p95 955.57 s; frozen and pseudo-label TTA metrics are identical (recall 2.291%, FPR 1.338%). Confidence-only adaptation accepted malicious pseudo-labels (8 across three seeds; 100 of 9,820 in forced-drift replay). No detection lift or safe online adaptation is demonstrated.
+
+These are mixed and adverse findings. The central hypothesis—cross-layer provenance correlation plus deterministic verification improves multi-stage attack detection and reduces false-positive SOC decisions—remains **unproven**. No metric should be interpreted as an effect estimate for the central hypothesis.
+
+### Reproducibility and release status
+
+PR #287 contains candidate workflows for ten-minute mixed-load/backpressure recovery, sustained three-broker HA, dataset-manifest structure validation and clean-clone reproducibility. Their results must be cited only after exact-head runs complete and the candidate is merged. R2 independent ground truth, independent attack-family evaluation, an independently adjudicated incident corpus, separately administered offsite storage and third-party penetration review remain distinct limitations; none is resolved by a green CI pipeline.
