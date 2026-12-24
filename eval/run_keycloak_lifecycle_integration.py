@@ -254,10 +254,14 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
             if updated_role_claim == "Read-Only":
                 break
             time.sleep(1)
-        assert updated_role_claim == "Read-Only", (
-            "Keycloak did not issue the updated role claim after user update; "
-            f"observed role={updated_role_claim!r}"
-        )
+        if updated_role_claim != "Read-Only":
+            observed_user = get_user(admin, "soc-analyst")
+            observed_attributes = observed_user.get("attributes")
+            raise AssertionError(
+                "Keycloak did not issue the updated role claim after user update; "
+                f"observed token role={updated_role_claim!r}, "
+                f"stored user attributes={observed_attributes!r}"
+            )
         assert client.get("/v1/overview", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 200
         assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 401
         # The previous Analyst token is still valid until expiry/revocation.
