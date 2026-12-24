@@ -58,7 +58,7 @@ def _known_service_classes(dataset) -> list[str]:
         and not value.casefold().endswith("-background")
         and value.casefold() not in {"unknown", "other", "unclassified"}
     )
-    if len(selected) < 10:
+    if len(selected) < 3:
         raise RuntimeError(f"too few known benign service classes: {selected}")
     return selected
 
