@@ -91,7 +91,7 @@ spec:
         - name: metrics-auth
           secret:
             secretName: chain2wire-live-metrics
-            defaultMode: 0400
+            defaultMode: 0640
             items:
               - key: metrics-token
                 path: metrics-token
