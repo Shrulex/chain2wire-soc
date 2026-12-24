@@ -151,7 +151,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: dual-runtime-demo-compose-evidence
-          path: artifacts/compose-runtime/          if-no-files-found: ignore
+          path: artifacts/compose-runtime/
+          if-no-files-found: ignore
           retention-days: 7
 
   live-compose:
