@@ -3,7 +3,7 @@
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 24 December 2026  
-**Implementation baseline:** main `8d057505e8d93f283440e1171abca78820c9303e` (PR #280; 24 December 2026).
+**Merged implementation baseline:** main `319c11758ec781ccc3a15f850c2b360be645c96d` (PR #283 merge; 24 December 2026). **Release-candidate operations/research work:** PRs #284–#287 remain subject to their exact-head acceptance gates.
 **Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
 
 ## Abstract
@@ -198,3 +198,30 @@ PR #276 added full-history Gitleaks, Trivy configuration and dependency scans, a
 ### Current acceptance boundary
 
 Encrypted PostgreSQL backup and cross-runner restore passed in [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055), but no operator-owned offsite target or host-loss restore has been proven. The Render deployment remains a synthetic read-only showcase. Multi-broker failover and Keycloak OIDC/RBAC lifecycle workflows are still under validation in PRs #273 and #270 at this report snapshot. Production LIVE remains NO-GO.
+
+
+## 11. Latest research closeout update — 24 December 2026
+
+### R1 — independent benign calibration and domain shift
+
+The original frozen-threshold CESNET evaluation remains adverse: GraphSAGE FPR 78.8984% (63,129/80,013 benign flows; day-cluster bootstrap 95% 77.59–79.90%), compared with 8.0074% for the edge-only logistic baseline. A predeclared chronological calibration protocol selected thresholds only on W-2022-44 through W-2022-46 and evaluated untouched W-2022-47. Calibrated W-2022-47 FPR was 4.8193% for GraphSAGE and 4.8143% for logistic. This is benign-FPR calibration only; CESNET has no attack labels. The graph's warm-up context did not observe endpoint appearances for 84.62% of target flows. The experiment is a flow-interaction graph, not the cross-layer repository/build/container provenance graph. R1 is therefore partial, not proof of the central thesis. See [R1 calibration results](research/R1_GNN_CESNET_TEMPORAL_CALIBRATION_RESULTS_2026-12-24.md).
+
+### R2 — deterministic verifier ablation
+
+The four-row Foundry/strace experiment remains a mechanism test. Rows reuse two base Forge and two package executions; its runtime-derived label shares evidence with the verifier and cannot serve as independent ground truth. Group-bootstrap intervals over these rows would be pseudo-replication. R2 is blocked pending a genuinely distinct execution corpus and independent human-adjudicated labels. See [R2 admission gate](research/R2_GROUND_TRUTH_ADMISSION_GATE.md).
+
+### R3 — ICJ Judge collapse
+
+The expanded four-fold repository-disjoint Bastet evaluation was reproduced in [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID 17760660159. It contains 33 test findings across nine repositories. Macro-F1 was 0.3624 for TF-IDF, 0.1133 for text-only LLM and 0.0370 for ICJ. The fixed Judge predicted Access Control for 32/33 rows and abstained once. Reversing label order on the same findings changed the distribution but only raised macro-F1 to 0.1139 while increasing review to 18.18%. This confirms prompt-order sensitivity and class collapse, not an ICJ improvement. Bastet is CC BY-NC 4.0 and the downloaded CSV lacks the full paper-reported 849 annotations and row-level reviewer status. See [R3 full class-wise metrics and confusion matrices](research/R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md).
+
+### R4 — causal TTA and poisoning
+
+The held-out TQH-C2 replay reported a median first post-onset classifier-alert delay of 234.93 seconds and p95 955.57 seconds across 12 attack captures. Across KSWIN seeds 42/43/44, frozen and pseudo-label-gated classifier metrics were unchanged (recall 2.291%, FPR 1.338%, F1 0.0421). The confidence-based update gate accepted eight malicious updates across the three seeds; forced-drift replay accepted 100/9,820 attack updates before its cap, while a trusted-feedback gate accepted zero. This is a controlled replay, not an independent attack-family campaign or production alert-delivery measurement. TTA did not improve detection. See [R4 results](research/R4_CAUSAL_TTA_AND_POISONING_RESULTS_2026-12-24.md).
+
+### Overall research interpretation
+
+R1's temporal threshold calibration controls benign FPR but cannot estimate attack recall; R2 remains blocked by independent ground truth; R3 shows ICJ below TF-IDF; R4 shows no TTA lift and a poisoning weakness. These results do not support a positive claim that cross-layer provenance plus deterministic verification improves multi-stage attack detection. The report must preserve that negative/unfinished conclusion.
+
+### Operational/release candidate boundary
+
+PR #287 adds a ten-minute mixed LIVE load/backpressure/worker-restart benchmark, sustained three-broker Redpanda recovery, dataset-manifest validator, age key-custody runbook and clean-clone reproducibility workflow. Until those exact-head workflows complete successfully and are merged, these are implementation candidates rather than verified release evidence. Even after local/CI acceptance, single-host CI does not certify multi-host HA, durable separately administered offsite storage, independent penetration testing or production LIVE readiness.
