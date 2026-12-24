@@ -465,6 +465,7 @@ def run() -> dict[str, Any]:
         validation_forward: list[str] = []
         validation_reverse: list[str] = []
         for local_index, row_index in enumerate(validation_idx):
+            validation_start_time = time.perf_counter()
             validation_finding = validation_text[local_index]
             investigator = _generate(
                 model, tokenizer,
@@ -485,7 +486,7 @@ def run() -> dict[str, Any]:
             )
             validation_forward.append(forward)
             validation_reverse.append(reverse)
-            icj_seconds += 0.0  # Validation calibration time is tracked separately below.
+            icj_seconds += time.perf_counter() - validation_start_time
 
         gate = _calibrate_stability_gate(
             validation_forward, validation_reverse, y_validation,
