@@ -252,7 +252,7 @@ PR [#161](https://github.com/Shrulex/chain2wire-soc/pull/161) fixed both kafka-p
 
 The existing Render deployment remains the two-service Free, read-only synthetic showcase. The new interactive DEMO/LIVE profiles are documented and validated in local Compose; they are not deployed as a full cloud data plane. Do not send real telemetry to the Render demo or enable hosted writes.
 
-Still outstanding are cross-mode adversarial testing across every broker/object/API/dashboard/reset/network boundary, abrupt process/host loss, sustained backpressure, Redpanda multi-node failover, off-host and independent object-store disaster recovery/PITR, a trusted external identity provider and key lifecycle, independent security review, adversarial sandbox escape testing, browser-level examiner acceptance, and an authorised independently labelled real-telemetry evaluation. The system is not certified, high-availability or production-ready.
+The current zero-purchase engineering scope now includes three-broker Redpanda failover (single-host Docker lab), an age-encrypted S3-compatible offsite publisher with emulator/read-back and cross-runner restore tests, and a PostgreSQL-backed Keycloak OIDC identity-dev profile with lifecycle/RBAC/JWKS tests. Still outstanding are cross-mode adversarial testing across every broker/object/API/dashboard/reset/network boundary, abrupt host/host-loss restore from an independently administered remote store, multi-host broker fault domains, sustained backpressure/capacity SLOs, production IdP provisioning/TLS/secret custody, independent penetration review, adversarial sandbox escape testing, browser-level examiner acceptance, and an independently labelled real SOC incident/telemetry evaluation. The system is not certified or production-ready.
 
 See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [SOAR/evaluation/sandbox boundaries](live/SOAR_EVALUATION_AND_SANDBOX.md), [project charter](PROJECT_CHARTER.md) and [execution/audit plan](EXECUTION_VALIDATION_AUDIT_PLAN.md).
 
@@ -265,4 +265,6 @@ See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [
 - [SQLite backup and restore](operations/SQLITE_BACKUP_RESTORE.md)
 - [LIVE operations and deployment](live/OPERATIONS.md)
 - [LIVE production readiness](live/PRODUCTION_READINESS.md)
+- [External OIDC identity provider runbook](live/OIDC_IDENTITY_PROVIDER_RUNBOOK.md)
+- [Offsite encrypted backup runbook](live/OFFSITE_BACKUP_RUNBOOK.md)
 - [SOAR, artifact inspection and real-data evaluation](live/SOAR_EVALUATION_AND_SANDBOX.md)
