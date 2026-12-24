@@ -1,7 +1,7 @@
 # R3 — Bastet four-fold repository-disjoint ICJ evaluation (166 rows)
 
-**Final reproducibility run:** [GitHub Actions #51637779824](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779824) on final-main candidate `435c470bd2c901da5a04fd404efee3cd8626ac49`.  
-**Artifact:** prediction-only report from the same run; see the workflow's `bastet-real-data-icj-triage-results` artifact.  
+**Exact-current-main reproducibility run:** [GitHub Actions #51644718092](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718092) on `197128b2e9f9bff670a29caa44ae54d32d87f34d`.  
+**Artifact:** `bastet-real-data-icj-triage-results`, artifact ID `17793555548`, ZIP SHA-256 `edf3321fe7367a1772f2132b0344f2dcee9a03da9d9daab1e69efb9d5f64d8f0`.  
 **Conclusion:** ICJ and text-only LLM both underperform TF-IDF. The Judge's Access Control collapse is confirmed on a larger out-of-fold evaluation and remains unresolved. The label-order diagnostic shows sensitivity, not a validated fix.
 
 ## Dataset and split
