@@ -240,7 +240,7 @@ def _prompt(text: str, labels: list[str], role: str) -> str:
         f"Allowed tags: {allowed}\n"
         "Finding report:\n"
         f"{text}\n"
-        f"Return exactly one line: {prefix}: <one allowed tag or ABSTAIN>. No explanation.\\n"
+        f"Return exactly one line: {prefix}: <one allowed tag or ABSTAIN>. No explanation.\n"
     )
 
 
