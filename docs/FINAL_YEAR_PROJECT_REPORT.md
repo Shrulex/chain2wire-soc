@@ -177,15 +177,15 @@ The GraphSAGE model transfers poorly to this independent benign cohort. Gated TT
 
 ### Bastet real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The expanded four-fold repository-disjoint split used 33 test findings across nine repositories, with the available 166-row single-tag CSV. The local Qwen2.5-0.5B model served prompt-separated Investigator, Challenger and Judge roles.
+The Bastet public dataset was evaluated as a DeFi vulnerability-finding taxonomy task, not SOC incident triage. The final four-fold StratifiedGroupKFold out-of-fold run scored all 166 selected single-tag rows once across 42 repository groups (CSV SHA-256 `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`). The local Qwen2.5-0.5B-Instruct checkpoint was pinned to `7ae557604adf67be50417f59c2c2f167def9a775` for prompt-separated Investigator, Challenger and Judge roles.
 
-| Method | Accuracy | Macro-F1 |
-|---|---:|---:|
-| TF-IDF + LinearSVC | 0.3333 | 0.3624 |
-| Local LLM text-only | 0.1818 | 0.1133 |
-| Local LLM ICJ | 0.1212 | 0.0370 |
+| Method | Accuracy | Macro-F1 | Group-bootstrap 95% macro-F1 CI | Coverage | Human review |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF + LinearSVC | 0.3133 | 0.2897 | 0.2195–0.3552 | 100.00% | 0.00% |
+| Local LLM text-only | 0.1627 | 0.0895 | 0.0484–0.1300 | 98.19% | 1.81% |
+| Local LLM ICJ | 0.1446 | 0.0566 | 0.0313–0.0845 | 95.78% | 4.22% |
 
-The fixed Judge predicted Access Control on 32/33 rows and abstained once. The reverse-label-order diagnostic on the same inputs reached macro-F1 0.1139 with 18.18% human review, still below TF-IDF. ICJ shows no lift. The public CSV lacks the full paper-reported 849 annotations and reviewer-status metadata.
+The fixed Judge predicted Access Control on 158/166 rows (95.18%), Arithmetic once and abstained seven times; it made no predictions for Accounting Error, DoS, Input Validation or Logic error. Class-wise precision/recall/F1 and all confusion matrices are in [R3 full results](research/R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md). Reversing label order on identical inputs produced macro-F1 0.1049 and 21.08% review, still below TF-IDF; this is a prompt-order diagnostic, not a selected model or calibrated abstention policy. ICJ shows no lift and the Judge collapse remains unresolved. The CSV does not contain the full paper-reported 849 annotations or reviewer-status metadata.
 
 ### Runtime-derived deterministic-verification mechanism ablation
 
@@ -212,7 +212,7 @@ The four-row Foundry/strace experiment remains a mechanism test. Rows reuse two 
 
 ### R3 — ICJ Judge collapse
 
-The expanded four-fold repository-disjoint Bastet evaluation was reproduced in [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID 17760660159. It contains 33 test findings across nine repositories. Macro-F1 was 0.3624 for TF-IDF, 0.1133 for text-only LLM and 0.0370 for ICJ. The fixed Judge predicted Access Control for 32/33 rows and abstained once. Reversing label order on the same findings changed the distribution but only raised macro-F1 to 0.1139 while increasing review to 18.18%. This confirms prompt-order sensitivity and class collapse, not an ICJ improvement. Bastet is CC BY-NC 4.0 and the downloaded CSV lacks the full paper-reported 849 annotations and row-level reviewer status. See [R3 full class-wise metrics and confusion matrices](research/R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md).
+The final-main four-fold out-of-fold Bastet evaluation is [run #51637779824](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779824), artifact `17791405337` (SHA-256 `4a843898ab8df41e0c5b7e68c98af1c877d072c8c94587bb82079bd540ce1537`). It scored 166 selected rows across 42 repository groups. Macro-F1: TF-IDF 0.2897 (group-bootstrap 95% CI 0.2195–0.3552), text-only LLM 0.0895 (0.0484–0.1300), ICJ 0.0566 (0.0313–0.0845). The fixed Judge predicted Access Control on 158/166 rows (95.18%) and abstained seven times; raw abstention is not calibrated human review. Reversing label order on identical findings yielded macro-F1 0.1049 and 21.08% review, still below TF-IDF and not selected. The expanded result confirms persistent prompt-order sensitivity and class collapse, not an ICJ improvement. Bastet is CC BY-NC 4.0; the CSV lacks the full paper-reported 849 annotations and row-level reviewer status. See [R3 full class-wise metrics and confusion matrices](research/R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md).
 
 ### R4 — causal TTA and poisoning
 
