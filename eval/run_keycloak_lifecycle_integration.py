@@ -89,7 +89,7 @@ def user_token(username: str) -> str:
         },
     )
     if status != 200 or "access_token" not in result:
-        raise RuntimeError(f"Keycloak user token issue failed for {username}: HTTP {status}")
+        raise RuntimeError(f"Keycloak user token issue failed for {username}: HTTP {status}, response={result}")
     return result["access_token"]
 
 
