@@ -32,7 +32,7 @@ FEATURE_NAMES = (
     "log_directional_byte_ratio",
 )
 SOURCE_COLUMNS = (
-    "ts", "capture_id", "interval_s", "jitter_pct",
+    "ts", "capture_id", "interval_s", "jitter_pct", "orig_h", "orig_p", "resp_h", "resp_p",
     "orig_bytes", "resp_bytes", "orig_pkts", "resp_pkts",
     "duration", "label_raw", "y",
 )
