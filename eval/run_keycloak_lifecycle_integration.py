@@ -135,8 +135,12 @@ def clear_user_cache(admin: str) -> None:
 
 
 def update_user(admin: str, user: dict[str, Any]) -> None:
-    # Admin REST requires JSON rather than form encoding.
-    payload = json.dumps(user).encode()
+    # Send only mutable fields. Keycloak's full UserRepresentation also
+    # contains read-only metadata that should not be round-tripped.
+    payload = json.dumps({
+        "enabled": bool(user.get("enabled", True)),
+        "attributes": user.get("attributes") or {},
+    }).encode()
     request = Request(
         f"{BASE}/admin/realms/{REALM}/users/{user['id']}",
         data=payload,
