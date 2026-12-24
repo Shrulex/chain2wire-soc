@@ -271,131 +271,70 @@ def temporal_drift_diagnostic(
     }
 
 
-def run() -> dict[str, Any]:
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="tqh-c2-tta-") as temporary:
-        train_frame, test_frame, downloads = _load_archives(Path(temporary))
 
-    validation_mask = (
-        (train_frame["interval_s"].astype(float) == 3600.0)
-        & (train_frame["jitter_pct"].astype(float) == 70.0)
-    )
-    train_mask = ~validation_mask
-    train_raw = train_frame.loc[train_mask].reset_index(drop=True)
-    validation_raw = train_frame.loc[validation_mask].reset_index(drop=True)
-    train_recon_excluded = int((~binary_eligible_mask(train_raw)).sum())
-    validation_recon_excluded = int((~binary_eligible_mask(validation_raw)).sum())
-    train_raw = train_raw.loc[binary_eligible_mask(train_raw)].reset_index(drop=True)
-    validation_raw = validation_raw.loc[binary_eligible_mask(validation_raw)].reset_index(drop=True)
-    if train_raw["capture_id"].isin(validation_raw["capture_id"]).any():
-        raise RuntimeError("capture leakage between training and validation")
-    if set(train_raw["capture_id"]) & set(test_frame["capture_id"]):
-        raise RuntimeError("capture leakage between train and held-out Testbed D")
+def causal_classifier_alert_delay(frame, labels: np.ndarray, predictions: np.ndarray) -> dict[str, Any]:
+    """Score causal per-flow classifier alerts against attack onset labels.
 
-    train_x_all, train_valid = derive_features(train_raw)
-    train_y_all = labels_from_frame(train_raw)
-    train_x = train_x_all
-    train_y = train_y_all[train_valid]
-    validation_raw = validation_raw.copy()
-    validation_x_all, validation_valid = derive_features(validation_raw)
-    validation_y_all = labels_from_frame(validation_raw)
-    validation_x = validation_x_all
-    validation_y = validation_y_all[validation_valid]
-    if set(np.unique(train_y)) != {0, 1} or set(np.unique(validation_y)) != {0, 1}:
-        raise RuntimeError("both labels must be present in training and validation partitions")
+    Predictions must have been emitted in timestamp order without using labels.
+    Labels are consulted only after replay to define the first labelled C2 flow.
+    """
+    labels = np.asarray(labels, dtype=np.int64)
+    predictions = np.asarray(predictions, dtype=bool)
+    if len(frame) != len(labels) or len(labels) != len(predictions):
+        raise ValueError("causal alert delay inputs must have equal lengths")
+    timestamps = frame["ts"].to_numpy(dtype=np.float64)
+    if not np.isfinite(timestamps).all():
+        raise ValueError("causal alert delay timestamps must be finite")
+    attack_groups = detected_groups = undetected_groups = pre_onset_alert_groups = 0
+    delays: list[float] = []
+    for _capture_id, index_values in frame.groupby("capture_id", sort=True).indices.items():
+        indexes = np.asarray(index_values, dtype=np.int64)
+        attack_indexes = indexes[labels[indexes] == 1]
+        if not len(attack_indexes):
+            continue
+        attack_groups += 1
+        onset_index = int(attack_indexes[0])
+        pre_onset_alert_groups += int(np.any(predictions[indexes[indexes < onset_index]]))
+        post_onset = indexes[indexes >= onset_index]
+        alerts = post_onset[predictions[post_onset]]
+        if not len(alerts):
+            undetected_groups += 1
+            continue
+        detected_groups += 1
+        delays.append(max(0.0, float(timestamps[int(alerts[0])] - timestamps[onset_index])))
+    return {
+        "interpretation": "causal replay classifier-alert delay; attack labels are used only after predictions to define onset, never as model input or update feedback",
+        "attack_captures": attack_groups,
+        "captures_with_post_onset_classifier_alert": detected_groups,
+        "captures_without_post_onset_classifier_alert": undetected_groups,
+        "captures_with_pre_onset_classifier_alert": pre_onset_alert_groups,
+        "median_post_onset_alert_delay_seconds": float(np.median(delays)) if delays else None,
+        "p95_post_onset_alert_delay_seconds": float(np.quantile(delays, 0.95)) if delays else None,
+    }
 
-    scaler = StandardScaler()
-    train_scaled = scaler.fit_transform(train_x)
-    validation_scaled = scaler.transform(validation_x)
-    model = LogisticRegression(
-        class_weight="balanced", max_iter=2000, random_state=42, solver="liblinear"
-    )
-    model.fit(train_scaled, train_y)
-    validation_probabilities = model.predict_proba(validation_scaled)[:, 1]
-    threshold = select_threshold(validation_y, validation_probabilities, max_fpr=0.05)
 
-    test_frame = test_frame.sort_values(["capture_id", "ts"], kind="mergesort").reset_index(drop=True)
-    test_recon_excluded = int((~binary_eligible_mask(test_frame)).sum())
-    test_frame = test_frame.loc[binary_eligible_mask(test_frame)].reset_index(drop=True)
-    test_x_all, test_valid = derive_features(test_frame)
-    test_y_all = labels_from_frame(test_frame)
-    test_frame = test_frame.loc[test_valid].reset_index(drop=True)
-    test_x = test_x_all
-    test_y = test_y_all[test_valid]
-    test_scaled = scaler.transform(test_x)
-
-    baseline_predictions: list[int] = []
-    oracle_predictions: list[int] = []
-    pseudo_predictions: list[int] = []
-    baseline_probabilities: list[float] = []
-    oracle_probabilities: list[float] = []
-    pseudo_probabilities: list[float] = []
-    accepted_oracle = accepted_pseudo = 0
-    accepted_oracle_attack = accepted_pseudo_attack = 0
-    drift_observations = 0
-    drift_flags: list[bool] = []
-    capture_groups: list[str] = []
-
-    for capture_id, indexes in test_frame.groupby("capture_id", sort=True).indices.items():
-        positions = np.asarray(indexes, dtype=np.int64)
-        oracle_adapter = GatedFeatureAdapter(
-            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
-            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
-        )
-        pseudo_adapter = GatedFeatureAdapter(
-            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
-            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
-        )
-        oracle_adapter.initialize([0.0] * len(FEATURE_NAMES))
-        pseudo_adapter.initialize([0.0] * len(FEATURE_NAMES))
-        monitors = [
-            KSWINMonitor(
-                alpha=0.01 / len(FEATURE_NAMES),
-                window_size=100, stat_size=30, seed=42 + feature_index,
-                detector=KSWIN(
-                    alpha=0.01 / len(FEATURE_NAMES), window_size=100,
-                    stat_size=30, seed=42 + feature_index,
-                ),
-            )
-            for feature_index in range(len(FEATURE_NAMES))
-        ]
-        for position in positions:
-            x = test_scaled[position]
-            y = int(test_y[position])
-            baseline_probability = float(model.predict_proba(x.reshape(1, -1))[0, 1])
-            drift_detected = False
-            for feature_index, monitor in enumerate(monitors):
-                observation = monitor.update(float(x[feature_index]))
-                drift_detected = drift_detected or observation.drift_detected
-            drift_observations += int(drift_detected)
-            drift_flags.append(drift_detected)
-
-            oracle_x = np.asarray(oracle_adapter.transform(x), dtype=np.float64)
-            pseudo_x = np.asarray(pseudo_adapter.transform(x), dtype=np.float64)
-            oracle_probability = float(model.predict_proba(oracle_x.reshape(1, -1))[0, 1])
-            pseudo_probability = float(model.predict_proba(pseudo_x.reshape(1, -1))[0, 1])
-            baseline_probabilities.append(baseline_probability)
-            oracle_probabilities.append(oracle_probability)
-            pseudo_probabilities.append(pseudo_probability)
-            baseline_predictions.append(int(baseline_probability >= threshold))
-            oracle_predictions.append(int(oracle_probability >= threshold))
-            pseudo_predictions.append(int(pseudo_probability >= threshold))
-            capture_groups.append(str(capture_id))
-
-            oracle_decision = oracle_adapter.observe(
-                x, drift_detected=drift_detected,
-                anomaly_score=baseline_probability,
-                analyst_confirmed_benign=(y == 0),
-            )
-            pseudo_decision = pseudo_adapter.observe(
-                x, drift_detected=drift_detected,
-                anomaly_score=baseline_probability,
-                analyst_confirmed_benign=(baseline_probability <= 0.15),
-            )
-            accepted_oracle += int(oracle_decision.accepted)
-            accepted_pseudo += int(pseudo_decision.accepted)
-            accepted_oracle_attack += int(oracle_decision.accepted and y == 1)
-            accepted_pseudo_attack += int(pseudo_decision.accepted and y == 1)
+def _evaluate_stream(
+    test_frame, test_scaled: np.ndarray, test_y: np.ndarray, model,
+    threshold: float, *, seed: int,
+) -> dict[str, Any]:
+    stream_by_seed = {
+        seed: _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, seed=seed)
+        for seed in (42, 43, 44)
+    }
+    primary = stream_by_seed[42]
+    baseline_predictions = primary["baseline_predictions"].tolist()
+    oracle_predictions = primary["oracle_predictions"].tolist()
+    pseudo_predictions = primary["pseudo_predictions"].tolist()
+    baseline_probabilities = primary["baseline_probabilities"].tolist()
+    oracle_probabilities = primary["oracle_probabilities"].tolist()
+    pseudo_probabilities = primary["pseudo_probabilities"].tolist()
+    accepted_oracle = primary["accepted_oracle"]
+    accepted_pseudo = primary["accepted_pseudo"]
+    accepted_oracle_attack = primary["accepted_oracle_attack"]
+    accepted_pseudo_attack = primary["accepted_pseudo_attack"]
+    drift_observations = primary["drift_observations"]
+    drift_flags = primary["drift_flags"].tolist()
+    capture_groups = primary["groups"].tolist()
 
     baseline_array = np.asarray(baseline_predictions, dtype=np.int64)
     oracle_array = np.asarray(oracle_predictions, dtype=np.int64)
