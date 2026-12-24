@@ -233,7 +233,7 @@ The metadata-only manifest from run [#51287014674](https://github.com/Shrulex/ch
 
 ## Current validation evidence
 
-**Latest validation baseline:** main `8d057505e8d93f283440e1171abca78820c9303e`; current-head GNN/TTA/ICJ and public-data manifest workflows passed (#51541817719, #51541817786, #51541817767, #51541818394). Passing workflows do not alter dataset admission, label semantics, or the negative transfer findings below. The TQH-C2/CESNET findings remain negative for cross-domain GNN transfer and TTA benefit; a green workflow is execution evidence, not a change to dataset labels or model validity.
+**Latest merged-main validation baseline:** main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284); core CI #51567570081 and security audit #51567570096 passed on this exact SHA; the merged-main Bastet rerun #51567570135 passed. The current release candidate runs dataset manifest validation and clean-clone reproduction again on its exact PR head. Passing workflows do not alter dataset admission, label semantics, or negative transfer findings. The TQH-C2/CESNET results remain limited to a flow-edge benign-vs-C2 experiment and benign FPR calibration; they are not a cross-layer provenance evaluation.
 
 
 ## R1–R4 research evidence update — 24 December 2026
