@@ -19,8 +19,9 @@ def main() -> None:
         "benchmark": "Chain2Wire LIVE local Compose API load smoke",
         "workload": {
             "arrival_rate_per_second": 10,
-            "duration_seconds": 60,
-            "per_vu_token_count": 10,
+            "duration_seconds": 600,
+            "burst_profile": "additional 10→50→10 writes/second over 120 seconds, starting at t=300s",
+            "per_vu_token_count": 40,
             "writes": writes,
             "overview_reads": reads,
             "total_http_requests": requests.get("count", 0),
@@ -44,9 +45,9 @@ def main() -> None:
     }
     report_path = Path("artifacts/load/load-report.json")
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    if writes < 590 or reads < 100:
+    if writes < 9500 or reads < 1800:
         raise SystemExit(f"load sample count below contract: writes={writes}, reads={reads}")
-    if (failed.get("rate") or 0) >= 0.01 or (checks.get("rate") or 0) <= 0.99:
+    if (failed.get("rate") or 0) >= 0.001 or (checks.get("rate") or 0) <= 0.999:
         raise SystemExit("k6 request failure or check pass-rate threshold violated")
     if duration.get("p(95)") is None or duration["p(95)"] >= 1500:
         raise SystemExit("k6 p95 latency threshold violated")
