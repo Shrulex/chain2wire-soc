@@ -539,21 +539,31 @@ def run() -> dict[str, Any]:
     test_y = test_y_all[test_valid]
     test_scaled = scaler.transform(test_x)
 
-    stream_by_seed = {
-        seed: _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, seed=seed)
-        for seed in (42, 43, 44)
-    }
+    with tempfile.TemporaryDirectory(prefix="tqh-c2-tta-quarantine-") as quarantine_temp:
+        stream_by_seed = {
+            seed: _evaluate_stream(
+                test_frame, test_scaled, test_y, model, threshold,
+                quarantine_root=Path(quarantine_temp) / str(seed), seed=seed,
+            )
+            for seed in (42, 43, 44)
+        }
     primary = stream_by_seed[42]
     baseline_predictions = primary["baseline_predictions"].tolist()
     oracle_predictions = primary["oracle_predictions"].tolist()
     pseudo_predictions = primary["pseudo_predictions"].tolist()
+    quarantine_predictions = primary["quarantine_predictions"].tolist()
     baseline_probabilities = primary["baseline_probabilities"].tolist()
     oracle_probabilities = primary["oracle_probabilities"].tolist()
     pseudo_probabilities = primary["pseudo_probabilities"].tolist()
+    quarantine_probabilities = primary["quarantine_probabilities"].tolist()
     accepted_oracle = primary["accepted_oracle"]
     accepted_pseudo = primary["accepted_pseudo"]
     accepted_oracle_attack = primary["accepted_oracle_attack"]
     accepted_pseudo_attack = primary["accepted_pseudo_attack"]
+    staged_quarantine = primary["staged_quarantine"]
+    pending_quarantine = primary["pending_quarantine"]
+    accepted_quarantine = primary["accepted_quarantine"]
+    quarantine_capacity_rejections = primary["quarantine_capacity_rejections"]
     drift_observations = primary["drift_observations"]
     drift_flags = primary["drift_flags"].tolist()
     capture_groups = primary["groups"].tolist()
@@ -561,9 +571,11 @@ def run() -> dict[str, Any]:
     baseline_array = np.asarray(baseline_predictions, dtype=np.int64)
     oracle_array = np.asarray(oracle_predictions, dtype=np.int64)
     pseudo_array = np.asarray(pseudo_predictions, dtype=np.int64)
+    quarantine_array = np.asarray(quarantine_predictions, dtype=np.int64)
     baseline_probability_array = np.asarray(baseline_probabilities, dtype=np.float64)
     oracle_probability_array = np.asarray(oracle_probabilities, dtype=np.float64)
     pseudo_probability_array = np.asarray(pseudo_probabilities, dtype=np.float64)
+    quarantine_probability_array = np.asarray(quarantine_probabilities, dtype=np.float64)
     groups = np.asarray(capture_groups, dtype=str)
     temporal_drift = temporal_drift_diagnostic(
         test_frame, test_y, np.asarray(drift_flags, dtype=bool)
@@ -572,23 +584,34 @@ def run() -> dict[str, Any]:
         "frozen": causal_classifier_alert_delay(test_frame, test_y, baseline_array),
         "oracle_confirmed_benign_upper_bound": causal_classifier_alert_delay(test_frame, test_y, oracle_array),
         "pseudo_label_gated": causal_classifier_alert_delay(test_frame, test_y, pseudo_array),
+        "quarantine_no_unreviewed_update": causal_classifier_alert_delay(test_frame, test_y, quarantine_array),
     }
     multi_seed_details: dict[str, Any] = {}
     frozen_fprs, frozen_recalls, pseudo_fprs, pseudo_recalls = [], [], [], []
+    quarantine_fprs, quarantine_recalls = [], []
     for seed, stream in stream_by_seed.items():
         frozen_metrics = metrics(test_y, stream["baseline_predictions"])
         pseudo_metrics = metrics(test_y, stream["pseudo_predictions"])
+        quarantine_metrics = metrics(test_y, stream["quarantine_predictions"])
         frozen_fprs.append(frozen_metrics["false_positive_rate"])
         frozen_recalls.append(frozen_metrics["recall"])
         pseudo_fprs.append(pseudo_metrics["false_positive_rate"])
         pseudo_recalls.append(pseudo_metrics["recall"])
+        quarantine_fprs.append(quarantine_metrics["false_positive_rate"])
+        quarantine_recalls.append(quarantine_metrics["recall"])
         multi_seed_details[str(seed)] = {
             "frozen": frozen_metrics,
             "pseudo_label_gated": pseudo_metrics,
+            "quarantine_no_unreviewed_update": quarantine_metrics,
             "accepted_pseudo_updates": stream["accepted_pseudo"],
             "accepted_pseudo_attack_updates": stream["accepted_pseudo_attack"],
+            "staged_quarantine_candidates": stream["staged_quarantine"],
+            "pending_quarantine_candidates": stream["pending_quarantine"],
+            "accepted_quarantine_updates": stream["accepted_quarantine"],
+            "quarantine_capacity_rejections": stream["quarantine_capacity_rejections"],
             "drift_windows_signalled": stream["drift_observations"],
             "causal_alert_delay": causal_classifier_alert_delay(test_frame, test_y, stream["pseudo_predictions"]),
+            "quarantine_causal_alert_delay": causal_classifier_alert_delay(test_frame, test_y, stream["quarantine_predictions"]),
         }
     multi_seed_summary = {
         "seeds": [42, 43, 44],
@@ -599,6 +622,9 @@ def run() -> dict[str, Any]:
         "pseudo_mean_fpr": float(np.mean(pseudo_fprs)),
         "pseudo_fpr_range": [float(np.min(pseudo_fprs)), float(np.max(pseudo_fprs))],
         "pseudo_mean_attack_recall": float(np.mean(pseudo_recalls)),
+        "quarantine_mean_fpr": float(np.mean(quarantine_fprs)),
+        "quarantine_fpr_range": [float(np.min(quarantine_fprs)), float(np.max(quarantine_fprs))],
+        "quarantine_mean_attack_recall": float(np.mean(quarantine_recalls)),
     }
     adversarial_poisoning = _adversarial_replay_stress(
         test_scaled[test_y == 1],
