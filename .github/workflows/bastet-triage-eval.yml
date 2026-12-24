@@ -1,0 +1,42 @@
+name: Bastet real-data text-only vs ICJ triage evaluation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "eval/run_bastet_triage.py"
+      - "eval/preflight_bastet.py"
+      - ".github/workflows/bastet-triage-eval.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-llm-triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned CPU model and data dependencies
+        run: |
+          python -m pip install torch==2.7.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          python -m pip install gdown==5.2.0 pandas==2.3.3 numpy==2.2.6 scikit-learn==1.7.2 transformers==4.57.3 safetensors==0.7.0
+      - name: Execute repo-disjoint Bastet triage comparison
+        env:
+          HF_HUB_DISABLE_TELEMETRY: "1"
+          TOKENIZERS_PARALLELISM: "false"
+        run: python -m eval.run_bastet_triage
+      - name: Upload prediction-only research artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bastet-real-data-icj-triage-results
+          path: artifacts/bastet-triage/
+          if-no-files-found: ignore
+          retention-days: 30
