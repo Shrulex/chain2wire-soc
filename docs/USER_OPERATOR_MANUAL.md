@@ -276,3 +276,8 @@ See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [
 - R4: causal TTA replay had median first classifier alert delay 234.93 s and p95 955.57 s; adaptation did not improve frozen metrics and confidence-only gates admitted malicious pseudo-labels.
 - PR #290 adds candidate sustained mixed-load, three-broker recovery and clean-clone reproducibility workflows. Do not claim these as passed until the current candidate SHA's workflows complete.
 - LIVE remains NO-GO for production pending independent ground truth/security review, durable separately administered offsite recovery, deployment-specific TLS/identity/secrets and multi-host failure testing.
+
+
+## Optional local LIVE TLS reverse proxy
+
+For local HTTPS testing without paid services or external DNS, use the optional loopback-only Caddy profile described in [the TLS reverse-proxy runbook](live/TLS_REVERSE_PROXY_RUNBOOK.md). It uses an ephemeral Caddy internal CA, exposes only `127.0.0.1:8443`, and routes dashboard/API traffic separately. Export the local CA with `bash scripts/export_live_tls_root_ca.sh`, then run `bash scripts/verify_live_tls_profile.sh`. Do not distribute the generated root CA or treat this as production PKI. Production domain, CA, OIDC issuer/JWKS and secret custody remain operator-side gates.
