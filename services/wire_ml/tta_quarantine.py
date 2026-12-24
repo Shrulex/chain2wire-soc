@@ -311,13 +311,24 @@ class SQLitePseudoLabelQuarantine:
             count = int(connection.execute(
                 "SELECT COUNT(*) FROM quarantine_candidates WHERE status='committed'"
             ).fetchone()[0])
+            pending = int(connection.execute(
+                "SELECT COUNT(*) FROM quarantine_candidates WHERE status='pending'"
+            ).fetchone()[0])
             connection.execute(
                 "UPDATE quarantine_candidates SET status='rolled_back', reviewer_id=?, reason='operator_rollback', updated_at=CURRENT_TIMESTAMP WHERE status='committed'",
                 (reviewer_id,),
             )
-            self._audit(connection, "all", "rollback_all", reviewer_id, {"removed_committed_updates": count})
+            connection.execute(
+                "UPDATE quarantine_candidates SET status='rejected', reviewer_id=?, reason='operator_rollback_pending', updated_at=CURRENT_TIMESTAMP WHERE status='pending'",
+                (reviewer_id,),
+            )
+            self._audit(connection, "all", "rollback_all", reviewer_id,
+                        {"removed_committed_updates": count, "rejected_pending_candidates": pending})
             connection.execute("COMMIT")
-        return QuarantineDecision("all", "rolled_back", f"removed_{count}_committed_updates", 0)
+        return QuarantineDecision(
+            "all", "rolled_back",
+            f"removed_{count}_committed_updates_rejected_{pending}_pending_candidates", 0,
+        )
 
     @property
     def committed_count(self) -> int:
