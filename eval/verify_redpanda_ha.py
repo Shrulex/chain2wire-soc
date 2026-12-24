@@ -94,7 +94,6 @@ def wait_for_isr(
             cluster = consumer._client.cluster
             partitions = []
             for partition_id in sorted(partition_ids):
-                topic_partition = TopicPartition(TOPIC, partition_id)
                 metadata = cluster.partition_metadata(TOPIC, partition_id)
                 if metadata is None:
                     raise RuntimeError(f"metadata missing for partition {partition_id}")
