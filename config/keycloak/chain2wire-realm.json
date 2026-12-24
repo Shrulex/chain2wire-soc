@@ -132,36 +132,5 @@
       "lastName": "soc-foreign-tenant",
       "requiredActions": []
     }
-  ],
-  "userProfile": {
-    "unmanagedAttributePolicy": "DISABLED",
-    "attributes": [
-      {
-        "name": "tenant_id",
-        "displayName": "SOC tenant ID",
-        "multivalued": false,
-        "permissions": {
-          "view": [
-            "admin"
-          ],
-          "edit": [
-            "admin"
-          ]
-        }
-      },
-      {
-        "name": "soc_role",
-        "displayName": "SOC role",
-        "multivalued": false,
-        "permissions": {
-          "view": [
-            "admin"
-          ],
-          "edit": [
-            "admin"
-          ]
-        }
-      }
-    ]
-  }
+  ]
 }
