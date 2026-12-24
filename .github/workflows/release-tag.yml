@@ -13,6 +13,8 @@ on:
       - Off-host encrypted PostgreSQL backup and cross-runner restore
       - Clean-clone release reproducibility
       - Local LIVE TLS reverse-proxy acceptance
+      - Keycloak OIDC identity lifecycle and RBAC integration
+      - Deterministic verification provenance ablation
     types: [completed]
     branches: [main]
 
