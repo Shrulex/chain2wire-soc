@@ -40,4 +40,6 @@ def test_live_completion_tracker_covers_ordered_priorities_and_evidence():
     assert "Previous baseline reconciled" in text
     assert "zero-purchase" in text
     assert "synthetic-to-real claims" in text
+    admission_gate = root / "docs/research/R2_GROUND_TRUTH_ADMISSION_GATE.md"
+    assert "Public dataset screening" in admission_gate.read_text(encoding="utf-8")
     assert "Do not mark project 100% complete" in text
