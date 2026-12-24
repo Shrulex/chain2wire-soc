@@ -10,7 +10,6 @@ from pathlib import Path
 
 from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer
 from kafka.admin import NewTopic
-from kafka.structs import TopicPartition
 from kafka.errors import KafkaError
 
 TOPIC = "chain2wire-ha-acceptance"
