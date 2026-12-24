@@ -54,7 +54,8 @@ def test_bastet_confusion_matrix_exposes_class_collapse_and_abstentions():
     assert result["prediction_distribution"] == {
         "Access Control": 3, "Arithmetic": 0, "DoS": 0, "ABSTAIN": 1
     }
-    assert result["counts"][2] == [1, 0, 0, 1]
+    assert result["counts"][1] == [0, 0, 0, 1]
+    assert result["counts"][2] == [2, 0, 0, 0]
 
 
 def test_bastet_four_fold_split_is_repo_disjoint_and_has_larger_test_partition():
