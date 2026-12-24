@@ -7,6 +7,12 @@ on:
       - "eval/run_bastet_triage.py"
       - "eval/preflight_bastet.py"
       - ".github/workflows/bastet-triage-eval.yml"
+  push:
+    branches: [main]
+    paths:
+      - "eval/run_bastet_triage.py"
+      - "eval/preflight_bastet.py"
+      - ".github/workflows/bastet-triage-eval.yml"
   workflow_dispatch:
 
 permissions:
