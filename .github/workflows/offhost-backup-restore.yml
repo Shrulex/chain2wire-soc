@@ -153,7 +153,17 @@ jobs:
           python -m services.live.offsite_backup \
             --archive "$backup" \
             --bucket offsite-backups \
-            --prefix chain2wire/live/postgres
+            --prefix chain2wire/live/postgres \
+            | tee "$RUNNER_TEMP/offhost-backup/s3-publish-report.json"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path(__import__("os").environ["RUNNER_TEMP"], "offhost-backup", "s3-publish-report.json").read_text())
+          assert report["passed"] is True
+          assert report["archive"]["verified"] is True
+          assert report["checksum_sidecar"]["verified"] is True
+          assert report["archive"]["version_id"]
+          PY
       - name: Collect local S3 API emulator diagnostics
         if: failure()
         run: cat "$RUNNER_TEMP/moto-s3.log" || true
