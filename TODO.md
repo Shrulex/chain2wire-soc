@@ -1,5 +1,7 @@
 # Chain2Wire-SOC — Live execution and release tracker
 
+**Tracker baseline:** `197128b2e9f9bff670a29caa44ae54d32d87f34d` (previous main snapshot; superseded by the current follow-up PR after merge).
+**Previous baseline reconciled:** prior tracker and release references were reconciled to this exact main snapshot.
 **Main evidence snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`; published prerelease [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). The current follow-up PR adds a Kubernetes LIVE workload template and schema gate; after merge, its 15-workflow exact-main matrix and new release candidate supersede this baseline.
 **Policy:** zero-purchase; open-source tooling; public datasets and reproducible GitHub Actions/local environments only. No paid accounts, payment methods, or synthetic-to-real claims.
 **Evidence rule:** a checkbox is complete only when implementation, reproducible execution, artifacts, and exact commit/run evidence exist. A green workflow does not imply that its research or operational claim is proven.
