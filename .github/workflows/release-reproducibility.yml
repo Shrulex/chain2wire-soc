@@ -79,6 +79,7 @@ jobs:
       - name: Run complete CPU and mock test suite from clean clone
         working-directory: ${{ runner.temp }}/chain2wire-clean
         run: |
+          set -Eeuo pipefail
           mkdir -p artifacts/reproducibility
           python -m pytest -q | tee artifacts/reproducibility/pytest.log
           python -m pip freeze --all | LC_ALL=C sort > artifacts/reproducibility/resolved-requirements.txt
