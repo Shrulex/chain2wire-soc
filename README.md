@@ -10,7 +10,7 @@
 
 The research record now includes temporal benign calibration/domain-shift analysis for GraphSAGE, a four-fold repo-disjoint Bastet ICJ confusion-matrix evaluation, and causal TTA/poisoning replay. Findings remain adverse or incomplete: GraphSAGE frozen benign FPR 78.90% (calibrated later-week benign FPR approximately 4.82%, with no attack labels); ICJ macro-F1 0.0370 vs TF-IDF 0.3624; TTA showed no classifier metric lift and admitted malicious pseudo-labels; verifier effectiveness remains blocked by non-circular independent ground truth. The central cross-layer provenance plus deterministic-verification hypothesis is **not proven**.
 
-PR #284–#287 carry further R3/R4, sustained-load, Redpanda recovery, backup/key-custody and clean-clone reproducibility work. Do not treat those candidate changes as merged or verified until their exact-head workflows pass. The public Render services remain a synthetic read-only showcase; local LIVE is not production-certified. The zero-purchase constraint remains in force.
+PR #292 carries the consolidated R3/R4, sustained-load, Redpanda recovery, backup/key-custody, local TLS and clean-clone reproducibility candidate. Its final-main tag is gated by `.github/workflows/release-tag.yml` and is not a production certification. Do not treat those candidate changes as merged or verified until their exact-head workflows pass. The public Render services remain a synthetic read-only showcase; local LIVE is not production-certified. The zero-purchase constraint remains in force.
 
 
 ## Final-year submission drafts
