@@ -74,6 +74,7 @@ def _wait_for_admin(
 def wait_for_isr(
     expected: int, *, timeout_seconds: int = 150,
     bootstrap_servers: list[str] | None = None,
+    allowed_leaders: set[int] | None = None,
 ) -> list[dict]:
     """Read broker metadata without routing admin requests through a failed controller."""
     deadline = time.time() + timeout_seconds
@@ -111,6 +112,7 @@ def wait_for_isr(
                 len(partition["isr"]) >= expected
                 and partition["leader"] is not None
                 and partition["leader"] >= 0
+                and (allowed_leaders is None or partition["leader"] in allowed_leaders)
                 and len(partition["replicas"]) == 3
                 for partition in partitions
             ):
@@ -149,7 +151,13 @@ def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) 
             }, sort_keys=True).encode()
             producer.send(TOPIC, key=str(message_id).encode(), value=payload).get(timeout=20)
         producer.flush(timeout=20)
-    finally:
+    except KafkaError:
+        try:
+            producer.close(timeout=1)
+        except KafkaError:
+            pass
+        raise
+    else:
         producer.close(timeout=10)
 
 
@@ -272,7 +280,8 @@ def run(phase: str) -> dict:
         # Do not bootstrap through the deliberately stopped broker; kafka-python
         # otherwise retains an unavailable node from stale broker metadata.
         surviving = ["redpanda-1:9092", "redpanda-2:9092"]
-        partitions = wait_for_isr(2, bootstrap_servers=surviving)
+        partitions = wait_for_isr(2, bootstrap_servers=surviving, allowed_leaders={1, 2})
+        print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(30, 60), bootstrap_servers=surviving)
         result = {
             "partition_isr_after_one_broker_loss": [
