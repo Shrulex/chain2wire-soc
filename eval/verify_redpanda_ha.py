@@ -260,6 +260,10 @@ def classify_recovered_message_ids(message_ids: list[int]) -> dict:
         "missing_acknowledged_messages": missing,
         "duplicate_message_ids": duplicates,
         "unacknowledged_probe_visible_after_recovery": 999 in unexpected,
+        "quorum_loss_probe_visibility_assessment": (
+            "visible once after recovery" if 999 in unexpected else
+            "not observed during bounded drain; producer outcome remains ambiguous"
+        ),
         "unexpected_message_ids": unexpected,
         "quorum_loss_probe_semantics": (
             "ambiguous producer outcome: a timed-out write may still be appended/committed after recovery; "
