@@ -231,6 +231,7 @@ def _generate(model, tokenizer, prompt: str, prefix: str, labels: list[str]) -> 
 
 def _prompt(text: str, labels: list[str], role: str) -> str:
     allowed = " | ".join(labels)
+    prefix = "CHALLENGE" if role == "Challenger" else "FINAL_TAG" if role == "Judge" else "TAG"
     return (
         f"You are the {role} in a smart-contract security audit finding triage workflow.\n"
         "Assign exactly one primary vulnerability taxonomy tag using only the report text. "
@@ -239,7 +240,7 @@ def _prompt(text: str, labels: list[str], role: str) -> str:
         f"Allowed tags: {allowed}\n"
         "Finding report:\n"
         f"{text}\n"
-        "Return exactly one line in the required format; no explanation.\n"
+        f"Return exactly one line: {prefix}: <one allowed tag or ABSTAIN>. No explanation.\\n"
     )
 
 
