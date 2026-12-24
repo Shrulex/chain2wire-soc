@@ -83,7 +83,7 @@ def evaluate_scenarios(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def _require_expected(name: str, result: SandboxVerdict, expected: VerificationVerdict) -> None:
     if result.verdict != expected:
         raise RuntimeError(
-            f"{name} returned {result.verdict.value}; expected {expected.value}; "
+            f"{name} returned {getattr(result.verdict, \"value\", result.verdict)}; expected {expected.value}; "
             f"error={result.error_summary!r}"
         )
 
@@ -182,8 +182,8 @@ def run() -> dict[str, Any]:
             "code_score": code_score,
             "flow_score": flow_score,
             "explicit_cross_layer_edge": linked,
-            "forge_verdict": forge_evidence.verdict.value,
-            "strace_verdict": strace_evidence.verdict.value,
+            "forge_verdict": getattr(forge_evidence.verdict, "value", forge_evidence.verdict),
+            "strace_verdict": getattr(strace_evidence.verdict, "value", strace_evidence.verdict),
             "forge_evidence_refs": forge_evidence.evidence_refs,
             "strace_evidence_refs": strace_evidence.evidence_refs,
             "commit_match_expected": shared_commit,
