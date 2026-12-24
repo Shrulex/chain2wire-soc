@@ -164,4 +164,4 @@ Update the final conclusion:
 
 ## Final evidence and claim boundary
 
-The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed all 13 required workflows listed in the Final-main snapshot above. PR #296 adds the Kubernetes schema-validation workflow; the next immutable release body will carry the exact tag-target SHA and all 14 required workflow links after merge. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
+The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed all 13 required workflows listed in the Final-main snapshot above. PR #296 adds the Kubernetes schema-validation workflow; the next immutable release body will carry the exact tag-target SHA and all 15 required workflow links after merge. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
