@@ -44,6 +44,10 @@ kubectl create namespace chain2wire-live
 kubectl -n chain2wire-live create secret generic chain2wire-live-api-runtime --from-env-file=/secure/path/live-api-runtime.env
 kubectl -n chain2wire-live create secret generic chain2wire-live-worker-runtime --from-env-file=/secure/path/live-worker-runtime.env
 kubectl -n chain2wire-live create secret generic chain2wire-live-migration --from-env-file=/secure/path/live-migration.env
+openssl rand -hex 32 > /secure/path/metrics-token
+chmod 600 /secure/path/metrics-token
+kubectl -n chain2wire-live create secret generic chain2wire-live-metrics --from-file=metrics-token=/secure/path/metrics-token
+kubectl -n monitoring create secret generic chain2wire-live-prometheus-auth --from-file=metrics-token=/secure/path/metrics-token
 kubectl -n chain2wire-live create secret generic chain2wire-live-api-kafka-client \
   --from-file=ca.crt=/secure/path/kafka/ca.crt \
   --from-file=client.crt=/secure/path/kafka/live-api.crt \
@@ -64,7 +68,7 @@ The API and worker use separate Kafka client certificates and separate runtime s
 
 Edit `configmap.yaml` to set the real OIDC issuer/audience/JWKS URL, Kafka bootstrap servers, S3 endpoint/region/buckets and service limits. Use HTTPS for OIDC and S3 and TLS for Kafka. Configure API, worker and migration database URLs with provider-validated TLS settings (prefer `sslmode=verify-full` and the correct CA).
 
-Edit `ingress.yaml` for operator-owned DNS names and ingress class. The TLS secret must exist before traffic is enabled.
+Edit `ingress.yaml` for operator-owned DNS names and ingress class. The TLS secret must exist before traffic is enabled. Mount `chain2wire-live-prometheus-auth` into the Prometheus pod at `/run/secrets/metrics-token`, use `deploy/observability/live/prometheus-kubernetes.yml`, and ensure the Prometheus pod has labels `app.kubernetes.io/name: prometheus` in namespace `monitoring`. The API mounts the same token from `chain2wire-live-metrics`; `METRICS_AUTH_TOKEN_GID=10001` and the 0640 projected file mode are required by its credential-file permission check. Install the existing `alerts.yml` rules and provision the Grafana dashboard from `deploy/observability/live`.
 
 The egress NetworkPolicy uses documentation-only TEST-NET CIDRs (192.0.2.0/25 for PostgreSQL, 192.0.2.128/25 for OIDC/JWKS, 198.51.100.0/24 for Kafka and 203.0.113.0/24 for S3). Replace every occurrence with the actual narrowly scoped service CIDRs or use an approved egress gateway before deployment. Leaving TEST-NET ranges in place intentionally blocks the external data-plane connections. Confirm the selected CNI enforces policies.
 
