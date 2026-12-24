@@ -54,73 +54,6 @@ def wait_for_keycloak(timeout_seconds: int = 180) -> None:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         try:
-            status, _ = http_json(f"{BASE}/realms/master/.well-known/openid-configuration")
-            if status == 200:
-                return
-        except Exception:
-            pass
-        time.sleep(2)
-    raise TimeoutError("Keycloak did not become ready within 180 seconds")
-
-
-def admin_token() -> str:
-    status, result = http_json(
-        f"{BASE}/realms/master/protocol/openid-connect/token",
-        method="POST",
-        data={
-            "grant_type": "password", "client_id": "admin-cli",
-            "username": os.getenv("KEYCLOAK_ADMIN", "admin"),
-            "password": os.getenv("KEYCLOAK_ADMIN_PASSWORD", "admin-test-password"),
-        },
-    )
-    if status != 200 or "access_token" not in result:
-        raise RuntimeError(f"Keycloak admin authentication failed: HTTP {status}")
-    return result["access_token"]
-
-
-def user_token(username: str) -> str:
-    status, result = http_json(
-        f"{BASE}/realms/{REALM}/protocol/openid-connect/token",
-        method="POST",
-        data={
-            "grant_type": "password", "client_id": CLIENT_ID,
-            "client_secret": CLIENT_SECRET,
-            "username": username, "password": TEST_PASSWORD,
-        },
-    )
-    if status != 200 or "access_token" not in result:
-        raise RuntimeError(f"Keycloak user token issue failed for {username}: HTTP {status}")
-    return result["access_token"]
-
-
-def user_token_fails(username: str) -> bool:
-    status, result = http_json(
-        f"{BASE}/realms/{REALM}/protocol/openid-connect/token",
-        method="POST",
-        data={
-            "grant_type": "password", "client_id": CLIENT_ID,
-            "client_secret": CLIENT_SECRET,
-            "username": username, "password": TEST_PASSWORD,
-        },
-    )
-    return status == 400 and result.get("error") == "invalid_grant"
-
-
-def get_user(admin: str, username: str) -> dict[str, Any]:
-    status, users = http_json(
-        f"{BASE}/admin/realms/{REALM}/users?username={username}&exact=true",
-        token=admin,
-    )
-    if status != 200 or not users:
-        raise RuntimeError(f"Keycloak user lookup failed for {username}: HTTP {status}")
-    return users[0]
-
-
-def update_user(admin: str, user: dict[str, Any]) -> None:
-    status, _ = http_json(
-        f"{BASE}/admin/realms/{REALM}/users/{user['id']}",
-        method="PUT", data=None, token=admin,
-    ) if False else (None, None)
     # Admin REST requires JSON rather than form encoding.
     payload = json.dumps(user).encode()
     request = Request(
@@ -214,7 +147,9 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
     with TestClient(app) as client:
         analyst_token = user_token("soc-analyst")
         claims = _decode_claims(analyst_token)
-        assert claims["role"] == "Analyst" and claims["tenant_id"] == "LIVE" and claims["aud"] == CLIENT_ID
+        audience_claim = claims["aud"]
+        audience_values = audience_claim if isinstance(audience_claim, list) else [audience_claim]
+        assert claims["role"] == "Analyst" and claims["tenant_id"] == "LIVE" and CLIENT_ID in audience_values
         assert client.get("/v1/overview", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 200
         # Analyst is allowed to write alerts; invalid payload reaches schema validation.
         assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 422
