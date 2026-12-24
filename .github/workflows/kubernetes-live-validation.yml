@@ -43,5 +43,5 @@ jobs:
         run: |
           set -Eeuo pipefail
           ! grep -R -nE 'kind: Secret|password:|token:' deploy/kubernetes/live --include='*.yaml'
-          grep -q '192.0.2.0/24' deploy/kubernetes/live/network-policy.yaml
+          grep -q '192.0.2.0/25' deploy/kubernetes/live/network-policy.yaml
           grep -q 'replace-with-immutable-build-tag' deploy/kubernetes/live/kustomization.yaml
