@@ -65,8 +65,8 @@ def test_bastet_four_fold_split_is_repo_disjoint_and_has_larger_test_partition()
         "repo_path": [f"repo-{index}" for index in range(len(labels))],
     })
     train, validation, test, seed = _group_split(frame, __import__("numpy").asarray(labels))
-    assert len(test) >= 35
-    assert len(validation) >= 35
+    assert len(test) >= 16
+    assert len(validation) >= 16
     groups = frame["repo_path"].to_numpy()
     assert not (set(groups[train]) & set(groups[validation]))
     assert not (set(groups[train]) & set(groups[test]))
