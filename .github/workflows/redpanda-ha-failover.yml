@@ -1,0 +1,59 @@
+name: Three-broker Redpanda HA and failover acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "compose.ha.yaml"
+      - "eval/verify_redpanda_ha.py"
+      - "tests/test_redpanda_ha.py"
+      - ".github/workflows/redpanda-ha-failover.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  three-broker-failover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare evidence directory
+        run: mkdir -p artifacts/redpanda-ha
+      - name: Start three-broker Redpanda cluster
+        run: docker compose -f compose.ha.yaml up -d
+      - name: Install Kafka client in isolated test container
+        run: docker compose -f compose.ha.yaml exec -T ha-test python -m pip install --no-cache-dir kafka-python==2.2.15
+      - name: Create RF=3 topic and establish full ISR
+        run: docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase bootstrap
+      - name: Stop broker 0 and prove writes continue with ISR=2
+        run: |
+          docker compose -f compose.ha.yaml stop redpanda-0
+          docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase single-broker-down
+      - name: Stop broker 1 and prove writes fail closed below min ISR
+        run: |
+          docker compose -f compose.ha.yaml stop redpanda-1
+          docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase quorum-loss
+      - name: Restart brokers and verify replica catch-up plus message recovery
+        run: |
+          docker compose -f compose.ha.yaml start redpanda-0 redpanda-1
+          docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase recovery
+      - name: Capture broker logs and Compose state
+        if: always()
+        run: |
+          docker compose -f compose.ha.yaml ps -a > artifacts/redpanda-ha/compose-ps.txt || true
+          docker compose -f compose.ha.yaml logs --no-color > artifacts/redpanda-ha/broker-logs.txt || true
+      - name: Upload failover evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redpanda-three-broker-ha-evidence
+          path: artifacts/redpanda-ha/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Stop HA lab
+        if: always()
+        run: docker compose -f compose.ha.yaml down -v
