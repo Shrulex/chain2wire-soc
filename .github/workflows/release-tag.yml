@@ -16,6 +16,7 @@ on:
       - Local LIVE TLS reverse-proxy acceptance
       - Keycloak OIDC identity lifecycle and RBAC integration
       - Deterministic verification provenance ablation
+      - Kubernetes LIVE manifest validation
     types: [completed]
     branches: [main]
 
@@ -65,7 +66,7 @@ jobs:
             echo
             printf -- '- Tagged commit: `%s`\n' "$TARGET_SHA"
             printf -- '- Tag: `%s`\n' "$tag"
-            echo "- All 13 required push-triggered workflows below completed successfully on this exact main SHA."
+            echo "- All 14 required push-triggered workflows below completed successfully on this exact main SHA."
             echo
             while IFS= read -r workflow; do
               run_id="$(jq -r --arg name "$workflow" --arg sha "$TARGET_SHA" '
@@ -91,6 +92,7 @@ jobs:
           Local LIVE TLS reverse-proxy acceptance
           Keycloak OIDC identity lifecycle and RBAC integration
           Deterministic verification provenance ablation
+          Kubernetes LIVE manifest validation
           WORKFLOWS
           } >> "$notes"
 
