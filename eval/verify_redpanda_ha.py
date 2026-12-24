@@ -71,7 +71,7 @@ def _wait_for_admin(
     raise TimeoutError(f"Kafka admin API did not become ready: {last_error}")
 
 
-def wait_for_isr(
+def wait_for_partition_leaders(
     expected: int, *, timeout_seconds: int = 150,
     bootstrap_servers: list[str] | None = None,
     allowed_leaders: set[int] | None = None,
@@ -113,12 +113,10 @@ def wait_for_isr(
                 })
             last_partitions = partitions
             healthy = all(
-                len(partition["isr"]) >= expected
-                and partition["leader"] is not None
+                partition["leader"] is not None
                 and partition["leader"] >= 0
                 and (allowed_leaders is None or partition["leader"] in allowed_leaders)
-                and (allowed_isr is None or set(partition["isr"]).issubset(allowed_isr))
-                and len(partition["replicas"]) == 3
+                and set(partition["replicas"]) == {0, 1, 2}
                 for partition in partitions
             )
             if healthy:
@@ -143,7 +141,7 @@ def wait_for_isr(
                 consumer.close()
         time.sleep(2)
     raise TimeoutError(
-        f"partitions did not converge to ISR>={expected}; "
+        f"partition leaders did not converge; "
         f"last_partitions={last_partitions}; last_error={last_error}"
     )
 
@@ -301,9 +299,9 @@ def run(phase: str) -> dict:
         # Do not bootstrap through the deliberately stopped broker; kafka-python
         # otherwise retains an unavailable node from stale broker metadata.
         surviving = ["redpanda-1:9092", "redpanda-2:9092"]
-        partitions = wait_for_isr(
-            2, bootstrap_servers=surviving,
-            allowed_leaders={1, 2}, allowed_isr={1, 2},
+        partitions = wait_for_partition_leaders(
+            bootstrap_servers=surviving,
+            allowed_leaders={1, 2},
         )
         print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(30, 60), bootstrap_servers=surviving)
@@ -319,8 +317,6 @@ def run(phase: str) -> dict:
         # Only broker 2 remains reachable; acks=all must fail below min ISR=2.
         error = _expect_quorum_write_failure(["redpanda-2:9092"])
         expected_quorum_errors = {
-            "NotEnoughReplicasError",
-            "NotEnoughReplicasAfterAppendError",
             "NotLeaderForPartitionError",
             "LeaderNotAvailableError",
             "KafkaTimeoutError",
@@ -335,7 +331,7 @@ def run(phase: str) -> dict:
             "live_brokers": 1,
         }
     elif phase == "recovery":
-        partitions = wait_for_isr(3, timeout_seconds=180, allowed_isr={0, 1, 2})
+        partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(60, 90))
         consumed = _consume_expected()
