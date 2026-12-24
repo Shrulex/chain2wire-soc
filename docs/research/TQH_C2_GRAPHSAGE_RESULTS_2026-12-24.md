@@ -50,3 +50,15 @@ This completes a **scoped flow-edge GNN benchmark**, not the project's central c
 ## TQH-C2 gated TTA addendum
 
 A separate TQH-C2 Testbed D chronological TTA experiment ran in [workflow #51504835384](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504835384), artifact SHA-256 `7c6b02d74cd58bf384af7a50204bc65047775ceefa13f48076b936d995710ae1`. On 11,528 held-out D flows, the frozen classifier at its validation-selected threshold had recall 0.0229 and FPR 0.0134. Pseudo-label-gated adaptation produced the same threshold metrics, accepted 23 updates including 3 attack-labelled flows, and did not improve ranking (AP 0.3231 vs frozen 0.3271). The oracle-confirmed-benign arm is a retrospective upper bound only and is not deployable feedback. This is a negative/neutral controlled-testbed TTA result, not evidence of independent-benign adaptation. CESNET-QUIC22 independent-benign testing was frozen-only; R4 remains open pending a disjoint CESNET adaptation/evaluation experiment with a defensible trust gate.
+
+## Independent CESNET gated-TTA addendum
+
+The same [run #51506601050](https://github.com/Shrulex/chain2wire-soc/actions/runs/51506601050) evaluated the TQH-trained edge logistic baseline with per-day bounded pseudo-label TTA on the 80,013-flow, 32-day CESNET known-service benign cohort. The dataset labels were used only for benign-cohort evaluation; updates used the model's own probability <= 0.15 and drift signals, not CESNET app labels or analyst feedback.
+
+| Seed | Frozen benign FPR | Adapted benign FPR | Accepted pseudo-benign updates | Drift windows |
+|---:|---:|---:|---:|---:|
+| 42 | 8.0074% | 8.2187% | 91 | 217 |
+| 43 | 8.0074% | 8.2487% | 89 | 200 |
+| 44 | 8.0074% | 8.1862% | 89 | 189 |
+
+Day-cluster bootstrap 95% intervals: frozen 7.8148–8.2226%; adapted 7.9907–8.4514% (seed 42), 8.0232–8.4647% (seed 43), 7.9758–8.4115% (seed 44). The intervals overlap; the point estimates are slightly worse after adaptation. This is a negative/neutral transfer result, not an adaptation improvement. CESNET has no attack labels, so attack recall and poisoning rate cannot be estimated there. The GNN's independent-benign FPR remains 78.90%, so the graph model is not production-safe on this external cohort.
