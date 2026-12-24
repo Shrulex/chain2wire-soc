@@ -365,7 +365,7 @@ class SQLitePseudoLabelQuarantine:
         with self._connect() as connection:
             rows = connection.execute(
                 """SELECT candidate_id, source_event_id, features_json, confidence, reviewer_id
-                   FROM quarantine_candidates WHERE status='committed' ORDER BY created_at, candidate_id"""
+                   FROM quarantine_candidates WHERE status='committed' ORDER BY review_sequence"""
             ).fetchall()
         return tuple({
             "candidate_id": row["candidate_id"],
