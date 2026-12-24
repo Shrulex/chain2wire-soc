@@ -193,7 +193,7 @@ def _record(phase: str, result: dict) -> None:
         "topic": TOPIC,
         "partitions": 3,
         "replication_factor": 3,
-        "min_insync_replicas": 2,
+        "raft_quorum": "2 of 3 replicas",
         "producer_acks": "all",
         "bootstrap_servers": "redpanda-0/1/2 internal Docker network",
     }
@@ -212,7 +212,6 @@ def run(phase: str) -> dict:
             admin.create_topics([
                 NewTopic(
                     TOPIC, num_partitions=3, replication_factor=3,
-                    topic_configs={"min.insync.replicas": "2"},
                 )
             ], timeout_ms=30_000)
         finally:
@@ -241,7 +240,7 @@ def run(phase: str) -> dict:
         result = {
             "expected_write_failure": True,
             "error_type": error,
-            "min_isr_policy": 2,
+            "raft_quorum_policy": "majority of 3 replicas",
             "live_brokers": 1,
         }
     elif phase == "recovery":
