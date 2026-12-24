@@ -236,6 +236,9 @@ class QuarantinedFeatureAdapter:
         return QuarantineDecision(candidate_id, "rejected", "adapter_commit_failed_and_rolled_back",
                                   self.adapter.adaptation_count)
 
+    def transform(self, values: Sequence[float]) -> list[float]:
+        return self.adapter.transform(values)
+
     def rollback(self, *, reviewer_id: str, reviewer_authorized: bool) -> QuarantineDecision:
         decision = self.quarantine.rollback(
             reviewer_id=reviewer_id, reviewer_authorized=reviewer_authorized,
