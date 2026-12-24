@@ -363,8 +363,8 @@ def run(phase: str) -> dict:
             "live_brokers": 1,
         }
     elif phase == "recovery":
-        recovery_started = time.monotonic()
-        recovery_started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        recovery_started_epoch = float(os.getenv("HA_RECOVERY_STARTED_EPOCH", str(time.time())))
+        recovery_started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(recovery_started_epoch))
         admin = _wait_for_admin()
         try:
             cluster_info = admin.describe_cluster()
@@ -383,7 +383,7 @@ def run(phase: str) -> dict:
                 f"cluster_info_keys={sorted(cluster_info) if isinstance(cluster_info, dict) else type(cluster_info).__name__}"
             )
         partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
-        broker_recovery_seconds = time.monotonic() - recovery_started
+        broker_recovery_seconds = time.time() - recovery_started_epoch
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         production = _produce(range(600, 900))
         consumed = _consume_expected()
