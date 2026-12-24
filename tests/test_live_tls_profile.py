@@ -16,7 +16,8 @@ def test_local_live_tls_profile_is_loopback_and_uses_internal_ca():
     assert "reverse_proxy live-api:8010" in caddy
     assert 'X-Content-Type-Options "nosniff"' in caddy
     assert 'X-Frame-Options "DENY"' in caddy
-    assert "not a production certificate" in runbook
+    assert "production certificate" in runbook
+    assert "local-only" in runbook
     assert "operator-owned DNS names" in runbook
 
 
