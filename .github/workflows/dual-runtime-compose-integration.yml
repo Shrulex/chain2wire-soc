@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/dual-runtime-compose-integration.yml"
+      - "TODO.md"
+      - "docs/architecture/**"
+      - "docs/FINAL_YEAR_PROJECT_REPORT.md"
+      - "docs/PRESENTATION_OUTLINE.md"
+      - "docs/research/DATASET_MANIFEST.md"
       - "docker-compose.yml"
       - "compose.demo.yaml"
       - "compose.live.yaml"
