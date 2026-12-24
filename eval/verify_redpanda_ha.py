@@ -335,14 +335,19 @@ def run(phase: str) -> dict:
             recovered_brokers = admin.describe_cluster()
         finally:
             admin.close()
-        if len(recovered_brokers) != 3:
-            raise RuntimeError(f"expected 3 recovered brokers, observed {len(recovered_brokers)}")
+        recovered_broker_ids = sorted({
+            int(broker.nodeId) for broker in recovered_brokers
+            if getattr(broker, "nodeId", -1) is not None and int(broker.nodeId) >= 0
+        })
+        if recovered_broker_ids != [0, 1, 2]:
+            raise RuntimeError(f"expected broker node IDs [0, 1, 2], observed {recovered_broker_ids}")
         partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(60, 90))
         consumed = _consume_expected()
         result = {
-            "recovered_broker_count": len(recovered_brokers),
+            "recovered_broker_count": len(recovered_broker_ids),
+            "recovered_broker_ids": recovered_broker_ids,
             "partition_metadata_after_recovery": [
                 {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
