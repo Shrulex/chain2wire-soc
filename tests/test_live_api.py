@@ -402,7 +402,7 @@ def test_live_soar_endpoint_rejects_read_only_and_missing_incident(monkeypatch):
             },
             headers={"Authorization": "Bearer " + _jwt_for_test(role="Read-Only")},
         )
-        assert denied.status_code == 401
+        assert denied.status_code == 403
 
         missing = client.post(
             "/v1/soar/plans",
@@ -466,7 +466,7 @@ def test_live_case_update_denies_read_only_and_invalid_empty_changes(monkeypatch
             json={"case_status": "RESOLVED"},
             headers={"Authorization": "Bearer " + _jwt_for_test(role="Read-Only")},
         )
-        assert denied.status_code == 401
+        assert denied.status_code == 403
         invalid = client.patch(
             "/v1/incidents/live-inc-1/case",
             json={},
