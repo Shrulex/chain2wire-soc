@@ -1,0 +1,49 @@
+# R2 — Independent ground-truth admission gate for deterministic verifier ablation
+
+**Status:** not closed. This document records the reproducible evidence boundary rather than manufacturing an accuracy estimate.
+
+## Existing experiment
+
+The current deterministic verifier/provenance experiment executes repository-owned Foundry and package fixtures and records raw evidence:
+
+- Forge stdout/stderr contain the owner-balance invariant before/after values.
+- The package verifier records sinkhole-side HTTP transfer bytes.
+- Evidence files are hashed and the experiment checks the expected vulnerable/patched and upload/benign outcomes.
+- The four current ablation rows reuse two base Forge executions and two base package executions.
+
+The four rows are not four independent execution groups. They are paired synthetic controls built from the same two vulnerable/benign execution pairs. A group-bootstrap interval over those rows would be pseudo-replication and is deliberately not reported.
+
+## Why the current oracle is not independent ground truth
+
+The raw execution oracle is independent of the serialized `SandboxVerdict` field and does not read a hand-authored `ground_truth_attack` boolean. However, the verifier predictions and the derived label are both functions of the same Foundry invariant and sinkhole execution evidence. Therefore:
+
+- verifier-only accuracy is circular/self-consistency, not independent detector accuracy;
+- adding repeated executions of the same two fixtures would increase run count but not independent scenario diversity;
+- bootstrapping those repeated runs as if they were independent attacks would overstate precision;
+- synthetic fixture labels cannot establish real-world SOC false-positive reduction.
+
+This is a protocol limitation, not a CI failure. It cannot be solved by renaming the fixture IDs or repeating the same commands.
+
+## What can be done without paid infrastructure
+
+The repository can continue to test the mechanics: event/evidence linkage, fail-closed verifier behaviour, replay/idempotency, raw evidence integrity, and explicit provenance mismatch controls. These tests are engineering acceptance, not research ground truth.
+
+A defensible R2 effectiveness experiment requires all of the following before any group-bootstrap result is reported:
+
+1. A pre-registered collection of genuinely distinct execution groups (different contracts/packages and exploit/benign mechanisms, not repeated IDs for the same fixture).
+2. Labels adjudicated independently of the verifier output and model features, with a written labelling protocol and disagreement handling.
+3. A group-disjoint split fixed before model evaluation.
+4. Paired score-only, provenance-only, verifier-only and combined predictions on exactly the same held-out groups.
+5. Group-level bootstrap intervals, class counts, FP/FN examples and per-group outcomes.
+6. A public dataset/source licence audit or an explicitly documented, independently adjudicated repository-owned benchmark whose scope is limited to mechanism testing.
+
+No current admitted dataset in the repository provides independent, labelled runtime execution groups for this exact paired cross-layer verifier task. Treating SmartBugs filename labels, THEIA process labels, or Bastet audit finding tags as runtime exploit ground truth would be a task mismatch.
+
+## External human boundary
+
+An independent security reviewer or dataset curator must supply/approve the ground-truth adjudication protocol and labels for a genuinely distinct execution corpus. This need not involve paid infrastructure, but it does require an independent human action. Until then, R2 remains open and the central provenance-plus-verifier superiority hypothesis remains unproven.
+
+## Evidence
+
+- [Current ablation protocol and adverse result](DETERMINISTIC_VERIFICATION_ABLATION_2026-12-24.md)
+- [Workflow evidence](https://github.com/Shrulex/chain2wire-soc/actions/workflows/deterministic-verification-ablation.yml)

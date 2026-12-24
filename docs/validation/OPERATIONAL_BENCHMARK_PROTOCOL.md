@@ -1,0 +1,41 @@
+# Sustained operational benchmark protocol
+
+**Execution status:** protocol implemented; measured results are pending the stacked operations PR CI run.
+
+## LIVE API mixed workload
+
+The LIVE Compose acceptance now runs a 10-minute k6 profile:
+
+- Constant 10 ingestion requests/second for 600 seconds.
+- An additional ramping arrival-rate scenario beginning at minute five, ramping from 10 to 50 and back to 10 requests/second over 120 seconds.
+- A read request on every fifth ingestion iteration.
+- 40 short-lived per-VU Ingestor JWTs; no token values are written to logs.
+- Worker container restart at the five-minute point while ingestion and reads continue.
+- Zero dropped k6 iterations, at least 9,500 ingestion requests, at least 1,800 reads, HTTP failure rate below 0.1%, and check success above 99.9%.
+- Before/after authenticated LIVE overview snapshots. The baseline is accepted only after telemetry, worker-processed and quarantine counters remain stable for five consecutive two-second polls.
+- After load, the worker must persist and process at least the full k6 ingestion request count; any quarantine increase fails acceptance.
+
+This is a one-host Docker CI benchmark. It does not establish production capacity, a multi-host availability SLO, or a real-world telemetry mix.
+
+## Three-broker Redpanda recovery
+
+The three-broker test now sends 300 records at a target of 10 messages/second in each of three phases. The topic sets min.insync.replicas=2 and producers use acks=all:
+
+1. All three brokers healthy.
+2. One broker stopped; leaders must remain on the two surviving brokers and acks=all writes must continue with the two-replica minimum ISR. Kafka metadata ISR may lag the broker-down transition, so the data-plane acknowledgement check is authoritative for this phase.
+3. After quorum-loss fail-closed verification and broker restart, all three replicas must rejoin the ISR before recovery traffic is sent.
+
+The recovery timer starts immediately before the workflow's Docker broker restart command and stops only after all three brokers are present, all partition leaders are stable and all replicas have returned to ISR. The recovery phase then produces the final 300 records and consumes all 900 acknowledged records, measuring backlog drain time. The unacknowledged quorum-loss probe uses numeric message ID 999 and must not appear after recovery.
+
+This remains a single Docker-host failure-domain test. It does not establish multi-AZ/host-loss HA, production TLS/SASL deployment, or object-store/PostgreSQL failover.
+
+## Interpretation
+
+Report actual measured throughput, p95/p99 latency, dropped iterations, worker drain wait, broker recovery time and backlog drain time from the uploaded workflow artifacts. Do not convert a green CI workflow into a production SLA claim.
+
+
+## HA diagnostic and acceptance correction
+
+The first sustained-traffic attempt, workflow [#51563435375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51563435375), failed closed during the one-broker-down phase because the Kafka metadata snapshot continued to list the stopped broker in ISR after leader election. Broker logs showed the node marked unavailable and leadership moved to a surviving broker, but the metadata-based ISR equality assertion did not converge within the timeout. The test had not yet exercised sustained writes in that failed attempt.
+
+The acceptance was corrected to avoid treating a lagging Kafka metadata field as authoritative: the topic now enforces min.insync.replicas=2, producers use acks=all, surviving leaders are required during single-broker loss, and the test sends 300 acknowledged records at the sustained target rate. On recovery, all three replicas must be present in ISR before the remaining traffic and 900-record drain are accepted. The subsequent workflow result is the evidence of whether this corrected data-plane contract passes.

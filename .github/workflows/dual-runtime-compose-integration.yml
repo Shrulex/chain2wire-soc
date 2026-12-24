@@ -11,6 +11,7 @@ on:
       - "docs/FINAL_YEAR_PROJECT_REPORT.md"
       - "docs/PRESENTATION_OUTLINE.md"
       - "docs/research/DATASET_MANIFEST.md"
+      - "docs/validation/OPERATIONAL_BENCHMARK_PROTOCOL.md"
       - "docker-compose.yml"
       - "compose.demo.yaml"
       - "compose.live.yaml"
@@ -21,10 +22,13 @@ on:
       - "dashboard/**"
       - "scripts/**"
       - "config/**"
+      - "docs/validation/OPERATIONAL_BENCHMARK_PROTOCOL.md"
       - "eval/create_compose_smoke_env.py"
       - "eval/create_k6_tokens.py"
       - "eval/verify_k6_summary.py"
+      - "eval/verify_load_backlog.py"
       - "tests/load/**"
+      - "tests/test_load_backlog.py"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
       - "eval/verify_demo_postgres_runtime.py"
@@ -42,6 +46,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/dual-runtime-compose-integration.yml"
+      - "docs/validation/OPERATIONAL_BENCHMARK_PROTOCOL.md"
       - "docker-compose.yml"
       - "compose.demo.yaml"
       - "compose.live.yaml"
@@ -53,6 +58,11 @@ on:
       - "scripts/**"
       - "config/**"
       - "eval/create_compose_smoke_env.py"
+      - "eval/create_k6_tokens.py"
+      - "eval/verify_k6_summary.py"
+      - "eval/verify_load_backlog.py"
+      - "tests/load/**"
+      - "tests/test_load_backlog.py"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
       - "eval/verify_demo_postgres_runtime.py"
@@ -164,7 +174,7 @@ jobs:
   live-compose:
     name: LIVE JWT + PostgreSQL + MinIO + Redpanda + Worker + Dashboard
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -245,18 +255,37 @@ jobs:
       - name: Generate per-VU short-lived LIVE Ingestor tokens
         run: python -m eval.create_k6_tokens
 
-      - name: Run controlled LIVE ingestion and read load benchmark
+      - name: Capture LIVE counters before sustained load
+        run: python -m eval.verify_load_backlog --capture-baseline
+
+      - name: Run sustained mixed load and restart worker during burst
         run: |
+          set -Eeuo pipefail
           mkdir -p artifacts/load
           chmod 777 artifacts/load
           docker run --rm --network host \
             -e K6_INGEST_TOKENS_JSON="$K6_INGEST_TOKENS_JSON" \
             -v "$PWD/tests/load/live_ingest.js:/scripts/live_ingest.js:ro" \
             -v "$PWD/artifacts/load:/out" \
-            grafana/k6:0.54.0 run /scripts/live_ingest.js
+            grafana/k6:0.54.0 run /scripts/live_ingest.js > artifacts/load/k6-run.log 2>&1 &
+          K6_PID=$!
+          cleanup_k6() {
+            if kill -0 "$K6_PID" 2>/dev/null; then
+              kill "$K6_PID" 2>/dev/null || true
+              wait "$K6_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup_k6 EXIT
+          sleep 300
+          docker compose --project-name chain2wire-live-ci --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live restart live-worker
+          wait "$K6_PID"
+          trap - EXIT
 
-      - name: Validate load benchmark thresholds and emit report
+      - name: Validate sustained load thresholds and emit report
         run: python -m eval.verify_k6_summary
+
+      - name: Verify all acknowledged writes drained after worker restart
+        run: python -m eval.verify_load_backlog --verify-drain --timeout-seconds 240
 
       - name: Capture LIVE diagnostics on failure
         if: failure()
