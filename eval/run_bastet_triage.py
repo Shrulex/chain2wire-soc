@@ -20,7 +20,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import torch
-from gdown import download_folder
+import gdown
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_support
 from sklearn.model_selection import StratifiedGroupKFold
@@ -54,14 +54,23 @@ def _clean_text(description: str, detail: str) -> str:
 
 
 def load_annotated_rows(root: Path) -> tuple[pd.DataFrame, dict[str, Any]]:
-    downloaded = download_folder(
+    entries = gdown.download_folder(
         url=FOLDER_URL, output=str(root), quiet=True,
-        use_cookies=False, remaining_ok=True,
+        use_cookies=False, remaining_ok=True, skip_download=True,
     )
-    csv_files = [Path(item) for item in (downloaded or []) if Path(item).suffix.lower() == ".csv"]
-    if not csv_files:
-        raise RuntimeError("Bastet public Drive folder did not provide its annotation CSV")
-    csv_path = next((path for path in csv_files if "0831" in path.name), csv_files[0])
+    csv_entry = next(
+        (entry for entry in (entries or []) if entry.path.lower().endswith(".csv")),
+        None,
+    )
+    if csv_entry is None:
+        raise RuntimeError("Bastet public Drive folder did not expose its annotation CSV")
+    csv_path = root / csv_entry.path
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    downloaded = gdown.download(
+        id=csv_entry.id, output=str(csv_path), quiet=True, use_cookies=False,
+    )
+    if not downloaded or not csv_path.is_file():
+        raise RuntimeError("Bastet annotation CSV could not be downloaded")
     frame = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
     required = {"Property", "repo_path", "tag", "description", "detail"}
     missing = sorted(required - set(frame.columns))
