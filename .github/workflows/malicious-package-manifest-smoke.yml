@@ -13,6 +13,18 @@ on:
       - "tests/test_sbom_api.py"
       - "dashboard/app/sbom/page.tsx"
       - "docs/security/MALICIOUS_PACKAGE_INTEL.md"
+  push:
+    branches: [main]
+    paths:
+      - "services/soc/malicious_package_feed.py"
+      - "services/soc/store.py"
+      - "services/soc/main.py"
+      - "services/soc/sbom.py"
+      - "eval/verify_public_malicious_package_manifest.py"
+      - "tests/test_malicious_package_feed.py"
+      - "tests/test_sbom_api.py"
+      - "dashboard/app/sbom/page.tsx"
+      - "docs/security/MALICIOUS_PACKAGE_INTEL.md"
   workflow_dispatch:
 
 # Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
