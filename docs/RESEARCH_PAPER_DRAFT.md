@@ -143,7 +143,7 @@ Neither result establishes the central hypothesis. The next experiment must comp
 4. CAM-LDS is attack-only and cannot support benign FPR/specificity; CESNET supplies a known-service benign cohort but no attack labels.
 5. THEIA negative labels are defensible only for active T3 process nodes under the audited protocol.
 6. The tested Zeek/Suricata association is contextual and non-causal.
-7. TTA detection delay and replay/poisoning stress tests remain incomplete.
+7. TTA replay, causal classifier-alert delay and forced-drift poisoning stress tests have been completed on the available TQH-C2 holdout; independent attack-family validation, trusted human-feedback integration and production end-to-end alert latency remain open.
 8. Durable operator-owned offsite restore, multi-broker failover, external IdP lifecycle, secret/config/IaC scanning, independent penetration testing and production capacity/SLO evidence remain open.
 9. The public Render deployment is read-only synthetic showcase hosting, not the LIVE data plane.
 
@@ -178,11 +178,11 @@ These are mixed and adverse findings. The central hypothesis—cross-layer prove
 
 ### Reproducibility and release status
 
-PR #292 contains candidate workflows for ten-minute mixed-load/backpressure recovery, sustained three-broker HA, dataset-manifest structure validation and clean-clone reproducibility. Their results must be cited only after exact-head runs complete and the candidate is merged. R2 independent ground truth, independent attack-family evaluation, an independently adjudicated incident corpus, separately administered offsite storage and third-party penetration review remain distinct limitations; none is resolved by a green CI pipeline.
+PR #292's ten-minute mixed-load/backpressure recovery, sustained three-broker HA, dataset-manifest structure validation and clean-clone reproducibility workflows passed on the candidate head and were merged. PR #294 documentation-candidate head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed 12 triggered named workflows (core #51625580442, security #51625580433, dual-runtime #51625580561, GraphSAGE #51625580425, TTA #51625580429, Bastet #51625580444, verifier #51625580441, HA #51625580431, backup/restore #51625580446, clean-clone #51625580449, TLS #51625580443, OIDC #51625580432). The exact-main push matrix after merge remains a separate gate. R1 direct cross-layer ablation, R2 independent human adjudication, a larger independent R3 corpus, independent R4 attack-family/feedback evidence, separately administered offsite storage and third-party penetration review remain limitations; green CI does not resolve them.
 
 
 ## Reproducibility and release record
 
-The tagged engineering baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7` passed 13 exact-main workflows: core CI #51609494060; security #51609494181; DEMO/LIVE #51609494111; GraphSAGE #51609494211; TTA #51609494084; Bastet #51609494146; verifier #51609494141; Redpanda HA #51609494163; backup/restore #51609494087; clean-clone #51609494241; TLS #51609494192; OIDC #51609494198; KEV #51609494095. PR #293 adds fail-closed pseudo-label quarantine/rollback. Its PR-head core #51623071362, security #51623071408, optional GNN #51623071353 and clean-clone #51623071434 passed on `3f53c3467d851f25aee9c5333b1bc7bf05801f20`; the merge commit `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` must be validated independently.
+The tagged engineering baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7` passed 13 exact-main workflows (IDs in the report's release addendum). PR #293's quarantine primitive was merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`; its PR-head core #51623071362, security #51623071408, optional GNN #51623071353 and clean-clone #51623071434 passed on `3f53c3467d851f25aee9c5333b1bc7bf05801f20`. PR #294 head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed the 12 named PR workflows listed above. These are distinct commit scopes; record the final main SHA and its push-triggered matrix only after merge.
 
 Reproduction entry point: `git clone https://github.com/Shrulex/chain2wire-soc.git && cd chain2wire-soc && git checkout <tag-or-commit> && python -m pip install -r requirements/ci-py311-linux.lock && pytest -q`. Dataset acquisition, checksum verification and experiment runners are separately documented in `docs/research/DATASET_MANIFEST.md` and the individual R1–R4 protocols/results. The general test suite is not a substitute for downloading and rerunning each full experiment.
