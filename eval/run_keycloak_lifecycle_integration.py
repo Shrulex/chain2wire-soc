@@ -244,23 +244,20 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
         analyst.setdefault("attributes", {})["soc_role"] = ["Read-Only"]
         update_user(admin, analyst)
         clear_user_cache(admin)
-        role_values: list[str] = []
+        readonly_token = ""
+        updated_role_claim: Any = None
         role_deadline = time.monotonic() + 20
-        updated_analyst: dict[str, Any] = {}
         while time.monotonic() < role_deadline:
             clear_user_cache(admin)
-            updated_analyst = get_user(admin, "soc-analyst")
-            raw_role = updated_analyst.get("attributes", {}).get("soc_role", [])
-            role_values = [raw_role] if isinstance(raw_role, str) else list(raw_role or [])
-            if role_values == ["Read-Only"]:
+            readonly_token = user_token("soc-analyst")
+            updated_role_claim = _decode_claims(readonly_token).get("role")
+            if updated_role_claim == "Read-Only":
                 break
             time.sleep(1)
-        assert role_values == ["Read-Only"], (
-            "Keycloak did not persist the updated soc_role attribute: "
-            f"{updated_analyst.get('attributes', {}).get('soc_role')!r}"
+        assert updated_role_claim == "Read-Only", (
+            "Keycloak did not issue the updated role claim after user update; "
+            f"observed role={updated_role_claim!r}"
         )
-        readonly_token = user_token("soc-analyst")
-        assert _decode_claims(readonly_token)["role"] == "Read-Only"
         assert client.get("/v1/overview", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 200
         assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 401
         # The previous Analyst token is still valid until expiry/revocation.
