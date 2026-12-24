@@ -53,7 +53,8 @@ spec:
               mountPath: /etc/chain2wire/kafka
               readOnly: true
             - name: metrics-auth
-              mountPath: /run/secrets
+              mountPath: /run/secrets/metrics-token
+              subPath: metrics-token
               readOnly: true
             - name: tmp
               mountPath: /tmp
