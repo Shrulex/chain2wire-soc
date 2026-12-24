@@ -242,6 +242,7 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
     if update_status not in (200, 204):
         raise RuntimeError(f"Keycloak user-profile update returned HTTP {update_status}")
     verify_status, verified = http_json(url, token=admin)
+    print("KEYCLOAK_USER_PROFILE_AFTER", json.dumps(verified, sort_keys=True))
     verified_attributes = {
         item.get("name"): item for item in verified.get("attributes", [])
         if isinstance(item, dict)
@@ -251,7 +252,11 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
         or verified.get("unmanagedAttributePolicy") != "DISABLED"
         or not {"tenant_id", "soc_role"}.issubset(verified_attributes)
     ):
-        raise RuntimeError("Keycloak SOC user-profile attributes were not persisted")
+        raise RuntimeError(
+            "Keycloak SOC user-profile attributes were not persisted: "
+            f"status={verify_status}, policy={verified.get('unmanagedAttributePolicy') if isinstance(verified, dict) else None!r}, "
+            f"attribute_names={sorted(verified_attributes)}"
+        )
     for name in ("tenant_id", "soc_role"):
         if verified_attributes[name].get("permissions") != {"view": ["admin"], "edit": ["admin"]}:
             raise RuntimeError(f"Keycloak {name} permissions are not admin-only")
