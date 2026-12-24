@@ -102,6 +102,14 @@ jobs:
           docker compose -f docker-compose.yml -f compose.live.yaml --profile live config --quiet
           docker compose -f docker-compose.yml -f compose.live.yaml --profile live --profile object-backup config --quiet
 
+      - name: Validate optional local Keycloak identity profile
+        env:
+          KEYCLOAK_ADMIN: "ci-keycloak-admin"
+          KEYCLOAK_ADMIN_PASSWORD: "ci-keycloak-admin-password-only"
+          KEYCLOAK_DB_NAME: "keycloak"
+          KEYCLOAK_DB_USER: "ci-keycloak-db"
+          KEYCLOAK_DB_PASSWORD: "ci-keycloak-db-password-only"
+        run: docker compose -f compose.keycloak.dev.yaml --profile identity-dev config --quiet
       - name: Validate isolated interactive DEMO Compose configuration
         env:
           NEO4J_PASSWORD: "ci-compose-validation-only"

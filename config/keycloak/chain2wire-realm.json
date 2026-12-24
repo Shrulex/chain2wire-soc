@@ -1,0 +1,136 @@
+{
+  "realm": "chain2wire",
+  "enabled": true,
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "chain2wire-live",
+      "name": "Chain2Wire LIVE integration test client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "chain2wire-test-client-secret-not-for-production",
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "soc-role",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "soc_role",
+            "claim.name": "role",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "soc-tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "chain2wire-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "chain2wire-live",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "soc-analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {
+        "tenant_id": [
+          "LIVE"
+        ],
+        "soc_role": [
+          "Analyst"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-only-password",
+          "temporary": false
+        }
+      ],
+      "email": "soc-analyst@example.test",
+      "firstName": "Chain2Wire",
+      "lastName": "soc-analyst",
+      "requiredActions": []
+    },
+    {
+      "username": "soc-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {
+        "tenant_id": [
+          "LIVE"
+        ],
+        "soc_role": [
+          "Admin"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-only-password",
+          "temporary": false
+        }
+      ],
+      "email": "soc-admin@example.test",
+      "firstName": "Chain2Wire",
+      "lastName": "soc-admin",
+      "requiredActions": []
+    },
+    {
+      "username": "soc-foreign-tenant",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {
+        "tenant_id": [
+          "DEMO"
+        ],
+        "soc_role": [
+          "Admin"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-only-password",
+          "temporary": false
+        }
+      ],
+      "email": "soc-foreign-tenant@example.test",
+      "firstName": "Chain2Wire",
+      "lastName": "soc-foreign-tenant",
+      "requiredActions": []
+    }
+  ]
+}

@@ -147,6 +147,7 @@ The zero-purchase constraint is preserved. No paid Render resources, managed dat
 3. Validate remote PostgreSQL CA/hostname enforcement and production-specific grants/RLS using deployment identities.
 4. Test off-host encrypted backups, object-store backup/restore, PITR and complete disaster recovery into an independent environment; preserve key custody and recovery-point evidence.
 5. Validate a trusted external identity-provider JWT flow, including issuer, audience, tenant, role, expiry, not-before, JWKS/key rotation and revocation.
+   - Operator procedure and required environment variables: [External OIDC identity provider runbook](OIDC_IDENTITY_PROVIDER_RUNBOOK.md).
 6. Run browser-level DEMO/LIVE acceptance and independent security review.
 7. Admit a licensed, authorised and independently labelled dataset before training or reporting detection metrics; preserve negative results and limitations.
 

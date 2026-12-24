@@ -879,9 +879,9 @@ def _exercise_live_jwt_revocation(
         token=analyst_token,
         payload=payload,
     )
-    if analyst_status != 401:
+    if analyst_status != 403:
         raise RuntimeError(
-            f"LIVE non-Admin revocation attempt returned HTTP {analyst_status}; expected 401"
+            f"LIVE authenticated non-Admin revocation attempt returned HTTP {analyst_status}; expected 403"
         )
 
     revoke_status, revoked = request(
