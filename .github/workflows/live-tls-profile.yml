@@ -39,27 +39,27 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate Compose topology
-        run: docker compose -f compose.live.tls.smoke.yaml config --quiet
+        run: docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke config --quiet
       - name: Validate Caddy configuration
         run: |
           docker run --rm \
             -v "$PWD/Caddyfile.live.local:/etc/caddy/Caddyfile:ro" \
             caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Start isolated HTTPS proxy and disposable upstreams
-        run: docker compose -f compose.live.tls.smoke.yaml up -d
+        run: docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke up -d
       - name: Verify CA-validated HTTPS, upstream routing and security headers
         run: |
           set -Eeuo pipefail
-          trap 'docker compose -f compose.live.tls.smoke.yaml logs --no-color; docker compose -f compose.live.tls.smoke.yaml down -v' EXIT
+          trap 'docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke logs --no-color; docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke down -v' EXIT
           mkdir -p artifacts/live-tls
           for _ in $(seq 1 30); do
             curl --insecure --silent --output /dev/null https://soc.localhost:8443/healthz || true
-            if docker compose -f compose.live.tls.smoke.yaml exec -T live-caddy test -s /data/caddy/pki/authorities/local/root.crt; then
+            if docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke exec -T live-caddy test -s /data/caddy/pki/authorities/local/root.crt; then
               break
             fi
             sleep 1
           done
-          docker compose -f compose.live.tls.smoke.yaml cp live-caddy:/data/caddy/pki/authorities/local/root.crt artifacts/live-tls/root.crt
+          docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke cp live-caddy:/data/caddy/pki/authorities/local/root.crt artifacts/live-tls/root.crt
           curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/dashboard.headers -o artifacts/live-tls/dashboard.json https://soc.localhost:8443/healthz
           curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/api.headers -o artifacts/live-tls/api.json https://api.soc.localhost:8443/healthz
           grep -qi '^X-Content-Type-Options: nosniff' artifacts/live-tls/dashboard.headers
