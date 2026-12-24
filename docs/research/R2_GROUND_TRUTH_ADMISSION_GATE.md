@@ -2,7 +2,7 @@
 
 **Status:** not closed. This document records the reproducible evidence boundary rather than manufacturing an accuracy estimate.
 
-**Final-main reproduction:** [workflow #51637779754](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779754), artifact `17788654973`, SHA-256 `3276a42682aa026518f7c4b34a7642a0bd6ebb278fcf0b2284927d5164f6002f`. This rerun confirms the same four-row mechanism limitation; it does not create independent labels or additional execution groups.
+**Exact-current-main reproduction:** [workflow #51644718022](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718022), commit `197128b2e9f9bff670a29caa44ae54d32d87f34d`, artifact `17792008446`, ZIP SHA-256 `34a2ececfad41704607cc22a69ce2f7b843fd6a6ca04ff1b43a3de77330dd7dc`. This exact-main rerun confirms the same four-row mechanism limitation; it does not create independent labels or additional execution groups.
 
 ## Existing experiment
 
