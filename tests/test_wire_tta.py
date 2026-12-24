@@ -132,12 +132,16 @@ def test_sqlite_quarantine_persists_pending_review_audit_and_rollback(tmp_path):
         "confidence": 0.01,
         "reviewer_id": "reviewer-2",
     },)
+    pending = after_restart.stage([9.0, 9.0], confidence=0.02, source_event_id="event-pending")
+    assert pending.status == "quarantined"
     denied_rollback = after_restart.rollback(reviewer_id="", reviewer_authorized=False)
     assert denied_rollback.reason == "reviewer_not_authorized"
     assert after_restart.baseline == ((3.0, 4.0),)
+    assert after_restart.pending_count == 1
     rolled_back = after_restart.rollback(reviewer_id="security-operator", reviewer_authorized=True)
     assert rolled_back.status == "rolled_back"
     assert rolled_back.committed_count == 0
+    assert after_restart.pending_count == 0
     assert SQLitePseudoLabelQuarantine(database, feature_count=2).baseline == ()
     actions = [row["action"] for row in after_restart.audit_log]
     assert "quarantined" in actions
