@@ -44,17 +44,61 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.2"
-      - name: Publish GitHub prerelease with evidence summary
+      - name: Publish GitHub prerelease with exact-main evidence summary
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/v1.0.0-rc.2" >/dev/null 2>&1; then
-            if ! gh release view "v1.0.0-rc.2" >/dev/null 2>&1; then
-              gh release create "v1.0.0-rc.2" \
-                --title "Chain2Wire-SOC v1.0.0-rc.2 — Research/Lab Candidate" \
-                --notes-file docs/release/V1.0.0_RC_NOTES.md \
-                --prerelease
-            fi
-          else
+          set -Eeuo pipefail
+          tag="v1.0.0-rc.2"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "Tag gate not yet satisfied; no release is published on this event."
+            exit 0
+          fi
+
+          notes="$RUNNER_TEMP/chain2wire-release-notes.md"
+          cp docs/release/V1.0.0_RC_NOTES.md "$notes"
+          runs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TARGET_SHA&per_page=100")"
+          {
+            echo
+            echo "## Exact final-main validation"
+            echo
+            echo "- Tagged commit: `$TARGET_SHA`"
+            echo "- Tag: `$tag`"
+            echo "- All 13 required push-triggered workflows below completed successfully on this exact main SHA."
+            echo
+            while IFS= read -r workflow; do
+              run_id="$(jq -r --arg name "$workflow" --arg sha "$TARGET_SHA" '
+                [.workflow_runs[]
+                  | select(.name == $name and .head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success")]
+                | sort_by([.run_number, .run_attempt])
+                | last
+                | .id // empty
+              ' <<<"$runs_json")"
+              test -n "$run_id"
+              echo "- $workflow: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
+            done <<'WORKFLOWS'
+          Chain2Wire-SOC CI
+          Live CISA KEV feed compatibility
+          Chain2Wire-SOC Dependency Security Audit
+          Dual-runtime Compose integration
+          TQH-C2 held-out flow interaction GraphSAGE evaluation
+          TQH-C2 held-out encrypted-flow TTA evaluation
+          Bastet real-data text-only vs ICJ triage evaluation
+          Three-broker Redpanda HA and failover acceptance
+          Off-host encrypted PostgreSQL backup and cross-runner restore
+          Clean-clone release reproducibility
+          Local LIVE TLS reverse-proxy acceptance
+          Keycloak OIDC identity lifecycle and RBAC integration
+          Deterministic verification provenance ablation
+          WORKFLOWS
+          } >> "$notes"
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file "$notes"
+          else
+            gh release create "$tag" \
+              --title "Chain2Wire-SOC v1.0.0-rc.2 — Research/Lab Candidate" \
+              --notes-file "$notes" \
+              --prerelease
           fi
