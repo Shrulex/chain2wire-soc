@@ -63,8 +63,8 @@ jobs:
             echo
             echo "## Exact final-main validation"
             echo
-            printf -- '- Tagged commit: `%s`\\n' "$TARGET_SHA"
-            printf -- '- Tag: `%s`\\n' "$tag"
+            printf -- '- Tagged commit: `%s`\n' "$TARGET_SHA"
+            printf -- '- Tag: `%s`\n' "$tag"
             echo "- All 13 required push-triggered workflows below completed successfully on this exact main SHA."
             echo
             while IFS= read -r workflow; do
