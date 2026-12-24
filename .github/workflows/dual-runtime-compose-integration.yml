@@ -16,6 +16,9 @@ on:
       - "scripts/**"
       - "config/**"
       - "eval/create_compose_smoke_env.py"
+      - "eval/create_k6_tokens.py"
+      - "eval/verify_k6_summary.py"
+      - "tests/load/**"
       - "eval/verify_compose_runtime.py"
       - "eval/verify_postgres_runtime.py"
       - "eval/verify_demo_postgres_runtime.py"
@@ -148,8 +151,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: dual-runtime-demo-compose-evidence
-          path: artifacts/compose-runtime/
-          if-no-files-found: ignore
+          path: artifacts/compose-runtime/\n            artifacts/load/\n          if-no-files-found: ignore
           retention-days: 7
 
   live-compose:
@@ -230,6 +232,24 @@ jobs:
         run: |
           python -m eval.verify_data_plane_isolation live
 
+      - name: Install JWT helper for bounded load-test credentials
+        run: python -m pip install PyJWT==2.10.1
+
+      - name: Generate per-VU short-lived LIVE Ingestor tokens
+        run: python -m eval.create_k6_tokens
+
+      - name: Run controlled LIVE ingestion and read load benchmark
+        run: |
+          mkdir -p artifacts/load
+          docker run --rm --network host \
+            -e K6_INGEST_TOKENS_JSON="$K6_INGEST_TOKENS_JSON" \
+            -v "$PWD/tests/load/live_ingest.js:/scripts/live_ingest.js:ro" \
+            -v "$PWD/artifacts/load:/out" \
+            grafana/k6:0.54.0 run --summary-export=/out/k6-summary.json /scripts/live_ingest.js
+
+      - name: Validate load benchmark thresholds and emit report
+        run: python -m eval.verify_k6_summary
+
       - name: Capture LIVE diagnostics on failure
         if: failure()
         run: |
@@ -243,7 +263,7 @@ jobs:
           docker compose --project-name chain2wire-live-ci --env-file .env.live -f docker-compose.yml -f compose.live.yaml --profile live down --volumes --remove-orphans || true
           rm -rf .local-secrets/kafka .env.live
 
-      - name: Upload LIVE runtime evidence
+      - name: Upload LIVE runtime and load evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
