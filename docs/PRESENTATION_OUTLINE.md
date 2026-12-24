@@ -82,8 +82,8 @@
 - Interpretation: strong internal holdout does not transfer; TTA does not improve benign FPR.
 
 ## Slide 13 — Real-data ICJ and deterministic verification
-- Bastet vulnerability-finding taxonomy: ICJ macro-F1 0.0667; text-only LLM 0.0694; TF-IDF 0.1606.
-- Judge selected Access Control for all 20 test rows; no ICJ lift.
+- Bastet vulnerability-finding taxonomy (33 repo-disjoint test findings/9 repositories): ICJ macro-F1 0.0370; text-only LLM 0.1133; TF-IDF 0.3624.
+- Judge selected Access Control on 32/33 rows and abstained once; reverse-order diagnostic macro-F1 0.1139 with 18.18% review. No ICJ lift; taxonomy task, not SOC incident triage.
 - M4-E2 verifier mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
 - Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim.
 
@@ -96,7 +96,7 @@
 ## Slide 15 — Conclusion and remaining gates
 - Chain2Wire-SOC is ready for a controlled academic/lab demonstration.
 - The central cross-layer provenance + deterministic-verification hypothesis remains unproven; negative findings are reported honestly.
-- Multi-broker failover and Keycloak OIDC/RBAC lifecycle validation are pending at this report snapshot.
+- Three-broker single-host HA and Keycloak OIDC/RBAC lifecycle checks passed on the tagged baseline; multi-host resilience and production issuer/secret configuration remain open.
 - Browser E2E, external security review, durable off-host DR, production SLOs and independent detection effectiveness remain gates.
 - Demo sequence: start local DEMO, run one scenario, inspect incident/evidence, show API/dashboard, then show acceptance and research artifacts.
 
