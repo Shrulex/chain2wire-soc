@@ -46,8 +46,9 @@ jobs:
           docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase quorum-loss
       - name: Restart brokers and verify replica catch-up plus message recovery
         run: |
+          RECOVERY_STARTED_EPOCH="$(date +%s.%N)"
           docker compose -f compose.ha.yaml start redpanda-0 redpanda-1
-          docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase recovery
+          docker compose -f compose.ha.yaml exec -T -e HA_RECOVERY_STARTED_EPOCH="$RECOVERY_STARTED_EPOCH" ha-test python eval/verify_redpanda_ha.py --phase recovery
       - name: Capture broker logs and Compose state
         if: always()
         run: |
