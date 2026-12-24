@@ -385,8 +385,10 @@ def run(phase: str) -> dict:
         # otherwise retains an unavailable node from stale broker metadata.
         surviving = ["redpanda-1:9092", "redpanda-2:9092"]
         partitions = wait_for_partition_leaders(
+            timeout_seconds=150,
             bootstrap_servers=surviving,
             allowed_leaders={1, 2},
+            expected_isr={1, 2},
         )
         print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         production = _produce(range(MESSAGES_PER_PHASE, 2 * MESSAGES_PER_PHASE), bootstrap_servers=surviving)
