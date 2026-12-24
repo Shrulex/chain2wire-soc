@@ -1,5 +1,6 @@
 name: Deterministic verification provenance ablation
 
+# Also execute this contract on main after merge so the release ledger is based on merged-commit evidence.
 on:
   pull_request:
     branches: [main]
