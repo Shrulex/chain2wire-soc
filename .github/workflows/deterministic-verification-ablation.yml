@@ -23,6 +23,7 @@ on:
       - "lab/solidity/sandbox-verifier/**"
       - "lab/sandbox/**"
       - ".github/workflows/deterministic-verification-ablation.yml"
+      - "TODO.md"
 
 permissions:
   contents: read
