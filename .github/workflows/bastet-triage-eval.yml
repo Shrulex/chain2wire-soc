@@ -6,6 +6,7 @@ on:
     paths:
       - "eval/run_bastet_triage.py"
       - "eval/preflight_bastet.py"
+      - "tests/test_bastet_triage.py"
       - ".github/workflows/bastet-triage-eval.yml"
   push:
     branches: [main]
@@ -35,7 +36,7 @@ jobs:
           python -m pip install pytest==9.0.3 gdown==5.2.0 pandas==2.3.3 numpy==2.2.6 scikit-learn==1.7.2 transformers==4.57.3 safetensors==0.7.0
       - name: Test triage output parsing and abstention semantics
         run: python -m pytest tests/test_bastet_triage.py -q
-      - name: Execute repo-disjoint Bastet triage comparison
+      - name: Execute expanded four-fold repo-disjoint Bastet triage and prompt-order diagnostic
         env:
           HF_HUB_DISABLE_TELEMETRY: "1"
           TOKENIZERS_PARALLELISM: "false"
