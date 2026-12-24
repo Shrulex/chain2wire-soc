@@ -1,104 +1,104 @@
-# R3 — Bastet larger repo-disjoint split and Judge-collapse results
+# R3 — Bastet four-fold repository-disjoint ICJ evaluation (166 rows)
 
-**Latest workflow:** [#51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648) (PR #284 head `10b259a89ad3d67c4dae71a8cd851cee3f017690`; success)  
-**Artifact:** `bastet-real-data-icj-triage-results`, artifact ID `17760660159`, ZIP SHA-256 `af0509981ee2b37a3937c4d90ec421b78a98056f36194306d777a9bc6dec4de8`  
-**Earlier corroborating workflow:** [#51560512472](https://github.com/Shrulex/chain2wire-soc/actions/runs/51560512472), artifact ID `17757409326`.
+**Final reproducibility run:** [GitHub Actions #51637779824](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779824) on final-main candidate `435c470bd2c901da5a04fd404efee3cd8626ac49`.  
+**Artifact:** prediction-only report from the same run; see the workflow's `bastet-real-data-icj-triage-results` artifact.  
+**Conclusion:** ICJ and text-only LLM both underperform TF-IDF. The Judge's Access Control collapse is confirmed on a larger out-of-fold evaluation and remains unresolved. The label-order diagnostic shows sensitivity, not a validated fix.
 
 ## Dataset and split
 
-- Downloaded CSV: 4,401 rows; 572 rows expose non-empty tag fields.
-- The paper reports 849 expert annotations; the CSV does not expose the complete reviewer identity/status data.
-- 251 rows have a single tag plus non-empty text and repository path; 125 multi-tag rows and 196 empty-text/repo rows were excluded.
-- The experiment selected 166 rows across six taxonomy classes. CSV SHA-256: `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`.
-- Four-fold `StratifiedGroupKFold`: train 87 rows/23 repositories, validation 46/10, test 33/9. Repository groups are disjoint and all six classes are present in each partition.
+- Source: Bastet, *Fine-Grained Expert-Labeled DeFi Vulnerability Findings* (arXiv:2606.03387); license CC BY-NC 4.0.
+- Downloaded `dataset_0831.csv` SHA-256: `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`.
+- The paper reports 849 expert-labelled findings; this CSV exposes 572 rows with non-empty tag fields. The evaluation does not infer missing annotations or reviewer status.
+- 166 selected single-tag rows across six classes and 42 repository groups; 196 rows without usable text/repository were excluded, as were 125 multi-tag rows. Raw contract code and raw text were not stored in the result artifact.
+- Four-fold `StratifiedGroupKFold`, grouped by repository; each selected row is test exactly once, no test fold is used for training or model selection. Each fold's test set contains 33–49 rows and 9–12 repository groups.
+- Model: `Qwen/Qwen2.5-0.5B-Instruct`, pinned revision `7ae557604adf67be50417f59c2c2f167def9a775`, CPU, deterministic decoding, max 32 new tokens. Investigator, Challenger and Judge share the same checkpoint.
 
-## Main fixed-prompt results
+This is DeFi vulnerability-taxonomy classification, not SOC incident triage. The source CSV is incomplete relative to the paper-reported annotation count and has no row-level reviewer-status field.
 
-| Method | Macro-F1 | Accuracy | Coverage | Human-review rate |
+## Aggregate metrics
+
+All metrics are out-of-fold over 166 rows. Abstentions count as errors in all-case accuracy and macro-F1; coverage and human-review rate are reported separately.
+
+| Comparator | Accuracy | Macro-F1 | Group-bootstrap 95% CI (macro-F1) | Coverage | Human review |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF + LinearSVC | 0.3133 | 0.2897 | 0.2195–0.3552 | 100.00% | 0.00% |
+| Local LLM, text-only | 0.1627 | 0.0895 | 0.0484–0.1300 | 98.19% | 1.81% |
+| Local LLM, ICJ | 0.1446 | 0.0566 | 0.0313–0.0845 | 95.78% | 4.22% |
+
+ICJ is 0.2331 macro-F1 below TF-IDF and 0.0329 below the text-only LLM. The group-bootstrap intervals are descriptive of this repository-group sample; they do not repair the source annotation limitations or establish generalization to SOC incidents.
+
+## ICJ class-wise results
+
+| Class | Support | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|
-| TF-IDF + LinearSVC | 0.3624 | 0.3333 | 100% | 0% |
-| Text-only local LLM | 0.1133 | 0.1818 | 96.97% | 3.03% |
-| Investigator–Challenger–Judge | 0.0370 | 0.1212 | 96.97% | 3.03% |
+| Access Control | 24 | 0.1456 | 0.9583 | 0.2527 |
+| Accounting Error | 21 | 0.0000 | 0.0000 | 0.0000 |
+| Arithmetic | 22 | 1.0000 | 0.0455 | 0.0870 |
+| DoS | 44 | 0.0000 | 0.0000 | 0.0000 |
+| Input Validation | 34 | 0.0000 | 0.0000 | 0.0000 |
+| Logic error | 21 | 0.0000 | 0.0000 | 0.0000 |
 
-The fixed alphabetical Judge prompt predicted **Access Control on 32 of 33 test rows**, abstaining once. Its confusion matrix shows zero correct predictions for the other five classes. The Judge therefore still collapses; the larger test split did not fix the problem.
+The fixed Judge predicted Access Control for 158/166 rows (95.18%), Arithmetic once, and abstained seven times. It made zero predictions for Accounting Error, DoS, Input Validation and Logic error. The raw 4.22% abstention rate is **not calibrated abstention** and does not constitute a validated human-review policy.
 
-## Predeclared label-order sensitivity diagnostic
+## Confusion matrices
 
-The exact same 33 findings and same model weights were evaluated with the allowed tag order reversed. This was not selected or tuned on the test set.
-
-- Macro-F1: 0.1139.
-- Coverage: 81.82%; review rate: 18.18%.
-- Prediction distribution: Access Control 16, Logic error 10, Arithmetic 1, ABSTAIN 6; no Accounting Error, DoS or Input Validation predictions.
-
-The large prediction-distribution change confirms prompt-order sensitivity. The reverse-order diagnostic is not a new winning model; it remains substantially below TF-IDF and has a high abstention rate.
-
-
-
-## Reproduced class-wise metrics and confusion matrices
-
-The current PR #284 run reproduced the same 33-row test partition and metrics. Per-class precision / recall / F1 are shown below (support is the number of true rows).
-
-| Class | Support | TF-IDF P/R/F1 | Text-only LLM P/R/F1 | ICJ P/R/F1 |
-|---|---:|---:|---:|---:|
-| Access Control | 4 | 0.600 / 0.750 / 0.667 | 0.133 / 1.000 / 0.235 | 0.125 / 1.000 / 0.222 |
-| Accounting Error | 5 | 0.667 / 0.400 / 0.500 | 0 / 0 / 0 | 0 / 0 / 0 |
-| Arithmetic | 7 | 1.000 / 0.143 / 0.250 | 1.000 / 0.286 / 0.444 | 0 / 0 / 0 |
-| DoS | 7 | 0.182 / 0.286 / 0.222 | 0 / 0 / 0 | 0 / 0 / 0 |
-| Input Validation | 5 | 0.182 / 0.400 / 0.250 | 0 / 0 / 0 | 0 / 0 / 0 |
-| Logic error | 5 | 0.500 / 0.200 / 0.286 | 0 / 0 / 0 | 0 / 0 / 0 |
-
-Confusion matrices use true classes as rows and predicted classes as columns. Column order is Access Control, Accounting Error, Arithmetic, DoS, Input Validation, Logic error, ABSTAIN.
+Rows are true classes; columns are predicted classes. Column order is Access Control, Accounting Error, Arithmetic, DoS, Input Validation, Logic error, ABSTAIN.
 
 **TF-IDF + LinearSVC**
 
-| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+| True \ Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Access Control | 3 | 0 | 0 | 0 | 1 | 0 | 0 |
-| Accounting Error | 1 | 2 | 0 | 0 | 2 | 0 | 0 |
-| Arithmetic | 0 | 0 | 1 | 4 | 2 | 0 | 0 |
-| DoS | 0 | 1 | 0 | 2 | 3 | 1 | 0 |
-| Input Validation | 1 | 0 | 0 | 2 | 2 | 0 | 0 |
-| Logic error | 0 | 0 | 0 | 3 | 1 | 1 | 0 |
+| Access Control | 8 | 1 | 0 | 5 | 8 | 2 | 0 |
+| Accounting Error | 4 | 5 | 5 | 3 | 3 | 1 | 0 |
+| Arithmetic | 2 | 3 | 7 | 4 | 5 | 1 | 0 |
+| DoS | 7 | 2 | 4 | 22 | 5 | 4 | 0 |
+| Input Validation | 10 | 1 | 4 | 8 | 7 | 4 | 0 |
+| Logic error | 5 | 1 | 1 | 7 | 4 | 3 | 0 |
 
-**Text-only local LLM**
+**Local LLM, text-only**
 
-| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+| True \ Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Access Control | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Accounting Error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Arithmetic | 4 | 0 | 2 | 0 | 0 | 0 | 1 |
-| DoS | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Input Validation | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Logic error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Access Control | 23 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Accounting Error | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Arithmetic | 18 | 0 | 3 | 0 | 0 | 0 | 1 |
+| DoS | 42 | 0 | 0 | 1 | 1 | 0 | 0 |
+| Input Validation | 33 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Logic error | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-**Investigator–Challenger–Judge (fixed alphabetical label order)**
+**Local LLM, ICJ (fixed alphabetical label order)**
 
-| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+| True \ Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Access Control | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Accounting Error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Arithmetic | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| DoS | 6 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Input Validation | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Logic error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Access Control | 23 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Accounting Error | 19 | 0 | 0 | 0 | 0 | 0 | 2 |
+| Arithmetic | 21 | 0 | 1 | 0 | 0 | 0 | 0 |
+| DoS | 42 | 0 | 0 | 0 | 0 | 0 | 2 |
+| Input Validation | 33 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Logic error | 20 | 0 | 0 | 0 | 0 | 0 | 1 |
 
-The ICJ Judge's single Access Control prediction bias is therefore not an aggregate-metric artefact: the confusion matrix confirms zero correct predictions for five classes. The fixed prompt's macro-F1 95% repository-group bootstrap interval is 0.0117–0.0731, versus 0.2437–0.5566 for TF-IDF. These are wide small-sample intervals and do not imply population-wide performance.
+## Prompt-order sensitivity diagnostic
 
-**Reverse-order diagnostic confusion matrix** (same 33 inputs/checkpoint; diagnostic only):
+The same 166 findings were rerun with the allowed-label list reversed. This was a predeclared diagnostic only; it was not selected as a replacement model or used to tune the primary result.
 
-| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+- Accuracy 0.1386; macro-F1 0.1049; coverage 78.92%; observed review rate 21.08%.
+- Group-level calibration was not performed for this diagnostic. The higher abstention rate is not a calibrated operating point.
+- Prediction distribution changed to Access Control 79, Logic error 49, Arithmetic 2, Input Validation 1, ABSTAIN 35; Accounting Error and DoS remained unpredicted.
+- Macro-F1 remains far below TF-IDF (0.2897). Prompt-order sensitivity is evidence of instability, not a resolution of class collapse.
+
+**Reverse-order confusion matrix**
+
+| True \ Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Access Control | 3 | 0 | 0 | 0 | 0 | 1 | 0 |
-| Accounting Error | 3 | 0 | 0 | 0 | 0 | 1 | 1 |
-| Arithmetic | 1 | 0 | 1 | 0 | 0 | 5 | 0 |
-| DoS | 4 | 0 | 0 | 0 | 0 | 1 | 2 |
-| Input Validation | 3 | 0 | 0 | 0 | 0 | 1 | 1 |
-| Logic error | 2 | 0 | 0 | 0 | 0 | 1 | 2 |
+| Access Control | 15 | 0 | 0 | 0 | 0 | 4 | 5 |
+| Accounting Error | 7 | 0 | 0 | 0 | 0 | 7 | 7 |
+| Arithmetic | 3 | 0 | 2 | 0 | 0 | 16 | 1 |
+| DoS | 23 | 0 | 0 | 0 | 1 | 11 | 9 |
+| Input Validation | 25 | 0 | 0 | 0 | 0 | 5 | 4 |
+| Logic error | 6 | 0 | 0 | 0 | 0 | 6 | 9 |
 
-The prompt-order diagnostic changes the distribution but does not produce a credible alternative: macro-F1 0.1139 remains below TF-IDF and the review rate rises to 18.18%. It is not selected as a replacement.
+## R3 verdict and remaining work
 
-## Interpretation and remaining boundary
+R3 now has a stronger four-fold repository-disjoint 166-row out-of-fold evaluation, class-wise precision/recall/F1, full confusion matrices, group-bootstrap intervals for the primary comparators, and a prompt-order sensitivity diagnostic. **R3 is not closed as a successful triage method.** The Judge collapse persists; ICJ underperforms both TF-IDF and text-only LLM; abstention is not calibrated; the CSV annotation coverage is incomplete.
 
-R3 is **partially complete**: larger repository-disjoint test split, class-wise metrics, confusion matrices, prediction distributions, raw Judge outputs and a predeclared order-sensitivity diagnostic are now reported.
-
-The dataset is still small (33 test rows/9 repositories), and the CSV does not provide the full 849 paper-reported annotations or reviewer-status fields. The result is DeFi vulnerability taxonomy classification, not end-to-end SOC incident triage. The ICJ system remains inferior to TF-IDF on this evaluation. Do not claim an ICJ lift or production triage capability. A larger independently adjudicated corpus is required for a stronger conclusion.
+Remaining requirements: an independently adjudicated, larger incident/triage corpus; a collapse-detection and calibrated abstention policy selected on validation data only; human-review workflow validation; and evaluation on SOC incident labels rather than a DeFi vulnerability taxonomy. Do not claim ICJ lift, calibrated human review, or production triage capability.
