@@ -77,15 +77,15 @@
 
 ## Slide 12 — TQH-C2 GraphSAGE and independent benign transfer
 - Three GraphSAGE seeds: Testbed-D holdout AP 0.9559–1.0000, F1 0.9640–0.9934.
-- External CESNET known-service benign cohort: frozen GNN FPR 78.90%.
-- Edge-logistic baseline FPR 8.007%; three-seed gated TTA FPR 8.187–8.249%.
+- External CESNET known-service benign cohort: final-main GraphSAGE run #51637779788; frozen FPR 78.8984%.
+- Edge-logistic baseline FPR 8.007%; validation-only W44–W46 calibration on untouched W47 gives GraphSAGE 4.8193% and logistic 4.8143%; three-seed gated TTA FPR 8.187–8.249%.
 - Interpretation: strong internal holdout does not transfer; TTA does not improve benign FPR.
 
 ## Slide 13 — Real-data ICJ and deterministic verification
 - Bastet four-fold repository-grouped out-of-fold evaluation (166 findings/42 repo groups): TF-IDF macro-F1 0.2897 (95% group-bootstrap CI 0.2195–0.3552); text-only LLM 0.0895 (0.0484–0.1300); ICJ 0.0566 (0.0313–0.0845).
 - Judge predicted Access Control on 158/166 (95.18%); raw abstention 4.22% is not calibrated. Reverse-label-order diagnostic macro-F1 0.1049 with 21.08% review, still below TF-IDF. No ICJ lift; taxonomy task, not SOC incident triage.
-- M4-E2 verifier mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
-- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim.
+- M4-E2 verifier final-main run #51637779754; mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
+- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim. Final-main TTA run #51637779767 shows no lift; median/p95 causal alert delay 234.93s/955.57s.
 
 ## Slide 14 — Security, operations and production boundary
 - Gitleaks full history: 0 findings; Trivy config/dependency: 0 HIGH/CRITICAL; Syft SBOM: 126 components.
