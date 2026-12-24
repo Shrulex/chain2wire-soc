@@ -35,7 +35,7 @@ Create secrets out-of-band using a secrets manager or a secured operator worksta
 
 The runtime environment file must contain at least:
 
-- API runtime env file: `LIVE_DATABASE_URL`, `LIVE_S3_ACCESS_KEY_ID`, `LIVE_S3_SECRET_ACCESS_KEY`.
+- API runtime env file: `LIVE_DATABASE_URL`, `LIVE_S3_ACCESS_KEY_ID`, `LIVE_S3_SECRET_ACCESS_KEY`, `LIVE_INGEST_TOKEN`, `LIVE_ALERT_TOKEN`, `LIVE_READ_TOKEN` (each token must be a random 32–512 byte secret).
 - Worker runtime env file: `LIVE_DATABASE_URL`, `LIVE_S3_ACCESS_KEY_ID`, `LIVE_S3_SECRET_ACCESS_KEY` using a distinct worker database role and S3 identity.
 - Migration env file: `LIVE_MIGRATION_DATABASE_URL` using a schema-owner/migration-only PostgreSQL identity. This secret is mounted only by the one-shot migration Job.
 
@@ -62,11 +62,11 @@ The API and worker use separate Kafka client certificates. The API and worker po
 
 ## Configure endpoints and network policy
 
-Edit `configmap.yaml` to set the real OIDC issuer/audience/JWKS URL, Kafka bootstrap servers, S3 endpoint/region/buckets and service limits. Use HTTPS for OIDC and S3 and TLS for Kafka. Configure the database URL with the provider's required TLS settings.
+Edit `configmap.yaml` to set the real OIDC issuer/audience/JWKS URL, Kafka bootstrap servers, S3 endpoint/region/buckets and service limits. Use HTTPS for OIDC and S3 and TLS for Kafka. Configure API, worker and migration database URLs with provider-validated TLS settings (prefer `sslmode=verify-full` and the correct CA).
 
 Edit `ingress.yaml` for operator-owned DNS names and ingress class. The TLS secret must exist before traffic is enabled.
 
-The egress NetworkPolicy uses documentation-only TEST-NET CIDRs (192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24) for PostgreSQL, Kafka and S3. Replace them with the actual narrowly scoped service CIDRs or use an approved egress gateway before deployment. Leaving TEST-NET ranges in place intentionally blocks the external data-plane connections. Confirm the selected CNI enforces policies.
+The egress NetworkPolicy uses documentation-only TEST-NET CIDRs (192.0.2.0/25 for PostgreSQL, 192.0.2.128/25 for OIDC/JWKS, 198.51.100.0/24 for Kafka and 203.0.113.0/24 for S3). Replace every occurrence with the actual narrowly scoped service CIDRs or use an approved egress gateway before deployment. Leaving TEST-NET ranges in place intentionally blocks the external data-plane connections. Confirm the selected CNI enforces policies.
 
 The API's HTTP readiness check may report degraded while the worker heartbeat is stale; its liveness check uses the listening TCP socket to avoid restarting the API because a downstream worker is temporarily unavailable.
 
