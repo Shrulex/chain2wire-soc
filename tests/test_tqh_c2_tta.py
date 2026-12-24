@@ -144,6 +144,6 @@ def test_adversarial_replay_stress_distinguishes_confidence_and_trusted_gates():
     probabilities = np.asarray([0.05, 0.10], dtype=np.float64)
     result = _adversarial_replay_stress(features, probabilities, replay_rounds=5)
     assert result["attempted_attack_updates"] == 10
-    assert result["confidence_only_gate_accepted_attack_updates"] == 10
-    assert result["trusted_feedback_gate_accepted_attack_updates"] == 0
+    assert result["confidence_only_accepted_attack_updates"] == 10
+    assert result["trusted_feedback_accepted_attack_updates"] == 0
     assert result["confidence_only_final_update_count"] == 10
