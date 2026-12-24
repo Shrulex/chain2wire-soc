@@ -25,6 +25,7 @@ on:
       - "TODO.md"
       - "docs/research/DATASET_MANIFEST.md"
       - ".github/workflows/release-reproducibility.yml"
+      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:
