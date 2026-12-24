@@ -1,9 +1,11 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Commit-pinned review: these generic-api-key hits are non-secret placeholders, deterministic test credentials, UUIDs, service/resource identifiers, or example deployment references. Other Gitleaks rules remain enabled."
-rule_ids = ["generic-api-key"]
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Commit-pinned review: generic-api-key hits in these files are non-secret placeholders, deterministic test values, UUIDs, service/resource identifiers, or example deployment references. Other Gitleaks rules remain enabled."
 paths = [
   '''(^|/)\.env(\.[^/]+)?\.example$''',
   '''^dashboard/\.env(\.[^/]+)?\.example$''',
