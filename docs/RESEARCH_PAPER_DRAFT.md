@@ -110,9 +110,9 @@ The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task
 
 | Method | Accuracy | Macro-F1 | Coverage | Human-review rate |
 |---|---:|---:|---:|---:|
-| TF-IDF + LinearSVC | 0.25 | 0.1606 | 1.00 | 0.00 |
-| Local LLM text-only | 0.25 | 0.0694 | 0.95 | 0.05 |
-| Local LLM ICJ | 0.25 | 0.0667 | 1.00 | 0.00 |
+| TF-IDF + LinearSVC | 0.3333 | 0.3624 | 100% | 0% |
+| Local LLM text-only | 0.1818 | 0.1133 | 96.97% | 3.03% |
+| Local LLM ICJ | 0.1212 | 0.0370 | 96.97% | 3.03% |
 
 The fixed Judge predicted Access Control on 32/33 test rows and abstained once. ICJ underperformed TF-IDF and the text-only LLM on macro-F1. Reversing allowed-label order on identical inputs changed predictions (macro-F1 0.1139; review 18.18%) but did not resolve the collapse or outperform TF-IDF. The small 33-row/9-repository split and incomplete annotation provenance limit generalization; this is a negative finding, not evidence of multi-agent lift.
 
