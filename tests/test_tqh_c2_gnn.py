@@ -20,6 +20,7 @@ from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
 def _frame():
     return pd.DataFrame({
         "capture_id": ["cell-1"] * 4,
+        "ts": [1.0, 2.0, 3.0, 4.0],
         "orig_h": ["10.0.0.1", "10.0.0.1", "10.0.0.2", "10.0.0.2"],
         "resp_h": ["10.0.0.2", "10.0.0.3", "10.0.0.1", "10.0.0.3"],
         "orig_p": [40001, 40002, 443, 443],
@@ -42,10 +43,13 @@ def test_flow_graph_uses_ephemeral_endpoint_indices_and_per_flow_targets():
     labels = np.array([0, 1, 0, 1])
     record = build_capture_graphs(_frame(), features, labels)[0]
     assert record.node_features.shape == (3, 8)
-    assert record.edge_index.shape == (2, 8)
-    assert record.edge_label_index.shape == (2, 4)
-    assert record.edge_features.shape == (4, 5)
-    assert record.labels.tolist() == [0, 1, 0, 1]
+    assert record.edge_index.shape == (2, 2)
+    assert record.edge_label_index.shape == (2, 3)
+    assert record.edge_features.shape == (3, 5)
+    assert record.labels.tolist() == [1, 0, 1]
+    assert record.context_flow_count == 1
+    assert record.unseen_endpoint_count == 2
+    assert np.all(record.node_features[2] == 0.0)
     assert np.isfinite(record.node_features).all()
     assert all(isinstance(value, (float, np.floating)) for value in record.node_features.ravel())
 
@@ -59,6 +63,6 @@ def test_graphsage_edge_classifier_forward_shape():
     data = record.to_data(node_scaler, edge_scaler)
     model = FlowInteractionGraphSAGE(hidden_dim=16, dropout=0.0)
     logits = model(data)
-    assert logits.shape == (4,)
+    assert logits.shape == (3,)
     assert torch.isfinite(logits).all()
     assert data.capture_id == "cell-1"
