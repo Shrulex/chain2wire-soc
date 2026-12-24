@@ -2,7 +2,7 @@
 
 **Working title:** Architecture and Preliminary Benchmarking of Chain2Wire-SOC for Multi-Stage CI/CD Attack Investigation  
 **Date:** 24 December 2026  
-**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Prior tagged lab baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 quarantine/rollback merge `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. The exact-main workflows for this later commit are pending. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation and R2 independent adjudication remain open.
+**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Prior tagged lab baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 quarantine/rollback merge `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` subsequently passed push-triggered core CI #51623354560, security #51623354680, GraphSAGE #51623354482 and clean-clone #51623354515. PR #294 is the submission-document reconciliation branch; its exact-head PR checks are tracked separately and its merge commit still requires a fresh exact-main matrix. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation and R2 independent adjudication remain open.
 
 ## Abstract
 
