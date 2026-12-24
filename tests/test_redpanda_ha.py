@@ -3,7 +3,7 @@ import pytest
 pytest.importorskip("kafka")
 
 from eval.verify_redpanda_ha import (
-    MESSAGES_PER_PHASE, SUSTAINED_RATE_PER_SECOND, TOPIC,
+    MESSAGES_PER_PHASE, MINIMUM_OBSERVED_RATE_PER_SECOND, SUSTAINED_RATE_PER_SECOND, TOPIC,
     _consume_expected, _expect_quorum_write_failure,
 )
 
@@ -31,4 +31,5 @@ def test_quorum_loss_probe_requires_kafka_error():
 def test_ha_acceptance_uses_sustained_traffic_and_full_recovery_drain():
     assert MESSAGES_PER_PHASE == 300
     assert SUSTAINED_RATE_PER_SECOND == 10.0
+    assert MINIMUM_OBSERVED_RATE_PER_SECOND == 8.0
     assert 3 * MESSAGES_PER_PHASE == 900
