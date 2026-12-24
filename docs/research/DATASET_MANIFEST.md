@@ -244,3 +244,10 @@ The metadata-only manifest from run [#51287014674](https://github.com/Shrulex/ch
 - **R4 — TTA:** [causal delay and poisoning report](R4_CAUSAL_TTA_AND_POISONING_RESULTS_2026-12-24.md). Three KSWIN seeds showed no FPR/recall improvement; 8 malicious pseudo-label updates were accepted across seeds; forced-drift replay admitted 100 attack updates before the gate cap. This remains a controlled replay, not independent attacker validation.
 
 These results do not prove the central cross-layer provenance-plus-deterministic-verifier thesis, production SOC effectiveness, or safe online adaptation.
+
+
+## Candidate manifest audit — PR #292
+
+The clean-clone reproducibility workflow [#51578936444](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936444) audited this manifest at candidate commit `fc42c48819686bb6f6f7cfa26b924c039f101de9`. The audit reported 27 dataset table rows, 6 admitted rows and 4 R1–R4 evidence references. Every admitted row had declared licence and 64-character SHA-256 metadata. Clean-clone artifact `17765730997`, ZIP SHA-256 `4248db9899065320706e28ebb4adeb3e36d6472809ab4e3593c688d48d9b6a46`.
+
+**Important limitation:** the validator checks manifest structure and declared metadata only. It does not download or independently re-hash the external archives, verify publisher-side licence changes, or adjudicate third-party rights. Dataset source records and rights statements must be checked by the researcher before redistribution or non-academic use. The Bastet source is marked CC BY-NC 4.0 and is limited to non-commercial academic research.
