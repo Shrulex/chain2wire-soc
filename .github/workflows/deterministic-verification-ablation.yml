@@ -24,9 +24,9 @@ on:
       - "lab/sandbox/**"
       - ".github/workflows/deterministic-verification-ablation.yml"
       - "TODO.md"
+      - "docs/release/V1.0.0_RC_NOTES.md"
 
 permissions:
-      - "docs/release/V1.0.0_RC_NOTES.md"
   contents: read
 
 jobs:
