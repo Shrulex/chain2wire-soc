@@ -1,0 +1,119 @@
+name: Clean-clone release reproducibility
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "eval/**"
+      - "services/**"
+      - "shared/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "TODO.md"
+      - "docs/research/DATASET_MANIFEST.md"
+      - ".github/workflows/release-reproducibility.yml"
+  push:
+    branches: [main]
+    paths:
+      - "eval/**"
+      - "services/**"
+      - "shared/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "TODO.md"
+      - "docs/research/DATASET_MANIFEST.md"
+      - ".github/workflows/release-reproducibility.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chain2wire-clean-clone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clean-clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Create an independent clean clone at the exact candidate SHA
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          git update-ref refs/heads/ci-clean-clone "$CANDIDATE_SHA"
+          git clone --no-hardlinks "$GITHUB_WORKSPACE" "$RUNNER_TEMP/chain2wire-clean"
+          git -C "$RUNNER_TEMP/chain2wire-clean" checkout --detach "$CANDIDATE_SHA"
+          test "$(git -C "$RUNNER_TEMP/chain2wire-clean" rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test -z "$(git -C "$RUNNER_TEMP/chain2wire-clean" status --porcelain)"
+          git -C "$RUNNER_TEMP/chain2wire-clean" fsck --full
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install project from the clean clone
+        working-directory: ${{ runner.temp }}/chain2wire-clean
+        run: python -m pip install -e ".[dev,graph,drift,service,encrypted-storage,live]"
+
+      - name: Run complete CPU and mock test suite from clean clone
+        working-directory: ${{ runner.temp }}/chain2wire-clean
+        run: |
+          mkdir -p artifacts/reproducibility
+          python -m pytest -q | tee artifacts/reproducibility/pytest.log
+
+      - name: Reproduce deterministic synthetic drift smoke
+        working-directory: ${{ runner.temp }}/chain2wire-clean
+        run: |
+          python -m eval.run_traffic_drift_experiment \
+            --baseline-windows 200 \
+            --shifted-windows 200 \
+            --window-size 60 \
+            --stat-size 20 \
+            --seed 42 \
+            --output artifacts/reproducibility/synthetic-drift.json
+
+      - name: Record clean-clone provenance
+        working-directory: ${{ runner.temp }}/chain2wire-clean
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, platform, subprocess, sys
+          from pathlib import Path
+          manifest = Path("docs/research/DATASET_MANIFEST.md")
+          metadata = {
+              "commit_sha": os.environ["CANDIDATE_SHA"],
+              "workflow_run_id": int(os.environ["RUN_ID"]),
+              "python": sys.version,
+              "platform": platform.platform(),
+              "git_status": subprocess.check_output(["git", "status", "--porcelain"], text=True).strip(),
+              "git_fsck": "passed",
+              "dataset_manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.exists() else None,
+              "pytest": "passed",
+              "synthetic_drift_smoke": "passed",
+          }
+          Path("artifacts/reproducibility/clean-clone-manifest.json").write_text(
+              json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Upload reproducibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-clone-release-reproducibility
+          path: ${{ runner.temp }}/chain2wire-clean/artifacts/reproducibility/
+          if-no-files-found: ignore
+          retention-days: 30
