@@ -30,6 +30,10 @@ class JwtAuthError(ValueError):
     """A JWT is invalid, expired, incorrectly scoped, or insufficiently privileged."""
 
 
+class JwtAuthorizationError(JwtAuthError):
+    """A valid authenticated principal lacks permission for the requested operation."""
+
+
 @dataclass(frozen=True, slots=True)
 class SocPrincipal:
     subject: str
@@ -159,7 +163,7 @@ def verify_soc_jwt(
     if allowed_roles:
         allowed = {item.lower() for item in allowed_roles}
         if role.lower() not in allowed and role != "Admin":
-            raise JwtAuthError("JWT role is not permitted for this operation")
+            raise JwtAuthorizationError("JWT role is not permitted for this operation")
     return SocPrincipal(
         subject=subject,
         tenant_id=tenant_id,
@@ -260,7 +264,7 @@ def verify_soc_oidc_jwt(
     if allowed_roles:
         allowed = {item.lower() for item in allowed_roles}
         if role.lower() not in allowed and role != "Admin":
-            raise JwtAuthError("OIDC JWT role is not permitted for this operation")
+            raise JwtAuthorizationError("OIDC JWT role is not permitted for this operation")
     return SocPrincipal(
         subject=subject,
         tenant_id=tenant_id,
