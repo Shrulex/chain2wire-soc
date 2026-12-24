@@ -157,6 +157,32 @@ def _group_split(frame: pd.DataFrame, labels: np.ndarray):
     raise RuntimeError("could not find a 4-fold repo-disjoint split containing every selected tag")
 
 
+def _group_oof_splits(frame: pd.DataFrame, labels: np.ndarray):
+    """Return four outer group-disjoint folds; each row is test exactly once."""
+    groups = frame["repo_path"].to_numpy()
+    classes = set(labels)
+    indexes = np.arange(len(labels))
+    for seed in range(42, 82):
+        splitter = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=seed)
+        folds = list(splitter.split(np.zeros(len(labels)), labels, groups))
+        tested = np.concatenate([test for _, test in folds])
+        if len(tested) != len(indexes) or set(tested.tolist()) != set(indexes.tolist()):
+            continue
+        if len(np.unique(tested)) != len(indexes):
+            continue
+        valid = True
+        for train_idx, test_idx in folds:
+            if set(groups[train_idx]) & set(groups[test_idx]):
+                valid = False
+                break
+            if set(labels[train_idx]) != classes:
+                valid = False
+                break
+        if valid:
+            return folds, seed
+    raise RuntimeError("could not construct four repo-disjoint OOF folds with every class in each training partition")
+
+
 def _metrics(y_true: np.ndarray, y_pred: np.ndarray, labels: list[str]) -> dict[str, Any]:
     abstain = np.asarray(y_pred) == "ABSTAIN"
     covered = ~abstain
@@ -282,27 +308,25 @@ def run() -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="bastet-triage-") as temporary:
         frame, dataset_meta = load_annotated_rows(Path(temporary))
     labels = frame["label"].to_numpy(dtype=str)
-    train_idx, validation_idx, test_idx, split_seed = _group_split(frame, labels)
-    train_text = frame.iloc[train_idx]["text"].tolist()
-    validation_text = frame.iloc[validation_idx]["text"].tolist()
-    test_text = frame.iloc[test_idx]["text"].tolist()
-    y_train = labels[train_idx]
-    y_validation = labels[validation_idx]
-    y_test = labels[test_idx]
-    test_groups = frame.iloc[test_idx]["repo_path"].to_numpy()
+    folds, split_seed = _group_oof_splits(frame, labels)
     target_tags = sorted(set(labels))
+    groups = frame["repo_path"].to_numpy()
+    n_rows = len(frame)
 
-    # Non-agent text baseline: trained only on train repos.
-    vectorizer = TfidfVectorizer(
-        ngram_range=(1, 2), min_df=2, max_features=50000,
-        sublinear_tf=True, strip_accents="unicode",
-    )
-    train_matrix = vectorizer.fit_transform(train_text)
-    validation_matrix = vectorizer.transform(validation_text)
-    test_matrix = vectorizer.transform(test_text)
-    baseline = LinearSVC(class_weight="balanced", random_state=42)
-    baseline.fit(train_matrix, y_train)
-    baseline_predictions = baseline.predict(test_matrix)
+    # One out-of-fold prediction per row. No test fold contributes to the
+    # vectorizer/classifier fitted for that fold; no test-driven model selection.
+    tfidf_predictions = np.empty(n_rows, dtype=object)
+    text_only_predictions = np.empty(n_rows, dtype=object)
+    investigator_predictions = np.empty(n_rows, dtype=object)
+    challenger_predictions = np.empty(n_rows, dtype=object)
+    icj_predictions = np.empty(n_rows, dtype=object)
+    icj_reverse_order_predictions = np.empty(n_rows, dtype=object)
+    judge_raw_outputs = np.empty(n_rows, dtype=object)
+    judge_reverse_raw_outputs = np.empty(n_rows, dtype=object)
+    fold_ids = np.full(n_rows, -1, dtype=int)
+    text_only_seconds = 0.0
+    icj_seconds = 0.0
+    fold_results: list[dict[str, Any]] = []
 
     torch.set_num_threads(2)
     tokenizer = AutoTokenizer.from_pretrained(
@@ -324,62 +348,101 @@ def run() -> dict[str, Any]:
     smoke_prediction = _parse_tag(smoke_raw, "TAG", list(TARGET_TAGS))
     print(f"BASTET_SYNTHETIC_FORMAT_SMOKE raw={smoke_raw!r} parsed={smoke_prediction!r}")
 
-    text_only_predictions: list[str] = []
-    icj_predictions: list[str] = []
-    icj_reverse_order_predictions: list[str] = []
-    judge_raw_outputs: list[str] = []
-    judge_reverse_raw_outputs: list[str] = []
-    investigator_predictions: list[str] = []
-    challenger_predictions: list[str] = []
-    text_only_seconds = 0.0
-    icj_seconds = 0.0
-    for text in test_text:
-        text_prompt = _prompt(text, target_tags, "single-pass text-only analyst")
-        start = time.perf_counter()
-        text_only_predictions.append(_generate(model, tokenizer, text_prompt, "TAG", target_tags))
-        text_only_seconds += time.perf_counter() - start
+    for fold_id, (train_idx, test_idx) in enumerate(folds):
+        train_text = frame.iloc[train_idx]["text"].tolist()
+        test_text = frame.iloc[test_idx]["text"].tolist()
+        y_train = labels[train_idx]
+        y_test_fold = labels[test_idx]
+        test_groups = groups[test_idx]
+        if set(groups[train_idx]) & set(test_groups):
+            raise AssertionError(f"repository leakage in Bastet fold {fold_id}")
 
-        start = time.perf_counter()
-        investigator = _generate(
-            model, tokenizer, _prompt(text, target_tags, "Investigator"), "TAG", target_tags
+        vectorizer = TfidfVectorizer(
+            ngram_range=(1, 2), min_df=2, max_features=50000,
+            sublinear_tf=True, strip_accents="unicode",
         )
-        challenger_prompt = (
-            _prompt(text, target_tags, "Challenger")
-            + f"Investigator preliminary tag: {investigator}.\n"
-            + "Challenge or uphold the proposed tag; return CHALLENGE: <tag or ABSTAIN>."
-        )
-        challenger = _generate(model, tokenizer, challenger_prompt, "CHALLENGE", target_tags)
-        judge_prompt = (
-            _prompt(text, target_tags, "Judge")
-            + f"Investigator tag: {investigator}.\n"
-            + f"Challenger tag: {challenger}.\n"
-            + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
-        )
-        judge_raw = _generate_raw(model, tokenizer, judge_prompt)
-        judge = _parse_tag(judge_raw, "FINAL_TAG", target_tags)
-        reverse_tags = list(reversed(target_tags))
-        reverse_judge_prompt = (
-            _prompt(text, reverse_tags, "Judge")
-            + f"Investigator tag: {investigator}.\n"
-            + f"Challenger tag: {challenger}.\n"
-            + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
-        )
-        reverse_judge_raw = _generate_raw(model, tokenizer, reverse_judge_prompt)
-        reverse_judge = _parse_tag(reverse_judge_raw, "FINAL_TAG", reverse_tags)
-        icj_seconds += time.perf_counter() - start
-        investigator_predictions.append(investigator)
-        challenger_predictions.append(challenger)
-        icj_predictions.append(judge)
-        icj_reverse_order_predictions.append(reverse_judge)
-        judge_raw_outputs.append(judge_raw)
-        judge_reverse_raw_outputs.append(reverse_judge_raw)
+        train_matrix = vectorizer.fit_transform(train_text)
+        test_matrix = vectorizer.transform(test_text)
+        baseline = LinearSVC(class_weight="balanced", random_state=42)
+        baseline.fit(train_matrix, y_train)
+        fold_tfidf = baseline.predict(test_matrix)
 
-    baseline_result = _metrics(y_test, baseline_predictions, target_tags)
-    text_only_result = _metrics(y_test, np.asarray(text_only_predictions), target_tags)
-    icj_result = _metrics(y_test, np.asarray(icj_predictions), target_tags)
-    icj_reverse_result = _metrics(y_test, np.asarray(icj_reverse_order_predictions), target_tags)
+        for local_index, row_index in enumerate(test_idx):
+            text = test_text[local_index]
+            tfidf_predictions[row_index] = str(fold_tfidf[local_index])
+            fold_ids[row_index] = fold_id
+
+            text_prompt = _prompt(text, target_tags, "single-pass text-only analyst")
+            start_time = time.perf_counter()
+            text_only_predictions[row_index] = _generate(
+                model, tokenizer, text_prompt, "TAG", target_tags
+            )
+            text_only_seconds += time.perf_counter() - start_time
+
+            start_time = time.perf_counter()
+            investigator = _generate(
+                model, tokenizer, _prompt(text, target_tags, "Investigator"), "TAG", target_tags
+            )
+            challenger_prompt = (
+                _prompt(text, target_tags, "Challenger")
+                + f"Investigator preliminary tag: {investigator}.\n"
+                + "Challenge or uphold the proposed tag; return CHALLENGE: <tag or ABSTAIN>."
+            )
+            challenger = _generate(model, tokenizer, challenger_prompt, "CHALLENGE", target_tags)
+            judge_prompt = (
+                _prompt(text, target_tags, "Judge")
+                + f"Investigator tag: {investigator}.\n"
+                + f"Challenger tag: {challenger}.\n"
+                + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
+            )
+            judge_raw = _generate_raw(model, tokenizer, judge_prompt)
+            judge = _parse_tag(judge_raw, "FINAL_TAG", target_tags)
+            reverse_tags = list(reversed(target_tags))
+            reverse_judge_prompt = (
+                _prompt(text, reverse_tags, "Judge")
+                + f"Investigator tag: {investigator}.\n"
+                + f"Challenger tag: {challenger}.\n"
+                + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
+            )
+            reverse_judge_raw = _generate_raw(model, tokenizer, reverse_judge_prompt)
+            reverse_judge = _parse_tag(reverse_judge_raw, "FINAL_TAG", reverse_tags)
+            icj_seconds += time.perf_counter() - start_time
+
+            investigator_predictions[row_index] = investigator
+            challenger_predictions[row_index] = challenger
+            icj_predictions[row_index] = judge
+            icj_reverse_order_predictions[row_index] = reverse_judge
+            judge_raw_outputs[row_index] = judge_raw
+            judge_reverse_raw_outputs[row_index] = reverse_judge_raw
+
+        fold_results.append({
+            "fold": fold_id,
+            "train_rows": int(len(train_idx)),
+            "test_rows": int(len(test_idx)),
+            "train_repo_groups": int(pd.Series(groups[train_idx]).nunique()),
+            "test_repo_groups": int(pd.Series(test_groups).nunique()),
+            "train_class_counts": dict(Counter(y_train)),
+            "test_class_counts": dict(Counter(y_test_fold)),
+            "tfidf_macro_f1": float(f1_score(
+                y_test_fold, fold_tfidf, labels=target_tags, average="macro", zero_division=0
+            )),
+            "repo_group_disjoint": True,
+        })
+
+    prediction_arrays = (
+        tfidf_predictions, text_only_predictions, investigator_predictions,
+        challenger_predictions, icj_predictions, icj_reverse_order_predictions,
+        judge_raw_outputs, judge_reverse_raw_outputs,
+    )
+    if np.any(fold_ids < 0) or any(any(value is None for value in array) for array in prediction_arrays):
+        raise AssertionError("Bastet OOF evaluation did not produce exactly one prediction for every row")
+
+    baseline_result = _metrics(labels, tfidf_predictions, target_tags)
+    text_only_result = _metrics(labels, text_only_predictions, target_tags)
+    icj_result = _metrics(labels, icj_predictions, target_tags)
+    icj_reverse_result = _metrics(labels, icj_reverse_order_predictions, target_tags)
     report = {
-        "experiment_id": "bastet-expert-labelled-finding-triage-icj-v1",
+        "experiment_id": "bastet-expert-labelled-finding-triage-icj-v2-four-fold-oof",
         "dataset": {
             **dataset_meta,
             "license": "CC BY-NC 4.0",
@@ -397,73 +460,72 @@ def run() -> dict[str, Any]:
             "judge_label_order_sensitivity": "alphabetical versus reverse alphabetical; same finding text and same model checkpoint; diagnostic only",
             "synthetic_format_smoke_prediction": smoke_prediction,
             "generation": {"do_sample": False, "max_new_tokens": 32},
+            "test_time_model_selection": "none; fixed checkpoint, prompts, decoding and TF-IDF hyperparameters",
         },
         "split": {
-            "strategy": "StratifiedGroupKFold, four folds; fold 0 test (25%), fold 1 validation (25%), remaining folds train (50%)",
+            "strategy": "four-fold StratifiedGroupKFold out-of-fold evaluation; every selected row is test exactly once; other three folds train each comparator",
             "seed": split_seed,
-            "train_rows": int(len(train_idx)),
-            "validation_rows": int(len(validation_idx)),
-            "test_rows": int(len(test_idx)),
-            "train_repo_groups": int(frame.iloc[train_idx]["repo_path"].nunique()),
-            "validation_repo_groups": int(frame.iloc[validation_idx]["repo_path"].nunique()),
-            "test_repo_groups": int(frame.iloc[test_idx]["repo_path"].nunique()),
-            "repo_group_disjoint": True,
+            "rows_scored_once": int(n_rows),
+            "repository_groups": int(pd.Series(groups).nunique()),
+            "folds": fold_results,
+            "repo_group_disjoint_per_fold": True,
+            "no_test_fold_used_for_training_or_selection": True,
         },
         "comparators": {
             "tfidf_linear_svc": {
                 "metrics": baseline_result,
-                "group_bootstrap_95": _group_bootstrap(y_test, baseline_predictions, test_groups, target_tags),
-                "confusion_matrix": _confusion_matrix(y_test, baseline_predictions, target_tags),
+                "group_bootstrap_95": _group_bootstrap(labels, tfidf_predictions, groups, target_tags),
+                "confusion_matrix": _confusion_matrix(labels, tfidf_predictions, target_tags),
             },
             "local_llm_text_only": {
                 "metrics": text_only_result,
-                "group_bootstrap_95": _group_bootstrap(y_test, np.asarray(text_only_predictions), test_groups, target_tags),
-                "confusion_matrix": _confusion_matrix(y_test, np.asarray(text_only_predictions), target_tags),
-                "calls": int(len(test_text)),
+                "group_bootstrap_95": _group_bootstrap(labels, text_only_predictions, groups, target_tags),
+                "confusion_matrix": _confusion_matrix(labels, text_only_predictions, target_tags),
+                "calls": int(n_rows),
                 "inference_seconds": text_only_seconds,
             },
             "local_llm_investigate_challenge_judge": {
                 "metrics": icj_result,
-                "group_bootstrap_95": _group_bootstrap(y_test, np.asarray(icj_predictions), test_groups, target_tags),
-                "calls": int(4 * len(test_text)),
+                "group_bootstrap_95": _group_bootstrap(labels, icj_predictions, groups, target_tags),
+                "calls": int(4 * n_rows),
                 "inference_seconds": icj_seconds,
-                "investigator_abstentions": int(np.sum(np.asarray(investigator_predictions) == "ABSTAIN")),
-                "challenger_abstentions": int(np.sum(np.asarray(challenger_predictions) == "ABSTAIN")),
-                "confusion_matrix": _confusion_matrix(y_test, np.asarray(icj_predictions), target_tags),
-                "raw_judge_outputs": judge_raw_outputs,
+                "investigator_abstentions": int(np.sum(investigator_predictions == "ABSTAIN")),
+                "challenger_abstentions": int(np.sum(challenger_predictions == "ABSTAIN")),
+                "confusion_matrix": _confusion_matrix(labels, icj_predictions, target_tags),
+                "raw_judge_outputs": judge_raw_outputs.tolist(),
                 "label_order_sensitivity": {
                     "alternative_label_order": list(reversed(target_tags)),
                     "metrics": icj_reverse_result,
-                    "confusion_matrix": _confusion_matrix(y_test, np.asarray(icj_reverse_order_predictions), target_tags),
-                    "raw_judge_outputs": judge_reverse_raw_outputs,
+                    "confusion_matrix": _confusion_matrix(labels, icj_reverse_order_predictions, target_tags),
+                    "raw_judge_outputs": judge_reverse_outputs.tolist() if False else judge_reverse_raw_outputs.tolist(),
                     "interpretation": "predeclared prompt-order sensitivity diagnostic on identical findings; not used to select or tune a final model",
                 },
             },
         },
         "predictions": {
-            "text_only": text_only_predictions,
-            "investigator": investigator_predictions,
-            "challenger": challenger_predictions,
-            "icj_judge": icj_predictions,
-            "icj_judge_reverse_label_order": icj_reverse_order_predictions,
-            "tfidf": baseline_predictions.tolist(),
-            "true_tags": y_test.tolist(),
-            "repo_group_sha256": [
-                hashlib.sha256(value.encode()).hexdigest() for value in test_groups
-            ],
+            "fold_id": fold_ids.tolist(),
+            "text_only": text_only_predictions.tolist(),
+            "investigator": investigator_predictions.tolist(),
+            "challenger": challenger_predictions.tolist(),
+            "icj_judge": icj_predictions.tolist(),
+            "icj_judge_reverse_label_order": icj_reverse_order_predictions.tolist(),
+            "tfidf": tfidf_predictions.tolist(),
+            "true_tags": labels.tolist(),
+            "repo_group_sha256": [hashlib.sha256(value.encode()).hexdigest() for value in groups],
             "property_id_sha256": [
                 hashlib.sha256(str(value).encode()).hexdigest()
-                for value in frame.iloc[test_idx]["Property"].tolist()
+                for value in frame["Property"].tolist()
             ],
         },
         "limitations": [
-            "This is vulnerability-finding taxonomy triage, not end-to-end SOC incident triage.",
+            "This is vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.",
             "The downloaded public CSV contains fewer tag-labelled rows than the paper-reported 849; the observed count and discrepancy are recorded.",
             "The task uses single-tag rows only; multi-tag findings are excluded.",
             "The local LLM uses the same shared weights for Investigator, Challenger and Judge; roles are prompt-separated, not independently trained agents.",
             "The Bastet release is CC BY-NC 4.0; this experiment is non-commercial academic research only.",
             "The paper describes a two-annotator consensus protocol, but the downloaded CSV does not expose row-level reviewer identities/status values.",
-            "Judge label-order sensitivity is a predeclared diagnostic; no prompt variant is selected using the test set.",
+            "Four-fold out-of-fold evaluation estimates performance on this selected corpus; it does not remedy the source annotation-count discrepancy or missing reviewer metadata.",
+            "Judge label-order sensitivity is a predeclared diagnostic; no prompt variant is selected using held-out predictions.",
         ],
     }
     report_path = OUTPUT / "bastet-triage-report.json"
