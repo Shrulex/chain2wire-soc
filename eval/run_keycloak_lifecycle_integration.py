@@ -249,7 +249,7 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
     } if isinstance(verified, dict) else {}
     if (
         verify_status != 200
-        or verified.get("unmanagedAttributePolicy") != "DISABLED"
+        or verified.get("unmanagedAttributePolicy") != "ADMIN_EDIT"
         or not {"tenant_id", "soc_role"}.issubset(verified_attributes)
     ):
         raise RuntimeError(
