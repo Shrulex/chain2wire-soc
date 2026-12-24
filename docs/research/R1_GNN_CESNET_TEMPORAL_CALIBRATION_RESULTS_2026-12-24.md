@@ -1,9 +1,9 @@
 # R1 — GraphSAGE transfer, temporal benign calibration and feature-shift results
 
-**Workflow:** [#51558946660](https://github.com/Shrulex/chain2wire-soc/actions/runs/51558946660)  
-**Evaluated PR head:** `b7a22c5b6c5d634a3988ac1245dbfd1a8c8a7c2c`  
-**Artifact:** `tqh-c2-graphsage-and-cesnet-benign-results`, artifact ID `17757917226`  
-**Artifact ZIP SHA-256:** `d5a6050c1e62a3d59d509ae494e7d5edc7143618be9e581cefaa3dbe6e0a7481`
+**Final-main reproduction:** [#51637779788](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779788), commit `435c470bd2c901da5a04fd404efee3cd8626ac49`.  
+**Artifact:** `tqh-c2-graphsage-and-cesnet-benign-results`, artifact ID `17789753083`.  
+**Artifact ZIP SHA-256:** `fcfd566f1de75580a319ad8082807b82ccc2eb183c6df27c646a9c5297c06aad`.  
+The earlier PR-head reproduction is historical; use this final-main run for release evidence.
 
 ## 1. Frozen-threshold independent benign transfer
 

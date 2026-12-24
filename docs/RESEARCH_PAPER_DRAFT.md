@@ -106,15 +106,15 @@ A separate TQH-C2 labelled attack TTA replay (11,528 held-out flows) had frozen 
 
 ## 5.5 Real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The expanded four-fold repository-disjoint split has 33 test findings across nine repositories. The available CSV exposes only 166 selected single-tag rows across six classes; it does not include the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B model served all three prompt-separated ICJ roles.
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The final four-fold StratifiedGroupKFold out-of-fold evaluation scored 166 selected single-tag rows exactly once across 42 repository groups. The CSV SHA-256 is `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`; it exposes 572 tagged rows but not the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B-Instruct model was pinned to revision `7ae557604adf67be50417f59c2c2f167def9a775` for all three prompt-separated ICJ roles.
 
-| Method | Accuracy | Macro-F1 | Coverage | Human-review rate |
-|---|---:|---:|---:|---:|
-| TF-IDF + LinearSVC | 0.3333 | 0.3624 | 100% | 0% |
-| Local LLM text-only | 0.1818 | 0.1133 | 96.97% | 3.03% |
-| Local LLM ICJ | 0.1212 | 0.0370 | 96.97% | 3.03% |
+| Method | Accuracy | Macro-F1 | Group-bootstrap 95% macro-F1 CI | Coverage | Human-review rate |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF + LinearSVC | 0.3133 | 0.2897 | 0.2195–0.3552 | 100.00% | 0.00% |
+| Local LLM text-only | 0.1627 | 0.0895 | 0.0484–0.1300 | 98.19% | 1.81% |
+| Local LLM ICJ | 0.1446 | 0.0566 | 0.0313–0.0845 | 95.78% | 4.22% |
 
-The fixed Judge predicted Access Control on 32/33 test rows and abstained once. ICJ underperformed TF-IDF and the text-only LLM on macro-F1. Reversing allowed-label order on identical inputs changed predictions (macro-F1 0.1139; review 18.18%) but did not resolve the collapse or outperform TF-IDF. The small 33-row/9-repository split and incomplete annotation provenance limit generalization; this is a negative finding, not evidence of multi-agent lift.
+The fixed Judge predicted Access Control on 158/166 rows (95.18%), Arithmetic once and abstained seven times. The ICJ model predicted no Accounting Error, DoS, Input Validation or Logic error cases. This 4.22% raw abstention is not a calibrated review policy. Reversing allowed-label order on identical inputs produced macro-F1 0.1049 and 21.08% review, but remained below TF-IDF and is a diagnostic only. ICJ underperformed both baselines and the Judge collapse remains unresolved. Full class-wise metrics and confusion matrices are in the linked R3 result report. The CSV is incomplete relative to the paper-reported annotation count; this is a negative finding, not evidence of multi-agent lift.
 
 ## 5.6 Deterministic-verification mechanism ablation
 
@@ -167,12 +167,12 @@ To test sensitivity to the canonical T3 validation-before-training ordering, a s
 
 ## 10. Updated R1–R4 evidence and claim boundary — 24 December 2026
 
-The tagged engineering baseline is `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. PR #293 subsequently merged pseudo-label quarantine/rollback as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`; its exact-main CI/security/GNN/clean-clone runs passed. The latest R3 evaluation is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
+The tagged engineering baseline was `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. The final-main commit before R3 documentation reconciliation was `435c470bd2c901da5a04fd404efee3cd8626ac49`; all 13 named exact-main workflows passed (core #51637779956, security #51637779798, dual-runtime #51637779983, GraphSAGE #51637779788, TTA #51637779767, Bastet #51637779824, verifier #51637779754, HA #51637779750, backup/restore #51637779955, clean-clone #51637779948, TLS #51637779911, OIDC #51637779756, KEV #51637779993). The final R3 evaluation is [run #51637779824](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779824), artifact `17791405337`, SHA-256 `4a843898ab8df41e0c5b7e68c98af1c877d072c8c94587bb82079bd540ce1537`. The `435c470...` matrix is a predecessor validation record; the v1.0.0-rc.2 GitHub Release body appends the exact tag-target SHA and 13 successful exact-main workflow links.
 
-- **R1 (GraphSAGE):** frozen-threshold CESNET benign FPR remains 78.8984% for GraphSAGE versus 8.0074% for edge logistic. Validation-only calibration on W44–W46 yields untouched W47 benign FPR 4.8193% and 4.8143%, respectively. CESNET has no attack labels. The endpoint-context graph is not cross-layer provenance, and the experiment cannot estimate attack recall. R1 remains partial.
-- **R2 (deterministic verifier):** the four-row mechanism experiment reuses two base Forge and two package executions; its labels share runtime evidence with the verifier. It cannot support independent accuracy or valid grouped uncertainty. Independent adjudication on a distinct execution corpus is still required.
-- **R3 (ICJ):** four-fold repository-disjoint Bastet evaluation (33 findings, nine repositories) gives macro-F1 0.3624 TF-IDF, 0.1133 text-only LLM and 0.0370 ICJ. The Judge predicts Access Control on 32/33 cases. Reverse label order on identical inputs yields 0.1139 macro-F1 and 18.18% review, confirming prompt-order sensitivity rather than a selected improvement. The task is vulnerability taxonomy classification, not SOC incident triage.
-- **R4 (TTA):** causal replay median classifier-alert delay 234.93 s, p95 955.57 s; frozen and pseudo-label TTA metrics are identical (recall 2.291%, FPR 1.338%). Confidence-only adaptation accepted malicious pseudo-labels (8 across three seeds; 100 of 9,820 in forced-drift replay). No detection lift or safe online adaptation is demonstrated.
+- **R1 (GraphSAGE):** final-main run #51637779788 (artifact `17789753083`) reproduces frozen CESNET benign FPR 78.8984% for GraphSAGE versus 8.0074% edge logistic. Validation-only calibration on W44–W46 yields untouched W47 FPR 4.8193% and 4.8143%, respectively. CESNET has no attack labels. The endpoint-context graph is not cross-layer provenance; R1 remains partial.
+- **R2 (deterministic verifier):** final-main run #51637779754 (artifact `17788654973`) reproduces the four-row mechanism experiment, which reuses two base Forge and two package executions; its labels share runtime evidence with the verifier. It cannot support independent accuracy or valid grouped uncertainty. Independent adjudication on a distinct execution corpus is still required.
+- **R3 (ICJ):** four-fold repository-grouped out-of-fold Bastet evaluation (166 findings, 42 repository groups) gives macro-F1 0.2897 TF-IDF (95% group-bootstrap CI 0.2195–0.3552), 0.0895 text-only LLM (0.0484–0.1300) and 0.0566 ICJ (0.0313–0.0845). The fixed Judge predicts Access Control on 158/166 rows; raw abstention/review is 4.22% and is not calibrated. Reversed label order on identical inputs yields 0.1049 macro-F1 and 21.08% review, still below TF-IDF. The class collapse persists; the task is vulnerability taxonomy classification, not SOC incident triage.
+- **R4 (TTA):** final-main run #51637779767 (artifact `17789840355`) reports causal replay median classifier-alert delay 234.93 s, p95 955.57 s; frozen and pseudo-label TTA metrics are identical (recall 2.2912%, FPR 1.3384%, F1 0.0421). Confidence-only adaptation accepted eight malicious pseudo-labels across three seeds and 100/9,820 in forced-drift replay; trusted-feedback accepted zero. No detection lift or safe online adaptation is demonstrated.
 
 These are mixed and adverse findings. The central hypothesis—cross-layer provenance correlation plus deterministic verification improves multi-stage attack detection and reduces false-positive SOC decisions—remains **unproven**. No metric should be interpreted as an effect estimate for the central hypothesis.
 

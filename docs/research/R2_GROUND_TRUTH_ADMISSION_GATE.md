@@ -2,6 +2,8 @@
 
 **Status:** not closed. This document records the reproducible evidence boundary rather than manufacturing an accuracy estimate.
 
+**Final-main reproduction:** [workflow #51637779754](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779754), artifact `17788654973`, SHA-256 `3276a42682aa026518f7c4b34a7642a0bd6ebb278fcf0b2284927d5164f6002f`. This rerun confirms the same four-row mechanism limitation; it does not create independent labels or additional execution groups.
+
 ## Existing experiment
 
 The current deterministic verifier/provenance experiment executes repository-owned Foundry and package fixtures and records raw evidence:

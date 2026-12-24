@@ -77,15 +77,15 @@
 
 ## Slide 12 — TQH-C2 GraphSAGE and independent benign transfer
 - Three GraphSAGE seeds: Testbed-D holdout AP 0.9559–1.0000, F1 0.9640–0.9934.
-- External CESNET known-service benign cohort: frozen GNN FPR 78.90%.
-- Edge-logistic baseline FPR 8.007%; three-seed gated TTA FPR 8.187–8.249%.
+- External CESNET known-service benign cohort: final-main GraphSAGE run #51637779788; frozen FPR 78.8984%.
+- Edge-logistic baseline FPR 8.007%; validation-only W44–W46 calibration on untouched W47 gives GraphSAGE 4.8193% and logistic 4.8143%; three-seed gated TTA FPR 8.187–8.249%.
 - Interpretation: strong internal holdout does not transfer; TTA does not improve benign FPR.
 
 ## Slide 13 — Real-data ICJ and deterministic verification
-- Bastet vulnerability-finding taxonomy (33 repo-disjoint test findings/9 repositories): ICJ macro-F1 0.0370; text-only LLM 0.1133; TF-IDF 0.3624.
-- Judge selected Access Control on 32/33 rows and abstained once; reverse-order diagnostic macro-F1 0.1139 with 18.18% review. No ICJ lift; taxonomy task, not SOC incident triage.
-- M4-E2 verifier mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
-- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim.
+- Bastet four-fold repository-grouped out-of-fold evaluation (166 findings/42 repo groups): TF-IDF macro-F1 0.2897 (95% group-bootstrap CI 0.2195–0.3552); text-only LLM 0.0895 (0.0484–0.1300); ICJ 0.0566 (0.0313–0.0845).
+- Judge predicted Access Control on 158/166 (95.18%); raw abstention 4.22% is not calibrated. Reverse-label-order diagnostic macro-F1 0.1049 with 21.08% review, still below TF-IDF. No ICJ lift; taxonomy task, not SOC incident triage.
+- M4-E2 verifier final-main run #51637779754; mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
+- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim. Final-main TTA run #51637779767 shows no lift; median/p95 causal alert delay 234.93s/955.57s.
 
 ## Slide 14 — Security, operations and production boundary
 - Gitleaks full history: 0 findings; Trivy config/dependency: 0 HIGH/CRITICAL; Syft SBOM: 126 components.
@@ -108,11 +108,11 @@
 
 ## Research evidence update for final slides — 24 December 2026
 
-Replace the earlier R3 slide numbers with the expanded four-fold Bastet result:
-- 33 test findings across nine disjoint repositories.
-- Macro-F1: TF-IDF 0.3624, text-only LLM 0.1133, ICJ 0.0370.
-- Fixed Judge predicted Access Control for 32/33; reverse-order diagnostic macro-F1 0.1139 and review 18.18%.
-- Show the class-wise confusion matrix and explain this is DeFi vulnerability taxonomy classification, not SOC incident triage.
+Use the final-main R3 four-fold result:
+- 166 selected findings across 42 repository groups; each row tested once.
+- Macro-F1: TF-IDF 0.2897 (95% group-bootstrap CI 0.2195–0.3552), text-only LLM 0.0895 (0.0484–0.1300), ICJ 0.0566 (0.0313–0.0845).
+- Fixed Judge predicted Access Control on 158/166 (95.18%); raw abstention 4.22% is not calibrated. Reverse-order diagnostic macro-F1 0.1049, review 21.08%.
+- Show the updated class-wise confusion matrix from the R3 result report and explain this is DeFi vulnerability taxonomy classification, not SOC incident triage.
 
 Update the TTA slide:
 - Causal classifier-alert delay median 234.93 s; p95 955.57 s.
@@ -133,4 +133,4 @@ Update the final conclusion:
 
 ## Final evidence and claim boundary
 
-The 13-workflow exact-main matrix passed on tagged commit `6871203b80992525ff2f5d670c0f8f10262f67b7`. PR #293 merged the fail-closed quarantine primitive as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. PR #294 candidate head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed core #51625580442, security #51625580433, dual-runtime #51625580561, GraphSAGE #51625580425, TTA #51625580429, Bastet #51625580444, verifier #51625580441, HA #51625580431, backup/restore #51625580446, clean-clone #51625580449, TLS #51625580443 and OIDC #51625580432. The exact-main push matrix after merge remains a separate release gate. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
+The final-main commit before R3 documentation reconciliation, `435c470bd2c901da5a04fd404efee3cd8626ac49`, passed all 13 named workflows: core #51637779956; security #51637779798; dual-runtime #51637779983; GraphSAGE #51637779788; TTA #51637779767; Bastet #51637779824; verifier #51637779754; HA #51637779750; backup/restore #51637779955; clean-clone #51637779948; TLS #51637779911; OIDC #51637779756; KEV #51637779993. The `435c470...` matrix is the predecessor validation record; the v1.0.0-rc.2 GitHub Release body carries the exact tag-target SHA and all 13 successful exact-main workflow links. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
