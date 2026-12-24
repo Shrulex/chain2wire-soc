@@ -33,7 +33,7 @@ def test_lab_release_tag_is_gated_by_all_mainline_acceptance_workflows():
     assert 'open_prs' in script
     assert 'EXPECTED_BRANCH" != "main"' in script
     assert "R2: independent verifier ground truth remains an external research blocker." in script
-    assert "sort_by(.run_number)" in script
+    assert "sort_by([.run_number, .run_attempt])" in script
     assert "latest_conclusion" in script
     assert 'if [[ "$latest_conclusion" != "success" ]]' in script
     assert 'latest_status' in script
