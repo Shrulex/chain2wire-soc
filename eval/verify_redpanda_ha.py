@@ -20,9 +20,9 @@ BOOTSTRAP = os.getenv(
 RESULTS_PATH = Path(os.getenv("HA_RESULTS_PATH", "/artifacts/ha-summary.json"))
 
 
-def admin_client() -> KafkaAdminClient:
+def admin_client(bootstrap_servers: list[str] | None = None) -> KafkaAdminClient:
     return KafkaAdminClient(
-        bootstrap_servers=BOOTSTRAP.split(","),
+        bootstrap_servers=bootstrap_servers or BOOTSTRAP.split(","),
         client_id="chain2wire-ha-admin",
         request_timeout_ms=10_000,
         api_version_auto_timeout_ms=10_000,
@@ -45,13 +45,15 @@ def _partitions(admin: KafkaAdminClient) -> list[dict]:
     return partitions
 
 
-def _wait_for_admin(timeout_seconds: int = 120) -> KafkaAdminClient:
+def _wait_for_admin(
+    timeout_seconds: int = 120, *, bootstrap_servers: list[str] | None = None
+) -> KafkaAdminClient:
     deadline = time.time() + timeout_seconds
     last_error: Exception | None = None
     while time.time() < deadline:
         admin = None
         try:
-            admin = admin_client()
+            admin = admin_client(bootstrap_servers)
             cluster = admin.describe_cluster()
             brokers = cluster.get("brokers", [])
             if len(brokers) == 3:
@@ -69,13 +71,16 @@ def _wait_for_admin(timeout_seconds: int = 120) -> KafkaAdminClient:
     raise TimeoutError(f"Kafka admin API did not become ready: {last_error}")
 
 
-def wait_for_isr(expected: int, *, timeout_seconds: int = 150) -> list[dict]:
+def wait_for_isr(
+    expected: int, *, timeout_seconds: int = 150,
+    bootstrap_servers: list[str] | None = None,
+) -> list[dict]:
     deadline = time.time() + timeout_seconds
     last_error: Exception | None = None
     while time.time() < deadline:
         admin = None
         try:
-            admin = admin_client()
+            admin = admin_client(bootstrap_servers)
             partitions = _partitions(admin)
             if all(
                 len(partition.get("isr", [])) == expected
@@ -93,9 +98,9 @@ def wait_for_isr(expected: int, *, timeout_seconds: int = 150) -> list[dict]:
     raise TimeoutError(f"partitions did not converge to ISR={expected}; last_error={last_error}")
 
 
-def _produce(message_ids: range) -> None:
+def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) -> None:
     producer = KafkaProducer(
-        bootstrap_servers=BOOTSTRAP.split(","),
+        bootstrap_servers=bootstrap_servers or BOOTSTRAP.split(","),
         client_id="chain2wire-ha-producer",
         acks="all",
         retries=3,
@@ -119,9 +124,9 @@ def _produce(message_ids: range) -> None:
         producer.close(timeout=10)
 
 
-def _expect_quorum_write_failure() -> str:
+def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> str:
     producer = KafkaProducer(
-        bootstrap_servers=BOOTSTRAP.split(","),
+        bootstrap_servers=bootstrap_servers or BOOTSTRAP.split(","),
         client_id="chain2wire-ha-quorum-loss-probe",
         acks="all",
         retries=0,
@@ -233,8 +238,11 @@ def run(phase: str) -> dict:
             "acknowledged_message_ids": [0, 29],
         }
     elif phase == "single-broker-down":
-        partitions = wait_for_isr(2)
-        _produce(range(30, 60))
+        # Do not bootstrap through the deliberately stopped broker; kafka-python
+        # otherwise retains an unavailable node from stale broker metadata.
+        surviving = ["redpanda-1:9092", "redpanda-2:9092"]
+        partitions = wait_for_isr(2, bootstrap_servers=surviving)
+        _produce(range(30, 60), bootstrap_servers=surviving)
         result = {
             "partition_isr_after_one_broker_loss": [
                 {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"]), "leader": p["leader"]}
@@ -243,7 +251,8 @@ def run(phase: str) -> dict:
             "acknowledged_message_ids": [30, 59],
         }
     elif phase == "quorum-loss":
-        error = _expect_quorum_write_failure()
+        # Only broker 2 remains reachable; acks=all must fail below min ISR=2.
+        error = _expect_quorum_write_failure(["redpanda-2:9092"])
         result = {
             "expected_write_failure": True,
             "error_type": error,
