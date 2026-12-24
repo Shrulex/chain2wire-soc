@@ -27,6 +27,12 @@ required_workflows=(
   "Local LIVE TLS reverse-proxy acceptance"
 )
 
+main_sha="$(git ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')"
+if [[ "$main_sha" != "$TARGET_SHA" ]]; then
+  echo "Refusing to tag stale main commit $TARGET_SHA; current main is $main_sha" >&2
+  exit 1
+fi
+
 runs_json="$(gh api "repos/${GITHUB_REPOSITORY:?}/actions/runs?head_sha=$TARGET_SHA&per_page=100")"
 for workflow in "${required_workflows[@]}"; do
   success_count="$(jq --arg name "$workflow" --arg sha "$TARGET_SHA" '
