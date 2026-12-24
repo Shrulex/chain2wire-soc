@@ -6,7 +6,7 @@ pytest.importorskip("gdown")
 pytest.importorskip("pandas")
 pytest.importorskip("sklearn")
 
-from eval.run_bastet_triage import _clean_text, _confusion_matrix, _group_split, _metrics, _parse_tag, _prompt
+from eval.run_bastet_triage import _clean_text, _confusion_matrix, _group_oof_splits, _group_split, _metrics, _parse_tag, _prompt
 
 
 def test_bastet_tag_parser_accepts_only_exact_allowed_labels():
@@ -75,3 +75,27 @@ def test_bastet_four_fold_split_is_repo_disjoint_and_has_larger_test_partition()
     assert set(labels[index] for index in train) == set(labels)
     assert set(labels[index] for index in validation) == set(labels)
     assert set(labels[index] for index in test) == set(labels)
+
+
+
+def test_bastet_oof_split_scores_every_row_once_without_repository_leakage():
+    import numpy as np
+    import pandas as pd
+
+    labels = np.asarray([
+        label
+        for label in ["DoS", "Input Validation", "Access Control",
+                      "Arithmetic", "Logic error", "Accounting Error"]
+        for _ in range(20)
+    ])
+    frame = pd.DataFrame({
+        "repo_path": [f"repo-{index}" for index in range(len(labels))],
+    })
+    folds, seed = _group_oof_splits(frame, labels)
+    tested = np.concatenate([test for _, test in folds])
+    assert len(folds) == 4
+    assert len(tested) == len(labels)
+    assert sorted(tested.tolist()) == list(range(len(labels)))
+    for train, test in folds:
+        assert not (set(frame.iloc[train]["repo_path"]) & set(frame.iloc[test]["repo_path"]))
+        assert set(labels[train]) == set(labels)
