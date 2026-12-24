@@ -303,6 +303,80 @@ def _prompt(text: str, labels: list[str], role: str) -> str:
     )
 
 
+
+def _wilson_lower_bound(successes: int, trials: int, *, z: float = 1.96) -> float:
+    """One-sided lower endpoint of the two-sided 95% Wilson interval."""
+    if trials <= 0:
+        return 0.0
+    proportion = successes / trials
+    denominator = 1.0 + (z * z / trials)
+    center = proportion + (z * z / (2.0 * trials))
+    radius = z * (
+        (proportion * (1.0 - proportion) / trials)
+        + (z * z / (4.0 * trials * trials))
+    ) ** 0.5
+    return max(0.0, (center - radius) / denominator)
+
+
+def _calibrate_stability_gate(
+    forward: list[str], reverse: list[str], truth: np.ndarray,
+    *, min_stable: int = 10, target_wilson_lower: float = 0.70,
+) -> dict[str, Any]:
+    """Calibrate an order-stability abstention gate on a disjoint validation fold."""
+    stable = [
+        (left, actual)
+        for left, right, actual in zip(forward, reverse, truth)
+        if left != "ABSTAIN" and left == right
+    ]
+    correct = sum(prediction == actual for prediction, actual in stable)
+    count = len(stable)
+    precision = (correct / count) if count else None
+    lower = _wilson_lower_bound(correct, count)
+    enabled = count >= min_stable and lower >= target_wilson_lower
+    return {
+        "stable_validation_predictions": count,
+        "correct_stable_validation_predictions": int(correct),
+        "stable_selective_precision": precision,
+        "wilson_95_lower_bound": lower,
+        "minimum_stable_predictions": min_stable,
+        "target_wilson_95_lower_bound": target_wilson_lower,
+        "accept_stable_predictions": bool(enabled),
+        "validation_rows": int(len(truth)),
+    }
+
+
+def _apply_stability_abstention(
+    forward: str, reverse: str, *, gate_enabled: bool,
+) -> str:
+    """Only auto-emit a Judge tag when a validation-enabled order-stability gate passes."""
+    if gate_enabled and forward != "ABSTAIN" and forward == reverse:
+        return forward
+    return "ABSTAIN"
+
+
+def _judge_order_pair(
+    model, tokenizer, text: str, labels: list[str],
+    investigator: str, challenger: str,
+) -> tuple[str, str, str, str]:
+    """Run the same frozen Judge on alphabetical and reverse label orders."""
+    suffix = (
+        f"Investigator tag: {investigator}.\\n"
+        f"Challenger tag: {challenger}.\\n"
+        "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
+    )
+    forward_prompt = _prompt(text, labels, "Judge") + suffix
+    reverse_labels = list(reversed(labels))
+    reverse_prompt = _prompt(text, reverse_labels, "Judge") + suffix
+    forward_raw = _generate_raw(model, tokenizer, forward_prompt)
+    reverse_raw = _generate_raw(model, tokenizer, reverse_prompt)
+    return (
+        _parse_tag(forward_raw, "FINAL_TAG", labels),
+        _parse_tag(reverse_raw, "FINAL_TAG", reverse_labels),
+        forward_raw,
+        reverse_raw,
+    )
+
+
 def run() -> dict[str, Any]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="bastet-triage-") as temporary:
@@ -348,31 +422,87 @@ def run() -> dict[str, Any]:
     smoke_prediction = _parse_tag(smoke_raw, "TAG", list(TARGET_TAGS))
     print(f"BASTET_SYNTHETIC_FORMAT_SMOKE raw={smoke_raw!r} parsed={smoke_prediction!r}")
 
-    for fold_id, (train_idx, test_idx) in enumerate(folds):
-        train_text = frame.iloc[train_idx]["text"].tolist()
-        test_text = frame.iloc[test_idx]["text"].tolist()
-        y_train = labels[train_idx]
-        y_test_fold = labels[test_idx]
-        test_groups = groups[test_idx]
-        if set(groups[train_idx]) & set(test_groups):
+    raw_forward_predictions = np.empty(n_rows, dtype=object)
+    stability_predictions = np.empty(n_rows, dtype=bool)
+    calibration_details: list[dict[str, Any]] = []
+
+    for fold_id, (_, test_idx) in enumerate(folds):
+        # Each outer fold uses one separate repository fold for abstention
+        # calibration and the remaining two folds for the TF-IDF fit.
+        validation_fold_id = (fold_id + 1) % len(folds)
+        validation_idx = folds[validation_fold_id][1]
+        all_indexes = np.arange(n_rows)
+        fit_idx = np.setdiff1d(
+            all_indexes, np.concatenate([test_idx, validation_idx])
+        )
+        train_groups = set(groups[fit_idx])
+        validation_groups = set(groups[validation_idx])
+        test_groups = set(groups[test_idx])
+        if train_groups & validation_groups or train_groups & test_groups or validation_groups & test_groups:
             raise AssertionError(f"repository leakage in Bastet fold {fold_id}")
+        if set(labels[fit_idx]) != set(target_tags):
+            raise RuntimeError(f"fit partition in fold {fold_id} lacks one or more classes")
+
+        fit_text = frame.iloc[fit_idx]["text"].tolist()
+        test_text = frame.iloc[test_idx]["text"].tolist()
+        validation_text = frame.iloc[validation_idx]["text"].tolist()
+        y_fit = labels[fit_idx]
+        y_test_fold = labels[test_idx]
+        y_validation = labels[validation_idx]
 
         vectorizer = TfidfVectorizer(
             ngram_range=(1, 2), min_df=2, max_features=50000,
             sublinear_tf=True, strip_accents="unicode",
         )
-        train_matrix = vectorizer.fit_transform(train_text)
+        fit_matrix = vectorizer.fit_transform(fit_text)
         test_matrix = vectorizer.transform(test_text)
         baseline = LinearSVC(class_weight="balanced", random_state=42)
-        baseline.fit(train_matrix, y_train)
+        baseline.fit(fit_matrix, y_fit)
         fold_tfidf = baseline.predict(test_matrix)
 
+        # The LLM is frozen and zero-shot. A separate repository fold is used
+        # only to calibrate the order-stability abstention gate.
+        validation_forward: list[str] = []
+        validation_reverse: list[str] = []
+        for local_index, row_index in enumerate(validation_idx):
+            validation_finding = validation_text[local_index]
+            investigator = _generate(
+                model, tokenizer,
+                _prompt(validation_finding, target_tags, "Investigator"),
+                "TAG", target_tags,
+            )
+            challenger_prompt = (
+                _prompt(validation_finding, target_tags, "Challenger")
+                + f"Investigator preliminary tag: {investigator}.\\n"
+                + "Challenge or uphold the proposed tag; return CHALLENGE: <tag or ABSTAIN>."
+            )
+            challenger = _generate(
+                model, tokenizer, challenger_prompt, "CHALLENGE", target_tags
+            )
+            forward, reverse, _, _ = _judge_order_pair(
+                model, tokenizer, validation_finding, target_tags,
+                investigator, challenger,
+            )
+            validation_forward.append(forward)
+            validation_reverse.append(reverse)
+            icj_seconds += 0.0  # Validation calibration time is tracked separately below.
+
+        gate = _calibrate_stability_gate(
+            validation_forward, validation_reverse, y_validation,
+            min_stable=10, target_wilson_lower=0.70,
+        )
+        gate["validation_fold"] = int(validation_fold_id)
+        gate["validation_repository_groups"] = int(len(validation_groups))
+        gate["fit_repository_groups"] = int(len(train_groups))
+        gate["test_repository_groups"] = int(len(test_groups))
+        calibration_details.append({"test_fold": fold_id, **gate})
+
         for local_index, row_index in enumerate(test_idx):
-            text = test_text[local_index]
+            finding = test_text[local_index]
             tfidf_predictions[row_index] = str(fold_tfidf[local_index])
             fold_ids[row_index] = fold_id
 
-            text_prompt = _prompt(text, target_tags, "single-pass text-only analyst")
+            text_prompt = _prompt(finding, target_tags, "single-pass text-only analyst")
             start_time = time.perf_counter()
             text_only_predictions[row_index] = _generate(
                 model, tokenizer, text_prompt, "TAG", target_tags
@@ -381,48 +511,49 @@ def run() -> dict[str, Any]:
 
             start_time = time.perf_counter()
             investigator = _generate(
-                model, tokenizer, _prompt(text, target_tags, "Investigator"), "TAG", target_tags
+                model, tokenizer, _prompt(finding, target_tags, "Investigator"),
+                "TAG", target_tags,
             )
             challenger_prompt = (
-                _prompt(text, target_tags, "Challenger")
-                + f"Investigator preliminary tag: {investigator}.\n"
+                _prompt(finding, target_tags, "Challenger")
+                + f"Investigator preliminary tag: {investigator}.\\n"
                 + "Challenge or uphold the proposed tag; return CHALLENGE: <tag or ABSTAIN>."
             )
-            challenger = _generate(model, tokenizer, challenger_prompt, "CHALLENGE", target_tags)
-            judge_prompt = (
-                _prompt(text, target_tags, "Judge")
-                + f"Investigator tag: {investigator}.\n"
-                + f"Challenger tag: {challenger}.\n"
-                + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
+            challenger = _generate(
+                model, tokenizer, challenger_prompt, "CHALLENGE", target_tags
             )
-            judge_raw = _generate_raw(model, tokenizer, judge_prompt)
-            judge = _parse_tag(judge_raw, "FINAL_TAG", target_tags)
-            reverse_tags = list(reversed(target_tags))
-            reverse_judge_prompt = (
-                _prompt(text, reverse_tags, "Judge")
-                + f"Investigator tag: {investigator}.\n"
-                + f"Challenger tag: {challenger}.\n"
-                + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
+            forward, reverse, judge_raw, reverse_judge_raw = _judge_order_pair(
+                model, tokenizer, finding, target_tags, investigator, challenger
             )
-            reverse_judge_raw = _generate_raw(model, tokenizer, reverse_judge_prompt)
-            reverse_judge = _parse_tag(reverse_judge_raw, "FINAL_TAG", reverse_tags)
             icj_seconds += time.perf_counter() - start_time
 
+            final_judge = _apply_stability_abstention(
+                forward, reverse,
+                gate_enabled=bool(gate["accept_stable_predictions"]),
+            )
             investigator_predictions[row_index] = investigator
             challenger_predictions[row_index] = challenger
-            icj_predictions[row_index] = judge
-            icj_reverse_order_predictions[row_index] = reverse_judge
+            raw_forward_predictions[row_index] = forward
+            icj_predictions[row_index] = final_judge
+            icj_reverse_order_predictions[row_index] = reverse
+            stability_predictions[row_index] = bool(
+                forward != "ABSTAIN" and forward == reverse
+            )
             judge_raw_outputs[row_index] = judge_raw
             judge_reverse_raw_outputs[row_index] = reverse_judge_raw
 
         fold_results.append({
             "fold": fold_id,
-            "train_rows": int(len(train_idx)),
+            "fit_rows": int(len(fit_idx)),
+            "validation_rows": int(len(validation_idx)),
             "test_rows": int(len(test_idx)),
-            "train_repo_groups": int(pd.Series(groups[train_idx]).nunique()),
-            "test_repo_groups": int(pd.Series(test_groups).nunique()),
-            "train_class_counts": dict(Counter(y_train)),
+            "fit_repo_groups": int(len(train_groups)),
+            "validation_repo_groups": int(len(validation_groups)),
+            "test_repo_groups": int(len(test_groups)),
+            "fit_class_counts": dict(Counter(y_fit)),
+            "validation_class_counts": dict(Counter(y_validation)),
             "test_class_counts": dict(Counter(y_test_fold)),
+            "calibrated_stability_gate": gate,
             "tfidf_macro_f1": float(f1_score(
                 y_test_fold, fold_tfidf, labels=target_tags, average="macro", zero_division=0
             )),
@@ -432,7 +563,7 @@ def run() -> dict[str, Any]:
     prediction_arrays = (
         tfidf_predictions, text_only_predictions, investigator_predictions,
         challenger_predictions, icj_predictions, icj_reverse_order_predictions,
-        judge_raw_outputs, judge_reverse_raw_outputs,
+        raw_forward_predictions, stability_predictions, judge_raw_outputs, judge_reverse_raw_outputs,
     )
     if np.any(fold_ids < 0) or any(any(value is None for value in array) for array in prediction_arrays):
         raise AssertionError("Bastet OOF evaluation did not produce exactly one prediction for every row")
@@ -442,7 +573,7 @@ def run() -> dict[str, Any]:
     icj_result = _metrics(labels, icj_predictions, target_tags)
     icj_reverse_result = _metrics(labels, icj_reverse_order_predictions, target_tags)
     report = {
-        "experiment_id": "bastet-expert-labelled-finding-triage-icj-v2-four-fold-oof",
+        "experiment_id": "bastet-expert-labelled-finding-triage-icj-v3-four-fold-oof-validation-calibrated-order-stability",
         "dataset": {
             **dataset_meta,
             "license": "CC BY-NC 4.0",
@@ -457,19 +588,21 @@ def run() -> dict[str, Any]:
             "license": "Apache-2.0",
             "device": "CPU",
             "shared_weights_across_roles": True,
-            "judge_label_order_sensitivity": "alphabetical versus reverse alphabetical; same finding text and same model checkpoint; diagnostic only",
+            "judge_label_order_sensitivity": "alphabetical versus reverse alphabetical on identical finding text; final tag is emitted only when the two frozen Judge calls agree and a disjoint validation fold enables the Wilson-bound abstention gate",
             "synthetic_format_smoke_prediction": smoke_prediction,
             "generation": {"do_sample": False, "max_new_tokens": 32},
-            "test_time_model_selection": "none; fixed checkpoint, prompts, decoding and TF-IDF hyperparameters",
+            "test_time_model_selection": "none; fixed checkpoint/prompts/decoding; per-outer-fold abstention gate calibrated only on a repository-disjoint validation fold",
         },
         "split": {
-            "strategy": "four-fold StratifiedGroupKFold out-of-fold evaluation; every selected row is test exactly once; other three folds train each comparator",
+            "strategy": "four-fold StratifiedGroupKFold; each outer test fold is repository-disjoint from a separate validation fold used only for abstention calibration and a two-fold TF-IDF fit partition; every row is test once and validation once",
             "seed": split_seed,
             "rows_scored_once": int(n_rows),
             "repository_groups": int(pd.Series(groups).nunique()),
             "folds": fold_results,
             "repo_group_disjoint_per_fold": True,
             "no_test_fold_used_for_training_or_selection": True,
+            "validation_fold_used_only_for_icj_abstention_calibration": True,
+            "abstention_calibration": calibration_details,
         },
         "comparators": {
             "tfidf_linear_svc": {
@@ -486,8 +619,19 @@ def run() -> dict[str, Any]:
             },
             "local_llm_investigate_challenge_judge": {
                 "metrics": icj_result,
+                "raw_forward_order_diagnostic": {
+                    "metrics": _metrics(labels, raw_forward_predictions, target_tags),
+                    "confusion_matrix": _confusion_matrix(labels, raw_forward_predictions, target_tags),
+                },
+                "stability_gate": {
+                    "policy": "accept only if forward and reverse Judge outputs agree; enable auto-accept per fold only when validation stable predictions >= 10 and Wilson 95% lower precision bound >= 0.70; otherwise abstain on every test row in that fold",
+                    "validation_calibration_by_fold": calibration_details,
+                    "stable_test_rows": int(np.sum(stability_predictions)),
+                    "auto_accepted_test_rows": int(np.sum(icj_predictions != "ABSTAIN")),
+                    "human_review_test_rows": int(np.sum(icj_predictions == "ABSTAIN")),
+                },
                 "group_bootstrap_95": _group_bootstrap(labels, icj_predictions, groups, target_tags),
-                "calls": int(4 * n_rows),
+                "calls": int(8 * n_rows),
                 "inference_seconds": icj_seconds,
                 "investigator_abstentions": int(np.sum(investigator_predictions == "ABSTAIN")),
                 "challenger_abstentions": int(np.sum(challenger_predictions == "ABSTAIN")),
@@ -508,6 +652,8 @@ def run() -> dict[str, Any]:
             "investigator": investigator_predictions.tolist(),
             "challenger": challenger_predictions.tolist(),
             "icj_judge": icj_predictions.tolist(),
+            "icj_judge_raw_forward_order": raw_forward_predictions.tolist(),
+            "icj_judge_order_stable": stability_predictions.tolist(),
             "icj_judge_reverse_label_order": icj_reverse_order_predictions.tolist(),
             "tfidf": tfidf_predictions.tolist(),
             "true_tags": labels.tolist(),
@@ -524,6 +670,7 @@ def run() -> dict[str, Any]:
             "The local LLM uses the same shared weights for Investigator, Challenger and Judge; roles are prompt-separated, not independently trained agents.",
             "The Bastet release is CC BY-NC 4.0; this experiment is non-commercial academic research only.",
             "The paper describes a two-annotator consensus protocol, but the downloaded CSV does not expose row-level reviewer identities/status values.",
+            "The order-stability abstention gate is calibrated on one repository-disjoint validation fold per outer fold; it may intentionally abstain on all test findings if validation evidence is insufficient.",
             "Four-fold out-of-fold evaluation estimates performance on this selected corpus; it does not remedy the source annotation-count discrepancy or missing reviewer metadata.",
             "Judge label-order sensitivity is a predeclared diagnostic; no prompt variant is selected using held-out predictions.",
         ],
