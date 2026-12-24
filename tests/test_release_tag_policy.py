@@ -20,6 +20,8 @@ def test_lab_release_tag_is_gated_by_all_mainline_acceptance_workflows():
         "Off-host encrypted PostgreSQL backup and cross-runner restore",
         "Clean-clone release reproducibility",
         "Local LIVE TLS reverse-proxy acceptance",
+        "Keycloak OIDC identity lifecycle and RBAC integration",
+        "Deterministic verification provenance ablation",
     )
     for name in required:
         assert f"- {name}" in workflow
