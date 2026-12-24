@@ -131,7 +131,8 @@ def inspect_zip(path: Path) -> dict[str, Any]:
                             spdx_counts[license_value] = spdx_counts.get(license_value, 0) + 1
                         repo_license_map[parts[1]] = license_value
             if suffix == ".sol" and member.file_size <= 2 * 1024 * 1024:
-                header = archive.read(member)[:4096].decode("utf-8", "replace")
+                with archive.open(member) as source:
+                    header = source.read(4096).decode("utf-8", "replace")
                 match = re.search(r"SPDX-License-Identifier:\s*([A-Za-z0-9.+-]+)", header)
                 if match:
                     identifier = match.group(1)
