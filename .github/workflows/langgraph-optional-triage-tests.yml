@@ -1,5 +1,6 @@
 name: Chain2Wire-SOC LangGraph triage tests
 
+# This optional-dependency suite also runs on main so pytest skips are covered by dedicated CI.
 on:
   push:
     branches:
