@@ -35,12 +35,15 @@ Create secrets out-of-band using a secrets manager or a secured operator worksta
 
 The runtime environment file must contain at least:
 
-- `LIVE_DATABASE_URL` — runtime-role connection string for the production PostgreSQL service.
-- `LIVE_S3_ACCESS_KEY_ID` and `LIVE_S3_SECRET_ACCESS_KEY` — narrowly scoped LIVE object-store credentials.
+- API runtime env file: `LIVE_DATABASE_URL`, `LIVE_S3_ACCESS_KEY_ID`, `LIVE_S3_SECRET_ACCESS_KEY`.
+- Worker runtime env file: `LIVE_DATABASE_URL`, `LIVE_S3_ACCESS_KEY_ID`, `LIVE_S3_SECRET_ACCESS_KEY` using a distinct worker database role and S3 identity.
+- Migration env file: `LIVE_MIGRATION_DATABASE_URL` using a schema-owner/migration-only PostgreSQL identity. This secret is mounted only by the one-shot migration Job.
 
 ```bash
 kubectl create namespace chain2wire-live
-kubectl -n chain2wire-live create secret generic chain2wire-live-runtime --from-env-file=/secure/path/live-runtime.env
+kubectl -n chain2wire-live create secret generic chain2wire-live-api-runtime --from-env-file=/secure/path/live-api-runtime.env
+kubectl -n chain2wire-live create secret generic chain2wire-live-worker-runtime --from-env-file=/secure/path/live-worker-runtime.env
+kubectl -n chain2wire-live create secret generic chain2wire-live-migration --from-env-file=/secure/path/live-migration.env
 kubectl -n chain2wire-live create secret generic chain2wire-live-api-kafka-client \
   --from-file=ca.crt=/secure/path/kafka/ca.crt \
   --from-file=client.crt=/secure/path/kafka/live-api.crt \
@@ -69,7 +72,14 @@ The API's HTTP readiness check may report degraded while the worker heartbeat is
 
 ## Render, validate and deploy
 
+Apply the namespace and secrets first. Replace the migration Job image with the same immutable API image tag used by the Kustomize overlay, then run and wait for the schema migration before rolling out application Deployments:
+
 ```bash
+kubectl apply -f deploy/kubernetes/live/namespace.yaml
+# Create the runtime, migration, Kafka-client, TLS and registry secrets using the commands above.
+# Edit the migration Job image to the immutable API image reference.
+kubectl apply -f deploy/kubernetes/live/migration-job.yaml
+kubectl -n chain2wire-live wait --for=condition=complete job/chain2wire-live-migrate --timeout=10m
 kubectl kustomize deploy/kubernetes/live > /tmp/chain2wire-live-rendered.yaml
 # Validate against the Kubernetes 1.30 schema (same validation as CI):
 docker run --rm -v /tmp:/tmp:ro ghcr.io/yannh/kubeconform:v0.6.7 \
