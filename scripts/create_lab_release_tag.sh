@@ -74,6 +74,27 @@ for workflow in "${required_workflows[@]}"; do
   echo "PASS: $workflow run $latest_run_id"
 done
 
+# The 15 release gates above are mandatory. Also require every other
+# push-triggered workflow on this exact main SHA to be complete and non-failing.
+latest_push_runs="$(jq -c --arg sha "$TARGET_SHA" '
+  [.workflow_runs[]
+    | select(.head_sha == $sha and .head_branch == "main" and .event == "push")]
+  | group_by(.name)
+  | map(sort_by([.run_number, .run_attempt]) | last)
+' <<<"$runs_json")"
+incomplete_runs="$(jq -r '[.[] | select(.status != "completed") | .name + " (#" + (.id|tostring) + ")"] | join(", ")' <<<"$latest_push_runs")"
+if [[ -n "$incomplete_runs" ]]; then
+  echo "WAITING: exact-main push workflows still running: $incomplete_runs"
+  echo "ready=false" >> "$GITHUB_OUTPUT"
+  exit 0
+fi
+failed_runs="$(jq -r '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name + " (#" + (.id|tostring) + "): " + (.conclusion // "unknown")] | join(", ")' <<<"$latest_push_runs")"
+if [[ -n "$failed_runs" ]]; then
+  echo "BLOCKED: exact-main workflow failures remain: $failed_runs"
+  echo "ready=false" >> "$GITHUB_OUTPUT"
+  exit 0
+fi
+
 open_prs="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq 'length')"
 if [[ "$open_prs" != "0" ]]; then
   echo "WAITING: $open_prs open pull request(s) remain; no tag will be created"
