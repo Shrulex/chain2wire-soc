@@ -396,7 +396,7 @@ def run() -> dict[str, Any]:
             "shared_weights_across_roles": True,
             "judge_label_order_sensitivity": "alphabetical versus reverse alphabetical; same finding text and same model checkpoint; diagnostic only",
             "synthetic_format_smoke_prediction": smoke_prediction,
-            "generation": {"do_sample": False, "max_new_tokens": 16},
+            "generation": {"do_sample": False, "max_new_tokens": 32},
         },
         "split": {
             "strategy": "StratifiedGroupKFold, four folds; fold 0 test (25%), fold 1 validation (25%), remaining folds train (50%)",
@@ -463,6 +463,7 @@ def run() -> dict[str, Any]:
             "The local LLM uses the same shared weights for Investigator, Challenger and Judge; roles are prompt-separated, not independently trained agents.",
             "The Bastet release is CC BY-NC 4.0; this experiment is non-commercial academic research only.",
             "The paper describes a two-annotator consensus protocol, but the downloaded CSV does not expose row-level reviewer identities/status values.",
+            "Judge label-order sensitivity is a predeclared diagnostic; no prompt variant is selected using the test set.",
         ],
     }
     report_path = OUTPUT / "bastet-triage-report.json"
