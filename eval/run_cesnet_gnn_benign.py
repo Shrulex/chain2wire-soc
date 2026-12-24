@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -63,7 +62,7 @@ def _known_service_classes(dataset) -> list[str]:
     return selected
 
 
-def _collect_week(dataset, period: str, *, known_classes: list[str], seed: int) -> tuple[pd.DataFrame, Counter]:
+def _collect_week(dataset, period: str, *, known_classes: list[str], seed: int) -> pd.DataFrame:
     from cesnet_datazoo.config import AppSelection, DataLoaderOrder, DatasetConfig
 
     config = DatasetConfig(
@@ -83,7 +82,6 @@ def _collect_week(dataset, period: str, *, known_classes: list[str], seed: int) 
         train_dataloader_seed=seed,
         return_other_fields=True,
         return_tensors=False,
-        disable_label_encoding=True,
         use_packet_histograms=False,
         use_tcp_features=False,
         use_push_flags=False,
@@ -96,7 +94,6 @@ def _collect_week(dataset, period: str, *, known_classes: list[str], seed: int) 
         raise RuntimeError(f"CESNET flow-stat schema missing required features: {missing}")
     positions = {name: flow_names.index(name) for name in required}
     frames: list[pd.DataFrame] = []
-    app_counts: Counter = Counter()
     try:
         for other_fields, _ppi_batch, flowstats_batch, app_labels in dataset.get_train_dataloader():
             required_other = ("TIME_FIRST", "SRC_IP", "DST_IP", "SRC_PORT", "DST_PORT")
@@ -113,8 +110,6 @@ def _collect_week(dataset, period: str, *, known_classes: list[str], seed: int) 
                 flowstats = flowstats[valid_time]
                 times = times.loc[valid_time].reset_index(drop=True)
                 app_labels = np.asarray(app_labels)[valid_time]
-            labels = [str(value) for value in app_labels]
-            app_counts.update(labels)
             numeric = {
                 name: flowstats[:, positions[name]].astype(np.float64)
                 for name in required
@@ -141,7 +136,7 @@ def _collect_week(dataset, period: str, *, known_classes: list[str], seed: int) 
             cleanup()
     if not frames:
         raise RuntimeError(f"CESNET DataZoo returned no known-service flows for {period}")
-    return pd.concat(frames, ignore_index=True), app_counts
+    return pd.concat(frames, ignore_index=True)
 
 
 def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -> tuple[float, float]:
@@ -226,14 +221,12 @@ def run() -> dict[str, Any]:
         raise RuntimeError("DataZoo initialized without the expected XS cache files")
 
     all_frames: list[pd.DataFrame] = []
-    all_app_counts: Counter = Counter()
     try:
         for week_index, period in enumerate(WEEKS):
-            frame, counts = _collect_week(
+            frame = _collect_week(
                 dataset, period, known_classes=known_classes, seed=42 + week_index,
             )
             all_frames.append(frame)
-            all_app_counts.update(counts)
         frame = pd.concat(all_frames, ignore_index=True)
     finally:
         cleanup = getattr(dataset, "cleanup", None)
@@ -321,7 +314,6 @@ def run() -> dict[str, Any]:
                 "database_size_bytes": database_path.stat().st_size,
                 "service_map_sha256": _sha256(service_map_path),
             },
-            "application_class_counts": dict(sorted(all_app_counts.items())),
         },
         "model": {
             "gnn": "flow-interaction-graphsage-v1",
