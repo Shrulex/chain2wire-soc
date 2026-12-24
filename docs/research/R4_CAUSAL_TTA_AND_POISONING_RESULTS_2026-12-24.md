@@ -4,6 +4,8 @@
 **Evaluated commit:** `a9bf226d9afcdf571cec964cf182b578bd37e58c`  
 **Artifact ID:** `17758800378` (`tqh-c2-held-out-tta-results`)
 
+**Integrated candidate rerun:** [workflow #51563435312](https://github.com/Shrulex/chain2wire-soc/actions/runs/51563435312), artifact ID `17758462125`, passed with the same frozen-versus-adapted metrics and poisoning findings.
+
 ## Dataset and evaluation scope
 
 - Chronological held-out TQH-C2 Testbed D replay.
