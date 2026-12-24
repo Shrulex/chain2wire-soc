@@ -76,7 +76,7 @@ jobs:
         run: |
           mkdir -p artifacts/reproducibility
           python -m pytest -q | tee artifacts/reproducibility/pytest.log
-          python -m pip freeze | sort > artifacts/reproducibility/resolved-requirements.txt
+          python -m pip freeze --all | sort > artifacts/reproducibility/resolved-requirements.txt
 
       - name: Reproduce deterministic synthetic drift smoke
         working-directory: ${{ runner.temp }}/chain2wire-clean
