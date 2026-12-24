@@ -224,7 +224,6 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
         "unmanagedAttributePolicy": "ADMIN_EDIT",
     }
     payload = json.dumps(profile).encode()
-    print("KEYCLOAK_USER_PROFILE_UPDATE_PAYLOAD", json.dumps(profile, sort_keys=True))
     request = Request(
         url, data=payload,
         headers={"Authorization": f"Bearer {admin}", "Content-Type": "application/json"},
@@ -242,7 +241,6 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
     if update_status not in (200, 204):
         raise RuntimeError(f"Keycloak user-profile update returned HTTP {update_status}")
     verify_status, verified = http_json(url, token=admin)
-    print("KEYCLOAK_USER_PROFILE_AFTER", json.dumps(verified, sort_keys=True))
     verified_attributes = {
         item.get("name"): item for item in verified.get("attributes", [])
         if isinstance(item, dict)
@@ -339,7 +337,7 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
                 f"stored user attributes={observed_attributes!r}"
             )
         assert client.get("/v1/overview", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 200
-        assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 401
+        assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 403
         # The previous Analyst token is still valid until expiry/revocation.
         assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 422
         report["tests"]["role_change_new_token_and_old_token_semantics"] = "passed"
