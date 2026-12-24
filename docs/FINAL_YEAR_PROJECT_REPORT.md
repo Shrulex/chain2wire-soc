@@ -266,7 +266,7 @@ PR #292's ten-minute mixed LIVE load/backpressure/worker-restart benchmark, sust
 
 ## Release and reproducibility addendum — 24 December 2026
 
-- Current release-candidate main at this report snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d`, prerelease `v1.0.0-rc.2`. This SHA has 13 successful required push workflows; PR #296 adds the Kubernetes workload and schema gate; the immutable rc.3 release will be published only after all 14 exact-main workflows pass.
+- Current release-candidate main at this report snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d`, prerelease `v1.0.0-rc.2`. This SHA has 13 successful required push workflows; PR #296 adds the Kubernetes workload and schema gate; the immutable rc.3 release will be published only after all 15 exact-main workflows pass.
 - Subsequent fail-closed pseudo-label quarantine/rollback implementation: PR [#293](https://github.com/Shrulex/chain2wire-soc/pull/293), merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. Its contract tests require a caller-validated reviewer identity and explicit benign confirmation; this module is a safety primitive, not a substitute for deployed identity authorization or durable audit storage.
 - Exact-current-main 13-workflow matrix on `197128b2e9f9bff670a29caa44ae54d32d87f34d` is listed in the Final-main evidence snapshot above and in the published release body. Clean-clone exact-main run #51644718037 passed; see its artifact for the exact suite count and manifest audit. A subsequent release candidate will add the Kubernetes schema validation workflow.
 - PR #293 validation on head `3f53c3467d851f25aee9c5333b1bc7bf05801f20`: core #51623071362 passed; security #51623071408 passed; optional GNN #51623071353 passed; clean-clone #51623071434 passed.
