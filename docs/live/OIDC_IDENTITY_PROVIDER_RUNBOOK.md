@@ -64,8 +64,9 @@ Stop the profile with `docker compose -f compose.keycloak.dev.yaml --profile ide
 
 The Keycloak 26.3.3 lifecycle workflow is .github/workflows/keycloak-oidc-lifecycle.yml. It exercises token issuance/signature/issuer/audience, Analyst RBAC, tenant isolation, role change semantics, disable/delete, immediate jti revocation, Admin-only revocation, and JWKS key rotation.
 
-- Workflow: [run #51536093168](https://github.com/Shrulex/chain2wire-soc/actions/runs/51536093168)
-- Metadata-only report artifact SHA-256: b42d6fd24a78fb86a9704449de8e2f1a48e7fef5395f2379e22db1d633110eb3
+- Workflow: [run #51537655257](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537655257)
+- Metadata-only report artifact SHA-256: bd6799a56f7c88603cd02f37dcfe25a6fff674af3002666babe3b69a0c6d0a18
+- This run launched the optional PostgreSQL-backed Keycloak identity-dev Compose profile and passed the complete lifecycle suite.
 - Provider: Keycloak 26.3.3
 - All lifecycle checks passed; the report explicitly records that role changes require a new token and that the revocation exercise uses an in-memory repository.
 
