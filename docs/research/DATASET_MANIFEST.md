@@ -1,7 +1,7 @@
 # Dataset Manifest
 
 **Manifest version:** 1.3.0  
-**Last reviewed:** 24 December 2026; validation baseline `319c11758ec781ccc3a15f850c2b360be645c96d`.  
+**Last reviewed:** 24 December 2026; validation baseline `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`.  
 **Status:** TQH-C2 v1.2.5 is admitted for a narrow, controlled flow-edge benign-vs-C2 benchmark; CESNET-QUIC22 is admitted only as a known-service benign FPR/calibration cohort; Bastet is admitted only for non-commercial vulnerability-taxonomy triage. Frozen GraphSAGE transfer to CESNET produced 78.8984% benign FPR; validation-only calibration reduced untouched W47 FPR to 4.8193%, but CESNET has no attack labels. TTA did not improve held-out recall/FPR and admitted malicious pseudo-label updates. Bastet ICJ macro-F1 .0370 remained below TF-IDF .3624 and the Judge collapsed to Access Control on 32/33 rows; reproduced on PR #284 head in run #51565320648, artifact #17760660159. Deterministic verifier effectiveness remains blocked by non-independent labels/execution groups. These results do not establish enterprise SOC effectiveness or the central cross-layer provenance hypothesis. See [TQH-C2 results](TQH_C2_GRAPHSAGE_RESULTS_2026-12-24.md) and the R1–R4 reports below.
 
 | Dataset | Intended role | Version / release | License | SHA-256 | Labels verified? | Split manifest | Status / limitations |
