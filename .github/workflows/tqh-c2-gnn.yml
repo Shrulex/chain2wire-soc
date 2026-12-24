@@ -1,0 +1,43 @@
+name: TQH-C2 held-out flow interaction GraphSAGE evaluation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "eval/run_tqh_c2_gnn.py"
+      - "eval/run_tqh_c2_tta.py"
+      - "services/wire_ml/flow_gnn.py"
+      - "tests/test_tqh_c2_gnn.py"
+      - ".github/workflows/tqh-c2-gnn.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train-held-out-graph-detector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned CPU PyTorch, PyG and benchmark dependencies
+        run: |
+          python -m pip install torch==2.7.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          python -m pip install pytest==8.4.2 numpy==2.2.6 pandas==2.3.3 pyarrow==22.0.0 scikit-learn==1.7.2 river==0.23.0 torch-geometric==2.6.1
+      - name: Test graph construction and model forward pass
+        run: python -m pytest tests/test_tqh_c2_gnn.py -q
+      - name: Train three seeds and evaluate once on held-out Testbed D
+        run: python -m eval.run_tqh_c2_gnn
+      - name: Upload checkpoints, predictions, split manifest and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tqh-c2-flow-graphsage-research-results
+          path: artifacts/tqh-c2-gnn/
+          if-no-files-found: ignore
+          retention-days: 30
