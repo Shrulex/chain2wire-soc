@@ -16,6 +16,7 @@ fi
 
 required_workflows=(
   "Chain2Wire-SOC CI"
+  "Live CISA KEV feed compatibility"
   "Chain2Wire-SOC Dependency Security Audit"
   "Dual-runtime Compose integration"
   "TQH-C2 held-out flow interaction GraphSAGE evaluation"
