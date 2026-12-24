@@ -1,0 +1,150 @@
+name: Off-host encrypted PostgreSQL backup and cross-runner restore
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/backup_soc_database.sh"
+      - "scripts/restore_soc_database.sh"
+      - ".github/workflows/offhost-backup-restore.yml"
+      - "docs/live/OFFSITE_BACKUP_RUNBOOK.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  encrypted-backup:
+    runs-on: ubuntu-latest
+    outputs:
+      age_identity_b64: ${{ steps.age.outputs.identity_b64 }}
+      expected_fingerprint: ${{ steps.fixture.outputs.fingerprint }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: chain2wire
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chain2wire"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install age and PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-client
+      - name: Create deterministic multi-tenant restore fixture
+        id: fixture
+        env:
+          DB_URL: postgresql://postgres:postgres@127.0.0.1:5432/chain2wire
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.backup_probe (
+            id BIGINT PRIMARY KEY,
+            tenant_id TEXT NOT NULL,
+            payload JSONB NOT NULL
+          );
+          INSERT INTO public.backup_probe(id, tenant_id, payload) VALUES
+            (1, 'tenant-a', '{"event":"alert","severity":2}'),
+            (2, 'tenant-b', '{"event":"flow","bytes":1024}'),
+            (3, 'tenant-a', '{"event":"login","success":true}');
+          SQL
+          fingerprint="$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*)::text || ':' || md5(string_agg(id::text || '|' || tenant_id || '|' || payload::text, E'\\n' ORDER BY id)) FROM public.backup_probe")"
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+      - name: Generate ephemeral age identity for this synthetic test only
+        id: age
+        run: |
+          identity="$RUNNER_TEMP/age-identity.txt"
+          age-keygen -o "$identity"
+          chmod 600 "$identity"
+          recipient="$(awk '/^# public key: / {print $4}' "$identity")"
+          test -n "$recipient"
+          identity_b64="$(base64 -w0 "$identity")"
+          echo "::add-mask::$identity_b64"
+          echo "identity_b64=$identity_b64" >> "$GITHUB_OUTPUT"
+          echo "recipient=$recipient" >> "$GITHUB_OUTPUT"
+      - name: Create age-encrypted PostgreSQL backup
+        env:
+          SOC_MODE: live
+          LIVE_MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/chain2wire
+          BACKUP_OUTPUT_DIR: ${{ runner.temp }}/offhost-backup
+          AGE_RECIPIENT: ${{ steps.age.outputs.recipient }}
+        run: |
+          bash scripts/backup_soc_database.sh
+          backup="$(find "$BACKUP_OUTPUT_DIR" -maxdepth 1 -type f -name '*.dump.age' -print -quit)"
+          test -n "$backup"
+          test -f "$backup.sha256"
+          grep -q '^age-encryption.org/v1$' "$backup"
+          if grep -a -q 'synthetic-custom-format' "$backup"; then
+            echo "plaintext marker unexpectedly present in ciphertext" >&2
+            exit 1
+          fi
+          (cd "$BACKUP_OUTPUT_DIR" && sha256sum --check "$(basename "$backup").sha256")
+          printf '{"backup_file":"%s","sha256":"%s","encrypted":true}\n' "$(basename "$backup")" "$(sha256sum "$backup" | awk '{print $1}')" > "$BACKUP_OUTPUT_DIR/manifest.json"
+      - name: Upload encrypted backup to remote GitHub artifact storage
+        uses: actions/upload-artifact@v4
+        with:
+          name: offhost-postgres-backup
+          path: ${{ runner.temp }}/offhost-backup/
+          if-no-files-found: error
+          retention-days: 1
+
+  cross-runner-restore:
+    needs: encrypted-backup
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: chain2wire
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chain2wire"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install age and PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-client
+      - name: Download encrypted backup from remote artifact storage
+        uses: actions/download-artifact@v4
+        with:
+          name: offhost-postgres-backup
+          path: ${{ runner.temp }}/offhost-backup
+      - name: Restore on a separate GitHub-hosted runner
+        env:
+          SOC_MODE: live
+          LIVE_MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/chain2wire
+          BACKUP_DIR: ${{ runner.temp }}/offhost-backup
+          AGE_IDENTITY_B64: ${{ needs.encrypted-backup.outputs.age_identity_b64 }}
+          EXPECTED_FINGERPRINT: ${{ needs.encrypted-backup.outputs.expected_fingerprint }}
+          CONFIRM_RESTORE: RESTORE-live
+        run: |
+          identity="$RUNNER_TEMP/age-restore-identity.txt"
+          printf '%s' "$AGE_IDENTITY_B64" | base64 -d > "$identity"
+          chmod 600 "$identity"
+          backup="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.dump.age' -print -quit)"
+          test -n "$backup"
+          SOC_MODE="$SOC_MODE" LIVE_MIGRATION_DATABASE_URL="$LIVE_MIGRATION_DATABASE_URL" \
+            BACKUP_FILE="$backup" AGE_IDENTITY_FILE="$identity" CONFIRM_RESTORE="$CONFIRM_RESTORE" \
+            bash scripts/restore_soc_database.sh
+          actual="$(psql "$LIVE_MIGRATION_DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*)::text || ':' || md5(string_agg(id::text || '|' || tenant_id || '|' || payload::text, E'\\n' ORDER BY id)) FROM public.backup_probe")"
+          test "$actual" = "$EXPECTED_FINGERPRINT"
+          test "$(psql "$LIVE_MIGRATION_DATABASE_URL" -At -c 'SELECT count(*) FROM public.backup_probe')" = "3"
+          echo "PASS: remote encrypted artifact decrypted and restored on a separate runner; row count and deterministic data fingerprint match."
