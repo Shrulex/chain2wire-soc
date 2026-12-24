@@ -94,7 +94,7 @@ The HPA requires metrics-server. The NetworkPolicy requires a policy-enforcing C
 
 ## Acceptance and rollback
 
-Before accepting traffic, run the LIVE operator sign-off checklist in `docs/live/OPERATIONS.md` and `docs/live/PRODUCTION_READINESS.md`, then execute authenticated browser/API E2E, ingestion/worker backlog recovery, tenant isolation, evidence integrity, broker/database/object-store outage, backup/restore from the independent off-site destination, OIDC key rotation/revocation and alert-delivery tests.
+Before accepting traffic, complete `docs/live/PRODUCTION_OPERATOR_SIGNOFF.md` and review `docs/live/OPERATIONS.md` and `docs/live/PRODUCTION_READINESS.md`, then execute authenticated browser/API E2E, ingestion/worker backlog recovery, tenant isolation, evidence integrity, broker/database/object-store outage, backup/restore from the independent off-site destination, OIDC key rotation/revocation and alert-delivery tests.
 
 Rollback by deploying the previous immutable image digests with the same schema compatibility guarantees. Database migrations are not automatically rolled back; use a separately reviewed forward-fix or restore plan. Never run DEMO reset/seed operations against LIVE.
 
