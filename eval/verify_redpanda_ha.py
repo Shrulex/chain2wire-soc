@@ -289,7 +289,7 @@ def run(phase: str) -> dict:
         _produce(range(0, 30))
         result = {
             "partition_replication": [
-                {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"])}
+                {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
             ],
             "acknowledged_message_ids": [0, 29],
@@ -306,8 +306,8 @@ def run(phase: str) -> dict:
         _produce(range(30, 60), bootstrap_servers=surviving)
         result = {
             "partition_state": partitions,
-            "partition_isr_after_one_broker_loss": [
-                {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"]), "leader": p["leader"]}
+            "partition_metadata_after_one_broker_loss": [
+                {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
             ],
             "acknowledged_message_ids": [30, 59],
