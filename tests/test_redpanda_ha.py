@@ -46,10 +46,13 @@ def test_quorum_timeout_probe_may_become_visible_after_recovery_without_duplicat
     assert "ambiguous producer outcome" in report["quorum_loss_probe_semantics"]
 
 
-def test_recovery_rejects_duplicate_acknowledged_records():
+def test_recovery_reports_duplicate_acknowledged_records_for_idempotent_deduplication():
     expected = list(range(3 * MESSAGES_PER_PHASE))
-    with pytest.raises(AssertionError, match="duplicate message IDs"):
-        classify_recovered_message_ids(expected + [0])
+    report = classify_recovered_message_ids(expected + [0])
+    assert report["observed_acknowledged_messages"] == 900
+    assert report["duplicate_message_ids"] == [0]
+    assert report["duplicate_delivery_count"] == 1
+    assert report["delivery_semantics"].startswith("at-least-once")
 
 
 def test_recovery_rejects_missing_acknowledged_records():
