@@ -46,6 +46,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/dual-runtime-compose-integration.yml"
+      - "docs/validation/OPERATIONAL_BENCHMARK_PROTOCOL.md"
       - "docker-compose.yml"
       - "compose.demo.yaml"
       - "compose.live.yaml"
