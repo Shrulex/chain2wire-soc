@@ -337,7 +337,7 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
                 f"stored user attributes={observed_attributes!r}"
             )
         assert client.get("/v1/overview", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 200
-        assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 403
+        assert client.post("/v1/alerts", json={"record_type": "code_alert", "payload": {}}, headers={"Authorization": f"Bearer {readonly_token}"}).status_code == 403
         # The previous Analyst token is still valid until expiry/revocation.
         assert client.post("/v1/alerts", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 422
         report["tests"]["role_change_new_token_and_old_token_semantics"] = "passed"
