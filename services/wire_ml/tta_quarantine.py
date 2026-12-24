@@ -7,6 +7,7 @@ authorization and audit-signature before passing reviewer_id.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
@@ -14,7 +15,7 @@ import math
 import os
 from pathlib import Path
 import sqlite3
-from typing import Any, Sequence
+from typing import Any, Iterator, Sequence
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,10 +146,24 @@ class SQLitePseudoLabelQuarantine:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA synchronous=FULL")
+        if self.database_path.exists():
+            os.chmod(self.database_path, 0o600)
+        for suffix in ("-wal", "-shm"):
+            sidecar = Path(f"{self.database_path}{suffix}")
+            if sidecar.exists():
+                os.chmod(sidecar, 0o600)
         return connection
 
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        connection = self._connect()
+        try:
+            yield connection
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.executescript(
                 """
