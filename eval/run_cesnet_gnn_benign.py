@@ -164,6 +164,37 @@ def _day_bootstrap(groups: np.ndarray, predictions: np.ndarray, *, seed: int = 4
     }
 
 
+
+def _benign_validation_threshold(probabilities: np.ndarray, *, max_fpr: float = 0.05) -> float:
+    """Choose a threshold on a labelled-benign validation cohort only."""
+    values = np.asarray(probabilities, dtype=np.float64)
+    if values.ndim != 1 or not len(values) or not np.isfinite(values).all():
+        raise ValueError("benign validation probabilities must be a finite non-empty vector")
+    if not 0.0 < max_fpr < 1.0:
+        raise ValueError("max_fpr must be strictly between zero and one")
+    allowed_false_positives = int(np.floor(max_fpr * len(values)))
+    boundary_index = len(values) - allowed_false_positives - 1
+    boundary = float(np.sort(values, kind="mergesort")[boundary_index])
+    return float(np.nextafter(boundary, np.inf))
+
+
+def _feature_shift_summary(values, reference_mean, reference_scale, names):
+    matrix = np.asarray(values, dtype=np.float64)
+    mean = np.asarray(reference_mean, dtype=np.float64)
+    scale = np.asarray(reference_scale, dtype=np.float64)
+    if matrix.ndim != 2 or matrix.shape[1] != len(names) or mean.shape != scale.shape or len(mean) != len(names):
+        raise ValueError("feature shift arrays do not match the declared feature schema")
+    z = (matrix - mean) / np.maximum(scale, 1e-12)
+    return {
+        name: {
+            "mean_z": float(np.mean(z[:, index])),
+            "mean_absolute_z": float(np.mean(np.abs(z[:, index]))),
+            "p95_absolute_z": float(np.quantile(np.abs(z[:, index]), 0.95)),
+            "fraction_absolute_z_over_3": float(np.mean(np.abs(z[:, index]) > 3.0)),
+        }
+        for index, name in enumerate(names)
+    }
+
 def _logistic_tta_benign_evaluation(
     records,
     edge_scaler: AffineScaler,
@@ -280,7 +311,7 @@ def _load_checkpoint(output_dir: Path):
         raise ValueError("logistic and GNN edge-scaler means differ")
     if not np.allclose(baseline["edge_scaler"]["scale"], scalers["edge_scale"]):
         raise ValueError("logistic and GNN edge-scaler scales differ")
-    return model, node_scaler, edge_scaler, float(metadata["validation_threshold"]), baseline, checkpoint_path, baseline_path
+    return model, node_scaler, edge_scaler, float(metadata["validation_threshold"]), baseline, checkpoint_path, baseline_path, metadata
 
 
 def run() -> dict[str, Any]:
@@ -288,7 +319,7 @@ def run() -> dict[str, Any]:
     from cesnet_datazoo.datasets import CESNET_QUIC22
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    model, node_scaler, edge_scaler, gnn_threshold, baseline, checkpoint_path, baseline_path = _load_checkpoint(
+    model, node_scaler, edge_scaler, gnn_threshold, baseline, checkpoint_path, baseline_path, checkpoint_metadata = _load_checkpoint(
         Path("artifacts/tqh-c2-gnn")
     )
     data_root = Path("/tmp/chain2wire-cesnet-quic22")
@@ -353,6 +384,9 @@ def run() -> dict[str, Any]:
     gnn_probabilities: list[np.ndarray] = []
     logistic_probabilities: list[np.ndarray] = []
     day_groups: list[np.ndarray] = []
+    capture_ids: list[np.ndarray] = []
+    node_feature_rows: list[np.ndarray] = []
+    edge_feature_rows: list[np.ndarray] = []
     context_flows = 0
     target_flows = 0
     unseen_endpoint_appearances = 0
@@ -368,13 +402,40 @@ def run() -> dict[str, Any]:
             ).reshape(-1)
             logistic_probabilities.append(1.0 / (1.0 + np.exp(-np.clip(logits_baseline, -60, 60))))
             day_groups.append(np.repeat(record.capture_id, len(record.labels)))
+            capture_ids.append(np.repeat(record.capture_id, len(record.labels)))
+            node_feature_rows.append(record.node_features)
+            edge_feature_rows.append(record.edge_features)
             context_flows += record.context_flow_count
             target_flows += len(record.labels)
             unseen_endpoint_appearances += record.unseen_endpoint_count
 
-    gnn_prob = np.concatenate(gnn_probabilities)
-    logistic_prob = np.concatenate(logistic_probabilities)
+    gnn_prob = np.concatenate(gnn_probabilities).astype(np.float64)
+    logistic_prob = np.concatenate(logistic_probabilities).astype(np.float64)
     groups = np.concatenate(day_groups)
+    capture_ids_array = np.concatenate(capture_ids)
+    week_names = np.asarray([value.split(":", 1)[0] for value in capture_ids_array])
+    calibration_mask = np.isin(week_names, np.asarray(WEEKS[:-1]))
+    temporal_test_mask = week_names == WEEKS[-1]
+    if not calibration_mask.any() or not temporal_test_mask.any():
+        raise RuntimeError("temporal CESNET calibration/test split is empty")
+    if np.any(calibration_mask & temporal_test_mask):
+        raise RuntimeError("CESNET temporal calibration/test leakage")
+    gnn_calibrated_threshold = _benign_validation_threshold(gnn_prob[calibration_mask], max_fpr=0.05)
+    logistic_calibrated_threshold = _benign_validation_threshold(logistic_prob[calibration_mask], max_fpr=0.05)
+    gnn_calibration_fpr = float(np.mean(gnn_prob[calibration_mask] >= gnn_calibrated_threshold))
+    logistic_calibration_fpr = float(np.mean(logistic_prob[calibration_mask] >= logistic_calibrated_threshold))
+    if gnn_calibration_fpr > 0.05 or logistic_calibration_fpr > 0.05:
+        raise RuntimeError(
+            "benign calibration exceeded the predeclared 5% empirical FPR budget: "
+            f"gnn={gnn_calibration_fpr:.8f} (n={int(calibration_mask.sum())}, threshold={gnn_calibrated_threshold:.12g}); "
+            f"logistic={logistic_calibration_fpr:.8f} (n={int(calibration_mask.sum())}, threshold={logistic_calibrated_threshold:.12g})"
+        )
+    gnn_temporal_test_predictions = gnn_prob[temporal_test_mask] >= gnn_calibrated_threshold
+    logistic_temporal_test_predictions = logistic_prob[temporal_test_mask] >= logistic_calibrated_threshold
+    temporal_test_groups = groups[temporal_test_mask]
+    node_matrix = np.concatenate(node_feature_rows, axis=0)
+    edge_matrix = np.concatenate(edge_feature_rows, axis=0)
+    node_names = ["log_out_flows", "log_in_flows", "log_out_bytes", "log_in_bytes", "log_unique_peers", "log_unique_ports", "log_mean_duration", "log_mean_packets_per_second"]
     gnn_predictions = gnn_prob >= gnn_threshold
     logistic_threshold = float(baseline["validation_threshold"])
     logistic_predictions = logistic_prob >= logistic_threshold
@@ -421,11 +482,34 @@ def run() -> dict[str, Any]:
             "gnn_threshold_frozen_from_tqh_validation": gnn_threshold,
             "logistic_baseline_checkpoint_sha256": _sha256(baseline_path),
             "logistic_threshold_frozen_from_tqh_validation": logistic_threshold,
-            "no_cesnet_threshold_tuning": True,
+            "no_cesnet_threshold_tuning": False,
+            "temporal_calibration_protocol": "W-2022-44 through W-2022-46 known-service benign calibration; W-2022-47 untouched later-week test; attack recall not estimable",
+            "temporal_calibration_weeks": list(WEEKS[:-1]),
+            "temporal_test_weeks": [WEEKS[-1]],
+            "gnn_temporal_benign_threshold": gnn_calibrated_threshold,
+            "edge_logistic_temporal_benign_threshold": logistic_calibrated_threshold,
             "warmup_fraction": 0.2,
         },
         "evaluation": {
             "target_benign_flows": int(len(gnn_predictions)),
+            "temporal_calibration": {
+                "calibration_flows": int(calibration_mask.sum()),
+                "calibration_day_groups": int(len(np.unique(groups[calibration_mask]))),
+                "held_out_test_flows": int(temporal_test_mask.sum()),
+                "held_out_test_day_groups": int(len(np.unique(temporal_test_groups))),
+                "target_validation_fpr": 0.05,
+                "graphsage_validation_fpr": gnn_calibration_fpr,
+                "edge_only_logistic_validation_fpr": logistic_calibration_fpr,
+                "graphsage_held_out_week_fpr": float(np.mean(gnn_temporal_test_predictions)),
+                "graphsage_held_out_week_day_bootstrap_95": _day_bootstrap(temporal_test_groups, gnn_temporal_test_predictions),
+                "edge_only_logistic_held_out_week_fpr": float(np.mean(logistic_temporal_test_predictions)),
+                "edge_only_logistic_held_out_week_day_bootstrap_95": _day_bootstrap(temporal_test_groups, logistic_temporal_test_predictions),
+                "attack_recall_estimable": False,
+            },
+            "feature_domain_shift_vs_tqh_train_scalers": {
+                "edge_flow_features": _feature_shift_summary(edge_matrix, baseline["edge_scaler"]["mean"], baseline["edge_scaler"]["scale"], FEATURE_NAMES),
+                "graph_node_context_features": _feature_shift_summary(node_matrix, checkpoint_metadata["scalers"]["node_mean"], checkpoint_metadata["scalers"]["node_scale"], node_names),
+            },
             "context_warmup_flows": int(context_flows),
             "target_flows": int(target_flows),
             "unseen_endpoint_appearances_in_targets": int(unseen_endpoint_appearances),
