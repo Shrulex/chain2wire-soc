@@ -144,7 +144,7 @@ Neither result establishes the central hypothesis. The next experiment must comp
 5. THEIA negative labels are defensible only for active T3 process nodes under the audited protocol.
 6. The tested Zeek/Suricata association is contextual and non-causal.
 7. TTA replay, causal classifier-alert delay and forced-drift poisoning stress tests have been completed on the available TQH-C2 holdout; independent attack-family validation, trusted human-feedback integration and production end-to-end alert latency remain open.
-8. Durable operator-owned offsite restore, multi-broker failover, external IdP lifecycle, secret/config/IaC scanning, independent penetration testing and production capacity/SLO evidence remain open.
+8. Durable operator-owned offsite restore, multi-host broker failover, production IdP provisioning, independent penetration testing and production capacity/SLO evidence remain open.
 9. The public Render deployment is read-only synthetic showcase hosting, not the LIVE data plane.
 
 ## 8. Conclusion
