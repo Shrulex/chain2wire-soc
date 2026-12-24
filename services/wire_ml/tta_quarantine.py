@@ -200,6 +200,10 @@ class SQLitePseudoLabelQuarantine:
             }
             if "review_sequence" not in columns:
                 connection.execute("ALTER TABLE quarantine_candidates ADD COLUMN review_sequence INTEGER")
+            connection.execute(
+                "UPDATE quarantine_candidates SET review_sequence=rowid "
+                "WHERE status='committed' AND review_sequence IS NULL"
+            )
 
     def _validate(self, values: Sequence[float], confidence: float) -> tuple[tuple[float, ...], float]:
         sample = tuple(float(value) for value in values)
