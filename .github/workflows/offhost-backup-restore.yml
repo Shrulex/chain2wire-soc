@@ -8,6 +8,8 @@ on:
       - "scripts/restore_soc_database.sh"
       - ".github/workflows/offhost-backup-restore.yml"
       - "docs/live/OFFSITE_BACKUP_RUNBOOK.md"
+      - "services/live/offsite_backup.py"
+      - "tests/test_offsite_backup.py"
   workflow_dispatch:
 
 permissions:
@@ -98,6 +100,73 @@ jobs:
           grep -q '^age-encryption.org/v1$' "$backup"
           (cd "$BACKUP_OUTPUT_DIR" && sha256sum --check "$(basename "$backup").sha256")
           printf '{"backup_file":"%s","sha256":"%s","encrypted":true}\n' "$(basename "$backup")" "$(sha256sum "$backup" | awk '{print $1}')" > "$BACKUP_OUTPUT_DIR/manifest.json"
+      - name: Install LIVE S3 publisher and pinned S3 API emulator
+        run: python -m pip install -e ".[live]" "moto[server]==5.2.7"
+      - name: Start isolated versioned Moto S3 API endpoint
+        run: |
+          moto_server -H 127.0.0.1 -p 5000 > "$RUNNER_TEMP/moto-s3.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/moto-s3.pid"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:5000/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/moto-s3.log"
+          exit 1
+      - name: Create versioned off-site test bucket
+        env:
+          AWS_ACCESS_KEY_ID: offsite-test
+          AWS_SECRET_ACCESS_KEY: offsite-test-password-with-sufficient-length
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          python - <<'PY'
+          import boto3
+          client = boto3.client(
+              "s3", endpoint_url="http://127.0.0.1:5000",
+              aws_access_key_id="offsite-test",
+              aws_secret_access_key="offsite-test-password-with-sufficient-length",
+              region_name="us-east-1",
+          )
+          client.create_bucket(Bucket="offsite-backups")
+          client.put_bucket_versioning(
+              Bucket="offsite-backups",
+              VersioningConfiguration={"Status": "Enabled"},
+          )
+          assert client.get_bucket_versioning(Bucket="offsite-backups")["Status"] == "Enabled"
+          PY
+      - name: Publish encrypted backup to versioned S3 and verify remote read-back
+        env:
+          SOC_MODE: LIVE
+          OFFSITE_S3_ENDPOINT_URL: http://127.0.0.1:5000
+          OFFSITE_S3_REGION: us-east-1
+          OFFSITE_S3_ACCESS_KEY_ID: offsite-test
+          OFFSITE_S3_SECRET_ACCESS_KEY: offsite-test-password-with-sufficient-length
+          OFFSITE_S3_SERVER_SIDE_ENCRYPTION: AES256
+          LIVE_STORAGE_ADMIN_ID: live-ci-storage-domain
+          OFFSITE_STORAGE_ADMIN_ID: separate-offsite-ci-storage-domain
+          LIVE_RAW_BUCKET: live-raw
+          LIVE_EVIDENCE_BUCKET: live-evidence
+        run: |
+          backup="$(find "$RUNNER_TEMP/offhost-backup" -maxdepth 1 -type f -name '*.dump.age' -print -quit)"
+          test -n "$backup"
+          python -m services.live.offsite_backup \
+            --archive "$backup" \
+            --bucket offsite-backups \
+            --prefix chain2wire/live/postgres \
+            | tee "$RUNNER_TEMP/offhost-backup/s3-publish-report.json"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path(__import__("os").environ["RUNNER_TEMP"], "offhost-backup", "s3-publish-report.json").read_text())
+          assert report["passed"] is True
+          assert report["archive"]["verified"] is True
+          assert report["checksum_sidecar"]["verified"] is True
+          assert report["archive"]["version_id"]
+          PY
+      - name: Collect local S3 API emulator diagnostics
+        if: failure()
+        run: cat "$RUNNER_TEMP/moto-s3.log" || true
       - name: Upload encrypted backup to remote GitHub artifact storage
         uses: actions/upload-artifact@v4
         with:

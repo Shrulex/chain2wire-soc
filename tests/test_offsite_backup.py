@@ -194,3 +194,18 @@ def test_offsite_publish_rejects_plaintext_even_with_a_matching_sidecar(tmp_path
     with pytest.raises(OffsiteBackupError, match="not an age-encrypted archive"):
         make_publisher(client).publish(archive)
     assert client.uploads == 0
+
+
+
+def test_offsite_endpoint_allows_loopback_http_only_for_local_s3_integration(monkeypatch):
+    from services.live.offsite_backup import _validate_endpoint
+
+    _validate_endpoint("http://127.0.0.1:9000")
+    _validate_endpoint("http://localhost:9000")
+    _validate_endpoint("https://backup.example.invalid")
+    with pytest.raises(RuntimeError, match="loopback local test endpoint"):
+        _validate_endpoint("http://backup.example.invalid:9000")
+    with pytest.raises(RuntimeError, match="loopback local test endpoint"):
+        _validate_endpoint("http://192.0.2.10:9000")
+    with pytest.raises(RuntimeError, match="loopback local test endpoint"):
+        _validate_endpoint("http://user:pass@127.0.0.1:9000")
