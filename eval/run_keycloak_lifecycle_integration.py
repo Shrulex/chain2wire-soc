@@ -223,7 +223,7 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
         assert client.get("/v1/overview", headers={"Authorization": f"Bearer {foreign_token}"}).status_code == 401
         report["tests"]["tenant_isolation"] = "passed"
 
-        analyst["attributes"]["soc_role"] = ["Read-Only"]
+        analyst.setdefault("attributes", {})["soc_role"] = ["Read-Only"]
         update_user(admin, analyst)
         readonly_token = user_token("soc-analyst")
         assert _decode_claims(readonly_token)["role"] == "Read-Only"
