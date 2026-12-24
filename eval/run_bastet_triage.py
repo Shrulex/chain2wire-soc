@@ -217,12 +217,17 @@ def _parse_tag(text: str, prefix: str, labels: list[str]) -> str:
     if candidate.casefold() in {"abstain", "uncertain", "unknown"}:
         return "ABSTAIN"
     for label in labels:
-        if candidate.casefold() == label.casefold():
+        normalized = candidate.casefold()
+        if normalized == label.casefold() or normalized.startswith(label.casefold() + " "):
             return label
-    return "ABSTAIN"
+    matches = [
+        label for label in labels
+        if re.search(rf"(?i)(?<![A-Za-z]){re.escape(label)}(?![A-Za-z])", text)
+    ]
+    return matches[0] if len(matches) == 1 else "ABSTAIN"
 
 
-def _generate(model, tokenizer, prompt: str, prefix: str, labels: list[str]) -> str:
+def _generate_raw(model, tokenizer, prompt: str) -> str:
     messages = [{"role": "user", "content": prompt}]
     inputs = tokenizer.apply_chat_template(
         messages, tokenize=True, add_generation_prompt=True,
@@ -231,11 +236,14 @@ def _generate(model, tokenizer, prompt: str, prefix: str, labels: list[str]) -> 
     input_length = inputs["input_ids"].shape[1]
     with torch.inference_mode():
         output = model.generate(
-            **inputs, max_new_tokens=16, do_sample=False,
+            **inputs, max_new_tokens=32, do_sample=False,
             pad_token_id=tokenizer.eos_token_id,
         )
-    generated = tokenizer.decode(output[0][input_length:], skip_special_tokens=True)
-    return _parse_tag(generated, prefix, labels)
+    return tokenizer.decode(output[0][input_length:], skip_special_tokens=True).strip()
+
+
+def _generate(model, tokenizer, prompt: str, prefix: str, labels: list[str]) -> str:
+    return _parse_tag(_generate_raw(model, tokenizer, prompt), prefix, labels)
 
 
 def _prompt(text: str, labels: list[str], role: str) -> str:
@@ -290,6 +298,15 @@ def run() -> dict[str, Any]:
     )
     model.eval()
     resolved_revision = getattr(model.config, "_commit_hash", None)
+    smoke_text = (
+        "A withdraw function allows any unprivileged caller to transfer all vault assets "
+        "because the required owner authorization check is missing."
+    )
+    smoke_raw = _generate_raw(
+        model, tokenizer, _prompt(smoke_text, list(TARGET_TAGS), "single-pass text-only analyst")
+    )
+    smoke_prediction = _parse_tag(smoke_raw, "TAG", list(TARGET_TAGS))
+    print(f"BASTET_SYNTHETIC_FORMAT_SMOKE raw={smoke_raw!r} parsed={smoke_prediction!r}")
 
     text_only_predictions: list[str] = []
     icj_predictions: list[str] = []
@@ -344,6 +361,7 @@ def run() -> dict[str, Any]:
             "license": "Apache-2.0",
             "device": "CPU",
             "shared_weights_across_roles": True,
+            "synthetic_format_smoke_prediction": smoke_prediction,
             "generation": {"do_sample": False, "max_new_tokens": 16},
         },
         "split": {
