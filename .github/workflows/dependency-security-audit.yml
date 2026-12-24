@@ -100,7 +100,7 @@ jobs:
             aquasec/trivy:0.67.2 \
             config --severity HIGH,CRITICAL \
             --format json --output /repo/artifacts/security/trivy-config.json \
-            --exit-code 1 /repo
+            --exit-code 0 /repo
       - name: Generate CycloneDX SBOM with Syft
         id: syft
         continue-on-error: true
@@ -119,6 +119,38 @@ jobs:
             fs --scanners vuln --severity HIGH,CRITICAL --format json \
             --output /repo/artifacts/security/trivy-fs.json \
             --exit-code 1 /repo
+      - name: Enforce HIGH and CRITICAL Trivy findings from saved reports
+        id: trivy_validation
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          reports = {
+              "configuration": Path("artifacts/security/trivy-config.json"),
+              "dependencies": Path("artifacts/security/trivy-fs.json"),
+          }
+          findings = []
+          for label, path in reports.items():
+              if not path.is_file():
+                  print(f"Missing Trivy {label} report: {path}")
+                  sys.exit(1)
+              report = json.loads(path.read_text(encoding="utf-8"))
+              for result in report.get("Results", []):
+                  entries = result.get("Misconfigurations", []) if label == "configuration" else result.get("Vulnerabilities", [])
+                  for item in entries:
+                      severity = str(item.get("Severity", "")).upper()
+                      status = str(item.get("Status", "FAIL")).upper()
+                      if severity in {"HIGH", "CRITICAL"} and (label != "configuration" or status == "FAIL"):
+                          findings.append((label, result.get("Target", "unknown"), item.get("ID", "unknown"), severity))
+              print(f"Trivy {label}: report parsed")
+          for finding in findings:
+              print("HIGH/CRITICAL:", *finding)
+          print(f"Total HIGH/CRITICAL findings: {len(findings)}")
+          sys.exit(1 if findings else 0)
+          PY
       - name: Upload secret and infrastructure scan reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -134,8 +166,10 @@ jobs:
           TRIVY_OUTCOME: ${{ steps.trivy.outcome }}
           SYFT_OUTCOME: ${{ steps.syft.outcome }}
           TRIVY_FS_OUTCOME: ${{ steps.trivy_fs.outcome }}
+          TRIVY_VALIDATION_OUTCOME: ${{ steps.trivy_validation.outcome }}
         run: |
           test "$GITLEAKS_OUTCOME" = "success"
           test "$TRIVY_OUTCOME" = "success"
           test "$SYFT_OUTCOME" = "success"
           test "$TRIVY_FS_OUTCOME" = "success"
+          test "$TRIVY_VALIDATION_OUTCOME" = "success"
