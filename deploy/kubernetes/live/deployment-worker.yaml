@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chain2wire-live-worker
+  labels:
+    app.kubernetes.io/name: chain2wire-live-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: chain2wire-live-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: chain2wire-live-worker
+    spec:
+      serviceAccountName: chain2wire-live
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: registry-pull-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: chain2wire-live-worker
+      containers:
+        - name: worker
+          image: chain2wire-live-api:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "services.live.worker"]
+          envFrom:
+            - configMapRef:
+                name: chain2wire-live-config
+            - secretRef:
+                name: chain2wire-live-runtime
+          volumeMounts:
+            - name: kafka-client
+              mountPath: /etc/chain2wire/kafka
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: kafka-client
+          secret:
+            secretName: chain2wire-live-kafka-client
+            defaultMode: 0440
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
