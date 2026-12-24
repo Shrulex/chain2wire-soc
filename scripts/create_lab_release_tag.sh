@@ -36,7 +36,7 @@ required_workflows=(
 
 main_sha="$(git ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')"
 if [[ "$main_sha" != "$TARGET_SHA" ]]; then
-  echo "WAITING: stale event commit $TARGET_SHA; current main is $main_sha"
+  echo "Refusing to tag stale main commit $TARGET_SHA: WAITING; current main is $main_sha"
   echo "ready=false" >> "$GITHUB_OUTPUT"
   exit 0
 fi
@@ -108,7 +108,7 @@ if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1
     existing="$(git ls-remote origin "refs/tags/$TAG_NAME" | awk 'NR==1 {print $1}')"
   fi
   if [[ "$existing" != "$TARGET_SHA" ]]; then
-    echo "BLOCKED: immutable tag $TAG_NAME already points to $existing; refusing to move it to $TARGET_SHA"
+    echo "Refusing to move existing tag $TAG_NAME from $existing to $TARGET_SHA (immutable tag); BLOCKED"
     echo "ready=false" >> "$GITHUB_OUTPUT"
     exit 0
   fi
