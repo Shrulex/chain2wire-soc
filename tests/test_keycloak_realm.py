@@ -30,6 +30,6 @@ def test_keycloak_lifecycle_configures_managed_soc_attributes_via_admin_profile_
     script = Path(__file__).resolve().parents[1] / "eval/run_keycloak_lifecycle_integration.py"
     source = script.read_text(encoding="utf-8")
     assert "/users/profile" in source
-    assert 'profile["unmanagedAttributePolicy"] = "ADMIN_EDIT"' in source
+    assert '"unmanagedAttributePolicy": "ADMIN_EDIT"' in source
     assert '"tenant_id", "soc_role"' in source
     assert '"view": ["admin"], "edit": ["admin"]' in source
