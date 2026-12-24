@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -245,15 +246,27 @@ def _build_publisher_from_env(bucket: str, prefix: str) -> OffsiteS3BackupPublis
     endpoint = os.getenv("OFFSITE_S3_ENDPOINT_URL", "").strip()
     if endpoint:
         parsed = urlsplit(endpoint)
+        hostname = (parsed.hostname or "").strip().lower()
+        loopback = hostname == "localhost"
+        if not loopback and hostname:
+            try:
+                loopback = ipaddress.ip_address(hostname).is_loopback
+            except ValueError:
+                loopback = False
+        secure_scheme = parsed.scheme == "https"
+        local_test_scheme = parsed.scheme == "http" and loopback
         if (
-            parsed.scheme != "https"
-            or not parsed.hostname
+            not (secure_scheme or local_test_scheme)
+            or not hostname
             or parsed.username is not None
             or parsed.password is not None
             or parsed.query
             or parsed.fragment
         ):
-            raise RuntimeError("OFFSITE_S3_ENDPOINT_URL must be an HTTPS endpoint without credentials or query parameters")
+            raise RuntimeError(
+                "OFFSITE_S3_ENDPOINT_URL must be HTTPS; HTTP is permitted only for a loopback local test endpoint, "
+                "without credentials or query parameters"
+            )
     region = os.getenv("OFFSITE_S3_REGION", "").strip()
     if not region:
         raise RuntimeError("OFFSITE_S3_REGION is required")
