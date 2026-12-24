@@ -9,7 +9,7 @@ pytest.importorskip("river")
 import numpy as np
 import pandas as pd
 
-from eval.run_tqh_c2_tta import derive_features, labels_from_frame, metrics, select_threshold
+from eval.run_tqh_c2_tta import binary_eligible_mask, derive_features, labels_from_frame, metrics, select_threshold
 
 
 def test_tqh_feature_engineering_excludes_nonfinite_rows_and_never_uses_identifiers():
@@ -30,8 +30,8 @@ def test_tqh_feature_engineering_excludes_nonfinite_rows_and_never_uses_identifi
 
 def test_tqh_labels_cross_check_published_binary_column():
     frame = pd.DataFrame({
-        "label_raw": ["benign", "benign_external", "malicious_c2", "malicious_recon"],
-        "y": [0, 0, 1, 1],
+        "label_raw": ["benign", "benign_external", "malicious_c2"],
+        "y": [0, 0, 1],
     })
     assert labels_from_frame(frame).tolist() == [0, 0, 1, 1]
     frame.loc[2, "y"] = 0
@@ -53,3 +53,10 @@ def test_metrics_reports_confusion_and_rate_denominators():
     assert (result["tp"], result["fp"], result["fn"], result["tn"]) == (1, 1, 1, 1)
     assert result["false_positive_rate"] == 0.5
     assert result["recall"] == 0.5
+
+def test_tqh_malicious_recon_is_excluded_from_c2_binary_task():
+    frame = pd.DataFrame({
+        "label_raw": ["benign", "malicious_recon", "malicious_c2"],
+        "y": [0, 0, 1],
+    })
+    assert binary_eligible_mask(frame).tolist() == [True, False, True]
