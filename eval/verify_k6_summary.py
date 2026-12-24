@@ -20,7 +20,7 @@ def main() -> None:
         "benchmark": "Chain2Wire LIVE ten-minute sustained mixed-load and backpressure benchmark",
         "workload": {
             "arrival_rate_per_second": 10,
-            "duration_seconds": 600,
+            "duration_seconds": actual_duration_ms / 1000.0,
             "burst_profile": "additional 10→50→10 writes/second over 120 seconds, starting at t=300s",
             "per_vu_token_count": 40,
             "worker_restart_at_seconds": 300,
@@ -49,6 +49,8 @@ def main() -> None:
     }
     report_path = Path("artifacts/load/load-report.json")
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if actual_duration_ms < 590_000:
+        raise SystemExit(f"k6 run shorter than the 10-minute sustained workload: {actual_duration_ms / 1000:.1f}s")
     if writes < 9500 or reads < 1800:
         raise SystemExit(f"load sample count below contract: writes={writes}, reads={reads}")
     if dropped > 0:
