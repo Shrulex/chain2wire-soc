@@ -23,6 +23,7 @@ on:
       - "shared/jwt_rbac.py"
       - ".github/workflows/keycloak-oidc-lifecycle.yml"
       - "TODO.md"
+      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:
