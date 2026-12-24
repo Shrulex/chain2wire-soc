@@ -13,6 +13,8 @@ from kafka.admin import NewTopic
 from kafka.errors import KafkaError
 
 TOPIC = "chain2wire-ha-acceptance"
+MESSAGES_PER_PHASE = 300
+SUSTAINED_RATE_PER_SECOND = 10.0
 BOOTSTRAP = os.getenv(
     "KAFKA_BOOTSTRAP_SERVERS",
     "redpanda-0:9092,redpanda-1:9092,redpanda-2:9092",
@@ -149,7 +151,7 @@ def _produce(
     message_ids: range,
     *,
     bootstrap_servers: list[str] | None = None,
-    target_rate_per_second: float = 10.0,
+    target_rate_per_second: float = SUSTAINED_RATE_PER_SECOND,
 ) -> dict:
     if target_rate_per_second <= 0:
         raise ValueError("target_rate_per_second must be positive")
@@ -230,7 +232,7 @@ def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> 
 
 
 def _consume_expected() -> dict:
-    expected = set(range(900))
+    expected = set(range(3 * MESSAGES_PER_PHASE))
     observed: set[int] = set()
     unexpected: set[int] = set()
     consumer = KafkaConsumer(
@@ -290,8 +292,8 @@ def _record(phase: str, result: dict) -> None:
         "replication_factor": 3,
         "raft_quorum": "2 of 3 replicas",
         "producer_acks": "all",
-        "sustained_rate_target_per_second": 10,
-        "messages_per_phase": 300,
+        "sustained_rate_target_per_second": SUSTAINED_RATE_PER_SECOND,
+        "messages_per_phase": MESSAGES_PER_PHASE,
         "bootstrap_servers": "redpanda-0/1/2 internal Docker network",
     }
     report["limitations"] = [
@@ -317,7 +319,7 @@ def run(phase: str) -> dict:
         finally:
             admin.close()
         partitions = wait_for_partition_leaders(allowed_leaders={0, 1, 2})
-        production = _produce(range(0, 300))
+        production = _produce(range(0, MESSAGES_PER_PHASE))
         result = {
             "partition_replication": [
                 {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
@@ -335,7 +337,7 @@ def run(phase: str) -> dict:
             allowed_leaders={1, 2},
         )
         print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
-        production = _produce(range(300, 600), bootstrap_servers=surviving)
+        production = _produce(range(MESSAGES_PER_PHASE, 2 * MESSAGES_PER_PHASE), bootstrap_servers=surviving)
         result = {
             "partition_state": partitions,
             "partition_metadata_after_one_broker_loss": [
@@ -385,7 +387,7 @@ def run(phase: str) -> dict:
         partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
         broker_recovery_seconds = time.time() - recovery_started_epoch
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
-        production = _produce(range(600, 900))
+        production = _produce(range(2 * MESSAGES_PER_PHASE, 3 * MESSAGES_PER_PHASE))
         consumed = _consume_expected()
         result = {
             "recovered_broker_count": len(recovered_broker_ids),
