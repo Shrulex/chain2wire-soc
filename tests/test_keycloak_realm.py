@@ -7,6 +7,11 @@ def test_keycloak_test_realm_maps_tenant_role_and_audience_claims():
     realm = json.loads(path.read_text(encoding="utf-8"))
     assert realm["realm"] == "chain2wire"
     assert realm["accessTokenLifespan"] <= 3600
+    profile = realm["userProfile"]
+    assert profile["unmanagedAttributePolicy"] == "DISABLED"
+    profile_attributes = {item["name"]: item for item in profile["attributes"]}
+    assert set(profile_attributes) == {"tenant_id", "soc_role"}
+    assert all(item["permissions"] == {"view": ["admin"], "edit": ["admin"]} for item in profile_attributes.values())
     client = next(item for item in realm["clients"] if item["clientId"] == "chain2wire-live")
     assert client["directAccessGrantsEnabled"] is True
     mappers = {item["name"]: item for item in client["protocolMappers"]}
