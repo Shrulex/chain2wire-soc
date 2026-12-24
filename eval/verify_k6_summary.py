@@ -15,6 +15,7 @@ def main() -> None:
     writes = metrics.get("live_ingest_posts", {}).get("values", {}).get("count", 0)
     reads = metrics.get("live_overview_reads", {}).get("values", {}).get("count", 0)
     requests = metrics.get("http_reqs", {}).get("values", {})
+    dropped = metrics.get("dropped_iterations", {}).get("values", {}).get("count", 0)
     report = {
         "benchmark": "Chain2Wire LIVE local Compose API load smoke",
         "workload": {
@@ -25,6 +26,7 @@ def main() -> None:
             "writes": writes,
             "overview_reads": reads,
             "total_http_requests": requests.get("count", 0),
+            "dropped_iterations": dropped,
             "http_requests_per_second": requests.get("rate", 0),
         },
         "latency_ms": {
@@ -47,6 +49,8 @@ def main() -> None:
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if writes < 9500 or reads < 1800:
         raise SystemExit(f"load sample count below contract: writes={writes}, reads={reads}")
+    if dropped > 0:
+        raise SystemExit(f"k6 dropped iterations under sustained/burst load: {dropped}")
     if (failed.get("rate") or 0) >= 0.001 or (checks.get("rate") or 0) <= 0.999:
         raise SystemExit("k6 request failure or check pass-rate threshold violated")
     if duration.get("p(95)") is None or duration["p(95)"] >= 1500:
