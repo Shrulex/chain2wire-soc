@@ -33,7 +33,7 @@ jobs:
         run: |
           docker compose -f compose.ha.yaml stop redpanda-0
           docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase single-broker-down
-      - name: Stop broker 1 and prove writes fail closed below min ISR
+      - name: Stop broker 1 and prove writes fail closed without Raft majority
         run: |
           docker compose -f compose.ha.yaml stop redpanda-1
           docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase quorum-loss
