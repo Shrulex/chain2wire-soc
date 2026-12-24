@@ -44,6 +44,7 @@ kubectl create namespace chain2wire-live
 kubectl -n chain2wire-live create secret generic chain2wire-live-api-runtime --from-env-file=/secure/path/live-api-runtime.env
 kubectl -n chain2wire-live create secret generic chain2wire-live-worker-runtime --from-env-file=/secure/path/live-worker-runtime.env
 kubectl -n chain2wire-live create secret generic chain2wire-live-migration --from-env-file=/secure/path/live-migration.env
+kubectl create namespace monitoring
 openssl rand -hex 32 > /secure/path/metrics-token
 chmod 600 /secure/path/metrics-token
 kubectl -n chain2wire-live create secret generic chain2wire-live-metrics --from-file=metrics-token=/secure/path/metrics-token
