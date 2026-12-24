@@ -43,4 +43,9 @@ The acceptance was corrected to avoid treating a lagging Kafka metadata field as
 
 ## Kafka ambiguous-delivery correction
 
-A producer-side timeout or error during a no-quorum write does not prove that the broker never appended the record. The record may become visible after replicas recover. The acceptance therefore validates all 900 positively acknowledged records, rejects duplicates/missing acknowledged IDs, and reports the ID 999 probe separately as an unknown-delivery outcome. It does not assert non-delivery for an unacknowledged write. This reflects Kafka producer semantics and avoids treating at-least-once/ambiguous delivery as a guaranteed drop.
+A producer-side timeout or error during a no-quorum write does not prove that the broker never appended the record. The record may become visible after replicas recover. The acceptance therefore validates all 900 positively acknowledged records, requires every acknowledged ID to be present, reports duplicate stable IDs for downstream idempotent deduplication, and reports the ID 999 probe separately as an unknown-delivery outcome. It does not assert non-delivery for an unacknowledged write. This reflects Kafka producer semantics and avoids treating at-least-once/ambiguous delivery as a guaranteed drop.
+
+
+### At-least-once delivery and leader refresh
+
+During broker loss, partition metadata can lag leader movement. The sustained producer therefore uses bounded retries, short metadata refresh, and serial in-flight requests while retaining `acks=all` and `min.insync.replicas=2`. The recovery consumer requires all 900 acknowledged stable IDs, reports duplicate deliveries rather than treating them as data loss, and separately records the ambiguous ID 999 quorum-loss probe. Downstream event persistence must deduplicate by stable event ID; this broker test does not claim exactly-once delivery.
