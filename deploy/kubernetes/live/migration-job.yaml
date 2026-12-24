@@ -1,0 +1,52 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: chain2wire-live-migrate
+  namespace: chain2wire-live
+  labels:
+    app.kubernetes.io/name: chain2wire-live-migration
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: chain2wire-live-migration
+    spec:
+      restartPolicy: Never
+      serviceAccountName: chain2wire-live
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: registry-pull-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: registry.example.invalid/chain2wire/live-api:replace-with-immutable-build-tag
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "services.live.migrate"]
+          env:
+            - name: SOC_MODE
+              value: "live"
+            - name: CHAIN2WIRE_MODE
+              value: "LIVE"
+          envFrom:
+            - secretRef:
+                name: chain2wire-live-migration
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
