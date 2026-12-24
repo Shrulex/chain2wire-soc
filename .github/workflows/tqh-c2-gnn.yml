@@ -37,7 +37,7 @@ jobs:
         run: python -m pytest tests/test_cesnet_gnn_benign.py -q
       - name: Train three seeds and evaluate once on held-out Testbed D
         run: python -m eval.run_tqh_c2_gnn
-      - name: Evaluate frozen TQH thresholds on independent CESNET benign QUIC traffic
+      - name: Evaluate frozen and gated-TTA TQH baselines on independent CESNET benign QUIC traffic
         run: python -m eval.run_cesnet_gnn_benign
       - name: Upload checkpoints, predictions, split manifest and metrics
         if: always()
