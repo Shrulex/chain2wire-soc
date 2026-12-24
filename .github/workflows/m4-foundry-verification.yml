@@ -1,5 +1,6 @@
 name: M4 Foundry verification
 
+# Also execute this contract on main after merge so the release ledger is based on merged-commit evidence.
 on:
   push:
     branches:
