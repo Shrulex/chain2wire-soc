@@ -6,6 +6,41 @@
 **Policy:** zero-purchase; open-source tooling; public datasets and reproducible GitHub Actions/local environments only. No paid accounts, payment methods, or synthetic-to-real claims.
 **Evidence rule:** a checkbox is complete only when implementation, reproducible execution, artifacts, and exact commit/run evidence exist. A green workflow does not imply that its research or operational claim is proven.
 
+## Current final-main acceptance snapshot — 25 December 2026
+
+- [x] **Exact-main CI matrix:** all 13 required push workflows passed on `197128b2e9f9bff670a29caa44ae54d32d87f34d`; 30/30 commit check-run records succeeded. Zero open PRs observed.
+- [x] **Published release candidate:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). This is an engineering/research lab prerelease, not a production release.
+- [x] **Final report/manuscript/presentation/tracker reconciled** to the exact-main snapshot and current experiment outputs. The manuscript remains for supervisor review and is not peer-reviewed/camera-ready.
+- [x] **Quarantine primitive:** candidate pseudo-labels remain quarantined until trusted reviewer confirmation; unit tests cover reject/commit/rollback and capacity/duplicate paths.
+- [ ] **R1 direct cross-layer provenance-versus-tabular attack/benign ablation:** flow-edge GNN evidence exists, but not the requested cross-layer provenance graph comparison; CESNET lacks attack labels.
+- [ ] **R2 independent verifier ground truth:** only four non-independent mechanism rows exist; independent adjudication and enough distinct execution groups are still absent.
+- [ ] **R3 Judge collapse and calibrated review:** full 166-row/42-repository four-fold result confirms Access Control prediction on 158/166. Label-order sensitivity is not a calibrated abstention policy; ICJ underperforms TF-IDF.
+- [ ] **R4 deployed adaptation quarantine:** quarantine primitive is unit-tested, but authenticated reviewer identity, durable audit, crash-safe rollback and integration into a live adaptation control plane remain open. TTA produced no detector lift.
+- [x] **Self-hostable Compose LIVE, local TLS, Keycloak OIDC test profile, Prometheus/Grafana files, encrypted backup scripts/runbooks:** committed and CI-tested within the stated lab scope.
+- [ ] **Kubernetes production manifests/cluster acceptance:** not present in this snapshot.
+- [ ] **External production controls:** independently administered off-site bucket/versioning/retention, offline key custody, multi-host broker/DB failover, production DNS/public CA/IdP secrets, browser E2E, independent pentest and operator sign-off.
+- [ ] **Research submission acceptance:** external human review/adjudication, independent data rights/labels and paper/supervisor sign-off remain necessary.
+
+### Exact-main workflow matrix
+
+| Gate | Run |
+|---|---:|
+| Core CI | [#51644718051](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718051) |
+| CISA KEV | [#51644718025](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718025) |
+| Security audit | [#51644718170](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718170) |
+| Dual-runtime DEMO/LIVE | [#51644718096](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718096) |
+| GraphSAGE/CESNET | [#51644718020](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718020) |
+| TTA | [#51644718016](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718016) |
+| Bastet ICJ | [#51644718092](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718092) |
+| Three-broker HA | [#51644718056](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718056) |
+| Encrypted backup/restore | [#51644718042](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718042) |
+| Clean clone | [#51644718037](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718037) |
+| Local TLS | [#51644718149](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718149) |
+| Keycloak OIDC | [#51644718027](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718027) |
+| Verifier ablation | [#51644718022](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718022) |
+
+## Historical execution log — older snapshots below are superseded by the current acceptance snapshot above
+
 ## Priority 1 — Integrated validation
 
 - [x] **P1.1 — Earlier LIVE/DEMO integration run inspected.** [Run #51539457940](https://github.com/Shrulex/chain2wire-soc/actions/runs/51539457940), head `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`: both jobs succeeded. LIVE passed JWT ingestion, durable worker persistence, S3 backup/delete-marker restore, encrypted bucket snapshot/additive restore, runtime grants/RLS, dashboard/S3/Kafka isolation and controlled load checks. DEMO passed interactive worker pipeline, loopback ports, S3/Kafka isolation, runtime grants/RLS and teardown.
@@ -42,7 +77,7 @@
 - [x] **P4.3 — Architecture/data-flow diagrams.** `docs/architecture/CHAIN2WIRE_DATA_FLOW.md` contains logical event/evidence flow, DEMO/LIVE trust boundaries, evidence/triage lifecycle, backup/recovery flow and leakage-safe model-evaluation path. The diagrams explicitly distinguish contextual association from causal provenance and CI backup emulation from durable offsite recovery.
 - [x] **P4.4 — Clean-clone reproducibility baseline.** Final-main clean-clone [#51637779948](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779948) used exact commit `435c470bd2c901da5a04fd404efee3cd8626ac49`, passed `git fsck`, installed pinned `requirements/ci-py311-linux.lock`, passed 947 tests (15 skipped, one warning), synthetic drift smoke and manifest audit. Artifact `17788333410`; SHA-256 `893db2f17fb3ed9a95724fb89fa58ddb77231d6b93c4bcc94a35b7b8ec6e6dfb`. The manifest audit is structural and does not download/re-hash external archives. PR #295 merge requires a fresh clean-clone run.
 - [x] **P4.5 — Final-year report, paper and presentation.** Report, manuscript, presentation, tracker and R3 supplement now record the final-main 166-row/42-repository R3 out-of-fold metrics, class-wise precision/recall/F1, confusion matrices, group-bootstrap intervals, dataset CSV SHA-256 and exact workflow/artifact references. They preserve negative findings and do not claim the central hypothesis or production readiness. Scholarly/author review and the open independent research gates remain required.
-- [ ] **P4.6 — Final acceptance and release tag.** Merge only after required PR checks pass; then verify zero open PRs and the complete exact-main push matrix. The updated release workflow is configured to create immutable `v1.0.0-rc.2` and a GitHub prerelease only after all 13 named workflows pass on the same main SHA and no PR remains open. A release candidate is not production certification; unresolved research and external operational gates remain visible.
+- [x] **P4.6 — Final acceptance and research/lab release candidate.** Exact-main matrix passed on `197128b2e9f9bff670a29caa44ae54d32d87f34d`; zero open PRs were observed; immutable tag and published prerelease [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2) exist. Release body is being corrected for escaped SHA/tag rendering; release classification remains lab/research only. R1–R4 and production gates remain open.
 
 ## Evidence ledger — PR #292 exact candidate head (`da22f4d163d385397b7d45282bd7f6da3cf1e62f`)
 
