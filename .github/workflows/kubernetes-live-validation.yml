@@ -42,11 +42,16 @@ jobs:
       - name: Validate Prometheus configuration, alert rules and Grafana dashboard JSON
         run: |
           set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/chain2wire-metrics-secrets"
+          printf 'validation-only-token-00000000000000000000000000000000' > "$RUNNER_TEMP/chain2wire-metrics-secrets/metrics-token"
+          chmod 644 "$RUNNER_TEMP/chain2wire-metrics-secrets/metrics-token"
           docker run --rm --entrypoint /bin/promtool \
             -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
+            -v "$RUNNER_TEMP/chain2wire-metrics-secrets:/run/secrets:ro" \
             prom/prometheus:v2.53.0 check config /etc/prometheus/prometheus-kubernetes.yml
           docker run --rm --entrypoint /bin/promtool \
             -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
+            -v "$RUNNER_TEMP/chain2wire-metrics-secrets:/run/secrets:ro" \
             prom/prometheus:v2.53.0 check rules /etc/prometheus/alerts.yml
           python - <<'PY'
           import json
