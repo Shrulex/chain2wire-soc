@@ -1,0 +1,76 @@
+name: Local LIVE TLS reverse-proxy acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Caddyfile.live.local"
+      - "compose.live.tls.yaml"
+      - "compose.live.tls.smoke.yaml"
+      - "tests/fixtures/tls_upstream.py"
+      - "tests/test_live_tls_profile.py"
+      - "scripts/export_live_tls_root_ca.sh"
+      - "scripts/verify_live_tls_profile.sh"
+      - "docs/live/TLS_REVERSE_PROXY_RUNBOOK.md"
+      - ".github/workflows/live-tls-profile.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Caddyfile.live.local"
+      - "compose.live.tls.yaml"
+      - "compose.live.tls.smoke.yaml"
+      - "tests/fixtures/tls_upstream.py"
+      - "tests/test_live_tls_profile.py"
+      - "scripts/export_live_tls_root_ca.sh"
+      - "scripts/verify_live_tls_profile.sh"
+      - "docs/live/TLS_REVERSE_PROXY_RUNBOOK.md"
+      - ".github/workflows/live-tls-profile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-tls-reverse-proxy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate Compose topology
+        run: docker compose -f compose.live.tls.smoke.yaml config --quiet
+      - name: Validate Caddy configuration
+        run: |
+          docker run --rm \
+            -v "$PWD/Caddyfile.live.local:/etc/caddy/Caddyfile:ro" \
+            caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Start isolated HTTPS proxy and disposable upstreams
+        run: docker compose -f compose.live.tls.smoke.yaml up -d
+      - name: Verify CA-validated HTTPS, upstream routing and security headers
+        run: |
+          set -Eeuo pipefail
+          trap 'docker compose -f compose.live.tls.smoke.yaml logs --no-color; docker compose -f compose.live.tls.smoke.yaml down -v' EXIT
+          mkdir -p artifacts/live-tls
+          for _ in $(seq 1 30); do
+            if docker compose -f compose.live.tls.smoke.yaml exec -T live-caddy test -s /data/caddy/pki/authorities/local/root.crt; then
+              break
+            fi
+            sleep 1
+          done
+          docker compose -f compose.live.tls.smoke.yaml cp live-caddy:/data/caddy/pki/authorities/local/root.crt artifacts/live-tls/root.crt
+          curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/dashboard.headers -o artifacts/live-tls/dashboard.json https://soc.localhost:8443/healthz
+          curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/api.headers -o artifacts/live-tls/api.json https://api.soc.localhost:8443/healthz
+          grep -qi '^X-Content-Type-Options: nosniff' artifacts/live-tls/dashboard.headers
+          grep -qi '^X-Frame-Options: DENY' artifacts/live-tls/dashboard.headers
+          grep -q '"backend": "live-dashboard"' artifacts/live-tls/dashboard.json
+          grep -q '"backend": "live-api"' artifacts/live-tls/api.json
+          sha256sum artifacts/live-tls/root.crt
+      - name: Upload TLS acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-tls-reverse-proxy-acceptance
+          path: artifacts/live-tls/
+          if-no-files-found: ignore
+          retention-days: 30
