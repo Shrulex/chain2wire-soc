@@ -135,12 +135,9 @@ def clear_user_cache(admin: str) -> None:
 
 
 def update_user(admin: str, user: dict[str, Any]) -> None:
-    # Send only mutable fields. Keycloak's full UserRepresentation also
-    # contains read-only metadata that should not be round-tripped.
-    payload = json.dumps({
-        "enabled": bool(user.get("enabled", True)),
-        "attributes": user.get("attributes") or {},
-    }).encode()
+    # Preserve the complete UserRepresentation; omitting username/email on a
+    # PUT can make Keycloak mark the account as not fully configured.
+    payload = json.dumps(user).encode()
     request = Request(
         f"{BASE}/admin/realms/{REALM}/users/{user['id']}",
         data=payload,
