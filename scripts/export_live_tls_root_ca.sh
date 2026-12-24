@@ -9,6 +9,7 @@ OUTPUT=".local-secrets/tls/chain2wire-live-root-ca.crt"
 mkdir -p "$(dirname "$OUTPUT")"
 
 for _ in $(seq 1 30); do
+  curl --insecure --silent --output /dev/null "https://soc.localhost:${LIVE_TLS_PORT:-8443}/" || true
   if "${COMPOSE[@]}" "${PROFILE_ARGS[@]}" exec -T live-caddy test -s /data/caddy/pki/authorities/local/root.crt; then
     break
   fi
