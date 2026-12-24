@@ -1,8 +1,8 @@
 # M4-E2 deterministic verification/provenance ablation — 24 December 2026
 
-**Workflow:** [Run #51507887958](https://github.com/Shrulex/chain2wire-soc/actions/runs/51507887958)  
-**Source commit:** `372e520f805df5086dac568cda03cfc6dcfc08da`  
-**Artifact:** `deterministic-verification-ablation`, SHA-256 `a37449cd9045d9d187fd9e9890035a4a9cd7cb57ec5b3674f9f1e91a840376d1`.
+**Workflow:** [Run #51513619317](https://github.com/Shrulex/chain2wire-soc/actions/runs/51513619317)  
+**Source commit:** `fffbdb4618bc7352562e224ef961f264ea17163a`  
+**Artifact:** `deterministic-verification-ablation`, SHA-256 `e25a25716a7c41a2aa78fc3e717f284e8183aefcadc28fc41f5583037f00ae56`.
 
 ## Protocol correction
 
