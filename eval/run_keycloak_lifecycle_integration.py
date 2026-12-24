@@ -345,6 +345,11 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
         analyst["enabled"] = False
         update_user(admin, analyst)
         clear_user_cache(admin)
+        remaining_status, remaining_users = http_json(
+            f"{BASE}/admin/realms/{REALM}/users?username=soc-analyst&exact=true",
+            token=admin,
+        )
+        assert remaining_status == 200 and not remaining_users
         assert user_token_fails("soc-analyst")
         # Explicit revocation is the immediate deprovisioning mechanism.
         admin_token_value = user_token("soc-admin")
