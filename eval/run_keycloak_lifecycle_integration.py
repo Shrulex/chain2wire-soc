@@ -194,9 +194,71 @@ def _decode_claims(token: str) -> dict[str, Any]:
     return jwt.decode(token, options={"verify_signature": False, "verify_aud": False})
 
 
+def configure_soc_user_profile(admin: str) -> dict[str, Any]:
+    """Register SOC custom attributes through Keycloak's supported User Profile REST API."""
+    url = f"{BASE}/admin/realms/{REALM}/users/profile"
+    status, profile = http_json(url, token=admin)
+    if status != 200 or not isinstance(profile, dict):
+        raise RuntimeError(f"Keycloak user-profile read failed: HTTP {status}")
+    profile = dict(profile)
+    profile["unmanagedAttributePolicy"] = "DISABLED"
+    attributes = list(profile.get("attributes") or [])
+    by_name = {item.get("name"): item for item in attributes if isinstance(item, dict)}
+    for name, display_name in (
+        ("tenant_id", "SOC tenant ID"),
+        ("soc_role", "SOC role"),
+    ):
+        attribute = dict(by_name.get(name) or {})
+        attribute.update({
+            "name": name,
+            "displayName": display_name,
+            "multivalued": False,
+            "permissions": {"view": ["admin"], "edit": ["admin"]},
+        })
+        if name in by_name:
+            attributes = [attribute if item.get("name") == name else item for item in attributes]
+        else:
+            attributes.append(attribute)
+    profile["attributes"] = attributes
+    payload = json.dumps(profile).encode()
+    request = Request(
+        url, data=payload,
+        headers={"Authorization": f"Bearer {admin}", "Content-Type": "application/json"},
+        method="PUT",
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            update_status = response.status
+            response.read()
+    except HTTPError as exc:
+        raise RuntimeError(f"Keycloak user-profile update failed: HTTP {exc.code}") from exc
+    if update_status not in (200, 204):
+        raise RuntimeError(f"Keycloak user-profile update returned HTTP {update_status}")
+    verify_status, verified = http_json(url, token=admin)
+    verified_attributes = {
+        item.get("name"): item for item in verified.get("attributes", [])
+        if isinstance(item, dict)
+    } if isinstance(verified, dict) else {}
+    if (
+        verify_status != 200
+        or verified.get("unmanagedAttributePolicy") != "DISABLED"
+        or not {"tenant_id", "soc_role"}.issubset(verified_attributes)
+    ):
+        raise RuntimeError("Keycloak SOC user-profile attributes were not persisted")
+    for name in ("tenant_id", "soc_role"):
+        if verified_attributes[name].get("permissions") != {"view": ["admin"], "edit": ["admin"]}:
+            raise RuntimeError(f"Keycloak {name} permissions are not admin-only")
+    return {
+        "unmanaged_attribute_policy": verified["unmanagedAttributePolicy"],
+        "managed_attributes": ["tenant_id", "soc_role"],
+        "admin_only_view_edit": True,
+    }
+
+
 def run_keycloak_lifecycle() -> dict[str, Any]:
     wait_for_keycloak()
     admin = admin_token()
+    user_profile = configure_soc_user_profile(admin)
     analyst = get_user(admin, "soc-analyst")
     admin_user = get_user(admin, "soc-admin")
     foreign = get_user(admin, "soc-foreign-tenant")
@@ -220,6 +282,7 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
         "provider": "Keycloak 26.3.3",
         "issuer": os.environ["SOC_JWT_ISSUER"],
         "client_id": CLIENT_ID,
+        "user_profile": user_profile,
         "tests": {},
         "limitations": [
             "JWT role changes apply to newly issued tokens; old access tokens remain valid until expiry or explicit jti revocation.",
