@@ -2,7 +2,7 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** 24 December 2026 evidence update; merged-main baseline `319c11758ec781ccc3a15f850c2b360be645c96d`; align figures/screenshots with the final local demo before presenting.
+**Status:** 24 December 2026 evidence update; merged-main baseline `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`; align figures/screenshots with the final local demo before presenting.
 
 ## Slide 1 — Title
 - Chain2Wire-SOC: provenance-aware security operations for multi-stage CI/CD attack investigation.
