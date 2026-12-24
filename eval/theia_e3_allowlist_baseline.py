@@ -35,8 +35,10 @@ def _day_bounds_ns(day: int) -> tuple[int, int]:
     return int(start.timestamp() * 1_000_000_000), int(end.timestamp() * 1_000_000_000)
 
 
-def _active_process_ids(connection: Any, event_path: str) -> dict[str, set[str]]:
-    bounds = {name: [_day_bounds_ns(day) for day in days] for name, days in SPLIT_DAYS.items()}
+def _active_process_ids(
+    connection: Any, event_path: str, split_days: dict[str, tuple[int, ...]]
+) -> dict[str, set[str]]:
+    bounds = {name: [_day_bounds_ns(day) for day in days] for name, days in split_days.items()}
     clauses: list[str] = []
     params: list[Any] = [event_path]
     for split, day_bounds in bounds.items():
@@ -109,7 +111,16 @@ def _command_feature(command: str, mode: str) -> str:
     raise ValueError("cmd_mode must be executable or full")
 
 
-def run_theia_allowlist_baseline(dataset_dir: str | Path) -> dict[str, Any]:
+def run_theia_allowlist_baseline(
+    dataset_dir: str | Path, protocol: str = "canonical"
+) -> dict[str, Any]:
+    if protocol == "canonical":
+        split_days = SPLIT_DAYS
+    elif protocol == "strict_chronological":
+        # Train on 10 April, validate on 11 April, and retain 12–13 April as test.
+        split_days = {"train": (10,), "validation": (11,), "test": (12, 13)}
+    else:
+        raise ValueError("protocol must be canonical or strict_chronological")
     root = Path(dataset_dir)
     required = (
         "event_table.parquet",
@@ -129,7 +140,7 @@ def run_theia_allowlist_baseline(dataset_dir: str | Path) -> dict[str, Any]:
         process_path = str((root / "process_node_table.parquet").resolve())
         labels_path = str((root / "reapr_node_labels.parquet").resolve())
 
-        active = _active_process_ids(connection, event_path)
+        active = _active_process_ids(connection, event_path, split_days)
         process_rows = connection.execute(
             """
             SELECT node_uuid, CAST(index_id AS VARCHAR), COALESCE(path, ''), COALESCE(cmd, '')
@@ -185,13 +196,21 @@ def run_theia_allowlist_baseline(dataset_dir: str | Path) -> dict[str, Any]:
         if not train_nodes or not validation_nodes or not test_nodes:
             raise ValueError("canonical T3 train/validation/test split produced an empty process set")
 
+        # The chronological sensitivity baseline learns only from earlier, unlabelled
+        # process nodes. Attack/contaminated labels are never allowed into its vocabulary.
+        train_vocabulary_nodes = (
+            train_nodes - attacks - contaminated
+            if protocol == "strict_chronological"
+            else train_nodes
+        )
         train_paths = {
-            process_by_id[node_id][0] for node_id in train_nodes if process_by_id[node_id][0]
+            process_by_id[node_id][0]
+            for node_id in train_vocabulary_nodes if process_by_id[node_id][0]
         }
         train_commands = {
             mode: {
                 _command_feature(process_by_id[node_id][1], mode)
-                for node_id in train_nodes if process_by_id[node_id][1]
+                for node_id in train_vocabulary_nodes if process_by_id[node_id][1]
             }
             for mode in ("executable", "full")
         }
@@ -235,7 +254,8 @@ def run_theia_allowlist_baseline(dataset_dir: str | Path) -> dict[str, Any]:
             "used_for_threshold_tuning": False,
         }
         return {
-            "experiment": "theia-e3-reapr-t3-allowlist-diagnostic-0.1.0",
+            "experiment": "theia-e3-reapr-t3-allowlist-diagnostic-0.2.0",
+            "evaluation_protocol": protocol,
             "dataset": {
                 "id": "alafage/darpa_tc_e3_theia",
                 "revision": DATASET_REVISION,
@@ -244,18 +264,21 @@ def run_theia_allowlist_baseline(dataset_dir: str | Path) -> dict[str, Any]:
             },
             "split": {
                 "timezone": TIMEZONE,
-                "t3_days": ["2018-04-10", "2018-04-11", "2018-04-12", "2018-04-13"],
-                "train_days": ["2018-04-11"],
-                "validation_days": ["2018-04-10"],
-                "test_days": ["2018-04-12", "2018-04-13"],
+                "t3_days": [f"2018-04-{day:02d}" for day in sorted({day for days in split_days.values() for day in days})],
+                "train_days": [f"2018-04-{day:02d}" for day in split_days["train"]],
+                "validation_days": [f"2018-04-{day:02d}" for day in split_days["validation"]],
+                "test_days": [f"2018-04-{day:02d}" for day in split_days["test"]],
                 "train_active_process_count": len(train_nodes),
+                "train_vocabulary_process_count": len(train_vocabulary_nodes),
+                "labelled_train_nodes_excluded_from_vocabulary": len(train_nodes.intersection(attacks | contaminated)) if protocol == "strict_chronological" else 0,
                 "test_active_process_count": len(test_nodes),
                 "test_contaminated_excluded": len(test_contaminated),
                 "test_scoring_universe": len(test_universe),
                 "test_attack_process_count": len(test_attacks),
                 "test_unlabelled_process_count_treated_as_benign": len(test_universe - test_attacks),
                 "unmatched_label_count": len(unmatched_labels),
-                "grouping": "canonical temporal split; no T1/T2 rows used",
+                "grouping": "T3 temporal split; no T1/T2 rows used",
+                "strict_train_before_validation": max(split_days["train"]) < min(split_days["validation"]),
             },
             "validation": validation_summary,
             "results": results,
@@ -281,8 +304,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset-dir", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--protocol", choices=("canonical", "strict_chronological"), default="canonical")
     args = parser.parse_args()
-    report = run_theia_allowlist_baseline(args.dataset_dir)
+    report = run_theia_allowlist_baseline(args.dataset_dir, protocol=args.protocol)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
