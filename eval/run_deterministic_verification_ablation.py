@@ -80,10 +80,13 @@ def evaluate_scenarios(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _verdict_text(value: Any) -> str:
+    return str(value.value) if hasattr(value, "value") else str(value)
+
 def _require_expected(name: str, result: SandboxVerdict, expected: VerificationVerdict) -> None:
     if result.verdict != expected:
         raise RuntimeError(
-            f"{name} returned {getattr(result.verdict, \"value\", result.verdict)}; expected {expected.value}; "
+            f"{name} returned {_verdict_text(result.verdict)}; expected {expected.value}; "
             f"error={result.error_summary!r}"
         )
 
