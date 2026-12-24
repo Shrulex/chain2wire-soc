@@ -31,3 +31,33 @@ def test_checkpoint_affine_scaler_matches_standard_z_score():
 def test_wilson_interval_is_bounded_and_non_degenerate():
     low, high = _wilson_interval(5, 100)
     assert 0.0 <= low < 0.05 < high <= 1.0
+
+
+
+def test_independent_benign_tta_is_prediction_before_update_and_records_limits():
+    pytest.importorskip("river")
+    from types import SimpleNamespace
+    from eval.run_cesnet_gnn_benign import _logistic_tta_benign_evaluation
+
+    record = SimpleNamespace(
+        capture_id="W-2022-44:2022-10-31",
+        edge_features=np.asarray([
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [2.0, 2.0, 2.0, 2.0, 2.0],
+        ], dtype=np.float64),
+    )
+    baseline = {
+        "coefficients": [[0.1, 0.1, 0.1, 0.1, 0.1]],
+        "intercept": [-1.0],
+    }
+    result = _logistic_tta_benign_evaluation(
+        [record], AffineScaler([0.0] * 5, [1.0] * 5),
+        baseline, 0.5, seed=42,
+    )
+    assert result["target_benign_flows"] == 3
+    assert result["max_updates_per_day"] == 100
+    assert result["attack_recall_and_poisoning_rate"].startswith("not estimable")
+    assert result["feedback_source"].startswith("model probability")
+    assert 0.0 <= result["frozen_false_positive_rate"] <= 1.0
+    assert 0.0 <= result["adapted_false_positive_rate"] <= 1.0
