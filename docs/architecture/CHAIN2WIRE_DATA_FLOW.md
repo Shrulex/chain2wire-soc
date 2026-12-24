@@ -1,6 +1,6 @@
 # Chain2Wire-SOC architecture and data-flow diagrams
 
-**Evidence baseline:** `319c11758ec781ccc3a15f850c2b360be645c96d` (main, 2026-12-24; PR #283). These diagrams describe the repository's current tested lab architecture; they are not a deployment topology guarantee. Confirm service names and environment settings against the Compose files before changing infrastructure.
+**Evidence baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (main, 2026-12-24; PR #284). These diagrams describe the repository's current tested lab architecture; they are not a deployment topology guarantee. Confirm service names and environment settings against the Compose files before changing infrastructure.
 
 ## 1. Logical event and evidence flow
 
