@@ -133,3 +133,15 @@ Chain2Wire-SOC has a substantial integrated SOC implementation and repeatable co
 3. THEIA E3 public mirror: https://huggingface.co/datasets/alafage/darpa_tc_e3_theia.
 4. Official THEIA/REAPr evaluation implementation: https://github.com/lorenzo9uerra/theseus.
 5. THEIA/Theseus evaluation protocol preprint: https://arxiv.org/abs/2608.01454.
+
+
+## Additional THEIA sensitivity experiment (24 December 2026)
+
+A separate strict chronological sensitivity run was added after the canonical Theseus-comparable baseline. It uses 10 April 2018 for training, 11 April for validation and 12–13 April for test (US/Eastern), excluding attack- and contaminated-labelled training processes from benign vocabulary construction. The canonical and strict protocols are retained as separate outputs.
+
+| Strict chronological baseline | TP | FP | FN | TN | Precision | Recall | F1 | FPR | MCC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Executable novelty | 61 | 104 | 6 | 77,388 | 36.97% | 91.04% | 52.59% | 0.134% | 0.580 |
+| Full-command novelty | 63 | 7,412 | 4 | 70,080 | 0.843% | 94.03% | 1.67% | 9.565% | 0.084 |
+
+The 77,559-process test scoring universe contains 67 attack-labelled positives; contaminated processes are excluded and unlabelled process nodes are treated as benign only under the audited T3 protocol. This one-slice sensitivity result is not a causal comparison because the training window and resulting vocabulary differ from the canonical split. No confidence interval or multi-seed result is claimed. The executable novelty baseline is still not a GNN or cross-layer provenance detector and does not test the central Chain2Wire hypothesis. Evidence: [workflow #51443043375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043375).
