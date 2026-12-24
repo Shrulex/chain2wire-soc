@@ -48,9 +48,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "v1.0.0-rc.1" >/dev/null 2>&1; then
-            gh release create "v1.0.0-rc.1" \
-              --title "Chain2Wire-SOC v1.0.0-rc.1 — Research/Lab Candidate" \
-              --notes-file docs/release/V1.0.0_RC_NOTES.md \
-              --prerelease
+          if git ls-remote --exit-code --tags origin "refs/tags/v1.0.0-rc.1" >/dev/null 2>&1; then
+            if ! gh release view "v1.0.0-rc.1" >/dev/null 2>&1; then
+              gh release create "v1.0.0-rc.1" \
+                --title "Chain2Wire-SOC v1.0.0-rc.1 — Research/Lab Candidate" \
+                --notes-file docs/release/V1.0.0_RC_NOTES.md \
+                --prerelease
+            fi
+          else
+            echo "Tag gate not yet satisfied; no release is published on this event."
           fi
