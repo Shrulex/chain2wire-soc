@@ -332,15 +332,21 @@ def run(phase: str) -> dict:
     elif phase == "recovery":
         admin = _wait_for_admin()
         try:
-            recovered_brokers = admin.describe_cluster()
+            cluster_info = admin.describe_cluster()
         finally:
             admin.close()
+        broker_nodes = cluster_info.get("brokers", []) if isinstance(cluster_info, dict) else []
         recovered_broker_ids = sorted({
-            int(broker.nodeId) for broker in recovered_brokers
-            if getattr(broker, "nodeId", -1) is not None and int(broker.nodeId) >= 0
+            int(node.get("node_id", node.get("nodeId", -1)))
+            for node in broker_nodes
+            if isinstance(node, dict)
+            and int(node.get("node_id", node.get("nodeId", -1))) >= 0
         })
         if recovered_broker_ids != [0, 1, 2]:
-            raise RuntimeError(f"expected broker node IDs [0, 1, 2], observed {recovered_broker_ids}")
+            raise RuntimeError(
+                f"expected broker node IDs [0, 1, 2], observed {recovered_broker_ids}; "
+                f"cluster_info_keys={sorted(cluster_info) if isinstance(cluster_info, dict) else type(cluster_info).__name__}"
+            )
         partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(60, 90))
@@ -348,6 +354,7 @@ def run(phase: str) -> dict:
         result = {
             "recovered_broker_count": len(recovered_broker_ids),
             "recovered_broker_ids": recovered_broker_ids,
+            "recovered_cluster_id": cluster_info.get("cluster_id") if isinstance(cluster_info, dict) else None,
             "partition_metadata_after_recovery": [
                 {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
