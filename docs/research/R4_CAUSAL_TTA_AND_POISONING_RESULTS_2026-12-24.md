@@ -56,3 +56,12 @@ The bounded forced-drift replay used 1,964 held-out malicious feature rows repea
 **Negative result:** TTA did not improve FPR or attack recall in this experiment. Pseudo-label self-training admitted 8 malicious updates across the three seeds, and the forced replay admitted 100 attack updates before its cap. Do not claim safe online adaptation or improved detection.
 
 **Still open:** independent attack-family benchmark, independent analyst-confirmed benign feedback, online rollback/recovery under adversarial label corruption, and end-to-end production alert delivery latency.
+
+
+## Durable quarantine implementation added in the current follow-up
+
+The current follow-up adds `SQLitePseudoLabelQuarantine` and `QuarantinedFeatureAdapter`. Candidate feature vectors are persisted transactionally in SQLite with source-event ID, confidence, status, reviewer identity and an append-only audit table. The database uses WAL/FULL synchronous mode and restrictive file permissions. Candidate staging never changes the adapter. The wrapper applies an update only after an upstream caller supplies an authorized reviewer identity and explicit benign confirmation; committed updates are rehydrated after process restart. Authorized rollback restores the adapter baseline, marks committed entries rolled back and rejects all pending candidates. Tests cover persistence across reopen, unauthorized approval/rollback, malicious rejection, idempotency, pending-capacity bounds, rehydration and rollback.
+
+The R4 experiment now compares the unsafe confidence-only self-training control against the persistent quarantine path. The offline experiment intentionally supplies no human reviewer to the production path: all candidates remain pending and the adapter remains frozen. The ground-truth oracle branch is explicitly an upper bound only. The experiment's adversarial replay stresses the quarantine capacity and authorized rollback.
+
+**Remaining boundary:** the SQLite ledger and controller are implemented and tested, but the application must still wire a real authenticated reviewer/JWT/role/tenant authorization adapter to `review_candidate` in the deployed adaptation service. This is not inferred from a boolean supplied by an arbitrary request; deployment must enforce the trust boundary.
