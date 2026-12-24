@@ -276,7 +276,7 @@ jobs:
               "scope": "separate GitHub-hosted runner; synthetic PostgreSQL fixture",
           }
           Path(os.environ["BACKUP_FILE"]).parent.joinpath("restore-report.json").write_text(
-              json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+              json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
           )
           PY
           echo "PASS: encrypted remote artifact restored on a separate runner; row count and deterministic data fingerprint match."
