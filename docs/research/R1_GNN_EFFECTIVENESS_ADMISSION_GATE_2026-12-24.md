@@ -55,3 +55,10 @@ The first open item therefore remains open pending an admissible public dataset/
 - [DIVE audit](DIVE_DATASET_AUDIT.md)
 - [THEIA readiness](THEIA_E3_RESEARCH_READINESS.md)
 - [CPU GNN model workflow](https://github.com/Shrulex/chain2wire-soc/actions/workflows/gnn-optional-model-tests.yml)
+
+
+## 2026-12-24 addendum — scoped TQH-C2 experiment
+
+The earlier no-go was superseded for a narrow flow-edge task by TQH-C2 v1.2.5 (CC BY 4.0, DOI 10.5281/zenodo.23905375). Three GraphSAGE seeds were trained on Testbeds A/B/C and evaluated once on 12 held-out Testbed D captures with chronological 20% warmup context. The edge logistic baseline used identical flow-summary features and validation-only threshold selection. Full results, split details, hashes and adverse independent-benign transfer are in [TQH-C2 GraphSAGE results](TQH_C2_GRAPHSAGE_RESULTS_2026-12-24.md). Workflow run: https://github.com/Shrulex/chain2wire-soc/actions/runs/51504835457; artifact SHA-256: `2d82046156d0c915e5a3a4449246c9006467067ddd87fe860823eba93a4d6c12`.
+
+**Revised decision:** R1 is complete only as a scoped flow-edge GNN experiment. The model's independent CESNET-QUIC22 known-service benign FPR was 78.90% (80,013 flows; day-cluster bootstrap 95% 77.59–79.90%), versus 8.01% for the edge logistic baseline. The external result demonstrates poor transfer and blocks production detector promotion. Testbed D shares the Merlin C2 family with training Testbed B, so the held-out test is cross-profile rather than adversary-family independent. The central cross-layer provenance and deterministic-verification thesis remains unproven.
