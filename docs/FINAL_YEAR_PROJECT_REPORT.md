@@ -3,14 +3,14 @@
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 24 December 2026  
-**Implementation baseline:** main d28a7abda5eeece21c973049f0409f354f2a9ba1  
+**Implementation baseline:** main `8d057505e8d93f283440e1171abca78820c9303e` (PR #280; 24 December 2026).
 **Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
 
 ## Abstract
 
 Chain2Wire-SOC is a security-operations pipeline intended to investigate multi-stage software supply-chain and CI/CD attacks by correlating code, build, host, network and security telemetry. It combines a streaming ingestion path, normalized event processing, evidence persistence, investigator–challenger–judge triage, provenance/context association, a read-only API/dashboard surface, and separate DEMO and LIVE execution profiles.
 
-The implementation has passed repeatable CPU/contract, dependency-security, relay, full dual-runtime Compose, automated security-audit and bounded k6 load tests. The hosted Render surface passes a 20-check read-only smoke test. Public-data evaluations now include CAM-LDS, THEIA E3/REAPr, a three-seed TQH-C2 GraphSAGE flow-edge benchmark, an independent CESNET known-service benign/TTA evaluation, and a repo-disjoint Bastet vulnerability-finding ICJ comparison. A runtime-derived Foundry/sinkhole mechanism ablation is also recorded.
+The implementation has passed repeatable CPU/contract, dependency-security, relay, full dual-runtime Compose, automated security-audit and bounded k6 load tests. On merged main `8d057505e8d93f283440e1171abca78820c9303e`, a 19-workflow validation sweep completed successfully, including current-head DEMO/LIVE, OIDC, Redpanda HA, GNN, TTA, ICJ and verifier workflows (runs #51541817682 and #51541817719–#51541817790). The hosted Render surface passes a 20-check read-only smoke test. Public-data evaluations now include CAM-LDS, THEIA E3/REAPr, a three-seed TQH-C2 GraphSAGE flow-edge benchmark, an independent CESNET known-service benign/TTA evaluation, and a repo-disjoint Bastet vulnerability-finding ICJ comparison. A runtime-derived Foundry/sinkhole mechanism ablation is also recorded.
 
 The results are mixed and include important negative findings. TQH-C2 GraphSAGE scores highly on a Testbed-D profile holdout but has 78.90% false positives on the independent CESNET benign cohort. Gated TTA does not improve the edge-logistic benign FPR. Bastet ICJ does not outperform text-only LLM or TF-IDF. The four-case verifier mechanism result is circular and does not prove independent detection lift. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven. Production LIVE remains NO-GO pending durable off-host recovery, multi-broker failover, identity lifecycle, browser E2E, independent security review and real-world effectiveness evidence.
 
