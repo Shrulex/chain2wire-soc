@@ -68,6 +68,7 @@ class GatedFeatureAdapter:
         self._variance = [1.0] * self.feature_count
         self._baseline_variance = [1.0] * self.feature_count
         self._initialized = True
+        self.adaptation_count = 0
 
     def _validate(self, values: Sequence[float]) -> None:
         if len(values) != self.feature_count:
