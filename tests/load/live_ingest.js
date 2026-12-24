@@ -15,7 +15,7 @@ export const options = {
       timeUnit: "1s",
       duration: "600s",
       preAllocatedVUs: 10,
-      maxVUs: 20,
+      maxVUs: 10,
     },
     burst_backpressure: {
       executor: "ramping-arrival-rate",
@@ -23,7 +23,7 @@ export const options = {
       startRate: 10,
       timeUnit: "1s",
       preAllocatedVUs: 20,
-      maxVUs: 40,
+      maxVUs: 30,
       stages: [
         { duration: "60s", target: 50 },
         { duration: "60s", target: 10 },
