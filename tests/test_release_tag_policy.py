@@ -22,6 +22,8 @@ def test_lab_release_tag_is_gated_by_all_mainline_acceptance_workflows():
         "Local LIVE TLS reverse-proxy acceptance",
         "Keycloak OIDC identity lifecycle and RBAC integration",
         "Deterministic verification provenance ablation",
+        "Kubernetes LIVE manifest validation",
+        "Chain2Wire-SOC optional GNN model tests",
     )
     for name in required:
         assert f"- {name}" in workflow
