@@ -187,6 +187,10 @@ def _load_checkpoint(output_dir: Path):
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    if not np.allclose(baseline["edge_scaler"]["mean"], scalers["edge_mean"]):
+        raise ValueError("logistic and GNN edge-scaler means differ")
+    if not np.allclose(baseline["edge_scaler"]["scale"], scalers["edge_scale"]):
+        raise ValueError("logistic and GNN edge-scaler scales differ")
     return model, node_scaler, edge_scaler, float(metadata["validation_threshold"]), baseline, checkpoint_path, baseline_path
 
 
@@ -240,6 +244,11 @@ def run() -> dict[str, Any]:
     valid_frame = frame.loc[valid].copy().reset_index(drop=True)
     if not len(valid_frame):
         raise RuntimeError("no valid CESNET flows after numeric feature validation")
+    daily_counts = valid_frame.groupby("capture_id").size()
+    eligible_days = daily_counts[daily_counts >= 2].index
+    eligible_mask = valid_frame["capture_id"].isin(eligible_days).to_numpy()
+    valid_frame = valid_frame.loc[eligible_mask].reset_index(drop=True)
+    edge_features = edge_features[valid][eligible_mask]
     dummy_labels = np.zeros(len(valid_frame), dtype=np.int64)
     records = build_capture_graphs(valid_frame, edge_features, dummy_labels, warmup_fraction=0.2)
     if not records:
@@ -295,6 +304,7 @@ def run() -> dict[str, Any]:
             "attack_labels_present": False,
             "flows_after_numeric_validation": int(len(valid_frame)),
             "daily_graph_count": len(records),
+            "daily_groups_excluded_for_fewer_than_two_flows": int((daily_counts < 2).sum()),
             "source_client_ips_anonymized_by_dataset_paper": True,
             "raw_ips_sni_user_agents_payloads_saved": False,
             "cache_files": {
