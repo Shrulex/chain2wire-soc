@@ -52,6 +52,9 @@ spec:
             - name: kafka-client
               mountPath: /etc/chain2wire/kafka
               readOnly: true
+            - name: metrics-auth
+              mountPath: /run/secrets
+              readOnly: true
             - name: tmp
               mountPath: /tmp
           readinessProbe:
@@ -85,6 +88,13 @@ spec:
           secret:
             secretName: chain2wire-live-api-kafka-client
             defaultMode: 0440
+        - name: metrics-auth
+          secret:
+            secretName: chain2wire-live-metrics
+            defaultMode: 0400
+            items:
+              - key: metrics-token
+                path: metrics-token
         - name: tmp
           emptyDir:
             sizeLimit: 128Mi
