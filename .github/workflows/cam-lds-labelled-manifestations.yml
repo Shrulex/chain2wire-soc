@@ -8,6 +8,14 @@ on:
       - "tests/test_cam_lds_manifestations.py"
       - "tests/test_cam_lds_grouped_baseline.py"
       - ".github/workflows/cam-lds-labelled-manifestations.yml"
+  push:
+    branches: [main]
+    paths:
+      - "eval/cam_lds_manifestations.py"
+      - "eval/cam_lds_grouped_baseline.py"
+      - "tests/test_cam_lds_manifestations.py"
+      - "tests/test_cam_lds_grouped_baseline.py"
+      - ".github/workflows/cam-lds-labelled-manifestations.yml"
   workflow_dispatch:
 
 permissions:
