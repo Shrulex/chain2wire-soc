@@ -41,11 +41,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
       - name: Evaluate exact-main release gates and create immutable lab RC tag
+        id: release_gate
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.3"
       - name: Publish GitHub prerelease with exact-main evidence summary
+        if: steps.release_gate.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
