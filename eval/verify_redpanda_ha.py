@@ -145,10 +145,17 @@ def wait_for_partition_leaders(
     )
 
 
-def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) -> None:
+def _produce(
+    message_ids: range,
+    *,
+    bootstrap_servers: list[str] | None = None,
+    target_rate_per_second: float = 10.0,
+) -> dict:
+    if target_rate_per_second <= 0:
+        raise ValueError("target_rate_per_second must be positive")
     producer = KafkaProducer(
         bootstrap_servers=bootstrap_servers or BOOTSTRAP.split(","),
-        client_id="chain2wire-ha-producer",
+        client_id="chain2wire-ha-sustained-producer",
         acks="all",
         retries=3,
         retry_backoff_ms=500,
@@ -158,12 +165,20 @@ def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) 
         key_serializer=None,
         value_serializer=None,
     )
+    message_ids = list(message_ids)
+    started = time.monotonic()
+    start_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     try:
-        for message_id in message_ids:
+        for index, message_id in enumerate(message_ids):
+            scheduled = started + (index / target_rate_per_second)
+            delay = scheduled - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
             payload = json.dumps({
                 "id": message_id,
                 "tenant": f"tenant-{message_id % 3}",
-                "event": "ha-replication-probe",
+                "event": "ha-sustained-acceptance",
+                "producer_timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }, sort_keys=True).encode()
             producer.send(TOPIC, key=str(message_id).encode(), value=payload).get(timeout=30)
         producer.flush(timeout=30)
@@ -175,6 +190,16 @@ def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) 
         raise
     else:
         producer.close(timeout=10)
+    elapsed = time.monotonic() - started
+    return {
+        "message_count": len(message_ids),
+        "target_rate_per_second": target_rate_per_second,
+        "elapsed_seconds": elapsed,
+        "observed_acknowledged_rate_per_second": (len(message_ids) / elapsed) if elapsed else 0.0,
+        "start_utc": start_utc,
+        "end_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "acknowledgements": "acks=all",
+    }
 
 
 def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> str:
@@ -205,7 +230,7 @@ def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> 
 
 
 def _consume_expected() -> dict:
-    expected = set(range(90))
+    expected = set(range(900))
     observed: set[int] = set()
     unexpected: set[int] = set()
     consumer = KafkaConsumer(
@@ -222,7 +247,8 @@ def _consume_expected() -> dict:
         request_timeout_ms=15_000,
         api_version_auto_timeout_ms=10_000,
     )
-    deadline = time.time() + 90
+    drain_started = time.monotonic()
+    deadline = time.time() + 180
     try:
         while time.time() < deadline and not expected.issubset(observed):
             records = consumer.poll(timeout_ms=1_000, max_records=500)
@@ -247,6 +273,7 @@ def _consume_expected() -> dict:
         "missing_acknowledged_messages": missing,
         "unacknowledged_probe_visible_after_recovery": 999 in unexpected,
         "unexpected_message_ids": sorted(unexpected),
+        "backlog_drain_seconds": time.monotonic() - drain_started,
     }
 
 
@@ -263,12 +290,16 @@ def _record(phase: str, result: dict) -> None:
         "replication_factor": 3,
         "raft_quorum": "2 of 3 replicas",
         "producer_acks": "all",
+        "sustained_rate_target_per_second": 10,
+        "messages_per_phase": 300,
         "bootstrap_servers": "redpanda-0/1/2 internal Docker network",
     }
     report["limitations"] = [
         "Three brokers share one Docker host and one failure domain; this is a quorum/failover lab, not multi-AZ or host-loss HA.",
         "Plaintext Kafka is isolated to a private test-only Docker network; production TLS/SASL/ACL deployment is a separate control.",
         "The test validates Kafka replication and client recovery, not PostgreSQL/object-store multi-region failover.",
+        "The measured broker_recovery_seconds starts when the recovery phase process begins, after the workflow restarts both stopped brokers; it includes broker join and stable partition leader/ISR convergence, not the external Docker restart command.",
+        "Backlog drain is measured by consuming all 900 acknowledged records after the recovery production phase; it is a bounded single-host lab measurement, not a production queue SLO.",
     ]
     RESULTS_PATH.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -286,13 +317,14 @@ def run(phase: str) -> dict:
         finally:
             admin.close()
         partitions = wait_for_partition_leaders(allowed_leaders={0, 1, 2})
-        _produce(range(0, 30))
+        production = _produce(range(0, 300))
         result = {
             "partition_replication": [
                 {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
             ],
-            "acknowledged_message_ids": [0, 29],
+            "acknowledged_message_ids": [0, 299],
+            "sustained_production": production,
         }
     elif phase == "single-broker-down":
         # Do not bootstrap through the deliberately stopped broker; kafka-python
@@ -303,14 +335,15 @@ def run(phase: str) -> dict:
             allowed_leaders={1, 2},
         )
         print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
-        _produce(range(30, 60), bootstrap_servers=surviving)
+        production = _produce(range(300, 600), bootstrap_servers=surviving)
         result = {
             "partition_state": partitions,
             "partition_metadata_after_one_broker_loss": [
                 {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
             ],
-            "acknowledged_message_ids": [30, 59],
+            "acknowledged_message_ids": [300, 599],
+            "sustained_production_during_broker_loss": production,
         }
     elif phase == "quorum-loss":
         # Only broker 2 remains reachable; one of three Raft replicas cannot form a majority.
@@ -330,6 +363,8 @@ def run(phase: str) -> dict:
             "live_brokers": 1,
         }
     elif phase == "recovery":
+        recovery_started = time.monotonic()
+        recovery_started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         admin = _wait_for_admin()
         try:
             cluster_info = admin.describe_cluster()
@@ -348,8 +383,9 @@ def run(phase: str) -> dict:
                 f"cluster_info_keys={sorted(cluster_info) if isinstance(cluster_info, dict) else type(cluster_info).__name__}"
             )
         partitions = wait_for_partition_leaders(timeout_seconds=180, allowed_leaders={0, 1, 2})
+        broker_recovery_seconds = time.monotonic() - recovery_started
         print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
-        _produce(range(60, 90))
+        production = _produce(range(600, 900))
         consumed = _consume_expected()
         result = {
             "recovered_broker_count": len(recovered_broker_ids),
@@ -359,7 +395,11 @@ def run(phase: str) -> dict:
                 {"partition": p["partition"], "replicas": p["replicas"], "isr_metadata": p["isr"], "leader": p["leader"]}
                 for p in partitions
             ],
-            "acknowledged_message_ids": [60, 89],
+            "acknowledged_message_ids": [600, 899],
+            "broker_recovery_seconds": broker_recovery_seconds,
+            "recovery_started_utc": recovery_started_utc,
+            "recovery_completed_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "sustained_production_after_recovery": production,
             "consumption": consumed,
         }
     else:
