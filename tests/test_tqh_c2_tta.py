@@ -91,3 +91,21 @@ def test_temporal_drift_diagnostic_rejects_misaligned_inputs_and_invalid_time():
     frame.loc[0, "ts"] = float("nan")
     with pytest.raises(ValueError, match="timestamps must be finite"):
         temporal_drift_diagnostic(frame, np.array([0]), np.array([False]))
+
+
+
+def test_temporal_drift_diagnostic_handles_benign_only_capture_without_inventing_delay():
+    frame = pd.DataFrame({
+        "capture_id": ["benign-only", "benign-only"],
+        "ts": [1.0, 2.0],
+    })
+    result = temporal_drift_diagnostic(
+        frame,
+        np.array([0, 0]),
+        np.array([False, True]),
+    )
+    assert result["attack_captures"] == 0
+    assert result["attack_captures_with_post_onset_drift_signal"] == 0
+    assert result["median_post_onset_signal_delay_seconds"] is None
+    assert result["benign_captures"] == 1
+    assert result["benign_captures_with_any_drift_signal"] == 1
