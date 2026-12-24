@@ -103,3 +103,8 @@ Chain2Wire-SOC provides a substantial integrated SOC pipeline with repeatable co
 3. THEIA E3 dataset mirror. https://huggingface.co/datasets/alafage/darpa_tc_e3_theia.
 4. Official THEIA/REAPr evaluation code. https://github.com/lorenzo9uerra/theseus.
 5. THEIA/Theseus evaluation protocol. https://arxiv.org/abs/2608.01454.
+
+
+### Chronological sensitivity analysis
+
+To test sensitivity to the canonical T3 validation-before-training ordering, a separate strict chronological allowlist diagnostic trained on 10 April, validated on 11 April, and tested on 12–13 April 2018 (US/Eastern). Attack- and contaminated-labelled training processes were excluded from benign vocabulary construction. Executable novelty yielded TP=61, FP=104, FN=6, TN=77,388 (precision 36.97%, recall 91.04%, F1 52.59%, FPR 0.134%, MCC 0.580). Full-command novelty yielded TP=63, FP=7,412, FN=4, TN=70,080 (precision 0.843%, recall 94.03%, F1 1.67%, FPR 9.565%, MCC 0.084%). The strict and canonical outputs are not pooled. The apparent improvement over the canonical executable baseline is descriptive only: the training period and learned vocabulary differ, the test contains only 67 attack-labelled processes, and no multi-seed or confidence interval is available. The result remains a deterministic novelty baseline, not a graph/provenance model or evidence for the central hypothesis. See [workflow #51443043375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043375).
