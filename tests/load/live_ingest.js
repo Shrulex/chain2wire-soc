@@ -74,3 +74,9 @@ export default function () {
     check(read, { "LIVE overview read": (r) => r.status === 200 });
   }
 }
+
+export function handleSummary(data) {
+  return {
+    "/out/k6-summary.json": JSON.stringify(data),
+  };
+}
