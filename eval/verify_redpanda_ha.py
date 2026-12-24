@@ -15,6 +15,7 @@ from kafka.errors import KafkaError
 TOPIC = "chain2wire-ha-acceptance"
 MESSAGES_PER_PHASE = 300
 SUSTAINED_RATE_PER_SECOND = 10.0
+MINIMUM_OBSERVED_RATE_PER_SECOND = 8.0
 BOOTSTRAP = os.getenv(
     "KAFKA_BOOTSTRAP_SERVERS",
     "redpanda-0:9092,redpanda-1:9092,redpanda-2:9092",
@@ -195,11 +196,15 @@ def _produce(
     else:
         producer.close(timeout=10)
     elapsed = time.monotonic() - started
+    observed_rate = (len(message_ids) / elapsed) if elapsed else 0.0
+    if message_ids and observed_rate < MINIMUM_OBSERVED_RATE_PER_SECOND:
+        raise RuntimeError(f"sustained producer rate below acceptance floor: {observed_rate:.2f} msg/s")
     return {
         "message_count": len(message_ids),
         "target_rate_per_second": target_rate_per_second,
         "elapsed_seconds": elapsed,
-        "observed_acknowledged_rate_per_second": (len(message_ids) / elapsed) if elapsed else 0.0,
+        "observed_acknowledged_rate_per_second": observed_rate,
+        "minimum_accepted_rate_per_second": MINIMUM_OBSERVED_RATE_PER_SECOND,
         "start_utc": start_utc,
         "end_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "acknowledgements": "acks=all",
@@ -297,6 +302,7 @@ def _record(phase: str, result: dict) -> None:
         "raft_quorum": "2 of 3 replicas",
         "producer_acks": "all",
         "sustained_rate_target_per_second": SUSTAINED_RATE_PER_SECOND,
+        "minimum_observed_rate_per_second": MINIMUM_OBSERVED_RATE_PER_SECOND,
         "messages_per_phase": MESSAGES_PER_PHASE,
         "bootstrap_servers": "redpanda-0/1/2 internal Docker network",
     }
