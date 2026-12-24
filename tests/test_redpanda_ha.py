@@ -5,7 +5,7 @@ pytest.importorskip("kafka")
 from eval.verify_redpanda_ha import (
     MESSAGES_PER_PHASE, MINIMUM_OBSERVED_RATE_PER_SECOND, MIN_IN_SYNC_REPLICAS,
     SUSTAINED_RATE_PER_SECOND, TOPIC,
-    _consume_expected, _expect_quorum_write_failure, _unacknowledged_probe_outcome,
+    _consume_expected, _expect_quorum_write_failure, classify_recovered_message_ids, _unacknowledged_probe_outcome,
 )
 
 
@@ -43,3 +43,25 @@ def test_unacknowledged_probe_timeout_is_not_misreported_as_guaranteed_non_deliv
     # separately and validates only the 900 positively acknowledged records.
     assert _unacknowledged_probe_outcome({999}) == "visible_after_recovery_delivery_outcome_unknown"
     assert _unacknowledged_probe_outcome(set()) == "not_observed_delivery_outcome_unknown"
+
+
+
+def test_quorum_timeout_probe_may_become_visible_after_recovery_without_duplicate():
+    expected = list(range(3 * MESSAGES_PER_PHASE))
+    report = classify_recovered_message_ids(expected + [999])
+    assert report["observed_acknowledged_messages"] == 900
+    assert report["unacknowledged_probe_visible_after_recovery"] is True
+    assert report["duplicate_message_ids"] == []
+    assert "ambiguous producer outcome" in report["quorum_loss_probe_semantics"]
+
+
+def test_recovery_rejects_duplicate_acknowledged_records():
+    expected = list(range(3 * MESSAGES_PER_PHASE))
+    with pytest.raises(AssertionError, match="duplicate message IDs"):
+        classify_recovered_message_ids(expected + [0])
+
+
+def test_recovery_rejects_missing_acknowledged_records():
+    expected = list(range(3 * MESSAGES_PER_PHASE))
+    with pytest.raises(AssertionError, match="missed acknowledged"):
+        classify_recovered_message_ids(expected[:-1])
