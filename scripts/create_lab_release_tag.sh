@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 TARGET_SHA="${1:?usage: create_lab_release_tag.sh <main-sha>}"
-TAG_NAME="${2:-v0.1.0-lab-rc.1}"
+TAG_NAME="${2:-v1.0.0-rc.1}"
 EXPECTED_BRANCH="${EXPECTED_BRANCH:-main}"
 
 if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
@@ -87,7 +87,7 @@ fi
 
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git tag -a "$TAG_NAME" "$TARGET_SHA" -m "Chain2Wire-SOC reproducible research/lab release candidate
+git tag -a "$TAG_NAME" "$TARGET_SHA" -m "Chain2Wire-SOC v1.0.0 research/lab release candidate
 
 R1: scoped flow-edge GraphSAGE benchmark; independent benign transfer limitation.
 R2: independent verifier ground truth remains an external research blocker.

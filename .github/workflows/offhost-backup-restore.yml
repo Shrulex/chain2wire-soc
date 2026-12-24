@@ -21,6 +21,7 @@ on:
       - "docs/live/OFFSITE_BACKUP_RUNBOOK.md"
       - "services/live/offsite_backup.py"
       - "tests/test_offsite_backup.py"
+      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:

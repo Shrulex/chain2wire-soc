@@ -1,6 +1,7 @@
 # Chain2Wire-SOC — Live execution and release tracker
 
-**Tracker baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (merged main; PR #292 candidate head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`).
+**Tracker baseline:** `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (main at PR #293 merge; documentation branch parent).
+**Latest merge:** `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (PR #293; fail-closed pseudo-label quarantine/rollback). **Prior tagged baseline:** `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. This tracker is being reconciled on a follow-up documentation branch; the follow-up merge SHA and exact-main runs must replace this provisional pointer.
 **Previous baseline reconciled:** `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`.
 **Policy:** zero-purchase; open-source tooling; public datasets and reproducible GitHub Actions/local environments only. No paid accounts, payment methods, or synthetic-to-real claims.
 **Evidence rule:** a checkbox is complete only when implementation, reproducible execution, artifacts, and exact commit/run evidence exist. A green workflow does not imply that its research or operational claim is proven.
@@ -36,12 +37,12 @@
 
 ## Priority 4 — Final release and submission
 
-- [x] **P4.1 — Documentation reconciliation (candidate complete).** README, operator manual, production-readiness page, final-year report, research-paper draft, presentation outline, status/acceptance report, research log, dataset manifest, architecture diagrams, key custody and benchmark protocol now identify main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` and PR #292 exact-head candidate `da22f4d163d385397b7d45282bd7f6da3cf1e62f`; negative research findings and external boundaries are retained. Reconcile again to final main SHA after merge.
+- [x] **P4.1 — Documentation reconciliation (candidate complete).** Report, manuscript, presentation, tracker, dataset manifest, architecture diagrams, key custody and benchmark protocol preserve negative findings and external boundaries. PR #294 head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed the 12 named workflows listed in the evidence addendum; replace the provisional pointer with the merge SHA and exact-main push run IDs after merge.
 - [x] **P4.2 — Dataset manifest structural/source/license/hash/label audit.** PR #292 clean-clone run [#51578936444](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936444), artifact `17765730997` (ZIP SHA-256 `4248db9899065320706e28ebb4adeb3e36d6472809ab4e3593c688d48d9b6a46`): manifest audit passed 27 table rows and 6 admitted rows; each admitted row has declared source/licence/hash/evidence fields. It explicitly does not download/re-hash external archives or independently establish third-party rights; source-owner licence terms remain subject to their authoritative records.
 - [x] **P4.3 — Architecture/data-flow diagrams.** `docs/architecture/CHAIN2WIRE_DATA_FLOW.md` contains logical event/evidence flow, DEMO/LIVE trust boundaries, evidence/triage lifecycle, backup/recovery flow and leakage-safe model-evaluation path. The diagrams explicitly distinguish contextual association from causal provenance and CI backup emulation from durable offsite recovery.
 - [x] **P4.4 — Clean-clone reproducibility baseline.** PR #292 [#51578936444](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936444) cloned exact candidate commit `fc42c48819686bb6f6f7cfa26b924c039f101de9`, passed `git fsck`, installed pinned `requirements/ci-py311-linux.lock`, passed 940 tests (15 skipped, one warning), deterministic synthetic drift smoke and manifest audit. Artifact `17765730997`; ZIP SHA-256 `4248db9899065320706e28ebb4adeb3e36d6472809ab4e3593c688d48d9b6a46`. **Remaining:** rerun on final main and freeze/download/version every accepted external research dataset and experiment-specific environment.
-- [ ] **P4.5 — Final-year report, paper and presentation.** Finalize only after R1–R4 results are frozen. Report negative findings, uncertainty, dataset limitations and no unsupported superiority/production claims.
-- [ ] **P4.6 — Final acceptance and release tag.** No open PRs; all required CI green on exact final main SHA; no unchecked research gate represented as completed; validate release artifacts, SBOM, operator manual, clean-clone and rollback. `.github/workflows/release-tag.yml` and `scripts/create_lab_release_tag.sh` now create immutable `v0.1.0-lab-rc.1` only after all required exact-main workflows succeed and zero open PRs remain. The tag message retains R1–R4 limitations; production certification remains separate.
+- [x] **P4.5 — Final-year report, paper and presentation.** The current documents record available R1–R4 metrics, negative results, class-wise/confusion-matrix report links, dataset-manifest provenance, architecture/data-flow diagrams and clean-clone commands. They explicitly do not claim the central hypothesis or production readiness. A journal/conference submission still requires unresolved independent research gates and scholarly/author review.
+- [ ] **P4.6 — Final acceptance and release tag.** Merge only after required PR checks pass; then verify zero open PRs and the complete exact-main push matrix. The updated release workflow is configured to create immutable `v1.0.0-rc.1` and a GitHub prerelease only after all 13 named workflows pass on the same main SHA and no PR remains open. A release candidate is not production certification; unresolved research and external operational gates remain visible.
 
 ## Evidence ledger — PR #292 exact candidate head (`da22f4d163d385397b7d45282bd7f6da3cf1e62f`)
 
@@ -62,3 +63,20 @@
 | CISA KEV compatibility | [#51578936550](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936550) | candidate | Passed |
 
 **Release status:** PR #292 exact-head engineering, operations and reproducibility workflows are green. R1 direct cross-layer provenance/attack-label evidence, R2 independent human-adjudicated ground truth, R3 broader independently adjudicated source corpus, and R4 independent attack-family/online rollback evidence remain open. Production LIVE remains NO-GO. Do not mark project 100% complete; tag only a clearly labelled research/lab candidate if the exact-main release gate passes.
+
+
+## Additional hardening — PR #293
+
+- [x] Added `services/wire_ml/tta_quarantine.py`: candidate observations remain quarantined and cannot mutate the adaptation baseline; commit requires caller-validated reviewer authorization and explicit benign confirmation; rejection, duplicate/capacity handling, rollback and an audit trail are implemented.
+- [x] Added unit tests for quarantine, unauthorized approval, negative review, commit, rollback, duplicate candidates and capacity exhaustion.
+- [x] PR #293 merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. PR-head core #51623071362, security #51623071408, optional GNN #51623071353 and clean-clone #51623071434 passed on `3f53c3467d851f25aee9c5333b1bc7bf05801f20`.
+- [ ] Integrate the quarantine primitive into the deployed LIVE adaptation control plane with authenticated reviewer identity, durable audit persistence, crash-safe transactions and rollback verification. The current primitive is unit-tested but does not itself authenticate reviewers or persist state across process restarts.
+- [x] PR #293 merge commit `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` received push-triggered core CI #51623354560, security #51623354680, optional GNN #51623354482 and clean-clone #51623354515; all four completed successfully. PR #294 exact-head named workflow matrix is listed above; exact-main release matrix remains required after merge.
+
+## Release/production blockers remain explicit
+
+- R1: independent attack-labelled cohort and direct cross-layer provenance-versus-tabular ablation unavailable.
+- R2: independent reviewer-adjudicated labels and distinct runtime execution groups unavailable.
+- R3: available Bastet corpus is small and Judge collapse persists; ICJ underperforms TF-IDF.
+- R4: prior TTA replay shows no lift and pseudo-label poisoning; new quarantine primitive still needs deployment integration and independent attack-family validation.
+- Production: actual separately administered offsite storage, offline key custody, multi-host broker/DB recovery, public/enterprise identity and certificate configuration, independent penetration review and operator sign-off require external resources/actions.

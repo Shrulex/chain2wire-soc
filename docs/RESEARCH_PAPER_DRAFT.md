@@ -1,8 +1,8 @@
-# Research Paper Draft — Chain2Wire-SOC
+# Chain2Wire-SOC — Research Paper: Architecture and Preliminary Evaluation
 
 **Working title:** Architecture and Preliminary Benchmarking of Chain2Wire-SOC for Multi-Stage CI/CD Attack Investigation  
 **Date:** 24 December 2026  
-**Status:** preliminary research draft; candidate PR #292 exact-head GNN, TTA, Bastet, verifier and reproducibility workflows passed. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation and R2 independent adjudication are open; the paper is not submission-ready.
+**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Prior tagged lab baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 quarantine/rollback merge `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` subsequently passed push-triggered core CI #51623354560, security #51623354680, GraphSAGE #51623354482 and clean-clone #51623354515. PR #294 is the submission-document reconciliation branch; its exact-head PR checks are tracked separately and its merge commit still requires a fresh exact-main matrix. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation and R2 independent adjudication remain open.
 
 ## Abstract
 
@@ -106,15 +106,15 @@ A separate TQH-C2 labelled attack TTA replay (11,528 held-out flows) had frozen 
 
 ## 5.5 Real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The repo-disjoint split used 27 training groups (110 rows), 10 validation groups (36 rows) and five test groups (20 rows). The public CSV contained 572 tagged rows versus 849 expert annotations described in the paper; row-level reviewer identity/status was not available. The local Qwen2.5-0.5B model served all three prompt-separated ICJ roles.
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The expanded four-fold repository-disjoint split has 33 test findings across nine repositories. The available CSV exposes only 166 selected single-tag rows across six classes; it does not include the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B model served all three prompt-separated ICJ roles.
 
 | Method | Accuracy | Macro-F1 | Coverage | Human-review rate |
 |---|---:|---:|---:|---:|
-| TF-IDF + LinearSVC | 0.25 | 0.1606 | 1.00 | 0.00 |
-| Local LLM text-only | 0.25 | 0.0694 | 0.95 | 0.05 |
-| Local LLM ICJ | 0.25 | 0.0667 | 1.00 | 0.00 |
+| TF-IDF + LinearSVC | 0.3333 | 0.3624 | 100% | 0% |
+| Local LLM text-only | 0.1818 | 0.1133 | 96.97% | 3.03% |
+| Local LLM ICJ | 0.1212 | 0.0370 | 96.97% | 3.03% |
 
-The ICJ Judge predicted Access Control for all 20 test rows. ICJ did not improve on the text-only LLM and was worse than TF-IDF on macro-F1 while requiring about 3.3 times the inference time. The test set is small and has only five repo groups; the result is a negative finding, not evidence of multi-agent lift.
+The fixed Judge predicted Access Control on 32/33 test rows and abstained once. ICJ underperformed TF-IDF and the text-only LLM on macro-F1. Reversing allowed-label order on identical inputs changed predictions (macro-F1 0.1139; review 18.18%) but did not resolve the collapse or outperform TF-IDF. The small 33-row/9-repository split and incomplete annotation provenance limit generalization; this is a negative finding, not evidence of multi-agent lift.
 
 ## 5.6 Deterministic-verification mechanism ablation
 
@@ -143,8 +143,8 @@ Neither result establishes the central hypothesis. The next experiment must comp
 4. CAM-LDS is attack-only and cannot support benign FPR/specificity; CESNET supplies a known-service benign cohort but no attack labels.
 5. THEIA negative labels are defensible only for active T3 process nodes under the audited protocol.
 6. The tested Zeek/Suricata association is contextual and non-causal.
-7. TTA detection delay and replay/poisoning stress tests remain incomplete.
-8. Durable operator-owned offsite restore, multi-broker failover, external IdP lifecycle, secret/config/IaC scanning, independent penetration testing and production capacity/SLO evidence remain open.
+7. TTA replay, causal classifier-alert delay and forced-drift poisoning stress tests have been completed on the available TQH-C2 holdout; independent attack-family validation, trusted human-feedback integration and production end-to-end alert latency remain open.
+8. Durable operator-owned offsite restore, multi-host broker failover, production IdP provisioning, independent penetration testing and production capacity/SLO evidence remain open.
 9. The public Render deployment is read-only synthetic showcase hosting, not the LIVE data plane.
 
 ## 8. Conclusion
@@ -167,7 +167,7 @@ To test sensitivity to the canonical T3 validation-before-training ordering, a s
 
 ## 10. Updated R1–R4 evidence and claim boundary — 24 December 2026
 
-The current merged implementation baseline is `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`. The latest expanded Bastet experiment is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
+The tagged engineering baseline is `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. PR #293 subsequently merged pseudo-label quarantine/rollback as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`; its exact-main CI/security/GNN/clean-clone runs passed. The latest R3 evaluation is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
 
 - **R1 (GraphSAGE):** frozen-threshold CESNET benign FPR remains 78.8984% for GraphSAGE versus 8.0074% for edge logistic. Validation-only calibration on W44–W46 yields untouched W47 benign FPR 4.8193% and 4.8143%, respectively. CESNET has no attack labels. The endpoint-context graph is not cross-layer provenance, and the experiment cannot estimate attack recall. R1 remains partial.
 - **R2 (deterministic verifier):** the four-row mechanism experiment reuses two base Forge and two package executions; its labels share runtime evidence with the verifier. It cannot support independent accuracy or valid grouped uncertainty. Independent adjudication on a distinct execution corpus is still required.
@@ -178,4 +178,11 @@ These are mixed and adverse findings. The central hypothesis—cross-layer prove
 
 ### Reproducibility and release status
 
-PR #292 contains candidate workflows for ten-minute mixed-load/backpressure recovery, sustained three-broker HA, dataset-manifest structure validation and clean-clone reproducibility. Their results must be cited only after exact-head runs complete and the candidate is merged. R2 independent ground truth, independent attack-family evaluation, an independently adjudicated incident corpus, separately administered offsite storage and third-party penetration review remain distinct limitations; none is resolved by a green CI pipeline.
+PR #292's ten-minute mixed-load/backpressure recovery, sustained three-broker HA, dataset-manifest structure validation and clean-clone reproducibility workflows passed on the candidate head and were merged. PR #294 documentation-candidate head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed 12 triggered named workflows (core #51625580442, security #51625580433, dual-runtime #51625580561, GraphSAGE #51625580425, TTA #51625580429, Bastet #51625580444, verifier #51625580441, HA #51625580431, backup/restore #51625580446, clean-clone #51625580449, TLS #51625580443, OIDC #51625580432). The exact-main push matrix after merge remains a separate gate. R1 direct cross-layer ablation, R2 independent human adjudication, a larger independent R3 corpus, independent R4 attack-family/feedback evidence, separately administered offsite storage and third-party penetration review remain limitations; green CI does not resolve them.
+
+
+## Reproducibility and release record
+
+The tagged engineering baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7` passed 13 exact-main workflows (IDs in the report's release addendum). PR #293's quarantine primitive was merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`; its PR-head core #51623071362, security #51623071408, optional GNN #51623071353 and clean-clone #51623071434 passed on `3f53c3467d851f25aee9c5333b1bc7bf05801f20`. PR #294 head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed the 12 named PR workflows listed above. These are distinct commit scopes; record the final main SHA and its push-triggered matrix only after merge.
+
+Reproduction entry point: `git clone https://github.com/Shrulex/chain2wire-soc.git && cd chain2wire-soc && git checkout <tag-or-commit> && python -m pip install -r requirements/ci-py311-linux.lock && pytest -q`. Dataset acquisition, checksum verification and experiment runners are separately documented in `docs/research/DATASET_MANIFEST.md` and the individual R1–R4 protocols/results. The general test suite is not a substitute for downloading and rerunning each full experiment.

@@ -25,6 +25,7 @@ on:
       - "scripts/verify_live_tls_profile.sh"
       - "docs/live/TLS_REVERSE_PROXY_RUNBOOK.md"
       - ".github/workflows/live-tls-profile.yml"
+      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:

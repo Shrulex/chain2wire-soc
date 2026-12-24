@@ -43,4 +43,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v0.1.0-lab-rc.1"
+        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.1"
+      - name: Publish GitHub prerelease with evidence summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v1.0.0-rc.1" >/dev/null 2>&1; then
+            if ! gh release view "v1.0.0-rc.1" >/dev/null 2>&1; then
+              gh release create "v1.0.0-rc.1" \
+                --title "Chain2Wire-SOC v1.0.0-rc.1 — Research/Lab Candidate" \
+                --notes-file docs/release/V1.0.0_RC_NOTES.md \
+                --prerelease
+            fi
+          else
+            echo "Tag gate not yet satisfied; no release is published on this event."
+          fi

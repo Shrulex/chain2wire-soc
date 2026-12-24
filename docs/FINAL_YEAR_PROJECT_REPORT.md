@@ -1,10 +1,10 @@
-# Chain2Wire-SOC — Final-Year Project Report (Draft)
+# Chain2Wire-SOC — Final-Year Project Technical Report
 
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 24 December 2026  
-**Merged implementation baseline:** main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284 merge; 24 December 2026). **Consolidated candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`; all 13 exact-head workflows passed (CI #51578936640, security #51578936457, DEMO/LIVE #51578937027, GNN #51578936445, TTA #51578936487, Bastet #51578936609, verifier #51578936603, HA #51578937045, backup #51578936535, clean-clone #51578936444, TLS #51578936614, OIDC #51578936442, KEV #51578936550).
-**Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
+**Previously tagged lab baseline:** `6871203b80992525ff2f5d670c0f8f10262f67b7`. **Latest implementation merge:** PR #293, `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (submission-reconciliation branch begins from this commit). **Prior exact-main acceptance:** 13/13 workflows passed on `6871203b80992525ff2f5d670c0f8f10262f67b7`; see the linked [workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions?query=branch%3Amain).
+**Status:** consolidated technical report for academic review. It is not peer-reviewed publication acceptance or production certification; R1–R4 limitations remain explicit.
 
 ## Abstract
 
@@ -12,7 +12,7 @@ Chain2Wire-SOC is a security-operations pipeline intended to investigate multi-s
 
 The implementation has passed repeatable CPU/contract, dependency-security, relay, full dual-runtime Compose, automated security-audit and bounded k6 load tests. On PR #292 exact head, the clean-clone suite passed 940 tests (15 skipped, one warning), the 10-minute LIVE mixed workload passed with 9,600 writes and 1,928 reads (zero dropped iterations or failed requests; p95 46.99 ms, p99 169.24 ms), and Redpanda recovered in 6.39 seconds with all 900 acknowledged records drained in 2.24 seconds. These remain bounded single-host lab tests. The hosted Render surface passes a 20-check read-only smoke test. Public-data evaluations now include CAM-LDS, THEIA E3/REAPr, a three-seed TQH-C2 GraphSAGE flow-edge benchmark, an independent CESNET known-service benign/TTA evaluation, and a repo-disjoint Bastet vulnerability-finding ICJ comparison. A runtime-derived Foundry/sinkhole mechanism ablation is also recorded.
 
-The results are mixed and include important negative findings. TQH-C2 GraphSAGE scores highly on a Testbed-D profile holdout but has 78.90% false positives on the independent CESNET benign cohort. Gated TTA does not improve the edge-logistic benign FPR. Bastet ICJ does not outperform text-only LLM or TF-IDF. The four-case verifier mechanism result is circular and does not prove independent detection lift. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven. R1 lacks a direct cross-layer provenance-versus-tabular ablation and independent attack labels; R2 still lacks independent human-adjudicated ground truth. Production LIVE remains NO-GO pending durable off-host recovery, multi-broker failover, identity lifecycle, browser E2E, independent security review and real-world effectiveness evidence.
+The results are mixed and include important negative findings. TQH-C2 GraphSAGE scores highly on a Testbed-D profile holdout but has 78.90% false positives on the independent CESNET benign cohort. Gated TTA does not improve the edge-logistic benign FPR. Bastet ICJ does not outperform text-only LLM or TF-IDF. The four-case verifier mechanism result is circular and does not prove independent detection lift. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven. R1 lacks a direct cross-layer provenance-versus-tabular ablation and independent attack labels; R2 still lacks independent human-adjudicated ground truth. Production LIVE remains NO-GO pending independently administered off-site recovery, multi-host broker failover, production identity-provider provisioning, browser E2E, independent security review and real-world effectiveness evidence.
 
 ## 1. Problem statement
 
@@ -173,19 +173,19 @@ CESNET-QUIC22 (CC BY 4.0; DOI 10.5281/zenodo.7963302) contributed 80,013 target 
 | Gated TTA, seed 43 | 8.249% | 8.023–8.465% |
 | Gated TTA, seed 44 | 8.186% | 7.976–8.412% |
 
-The GraphSAGE model transfers poorly to this independent benign cohort. Gated TTA slightly worsens the edge-logistic FPR point estimate; the confidence intervals overlap. A separate labelled TQH attack TTA replay has recall 0.0229/FPR 0.0134 at the fixed threshold and accepts 23 pseudo-label updates, including three attack-labelled flows. Detection delay and replay/poisoning stress tests remain open.
+The GraphSAGE model transfers poorly to this independent benign cohort. Gated TTA slightly worsens the edge-logistic FPR point estimate; the confidence intervals overlap. A separate labelled TQH attack TTA replay has recall 2.291%/FPR 1.338% at the fixed threshold; causal first-alert delay was median 234.93 s and p95 955.57 s. Confidence-only adaptation accepted eight malicious updates across three seeds and 100/9,820 in forced replay. Independent attack-family validation and analyst-confirmed feedback/rollback remain open.
 
 ### Bastet real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The repo-disjoint split used 27 train, 10 validation and five test groups (20 test rows). The local Qwen2.5-0.5B model served prompt-separated Investigator, Challenger and Judge roles.
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The expanded four-fold repository-disjoint split used 33 test findings across nine repositories, with the available 166-row single-tag CSV. The local Qwen2.5-0.5B model served prompt-separated Investigator, Challenger and Judge roles.
 
 | Method | Accuracy | Macro-F1 |
 |---|---:|---:|
-| TF-IDF + LinearSVC | 0.25 | 0.1606 |
-| Local LLM text-only | 0.25 | 0.0694 |
-| Local LLM ICJ | 0.25 | 0.0667 |
+| TF-IDF + LinearSVC | 0.3333 | 0.3624 |
+| Local LLM text-only | 0.1818 | 0.1133 |
+| Local LLM ICJ | 0.1212 | 0.0370 |
 
-The Judge selected Access Control for all 20 test rows. ICJ shows no lift and is slower than text-only. The public CSV has incomplete reviewer-level provenance and the test set is small.
+The fixed Judge predicted Access Control on 32/33 rows and abstained once. The reverse-label-order diagnostic on the same inputs reached macro-F1 0.1139 with 18.18% human review, still below TF-IDF. ICJ shows no lift. The public CSV lacks the full paper-reported 849 annotations and reviewer-status metadata.
 
 ### Runtime-derived deterministic-verification mechanism ablation
 
@@ -197,7 +197,7 @@ PR #276 added full-history Gitleaks, Trivy configuration and dependency scans, a
 
 ### Current acceptance boundary
 
-Encrypted PostgreSQL backup and cross-runner restore passed in [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055), but no operator-owned offsite target or host-loss restore has been proven. The Render deployment remains a synthetic read-only showcase. Multi-broker failover and Keycloak OIDC/RBAC lifecycle workflows are still under validation in PRs #273 and #270 at this report snapshot. Production LIVE remains NO-GO.
+Encrypted PostgreSQL backup and cross-runner restore passed in [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055), but no operator-owned offsite target or host-loss restore has been proven. The Render deployment remains a synthetic read-only showcase. Three-broker single-host HA and Keycloak OIDC/RBAC lifecycle tests passed on the prior tagged baseline; multi-host HA and production identity-provider configuration remain external deployment gates. Production LIVE remains NO-GO.
 
 
 ## 11. Latest research closeout update — 24 December 2026
@@ -224,4 +224,15 @@ R1's temporal threshold calibration controls benign FPR but cannot estimate atta
 
 ### Operational/release candidate boundary
 
-PR #292 adds a ten-minute mixed LIVE load/backpressure/worker-restart benchmark, sustained three-broker Redpanda recovery, dataset-manifest validator, age key-custody runbook, local TLS profile and clean-clone reproducibility workflow. Until those exact-head workflows complete successfully and are merged, these are implementation candidates rather than verified release evidence. Even after local/CI acceptance, single-host CI does not certify multi-host HA, durable separately administered offsite storage, independent penetration testing or production LIVE readiness.
+PR #292's ten-minute mixed LIVE load/backpressure/worker-restart benchmark, sustained three-broker Redpanda recovery, dataset-manifest validator, age key-custody runbook, local TLS profile and clean-clone workflow passed on its exact candidate head and were incorporated into the subsequent mainline. The measurements remain bounded single-host CI evidence: they do not certify multi-host HA, durable separately administered offsite storage, independent penetration testing or production LIVE readiness.
+
+
+## Release and reproducibility addendum — 24 December 2026
+
+- Prior tagged baseline: `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 merge `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` added the quarantine primitive. PR #294 head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` is the documentation/release-candidate validation point; its merge SHA and exact-main run IDs must be read from GitHub after merge.
+- Subsequent fail-closed pseudo-label quarantine/rollback implementation: PR [#293](https://github.com/Shrulex/chain2wire-soc/pull/293), merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. Its contract tests require a caller-validated reviewer identity and explicit benign confirmation; this module is a safety primitive, not a substitute for deployed identity authorization or durable audit storage.
+- Exact prior-main CI matrix (all on the same `6871203...` SHA): core #51609494060; security #51609494181; dual-runtime #51609494111; GraphSAGE #51609494211; TTA #51609494084; Bastet #51609494146; verifier #51609494141; Redpanda HA #51609494163; backup/restore #51609494087; clean-clone #51609494241; TLS #51609494192; OIDC #51609494198; KEV #51609494095. All completed successfully.
+- PR #293 validation on head `3f53c3467d851f25aee9c5333b1bc7bf05801f20`: core #51623071362 passed; security #51623071408 passed; optional GNN #51623071353 passed; clean-clone #51623071434 passed.
+- PR #294 documentation/release-candidate branch head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed all 12 triggered named workflows: core CI #51625580442; security #51625580433; dual-runtime DEMO/LIVE #51625580561; GraphSAGE #51625580425; TTA #51625580429; Bastet #51625580444; deterministic verifier #51625580441; Redpanda HA #51625580431; encrypted backup/restore #51625580446; clean-clone #51625580449; TLS #51625580443; OIDC #51625580432. The push-triggered exact-main sweep after PR #294 merge is a separate required gate; do not transfer PR-head results to main.
+- Research conclusions are unchanged: R1 direct cross-layer provenance ablation and independent attack labels unavailable; R2 independent adjudicated execution groups unavailable; R3 ICJ underperforms TF-IDF with severe label collapse; R4 TTA shows no detection lift and prior confidence-only pseudo-labeling admitted malicious updates. No thesis-superiority claim is supported.
+- Clean-clone command: `git clone https://github.com/Shrulex/chain2wire-soc.git && cd chain2wire-soc && git checkout <release-tag-or-commit> && python -m pip install -r requirements/ci-py311-linux.lock && pytest -q`. Run the repository's documented dataset preflight/evaluation commands separately; the general CPU suite does not automatically reacquire every research archive.
