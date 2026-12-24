@@ -301,10 +301,14 @@ def run(phase: str) -> dict:
         # Do not bootstrap through the deliberately stopped broker; kafka-python
         # otherwise retains an unavailable node from stale broker metadata.
         surviving = ["redpanda-1:9092", "redpanda-2:9092"]
-        partitions = wait_for_isr(2, bootstrap_servers=surviving, allowed_leaders={1, 2})
+        partitions = wait_for_isr(
+            2, bootstrap_servers=surviving,
+            allowed_leaders={1, 2}, allowed_isr={1, 2},
+        )
         print("SINGLE_BROKER_DOWN_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(30, 60), bootstrap_servers=surviving)
         result = {
+            "partition_state": partitions,
             "partition_isr_after_one_broker_loss": [
                 {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"]), "leader": p["leader"]}
                 for p in partitions
@@ -321,7 +325,8 @@ def run(phase: str) -> dict:
             "live_brokers": 1,
         }
     elif phase == "recovery":
-        partitions = wait_for_isr(3, timeout_seconds=180)
+        partitions = wait_for_isr(3, timeout_seconds=180, allowed_isr={0, 1, 2})
+        print("RECOVERED_PARTITION_STATE", json.dumps(partitions, sort_keys=True))
         _produce(range(60, 90))
         consumed = _consume_expected()
         result = {
