@@ -33,7 +33,7 @@
 
 **R4:** 11,528 TQH-C2 flows; frozen and confidence-gated TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 .0421; recall 95% CI 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57 s. Confidence-only updates accepted 8 malicious examples across three seeds and 100/9,820 forced-drift attack attempts; trusted-feedback gate accepted zero. Quarantine primitive exists but live authenticated reviewer/durable audit/rollback integration remains open.
 
-**Deployment boundary:** Compose LIVE is one host/one broker/local S3-compatible storage; TLS and Keycloak are local integration profiles; off-site encrypted backup publisher/runbook exist but no independently administered destination was exercised. Prometheus/Grafana configs exist. Kubernetes manifests and validated cluster deployment are not present. No independent pentest, external operator sign-off or multi-host DR/HA has been performed. **Production LIVE: NO-GO.**
+**Deployment boundary:** Compose LIVE is one host/one broker/local S3-compatible storage; TLS and Keycloak are local integration profiles; off-site encrypted backup publisher/runbook exist but no independently administered destination was exercised. Prometheus/Grafana configs exist. PR #296 adds Kustomize Kubernetes LIVE manifests and strict schema validation; no cluster apply/acceptance has been performed. No independent pentest, external operator sign-off or multi-host DR/HA has been performed. **Production LIVE: NO-GO.**
 
 ## Evidence update — candidate acceptance
 - Exact PR #292 head passed CI, dependency security, DEMO/LIVE, GraphSAGE, TTA, Bastet, verifier, three-broker HA, encrypted backup/restore, clean-clone reproducibility, local TLS and OIDC workflows.
@@ -164,4 +164,4 @@ Update the final conclusion:
 
 ## Final evidence and claim boundary
 
-The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed all 13 required workflows listed in the Final-main snapshot above. The current branch adds a Kubernetes schema-validation workflow; the next immutable release body will carry the exact tag-target SHA and all 14 required workflow links after merge. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
+The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed all 13 required workflows listed in the Final-main snapshot above. PR #296 adds the Kubernetes schema-validation workflow; the next immutable release body will carry the exact tag-target SHA and all 14 required workflow links after merge. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
