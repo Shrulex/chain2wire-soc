@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chain2wire-live-config
+data:
+  SOC_MODE: "live"
+  CHAIN2WIRE_MODE: "LIVE"
+  SOC_AUTH_MODE: "jwt"
+  SOC_JWT_ISSUER: "https://idp.example.org/realms/chain2wire"
+  SOC_JWT_AUDIENCE: "chain2wire-live"
+  SOC_JWT_JWKS_URL: "https://idp.example.org/realms/chain2wire/protocol/openid-connect/certs"
+  SOC_JWT_ROLE_CLAIM: "role"
+  SOC_JWT_TENANT_CLAIM: "tenant_id"
+  LIVE_KAFKA_BOOTSTRAP_SERVERS: "redpanda.example.internal:9093"
+  LIVE_KAFKA_TOPIC: "chain2wire.live.events.v1"
+  LIVE_KAFKA_DLQ_TOPIC: "chain2wire.live.quarantine.v1"
+  KAFKA_SECURITY_PROTOCOL: "SSL"
+  KAFKA_SSL_CAFILE: "/etc/chain2wire/kafka/ca.crt"
+  KAFKA_SSL_CERTFILE: "/etc/chain2wire/kafka/client.crt"
+  KAFKA_SSL_KEYFILE: "/etc/chain2wire/kafka/client.key"
+  LIVE_S3_ENDPOINT_URL: "https://s3.example.internal"
+  LIVE_S3_REGION: "ap-south-1"
+  LIVE_S3_SERVER_SIDE_ENCRYPTION: "AES256"
+  LIVE_RAW_BUCKET: "chain2wire-live-raw"
+  LIVE_EVIDENCE_BUCKET: "chain2wire-live-evidence"
+  LIVE_TELEMETRY_WRITE_RPM: "120"
+  LIVE_ALERT_WRITE_RPM: "60"
+  LIVE_WORKER_STALE_SECONDS: "90"
+  LIVE_MAX_UPLOAD_BYTES: "10485760"
+  PYTHONDONTWRITEBYTECODE: "1"
