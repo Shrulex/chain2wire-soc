@@ -14,10 +14,10 @@ The research record now includes temporal benign calibration/domain-shift analys
 PR #292 contains the consolidated R3/R4, sustained-load, Redpanda recovery, backup/key-custody, local TLS and clean-clone reproducibility candidate; its exact-head workflows above passed. It remains unmerged at this documentation snapshot. Its final-main tag is gated by `.github/workflows/release-tag.yml` and is not production certification. The public Render services remain a synthetic read-only showcase; local LIVE is not production-certified. The zero-purchase constraint remains in force.
 
 
-## Final-year submission drafts
+## Final-year submission documents
 
 - [Final-year project report](docs/FINAL_YEAR_PROJECT_REPORT.md)
-- [Research paper draft](docs/RESEARCH_PAPER_DRAFT.md)
+- [Research manuscript](docs/RESEARCH_MANUSCRIPT.md)
 - [Presentation outline](docs/PRESENTATION_OUTLINE.md)
 - [Overall status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-24.md)
 
