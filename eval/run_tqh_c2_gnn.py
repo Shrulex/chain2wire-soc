@@ -398,7 +398,7 @@ def run() -> dict[str, Any]:
     }
     baseline_artifact_path = OUTPUT / "edge-logistic-baseline.json"
     baseline_artifact_path.write_text(
-        json.dumps(baseline_artifact, indent=2, sort_keys=True) + "\\n",
+        json.dumps(baseline_artifact, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     baseline_artifact["artifact_sha256"] = hashlib.sha256(baseline_artifact_path.read_bytes()).hexdigest()
