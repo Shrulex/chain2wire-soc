@@ -16,6 +16,8 @@ The evaluation uses 80,013 CESNET-QUIC22 known-service benign flows across 32 da
 
 This confirms the earlier severe GraphSAGE transfer failure. The graph model's TQH results must not be presented as evidence of generalization to independent benign network traffic.
 
+**Exact-current-main reproduction:** [GraphSAGE/CESNET workflow #51644718020](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718020), commit `197128b2e9f9bff670a29caa44ae54d32d87f34d`, artifact `17792566431`, ZIP SHA-256 `7d7718cd89d882107c93964ca4b14fa4a37c22ce03966c96c365c7d9f3eb59a6`. The same pinned TQH-C2 and CESNET protocol was rerun on the exact release-candidate main commit. CESNET cache DB SHA-256 `669a810ec49b7a9c2d5c9ea9d2bc3fbe9907a787cd9b5af5eeaa41e092cd1aaf`; service map SHA-256 `2c9fb32e48374acbd18da5db1a0cf5db258fe095e0c56c593fbd69088adf5ea7`. The rerun retains the adverse frozen GraphSAGE FPR 78.8984%, edge-logistic 8.0074%, and calibrated W47 results below.
+
 ## 2. Independent temporal benign calibration
 
 A predeclared chronological calibration protocol was added:
