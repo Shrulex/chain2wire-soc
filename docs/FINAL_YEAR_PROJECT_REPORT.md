@@ -2,17 +2,17 @@
 
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
-**Report date:** 23 December 2026  
-**Implementation baseline:** main 597473b6c34232c30e9ff838200fa32490b4f934  
+**Report date:** 24 December 2026  
+**Implementation baseline:** main d28a7abda5eeece21c973049f0409f354f2a9ba1  
 **Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
 
 ## Abstract
 
 Chain2Wire-SOC is a security-operations pipeline intended to investigate multi-stage software supply-chain and CI/CD attacks by correlating code, build, host, network and security telemetry. It combines a streaming ingestion path, normalized event processing, evidence persistence, investigator–challenger–judge triage, provenance/context association, a read-only API/dashboard surface, and separate DEMO and LIVE execution profiles.
 
-The implementation has passed repeatable CPU/contract, dependency-security, relay, and full dual-runtime Compose tests. The latest LIVE acceptance verifies event IDs and content-addressed evidence references before and after service restart, while the hosted Render surface passes a 20-check read-only smoke test. Two public-data baselines are now reproducible: a scenario-grouped CAM-LDS multi-label technique-classification experiment and a canonical THEIA E3/REAPr T3 executable/path novelty diagnostic.
+The implementation has passed repeatable CPU/contract, dependency-security, relay, full dual-runtime Compose, automated security-audit and bounded k6 load tests. The hosted Render surface passes a 20-check read-only smoke test. Public-data evaluations now include CAM-LDS, THEIA E3/REAPr, a three-seed TQH-C2 GraphSAGE flow-edge benchmark, an independent CESNET known-service benign/TTA evaluation, and a repo-disjoint Bastet vulnerability-finding ICJ comparison. A runtime-derived Foundry/sinkhole mechanism ablation is also recorded.
 
-The experiments are preliminary baselines. They do not establish that the proposed provenance/GNN system outperforms isolated detectors or text-only triage. CAM-LDS is attack-only and cannot establish benign false-positive rate. THEIA's negative process-node semantics apply only within the audited T3 REAPr protocol. Production LIVE remains NO-GO pending independent security, high-availability and off-host recovery evidence.
+The results are mixed and include important negative findings. TQH-C2 GraphSAGE scores highly on a Testbed-D profile holdout but has 78.90% false positives on the independent CESNET benign cohort. Gated TTA does not improve the edge-logistic benign FPR. Bastet ICJ does not outperform text-only LLM or TF-IDF. The four-case verifier mechanism result is circular and does not prove independent detection lift. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven. Production LIVE remains NO-GO pending durable off-host recovery, multi-broker failover, identity lifecycle, browser E2E, independent security review and real-world effectiveness evidence.
 
 ## 1. Problem statement
 
@@ -124,7 +124,7 @@ Exact run links and evidence boundaries are maintained in [the status and accept
 
 ## 9. Conclusion
 
-Chain2Wire-SOC has a substantial integrated SOC implementation and repeatable controlled-lab acceptance. Its evidence pipeline, event registration, evidence references, restart persistence and public read-only boundary have been tested. The public-data experiments provide reproducible baselines and useful negative/neutral ablation findings. The project is suitable for a controlled academic demonstration, but the main research hypothesis and production-readiness requirements remain open.
+Chain2Wire-SOC has a substantial integrated SOC implementation and repeatable controlled-lab acceptance. Its evidence pipeline, event registration, evidence references, restart persistence, public read-only boundary, automated repository security scans and bounded load benchmark have been tested. The expanded public-data experiments provide reproducible baselines, an externally poor GNN transfer result, no ICJ lift and a limited runtime-derived verifier mechanism test. The project is suitable for a controlled academic demonstration, but the main research hypothesis and production-readiness requirements remain open.
 
 ## References
 
@@ -145,3 +145,56 @@ A separate strict chronological sensitivity run was added after the canonical Th
 | Full-command novelty | 63 | 7,412 | 4 | 70,080 | 0.843% | 94.03% | 1.67% | 9.565% | 0.084 |
 
 The 77,559-process test scoring universe contains 67 attack-labelled positives; contaminated processes are excluded and unlabelled process nodes are treated as benign only under the audited T3 protocol. This one-slice sensitivity result is not a causal comparison because the training window and resulting vocabulary differ from the canonical split. No confidence interval or multi-seed result is claimed. The executable novelty baseline is still not a GNN or cross-layer provenance detector and does not test the central Chain2Wire hypothesis. Evidence: [workflow #51443043375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043375).
+
+
+## Additional research and engineering evaluation (24 December 2026)
+
+### TQH-C2 GraphSAGE flow-edge benchmark
+
+TQH-C2 v1.2.5 (CC BY 4.0; DOI 10.5281/zenodo.23905375) was used for a narrow benign-versus-C2 flow-edge task. Three GraphSAGE seeds were trained on Testbeds A/B/C and evaluated once on 12 Testbed D captures. The first 20% of each capture formed chronological graph context; the later 80% were prediction targets. Reconnaissance labels were excluded, not recoded as benign. Testbed D is a profile holdout, not an adversary-family holdout; Merlin appears in both training Testbed B and test Testbed D.
+
+| Seed | AP | F1 | Precision | Recall | FPR |
+|---:|---:|---:|---:|---:|---:|
+| 42 | 0.9559 | 0.9652 | 0.9470 | 0.9842 | 0.0103 |
+| 43 | 1.0000 | 0.9640 | 1.0000 | 0.9305 | 0.0000 |
+| 44 | 1.0000 | 0.9934 | 1.0000 | 0.9869 | 0.0000 |
+
+The edge-logistic baseline achieved AP 0.2606, recall 0 and F1 0 at its validation-selected threshold. These internal results are not a cross-layer provenance detector result.
+
+### Independent CESNET benign transfer and gated TTA
+
+CESNET-QUIC22 (CC BY 4.0; DOI 10.5281/zenodo.7963302) contributed 80,013 target flows from 32 day groups and 102 known application/service classes. The labels identify service class, not maliciousness or analyst feedback.
+
+| Model/policy | Benign FPR | Day-cluster bootstrap 95% |
+|---|---:|---:|
+| Frozen TQH-trained GraphSAGE | 78.90% | 77.59–79.90% |
+| Frozen edge logistic | 8.007% | 7.815–8.223% |
+| Gated TTA, seed 42 | 8.219% | 7.991–8.451% |
+| Gated TTA, seed 43 | 8.249% | 8.023–8.465% |
+| Gated TTA, seed 44 | 8.186% | 7.976–8.412% |
+
+The GraphSAGE model transfers poorly to this independent benign cohort. Gated TTA slightly worsens the edge-logistic FPR point estimate; the confidence intervals overlap. A separate labelled TQH attack TTA replay has recall 0.0229/FPR 0.0134 at the fixed threshold and accepts 23 pseudo-label updates, including three attack-labelled flows. Detection delay and replay/poisoning stress tests remain open.
+
+### Bastet real-data ICJ taxonomy comparison
+
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The repo-disjoint split used 27 train, 10 validation and five test groups (20 test rows). The local Qwen2.5-0.5B model served prompt-separated Investigator, Challenger and Judge roles.
+
+| Method | Accuracy | Macro-F1 |
+|---|---:|---:|
+| TF-IDF + LinearSVC | 0.25 | 0.1606 |
+| Local LLM text-only | 0.25 | 0.0694 |
+| Local LLM ICJ | 0.25 | 0.0667 |
+
+The Judge selected Access Control for all 20 test rows. ICJ shows no lift and is slower than text-only. The public CSV has incomplete reviewer-level provenance and the test set is small.
+
+### Runtime-derived deterministic-verification mechanism ablation
+
+The M4-E2 controlled runner derives scenario labels from raw Foundry invariant before/after output and sinkhole HTTP bytes; it no longer reads fixture attack booleans. Four scenario rows reuse two base Forge executions and two package executions. Score-only accuracy is 0.75; provenance+score accuracy 0.75; verifier-only accuracy 1.00 is circular because the oracle shares the same underlying executions; provenance+verifier accuracy 0.75. No group-bootstrap interval is reported because the four rows are not independent groups. This is a mechanism/integration check, not proof of independent verifier lift.
+
+### Automated security and load validation
+
+PR #276 added full-history Gitleaks, Trivy configuration and dependency scans, and a Syft CycloneDX SBOM. [Run #51512537090](https://github.com/Shrulex/chain2wire-soc/actions/runs/51512537090) reported zero Gitleaks findings after narrowly scoped generic-api-key false-positive allowlisting, zero HIGH/CRITICAL Trivy config/dependency findings, and 126 SBOM components. PR #271's [k6 run #51504073994](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504073994) exercised 720 requests over 60 seconds with zero failures and 14.68 ms p95 latency. These are automated repository/single-host lab checks, not external penetration certification or production capacity evidence.
+
+### Current acceptance boundary
+
+Encrypted PostgreSQL backup and cross-runner restore passed in [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055), but no operator-owned offsite target or host-loss restore has been proven. The Render deployment remains a synthetic read-only showcase. Multi-broker failover and Keycloak OIDC/RBAC lifecycle workflows are still under validation in PRs #273 and #270 at this report snapshot. Production LIVE remains NO-GO.
