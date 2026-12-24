@@ -2,7 +2,13 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** 24 December 2026 evidence update; merged-main baseline `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`; align figures/screenshots with the final local demo before presenting.
+**Status:** 24 December 2026 evidence update; merged-main baseline `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`; consolidated candidate PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f` passed its exact-head workflows. Align figures/screenshots with the final local demo before presenting.
+
+## Evidence update — candidate acceptance
+- Exact PR #292 head passed CI, dependency security, DEMO/LIVE, GraphSAGE, TTA, Bastet, verifier, three-broker HA, encrypted backup/restore, clean-clone reproducibility, local TLS and OIDC workflows.
+- Ten-minute single-host LIVE test: 9,600 writes + 1,928 reads; zero dropped iterations/failures; p95 46.99 ms, p99 169.24 ms; all writes persisted after worker restart.
+- Three-broker single-host test: 6.39 s recovery; 900/900 acknowledged messages drained in 2.24 s; no duplicates or missing IDs.
+- Research findings remain negative/partial; the central hypothesis is not proven and production LIVE remains NO-GO.
 
 ## Slide 1 — Title
 - Chain2Wire-SOC: provenance-aware security operations for multi-stage CI/CD attack investigation.
