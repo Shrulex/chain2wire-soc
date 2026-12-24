@@ -504,6 +504,8 @@ def create_app(
                 tenant_id="LIVE",
                 allowed_roles=("Admin",),
             )
+        except JwtAuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except JwtAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
 
@@ -548,6 +550,8 @@ def create_app(
                 tenant_id="LIVE",
                 allowed_roles=("Admin", "Analyst"),
             )
+        except JwtAuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except JwtAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
 
@@ -597,6 +601,8 @@ def create_app(
                 tenant_id="LIVE",
                 allowed_roles=("Admin", "Analyst"),
             )
+        except JwtAuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except JwtAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
         repo, _objects, _bus = state(request)
