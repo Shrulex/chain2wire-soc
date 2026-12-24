@@ -345,16 +345,19 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
         analyst["enabled"] = False
         update_user(admin, analyst)
         clear_user_cache(admin)
-        remaining_status = 200
+        remaining_status = 0
+        remaining_user: dict[str, Any] = {}
         for _ in range(10):
-            remaining_status, _ = http_json(
+            remaining_status, remaining_user = http_json(
                 f"{BASE}/admin/realms/{REALM}/users/{analyst['id']}",
                 token=admin,
             )
-            if remaining_status == 404:
+            if remaining_status == 200 and remaining_user.get("enabled") is False:
                 break
             time.sleep(1)
-        assert remaining_status == 404
+        # Disabling does not delete a Keycloak user. Assert the actual disabled
+        # state, then verify token issuance is denied; deletion is tested below.
+        assert remaining_status == 200 and remaining_user.get("enabled") is False
         assert user_token_fails("soc-analyst")
         # Explicit revocation is the immediate deprovisioning mechanism.
         admin_token_value = user_token("soc-admin")
