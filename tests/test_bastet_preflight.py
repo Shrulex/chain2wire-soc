@@ -25,12 +25,13 @@ def test_bastet_csv_audit_counts_tags_and_projects(tmp_path: Path):
 def test_bastet_zip_audit_counts_source_and_license_notices(tmp_path: Path):
     path = tmp_path / "repo.zip"
     with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr("repo/LICENSE", "license")
-        archive.writestr("repo/src/Vault.sol", "contract Vault {}")
-        archive.writestr("repo/README.md", "readme")
+        archive.writestr("repos/repo/LICENSE", "MIT License")
+        archive.writestr("repos/repo/src/Vault.sol", "SPDX-License-Identifier: MIT; contract Vault {}")
+        archive.writestr("repos/repo/README.md", "readme")
     result = inspect_zip(path)
     assert result["solidity_source_count"] == 1
-    assert result["license_notice_paths"] == ["repo/LICENSE"]
+    assert result["root_license_file_count"] == 1
+    assert result["root_license_spdx_or_text_counts"]["MIT"] == 1
     assert result["member_count"] == 3
 
 
