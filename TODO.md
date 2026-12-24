@@ -1,5 +1,5 @@
 # Chain2Wire-SOC — Remaining Completion Tracker
-**Baseline:** `0e28bb5ccc4a6f0b9001a292b183366ed5291a3c` (main, 2026-12-24)
+**Baseline:** `d28a7abda5eeece21c973049f0409f354f2a9ba1` (main, 2026-12-24)
 **Policy:** zero-purchase; open-source tooling; public datasets only; no unreviewed labels, no synthetic-to-real claims, no production certification by configuration alone.  
 **Evidence rule:** a row is checked only after implementation, reproducible execution, artifact/run link, green required CI and merge commit are recorded. A design or workflow file alone is not completion.
 
