@@ -351,8 +351,8 @@ def run() -> dict[str, Any]:
         challenger = _generate(model, tokenizer, challenger_prompt, "CHALLENGE", target_tags)
         judge_prompt = (
             _prompt(text, target_tags, "Judge")
-            + f"Investigator tag: {investigator}.\\n"
-            + f"Challenger tag: {challenger}.\\n"
+            + f"Investigator tag: {investigator}.\n"
+            + f"Challenger tag: {challenger}.\n"
             + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
         )
         judge_raw = _generate_raw(model, tokenizer, judge_prompt)
@@ -360,8 +360,8 @@ def run() -> dict[str, Any]:
         reverse_tags = list(reversed(target_tags))
         reverse_judge_prompt = (
             _prompt(text, reverse_tags, "Judge")
-            + f"Investigator tag: {investigator}.\\n"
-            + f"Challenger tag: {challenger}.\\n"
+            + f"Investigator tag: {investigator}.\n"
+            + f"Challenger tag: {challenger}.\n"
             + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
         )
         reverse_judge_raw = _generate_raw(model, tokenizer, reverse_judge_prompt)
