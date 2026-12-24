@@ -573,7 +573,9 @@ def run() -> dict[str, Any]:
             "Testbed D shares the Merlin C2 framework with Testbed B; this is a transport/profile holdout, not a fully independent adversary.",
             "Oracle-confirmed adaptation uses held-out labels only as a retrospective upper bound; it is not a deployable feedback channel.",
             "Pseudo-label adaptation is self-training and may accept misclassified attacks; accepted_attack_updates is reported as a poisoning diagnostic.",
-            "KSWIN signal timing relative to attack onset is retrospective and does not measure a production detector's alert delay.",
+            "KSWIN feature-shift timing remains retrospective; causal_classifier_alert_delay separately measures emitted classifier alerts in timestamp-order replay, not end-to-end production delivery latency.",
+            "The three-seed comparison varies KSWIN randomness only; the deterministic logistic classifier is not retrained per seed.",
+            "The forced-drift replay stress uses held-out attack feature rows and is a controlled simulation, not an independent attacker campaign.",
             "TQH-C2 benign background is independently labelled within the controlled testbed but is not representative of all benign Internet or enterprise traffic.",
         ],
     }
