@@ -41,7 +41,7 @@ for workflow in "${required_workflows[@]}"; do
   latest_run="$(jq -c --arg name "$workflow" --arg sha "$TARGET_SHA" '
     [.workflow_runs[]
       | select(.name == $name and .head_sha == $sha and .head_branch == "main" and .event == "push")]
-    | sort_by(.run_number)
+    | sort_by([.run_number, .run_attempt])
     | last // empty
   ' <<<"$runs_json")"
 
