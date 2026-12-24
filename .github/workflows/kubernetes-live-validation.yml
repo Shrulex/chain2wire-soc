@@ -7,9 +7,6 @@ on:
       - ".github/workflows/kubernetes-live-validation.yml"
   push:
     branches: [main]
-    paths:
-      - "deploy/kubernetes/**"
-      - ".github/workflows/kubernetes-live-validation.yml"
   workflow_dispatch:
 
 permissions:
