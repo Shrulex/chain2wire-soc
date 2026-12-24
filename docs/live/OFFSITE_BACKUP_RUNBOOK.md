@@ -76,3 +76,8 @@ Moto is an S3 API emulator, not an independent object-storage provider. The CI j
 ## Key custody
 
 See [LIVE backup key custody and rotation](KEY_CUSTODY_AND_ROTATION.md) for the age identity separation, generation, offline custody, rotation, restore and loss procedures. The private age identity must remain outside the repository and CI. The CI Moto/cross-runner workflow verifies ciphertext publication and read-back only; it does not prove independent key custody or a durable off-site destination.
+
+
+## Consolidated candidate verification
+
+PR #292 exact-head workflow [#51578936535](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936535) passed both encrypted PostgreSQL backup and cross-runner restore jobs. This confirms the repository's zero-purchase CI backup/restore path. It does not change the external boundary above: no separately administered destination, offline operator key custody, Object Lock policy or independent host-loss restore has been provisioned or verified.
