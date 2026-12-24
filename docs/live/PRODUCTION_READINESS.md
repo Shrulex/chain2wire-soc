@@ -2,37 +2,36 @@
 
 ## Current verified position — 24 December 2026
 
-**Current main at this report snapshot:** `d28a7abda5eeece21c973049f0409f354f2a9ba1`. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
+**Validated main baseline:** `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`. This section supersedes the older research/security summaries below; historical acceptance records are retained for traceability.
 
 ### Merged engineering and evidence
 
-- PR #268 (`0e28bb5ccc4a6f0b9001a292b183366ed5291a3c)) added the TQH-C2 three-seed GraphSAGE evaluation and independent CESNET benign/TTA experiment. TQH Testbed-D holdout AP was 0.9559–1.0000 and F1 0.9640–0.9934, but the frozen GNN false-positive rate was 78.90% on CESNET known-service benign flows. The edge-logistic baseline had 8.007% FPR; three-seed gated TTA had 8.187–8.249% FPR. This is a negative external-transfer/adaptation result, not a production detector.
-- PR #269 (`b0286c9f331cef94033cebe7636a186e4a92d318)) completed a repo-disjoint Bastet vulnerability-finding taxonomy comparison. ICJ macro-F1 was 0.0667, text-only LLM 0.0694 and TF-IDF 0.1606; the Judge selected Access Control for all 20 test rows. This is not SOC incident triage and shows no ICJ lift.
-- PR #271 (`ad86d31a48c197f72013780962adeb1940bb7e9b)) passed the 720-request LIVE k6 smoke: 600 ingestion writes and 120 overview reads over 60 seconds, zero failures, p95 14.68 ms. This is a single-host synthetic lab benchmark, not a capacity/SLO guarantee.
-- PR #272 (`3b0d5599091566893c297821669e516a0e4f3c86)) passed encrypted PostgreSQL backup and cross-runner restore. This proves encrypted CI artifact transfer/restore, not a durable operator-owned offsite destination or host-loss DR.
-- PR #276 (`d28a7abda5eeece21c973049f0409f354f2a9ba1)) added full-history Gitleaks, Trivy configuration/dependency scans and Syft CycloneDX SBOM generation. [Run #51512537090](https://github.com/Shrulex/chain2wire-soc/actions/runs/51512537090), artifact SHA-256 `38496bc99d6894448db4223074f15cfccf78bc77e203ff97e918286bfc93bd30`: zero Gitleaks findings after narrowly scoped generic-api-key false-positive allowlisting; zero HIGH/CRITICAL Trivy config findings; zero HIGH/CRITICAL Trivy dependency findings; 126 SBOM components. The root-run object-store init image finding was fixed with a dedicated non-root user.
-- The M4-E2 deterministic-verification mechanism run [#51507887958](https://github.com/Shrulex/chain2wire-soc/actions/runs/51507887958) derives labels from raw Foundry invariant output and sinkhole HTTP bytes, not fixture attack booleans. It has only four scenario rows reusing two base Forge and two package executions; verifier-only perfection is circular and no valid group-bootstrap interval is reported. This is integration/mechanism evidence, not proof of independent verifier lift.
+- **Research:** PR #279 merged `e182a03256ed01cb9090712b322e4ee396ed91ab`. Three-seed TQH-C2 GraphSAGE profile-D holdout F1 0.9640–0.9934; independent CESNET benign cohort GNN FPR 78.90%. Edge-logistic FPR 8.007%; three-seed gated TTA FPR 8.186–8.249%, with no improvement. TQH attack-side pseudo-label gate accepted 3 malicious flows among 23 updates. See `docs/research/TQH_C2_GRAPHSAGE_RESULTS_2026-12-24.md`.
+- **Deterministic verification:** PR #277 merged `8ccbcf17a67d2cfdd77a611b8a9176bde73dbf35`. Raw Foundry invariant and sinkhole byte evidence now derive the four M4-E2 labels. The verifier-only result is circular and the four rows reuse two base execution pairs; this is a mechanism test, not independent research evidence. See `docs/research/DETERMINISTIC_VERIFICATION_ABLATION_2026-12-24.md`.
+- **Real-data ICJ:** PR #269 completed the Bastet repo-disjoint vulnerability-finding taxonomy comparison. ICJ macro-F1 0.0667 vs text-only LLM 0.0694 and TF-IDF 0.1606; no ICJ lift. It is not end-to-end SOC incident triage.
+- **Three-broker HA:** PR #273 merged `b598b12fd0619d6c71167ad8ace63d1c641c4960`. RF=3, broker-loss behavior, ISR quorum, leader/replica convergence and recovery passed in a single-host Docker lab.
+- **Encrypted off-site publisher:** PR #278 merged `aac3c59581317ee0c41c36aa1c142d17262c6dc9`. Age-encrypted PostgreSQL backup, S3-compatible publisher, bucket versioning, SSE metadata, remote read-back verification and cross-runner restore passed against a Moto S3 emulator and GitHub artifact storage.
+- **OIDC/RBAC:** PR #270 merged `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`. Keycloak 26.3.3 + PostgreSQL local identity-dev profile validates issuer/audience/signature, role/tenant isolation, disable/delete, jti revocation and JWKS rotation. Authenticated non-Admin revocation is HTTP 403.
+- **Security/load:** PR #276 security audit passed with zero Gitleaks findings after a narrowly scoped false-positive allowlist, zero HIGH/CRITICAL Trivy findings and a 126-component CycloneDX SBOM. PR #271 k6 smoke passed 720 synthetic requests over 60 seconds, zero failures and p95 14.68 ms.
+- **Hosted showcase:** Render remains a synthetic read-only showcase; the 20/20 public smoke does not make it a LIVE ingestion deployment.
 
 ### Current acceptance register
 
-| Gate | Current state | Evidence / remaining boundary |
+| Area | Verified state | Production boundary |
 |---|---|---|
-| Core DEMO/LIVE integration | **PASS, bounded lab scope** | Dual-runtime Compose acceptance #51408305835. Single-host CI, not production HA. |
-| Public Render showcase | **PASS, read-only synthetic** | Public smoke #51407897794, 20/20 checks. Ingestion remains disabled; this is not the LIVE data plane. |
-| Graph/GNN effectiveness | **SCOPED EXPERIMENT COMPLETE; production NO-GO** | TQH-C2 GraphSAGE trained/evaluated; 78.90% external CESNET benign FPR. No cross-layer provenance GNN effectiveness claim. |
-| Independent benign/TTA | **PARTIAL** | CESNET known-service benign cohort and three-seed TTA completed; adaptation did not improve FPR. Attack recall, detection delay and replay/poisoning stress tests remain open. |
-| Real-data ICJ | **SCOPED COMPARISON COMPLETE; no lift** | Bastet taxonomy comparison completed; no adjudicated end-to-end SOC incident triage benchmark. |
-| Deterministic verification ablation | **PARTIAL / research claim unproven** | Four-case raw execution-oracle mechanism test; independent labels and enough independent groups for inferential uncertainty remain absent. |
-| Off-host disaster recovery | **PARTIAL** | Encrypted cross-runner restore passed; separate operator-owned storage, independent key custody, retention/PITR and host-loss restore remain open. |
-| Multi-broker HA | **PENDING** | Three-broker Redpanda Raft leader failover workflow is under validation in PR #273. Single-host failure domain only. |
-| External identity lifecycle/RBAC | **PENDING** | Self-hosted Keycloak OIDC lifecycle and role-denial semantics are under validation in PR #270. |
-| Automated security audit | **PASS, CI scope** | PR #276: Gitleaks 0 findings, Trivy config/dependency 0 HIGH/CRITICAL, 126-component SBOM. Not an independent penetration test. |
-| Load benchmark | **PASS, bounded synthetic scope** | k6 run #51504073994: 720 requests, 0 failures, p95 14.68 ms. No sustained or multi-host capacity evidence. |
-| Browser-level workflow | **OPEN** | HTTP/API acceptance and dashboard build are not authenticated browser E2E. |
-| Production LIVE release | **NO-GO** | External security review, off-host DR, multi-host HA, browser E2E, deployment-specific identity/TLS/secrets, monitoring/SLOs and independent detector effectiveness remain gates. |
+| DEMO/LIVE runtime | Both Compose profiles pass integrated API, dashboard, worker, database, broker and object-store recovery tests | Single-host lab acceptance; no multi-host SLO |
+| Broker HA | Three-broker RF=3, ISR and failover behavior tested | Brokers share one host/fault domain |
+| Backup/restore | Encrypted dump, S3 API publish/read-back, checksum and cross-runner restore | Moto/GitHub artifact channels are not an independently controlled off-site site |
+| Identity | Keycloak dev profile with PostgreSQL and OIDC/RBAC lifecycle tests | Production IdP, HTTPS, secret custody and independent review not provisioned |
+| Security | Gitleaks, Trivy config/filesystem, Syft SBOM, pip-audit, Bandit, npm audit | External penetration test not performed |
+| Load | 720-request k6 lab smoke | No sustained multi-host capacity, resilience or SLO certification |
+| Research | TQH GraphSAGE, CESNET benign/TTA, Bastet ICJ and M4-E2 mechanism runs | Central cross-layer provenance + deterministic-verification hypothesis remains unproven |
 
-The central cross-layer provenance plus deterministic-verification hypothesis remains **unproven**. A negative or weak experiment is retained as a result, not disguised as success. The zero-purchase constraint remains in force; no paid infrastructure, billing setup or paid audit has been initiated.
+### Production decision
 
+<badge color="danger">LIVE production: NO-GO</badge>
+
+The code/configuration/test scope for the four requested engineering areas (off-site backup publisher, multi-broker HA, external OIDC lifecycle/RBAC, automated security/load checks) is implemented and has reproducible CI evidence. Actual production deployment still requires an independently administered remote storage target and host-loss restore, separate broker fault domains, production IdP provisioning/TLS/secrets, an external penetration review and sustained capacity/SLO testing. The current CI environment cannot honestly substitute for those external conditions.
 
 ## Current status — 23 December 2026
 
