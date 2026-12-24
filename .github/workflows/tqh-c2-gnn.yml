@@ -11,6 +11,16 @@ on:
       - "tests/test_tqh_c2_gnn.py"
       - "tests/test_cesnet_gnn_benign.py"
       - ".github/workflows/tqh-c2-gnn.yml"
+  push:
+    branches: [main]
+    paths:
+      - "eval/run_tqh_c2_gnn.py"
+      - "eval/run_cesnet_gnn_benign.py"
+      - "eval/run_tqh_c2_tta.py"
+      - "services/wire_ml/flow_gnn.py"
+      - "tests/test_tqh_c2_gnn.py"
+      - "tests/test_cesnet_gnn_benign.py"
+      - ".github/workflows/tqh-c2-gnn.yml"
   workflow_dispatch:
 
 permissions:

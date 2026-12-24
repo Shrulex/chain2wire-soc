@@ -11,11 +11,19 @@ on:
       - "CHANGELOG.md"
       - ".github/workflows/dive-*.yml"
       - ".github/workflows/smartbugs-curated-preflight.yml"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "research/**"
+      - "**/*.md"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/dive-*.yml"
+      - ".github/workflows/smartbugs-curated-preflight.yml"
   workflow_dispatch:
 
-# Dependency and static-security audits run before merge or on demand.
-# The weekly schedule and duplicate post-merge execution are paused while the
-# included Actions allowance is near exhaustion.
+# Dependency and static-security audits run before merge and on main after merge.
 concurrency:
   group: chain2wire-security-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

@@ -16,6 +16,22 @@ on:
       - "dashboard/components/Sidebar.tsx"
       - "docs/security/THREAT_INTEL_SOURCES.md"
       - "README.md"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ci.yml"
+      - "services/soc/kev_feed.py"
+      - "services/soc/store.py"
+      - "services/soc/main.py"
+      - "services/soc/sync_kev.py"
+      - "tests/test_kev_feed.py"
+      - "tests/test_soc_api.py"
+      - "eval/verify_kev_feed.py"
+      - "dashboard/app/api/threat-intel/kev/route.ts"
+      - "dashboard/app/threat-intel/kev/page.tsx"
+      - "dashboard/components/Sidebar.tsx"
+      - "docs/security/THREAT_INTEL_SOURCES.md"
+      - "README.md"
   workflow_dispatch:
 
 # Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.

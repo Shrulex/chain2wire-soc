@@ -8,6 +8,13 @@ on:
       - "eval/verify_redpanda_ha.py"
       - "tests/test_redpanda_ha.py"
       - ".github/workflows/redpanda-ha-failover.yml"
+  push:
+    branches: [main]
+    paths:
+      - "compose.ha.yaml"
+      - "eval/verify_redpanda_ha.py"
+      - "tests/test_redpanda_ha.py"
+      - ".github/workflows/redpanda-ha-failover.yml"
   workflow_dispatch:
 
 permissions:

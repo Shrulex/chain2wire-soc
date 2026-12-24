@@ -11,10 +11,19 @@ on:
       - "CHANGELOG.md"
       - ".github/workflows/dive-*.yml"
       - ".github/workflows/smartbugs-curated-preflight.yml"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "research/**"
+      - "**/*.md"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/dive-*.yml"
+      - ".github/workflows/smartbugs-curated-preflight.yml"
   workflow_dispatch:
 
-# Run one up-to-date application validation per PR and cancel superseded runs.
-# Merged commits are not re-tested here; the identical PR head is the merge gate.
+# Run application validation before merge and again on main after merge.
 concurrency:
   group: chain2wire-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

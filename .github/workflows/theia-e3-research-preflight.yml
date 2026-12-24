@@ -1,5 +1,6 @@
 name: DARPA TC E3 THEIA REAPr research preflight
 
+# Also execute this contract on main after merge so the release ledger is based on merged-commit evidence.
 on:
   push:
     branches:
