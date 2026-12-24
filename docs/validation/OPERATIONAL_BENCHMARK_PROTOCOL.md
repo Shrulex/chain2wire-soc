@@ -1,6 +1,6 @@
 # Sustained operational benchmark protocol
 
-**Execution status:** protocol implemented; measured results are pending the stacked operations PR CI run.
+**Execution status:** PR #292 exact-head measured acceptance passed in runs #51578937027 (LIVE mixed load) and #51578937045 (Redpanda HA). Results below are single-host CI lab measurements.
 
 ## LIVE API mixed workload
 
@@ -54,3 +54,27 @@ During broker loss, partition metadata can lag leader movement. The sustained pr
 ### First 10-minute mixed-load attempt and capacity correction
 
 The first current-head run [#51575081507](https://github.com/Shrulex/chain2wire-soc/actions/runs/51575081507) exercised the full 600-second workload and worker restart. It produced 9,259 accepted writes and 1,868 overview reads with zero HTTP failures, 100% checks, and p95 669.1 ms, but reported 342 dropped iterations and missed the 9,500-write minimum. The burst profile reached 50 arrivals/second while the burst scenario was capped at 30 VUs; the sample shortfall is therefore treated as a real generator-capacity failure, not waived. The next attempt provisions 60 burst VUs and 80 distinct short-lived tokens (covering 10 steady VUs plus 60 burst VUs) and explicitly includes p(99) in the k6 summary statistics. The acceptance still requires zero dropped iterations and unchanged latency/error gates.
+
+
+## Exact candidate measurements
+
+### LIVE mixed workload — run #51578937027
+
+- Runtime: 600.022 seconds.
+- 9,600 accepted ingestion writes; 1,928 overview reads; 11,528 total HTTP requests; 19.213 requests/second.
+- Zero dropped iterations; zero failed HTTP requests; check pass rate 100%.
+- Mean latency 21.20 ms; p95 46.99 ms; p99 169.24 ms; maximum 329.50 ms.
+- Worker restart occurred at 300 seconds during the burst.
+- Post-run verification found all 9,600 accepted writes persisted and processed; measured quiescent backlog-drain wait 0.00824 seconds.
+- Artifact: [dual-runtime LIVE evidence](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578937027).
+
+### Three-broker recovery — run #51578937045
+
+- 300 records at target 10 msg/s in each of three phases (healthy, one broker down, after recovery).
+- Broker recovery: 6.389 seconds from before Docker restart to stable leaders and full ISR.
+- Acknowledged records: 900 expected, 900 observed, zero missing, zero duplicate IDs.
+- Backlog drain: 2.241 seconds.
+- Quorum-loss timed-out probe: not observed in the bounded drain; producer outcome remains ambiguous and is not counted among the 900 acknowledged records.
+- Artifact: [Redpanda HA evidence](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578937045).
+
+Both measurements use synthetic test workloads on one Docker host. They do not establish multi-host availability, production capacity, external sensor traffic, or a production SLO.
