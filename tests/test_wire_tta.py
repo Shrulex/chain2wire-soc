@@ -238,3 +238,36 @@ def test_quarantined_adapter_never_applies_unreviewed_or_suspicious_candidates(t
     assert rejected.reason == "reviewer_did_not_confirm_benign"
     assert gated.state["mean"] == [0.0]
     assert gated.state["adaptation_count"] == 0
+
+
+def test_quarantined_adapter_replays_commits_in_review_order(tmp_path):
+    from services.wire_ml.tta import QuarantinedFeatureAdapter
+
+    database = tmp_path / "review-order.sqlite3"
+    ledger = SQLitePseudoLabelQuarantine(database, feature_count=1)
+    adapter = GatedFeatureAdapter(feature_count=1, learning_rate=0.1, max_mean_step=0.25)
+    adapter.initialize([0.0])
+    gated = QuarantinedFeatureAdapter(adapter, ledger)
+    first = gated.stage_candidate(
+        [5.0], drift_detected=True, anomaly_score=0.01, source_event_id="review-first",
+    )
+    second = gated.stage_candidate(
+        [10.0], drift_detected=True, anomaly_score=0.01, source_event_id="review-second",
+    )
+    gated.review_candidate(
+        first.candidate_id, reviewer_id="analyst", reviewer_authorized=True,
+        benign_confirmed=True,
+    )
+    gated.review_candidate(
+        second.candidate_id, reviewer_id="analyst", reviewer_authorized=True,
+        benign_confirmed=True,
+    )
+    assert [row["source_event_id"] for row in ledger.committed] == ["review-first", "review-second"]
+    expected_state = gated.state
+
+    restarted_adapter = GatedFeatureAdapter(feature_count=1, learning_rate=0.1, max_mean_step=0.25)
+    restarted_adapter.initialize([0.0])
+    restarted = QuarantinedFeatureAdapter(
+        restarted_adapter, SQLitePseudoLabelQuarantine(database, feature_count=1),
+    )
+    assert restarted.state == expected_state
