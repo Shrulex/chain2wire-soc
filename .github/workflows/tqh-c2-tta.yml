@@ -10,6 +10,7 @@ on:
       - "services/wire_ml/tta.py"
       - "tests/test_tqh_c2_tta.py"
       - ".github/workflows/tqh-c2-tta.yml"
+      - "docs/research/R4_CAUSAL_TTA_AND_POISONING_RESULTS_2026-12-24.md"
   push:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - "services/wire_ml/tta.py"
       - "tests/test_tqh_c2_tta.py"
       - ".github/workflows/tqh-c2-tta.yml"
+      - "docs/research/R4_CAUSAL_TTA_AND_POISONING_RESULTS_2026-12-24.md"
   workflow_dispatch:
 
 permissions:
