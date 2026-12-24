@@ -135,3 +135,17 @@ The test scoring universe contains 77,559 active process nodes: 67 REAPr attack-
 Full-command novelty adds only modest recall while greatly increasing false positives. Executable novelty is more selective. This is a deterministic allowlist diagnostic; it is not a graph neural detector, does not score unlabelled event/file/netflow nodes as benign, and does not test Chain2Wire provenance correlation or deterministic verification.
 
 **Evidence:** pinned THEIA baseline workflow [run #51406180171](https://github.com/Shrulex/chain2wire-soc/actions/runs/51406180171); evaluator and synthetic tests merged in [PR #254](https://github.com/Shrulex/chain2wire-soc/pull/254). Dataset revision: 690e8889c36429db1f62da22ec7ac06254d76e6a.
+
+
+## 24 December 2026 — strict chronological sensitivity result
+
+A second, explicitly separate protocol now runs in the same pinned-data workflow. It trains on 10 April 2018, validates on 11 April, and tests on 12–13 April (US/Eastern). Attack- and contaminated-labelled process nodes from the training window are excluded from benign vocabulary construction. Validation is not used for training or threshold tuning. This corrects the canonical benchmark's validation-before-training ordering for a streaming-style sensitivity check; it does not replace the canonical result.
+
+| Strict chronological baseline | TP | FP | FN | TN | Precision | Recall | F1 | FPR | MCC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Executable novelty | 61 | 104 | 6 | 77,388 | 36.97% | 91.04% | 52.59% | 0.134% | 0.580 |
+| Full-command novelty | 63 | 7,412 | 4 | 70,080 | 0.843% | 94.03% | 1.67% | 9.565% | 0.084 |
+
+The strict test scoring universe remains 77,559 process nodes with 67 attack-labelled positives and 77,492 protocol-negative unlabelled processes; contaminated processes are excluded. The executable result is numerically stronger than the canonical result on this one slice, but the training window and learned vocabulary differ, so this is a sensitivity observation rather than a causal comparison. Only 67 positives are available; no multi-seed or confidence interval is claimed. Full-command novelty again produces thousands of additional false positives for a small recall increase.
+
+Evidence: [strict chronological THEIA run #51443043375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043375), [CI #51443043381](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043381), [dependency audit #51443043281](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043281), merged implementation [PR #260](https://github.com/Shrulex/chain2wire-soc/pull/260). The result is still an allowlist novelty baseline, not a GNN/provenance detector and not a test of the central research hypothesis.
