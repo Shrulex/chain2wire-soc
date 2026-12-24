@@ -68,7 +68,7 @@ def _write_runtime_evidence(tmp_path, forge_event, forge_scenario, strace_event,
     forge_dir = tmp_path / "foundry" / forge_key
     forge_dir.mkdir(parents=True)
     (forge_dir / "forge.stdout.txt").write_text(
-        f"CHAIN2WIRE_INVARIANT:unauthorized_owner_balance {before} {after}\\n",
+        f"CHAIN2WIRE_INVARIANT:unauthorized_owner_balance {before} {after}\n",
         encoding="utf-8",
     )
     (forge_dir / "forge.stderr.txt").write_text("", encoding="utf-8")
@@ -86,7 +86,7 @@ def _write_runtime_evidence(tmp_path, forge_event, forge_scenario, strace_event,
             "sha256": "a" * 64,
         })
     (strace_dir / "sinkhole.events.jsonl").write_text(
-        "".join(json.dumps(item) + "\\n" for item in events),
+        "".join(json.dumps(item) + "\n" for item in events),
         encoding="utf-8",
     )
     return tmp_path / "foundry", tmp_path / "docker"
