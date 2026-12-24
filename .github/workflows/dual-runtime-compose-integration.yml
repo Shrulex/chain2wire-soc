@@ -242,6 +242,7 @@ jobs:
       - name: Run controlled LIVE ingestion and read load benchmark
         run: |
           mkdir -p artifacts/load
+          chmod 777 artifacts/load
           docker run --rm --network host \
             -e K6_INGEST_TOKENS_JSON="$K6_INGEST_TOKENS_JSON" \
             -v "$PWD/tests/load/live_ingest.js:/scripts/live_ingest.js:ro" \
