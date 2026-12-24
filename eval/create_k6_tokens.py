@@ -30,7 +30,7 @@ def build_tokens(env: dict[str, str], now: int | None = None) -> list[str]:
     kid, secret = next(iter(key_map.items()))
     issued_at = int(time.time()) if now is None else int(now)
     tokens = []
-    for index in range(1, 41):
+    for index in range(1, 81):
         claims = {
             "iss": env["SOC_JWT_ISSUER"],
             "aud": env["SOC_JWT_AUDIENCE"],
@@ -56,7 +56,7 @@ def main() -> None:
         raise RuntimeError("GITHUB_ENV is required to export ephemeral k6 tokens")
     with open(github_env, "a", encoding="utf-8") as stream:
         stream.write("K6_INGEST_TOKENS_JSON=" + json.dumps(tokens, separators=(",", ":")) + "\n")
-    print("Generated 40 per-VU Ingestor tokens with a 15-minute TTL for the 10-minute run plus safety margin; token values were not logged.")
+    print("Generated 80 per-VU Ingestor tokens with a 15-minute TTL for the 10-minute run plus safety margin; token values were not logged.")
 
 
 if __name__ == "__main__":

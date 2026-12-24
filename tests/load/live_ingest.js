@@ -8,6 +8,7 @@ const tokens = JSON.parse(__ENV.K6_INGEST_TOKENS_JSON || "[]");
 const base = __ENV.LIVE_API_URL || "http://127.0.0.1:8010";
 
 export const options = {
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
   scenarios: {
     controlled_live_ingest: {
       executor: "constant-arrival-rate",
@@ -22,8 +23,8 @@ export const options = {
       startTime: "300s",
       startRate: 10,
       timeUnit: "1s",
-      preAllocatedVUs: 20,
-      maxVUs: 30,
+      preAllocatedVUs: 60,
+      maxVUs: 60,
       stages: [
         { duration: "60s", target: 50 },
         { duration: "60s", target: 10 },
@@ -37,8 +38,8 @@ export const options = {
   },
 };
 
-if (tokens.length !== 40) {
-  throw new Error("expected exactly 40 ephemeral per-VU tokens");
+if (tokens.length !== 80) {
+  throw new Error("expected exactly 80 ephemeral per-VU tokens");
 }
 
 export default function () {

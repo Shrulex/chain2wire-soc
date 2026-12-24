@@ -9,7 +9,7 @@ The LIVE Compose acceptance now runs a 10-minute k6 profile:
 - Constant 10 ingestion requests/second for 600 seconds.
 - An additional ramping arrival-rate scenario beginning at minute five, ramping from 10 to 50 and back to 10 requests/second over 120 seconds.
 - A read request on every fifth ingestion iteration.
-- 40 short-lived per-VU Ingestor JWTs; no token values are written to logs.
+- 80 short-lived per-VU Ingestor JWTs; no token values are written to logs.
 - Worker container restart at the five-minute point while ingestion and reads continue.
 - Zero dropped k6 iterations, at least 9,500 ingestion requests, at least 1,800 reads, HTTP failure rate below 0.1%, and check success above 99.9%.
 - Before/after authenticated LIVE overview snapshots. The baseline is accepted only after telemetry, worker-processed and quarantine counters remain stable for five consecutive two-second polls.
@@ -49,3 +49,8 @@ A producer-side timeout or error during a no-quorum write does not prove that th
 ### At-least-once delivery and leader refresh
 
 During broker loss, partition metadata can lag leader movement. The sustained producer therefore uses bounded retries, short metadata refresh, and serial in-flight requests while retaining `acks=all` and `min.insync.replicas=2`. The recovery consumer requires all 900 acknowledged stable IDs, reports duplicate deliveries rather than treating them as data loss, and separately records the ambiguous ID 999 quorum-loss probe. Downstream event persistence must deduplicate by stable event ID; this broker test does not claim exactly-once delivery.
+
+
+### First 10-minute mixed-load attempt and capacity correction
+
+The first current-head run [#51575081507](https://github.com/Shrulex/chain2wire-soc/actions/runs/51575081507) exercised the full 600-second workload and worker restart. It produced 9,259 accepted writes and 1,868 overview reads with zero HTTP failures, 100% checks, and p95 669.1 ms, but reported 342 dropped iterations and missed the 9,500-write minimum. The burst profile reached 50 arrivals/second while the burst scenario was capped at 30 VUs; the sample shortfall is therefore treated as a real generator-capacity failure, not waived. The next attempt provisions 60 burst VUs and 80 distinct short-lived tokens (covering 10 steady VUs plus 60 burst VUs) and explicitly includes p(99) in the k6 summary statistics. The acceptance still requires zero dropped iterations and unchanged latency/error gates.

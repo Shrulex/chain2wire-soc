@@ -26,7 +26,7 @@ def build_report(summary: dict[str, Any]) -> tuple[dict[str, Any], float]:
             "arrival_rate_per_second": 10,
             "duration_seconds": actual_duration_ms / 1000.0,
             "burst_profile": "additional 10→50→10 writes/second over 120 seconds, starting at t=300s",
-            "per_vu_token_count": 40,
+            "per_vu_token_count": 80,
             "worker_restart_at_seconds": 300,
             "worker_restart_during_burst": True,
             "writes": writes,
