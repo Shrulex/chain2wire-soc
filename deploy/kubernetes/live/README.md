@@ -58,7 +58,7 @@ kubectl -n chain2wire-live create secret docker-registry registry-pull-secret \
   --docker-server=REGISTRY --docker-username=USER --docker-password=TOKEN
 ```
 
-The API and worker use separate Kafka client certificates. The API and worker pods share the database and S3 runtime secret only because both require those data-plane services; in a stricter deployment split the credentials and adjust the deployments to distinct service roles.
+The API and worker use separate Kafka client certificates and separate runtime secret objects. Use distinct database roles and S3 identities for API and worker. The API-only ingest/alert/read tokens are not mounted into the worker or dashboard.
 
 ## Configure endpoints and network policy
 
@@ -68,7 +68,7 @@ Edit `ingress.yaml` for operator-owned DNS names and ingress class. The TLS secr
 
 The egress NetworkPolicy uses documentation-only TEST-NET CIDRs (192.0.2.0/25 for PostgreSQL, 192.0.2.128/25 for OIDC/JWKS, 198.51.100.0/24 for Kafka and 203.0.113.0/24 for S3). Replace every occurrence with the actual narrowly scoped service CIDRs or use an approved egress gateway before deployment. Leaving TEST-NET ranges in place intentionally blocks the external data-plane connections. Confirm the selected CNI enforces policies.
 
-The API's HTTP readiness check may report degraded while the worker heartbeat is stale; its liveness check uses the listening TCP socket to avoid restarting the API because a downstream worker is temporarily unavailable.
+The dashboard-to-API URL is the fixed private service origin `http://chain2wire-live-api:8010`; the dashboard allowlist permits this exact internal hostname only. Public access is terminated with TLS at the ingress. The API's HTTP readiness check may report degraded while the worker heartbeat is stale; its liveness check uses the listening TCP socket to avoid restarting the API because a downstream worker is temporarily unavailable.
 
 ## Render, validate and deploy
 
