@@ -8,6 +8,7 @@ data:
   SOC_AUTH_MODE: "jwt"
   METRICS_ENABLED: "true"
   METRICS_AUTH_TOKEN_FILE: "/run/secrets/metrics-token"
+  METRICS_AUTH_TOKEN_GID: "10001"
   SOC_JWT_ISSUER: "https://idp.example.org/realms/chain2wire"
   SOC_JWT_AUDIENCE: "chain2wire-live"
   SOC_JWT_JWKS_URL: "https://idp.example.org/realms/chain2wire/protocol/openid-connect/certs"
