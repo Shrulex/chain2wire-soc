@@ -2,7 +2,7 @@
 
 ## Current verified position — 24 December 2026
 
-**Current main at this report snapshot:** `d28a7abda5eeece21c973049f0409f354f2a9ba1`. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
+**Current merged main at this report snapshot:** `319c11758ec781ccc3a15f850c2b360be645c96d` (PR #283). Candidate work is in PR #290 and must not be treated as merged. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
 
 ### Merged engineering and evidence
 
@@ -331,3 +331,15 @@ The merged-main dual-runtime gate is now green: [run #51117885485](https://githu
 8. Re-run the full acceptance matrix after fixes and update this register with exact workflow, commit, artifact and deployment references.
 
 No production-ready or 100%-complete claim is permitted while any production gate above remains open. The zero-purchase constraint remains in force; no paid infrastructure should be provisioned as a shortcut.
+
+
+## 24 December 2026 release-candidate refresh
+
+- PR #282 merged after DEMO and LIVE both passed [run #51554282256](https://github.com/Shrulex/chain2wire-soc/actions/runs/51554282256).
+- PR #283 merged temporal GraphSAGE/CESNET calibration as main `319c11758ec781ccc3a15f850c2b360be645c96d`; main CI #51563850083, security #51563850145 and R1 evaluation #51563850050 passed.
+- R1 calibration: frozen GraphSAGE CESNET benign FPR 78.8984%; W44–W46 validation-only threshold calibration gave 4.8193% on untouched W47. CESNET has no attack labels; the graph is not cross-layer provenance.
+- R3 current reproduction [#51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648) confirms 33-row/9-repository Bastet test: TF-IDF macro-F1 .3624, text-only LLM .1133, ICJ .0370; fixed Judge predicts Access Control 32/33.
+- R4 [#51561906477](https://github.com/Shrulex/chain2wire-soc/actions/runs/51561906477): causal median first classifier-alert delay 234.93s, p95 955.57s; TTA did not improve frozen recall/FPR and confidence-only pseudo-labeling admitted malicious updates.
+- R2 remains blocked: four mechanism rows reuse two Forge and two package executions; no independent non-circular labels or valid grouped inference.
+- PR #290 contains candidate ten-minute mixed-load/backpressure/worker-restart, sustained three-broker failover, encrypted backup restore, clean-clone reproducibility and updated documentation. Only exact-head green workflows can move these candidate gates to passed.
+- Production LIVE remains NO-GO. Local/CI acceptance cannot substitute for an independently administered offsite target/key custody, external identity/TLS sign-off, third-party penetration review or multi-host fault-domain test.
