@@ -29,7 +29,7 @@
 | Automated security audit | **PASS, CI scope** | PR #276: Gitleaks 0 findings, Trivy config/dependency 0 HIGH/CRITICAL, 126-component SBOM. Not an independent penetration test. |
 | Load benchmark | **PASS, bounded synthetic scope** | k6 run #51504073994: 720 requests, 0 failures, p95 14.68 ms. No sustained or multi-host capacity evidence. |
 | Browser-level workflow | **OPEN** | HTTP/API acceptance and dashboard build are not authenticated browser E2E. |
-| Production LIVE release | <badge color="danger">NO-GO</badge> | External security review, off-host DR, multi-host HA, browser E2E, deployment-specific identity/TLS/secrets, monitoring/SLOs and independent detector effectiveness remain gates. |
+| Production LIVE release | **NO-GO** | External security review, off-host DR, multi-host HA, browser E2E, deployment-specific identity/TLS/secrets, monitoring/SLOs and independent detector effectiveness remain gates. |
 
 The central cross-layer provenance plus deterministic-verification hypothesis remains **unproven**. A negative or weak experiment is retained as a result, not disguised as success. The zero-purchase constraint remains in force; no paid infrastructure, billing setup or paid audit has been initiated.
 
