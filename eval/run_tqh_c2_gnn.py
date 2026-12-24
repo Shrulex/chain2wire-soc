@@ -31,6 +31,7 @@ from torch_geometric.loader import DataLoader
 from eval.run_tqh_c2_tta import (
     _bootstrap_group_intervals,
     _load_archives,
+    binary_eligible_mask,
     derive_features,
     labels_from_frame,
     metrics,
@@ -155,7 +156,9 @@ def build_capture_graphs(frame: pd.DataFrame, edge_features: np.ndarray, labels:
     return graphs
 
 
-def _filter_valid(frame: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+def _filter_valid(frame: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, int]:
+    recon_excluded = int((~binary_eligible_mask(frame)).sum())
+    frame = frame.loc[binary_eligible_mask(frame)].reset_index(drop=True)
     features, valid = derive_features(frame)
     labels_all = labels_from_frame(frame)
     valid_frame = frame.loc[valid].copy().reset_index(drop=True)
@@ -168,7 +171,7 @@ def _filter_valid(frame: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray, np.nda
         & valid_frame["resp_p"].notna().to_numpy()
     )
     valid_frame = valid_frame.loc[endpoint_valid].reset_index(drop=True)
-    return valid_frame, valid_features[endpoint_valid], valid_labels[endpoint_valid]
+    return valid_frame, valid_features[endpoint_valid], valid_labels[endpoint_valid], recon_excluded
 
 
 def _fit_scalers(train_graphs: list[GraphRecord]) -> tuple[StandardScaler, StandardScaler]:
@@ -326,9 +329,9 @@ def run() -> dict[str, Any]:
     if set(validation_frame["capture_id"]) & set(test_frame["capture_id"]):
         raise RuntimeError("capture leakage between validation and test")
 
-    training_frame, train_edge_x, train_y = _filter_valid(training_frame)
-    validation_frame, validation_edge_x, validation_y = _filter_valid(validation_frame)
-    test_frame, test_edge_x, test_y = _filter_valid(test_frame)
+    training_frame, train_edge_x, train_y, train_recon_excluded = _filter_valid(training_frame)
+    validation_frame, validation_edge_x, validation_y, validation_recon_excluded = _filter_valid(validation_frame)
+    test_frame, test_edge_x, test_y, test_recon_excluded = _filter_valid(test_frame)
     train_records = build_capture_graphs(training_frame, train_edge_x, train_y)
     validation_records = build_capture_graphs(validation_frame, validation_edge_x, validation_y)
     test_records = build_capture_graphs(test_frame, test_edge_x, test_y)
@@ -400,7 +403,8 @@ def run() -> dict[str, Any]:
             "train_flow_count": int(sum(len(graph.labels) for graph in train_records)),
             "validation_flow_count": int(sum(len(graph.labels) for graph in validation_records)),
             "test_flow_count": int(sum(len(graph.labels) for graph in test_records)),
-            "label_mapping": {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": 1},
+            "label_mapping": {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": "excluded (y encodes C2 only)"},
+            "excluded_malicious_recon_rows": {"train": train_recon_excluded, "validation": validation_recon_excluded, "test": test_recon_excluded},
             "download_hashes": downloads,
         },
         "split": {
