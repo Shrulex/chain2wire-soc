@@ -110,6 +110,17 @@ def metrics(labels: np.ndarray, predictions: np.ndarray) -> dict[str, Any]:
     }
 
 
+def ranking_metrics(labels: np.ndarray, probabilities: np.ndarray) -> dict[str, float]:
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    labels = np.asarray(labels, dtype=np.int64)
+    probabilities = np.asarray(probabilities, dtype=np.float64)
+    return {
+        "roc_auc": float(roc_auc_score(labels, probabilities)),
+        "average_precision": float(average_precision_score(labels, probabilities)),
+    }
+
+
 def select_threshold(labels: np.ndarray, probabilities: np.ndarray, *, max_fpr: float = 0.05) -> float:
     candidates = np.unique(np.concatenate(([0.0, 1.0], probabilities)))
     eligible: list[tuple[float, float, float]] = []
@@ -248,6 +259,9 @@ def run() -> dict[str, Any]:
     baseline_predictions: list[int] = []
     oracle_predictions: list[int] = []
     pseudo_predictions: list[int] = []
+    baseline_probabilities: list[float] = []
+    oracle_probabilities: list[float] = []
+    pseudo_probabilities: list[float] = []
     accepted_oracle = accepted_pseudo = 0
     accepted_oracle_attack = accepted_pseudo_attack = 0
     drift_observations = 0
@@ -290,6 +304,9 @@ def run() -> dict[str, Any]:
             pseudo_x = np.asarray(pseudo_adapter.transform(x), dtype=np.float64)
             oracle_probability = float(model.predict_proba(oracle_x.reshape(1, -1))[0, 1])
             pseudo_probability = float(model.predict_proba(pseudo_x.reshape(1, -1))[0, 1])
+            baseline_probabilities.append(baseline_probability)
+            oracle_probabilities.append(oracle_probability)
+            pseudo_probabilities.append(pseudo_probability)
             baseline_predictions.append(int(baseline_probability >= threshold))
             oracle_predictions.append(int(oracle_probability >= threshold))
             pseudo_predictions.append(int(pseudo_probability >= threshold))
@@ -313,14 +330,21 @@ def run() -> dict[str, Any]:
     baseline_array = np.asarray(baseline_predictions, dtype=np.int64)
     oracle_array = np.asarray(oracle_predictions, dtype=np.int64)
     pseudo_array = np.asarray(pseudo_predictions, dtype=np.int64)
+    baseline_probability_array = np.asarray(baseline_probabilities, dtype=np.float64)
+    oracle_probability_array = np.asarray(oracle_probabilities, dtype=np.float64)
+    pseudo_probability_array = np.asarray(pseudo_probabilities, dtype=np.float64)
     groups = np.asarray(capture_groups, dtype=str)
     results = {
         "frozen": {
             "metrics": metrics(test_y, baseline_array),
+            "ranking_metrics": ranking_metrics(test_y, baseline_probability_array),
+            "fixed_0_5_threshold_diagnostic": metrics(test_y, baseline_probability_array >= 0.5),
             "group_bootstrap_95": _bootstrap_group_intervals(test_y, baseline_array, groups),
         },
         "oracle_confirmed_benign_upper_bound": {
             "metrics": metrics(test_y, oracle_array),
+            "ranking_metrics": ranking_metrics(test_y, oracle_probability_array),
+            "fixed_0_5_threshold_diagnostic": metrics(test_y, oracle_probability_array >= 0.5),
             "group_bootstrap_95": _bootstrap_group_intervals(test_y, oracle_array, groups),
             "accepted_updates": accepted_oracle,
             "accepted_attack_updates": accepted_oracle_attack,
@@ -328,6 +352,8 @@ def run() -> dict[str, Any]:
         },
         "pseudo_label_gated": {
             "metrics": metrics(test_y, pseudo_array),
+            "ranking_metrics": ranking_metrics(test_y, pseudo_probability_array),
+            "fixed_0_5_threshold_diagnostic": metrics(test_y, pseudo_probability_array >= 0.5),
             "group_bootstrap_95": _bootstrap_group_intervals(test_y, pseudo_array, groups),
             "accepted_updates": accepted_pseudo,
             "accepted_attack_updates": accepted_pseudo_attack,
@@ -342,6 +368,7 @@ def run() -> dict[str, Any]:
             "train_validation_profiles": ["A_sliver_tls", "B_merlin_quic", "C_mythic_http"],
             "held_out_test_profile": "D_merlin_http2_tls",
             "held_out_rows": int(len(test_y)),
+            "label_counts": {"benign": int(np.sum(test_y == 0)), "malicious_c2": int(np.sum(test_y == 1))},
             "held_out_captures": int(len(np.unique(groups))),
             "train_rows": int(len(train_y)),
             "validation_rows": int(len(validation_y)),
