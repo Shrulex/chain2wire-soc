@@ -1,0 +1,31 @@
+# Optional local TLS frontend for the isolated LIVE lab.
+# Use with docker-compose.yml and compose.live.yaml:
+# docker compose -f docker-compose.yml -f compose.live.yaml -f compose.live.tls.yaml --profile live --profile live-tls up -d
+services:
+  live-caddy:
+    image: caddy:2.10.2-alpine
+    profiles: ["live-tls"]
+    ports:
+      - "127.0.0.1:${LIVE_TLS_PORT:-8443}:8443"
+    volumes:
+      - ./Caddyfile.live.local:/etc/caddy/Caddyfile:ro
+      - live_caddy_data:/data
+      - live_caddy_config:/config
+    networks: ["live_dashboard_private", "live_host_access"]
+    depends_on:
+      live-api:
+        condition: service_healthy
+      live-dashboard:
+        condition: service_started
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.25
+
+volumes:
+  live_caddy_data:
+  live_caddy_config:
