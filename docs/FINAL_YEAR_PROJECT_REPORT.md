@@ -3,7 +3,7 @@
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 24 December 2026  
-**Implementation baseline:** main d28a7abda5eeece21c973049f0409f354f2a9ba1  
+**Implementation baseline:** main 75cdf3f5f87f20b4eba73f35ff88cfc4dc460865  
 **Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
 
 ## Abstract
@@ -198,3 +198,23 @@ PR #276 added full-history Gitleaks, Trivy configuration and dependency scans, a
 ### Current acceptance boundary
 
 Encrypted PostgreSQL backup and cross-runner restore passed in [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055), but no operator-owned offsite target or host-loss restore has been proven. The Render deployment remains a synthetic read-only showcase. Multi-broker failover and Keycloak OIDC/RBAC lifecycle workflows are still under validation in PRs #273 and #270 at this report snapshot. Production LIVE remains NO-GO.
+
+
+## Final engineering and evaluation closeout — 24 December 2026
+
+The latest merged main baseline is `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`. The final engineering batch merged three-broker Redpanda HA (PR #273), raw-evidence deterministic-verifier mechanism testing (PR #277), encrypted offsite backup publication/cross-runner restore (PR #278), PostgreSQL-backed local Keycloak OIDC lifecycle/RBAC (PR #270), and expanded TQH-C2 GraphSAGE/TTA diagnostics (PR #279).
+
+### Final measured results
+
+- Three-seed GraphSAGE on the TQH-C2 Testbed-D profile holdout: F1 0.9640–0.9934 and AP 0.9559–1.0000. The edge-logistic baseline at its frozen validation threshold had zero recall on that holdout.
+- Independent CESNET-QUIC22 known-service benign cohort (80,013 flows): GraphSAGE FPR 78.90%; edge-logistic FPR 8.01%. Three-seed gated TTA adapted FPR 8.19–8.25%, with no improvement over frozen.
+- Attack-side TQH-C2 TTA: frozen and gated recall/FPR/F1 2.291%/1.338%/4.212%; 3 of 23 accepted pseudo-label updates were later-labelled malicious C2. Retrospective KSWIN signal delay was median 746.86 s, p95 3,529.94 s; this is not classifier alert latency.
+- Bastet vulnerability-finding taxonomy comparison: ICJ macro-F1 0.0667, text-only LLM 0.0694, TF-IDF 0.1606. The Judge predicted Access Control for all 20 test rows; no ICJ lift.
+- M4-E2 verifier/provenance mechanism ablation: four controlled rows, with verifier-only accuracy 1.0 due to a circular raw-execution oracle; this does not establish independent verifier effectiveness.
+- Production engineering: three-broker RF=3 single-host failover passed; encrypted backup S3 API emulator/read-back and cross-runner restore passed; Keycloak OIDC lifecycle/RBAC and dual-runtime DEMO/LIVE Compose acceptance passed.
+
+### Deployment and research limitations
+
+The project is ready for a controlled academic/lab demonstration, not production-certified. The offsite publisher has not been exercised against a genuinely independent operator-controlled destination; three brokers share one Docker host; production IdP/TLS/secret custody are not provisioned; no independent penetration test or sustained multi-host SLO review has been performed.
+
+The central research hypothesis—cross-layer provenance correlation plus deterministic verification improving real-world multi-stage attack detection and reducing false-positive SOC decisions—remains unproven. The deterministic-verifier experiment lacks an independent oracle and sufficient independent execution groups; Bastet is vulnerability taxonomy rather than incident disposition; the flow-edge GNN is not the cross-layer provenance graph. An independently adjudicated SOC incident dataset and an independent execution oracle are still required.
