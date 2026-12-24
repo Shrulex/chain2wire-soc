@@ -433,6 +433,9 @@ def run() -> dict[str, Any]:
             "train_context_flow_count": int(sum(graph.context_flow_count for graph in train_records)),
             "validation_context_flow_count": int(sum(graph.context_flow_count for graph in validation_records)),
             "test_context_flow_count": int(sum(graph.context_flow_count for graph in test_records)),
+            "train_unseen_endpoint_appearances": int(sum(graph.unseen_endpoint_count for graph in train_records)),
+            "validation_unseen_endpoint_appearances": int(sum(graph.unseen_endpoint_count for graph in validation_records)),
+            "test_unseen_endpoint_appearances": int(sum(graph.unseen_endpoint_count for graph in test_records)),
             "train_flow_count": int(sum(len(graph.labels) for graph in train_records)),
             "validation_flow_count": int(sum(len(graph.labels) for graph in validation_records)),
             "test_flow_count": int(sum(len(graph.labels) for graph in test_records)),
@@ -448,7 +451,7 @@ def run() -> dict[str, Any]:
         },
         "graph_protocol": {
             "nodes": "endpoint identities local to one capture; address values not model features",
-            "edges": "directed per-flow edge with reverse adjacency for message passing",
+            "edges": "message-passing adjacency uses only chronological warmup flows; later directed target flows are classified without entering adjacency",
             "node_features": ["log_out_flows", "log_in_flows", "log_out_bytes", "log_in_bytes", "log_unique_peers", "log_unique_ports", "log_mean_duration", "log_mean_packets_per_second"],
             "edge_features": ["log_total_bytes", "log_total_packets", "log_duration_ms", "log_packets_per_second", "log_directional_byte_ratio"],
             "target": "per-flow benign versus malicious C2; malicious reconnaissance rows are excluded because the published binary y column encodes C2 only",
@@ -459,8 +462,8 @@ def run() -> dict[str, Any]:
         "limitations": [
             "Controlled testbed transport/profile holdout, not enterprise network traffic.",
             "Testbed D shares the Merlin C2 family with Testbed B; this is a cross-profile test, not a fully independent adversary.",
-            "The graph is transductive within each capture snapshot; this does not establish streaming causal detection.",
-            "The four-class source labels are collapsed into benign versus malicious; C2 and reconnaissance are both positive.",
+            "Each capture uses a fixed 20% chronological warmup; this is a bounded offline replay, not a continuous live stream or enterprise capacity test.",
+            "Malicious reconnaissance rows are excluded from the C2 binary task because the published y field encodes C2 specifically; reconnaissance is not counted as benign or malicious C2.",
             "No raw IP addresses, ports, UIDs or payloads are saved in artifacts.",
         ],
     }
