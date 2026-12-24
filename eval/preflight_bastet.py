@@ -116,21 +116,23 @@ def inspect_zip(path: Path) -> dict[str, Any]:
                             r"SPDX-License-Identifier:\s*([A-Za-z0-9.+-]+)", text
                         )
                         if matches:
+                            license_value = sorted(set(matches))[0]
                             for identifier in set(matches):
                                 spdx_counts[identifier] = spdx_counts.get(identifier, 0) + 1
                         else:
                             upper = text.upper()
-                            inferred = (
+                            license_value = (
                                 "MIT" if "MIT LICENSE" in upper else
                                 "APACHE-2.0" if "APACHE LICENSE" in upper else
                                 "GPL" if "GNU GENERAL PUBLIC LICENSE" in upper else
                                 "BSD" if "BSD LICENSE" in upper else
                                 "UNCLASSIFIED"
                             )
-                            spdx_counts[inferred] = spdx_counts.get(inferred, 0) + 1
+                            spdx_counts[license_value] = spdx_counts.get(license_value, 0) + 1
+                        repo_license_map[parts[1]] = license_value
             if suffix == ".sol" and member.file_size <= 2 * 1024 * 1024:
                 header = archive.read(member)[:4096].decode("utf-8", "replace")
-                match = re.search(r"SPDX-License-Identifier:\\s*([A-Za-z0-9.+-]+)", header)
+                match = re.search(r"SPDX-License-Identifier:\s*([A-Za-z0-9.+-]+)", header)
                 if match:
                     identifier = match.group(1)
                     solidity_spdx_counts[identifier] = solidity_spdx_counts.get(identifier, 0) + 1
