@@ -83,7 +83,7 @@ spec:
           port: 53
     - to:
         - ipBlock:
-            cidr: 192.0.2.0/24
+            cidr: 192.0.2.0/25
       ports:
         - protocol: TCP
           port: 5432
@@ -121,7 +121,7 @@ spec:
           port: 53
     - to:
         - ipBlock:
-            cidr: 192.0.2.0/24
+            cidr: 192.0.2.0/25
       ports:
         - protocol: TCP
           port: 5432
