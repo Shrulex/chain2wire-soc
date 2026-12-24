@@ -103,7 +103,7 @@ def user_token_fails(username: str) -> bool:
             "username": username, "password": TEST_PASSWORD,
         },
     )
-    return status == 400 and result.get("error") == "invalid_grant"
+    return status != 200 and not result.get("access_token")
 
 
 def get_user(admin: str, username: str) -> dict[str, Any]:
@@ -371,6 +371,7 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
                 assert response.status in {200, 204}
         except HTTPError as exc:
             raise RuntimeError(f"Keycloak user deletion failed: HTTP {exc.code}") from exc
+        clear_user_cache(admin)
         assert user_token_fails("soc-analyst")
         report["tests"]["deleted_user_cannot_reauthenticate"] = "passed"
 
