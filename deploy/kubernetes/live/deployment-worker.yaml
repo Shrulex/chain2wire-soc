@@ -65,7 +65,7 @@ spec:
       volumes:
         - name: kafka-client
           secret:
-            secretName: chain2wire-live-kafka-client
+            secretName: chain2wire-live-worker-kafka-client
             defaultMode: 0440
         - name: tmp
           emptyDir:
