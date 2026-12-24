@@ -1,5 +1,6 @@
 name: LIVE YARA static artifact scanner smoke
 
+# This optional-dependency suite also runs on main so pytest skips are covered by dedicated CI.
 on:
   pull_request:
     branches: [main]
