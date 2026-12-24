@@ -32,6 +32,7 @@ on:
       - "dashboard/components/Sidebar.tsx"
       - "docs/security/THREAT_INTEL_SOURCES.md"
       - "README.md"
+      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 # Keep only the newest relevant PR run; avoid wasting minutes on superseded commits.
