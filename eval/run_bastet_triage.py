@@ -141,8 +141,8 @@ def load_annotated_rows(root: Path) -> tuple[pd.DataFrame, dict[str, Any]]:
 def _group_split(frame: pd.DataFrame, labels: np.ndarray):
     groups = frame["repo_path"].to_numpy()
     classes = sorted(set(labels))
-    for seed in range(42, 62):
-        splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
+    for seed in range(42, 82):
+        splitter = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=seed)
         folds = list(splitter.split(np.zeros(len(labels)), labels, groups))
         test = folds[0][1]
         validation = folds[1][1]
@@ -154,7 +154,7 @@ def _group_split(frame: pd.DataFrame, labels: np.ndarray):
                 and not (set(groups[validation]) & set(groups[test]))
             ):
                 return train, validation, test, seed
-    raise RuntimeError("could not find a 5-fold repo-disjoint split containing every selected tag")
+    raise RuntimeError("could not find a 4-fold repo-disjoint split containing every selected tag")
 
 
 def _metrics(y_true: np.ndarray, y_pred: np.ndarray, labels: list[str]) -> dict[str, Any]:
@@ -184,6 +184,24 @@ def _metrics(y_true: np.ndarray, y_pred: np.ndarray, labels: list[str]) -> dict[
         },
     }
 
+
+
+def _confusion_matrix(y_true: np.ndarray, y_pred: np.ndarray, labels: list[str]) -> dict[str, Any]:
+    """Return row=true, column=predicted counts including abstention."""
+    ordered = [*labels, "ABSTAIN"]
+    true_values = np.asarray(y_true, dtype=str)
+    predicted_values = np.asarray(y_pred, dtype=str)
+    matrix = [
+        [int(np.sum((true_values == actual) & (predicted_values == predicted))) for predicted in ordered]
+        for actual in labels
+    ]
+    return {
+        "labels_true_rows_predicted_columns": ordered,
+        "counts": matrix,
+        "prediction_distribution": {
+            label: int(np.sum(predicted_values == label)) for label in ordered
+        },
+    }
 
 def _group_bootstrap(
     y_true: np.ndarray, y_pred: np.ndarray, groups: np.ndarray,
@@ -308,6 +326,9 @@ def run() -> dict[str, Any]:
 
     text_only_predictions: list[str] = []
     icj_predictions: list[str] = []
+    icj_reverse_order_predictions: list[str] = []
+    judge_raw_outputs: list[str] = []
+    judge_reverse_raw_outputs: list[str] = []
     investigator_predictions: list[str] = []
     challenger_predictions: list[str] = []
     text_only_seconds = 0.0
@@ -330,19 +351,33 @@ def run() -> dict[str, Any]:
         challenger = _generate(model, tokenizer, challenger_prompt, "CHALLENGE", target_tags)
         judge_prompt = (
             _prompt(text, target_tags, "Judge")
-            + f"Investigator tag: {investigator}.\n"
-            + f"Challenger tag: {challenger}.\n"
-            + "Make the final decision; return FINAL_TAG: <tag or ABSTAIN>."
+            + f"Investigator tag: {investigator}.\\n"
+            + f"Challenger tag: {challenger}.\\n"
+            + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
         )
-        judge = _generate(model, tokenizer, judge_prompt, "FINAL_TAG", target_tags)
+        judge_raw = _generate_raw(model, tokenizer, judge_prompt)
+        judge = _parse_tag(judge_raw, "FINAL_TAG", target_tags)
+        reverse_tags = list(reversed(target_tags))
+        reverse_judge_prompt = (
+            _prompt(text, reverse_tags, "Judge")
+            + f"Investigator tag: {investigator}.\\n"
+            + f"Challenger tag: {challenger}.\\n"
+            + "Make the final decision; return exactly FINAL_TAG: <one allowed tag or ABSTAIN>."
+        )
+        reverse_judge_raw = _generate_raw(model, tokenizer, reverse_judge_prompt)
+        reverse_judge = _parse_tag(reverse_judge_raw, "FINAL_TAG", reverse_tags)
         icj_seconds += time.perf_counter() - start
         investigator_predictions.append(investigator)
         challenger_predictions.append(challenger)
         icj_predictions.append(judge)
+        icj_reverse_order_predictions.append(reverse_judge)
+        judge_raw_outputs.append(judge_raw)
+        judge_reverse_raw_outputs.append(reverse_judge_raw)
 
     baseline_result = _metrics(y_test, baseline_predictions, target_tags)
     text_only_result = _metrics(y_test, np.asarray(text_only_predictions), target_tags)
     icj_result = _metrics(y_test, np.asarray(icj_predictions), target_tags)
+    icj_reverse_result = _metrics(y_test, np.asarray(icj_reverse_order_predictions), target_tags)
     report = {
         "experiment_id": "bastet-expert-labelled-finding-triage-icj-v1",
         "dataset": {
@@ -359,11 +394,12 @@ def run() -> dict[str, Any]:
             "license": "Apache-2.0",
             "device": "CPU",
             "shared_weights_across_roles": True,
+            "judge_label_order_sensitivity": "alphabetical versus reverse alphabetical; same finding text and same model checkpoint; diagnostic only",
             "synthetic_format_smoke_prediction": smoke_prediction,
             "generation": {"do_sample": False, "max_new_tokens": 16},
         },
         "split": {
-            "strategy": "StratifiedGroupKFold, five folds; fold 0 test, fold 1 validation, remaining folds train",
+            "strategy": "StratifiedGroupKFold, four folds; fold 0 test (25%), fold 1 validation (25%), remaining folds train (50%)",
             "seed": split_seed,
             "train_rows": int(len(train_idx)),
             "validation_rows": int(len(validation_idx)),
@@ -377,20 +413,31 @@ def run() -> dict[str, Any]:
             "tfidf_linear_svc": {
                 "metrics": baseline_result,
                 "group_bootstrap_95": _group_bootstrap(y_test, baseline_predictions, test_groups, target_tags),
+                "confusion_matrix": _confusion_matrix(y_test, baseline_predictions, target_tags),
             },
             "local_llm_text_only": {
                 "metrics": text_only_result,
                 "group_bootstrap_95": _group_bootstrap(y_test, np.asarray(text_only_predictions), test_groups, target_tags),
+                "confusion_matrix": _confusion_matrix(y_test, np.asarray(text_only_predictions), target_tags),
                 "calls": int(len(test_text)),
                 "inference_seconds": text_only_seconds,
             },
             "local_llm_investigate_challenge_judge": {
                 "metrics": icj_result,
                 "group_bootstrap_95": _group_bootstrap(y_test, np.asarray(icj_predictions), test_groups, target_tags),
-                "calls": int(3 * len(test_text)),
+                "calls": int(4 * len(test_text)),
                 "inference_seconds": icj_seconds,
                 "investigator_abstentions": int(np.sum(np.asarray(investigator_predictions) == "ABSTAIN")),
                 "challenger_abstentions": int(np.sum(np.asarray(challenger_predictions) == "ABSTAIN")),
+                "confusion_matrix": _confusion_matrix(y_test, np.asarray(icj_predictions), target_tags),
+                "raw_judge_outputs": judge_raw_outputs,
+                "label_order_sensitivity": {
+                    "alternative_label_order": list(reversed(target_tags)),
+                    "metrics": icj_reverse_result,
+                    "confusion_matrix": _confusion_matrix(y_test, np.asarray(icj_reverse_order_predictions), target_tags),
+                    "raw_judge_outputs": judge_reverse_raw_outputs,
+                    "interpretation": "predeclared prompt-order sensitivity diagnostic on identical findings; not used to select or tune a final model",
+                },
             },
         },
         "predictions": {
@@ -398,6 +445,7 @@ def run() -> dict[str, Any]:
             "investigator": investigator_predictions,
             "challenger": challenger_predictions,
             "icj_judge": icj_predictions,
+            "icj_judge_reverse_label_order": icj_reverse_order_predictions,
             "tfidf": baseline_predictions.tolist(),
             "true_tags": y_test.tolist(),
             "repo_group_sha256": [
