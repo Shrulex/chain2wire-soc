@@ -27,7 +27,7 @@ def _dataset_rows(text: str) -> list[list[str]]:
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if cells and all(set(cell) <= {"-", ":", " "} for cell in cells):
             continue
-        if len(cells) == 9:
+        if len(cells) == 8:
             rows.append(cells)
     return rows
 
@@ -35,14 +35,11 @@ def _dataset_rows(text: str) -> list[list[str]]:
 def audit_manifest_text(text: str) -> dict[str, Any]:
     rows = _dataset_rows(text)
     if not rows:
-        raise ValueError("no nine-column Dataset manifest table found")
+        raise ValueError("no eight-column Dataset manifest table found")
     admitted: list[dict[str, str]] = []
     issues: list[str] = []
     for row in rows:
-        name, _role, _version, license_text, hash_text, _labels, _split, status = row[:8]
-        # The ninth field may be present in older 8-column tables; use status as the final cell.
-        if len(row) == 9:
-            status = row[-1]
+        name, _role, _version, license_text, hash_text, _labels, _split, status = row
         lowered = status.lower()
         is_admitted = "admitted" in lowered and "not admitted" not in lowered and "not eligible" not in lowered
         if not is_admitted:
