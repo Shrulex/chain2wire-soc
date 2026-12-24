@@ -31,6 +31,7 @@ required_workflows=(
   "Keycloak OIDC identity lifecycle and RBAC integration"
   "Deterministic verification provenance ablation"
   "Kubernetes LIVE manifest validation"
+  "Chain2Wire-SOC optional GNN model tests"
 )
 
 main_sha="$(git ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')"
