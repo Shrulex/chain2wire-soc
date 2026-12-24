@@ -240,7 +240,7 @@ def main() -> None:
             ],
         }
     report_path = output / "bastet-preflight.json"
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True))
 
 if __name__ == "__main__":
