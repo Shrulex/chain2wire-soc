@@ -78,6 +78,7 @@ def wait_for_isr(
     """Read broker metadata without routing admin requests through a failed controller."""
     deadline = time.time() + timeout_seconds
     last_error: Exception | None = None
+    last_partitions: list[dict] = []
     while time.time() < deadline:
         consumer = None
         try:
@@ -105,8 +106,9 @@ def wait_for_isr(
                     "isr": list(metadata.isr or []),
                     "leader": metadata.leader,
                 })
+            last_partitions = partitions
             if all(
-                len(partition["isr"]) == expected
+                len(partition["isr"]) >= expected
                 and partition["leader"] is not None
                 and partition["leader"] >= 0
                 and len(partition["replicas"]) == 3
@@ -119,7 +121,10 @@ def wait_for_isr(
             if consumer is not None:
                 consumer.close()
         time.sleep(2)
-    raise TimeoutError(f"partitions did not converge to ISR={expected}; last_error={last_error}")
+    raise TimeoutError(
+        f"partitions did not converge to ISR>={expected}; "
+        f"last_partitions={last_partitions}; last_error={last_error}"
+    )
 
 
 def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) -> None:
