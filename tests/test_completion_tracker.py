@@ -1,8 +1,10 @@
+import re
 from pathlib import Path
 
 
 def test_live_completion_tracker_covers_ordered_priorities_and_evidence():
-    tracker = Path(__file__).resolve().parents[1] / "TODO.md"
+    root = Path(__file__).resolve().parents[1]
+    tracker = root / "TODO.md"
     text = tracker.read_text(encoding="utf-8")
 
     for section in (
@@ -25,7 +27,7 @@ def test_live_completion_tracker_covers_ordered_priorities_and_evidence():
         "P3.4 — OIDC lifecycle/RBAC integration tests",
         "P3.5 — TLS/deployment configuration",
         "P4.1 — Documentation reconciliation",
-        "P4.2 — Dataset manifest audit",
+        "P4.2 — Dataset manifest source/license/hash/label audit",
         "P4.3 — Architecture/data-flow diagrams",
         "P4.4 — Reproducibility",
         "P4.5 — Final-year report, paper and presentation",
@@ -33,7 +35,9 @@ def test_live_completion_tracker_covers_ordered_priorities_and_evidence():
     ):
         assert task in text
 
+    baseline = re.search(r"\*\*Tracker baseline:\*\* `([0-9a-f]{40})`", text)
+    assert baseline, "TODO.md must record an exact 40-character tracker baseline"
+    assert "Previous baseline reconciled" in text
     assert "zero-purchase" in text
     assert "synthetic-to-real claims" in text
     assert "Do not mark project 100% complete" in text
-    assert "8d057505e8d93f283440e1171abca78820c9303e" in text

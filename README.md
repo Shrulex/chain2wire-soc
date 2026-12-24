@@ -3,13 +3,14 @@
 > **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, the isolated local interactive DEMO, the local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
-## Current release — 23 December 2026
+## Current release candidate — 24 December 2026
 
-The validated application-code baseline was 597473b6c34232c30e9ff838200fa32490b4f934; the subsequent documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. Latest merged work includes [PR #236](https://github.com/Shrulex/chain2wire-soc/pull/236) (CAM-LDS labelled steps), [PR #253](https://github.com/Shrulex/chain2wire-soc/pull/253) (cross-job artifact integrity), [PR #254](https://github.com/Shrulex/chain2wire-soc/pull/254) (THEIA T3 allowlist baseline), [PR #256](https://github.com/Shrulex/chain2wire-soc/pull/256) (grouped CAM-LDS multi-label baselines), and [PR #257](https://github.com/Shrulex/chain2wire-soc/pull/257) (event/evidence-link verification across restart).
+**Merged main baseline:** `319c11758ec781ccc3a15f850c2b360be645c96d` (PR #283; PRs #281–#283 are merged). PR #282's integrated dual-runtime gate passed on exact PR head `5aec87c578c9c075545a1b6753ba5e41dd96e0f8` in [run #51554282256](https://github.com/Shrulex/chain2wire-soc/actions/runs/51554282256), with both DEMO and LIVE jobs green. Mainline CPU CI, security audit and the R1 GNN evaluation also passed on `319c11758ec781ccc3a15f850c2b360be645c96d` ([#51563850083](https://github.com/Shrulex/chain2wire-soc/actions/runs/51563850083), [#51563850145](https://github.com/Shrulex/chain2wire-soc/actions/runs/51563850145), [#51563850050](https://github.com/Shrulex/chain2wire-soc/actions/runs/51563850050)).
 
-The latest full DEMO+LIVE Compose acceptance passed with unique event IDs and content-addressed evidence links verified before and after restart. The hosted Render read-only smoke passed 20/20 checks. CAM-LDS and THEIA E3 now have reproducible real-data baseline results; neither proves the central provenance/GNN thesis. See the [23 December status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-23.md) for exact metrics, CI links, limitations and remaining gates.
+The research record now includes temporal benign calibration/domain-shift analysis for GraphSAGE, a four-fold repo-disjoint Bastet ICJ confusion-matrix evaluation, and causal TTA/poisoning replay. Findings remain adverse or incomplete: GraphSAGE frozen benign FPR 78.90% (calibrated later-week benign FPR approximately 4.82%, with no attack labels); ICJ macro-F1 0.0370 vs TF-IDF 0.3624; TTA showed no classifier metric lift and admitted malicious pseudo-labels; verifier effectiveness remains blocked by non-circular independent ground truth. The central cross-layer provenance plus deterministic-verification hypothesis is **not proven**.
 
-**Current boundary:** ready for a controlled academic/lab demonstration; not production-certified. CAM-LDS is attack-only and cannot establish benign FPR. THEIA's negative process-node semantics apply only within the audited T3 REAPr protocol. LIVE remains NO-GO for production traffic.
+PR #284–#287 carry further R3/R4, sustained-load, Redpanda recovery, backup/key-custody and clean-clone reproducibility work. Do not treat those candidate changes as merged or verified until their exact-head workflows pass. The public Render services remain a synthetic read-only showcase; local LIVE is not production-certified. The zero-purchase constraint remains in force.
+
 
 ## Final-year submission drafts
 

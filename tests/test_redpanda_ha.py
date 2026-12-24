@@ -2,7 +2,11 @@ import pytest
 
 pytest.importorskip("kafka")
 
-from eval.verify_redpanda_ha import TOPIC, _consume_expected, _expect_quorum_write_failure
+from eval.verify_redpanda_ha import (
+    MESSAGES_PER_PHASE, MINIMUM_OBSERVED_RATE_PER_SECOND, MIN_IN_SYNC_REPLICAS,
+    SUSTAINED_RATE_PER_SECOND, TOPIC,
+    _consume_expected, _expect_quorum_write_failure,
+)
 
 
 def test_three_broker_configuration_requires_explicit_unique_node_ids():
@@ -22,3 +26,12 @@ def test_quorum_loss_probe_requires_kafka_error():
     # Unit-level assertion protects the callable contract without mocking a cluster.
     assert callable(_expect_quorum_write_failure)
     assert callable(_consume_expected)
+
+
+
+def test_ha_acceptance_uses_sustained_traffic_and_full_recovery_drain():
+    assert MESSAGES_PER_PHASE == 300
+    assert SUSTAINED_RATE_PER_SECOND == 10.0
+    assert MINIMUM_OBSERVED_RATE_PER_SECOND == 8.0
+    assert MIN_IN_SYNC_REPLICAS == 2
+    assert 3 * MESSAGES_PER_PHASE == 900

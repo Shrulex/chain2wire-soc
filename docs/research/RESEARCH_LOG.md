@@ -452,3 +452,47 @@
 - TQH-labelled attack TTA remains poor at its validation threshold (recall 0.0229, FPR 0.0134); pseudo-label adaptation accepted three attack-labelled flows. Independent CESNET has no attack labels, so attack recall/poisoning cannot be estimated there.
 - Evidence: [GNN and independent benign/TTA run #51506601050](https://github.com/Shrulex/chain2wire-soc/actions/runs/51506601050), artifact SHA-256 `7e2bc67da84624cfcc61a03cf15be619d729c03a32fbf1b96338537fa2891385`.
 - Claim boundary: this is a scoped flow-edge GNN and independent benign TTA evaluation, not evidence of production effectiveness or the central cross-layer provenance thesis. Detection delay and replay/poisoning stress tests remain open.
+
+
+## 2026-12-24 — R1 temporal calibration, R3 Judge collapse and R4 causal TTA stress
+
+### R1 — CESNET temporal benign calibration
+
+- Workflow [#51558946660](https://github.com/Shrulex/chain2wire-soc/actions/runs/51558946660), artifact ID 17757917226, artifact ZIP SHA-256 `d5a6050c1e62a3d59d509ae494e7d5edc7143618be9e581cefaa3dbe6e0a7481`.
+- Frozen CESNET FPR remained 78.8984% for GraphSAGE (63,129/80,013; day-bootstrap 95% 77.59–79.90%) and 8.0074% for edge-only logistic.
+- Calibration on W44–W46 (60,010 flows/24 day groups), followed by untouched W47 test (20,003 flows/8 groups), yielded GraphSAGE W47 FPR 4.8193% (95% 3.90–5.46%) and logistic 4.8143% (4.63–4.97%).
+- 67,707/80,013 target flows (84.62%) had endpoint appearances unseen in warm-up context. CESNET has no attack labels; calibrated FPR is not attack detection evidence. The model is a flow-interaction graph, not the cross-layer provenance graph.
+- Full analysis: [R1 calibration report](R1_GNN_CESNET_TEMPORAL_CALIBRATION_RESULTS_2026-12-24.md).
+
+### R3 — Bastet Judge collapse
+
+- Workflow [#51560512472](https://github.com/Shrulex/chain2wire-soc/actions/runs/51560512472), artifact ID 17757409326.
+- Four-fold repo-disjoint split: 33 test rows/9 repositories. TF-IDF macro-F1 0.3624, text-only LLM 0.1133, ICJ 0.0370.
+- Fixed alphabetical Judge predicted Access Control on 32/33 rows. Reversing the allowed tag order on the same test findings changed predictions to Access Control 16, Logic error 10, Arithmetic 1 and abstain 6 (macro-F1 0.1139; review 18.18%). This is a prompt-order sensitivity diagnostic, not a selected variant.
+- The CSV exposes 166 selected single-tag rows and does not include the paper-reported 849 annotations/reviewer-status fields. This is taxonomy triage, not SOC incident triage.
+- Full analysis: [R3 report](R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md).
+
+### R4 — causal TTA and poisoning stress
+
+- Workflow [#51561906477](https://github.com/Shrulex/chain2wire-soc/actions/runs/51561906477), artifact ID 17758800378.
+- Across KSWIN seeds 42/43/44, frozen and pseudo-label-gated metrics were identical: recall 2.291%, FPR 1.338%, precision 26.01%, F1 0.0421. Group-bootstrap 95% FPR 1.159–1.487%, recall 0–2.870%.
+- Causal first post-onset classifier-alert delay: median 234.93s, p95 955.57s; 12/12 attack captures had a post-onset alert and 0 had pre-onset alerts.
+- Self-label gate accepted 8 malicious updates across 62 total updates (3/23, 4/25, 1/14 by seed). Forced-drift replay of 1,964 held-out attack rows ×5 accepted 100/9,820 attack updates before the gate cap; trusted-feedback gate accepted zero.
+- TTA did not improve detection metrics. This is a bounded replay, not an independent attack-family benchmark.
+- Full analysis: [R4 report](R4_CAUSAL_TTA_AND_POISONING_RESULTS_2026-12-24.md).
+
+### R2 — deterministic verifier admission boundary
+
+- The current four ablation rows reuse two Forge and two package executions. The derived labels and verifier outputs share raw runtime evidence; bootstrap over repeated fixture runs would be pseudo-replication.
+- No independent runtime execution corpus with adjudicated labels is admitted. The R2 effectiveness claim remains open pending an independent human-approved ground-truth set and genuinely distinct execution groups.
+- See [R2 ground-truth admission gate](R2_GROUND_TRUTH_ADMISSION_GATE.md).
+
+
+## 2026-12-24 — R1 temporal calibration, R3 Judge-collapse reproduction and R4 causal poisoning evaluation
+
+- **Merged baseline:** PR #283, `319c11758ec781ccc3a15f850c2b360be645c96d`; PR #282 dual-runtime gate [#51554282256](https://github.com/Shrulex/chain2wire-soc/actions/runs/51554282256) passed both DEMO and LIVE before merge.
+- **R1 — GraphSAGE transfer:** [workflow #51558946660](https://github.com/Shrulex/chain2wire-soc/actions/runs/51558946660), artifact SHA-256 `d5a6050c1e62a3d59d509ae494e7d5edc7143618be9e581cefaa3dbe6e0a7481`. Frozen CESNET benign FPR remained 78.8984% GraphSAGE vs 8.0074% edge logistic. Thresholds calibrated on W44–W46 and tested once on untouched W47 yielded 4.8193% vs 4.8143% benign FPR. 84.62% of target flows had endpoint appearances absent from warm-up context. CESNET has no attack labels; this is not attack recall or a cross-layer provenance-graph evaluation. R1 remains partial.
+- **R2 — verifier ablation:** no new independent ground truth was admitted. The four-row Foundry/strace mechanism test still reuses two base Forge and two package executions; labels share evidence with the verifier. Group-bootstrap inference remains invalid. The [R2 admission gate](R2_GROUND_TRUTH_ADMISSION_GATE.md) records the independent human-adjudication requirement.
+- **R3 — ICJ:** [workflow #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`, ZIP SHA-256 `af0509981ee2b37a3937c4d90ec421b78a98056f36194306d777a9bc6dec4de8`. Four-fold repository-disjoint split: 33 test rows/9 repositories. Macro-F1 TF-IDF .3624, text-only LLM .1133, ICJ .0370. Judge predicted Access Control on 32/33 rows; reverse label order changed output distribution but achieved only .1139 macro-F1 and 18.18% review. The [R3 report](R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md) includes per-class metrics and all confusion matrices. Bastet remains a narrow CC BY-NC 4.0 vulnerability taxonomy task, not SOC incident triage.
+- **R4 — TTA:** [workflow #51561906477](https://github.com/Shrulex/chain2wire-soc/actions/runs/51561906477), artifact ID `17758800378`. Causal replay alert delay median 234.93s, p95 955.57s. Frozen and pseudo-label-gated classifier metrics were identical (recall 2.291%, FPR 1.338%). Ordinary confidence-only updates admitted 8 malicious samples across three KSWIN seeds; forced-drift replay admitted 100/9,820 attack update attempts before its cap. Trusted-feedback gate admitted zero. This is a controlled replay, not independent attack-family evidence or production alert latency.
+- **Interpretation:** R1 calibration is benign-only; R2 is blocked; R3 is a negative ICJ comparison; R4 shows no TTA lift and a poisoning weakness. The central provenance-plus-verifier hypothesis remains unproven. No adverse finding was tuned away.

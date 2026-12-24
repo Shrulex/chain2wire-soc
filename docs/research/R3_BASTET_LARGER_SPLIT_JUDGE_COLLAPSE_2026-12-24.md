@@ -1,8 +1,8 @@
 # R3 — Bastet larger repo-disjoint split and Judge-collapse results
 
-**Workflow:** [#51560512472](https://github.com/Shrulex/chain2wire-soc/actions/runs/51560512472)  
-**Artifact:** `bastet-real-data-icj-triage-results`, artifact ID `17757409326`  
-**Evaluated commit:** `df044f826336ee2bc0ee58001e028ab591d1571d`
+**Latest workflow:** [#51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648) (PR #284 head `10b259a89ad3d67c4dae71a8cd851cee3f017690`; success)  
+**Artifact:** `bastet-real-data-icj-triage-results`, artifact ID `17760660159`, ZIP SHA-256 `af0509981ee2b37a3937c4d90ec421b78a98056f36194306d777a9bc6dec4de8`  
+**Earlier corroborating workflow:** [#51560512472](https://github.com/Shrulex/chain2wire-soc/actions/runs/51560512472), artifact ID `17757409326`.
 
 ## Dataset and split
 
@@ -31,6 +31,71 @@ The exact same 33 findings and same model weights were evaluated with the allowe
 - Prediction distribution: Access Control 16, Logic error 10, Arithmetic 1, ABSTAIN 6; no Accounting Error, DoS or Input Validation predictions.
 
 The large prediction-distribution change confirms prompt-order sensitivity. The reverse-order diagnostic is not a new winning model; it remains substantially below TF-IDF and has a high abstention rate.
+
+
+
+## Reproduced class-wise metrics and confusion matrices
+
+The current PR #284 run reproduced the same 33-row test partition and metrics. Per-class precision / recall / F1 are shown below (support is the number of true rows).
+
+| Class | Support | TF-IDF P/R/F1 | Text-only LLM P/R/F1 | ICJ P/R/F1 |
+|---|---:|---:|---:|---:|
+| Access Control | 4 | 0.600 / 0.750 / 0.667 | 0.133 / 1.000 / 0.235 | 0.125 / 1.000 / 0.222 |
+| Accounting Error | 5 | 0.667 / 0.400 / 0.500 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Arithmetic | 7 | 1.000 / 0.143 / 0.250 | 1.000 / 0.286 / 0.444 | 0 / 0 / 0 |
+| DoS | 7 | 0.182 / 0.286 / 0.222 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Input Validation | 5 | 0.182 / 0.400 / 0.250 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Logic error | 5 | 0.500 / 0.200 / 0.286 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Confusion matrices use true classes as rows and predicted classes as columns. Column order is Access Control, Accounting Error, Arithmetic, DoS, Input Validation, Logic error, ABSTAIN.
+
+**TF-IDF + LinearSVC**
+
+| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Access Control | 3 | 0 | 0 | 0 | 1 | 0 | 0 |
+| Accounting Error | 1 | 2 | 0 | 0 | 2 | 0 | 0 |
+| Arithmetic | 0 | 0 | 1 | 4 | 2 | 0 | 0 |
+| DoS | 0 | 1 | 0 | 2 | 3 | 1 | 0 |
+| Input Validation | 1 | 0 | 0 | 2 | 2 | 0 | 0 |
+| Logic error | 0 | 0 | 0 | 3 | 1 | 1 | 0 |
+
+**Text-only local LLM**
+
+| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Access Control | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Accounting Error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Arithmetic | 4 | 0 | 2 | 0 | 0 | 0 | 1 |
+| DoS | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Input Validation | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Logic error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+**Investigator–Challenger–Judge (fixed alphabetical label order)**
+
+| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Access Control | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Accounting Error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Arithmetic | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| DoS | 6 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Input Validation | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Logic error | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+The ICJ Judge's single Access Control prediction bias is therefore not an aggregate-metric artefact: the confusion matrix confirms zero correct predictions for five classes. The fixed prompt's macro-F1 95% repository-group bootstrap interval is 0.0117–0.0731, versus 0.2437–0.5566 for TF-IDF. These are wide small-sample intervals and do not imply population-wide performance.
+
+**Reverse-order diagnostic confusion matrix** (same 33 inputs/checkpoint; diagnostic only):
+
+| True  Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Access Control | 3 | 0 | 0 | 0 | 0 | 1 | 0 |
+| Accounting Error | 3 | 0 | 0 | 0 | 0 | 1 | 1 |
+| Arithmetic | 1 | 0 | 1 | 0 | 0 | 5 | 0 |
+| DoS | 4 | 0 | 0 | 0 | 0 | 1 | 2 |
+| Input Validation | 3 | 0 | 0 | 0 | 0 | 1 | 1 |
+| Logic error | 2 | 0 | 0 | 0 | 0 | 1 | 2 |
+
+The prompt-order diagnostic changes the distribution but does not produce a credible alternative: macro-F1 0.1139 remains below TF-IDF and the review rate rises to 18.18%. It is not selected as a replacement.
 
 ## Interpretation and remaining boundary
 
