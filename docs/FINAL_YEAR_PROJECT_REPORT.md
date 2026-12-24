@@ -1,10 +1,10 @@
-# Chain2Wire-SOC — Final-Year Project Report (Draft)
+# Chain2Wire-SOC — Final-Year Project Technical Report
 
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 24 December 2026  
-**Merged implementation baseline:** main `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284 merge; 24 December 2026). **Consolidated candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`; all 13 exact-head workflows passed (CI #51578936640, security #51578936457, DEMO/LIVE #51578937027, GNN #51578936445, TTA #51578936487, Bastet #51578936609, verifier #51578936603, HA #51578937045, backup #51578936535, clean-clone #51578936444, TLS #51578936614, OIDC #51578936442, KEV #51578936550).
-**Status:** technical draft for supervisor/examiner review; not a production certification or a completed research-thesis claim.
+**Previously tagged lab baseline:** `6871203b80992525ff2f5d670c0f8f10262f67b7`. **Latest implementation merge:** PR #293, `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (submission-reconciliation branch begins from this commit). **Prior exact-main acceptance:** 13/13 workflows passed on `6871203b80992525ff2f5d670c0f8f10262f67b7`; see the linked [workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions?query=branch%3Amain).
+**Status:** consolidated technical report for academic review. It is not peer-reviewed publication acceptance or production certification; R1–R4 limitations remain explicit.
 
 ## Abstract
 
@@ -225,3 +225,14 @@ R1's temporal threshold calibration controls benign FPR but cannot estimate atta
 ### Operational/release candidate boundary
 
 PR #292 adds a ten-minute mixed LIVE load/backpressure/worker-restart benchmark, sustained three-broker Redpanda recovery, dataset-manifest validator, age key-custody runbook, local TLS profile and clean-clone reproducibility workflow. Until those exact-head workflows complete successfully and are merged, these are implementation candidates rather than verified release evidence. Even after local/CI acceptance, single-host CI does not certify multi-host HA, durable separately administered offsite storage, independent penetration testing or production LIVE readiness.
+
+
+## Release and reproducibility addendum — 24 December 2026
+
+- Prior tagged baseline: `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`.
+- Subsequent fail-closed pseudo-label quarantine/rollback implementation: PR [#293](https://github.com/Shrulex/chain2wire-soc/pull/293), merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. Its contract tests require a caller-validated reviewer identity and explicit benign confirmation; this module is a safety primitive, not a substitute for deployed identity authorization or durable audit storage.
+- Exact prior-main CI matrix (all on the same `6871203...` SHA): core #51609494060; security #51609494181; dual-runtime #51609494111; GraphSAGE #51609494211; TTA #51609494084; Bastet #51609494146; verifier #51609494141; Redpanda HA #51609494163; backup/restore #51609494087; clean-clone #51609494241; TLS #51609494192; OIDC #51609494198; KEV #51609494095. All completed successfully.
+- PR #293 validation on head `3f53c3467d851f25aee9c5333b1bc7bf05801f20`: core #51623071362 passed; security #51623071408 passed; optional GNN #51623071353 passed; clean-clone #51623071434 passed.
+- The new merge commit requires its own exact-main validation sweep. Do not transfer prior SHA results to the new commit.
+- Research conclusions are unchanged: R1 direct cross-layer provenance ablation and independent attack labels unavailable; R2 independent adjudicated execution groups unavailable; R3 ICJ underperforms TF-IDF with severe label collapse; R4 TTA shows no detection lift and prior confidence-only pseudo-labeling admitted malicious updates. No thesis-superiority claim is supported.
+- Clean-clone command: `git clone https://github.com/Shrulex/chain2wire-soc.git && cd chain2wire-soc && git checkout <release-tag-or-commit> && python -m pip install -r requirements/ci-py311-linux.lock && pytest -q`. Run the repository's documented dataset preflight/evaluation commands separately; the general CPU suite does not automatically reacquire every research archive.
