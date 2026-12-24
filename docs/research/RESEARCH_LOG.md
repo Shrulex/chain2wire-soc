@@ -452,3 +452,30 @@
 - TQH-labelled attack TTA remains poor at its validation threshold (recall 0.0229, FPR 0.0134); pseudo-label adaptation accepted three attack-labelled flows. Independent CESNET has no attack labels, so attack recall/poisoning cannot be estimated there.
 - Evidence: [GNN and independent benign/TTA run #51506601050](https://github.com/Shrulex/chain2wire-soc/actions/runs/51506601050), artifact SHA-256 `7e2bc67da84624cfcc61a03cf15be619d729c03a32fbf1b96338537fa2891385`.
 - Claim boundary: this is a scoped flow-edge GNN and independent benign TTA evaluation, not evidence of production effectiveness or the central cross-layer provenance thesis. Detection delay and replay/poisoning stress tests remain open.
+
+
+## 2026-12-24 — Deterministic verifier mechanism ablation (bounded, not independent effectiveness)
+
+- M4-E2 was changed to derive each scenario label from raw Foundry invariant before/after values and independent sinkhole HTTP transfer-byte evidence. Hand-authored attack booleans were removed; stdout, stderr and sinkhole evidence hashes are retained.
+- The four-row ablation result is recorded in [run #51535467476](https://github.com/Shrulex/chain2wire-soc/actions/runs/51535467476), artifact SHA-256 `a30995087b6538380ca1aa517cc382bd280e14973b3c8656c136d661a61a833d`; merged PR #277 commit `8ccbcf17a67d2cfdd77a611b8a9176bde73dbf35`.
+- Score-only accuracy 0.75/F1 0.80/FPR 0.50; provenance+score accuracy 0.75/recall 0.50/FPR 0; verifier-only accuracy 1.0; provenance+verifier accuracy 0.75/recall 0.50.
+- The verifier-only perfect result is circular because the raw oracle reuses the same Foundry/package executions as the verifier. Four rows reuse two base Forge and two package executions; no group-bootstrap interval is defensible. This is a mechanism/integration check, not an efficacy ablation. Independent ground truth and more independent executions remain required.
+
+## 2026-12-24 — Bastet real-data ICJ comparison (negative result)
+
+- Ran a repo-disjoint vulnerability-finding taxonomy comparison on the public Bastet DeFi audit findings CSV, under CC BY-NC 4.0 non-commercial academic terms. The selected single-tag task had 27 train, 10 validation and 5 test repository groups (20 test rows).
+- Compared TF-IDF + LinearSVC, Qwen2.5-0.5B text-only and prompt-separated Investigator–Challenger–Judge on identical inputs. [Run #51504850518](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504850518), result artifact SHA-256 `4a33ade92f1fe990c94c98b86efe16e9a7011108fb7182198933ec9daf8fcba6`; merged PR #269 commit `b0286c9f331cef94033cebe7636a186e4a92d318`.
+- Macro-F1: TF-IDF 0.1606, text-only LLM 0.0694, ICJ 0.0667. The ICJ Judge predicted Access Control for all 20 rows; no ICJ lift. The CSV exposed no row-level reviewer identities/status, despite the publisher's two-annotator consensus description. This is taxonomy triage, not SOC incident triage, and the sample is small.
+
+## 2026-12-24 — TQH attack-side TTA timing and pseudo-label contamination
+
+- The held-out TQH-C2 replay was extended with a retrospective KSWIN distribution-shift timing diagnostic. [Run #51537768090](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537768090), artifact SHA-256 `3073083ac11ce77fdd2d87cfac00788f1a7fa83843f3dea9854d3ba04e39cf03`; merged PR #279 commit `e182a03256ed01cb9090712b322e4ee396ed91ab`.
+- Of 12 attack-containing captures, 11 had a post-onset KSWIN signal and one did not; median post-onset signal delay was 746.86 seconds and p95 3,529.94 seconds. No pre-onset signals were observed. This is retrospective feature-distribution signal timing, not classifier alert latency.
+- Frozen and pseudo-label-gated recall/FPR/F1 remained identical at 2.291%/1.338%/4.212%. The gate accepted 23 updates, including 3 flows later labelled malicious C2. This is a poisoning warning, not a TTA improvement. Independent CESNET contains no attack labels and cannot estimate attack recall or poisoning.
+
+## 2026-12-24 — Engineering closeout: HA, off-site publisher and OIDC
+
+- **Redpanda HA:** three-broker RF=3 lab with ISR/quorum behavior, broker-loss, leader/replica convergence and message recovery passed [run #51514210669](https://github.com/Shrulex/chain2wire-soc/actions/runs/51514210669), artifact SHA-256 `ed592fcf73438136a567eac42562fa3165a494abcda38ca1e4d04701096cbd60`; PR #273 merged as `b598b12fd0619d6c71167ad8ace63d1c641c4960`. All brokers ran on one Docker host.
+- **Off-site backup:** age-encrypted PostgreSQL dump, versioned S3-compatible publish, SSE metadata, remote read-back checksum and cross-runner restore passed against Moto + GitHub artifacts in [run #51537846232](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537846232), artifact SHA-256 `dc65ecde7eeba4da6c7c3e5d3fe616bef84f18ff1d0ad786c1a81ea0b6a3f49a`; PR #278 merged as `aac3c59581317ee0c41c36aa1c142d17262c6dc9`. This is an API emulator and CI transfer channel, not a separately administered disaster-recovery site.
+- **OIDC/RBAC:** Keycloak 26.3.3 + PostgreSQL local identity-dev profile passed issuer/audience/signature, role/tenant, disable/delete, jti revocation, non-Admin 403 and JWKS rotation checks in [run #51537655257](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537655257), artifact SHA-256 `bd6799a56f7c88603cd02f37dcfe25a6fff674af3002666babe3b69a0c6d0a18`; PR #270 merged as `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`. The Keycloak lifecycle harness uses an in-memory revocation repository; PostgreSQL durability is covered separately.
+- The dual-runtime DEMO/LIVE integration passed both jobs in [run #51537655295](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537655295). These are single-host lab tests, not production availability/security certification.
