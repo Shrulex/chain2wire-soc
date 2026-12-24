@@ -87,6 +87,7 @@ jobs:
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/repo" \
             zricethezav/gitleaks:v8.24.2 \
+            --config /repo/.gitleaks.toml \
             git /repo --report-format json \
             --report-path /repo/artifacts/security/gitleaks.json \
             --redact --exit-code 1
@@ -97,7 +98,7 @@ jobs:
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/repo" \
             aquasec/trivy:0.67.2 \
-            config --scanners misconfig --severity HIGH,CRITICAL \
+            config --severity HIGH,CRITICAL \
             --format json --output /repo/artifacts/security/trivy-config.json \
             --exit-code 1 /repo
       - name: Generate CycloneDX SBOM with Syft
@@ -108,16 +109,16 @@ jobs:
             -v "${GITHUB_WORKSPACE}:/repo" \
             anchore/syft:v1.20.0 \
             dir:/repo -o cyclonedx-json=/repo/artifacts/security/source-sbom.cdx.json
-      - name: Scan CycloneDX SBOM with Trivy
-        id: trivy_sbom
+      - name: Scan source dependency manifests with Trivy
+        id: trivy_fs
         continue-on-error: true
         run: |
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/repo" \
             aquasec/trivy:0.67.2 \
-            sbom --severity HIGH,CRITICAL --format json \
-            --output /repo/artifacts/security/trivy-sbom.json \
-            --exit-code 1 /repo/artifacts/security/source-sbom.cdx.json
+            fs --scanners vuln --severity HIGH,CRITICAL --format json \
+            --output /repo/artifacts/security/trivy-fs.json \
+            --exit-code 1 /repo
       - name: Upload secret and infrastructure scan reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -132,9 +133,9 @@ jobs:
           GITLEAKS_OUTCOME: ${{ steps.gitleaks.outcome }}
           TRIVY_OUTCOME: ${{ steps.trivy.outcome }}
           SYFT_OUTCOME: ${{ steps.syft.outcome }}
-          TRIVY_SBOM_OUTCOME: ${{ steps.trivy_sbom.outcome }}
+          TRIVY_FS_OUTCOME: ${{ steps.trivy_fs.outcome }}
         run: |
           test "$GITLEAKS_OUTCOME" = "success"
           test "$TRIVY_OUTCOME" = "success"
           test "$SYFT_OUTCOME" = "success"
-          test "$TRIVY_SBOM_OUTCOME" = "success"
+          test "$TRIVY_FS_OUTCOME" = "success"
