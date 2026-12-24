@@ -2,7 +2,7 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** 24 December 2026 evidence update; merged-main baseline `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`; consolidated candidate PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f` passed its exact-head workflows. Align figures/screenshots with the final local demo before presenting.
+**Status:** consolidated technical presentation outline, 24 December 2026. Prior lab tag `v0.1.0-lab-rc.1` points to `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 added a fail-closed quarantine/rollback primitive and merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. The latest merge requires its own exact-main workflow sweep. Refresh screenshots and rerun the clean-clone demo on the exact submission commit.
 
 ## Evidence update — candidate acceptance
 - Exact PR #292 head passed CI, dependency security, DEMO/LIVE, GraphSAGE, TTA, Bastet, verifier, three-broker HA, encrypted backup/restore, clean-clone reproducibility, local TLS and OIDC workflows.
@@ -103,7 +103,7 @@
 
 ## Latest validation evidence update
 
-**Evidence baseline:** merged main `8d057505e8d93f283440e1171abca78820c9303e`; DEMO/LIVE integration and the 19-workflow mainline sweep passed (runs #51541817734 and #51541817682 plus dedicated suites). The dedicated workflows are green, but research gates R1–R4 and durable offsite/multi-host production gates remain open. Do not describe the project as production-certified or claim the central hypothesis is proven.
+**Historical evidence baseline:** merged main `8d057505e8d93f283440e1171abca78820c9303e`. This is historical only; use the 24 December exact-main matrix in the final-year report addendum for the tagged baseline. Research gates R1–R4 and external production gates remain open. Do not describe the project as production-certified or claim the central hypothesis is proven.
 
 
 ## Research evidence update for final slides — 24 December 2026
@@ -129,3 +129,8 @@ Update the final conclusion:
 - R1 partial; R2 blocked by independent ground truth; R3 negative ICJ comparison; R4 no TTA lift.
 - Central thesis unproven; project is a controlled lab/research candidate, not production-certified.
 - The ten-minute mixed-load and sustained HA benchmarks are candidates until exact-head CI evidence is green.
+
+
+## Final evidence and claim boundary
+
+The 13-workflow exact-main matrix passed on tagged commit `6871203b80992525ff2f5d670c0f8f10262f67b7`. PR #293 added a quarantine/rollback safety primitive and its core, security, optional GNN and clean-clone PR checks all passed on PR head `3f53c3467d851f25aee9c5333b1bc7bf05801f20`; merged commit `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` still needs its own push-triggered matrix. Do not call the central research hypothesis proven. Production LIVE remains NO-GO pending external infrastructure, independent human review and operational sign-off.
