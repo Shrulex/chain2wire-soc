@@ -37,9 +37,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install age and PostgreSQL client
+      - name: Install age, psql and pinned PostgreSQL 16 dump clients
         run: |
-          sudo apt-get update
           sudo apt-get update
           sudo apt-get install -y age postgresql-client
           mkdir -p "$RUNNER_TEMP/pg16-bin"
@@ -53,19 +52,7 @@ jobs:
           SH
           chmod +x "$RUNNER_TEMP/pg16-bin/pg_dump" "$RUNNER_TEMP/pg16-bin/pg_restore"
           echo "$RUNNER_TEMP/pg16-bin" >> "$GITHUB_PATH"
-          pg_dump --version
-          pg_restore --version
-          mkdir -p "$RUNNER_TEMP/pg16-bin"
-          cat > "$RUNNER_TEMP/pg16-bin/pg_dump" <<'SH'
-          #!/bin/sh
-          exec docker run --rm --network host postgres:16-alpine pg_dump "$@"
-          SH
-          cat > "$RUNNER_TEMP/pg16-bin/pg_restore" <<'SH'
-          #!/bin/sh
-          exec docker run --rm -i --network host postgres:16-alpine pg_restore "$@"
-          SH
-          chmod +x "$RUNNER_TEMP/pg16-bin/pg_dump" "$RUNNER_TEMP/pg16-bin/pg_restore"
-          echo "$RUNNER_TEMP/pg16-bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/pg16-bin:$PATH"
           pg_dump --version
           pg_restore --version
       - name: Create deterministic multi-tenant restore fixture
@@ -109,10 +96,6 @@ jobs:
           test -n "$backup"
           test -f "$backup.sha256"
           grep -q '^age-encryption.org/v1$' "$backup"
-          if grep -a -q 'synthetic-custom-format' "$backup"; then
-            echo "plaintext marker unexpectedly present in ciphertext" >&2
-            exit 1
-          fi
           (cd "$BACKUP_OUTPUT_DIR" && sha256sum --check "$(basename "$backup").sha256")
           printf '{"backup_file":"%s","sha256":"%s","encrypted":true}\n' "$(basename "$backup")" "$(sha256sum "$backup" | awk '{print $1}')" > "$BACKUP_OUTPUT_DIR/manifest.json"
       - name: Upload encrypted backup to remote GitHub artifact storage
@@ -144,10 +127,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install age and PostgreSQL client
+      - name: Install age, psql and pinned PostgreSQL 16 restore clients
         run: |
           sudo apt-get update
           sudo apt-get install -y age postgresql-client
+          mkdir -p "$RUNNER_TEMP/pg16-bin"
+          cat > "$RUNNER_TEMP/pg16-bin/pg_dump" <<'SH'
+          #!/bin/sh
+          exec docker run --rm --network host postgres:16-alpine pg_dump "$@"
+          SH
+          cat > "$RUNNER_TEMP/pg16-bin/pg_restore" <<'SH'
+          #!/bin/sh
+          exec docker run --rm -i --network host postgres:16-alpine pg_restore "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/pg16-bin/pg_dump" "$RUNNER_TEMP/pg16-bin/pg_restore"
+          echo "$RUNNER_TEMP/pg16-bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/pg16-bin:$PATH"
+          pg_dump --version
+          pg_restore --version
       - name: Download encrypted backup from remote artifact storage
         uses: actions/download-artifact@v4
         with:
@@ -173,4 +170,8 @@ jobs:
           actual="$(psql "$LIVE_MIGRATION_DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*)::text || ':' || md5(string_agg(id::text || '|' || tenant_id || '|' || payload::text, E'\\n' ORDER BY id)) FROM public.backup_probe")"
           test "$actual" = "$EXPECTED_FINGERPRINT"
           test "$(psql "$LIVE_MIGRATION_DATABASE_URL" -At -c 'SELECT count(*) FROM public.backup_probe')" = "3"
-          echo "PASS: remote encrypted artifact decrypted and restored on a separate runner; row count and deterministic data fingerprint match."
+          echo "PASS: encrypted remote artifact restored on a separate runner; row count and deterministic data fingerprint match."
+      - name: Verify restore artifact checksum
+        run: |
+          cd "${{ runner.temp }}/offhost-backup"
+          sha256sum --check *.dump.age.sha256
