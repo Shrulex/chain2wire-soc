@@ -163,17 +163,42 @@ def main() -> None:
 
     output = Path("artifacts/bastet-preflight")
     output.mkdir(parents=True, exist_ok=True)
+    historical_archive_audit = {
+        "file": "dataset_v0.zip",
+        "sha256": "8318478a7eed8994d37232fd1bd4779cee8559b07f2e6e68321208a520a4c778",
+        "size_bytes": 9244435122,
+        "uncompressed_bytes": 11037702101,
+        "member_count": 128039,
+        "repo_count": 339,
+        "solidity_source_count": 35189,
+        "root_license_file_count": 83,
+        "root_license_spdx_or_text_counts": {
+            "APACHE-2.0": 3, "GPL": 34, "MIT": 21, "UNCLASSIFIED": 25
+        },
+        "per_file_spdx_audit_completed": False,
+        "first_successful_preflight_run": "https://github.com/Shrulex/chain2wire-soc/actions/runs/51499832080",
+        "note": "One-time archive inventory from the first successful download. Subsequent Drive requests were rate-limited; no raw source was retained or re-uploaded.",
+    }
     with tempfile.TemporaryDirectory(prefix="bastet-preflight-") as temporary:
         root = Path(temporary)
-        downloaded = gdown.download_folder(
+        entries = gdown.download_folder(
             url=FOLDER_URL, output=str(root), quiet=True,
-            use_cookies=False, remaining_ok=True,
+            use_cookies=False, remaining_ok=True, skip_download=True,
         )
-        if not downloaded:
-            raise RuntimeError("Bastet public Drive folder returned no files")
-        files = sorted(Path(item) for item in downloaded if Path(item).is_file())
-        if not files:
-            raise RuntimeError("Bastet Drive folder contained no downloadable files")
+        csv_entry = next(
+            (entry for entry in (entries or []) if entry.path.lower().endswith(".csv")),
+            None,
+        )
+        if csv_entry is None:
+            raise RuntimeError("Bastet public Drive folder did not expose an annotation CSV")
+        csv_path = root / csv_entry.path
+        csv_path.parent.mkdir(parents=True, exist_ok=True)
+        downloaded = gdown.download(
+            id=csv_entry.id, output=str(csv_path), quiet=True, use_cookies=False,
+        )
+        if not downloaded or not csv_path.is_file():
+            raise RuntimeError("Bastet annotation CSV could not be downloaded")
+        files = [csv_path]
         file_manifest = [
             {
                 "relative_path": str(path.relative_to(root)),
@@ -182,14 +207,9 @@ def main() -> None:
             }
             for path in files
         ]
-        csv_reports = [inspect_csv(path) for path in files if path.suffix.lower() == ".csv"]
-        zip_reports = [inspect_zip(path) for path in files if path.suffix.lower() == ".zip"]
-        if not csv_reports or not zip_reports:
-            raise RuntimeError("Bastet folder must contain both annotation CSV and source archive")
-        license_files = [
-            path.name for path in files
-            if path.name.lower() in {"license", "license.txt", "license.md", "copying", "notice"}
-        ]
+        csv_reports = [inspect_csv(path) for path in files]
+        zip_reports: list[dict[str, Any]] = []
+        license_files = []
         report = {
             "dataset": "Bastet: Fine-Grained Expert-Labeled DeFi Vulnerability Findings",
             "maintainer_repository": "https://github.com/OneSavieLabs/Bastet",
@@ -208,19 +228,20 @@ def main() -> None:
             "files": file_manifest,
             "csv_summaries": csv_reports,
             "zip_summaries": zip_reports,
+            "historical_source_archive_audit": historical_archive_audit,
             "license_notice_files_at_folder_root": license_files,
             "limitations": [
                 "CC BY-NC 4.0 is non-commercial; this is an academic research use only.",
+                "The downloaded CSV exposes fewer tag-labelled rows than the paper-reported 849; the observed count is reported verbatim.",
                 "The dataset contains audit findings, not verified benign contracts; absence of a finding must never be treated as a negative label.",
-                "Source code retains upstream licenses; each repository must be audited before extraction or redistribution.",
-                "The full dataset's source and label structure must be confirmed by this preflight before designing a graph task.",
+                "Source code retains upstream licenses; the initial archive inventory found only 83 root license files across 339 repositories (21 MIT, 3 Apache-2.0, 34 GPL, 25 unclassified).",
+                "The source archive was not re-downloaded after Google Drive throttled repeated access. The prior inventory did not complete a per-file SPDX audit.",
                 "No raw contract source or audit report is uploaded as a CI artifact.",
             ],
         }
     report_path = output / "bastet-preflight.json"
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True))
-
 
 if __name__ == "__main__":
     main()
