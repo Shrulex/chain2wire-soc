@@ -1,8 +1,45 @@
-# Chain2Wire-SOC — Research Paper: Architecture and Preliminary Evaluation
+# Chain2Wire-SOC — Research Manuscript: Architecture and Preliminary Evaluation
 
 **Working title:** Architecture and Preliminary Benchmarking of Chain2Wire-SOC for Multi-Stage CI/CD Attack Investigation  
-**Date:** 24 December 2026  
-**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Prior tagged lab baseline `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 quarantine/rollback merge `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` subsequently passed push-triggered core CI #51623354560, security #51623354680, GraphSAGE #51623354482 and clean-clone #51623354515. PR #294 is the submission-document reconciliation branch; its exact-head PR checks are tracked separately and its merge commit still requires a fresh exact-main matrix. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation and R2 independent adjudication remain open.
+**Date:** 25 December 2026  
+**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Evidence snapshot: exact main `197128b2e9f9bff670a29caa44ae54d32d87f34d`, release [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation, R2 independent adjudication, R3 class-collapse remediation and R4 deployed trusted-feedback integration remain open.
+
+## Final-main evidence snapshot — 24 December 2026
+
+**Exact main commit:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`  
+**Research/lab release:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2) (annotated tag and published GitHub prerelease).  
+**Release classification:** engineering/research lab candidate only. This is not production certification and does not close the central research hypothesis.
+
+All 13 required push-triggered workflows passed on this exact main SHA:
+
+| Gate | Run |
+|---|---:|
+| Core CI | [#51644718051](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718051) |
+| CISA KEV compatibility | [#51644718025](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718025) |
+| Dependency/security audit | [#51644718170](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718170) |
+| DEMO + LIVE Compose integration | [#51644718096](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718096) |
+| GraphSAGE + CESNET benign evaluation | [#51644718020](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718020) |
+| TTA + causal replay | [#51644718016](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718016) |
+| Bastet ICJ four-fold evaluation | [#51644718092](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718092) |
+| Three-broker HA/failover | [#51644718056](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718056) |
+| Encrypted backup/cross-runner restore | [#51644718042](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718042) |
+| Clean-clone reproducibility | [#51644718037](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718037) |
+| Local TLS reverse proxy | [#51644718149](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718149) |
+| Keycloak OIDC lifecycle/RBAC | [#51644718027](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718027) |
+| Deterministic verifier mechanism ablation | [#51644718022](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718022) |
+
+The exact-SHA commit check API returned 30 check-run records: all 30 concluded `success` (including repeated release-gate checks); the 13 distinct required push workflows above are the acceptance matrix. The repository had zero open PRs at the time of this verification.
+
+### Final research evidence and claim boundaries
+
+- **R1 — scoped flow-interaction GNN, not cross-layer provenance proof.** TQH-C2 v1.2.5 (CC BY 4.0; DOI 10.5281/zenodo.23905375) archives: `TQH-C2_features_v110.zip` SHA-256 `c68ab96cd429bf2b999be9d1b6467cf9860b7292e9fc3ead5e79680215723617`; `TQH-C2_features_D.zip` SHA-256 `5f1c6c26329f2d68079514b3cfc926931f4fcfe34284862b2681bf213d11a412`. Three-seed Testbed-D GraphSAGE AP was 0.9559–1.0000 and F1 0.9640–0.9934, but the independent CESNET-QUIC22 known-service benign cohort (80,013 target flows; DOI 10.5281/zenodo.7963302) produced 78.8984% frozen GraphSAGE FPR versus 8.0074% edge-logistic FPR. Validation-only W44–W46 calibration followed by untouched W47 reduced FPR to 4.8193% and 4.8143%, respectively; CESNET has no attack labels, so attack recall is not estimable. The task is a flow-interaction graph, not PR/build/container cross-layer provenance; a direct provenance-versus-tabular ablation remains unrun. Artifact digest for exact-main run #51644718020: `7d7718cd89d882107c93964ca4b14fa4a37c22ce03966c96c365c7d9f3eb59a6`.
+- **R2 — mechanism test only; independent effectiveness gate open.** Exact-main run #51644718022 and artifact digest `34a2ececfad41704607cc22a69ce2f7b843fd6a6ca04ff1b43a3de77330dd7dc` reproduce four rows from two Forge and two package executions. Ground truth derives from the same raw runtime evidence consumed by the verifier; this is circular for independent accuracy. No independent execution-group count or grouped bootstrap interval is claimed. External human adjudication is still needed.
+- **R3 — negative finding; collapse unresolved.** Exact-main run #51644718092; Bastet CSV SHA-256 `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`; 166 single-tag rows, 42 repository groups, four-fold repo-disjoint out-of-fold evaluation. Macro-F1: TF-IDF 0.2897 (group-bootstrap 95% CI 0.2195–0.3552), text-only LLM 0.0895 (0.0484–0.1300), ICJ 0.0566 (0.0313–0.0845). Judge predicted Access Control on 158/166 rows (95.18%); class collapse persists. Reverse-label-order diagnostic macro-F1 0.1049 and human-review rate 21.08% are sensitivity results, not a calibrated abstention policy. ICJ underperforms TF-IDF.
+- **R4 — quarantine primitive implemented; detector and deployed adaptation remain unproven.** Exact-main run #51644718016; artifact digest `74d907020553c0a69f81a0c58f0ffa6d0ac7554f1fc6ca13f4789026aebc207f`. On 11,528 TQH-C2 Testbed-D flows (1,964 C2, 9,564 benign), frozen and confidence-gated TTA both had 2.2912% recall, 1.3384% FPR, 26.01% precision and F1 0.0421; grouped 95% intervals were recall 0–2.870% and FPR 1.159–1.487%. Median/p95 causal classifier-alert delay was 234.93/955.57 seconds. Confidence-only self-training accepted 8 malicious updates across three seeds and 100/9,820 in forced-drift replay; trusted-feedback gate accepted zero. The quarantine/rollback primitive exists, but authenticated reviewer identity, durable audit persistence, crash-safe transactions and live adaptation-plane integration remain open.
+
+### Production deployment boundary
+
+Compose LIVE, local TLS reverse proxy, Keycloak OIDC lifecycle tests, Prometheus/Grafana configs, encrypted backup publisher/restore scripts and operator runbooks exist. The verified LIVE Compose profile is explicitly single-host, one broker and local S3-compatible storage; it is not production HA or multi-tenant hosted service. No validated Kubernetes production deployment is included in this snapshot. No independently administered off-site bucket, Object Lock/retention, offline key custody, multi-host cluster, production DNS/public CA/IdP provisioning, browser E2E, independent penetration test or operator sign-off was executed. Production LIVE remains **NO-GO**.
 
 ## Abstract
 
