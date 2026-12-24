@@ -21,6 +21,31 @@ _BUCKET = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 _CHUNK_BYTES = 1024 * 1024
 _MAX_ARTIFACT_BYTES = 110 * 1024 * 1024 * 1024
 
+def _validate_endpoint(endpoint: str) -> None:
+    parsed = urlsplit(endpoint)
+    hostname = (parsed.hostname or "").strip().lower()
+    loopback = hostname == "localhost"
+    if not loopback and hostname:
+        try:
+            loopback = ipaddress.ip_address(hostname).is_loopback
+        except ValueError:
+            loopback = False
+    secure_scheme = parsed.scheme == "https"
+    local_test_scheme = parsed.scheme == "http" and loopback
+    if (
+        not (secure_scheme or local_test_scheme)
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise RuntimeError(
+            "OFFSITE_S3_ENDPOINT_URL must be HTTPS; HTTP is permitted only for a loopback local test endpoint, "
+            "without credentials or query parameters"
+        )
+
+
 
 class OffsiteBackupError(RuntimeError):
     """An off-site backup failed validation, upload, or remote verification."""
@@ -245,28 +270,7 @@ def _build_publisher_from_env(bucket: str, prefix: str) -> OffsiteS3BackupPublis
         raise RuntimeError("off-site LIVE backup publishing requires SOC_MODE=LIVE")
     endpoint = os.getenv("OFFSITE_S3_ENDPOINT_URL", "").strip()
     if endpoint:
-        parsed = urlsplit(endpoint)
-        hostname = (parsed.hostname or "").strip().lower()
-        loopback = hostname == "localhost"
-        if not loopback and hostname:
-            try:
-                loopback = ipaddress.ip_address(hostname).is_loopback
-            except ValueError:
-                loopback = False
-        secure_scheme = parsed.scheme == "https"
-        local_test_scheme = parsed.scheme == "http" and loopback
-        if (
-            not (secure_scheme or local_test_scheme)
-            or not hostname
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise RuntimeError(
-                "OFFSITE_S3_ENDPOINT_URL must be HTTPS; HTTP is permitted only for a loopback local test endpoint, "
-                "without credentials or query parameters"
-            )
+        _validate_endpoint(endpoint)
     region = os.getenv("OFFSITE_S3_REGION", "").strip()
     if not region:
         raise RuntimeError("OFFSITE_S3_REGION is required")
