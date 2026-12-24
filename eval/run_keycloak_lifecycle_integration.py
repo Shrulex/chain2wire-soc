@@ -113,7 +113,15 @@ def get_user(admin: str, username: str) -> dict[str, Any]:
     )
     if status != 200 or not users:
         raise RuntimeError(f"Keycloak user lookup failed for {username}: HTTP {status}")
-    return users[0]
+    user_id = users[0].get("id")
+    if not user_id:
+        raise RuntimeError(f"Keycloak user lookup returned no ID for {username}")
+    detail_status, user = http_json(
+        f"{BASE}/admin/realms/{REALM}/users/{user_id}", token=admin
+    )
+    if detail_status != 200 or not isinstance(user, dict):
+        raise RuntimeError(f"Keycloak full user lookup failed for {username}: HTTP {detail_status}")
+    return user
 
 
 def clear_user_cache(admin: str) -> None:
