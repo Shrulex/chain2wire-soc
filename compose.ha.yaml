@@ -25,6 +25,8 @@ services:
       - redpanda-0:33145
       - --mode
       - dev-container
+      - --set
+      - redpanda.node_id=0
       - --smp
       - "1"
       - --memory
@@ -51,6 +53,8 @@ services:
       - redpanda-1:33145
       - --mode
       - dev-container
+      - --set
+      - redpanda.node_id=1
       - --smp
       - "1"
       - --memory
@@ -80,6 +84,8 @@ services:
       - redpanda-2:33145
       - --mode
       - dev-container
+      - --set
+      - redpanda.node_id=2
       - --smp
       - "1"
       - --memory
