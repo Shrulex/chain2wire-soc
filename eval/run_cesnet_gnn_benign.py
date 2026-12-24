@@ -164,6 +164,100 @@ def _day_bootstrap(groups: np.ndarray, predictions: np.ndarray, *, seed: int = 4
     }
 
 
+def _logistic_tta_benign_evaluation(
+    records,
+    edge_scaler: AffineScaler,
+    baseline: dict[str, Any],
+    threshold: float,
+    *,
+    seed: int,
+) -> dict[str, Any]:
+    """Evaluate pseudo-label-gated online TTA on the independent benign cohort.
+
+    Dataset service labels are not used for feedback. Each day starts a fresh
+    bounded adapter and drift monitor; predictions are emitted before any update.
+    """
+    from river.drift import KSWIN
+    from services.wire_ml.drift import KSWINMonitor
+    from services.wire_ml.tta import GatedFeatureAdapter
+
+    coefficients = np.asarray(baseline["coefficients"], dtype=np.float64)
+    intercept = np.asarray(baseline["intercept"], dtype=np.float64)
+    frozen_predictions: list[int] = []
+    adapted_predictions: list[int] = []
+    groups: list[str] = []
+    accepted_updates = 0
+    drift_observations = 0
+    updates_by_day: dict[str, int] = {}
+    max_updates_per_day = 100
+    for record in records:
+        adapter = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=max_updates_per_day,
+            max_mean_step=0.25,
+        )
+        adapter.initialize([0.0] * len(FEATURE_NAMES))
+        monitors = [
+            KSWINMonitor(
+                alpha=0.01 / len(FEATURE_NAMES),
+                window_size=100, stat_size=30, seed=seed + feature_index,
+                detector=KSWIN(
+                    alpha=0.01 / len(FEATURE_NAMES), window_size=100,
+                    stat_size=30, seed=seed + feature_index,
+                ),
+            )
+            for feature_index in range(len(FEATURE_NAMES))
+        ]
+        day_updates = 0
+        scaled_features = edge_scaler.transform(record.edge_features)
+        for x in scaled_features:
+            frozen_logit = float((x @ coefficients.T + intercept).reshape(-1)[0])
+            frozen_probability = 1.0 / (1.0 + np.exp(-np.clip(frozen_logit, -60, 60)))
+            adapted_x = np.asarray(adapter.transform(x), dtype=np.float64)
+            adapted_logit = float((adapted_x @ coefficients.T + intercept).reshape(-1)[0])
+            adapted_probability = 1.0 / (1.0 + np.exp(-np.clip(adapted_logit, -60, 60)))
+            # The independent CESNET cohort is known-service benign traffic;
+            # predictions are scored against that cohort after the stream ends.
+            frozen_predictions.append(int(frozen_probability >= threshold))
+            adapted_predictions.append(int(adapted_probability >= threshold))
+            groups.append(str(record.capture_id))
+
+            drift_detected = False
+            for feature_index, monitor in enumerate(monitors):
+                drift_detected = monitor.update(float(x[feature_index])).drift_detected or drift_detected
+            drift_observations += int(drift_detected)
+            decision = adapter.observe(
+                x, drift_detected=drift_detected,
+                anomaly_score=float(frozen_probability),
+                analyst_confirmed_benign=(frozen_probability <= 0.15),
+            )
+            if decision.accepted:
+                accepted_updates += 1
+                day_updates += 1
+        updates_by_day[str(record.capture_id)] = day_updates
+
+    frozen = np.asarray(frozen_predictions, dtype=np.int64)
+    adapted = np.asarray(adapted_predictions, dtype=np.int64)
+    day_groups = np.asarray(groups, dtype=str)
+    if not len(frozen):
+        raise RuntimeError("CESNET TTA produced no target predictions")
+    return {
+        "seed": seed,
+        "target_benign_flows": int(len(frozen)),
+        "frozen_false_positive_rate": float(np.mean(frozen)),
+        "adapted_false_positive_rate": float(np.mean(adapted)),
+        "frozen_day_cluster_bootstrap_95": _day_bootstrap(day_groups, frozen),
+        "adapted_day_cluster_bootstrap_95": _day_bootstrap(day_groups, adapted),
+        "drift_windows_signalled": drift_observations,
+        "accepted_pseudo_benign_updates": accepted_updates,
+        "max_updates_per_day": max_updates_per_day,
+        "days_with_updates": sum(value > 0 for value in updates_by_day.values()),
+        "updates_by_day": updates_by_day,
+        "feedback_source": "model probability <= 0.15; self-training proxy, not independent analyst confirmation",
+        "attack_recall_and_poisoning_rate": "not estimable: CESNET cohort has no attack labels",
+    }
+
+
 def _load_checkpoint(output_dir: Path):
     checkpoint_path = output_dir / "flow-graphsage-seed-42.pt"
     baseline_path = output_dir / "edge-logistic-baseline.json"
@@ -288,6 +382,12 @@ def run() -> dict[str, Any]:
     logistic_false_positives = int(logistic_predictions.sum())
     gnn_low, gnn_high = _wilson_interval(gnn_false_positives, len(gnn_predictions))
     logistic_low, logistic_high = _wilson_interval(logistic_false_positives, len(logistic_predictions))
+    logistic_tta = [
+        _logistic_tta_benign_evaluation(
+            records, edge_scaler, baseline, logistic_threshold, seed=seed,
+        )
+        for seed in (42, 43, 44)
+    ]
     report = {
         "experiment_id": "cesnet-quic22-independent-benign-gnn-fpr-v1",
         "dataset": {
@@ -341,6 +441,11 @@ def run() -> dict[str, Any]:
                 "false_positive_rate": float(np.mean(logistic_predictions)),
                 "wilson_95": {"lower": logistic_low, "upper": logistic_high},
                 "day_cluster_bootstrap_95": _day_bootstrap(groups, logistic_predictions),
+            },
+            "edge_only_logistic_gated_tta": {
+                "feedback": "high-confidence pseudo-benign probability <= 0.15; no dataset labels used for updates",
+                "seeds": logistic_tta,
+                "attack_recall_or_poisoning_not_estimable": True,
             },
         },
         "limitations": [
