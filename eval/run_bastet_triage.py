@@ -216,7 +216,7 @@ def _parse_tag(text: str, prefix: str, labels: list[str]) -> str:
         return "ABSTAIN"
     for label in labels:
         normalized = candidate.casefold()
-        if normalized == label.casefold() or normalized.startswith(label.casefold() + " "):
+        if normalized == label.casefold() or normalized.startswith(label.casefold() + " (") or normalized.startswith(label.casefold() + " -"):
             return label
     matches = [
         label for label in labels
