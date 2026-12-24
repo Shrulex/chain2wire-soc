@@ -1,0 +1,48 @@
+# TQH-C2 GraphSAGE held-out evaluation and independent benign transfer
+
+**Execution:** 24 December 2026  
+**Source commit:** `0ddb655e945a0464d529c411162da7f0d20f0240`  
+**Workflow:** [GitHub Actions run #51504835457](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504835457)  
+**Artifact:** `tqh-c2-graphsage-and-cesnet-benign-results`, 712,290 bytes; archive SHA-256 `2d82046156d0c915e5a3a4449246c9006467067ddd87fe860823eba93a4d6c12`.
+
+## Dataset admission and split
+
+TQH-C2 v1.2.5, DOI [10.5281/zenodo.23905375](https://doi.org/10.5281/zenodo.23905375), is CC BY 4.0. The feature/label archives passed the publisher MD5 checks and were SHA-256 hashed. The admitted binary target is benign/benign_external versus malicious_c2. Rows labelled malicious_recon were excluded because the published `y` field encodes C2 specifically; they were not recoded as benign.
+
+- Train: Testbeds A/B/C, 33 captures, 99,816 post-warmup target flows.
+- Validation: A/B/C, 3 held-out captures, 12,487 target flows.
+- Test: Testbed D, 12 captures, 9,227 target flows.
+- Each capture uses the first 20% of chronologically ordered flows as graph context; only later 80% are prediction targets. Target/future flows are excluded from graph adjacency and node aggregates.
+- IP addresses are ephemeral graph node keys, not model features and not persisted. Edge features are flow summaries; node features are aggregates from the warmup context.
+- Testbed D is a transport/profile holdout, not an adversary-family holdout: the Merlin C2 family also appears in Testbed B.
+
+## Held-out Testbed D results
+
+Three fixed seeds were trained; validation selected each seed's threshold subject to validation FPR no greater than 5%. The held-out test set was evaluated once per seed.
+
+| Seed | AP | F1 | Precision | Recall | FPR |
+|---:|---:|---:|---:|---:|---:|
+| 42 | 0.9559 | 0.9652 | 0.9470 | 0.9842 | 0.0103 |
+| 43 | 1.0000 | 0.9640 | 1.0000 | 0.9305 | 0.0000 |
+| 44 | 1.0000 | 0.9934 | 1.0000 | 0.9869 | 0.0000 |
+
+Seed-42 group-bootstrap 95% intervals: F1 0.9304–0.9757; recall 0.9809–0.9896; FPR 0.0065–0.0156. Seed-43 and seed-44 intervals are in the raw report artifact.
+
+The edge-only logistic baseline used the same flow summary features and validation-only threshold selection. On Testbed D it achieved AP 0.2606, F1 0, recall 0, and FPR 0.0131. This is a clear within-dataset advantage for the graph model in this particular controlled testbed split, but the zero-recall baseline and shared Merlin family constrain the strength of the claim.
+
+## Independent CESNET-QUIC22 benign transfer
+
+A frozen-threshold evaluation was run on 80,013 known-service benign QUIC flows from four weeks, 32 daily graph groups. Dataset DOI [10.5281/zenodo.7963302](https://doi.org/10.5281/zenodo.7963302), CC BY 4.0. Unknown/background service classes were excluded; this is a known-service benign cohort, not a full production benign population. No CESNET threshold tuning occurred.
+
+| Model | Benign FPR | Day-cluster bootstrap 95% |
+|---|---:|---:|
+| TQH-trained GraphSAGE | 78.90% | 77.59–79.90% |
+| TQH-trained edge logistic | 8.01% | 7.81–8.22% |
+
+This is a substantial negative-transfer result. The GraphSAGE model that performed well on the held-out TQH profile does **not** generalize safely to this independent benign QUIC cohort at its frozen threshold. It must not be promoted as a general-purpose production detector. The simpler edge baseline transfers materially better on this benign-only test, although this test cannot estimate attack recall.
+
+## Reproducibility and limits
+
+The workflow ran graph construction/model tests, independent benign helper tests, three CPU training seeds, held-out evaluation, and the independent CESNET run. It retained three model checkpoints, predictions, report, logistic baseline, and CESNET FPR report. Raw IPs, ports, UIDs, payloads, SNI and user-agent values were not saved.
+
+This completes a **scoped flow-edge GNN benchmark**, not the project's central cross-layer provenance-GNN claim. It does not establish enterprise SOC effectiveness, causal provenance, multi-stage incident detection, or broad generalization. The external benign result is explicitly adverse and is part of the finding, not an exception to hide.
