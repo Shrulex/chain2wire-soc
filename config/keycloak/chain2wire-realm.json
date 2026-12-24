@@ -64,22 +64,73 @@
       "username": "soc-analyst",
       "enabled": true,
       "emailVerified": true,
-      "attributes": { "tenant_id": ["LIVE"], "soc_role": ["Analyst"] },
-      "credentials": [{ "type": "password", "value": "test-only-password", "temporary": false }]
+      "attributes": {
+        "tenant_id": [
+          "LIVE"
+        ],
+        "soc_role": [
+          "Analyst"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-only-password",
+          "temporary": false
+        }
+      ],
+      "email": "soc-analyst@example.test",
+      "firstName": "Chain2Wire",
+      "lastName": "soc-analyst",
+      "requiredActions": []
     },
     {
       "username": "soc-admin",
       "enabled": true,
       "emailVerified": true,
-      "attributes": { "tenant_id": ["LIVE"], "soc_role": ["Admin"] },
-      "credentials": [{ "type": "password", "value": "test-only-password", "temporary": false }]
+      "attributes": {
+        "tenant_id": [
+          "LIVE"
+        ],
+        "soc_role": [
+          "Admin"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-only-password",
+          "temporary": false
+        }
+      ],
+      "email": "soc-admin@example.test",
+      "firstName": "Chain2Wire",
+      "lastName": "soc-admin",
+      "requiredActions": []
     },
     {
       "username": "soc-foreign-tenant",
       "enabled": true,
       "emailVerified": true,
-      "attributes": { "tenant_id": ["DEMO"], "soc_role": ["Admin"] },
-      "credentials": [{ "type": "password", "value": "test-only-password", "temporary": false }]
+      "attributes": {
+        "tenant_id": [
+          "DEMO"
+        ],
+        "soc_role": [
+          "Admin"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-only-password",
+          "temporary": false
+        }
+      ],
+      "email": "soc-foreign-tenant@example.test",
+      "firstName": "Chain2Wire",
+      "lastName": "soc-foreign-tenant",
+      "requiredActions": []
     }
   ]
 }
