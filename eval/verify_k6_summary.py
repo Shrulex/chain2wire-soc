@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 
-def main() -> None:
-    source = Path("artifacts/load/k6-summary.json")
-    summary = json.loads(source.read_text(encoding="utf-8"))
+def build_report(summary: dict[str, Any]) -> tuple[dict[str, Any], float]:
     metrics = summary.get("metrics", {})
+    state = summary.get("state", {})
+    actual_duration_ms = float(state.get("testRunDurationMs") or 0)
+    if actual_duration_ms <= 0:
+        raise ValueError("k6 summary is missing a positive state.testRunDurationMs")
+
     duration = metrics.get("http_req_duration", {}).get("values", {})
     failed = metrics.get("http_req_failed", {}).get("values", {})
     checks = metrics.get("checks", {}).get("values", {})
@@ -47,20 +51,39 @@ def main() -> None:
             "The benchmark includes a controlled worker restart and post-run backlog-drain verification; it does not include external TLS termination, real sensor traffic, multi-host HA, or off-host storage.",
         ],
     }
-    report_path = Path("artifacts/load/load-report.json")
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return report, actual_duration_ms
+
+
+def validate_report(report: dict[str, Any], actual_duration_ms: float) -> None:
+    workload = report["workload"]
+    quality = report["quality"]
+    latency = report["latency_ms"]
     if actual_duration_ms < 590_000:
         raise SystemExit(f"k6 run shorter than the 10-minute sustained workload: {actual_duration_ms / 1000:.1f}s")
-    if writes < 9500 or reads < 1800:
-        raise SystemExit(f"load sample count below contract: writes={writes}, reads={reads}")
-    if dropped > 0:
-        raise SystemExit(f"k6 dropped iterations under sustained/burst load: {dropped}")
-    if (failed.get("rate") or 0) >= 0.001 or (checks.get("rate") or 0) <= 0.999:
+    if workload["writes"] < 9500 or workload["overview_reads"] < 1800:
+        raise SystemExit(
+            f"load sample count below contract: writes={workload['writes']}, reads={workload['overview_reads']}"
+        )
+    if workload["dropped_iterations"] > 0:
+        raise SystemExit(f"k6 dropped iterations under sustained/burst load: {workload['dropped_iterations']}")
+    if (quality["failed_request_rate"] or 0) >= 0.001 or (quality["check_pass_rate"] or 0) <= 0.999:
         raise SystemExit("k6 request failure or check pass-rate threshold violated")
-    if duration.get("p(95)") is None or duration["p(95)"] >= 1500:
+    if latency["p95"] is None or latency["p95"] >= 1500:
         raise SystemExit("k6 p95 latency threshold violated")
-    if duration.get("p(99)") is None or duration["p(99)"] >= 3000:
+    if latency["p99"] is None or latency["p99"] >= 3000:
         raise SystemExit("k6 p99 latency threshold violated")
+
+
+def main() -> None:
+    source = Path("artifacts/load/k6-summary.json")
+    summary = json.loads(source.read_text(encoding="utf-8"))
+    try:
+        report, actual_duration_ms = build_report(summary)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    report_path = Path("artifacts/load/load-report.json")
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    validate_report(report, actual_duration_ms)
     print(json.dumps(report, indent=2, sort_keys=True))
 
 
