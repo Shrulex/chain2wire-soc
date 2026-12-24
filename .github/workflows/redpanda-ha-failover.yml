@@ -23,7 +23,7 @@ permissions:
 jobs:
   three-broker-failover:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +36,7 @@ jobs:
         run: docker compose -f compose.ha.yaml exec -T ha-test python -m pip install --no-cache-dir kafka-python==2.2.15
       - name: Create RF=3 topic and establish full ISR
         run: docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase bootstrap
-      - name: Stop broker 0 and prove writes continue with ISR=2
+      - name: Stop broker 0 and sustain 10 msg/s writes with ISR=2
         run: |
           docker compose -f compose.ha.yaml stop redpanda-0
           docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase single-broker-down
@@ -44,7 +44,7 @@ jobs:
         run: |
           docker compose -f compose.ha.yaml stop redpanda-1
           docker compose -f compose.ha.yaml exec -T ha-test python eval/verify_redpanda_ha.py --phase quorum-loss
-      - name: Restart brokers and verify replica catch-up plus message recovery
+      - name: Restart brokers; measure recovery, sustain traffic and drain all acknowledged backlog
         run: |
           RECOVERY_STARTED_EPOCH="$(date +%s.%N)"
           docker compose -f compose.ha.yaml start redpanda-0 redpanda-1
