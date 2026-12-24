@@ -108,15 +108,15 @@
 
 ## Slide 12 — TQH-C2 GraphSAGE and independent benign transfer
 - Three GraphSAGE seeds: Testbed-D holdout AP 0.9559–1.0000, F1 0.9640–0.9934.
-- External CESNET known-service benign cohort: final-main GraphSAGE run #51637779788; frozen FPR 78.8984%.
+- External CESNET known-service benign cohort: exact-current-main GraphSAGE run #51644718020; frozen FPR 78.8984%.
 - Edge-logistic baseline FPR 8.007%; validation-only W44–W46 calibration on untouched W47 gives GraphSAGE 4.8193% and logistic 4.8143%; three-seed gated TTA FPR 8.187–8.249%.
 - Interpretation: strong internal holdout does not transfer; TTA does not improve benign FPR.
 
 ## Slide 13 — Real-data ICJ and deterministic verification
 - Bastet four-fold repository-grouped out-of-fold evaluation (166 findings/42 repo groups): TF-IDF macro-F1 0.2897 (95% group-bootstrap CI 0.2195–0.3552); text-only LLM 0.0895 (0.0484–0.1300); ICJ 0.0566 (0.0313–0.0845).
 - Judge predicted Access Control on 158/166 (95.18%); raw abstention 4.22% is not calibrated. Reverse-label-order diagnostic macro-F1 0.1049 with 21.08% review, still below TF-IDF. No ICJ lift; taxonomy task, not SOC incident triage.
-- M4-E2 verifier final-main run #51637779754; mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
-- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim. Final-main TTA run #51637779767 shows no lift; median/p95 causal alert delay 234.93s/955.57s.
+- M4-E2 verifier exact-current-main run #51644718022; mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
+- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim. Exact-current-main TTA run #51644718016 shows no lift; median/p95 causal alert delay 234.93s/955.57s.
 
 ## Slide 14 — Security, operations and production boundary
 - Gitleaks full history: 0 findings; Trivy config/dependency: 0 HIGH/CRITICAL; Syft SBOM: 126 components.
@@ -164,4 +164,4 @@ Update the final conclusion:
 
 ## Final evidence and claim boundary
 
-The final-main commit before R3 documentation reconciliation, `435c470bd2c901da5a04fd404efee3cd8626ac49`, passed all 13 named workflows: core #51637779956; security #51637779798; dual-runtime #51637779983; GraphSAGE #51637779788; TTA #51637779767; Bastet #51637779824; verifier #51637779754; HA #51637779750; backup/restore #51637779955; clean-clone #51637779948; TLS #51637779911; OIDC #51637779756; KEV #51637779993. The `435c470...` matrix is the predecessor validation record; the v1.0.0-rc.2 GitHub Release body carries the exact tag-target SHA and all 13 successful exact-main workflow links. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
+The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed all 13 required workflows listed in the Final-main snapshot above. The current branch adds a Kubernetes schema-validation workflow; the next immutable release body will carry the exact tag-target SHA and all 14 required workflow links after merge. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
