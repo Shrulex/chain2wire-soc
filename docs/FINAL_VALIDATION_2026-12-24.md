@@ -9,7 +9,7 @@ The exact PR-head CI run [#51494750919](https://github.com/Shrulex/chain2wire-so
 
 The separate [dependency security audit #51494750995](https://github.com/Shrulex/chain2wire-soc/actions/runs/51494750995) completed successfully. Both Python dependency/Bandit and dashboard dependency audit jobs passed. The CI artifact upload and dependent download/digest round-trip jobs passed. The real `age` CLI encryption/decryption and wrong-key rejection job passed.
 
-These checks ran on the PR head SHA `0153bf8fd8e14ac4b0c35e071c1dd9978126cd82`, which was merged as `f3efbc820f1a38b8dc90a0345a736e6b06bcfb11`. The merge SHA was verified as the current `main` head. The repository has no open pull requests at the time of this report.
+These checks ran on the PR head SHA `0153bf8fd8e14ac4b0c35e071c1dd9978126cd82`, which was merged as `f3efbc820f1a38b8dc90a0345a736e6b06bcfb11`. The merge SHA was verified as the current `main` head. PR #262 is the documentation change that publishes this addendum; it is listed in the current repository state below.
 
 ## M6 v2 synthetic ablation — fresh execution
 
