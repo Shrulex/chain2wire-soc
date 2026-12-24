@@ -60,3 +60,14 @@ A successful upload is not a disaster-recovery test. On a separate recovery host
 4. Record the recovery host, source and destination account IDs, region, bucket version IDs, key-custody evidence, restore duration, recovery-point age, data loss (if any), and any failure. Do not claim RPO/RTO until repeated, timed exercises support those targets.
 
 No destination has been provisioned or tested by this repository. The CI suite uses a fake S3 client to test publisher semantics; it cannot substitute for a real account-to-account transfer, an independent key-custody test, Object Lock validation or a full host-loss recovery exercise.
+
+## Automated zero-purchase acceptance
+
+The offsite publisher now has a dedicated CI integration exercise in [run #51537531567](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537531567). It creates a PostgreSQL fixture, generates an age-encrypted dump, publishes the ciphertext and checksum sidecar through boto3 to a pinned Moto S3 API emulator with bucket versioning enabled, verifies server-side encryption metadata and remote GET read-back SHA-256/byte counts, and restores the encrypted backup on a separate GitHub-hosted runner.
+
+- Artifact SHA-256: `8990d596c30c3981faaaf0428cd84157113d4faf328a385fdd15c186f57f7fc8`
+- The artifact includes `s3-publish-report.json`, the age-encrypted dump, its checksum sidecar and a manifest.
+- The S3 publish report records both encrypted objects as verified with real version IDs and matching remote SHA-256/byte counts.
+- The separate-runner restore verifies the expected three-row count and deterministic data fingerprint.
+
+Moto is an S3 API emulator, not an independent object-storage provider. The CI job does not prove that two storage administration domains are independently controlled, and GitHub artifact storage is not a durable disaster-recovery destination. The actual separate-account/bucket, key custody, retention/Object Lock and host-loss restore remain operator-side checks.
