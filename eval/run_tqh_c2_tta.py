@@ -460,31 +460,82 @@ def _evaluate_stream(
     return {**values, **counts}
 
 
-def _adversarial_replay_stress(attack_features, attack_probabilities, *, replay_rounds: int = 5):
+def _adversarial_replay_stress(
+    attack_features, attack_probabilities, *, replay_rounds: int = 5,
+):
     if len(attack_features) != len(attack_probabilities):
         raise ValueError("attack replay features and probabilities must align")
-    pseudo = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
-    trusted = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
+    pseudo = GatedFeatureAdapter(
+        len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+        learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+    )
+    trusted = GatedFeatureAdapter(
+        len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+        learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+    )
     pseudo.initialize([0.0] * len(FEATURE_NAMES))
     trusted.initialize([0.0] * len(FEATURE_NAMES))
-    accepted = trusted_accepted = attempts = 0
-    for _ in range(replay_rounds):
-        for x, probability in zip(attack_features, attack_probabilities):
-            attempts += 1
-            accepted += int(pseudo.observe(x, drift_detected=True, anomaly_score=float(probability),
-                                           analyst_confirmed_benign=(float(probability) <= 0.15)).accepted)
-            trusted_accepted += int(trusted.observe(x, drift_detected=True, anomaly_score=float(probability),
-                                                    analyst_confirmed_benign=False).accepted)
+    accepted = attempts = staged = capacity_rejections = 0
+    with tempfile.TemporaryDirectory(prefix="tta-poisoning-quarantine-") as temporary:
+        ledger = SQLitePseudoLabelQuarantine(
+            Path(temporary) / "adversarial-quarantine.sqlite3",
+            feature_count=len(FEATURE_NAMES),
+            max_pending=256,
+        )
+        trusted_gate = QuarantinedFeatureAdapter(trusted, ledger)
+        for replay_round in range(replay_rounds):
+            for row_index, (x, probability) in enumerate(zip(attack_features, attack_probabilities)):
+                attempts += 1
+                accepted += int(pseudo.observe(
+                    x, drift_detected=True, anomaly_score=float(probability),
+                    analyst_confirmed_benign=(float(probability) <= 0.15),
+                ).accepted)
+                staged_decision = trusted_gate.stage_candidate(
+                    x,
+                    drift_detected=True,
+                    anomaly_score=float(probability),
+                    source_event_id=f"adversarial-replay:{replay_round}:{row_index}",
+                )
+                staged += int(staged_decision.status == "quarantined")
+                capacity_rejections += int(
+                    staged_decision.reason == "quarantine_capacity_exhausted"
+                )
+        pending_before_rollback = ledger.pending_count
+        committed_before_rollback = ledger.committed_count
+        rollback = trusted_gate.rollback(
+            reviewer_id="automated-adversarial-test-operator",
+            reviewer_authorized=True,
+        )
+        pending_after_rollback = ledger.pending_count
+        committed_after_rollback = ledger.committed_count
+        trusted_updates_after_rollback = trusted.adaptation_count
+        audit_actions = [row["action"] for row in ledger.audit_log]
     return {
-        "attack_rows_per_round": int(len(attack_features)), "replay_rounds": replay_rounds,
-        "attempted_attack_updates": attempts, "confidence_only_accepted_attack_updates": accepted,
+        "attack_rows_per_round": int(len(attack_features)),
+        "replay_rounds": replay_rounds,
+        "attempted_attack_updates": attempts,
+        "confidence_only_accepted_attack_updates": accepted,
         "confidence_only_attack_acceptance_rate": float(accepted / attempts) if attempts else 0.0,
         "confidence_only_final_update_count": int(pseudo.state["adaptation_count"]),
-        "trusted_feedback_accepted_attack_updates": trusted_accepted,
-        "trusted_feedback_attack_acceptance_rate": float(trusted_accepted / attempts) if attempts else 0.0,
+        "trusted_feedback_accepted_attack_updates": committed_before_rollback,
+        "trusted_feedback_attack_acceptance_rate": float(committed_before_rollback / attempts) if attempts else 0.0,
+        "durable_quarantine_staged_candidates": staged,
+        "durable_quarantine_pending_before_rollback": pending_before_rollback,
+        "durable_quarantine_capacity_rejections": capacity_rejections,
+        "durable_quarantine_committed_updates_before_rollback": committed_before_rollback,
+        "durable_quarantine_pending_after_rollback": pending_after_rollback,
+        "durable_quarantine_committed_after_rollback": committed_after_rollback,
+        "trusted_adapter_updates_after_rollback": trusted_updates_after_rollback,
+        "authorized_rollback_status": rollback.status,
+        "audit_actions": audit_actions,
         "final_adapter_mean": pseudo.state["mean"],
-        "protocol": "held-out attack feature rows replayed five times with drift forced true; self-score gate versus no trusted-benign confirmation",
+        "protocol": (
+            "held-out attack feature rows replayed five times with drift forced true; "
+            "unsafe confidence-only self-training compared with durable SQLite quarantine; "
+            "no reviewer approval is supplied; authorized rollback rejects pending candidates"
+        ),
     }
+
 
 def run() -> dict[str, Any]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
