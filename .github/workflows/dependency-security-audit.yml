@@ -6,7 +6,6 @@ on:
     paths-ignore:
       - "docs/**"
       - "research/**"
-      - "**/*.md"
       - "README.md"
       - "CHANGELOG.md"
       - ".github/workflows/dive-*.yml"
