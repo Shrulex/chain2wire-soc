@@ -276,7 +276,8 @@ def run() -> dict[str, Any]:
 
     result = {
         "experiment": "M4-E2 deterministic verifier x provenance factorial ablation",
-        "protocol_version": "1.0.0",
+        "protocol_version": "1.1.0",
+        "report_path": "docs/research/DETERMINISTIC_VERIFICATION_ABLATION_2026-12-24.md",
         "python_version": platform.python_version(),
         "labels": (
             "derived per scenario from raw Forge invariant before/after values AND "
