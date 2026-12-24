@@ -11,6 +11,7 @@ on:
       - "services/live/main.py"
       - "shared/jwt_rbac.py"
       - ".github/workflows/keycloak-oidc-lifecycle.yml"
+      - "TODO.md"
   push:
     branches: [main]
     paths:
