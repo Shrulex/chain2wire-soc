@@ -22,6 +22,7 @@ on:
       - "services/live/main.py"
       - "shared/jwt_rbac.py"
       - ".github/workflows/keycloak-oidc-lifecycle.yml"
+      - "TODO.md"
   workflow_dispatch:
 
 permissions:
