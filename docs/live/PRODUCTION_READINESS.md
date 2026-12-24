@@ -2,7 +2,7 @@
 
 ## Current verified position — 24 December 2026
 
-**Current merged main at this report snapshot:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). Candidate work is in PR #290 and must not be treated as merged. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
+**Current merged main at this report snapshot:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). **Consolidated release candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`; its exact-head CI, security, DEMO/LIVE, GNN, TTA, Bastet, verifier, HA, backup, clean-clone, TLS and OIDC workflows passed (runs #51578936442–#51578937045). PR #292 remains unmerged in this snapshot. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
 
 ### Merged engineering and evidence
 
@@ -341,7 +341,10 @@ No production-ready or 100%-complete claim is permitted while any production gat
 - R3 current reproduction [#51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648) confirms 33-row/9-repository Bastet test: TF-IDF macro-F1 .3624, text-only LLM .1133, ICJ .0370; fixed Judge predicts Access Control 32/33.
 - R4 [#51561906477](https://github.com/Shrulex/chain2wire-soc/actions/runs/51561906477): causal median first classifier-alert delay 234.93s, p95 955.57s; TTA did not improve frozen recall/FPR and confidence-only pseudo-labeling admitted malicious updates.
 - R2 remains blocked: four mechanism rows reuse two Forge and two package executions; no independent non-circular labels or valid grouped inference.
-- PR #290 contains candidate ten-minute mixed-load/backpressure/worker-restart, sustained three-broker failover, encrypted backup restore, clean-clone reproducibility and updated documentation. Only exact-head green workflows can move these candidate gates to passed.
+- PR #292 exact-head LIVE mixed-load run #51578937027 passed a 600.02-second profile: 9,600 writes, 1,928 overview reads, 11,528 HTTP requests, zero dropped iterations, zero failed requests, p95 46.99 ms, p99 169.24 ms; all 9,600 accepted writes persisted after a worker restart, with a 0.0083-second measured post-run drain wait. This is a one-host synthetic CI workload, not a production SLO.
+- PR #292 exact-head Redpanda HA run #51578937045 passed: 900/900 acknowledged records recovered, no missing or duplicate acknowledged IDs, broker recovery 6.39 seconds, backlog drain 2.24 seconds. One timed-out quorum-loss probe remained explicitly ambiguous. All three brokers shared one Docker host; this is not multi-host HA.
+- PR #292 exact-head clean-clone run #51578936444 passed 940 tests, skipped 15, one warning; `git fsck`, dependency lock installation, synthetic drift smoke and dataset-manifest structural audit passed. The audit covered 27 manifest rows / 6 admitted rows but did not download and re-hash external archives or independently verify rights.
+- PR #292 exact-head TLS run #51578936614 passed local Caddy internal-CA, dashboard/API route and security-header acceptance. This does not provision production DNS or a publicly trusted certificate.
 - Production LIVE remains NO-GO. Local/CI acceptance cannot substitute for an independently administered offsite target/key custody, external identity/TLS sign-off, third-party penetration review or multi-host fault-domain test.
 
 
