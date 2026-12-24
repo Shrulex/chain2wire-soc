@@ -96,14 +96,14 @@ def wait_for_isr(
             partitions = []
             for partition_id in sorted(partition_ids):
                 topic_partition = TopicPartition(TOPIC, partition_id)
-                replicas = cluster.replicas_for_partition(topic_partition) or []
-                isr = cluster.isr_for_partition(topic_partition) or []
-                leader = cluster.leader_for_partition(topic_partition)
+                metadata = cluster.partition_metadata(TOPIC, partition_id)
+                if metadata is None:
+                    raise RuntimeError(f"metadata missing for partition {partition_id}")
                 partitions.append({
                     "partition": partition_id,
-                    "replicas": list(replicas),
-                    "isr": list(isr),
-                    "leader": leader,
+                    "replicas": list(metadata.replicas or []),
+                    "isr": list(metadata.isr or []),
+                    "leader": metadata.leader,
                 })
             if all(
                 len(partition["isr"]) == expected
