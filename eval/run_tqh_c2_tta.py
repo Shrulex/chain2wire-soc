@@ -386,7 +386,7 @@ def _evaluate_stream(
 
             ox = np.asarray(oracle.transform(x), dtype=np.float64)
             px = np.asarray(pseudo.transform(x), dtype=np.float64)
-            qx = np.asarray(quarantine_gate.adapter.transform(x), dtype=np.float64)
+            qx = np.asarray(quarantine_gate.transform(x), dtype=np.float64)
             oracle_p = float(model.predict_proba(ox.reshape(1, -1))[0, 1])
             pseudo_p = float(model.predict_proba(px.reshape(1, -1))[0, 1])
             quarantine_p = float(model.predict_proba(qx.reshape(1, -1))[0, 1])
