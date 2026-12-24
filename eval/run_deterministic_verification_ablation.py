@@ -127,7 +127,7 @@ def _execution_oracle(
         raise RuntimeError(f"raw Foundry evidence missing for {forge_event_id}")
     forge_text = forge_stdout.read_text(encoding="utf-8") + "\n" + forge_stderr.read_text(encoding="utf-8")
     matches = re.findall(
-        r"CHAIN2WIRE_INVARIANT:(?P<invariant>[A-Za-z0-9_]+)\\s+(?P<before>\\d+)\\s+(?P<after>\\d+)",
+        r"CHAIN2WIRE_INVARIANT:(?P<invariant>[A-Za-z0-9_]+)\s+(?P<before>\d+)\s+(?P<after>\d+)",
         forge_text,
     )
     if len(matches) != 1:
