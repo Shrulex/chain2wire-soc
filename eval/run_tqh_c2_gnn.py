@@ -360,6 +360,8 @@ def run() -> dict[str, Any]:
         "test_average_precision": float(average_precision_score(test_edge_labels, baseline_test_probs)),
         "test_metrics": metrics(test_edge_labels, baseline_predictions),
         "test_group_bootstrap_95": _bootstrap_group_intervals(test_edge_labels, baseline_predictions, test_groups),
+        "coefficients": baseline.coef_.tolist(),
+        "intercept": baseline.intercept_.tolist(),
     }
 
     config = {
@@ -428,18 +430,27 @@ def run() -> dict[str, Any]:
     report_path = OUTPUT / "tqh-c2-graphsage-report.json"
     report_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     prediction_path = OUTPUT / "tqh-c2-graphsage-predictions.csv"
+    prediction_fields = [
+        "capture_id", "sample_index", "label", "baseline_probability",
+        *[f"graphsage_seed_{seed}_probability" for seed in SEEDS],
+    ]
     with prediction_path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=["capture_id", "sample_index", "label", "baseline_probability"])
+        writer = csv.DictWriter(stream, fieldnames=prediction_fields)
         writer.writeheader()
         cursor = 0
         for record in test_records:
             for index, label in enumerate(record.labels):
-                writer.writerow({
+                row = {
                     "capture_id": record.capture_id,
                     "sample_index": index,
                     "label": int(label),
                     "baseline_probability": float(baseline_test_probs[cursor]),
-                })
+                }
+                for seed_result in seed_results:
+                    row[f"graphsage_seed_{seed_result['seed']}_probability"] = float(
+                        seed_result["test_predictions"][cursor]
+                    )
+                writer.writerow(row)
                 cursor += 1
     summary["report_sha256"] = hashlib.sha256(report_path.read_bytes()).hexdigest()
     print(json.dumps(summary, indent=2, sort_keys=True))
