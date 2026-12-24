@@ -36,13 +36,19 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # Replace TEST-NET ranges with narrowly scoped database, broker and S3 CIDRs.
+    # Replace TEST-NET ranges with narrowly scoped database, broker, S3 and OIDC IdP CIDRs.
     - to:
         - ipBlock:
-            cidr: 192.0.2.0/24
+            cidr: 192.0.2.0/25
       ports:
         - protocol: TCP
           port: 5432
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.128/25
+      ports:
+        - protocol: TCP
+          port: 443
     - to:
         - ipBlock:
             cidr: 198.51.100.0/24
