@@ -8,7 +8,10 @@ pytest.importorskip("numpy")
 
 import numpy as np
 
-from eval.run_cesnet_gnn_benign import AffineScaler, _known_service_classes, _wilson_interval
+from eval.run_cesnet_gnn_benign import (
+    AffineScaler, _benign_validation_threshold, _feature_shift_summary,
+    _known_service_classes, _wilson_interval,
+)
 
 
 class _Dataset:
@@ -61,3 +64,26 @@ def test_independent_benign_tta_is_prediction_before_update_and_records_limits()
     assert result["feedback_source"].startswith("model probability")
     assert 0.0 <= result["frozen_false_positive_rate"] <= 1.0
     assert 0.0 <= result["adapted_false_positive_rate"] <= 1.0
+
+
+
+def test_benign_threshold_respects_empirical_fpr_budget_with_ties():
+    scores = np.asarray([0.1] * 90 + [0.8] * 10, dtype=np.float64)
+    threshold = _benign_validation_threshold(scores, max_fpr=0.05)
+    assert np.mean(scores >= threshold) <= 0.05
+    assert threshold > 0.8
+
+
+def test_benign_threshold_rejects_invalid_scores_and_budget():
+    with pytest.raises(ValueError):
+        _benign_validation_threshold(np.asarray([0.1, np.nan]))
+    with pytest.raises(ValueError):
+        _benign_validation_threshold(np.asarray([0.1, 0.2]), max_fpr=1.0)
+
+
+def test_feature_shift_summary_reports_standardized_domain_shift():
+    values = np.asarray([[0.0, 2.0], [4.0, 6.0]], dtype=np.float64)
+    report = _feature_shift_summary(values, [0.0, 0.0], [1.0, 2.0], ["a", "b"])
+    assert report["a"]["mean_z"] == 2.0
+    assert report["b"]["mean_z"] == 2.0
+    assert report["a"]["fraction_absolute_z_over_3"] == 0.5
