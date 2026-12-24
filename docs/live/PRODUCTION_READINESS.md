@@ -16,6 +16,8 @@
 - The LIVE operator wrapper and Compose profile intentionally do not create credentials, cloud resources, DNS, identity provider tenants or billing. They require operator-supplied secrets and services.
 - Browser-authenticated E2E, independent penetration test, production operator sign-off and independent real-world detection effectiveness have not been completed.
 
+**Operator sign-off:** use [PRODUCTION_OPERATOR_SIGNOFF.md](PRODUCTION_OPERATOR_SIGNOFF.md) for the mandatory infrastructure, identity, backup/restore, monitoring, security, E2E and go/no-go record.
+
 **Decision: Production LIVE remains NO-GO.** The code and local/CI runbooks are a self-hostable integration foundation; external operational evidence and research effectiveness gates remain.
 
 ### Merged engineering and evidence
