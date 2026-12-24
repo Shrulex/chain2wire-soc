@@ -29,7 +29,7 @@
 
 ### Production decision
 
-<badge color="danger">LIVE production: NO-GO</badge>
+**LIVE production: NO-GO**
 
 The code/configuration/test scope for the four requested engineering areas (off-site backup publisher, multi-broker HA, external OIDC lifecycle/RBAC, automated security/load checks) is implemented and has reproducible CI evidence. Actual production deployment still requires an independently administered remote storage target and host-loss restore, separate broker fault domains, production IdP provisioning/TLS/secrets, an external penetration review and sustained capacity/SLO testing. The current CI environment cannot honestly substitute for those external conditions.
 
