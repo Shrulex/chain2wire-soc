@@ -2,7 +2,7 @@
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
 **Last checked:** 24 December 2026.  
-**Merged implementation baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). PR #282's DEMO/LIVE gate passed both jobs in run #51554282256 before merge. Mainline CI/security and R1 GraphSAGE calibration workflows passed in runs #51563850083, #51563850145 and #51563850050. PR #290 carries additional release-candidate changes and must pass its exact-head checks before merge. The public Render surface remains a synthetic read-only showcase; this is controlled lab/CI evidence, not production certification.
+**Merged implementation baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). PR #282's DEMO/LIVE gate passed both jobs in run #51554282256 before merge. Mainline CI/security and R1 GraphSAGE calibration workflows passed in runs #51563850083, #51563850145 and #51563850050. PR #292 carries additional release-candidate changes and must pass its exact-head checks before merge. The public Render surface remains a synthetic read-only showcase; this is controlled lab/CI evidence, not production certification.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
