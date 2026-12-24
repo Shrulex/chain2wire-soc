@@ -156,27 +156,28 @@ def _produce(message_ids: range, *, bootstrap_servers: list[str] | None = None) 
 def _expect_quorum_write_failure(bootstrap_servers: list[str] | None = None) -> str:
     producer = KafkaProducer(
         bootstrap_servers=bootstrap_servers or BOOTSTRAP.split(","),
-        client_id="chain2wire-ha-quorum-loss-probe",
+        client_id="chain2wire-ha-quorum-probe",
         acks="all",
         retries=0,
-        max_block_ms=5_000,
         request_timeout_ms=5_000,
-        api_version_auto_timeout_ms=5_000,
+        max_block_ms=5_000,
     )
+    error_name: str | None = None
     try:
-        future = producer.send(
-            TOPIC, key=b"unacknowledged-999",
-            value=b'{"id":999,"event":"must-not-be-acknowledged-without-min-isr"}',
-        )
-        try:
-            future.get(timeout=10)
-        except KafkaError as exc:
-            return type(exc).__name__
-        raise AssertionError("write unexpectedly succeeded with only one in-sync replica")
+        future = producer.send(TOPIC, key=b"quorum-loss", value=b"must-not-commit")
+        future.get(timeout=10)
     except KafkaError as exc:
-        return type(exc).__name__
+        error_name = type(exc).__name__
     finally:
-        producer.close(timeout=5)
+        try:
+            # A pending failed send may also time out during flush/close. That
+            # is part of the expected no-quorum path, not a second test failure.
+            producer.close(timeout=1)
+        except KafkaError:
+            pass
+    if error_name is None:
+        raise AssertionError("write unexpectedly succeeded without a two-replica quorum")
+    return error_name
 
 
 def _consume_expected() -> dict:
