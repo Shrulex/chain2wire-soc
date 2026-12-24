@@ -201,7 +201,6 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
     if status != 200 or not isinstance(profile, dict):
         raise RuntimeError(f"Keycloak user-profile read failed: HTTP {status}")
     profile = dict(profile)
-    profile["unmanagedAttributePolicy"] = "DISABLED"
     attributes = list(profile.get("attributes") or [])
     by_name = {item.get("name"): item for item in attributes if isinstance(item, dict)}
     for name, display_name in (
@@ -219,7 +218,11 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
             attributes = [attribute if item.get("name") == name else item for item in attributes]
         else:
             attributes.append(attribute)
-    profile["attributes"] = attributes
+    profile = {
+        "attributes": attributes,
+        "groups": list(profile.get("groups") or []),
+        "unmanagedAttributePolicy": "DISABLED",
+    }
     payload = json.dumps(profile).encode()
     request = Request(
         url, data=payload,
@@ -231,7 +234,10 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
             update_status = response.status
             response.read()
     except HTTPError as exc:
-        raise RuntimeError(f"Keycloak user-profile update failed: HTTP {exc.code}") from exc
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"Keycloak user-profile update failed: HTTP {exc.code}: {detail[:2000]}"
+        ) from exc
     if update_status not in (200, 204):
         raise RuntimeError(f"Keycloak user-profile update returned HTTP {update_status}")
     verify_status, verified = http_json(url, token=admin)
