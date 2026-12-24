@@ -114,7 +114,7 @@ jobs:
             -e MINIO_ROOT_PASSWORD="$MINIO_ROOT_PASSWORD" \
             -e MINIO_KMS_SECRET_KEY="$MINIO_KMS_SECRET_KEY" \
             -e MINIO_KMS_AUTO_ENCRYPTION=on \
-            quay.io/minio/minio:RELEASE.2025-06-13T11-33-47Z server /data
+            docker.io/minio/minio:RELEASE.2025-06-13T11-33-47Z server /data
           for attempt in $(seq 1 40); do
             if curl --fail --silent http://127.0.0.1:9000/minio/health/ready >/dev/null; then
               exit 0
