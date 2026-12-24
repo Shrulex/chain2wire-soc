@@ -32,3 +32,10 @@ This remains a single Docker-host failure-domain test. It does not establish mul
 ## Interpretation
 
 Report actual measured throughput, p95/p99 latency, dropped iterations, worker drain wait, broker recovery time and backlog drain time from the uploaded workflow artifacts. Do not convert a green CI workflow into a production SLA claim.
+
+
+## HA diagnostic and acceptance correction
+
+The first sustained-traffic attempt, workflow [#51563435375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51563435375), failed closed during the one-broker-down phase because the Kafka metadata snapshot continued to list the stopped broker in ISR after leader election. Broker logs showed the node marked unavailable and leadership moved to a surviving broker, but the metadata-based ISR equality assertion did not converge within the timeout. The test had not yet exercised sustained writes in that failed attempt.
+
+The acceptance was corrected to avoid treating a lagging Kafka metadata field as authoritative: the topic now enforces min.insync.replicas=2, producers use acks=all, surviving leaders are required during single-broker loss, and the test sends 300 acknowledged records at the sustained target rate. On recovery, all three replicas must be present in ISR before the remaining traffic and 900-record drain are accepted. The subsequent workflow result is the evidence of whether this corrected data-plane contract passes.
