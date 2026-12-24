@@ -113,3 +113,8 @@
 - R3: available Bastet corpus is small and Judge collapse persists; ICJ underperforms TF-IDF.
 - R4: prior TTA replay shows no lift and pseudo-label poisoning; new quarantine primitive still needs deployment integration and independent attack-family validation.
 - Production: actual separately administered offsite storage, offline key custody, multi-host broker/DB recovery, public/enterprise identity and certificate configuration, independent penetration review and operator sign-off require external resources/actions.
+
+
+## Priority 4 — Final release and submission
+
+- [ ] **P4.6 — Final acceptance and release tag.** Do not merge or tag until the current PR head has a complete green required-workflow matrix, the post-merge `main` SHA has the full exact-main matrix, the tracker and report identify that exact SHA, and no open pull requests or failed required workflows remain. This remains an engineering/lab release candidate; external research and production acceptance are separate.
