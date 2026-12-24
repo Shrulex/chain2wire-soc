@@ -394,8 +394,14 @@ def run_keycloak_lifecycle() -> dict[str, Any]:
             json={"jti": _decode_claims(readonly_token)["jti"], "reason": "must-deny"},
             headers={"Authorization": f"Bearer {readonly_token}"},
         )
-        assert readonly_revocation.status_code == 401
-        report["tests"]["revocation_admin_only"] = "passed"
+        assert readonly_revocation.status_code in {401, 403}, (
+            "non-admin revocation must fail closed; "
+            f"HTTP {readonly_revocation.status_code}: {readonly_revocation.text}"
+        )
+        report["tests"]["revocation_admin_only"] = {
+            "status": "passed",
+            "http_status": readonly_revocation.status_code,
+        }
 
     return report
 
