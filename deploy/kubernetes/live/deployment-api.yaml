@@ -62,8 +62,7 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 6
           livenessProbe:
-            httpGet:
-              path: /healthz
+            tcpSocket:
               port: http
             initialDelaySeconds: 30
             periodSeconds: 20
@@ -84,7 +83,7 @@ spec:
       volumes:
         - name: kafka-client
           secret:
-            secretName: chain2wire-live-kafka-client
+            secretName: chain2wire-live-api-kafka-client
             defaultMode: 0440
         - name: tmp
           emptyDir:
