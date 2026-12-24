@@ -1,6 +1,6 @@
 # Chain2Wire-SOC — Live execution and release tracker
 
-**Tracker baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (merged main; PR #292 candidate head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`).
+**Latest merge:** `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` (PR #293; fail-closed pseudo-label quarantine/rollback). **Prior tagged baseline:** `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. This tracker is being reconciled on a follow-up documentation branch; the follow-up merge SHA and exact-main runs must replace this provisional pointer.
 **Previous baseline reconciled:** `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`.
 **Policy:** zero-purchase; open-source tooling; public datasets and reproducible GitHub Actions/local environments only. No paid accounts, payment methods, or synthetic-to-real claims.
 **Evidence rule:** a checkbox is complete only when implementation, reproducible execution, artifacts, and exact commit/run evidence exist. A green workflow does not imply that its research or operational claim is proven.
@@ -62,3 +62,20 @@
 | CISA KEV compatibility | [#51578936550](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936550) | candidate | Passed |
 
 **Release status:** PR #292 exact-head engineering, operations and reproducibility workflows are green. R1 direct cross-layer provenance/attack-label evidence, R2 independent human-adjudicated ground truth, R3 broader independently adjudicated source corpus, and R4 independent attack-family/online rollback evidence remain open. Production LIVE remains NO-GO. Do not mark project 100% complete; tag only a clearly labelled research/lab candidate if the exact-main release gate passes.
+
+
+## Additional hardening — PR #293
+
+- [x] Added `services/wire_ml/tta_quarantine.py`: candidate observations remain quarantined and cannot mutate the adaptation baseline; commit requires caller-validated reviewer authorization and explicit benign confirmation; rejection, duplicate/capacity handling, rollback and an audit trail are implemented.
+- [x] Added unit tests for quarantine, unauthorized approval, negative review, commit, rollback, duplicate candidates and capacity exhaustion.
+- [x] PR #293 merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. PR-head core #51623071362, security #51623071408, optional GNN #51623071353 and clean-clone #51623071434 passed on `3f53c3467d851f25aee9c5333b1bc7bf05801f20`.
+- [ ] Wire this primitive into the deployed LIVE adaptation control plane with authenticated reviewer identity, durable audit persistence, crash-safe transaction semantics and rollback verification. The PR supplies a tested safety primitive, not a complete operator-authentication integration.
+- [ ] Run exact-main CI/security/dual-runtime/clean-clone and relevant research workflows on the PR #293 merge commit.
+
+## Release/production blockers remain explicit
+
+- R1: independent attack-labelled cohort and direct cross-layer provenance-versus-tabular ablation unavailable.
+- R2: independent reviewer-adjudicated labels and distinct runtime execution groups unavailable.
+- R3: available Bastet corpus is small and Judge collapse persists; ICJ underperforms TF-IDF.
+- R4: prior TTA replay shows no lift and pseudo-label poisoning; new quarantine primitive still needs deployment integration and independent attack-family validation.
+- Production: actual separately administered offsite storage, offline key custody, multi-host broker/DB recovery, public/enterprise identity and certificate configuration, independent penetration review and operator sign-off require external resources/actions.
