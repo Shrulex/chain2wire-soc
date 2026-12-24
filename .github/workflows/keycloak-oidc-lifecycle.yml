@@ -63,8 +63,20 @@ jobs:
           retention-days: 30
       - name: Collect Keycloak logs on failure
         if: failure()
+        env:
+          KEYCLOAK_ADMIN: admin
+          KEYCLOAK_ADMIN_PASSWORD: admin-test-password
+          KEYCLOAK_DB_NAME: keycloak
+          KEYCLOAK_DB_USER: keycloak
+          KEYCLOAK_DB_PASSWORD: keycloak-ci-db-password-only
         run: docker compose -f compose.keycloak.dev.yaml --profile identity-dev logs
 
       - name: Stop Keycloak identity-dev profile and destroy ephemeral database
         if: always()
+        env:
+          KEYCLOAK_ADMIN: admin
+          KEYCLOAK_ADMIN_PASSWORD: admin-test-password
+          KEYCLOAK_DB_NAME: keycloak
+          KEYCLOAK_DB_USER: keycloak
+          KEYCLOAK_DB_PASSWORD: keycloak-ci-db-password-only
         run: docker compose -f compose.keycloak.dev.yaml --profile identity-dev down --volumes --remove-orphans
