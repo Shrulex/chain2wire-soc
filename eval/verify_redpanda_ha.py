@@ -318,6 +318,16 @@ def run(phase: str) -> dict:
     elif phase == "quorum-loss":
         # Only broker 2 remains reachable; acks=all must fail below min ISR=2.
         error = _expect_quorum_write_failure(["redpanda-2:9092"])
+        expected_quorum_errors = {
+            "NotEnoughReplicasError",
+            "NotEnoughReplicasAfterAppendError",
+            "NotLeaderForPartitionError",
+            "LeaderNotAvailableError",
+            "KafkaTimeoutError",
+            "RequestTimedOutError",
+        }
+        if error not in expected_quorum_errors:
+            raise AssertionError(f"unexpected quorum-loss rejection type: {error}")
         result = {
             "expected_write_failure": True,
             "error_type": error,
