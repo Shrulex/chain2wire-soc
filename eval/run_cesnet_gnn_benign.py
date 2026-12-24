@@ -242,13 +242,22 @@ def run() -> dict[str, Any]:
 
     edge_features, valid = derive_features(frame)
     valid_frame = frame.loc[valid].copy().reset_index(drop=True)
+    valid_edge_features = edge_features
+    endpoint_valid = (
+        valid_frame["orig_h"].notna().to_numpy()
+        & valid_frame["resp_h"].notna().to_numpy()
+        & valid_frame["orig_p"].notna().to_numpy()
+        & valid_frame["resp_p"].notna().to_numpy()
+    )
+    valid_frame = valid_frame.loc[endpoint_valid].reset_index(drop=True)
+    valid_edge_features = valid_edge_features[endpoint_valid]
     if not len(valid_frame):
         raise RuntimeError("no valid CESNET flows after numeric feature validation")
     daily_counts = valid_frame.groupby("capture_id").size()
     eligible_days = daily_counts[daily_counts >= 2].index
     eligible_mask = valid_frame["capture_id"].isin(eligible_days).to_numpy()
     valid_frame = valid_frame.loc[eligible_mask].reset_index(drop=True)
-    edge_features = edge_features[eligible_mask]
+    edge_features = valid_edge_features[eligible_mask]
     dummy_labels = np.zeros(len(valid_frame), dtype=np.int64)
     records = build_capture_graphs(valid_frame, edge_features, dummy_labels, warmup_fraction=0.2)
     if not records:
