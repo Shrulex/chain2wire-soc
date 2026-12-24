@@ -8,7 +8,9 @@ on:
       - "eval/preflight_tqh_c2.py"
       - "services/wire_ml/drift.py"
       - "services/wire_ml/tta.py"
+      - "services/wire_ml/tta_quarantine.py"
       - "tests/test_tqh_c2_tta.py"
+      - "tests/test_wire_tta.py"
       - ".github/workflows/tqh-c2-tta.yml"
   push:
     branches: [main]
