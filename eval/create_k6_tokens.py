@@ -8,6 +8,10 @@ from pathlib import Path
 
 import jwt
 
+TOKEN_TTL_SECONDS = 900
+LOAD_DURATION_SECONDS = 600
+TOKEN_SAFETY_MARGIN_SECONDS = 120
+
 
 def read_env(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
@@ -19,13 +23,12 @@ def read_env(path: Path) -> dict[str, str]:
     return values
 
 
-def main() -> None:
-    env = read_env(Path(".env.live"))
+def build_tokens(env: dict[str, str], now: int | None = None) -> list[str]:
     key_map = json.loads(env["SOC_JWT_SIGNING_KEYS"])
     if len(key_map) != 1:
         raise RuntimeError("load benchmark expects exactly one ephemeral test signing key")
     kid, secret = next(iter(key_map.items()))
-    now = int(time.time())
+    issued_at = int(time.time()) if now is None else int(now)
     tokens = []
     for index in range(1, 41):
         claims = {
@@ -34,18 +37,26 @@ def main() -> None:
             "sub": f"k6-load-vu-{index}",
             "tenant_id": "LIVE",
             "role": "Ingestor",
-            "jti": f"k6-live-load-{now}-{index}",
-            "iat": now,
-            "nbf": now - 1,
-            "exp": now + 300,
+            "jti": f"k6-live-load-{issued_at}-{index}",
+            "iat": issued_at,
+            "nbf": issued_at - 1,
+            "exp": issued_at + TOKEN_TTL_SECONDS,
         }
         tokens.append(jwt.encode(claims, secret, algorithm="HS256", headers={"kid": kid, "typ": "JWT"}))
+    return tokens
+
+
+def main() -> None:
+    if TOKEN_TTL_SECONDS < LOAD_DURATION_SECONDS + TOKEN_SAFETY_MARGIN_SECONDS:
+        raise RuntimeError("k6 JWT lifetime must cover the full sustained test plus safety margin")
+    env = read_env(Path(".env.live"))
+    tokens = build_tokens(env)
     github_env = os.getenv("GITHUB_ENV")
     if not github_env:
         raise RuntimeError("GITHUB_ENV is required to export ephemeral k6 tokens")
     with open(github_env, "a", encoding="utf-8") as stream:
         stream.write("K6_INGEST_TOKENS_JSON=" + json.dumps(tokens, separators=(",", ":")) + "\n")
-    print("Generated 40 short-lived per-VU Ingestor tokens; token values were not logged.")
+    print("Generated 40 per-VU Ingestor tokens with a 15-minute TTL for the 10-minute run plus safety margin; token values were not logged.")
 
 
 if __name__ == "__main__":
