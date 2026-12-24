@@ -74,3 +74,16 @@ This is a **retrospective distribution-shift timing diagnostic**, not a classifi
 At the validation-selected threshold, frozen and pseudo-label-gated results remained identical: recall 2.291%, FPR 1.338%, F1 4.212%. Pseudo-label adaptation accepted 23 updates, including 3 flows later identified as malicious C2 (13.0% of accepted updates). This is direct evidence that the current confidence-only pseudo-label gate can absorb attack flows and did not improve this test. The oracle-confirmed-benign upper bound accepted 20 updates and no attack flows, but is not deployable feedback.
 
 **R4 remains open.** The attack-side replay has only one model/drift seed and uses the same controlled testbed's labels. It does not supply an independent attack benchmark, adversarial feature/replay poisoning stress, or operational detection latency. The independent CESNET benign TTA experiment remains negative/neutral and cannot estimate attack recall because CESNET labels are benign service classes only.
+
+
+## Final merged-main evidence rerun
+
+The final three-seed GraphSAGE and CESNET benign/TTA workflow was re-executed on the PR #279 head that merged to main: [run #51537768128](https://github.com/Shrulex/chain2wire-soc/actions/runs/51537768128), artifact SHA-256 `b0771328e6dcb4f0a6888ee95fd8a5576ad5a4b756305579ffcbaf6e7f59ac1f`.
+
+| Seed | Test AP | F1 | Recall | FPR |
+|---:|---:|---:|---:|---:|
+| 42 | 0.9559 | 0.9652 | 0.9842 | 0.0103 |
+| 43 | 1.0000 | 0.9640 | 0.9305 | 0.0000 |
+| 44 | 1.0000 | 0.9934 | 0.9869 | 0.0000 |
+
+The validation-thresholded edge-logistic baseline on this held-out split had AP 0.2606, zero recall/F1 and FPR 0.0131. On the independent CESNET known-service benign cohort, the GraphSAGE FPR remained 78.90% (day-cluster bootstrap 95% 77.59–79.90%). The edge-logistic baseline FPR was 8.007% (7.81–8.22%). Gated edge-logistic TTA across seeds 42/43/44 yielded 8.187%, 8.249% and 8.186% adapted FPR, with overlapping intervals. The negative external-transfer/adaptation result is unchanged.
