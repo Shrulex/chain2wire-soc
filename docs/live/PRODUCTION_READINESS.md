@@ -1,10 +1,22 @@
 # LIVE production readiness and acceptance gates
 
-## Current verified position — 24 December 2026
+## Current verified position — 25 December 2026
 
-**Candidate acceptance note:** PR #292 exact head `da22f4d163d385397b7d45282bd7f6da3cf1e62f` passed all 13 candidate workflows. The merged main remains `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` until merge and exact-main reruns complete.
+**Exact main snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`.  
+**Published research/lab prerelease:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2).  
+**Exact-main acceptance:** all 13 required push-triggered workflows passed; zero open PRs were observed. The exact-main run matrix is in `docs/FINAL_YEAR_PROJECT_REPORT.md` and the GitHub release body.
 
-**Current merged main at this report snapshot:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). **Consolidated release candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`; its exact-head CI, security, DEMO/LIVE, GNN, TTA, Bastet, verifier, HA, backup, clean-clone, TLS and OIDC workflows passed (runs #51578936442–#51578937045). PR #292 remains unmerged in this snapshot. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
+### Engineering and operational scope
+
+- DEMO and LIVE Compose integration passed on exact main [#51644718096](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718096). LIVE is a single-host integration profile with one Redpanda broker and local S3-compatible object storage; it is not a multi-host production cluster or multi-tenant managed SOC.
+- Three-broker failover passed on one CI host [#51644718056](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718056): 900/900 acknowledged records recovered, 6.389 s broker recovery, 2.241 s backlog drain. This is not multi-host/multi-AZ availability.
+- Encrypted PostgreSQL backup and cross-runner restore passed [#51644718042](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718042). The encrypted S3 publisher, restore tooling and key-custody/runbook material are committed. No independently administered off-site account, Object Lock/retention policy, offline key custody or actual host-loss DR drill has been exercised.
+- Local Caddy TLS acceptance passed [#51644718149](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718149); Keycloak OIDC lifecycle/RBAC acceptance passed [#51644718027](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718027). These are self-hosted integration tests, not production DNS/public CA or operator-owned identity-provider provisioning.
+- Prometheus/Grafana dashboards, data-source and alert rule files are present under `deploy/observability/live`. No validated Kubernetes deployment manifest or cluster acceptance exists in this snapshot.
+- The LIVE operator wrapper and Compose profile intentionally do not create credentials, cloud resources, DNS, identity provider tenants or billing. They require operator-supplied secrets and services.
+- Browser-authenticated E2E, independent penetration test, production operator sign-off and independent real-world detection effectiveness have not been completed.
+
+**Decision: Production LIVE remains NO-GO.** The code and local/CI runbooks are a self-hostable integration foundation; external operational evidence and research effectiveness gates remain.
 
 ### Merged engineering and evidence
 
