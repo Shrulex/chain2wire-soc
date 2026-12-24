@@ -1,0 +1,247 @@
+"""Three-broker Redpanda replication, quorum-loss and recovery acceptance."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+import uuid
+from pathlib import Path
+
+from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer
+from kafka.admin import NewTopic
+from kafka.errors import KafkaError
+
+TOPIC = "chain2wire-ha-acceptance"
+BOOTSTRAP = os.getenv(
+    "KAFKA_BOOTSTRAP_SERVERS",
+    "redpanda-0:9092,redpanda-1:9092,redpanda-2:9092",
+)
+RESULTS_PATH = Path(os.getenv("HA_RESULTS_PATH", "/artifacts/ha-summary.json"))
+
+
+def admin_client() -> KafkaAdminClient:
+    return KafkaAdminClient(
+        bootstrap_servers=BOOTSTRAP.split(","),
+        client_id="chain2wire-ha-admin",
+        request_timeout_ms=10_000,
+        api_version_auto_timeout_ms=10_000,
+    )
+
+
+def _topic(admin: KafkaAdminClient) -> dict:
+    topics = admin.describe_topics([TOPIC])
+    topic = next((item for item in topics if item.get("topic") == TOPIC), None)
+    if topic is None:
+        raise RuntimeError(f"topic {TOPIC} not visible in broker metadata")
+    return topic
+
+
+def _partitions(admin: KafkaAdminClient) -> list[dict]:
+    topic = _topic(admin)
+    partitions = topic.get("partitions", [])
+    if len(partitions) != 3:
+        raise RuntimeError(f"expected 3 partitions, received {len(partitions)}")
+    return partitions
+
+
+def wait_for_isr(expected: int, *, timeout_seconds: int = 150) -> list[dict]:
+    deadline = time.time() + timeout_seconds
+    last_error: Exception | None = None
+    while time.time() < deadline:
+        try:
+            with admin_client() as admin:
+                partitions = _partitions(admin)
+                if all(
+                    len(partition.get("isr", [])) == expected
+                    and int(partition.get("leader", -1)) >= 0
+                    and len(partition.get("replicas", [])) == 3
+                    for partition in partitions
+                ):
+                    return partitions
+        except Exception as exc:
+            last_error = exc
+        time.sleep(2)
+    raise TimeoutError(f"partitions did not converge to ISR={expected}; last_error={last_error}")
+
+
+def _produce(message_ids: range) -> None:
+    producer = KafkaProducer(
+        bootstrap_servers=BOOTSTRAP.split(","),
+        client_id="chain2wire-ha-producer",
+        acks="all",
+        retries=3,
+        retry_backoff_ms=500,
+        max_block_ms=20_000,
+        request_timeout_ms=10_000,
+        api_version_auto_timeout_ms=10_000,
+        key_serializer=None,
+        value_serializer=None,
+    )
+    try:
+        for message_id in message_ids:
+            payload = json.dumps({
+                "id": message_id,
+                "tenant": f"tenant-{message_id % 3}",
+                "event": "ha-replication-probe",
+            }, sort_keys=True).encode()
+            producer.send(TOPIC, key=str(message_id).encode(), value=payload).get(timeout=20)
+        producer.flush(timeout=20)
+    finally:
+        producer.close(timeout=10)
+
+
+def _expect_quorum_write_failure() -> str:
+    producer = KafkaProducer(
+        bootstrap_servers=BOOTSTRAP.split(","),
+        client_id="chain2wire-ha-quorum-loss-probe",
+        acks="all",
+        retries=0,
+        max_block_ms=5_000,
+        request_timeout_ms=5_000,
+        api_version_auto_timeout_ms=5_000,
+    )
+    try:
+        future = producer.send(
+            TOPIC, key=b"unacknowledged-999",
+            value=b'{"id":999,"event":"must-not-be-acknowledged-without-min-isr"}',
+        )
+        try:
+            future.get(timeout=10)
+        except KafkaError as exc:
+            return type(exc).__name__
+        raise AssertionError("write unexpectedly succeeded with only one in-sync replica")
+    except KafkaError as exc:
+        return type(exc).__name__
+    finally:
+        producer.close(timeout=5)
+
+
+def _consume_expected() -> dict:
+    expected = set(range(90))
+    observed: set[int] = set()
+    unexpected: set[int] = set()
+    consumer = KafkaConsumer(
+        TOPIC,
+        bootstrap_servers=BOOTSTRAP.split(","),
+        client_id="chain2wire-ha-recovery-consumer",
+        group_id=f"chain2wire-ha-{uuid.uuid4()}",
+        auto_offset_reset="earliest",
+        enable_auto_commit=False,
+        consumer_timeout_ms=1_000,
+        max_poll_records=500,
+        request_timeout_ms=10_000,
+        api_version_auto_timeout_ms=10_000,
+    )
+    deadline = time.time() + 90
+    try:
+        while time.time() < deadline and not expected.issubset(observed):
+            records = consumer.poll(timeout_ms=1_000, max_records=500)
+            for batch in records.values():
+                for message in batch:
+                    try:
+                        message_id = int(message.key.decode())
+                    except Exception:
+                        continue
+                    if message_id in expected:
+                        observed.add(message_id)
+                    else:
+                        unexpected.add(message_id)
+    finally:
+        consumer.close()
+    missing = sorted(expected - observed)
+    if missing:
+        raise AssertionError(f"recovery read missed acknowledged message IDs: {missing[:20]}")
+    return {
+        "expected_acknowledged_messages": len(expected),
+        "observed_acknowledged_messages": len(observed),
+        "missing_acknowledged_messages": missing,
+        "unacknowledged_probe_visible_after_recovery": 999 in unexpected,
+        "unexpected_message_ids": sorted(unexpected),
+    }
+
+
+def _record(phase: str, result: dict) -> None:
+    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    report = {"experiment_id": "redpanda-three-broker-ha-v1", "phases": []}
+    if RESULTS_PATH.exists():
+        report = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    report["phases"].append({"phase": phase, **result})
+    report["configuration"] = {
+        "broker_count": 3,
+        "topic": TOPIC,
+        "partitions": 3,
+        "replication_factor": 3,
+        "min_insync_replicas": 2,
+        "producer_acks": "all",
+        "bootstrap_servers": "redpanda-0/1/2 internal Docker network",
+    }
+    report["limitations"] = [
+        "Three brokers share one Docker host and one failure domain; this is a quorum/failover lab, not multi-AZ or host-loss HA.",
+        "Plaintext Kafka is isolated to a private test-only Docker network; production TLS/SASL/ACL deployment is a separate control.",
+        "The test validates Kafka replication and client recovery, not PostgreSQL/object-store multi-region failover.",
+    ]
+    RESULTS_PATH.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def run(phase: str) -> dict:
+    if phase == "bootstrap":
+        with admin_client() as admin:
+            admin.create_topics([
+                NewTopic(
+                    TOPIC, num_partitions=3, replication_factor=3,
+                    topic_configs={"min.insync.replicas": "2"},
+                )
+            ], timeout_ms=30_000)
+        partitions = wait_for_isr(3)
+        _produce(range(0, 30))
+        result = {
+            "partition_replication": [
+                {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"])}
+                for p in partitions
+            ],
+            "acknowledged_message_ids": [0, 29],
+        }
+    elif phase == "single-broker-down":
+        partitions = wait_for_isr(2)
+        _produce(range(30, 60))
+        result = {
+            "partition_isr_after_one_broker_loss": [
+                {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"]), "leader": p["leader"]}
+                for p in partitions
+            ],
+            "acknowledged_message_ids": [30, 59],
+        }
+    elif phase == "quorum-loss":
+        error = _expect_quorum_write_failure()
+        result = {
+            "expected_write_failure": True,
+            "error_type": error,
+            "min_isr_policy": 2,
+            "live_brokers": 1,
+        }
+    elif phase == "recovery":
+        partitions = wait_for_isr(3, timeout_seconds=180)
+        _produce(range(60, 90))
+        consumed = _consume_expected()
+        result = {
+            "partition_isr_after_recovery": [
+                {"partition": p["partition"], "replicas": len(p["replicas"]), "isr": len(p["isr"]), "leader": p["leader"]}
+                for p in partitions
+            ],
+            "acknowledged_message_ids": [60, 89],
+            "consumption": consumed,
+        }
+    else:
+        raise ValueError(f"unknown phase: {phase}")
+    _record(phase, result)
+    print(json.dumps({"phase": phase, **result}, indent=2, sort_keys=True))
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--phase", required=True, choices=[
+        "bootstrap", "single-broker-down", "quorum-loss", "recovery",
+    ])
+    run(parser.parse_args().phase)
