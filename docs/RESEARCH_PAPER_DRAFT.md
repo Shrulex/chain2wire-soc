@@ -106,7 +106,7 @@ A separate TQH-C2 labelled attack TTA replay (11,528 held-out flows) had frozen 
 
 ## 5.5 Real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The repo-disjoint split used 27 training groups (110 rows), 10 validation groups (36 rows) and five test groups (20 rows). The public CSV contained 572 tagged rows versus 849 expert annotations described in the paper; row-level reviewer identity/status was not available. The local Qwen2.5-0.5B model served all three prompt-separated ICJ roles.
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The expanded four-fold repository-disjoint split has 33 test findings across nine repositories. The available CSV exposes only 166 selected single-tag rows across six classes; it does not include the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B model served all three prompt-separated ICJ roles.
 
 | Method | Accuracy | Macro-F1 | Coverage | Human-review rate |
 |---|---:|---:|---:|---:|
@@ -114,7 +114,7 @@ The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task
 | Local LLM text-only | 0.25 | 0.0694 | 0.95 | 0.05 |
 | Local LLM ICJ | 0.25 | 0.0667 | 1.00 | 0.00 |
 
-The ICJ Judge predicted Access Control for all 20 test rows. ICJ did not improve on the text-only LLM and was worse than TF-IDF on macro-F1 while requiring about 3.3 times the inference time. The test set is small and has only five repo groups; the result is a negative finding, not evidence of multi-agent lift.
+The fixed Judge predicted Access Control on 32/33 test rows and abstained once. ICJ underperformed TF-IDF and the text-only LLM on macro-F1. Reversing allowed-label order on identical inputs changed predictions (macro-F1 0.1139; review 18.18%) but did not resolve the collapse or outperform TF-IDF. The small 33-row/9-repository split and incomplete annotation provenance limit generalization; this is a negative finding, not evidence of multi-agent lift.
 
 ## 5.6 Deterministic-verification mechanism ablation
 
@@ -167,7 +167,7 @@ To test sensitivity to the canonical T3 validation-before-training ordering, a s
 
 ## 10. Updated R1–R4 evidence and claim boundary — 24 December 2026
 
-The current merged implementation baseline is `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`. The latest expanded Bastet experiment is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
+The tagged engineering baseline is `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d670c0f8f10262f67b7`. PR #293 subsequently merged pseudo-label quarantine/rollback as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`; its exact-main CI/security/GNN/clean-clone runs passed. The latest R3 evaluation is [run #51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648), artifact ID `17760660159`.
 
 - **R1 (GraphSAGE):** frozen-threshold CESNET benign FPR remains 78.8984% for GraphSAGE versus 8.0074% for edge logistic. Validation-only calibration on W44–W46 yields untouched W47 benign FPR 4.8193% and 4.8143%, respectively. CESNET has no attack labels. The endpoint-context graph is not cross-layer provenance, and the experiment cannot estimate attack recall. R1 remains partial.
 - **R2 (deterministic verifier):** the four-row mechanism experiment reuses two base Forge and two package executions; its labels share runtime evidence with the verifier. It cannot support independent accuracy or valid grouped uncertainty. Independent adjudication on a distinct execution corpus is still required.
