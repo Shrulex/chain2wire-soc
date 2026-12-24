@@ -74,7 +74,7 @@ def derive_features(frame) -> tuple[np.ndarray, np.ndarray]:
 
 
 def labels_from_frame(frame) -> np.ndarray:
-    mapping = {"benign": 0, "benign_external": 0, "malicious_c2": 1}
+    mapping = {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": 1}
     raw = frame["label_raw"].astype(str).str.lower()
     unknown = sorted(set(raw) - set(mapping))
     if unknown:
@@ -335,7 +335,7 @@ def run() -> dict[str, Any]:
             "validation_rows": int(len(validation_y)),
             "train_capture_count": int(train_raw["capture_id"].nunique()),
             "validation_capture_count": int(validation_raw["capture_id"].nunique()),
-            "label_mapping": {"benign": 0, "benign_external": 0, "malicious_c2": 1},
+            "label_mapping": {"benign": 0, "benign_external": 0, "malicious_c2": 1, "malicious_recon": 1},
             "feature_names": list(FEATURE_NAMES),
             "identifier_fields_used_as_model_features": False,
             "raw_payload_used": False,
