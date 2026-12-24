@@ -2,7 +2,7 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** consolidated technical presentation outline, 24 December 2026. Prior lab tag `v0.1.0-lab-rc.1` points to `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 added a fail-closed quarantine/rollback primitive and merged as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. The latest merge requires its own exact-main workflow sweep. Refresh screenshots and rerun the clean-clone demo on the exact submission commit.
+**Status:** consolidated technical presentation outline, 24 December 2026. Prior lab tag `v0.1.0-lab-rc.1` points to `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 added the fail-closed pseudo-label quarantine primitive. PR #294 candidate head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed 12 triggered workflows; the exact-main push matrix after merge must be reported separately. Refresh screenshots and rerun the clean-clone demo on the final tag.
 
 ## Evidence update — candidate acceptance
 - Exact PR #292 head passed CI, dependency security, DEMO/LIVE, GraphSAGE, TTA, Bastet, verifier, three-broker HA, encrypted backup/restore, clean-clone reproducibility, local TLS and OIDC workflows.
@@ -128,9 +128,9 @@ Update the GNN slide:
 Update the final conclusion:
 - R1 partial; R2 blocked by independent ground truth; R3 negative ICJ comparison; R4 no TTA lift.
 - Central thesis unproven; project is a controlled lab/research candidate, not production-certified.
-- The ten-minute mixed-load and sustained HA benchmarks are candidates until exact-head CI evidence is green.
+- The ten-minute mixed-load and sustained three-broker HA benchmarks passed on PR #292's exact head; they remain single-host synthetic CI evidence, not production SLO or multi-host availability proof.
 
 
 ## Final evidence and claim boundary
 
-The 13-workflow exact-main matrix passed on tagged commit `6871203b80992525ff2f5d670c0f8f10262f67b7`. PR #293 added a quarantine/rollback safety primitive and its core, security, optional GNN and clean-clone PR checks all passed on PR head `3f53c3467d851f25aee9c5333b1bc7bf05801f20`; merged commit `fdbd027ed55fbe14de8db05d45285803d3c5b5b4` still needs its own push-triggered matrix. Do not call the central research hypothesis proven. Production LIVE remains NO-GO pending external infrastructure, independent human review and operational sign-off.
+The 13-workflow exact-main matrix passed on tagged commit `6871203b80992525ff2f5d670c0f8f10262f67b7`. PR #293 merged the fail-closed quarantine primitive as `fdbd027ed55fbe14de8db05d45285803d3c5b5b4`. PR #294 candidate head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed core #51625580442, security #51625580433, dual-runtime #51625580561, GraphSAGE #51625580425, TTA #51625580429, Bastet #51625580444, verifier #51625580441, HA #51625580431, backup/restore #51625580446, clean-clone #51625580449, TLS #51625580443 and OIDC #51625580432. The exact-main push matrix after merge remains a separate release gate. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
