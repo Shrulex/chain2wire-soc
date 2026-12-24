@@ -21,7 +21,7 @@ def test_remaining_completion_tracker_covers_requested_workstreams():
         "P1 — Off-host disaster recovery",
         "P2 — Multi-broker HA",
         "P3 — External identity lifecycle/RBAC",
-        "P4 — Security audit and load benchmarks",
+        "P4 — Automated security audit and load benchmarks",
         "C1 — End-to-end regression",
         "C2 — Documentation and artifact ledger",
         "C3 — Final review",
