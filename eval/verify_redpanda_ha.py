@@ -201,7 +201,9 @@ def _consume_expected() -> dict:
         enable_auto_commit=False,
         consumer_timeout_ms=1_000,
         max_poll_records=500,
-        request_timeout_ms=10_000,
+        session_timeout_ms=6_000,
+        heartbeat_interval_ms=2_000,
+        request_timeout_ms=15_000,
         api_version_auto_timeout_ms=10_000,
     )
     deadline = time.time() + 90
