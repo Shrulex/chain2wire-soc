@@ -20,7 +20,7 @@ services:
       - --advertise-kafka-addr
       - internal://redpanda-0:9092
       - --rpc-addr
-      - redpanda-0:33145
+      - 0.0.0.0:33145
       - --advertise-rpc-addr
       - redpanda-0:33145
       - --mode
@@ -46,7 +46,7 @@ services:
       - --advertise-kafka-addr
       - internal://redpanda-1:9092
       - --rpc-addr
-      - redpanda-1:33145
+      - 0.0.0.0:33145
       - --advertise-rpc-addr
       - redpanda-1:33145
       - --mode
@@ -75,7 +75,7 @@ services:
       - --advertise-kafka-addr
       - internal://redpanda-2:9092
       - --rpc-addr
-      - redpanda-2:33145
+      - 0.0.0.0:33145
       - --advertise-rpc-addr
       - redpanda-2:33145
       - --mode
