@@ -1,16 +1,16 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
-**Last checked:** 23 December 2026.  
-**Implementation validation baseline:** 597473b6c34232c30e9ff838200fa32490b4f934; documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. PRs #253, #254, #256 and #257 add cross-job artifact integrity, THEIA/CAM baselines and strict event/evidence link verification. Full DEMO/LIVE Compose acceptance passed in run #51408305835; Render public read-only smoke passed 20/20 in run #51407897794. The Render Free deployment remains a synthetic read-only showcase on provider-reported app commit 0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f. This is controlled lab/CI evidence, not production certification.
+**Last checked:** 24 December 2026.  
+**Implementation validation baseline:** main `75cdf3f5f87f20b4eba73f35ff88cfc4dc460865`. Recent merges add three-broker HA lab tests, encrypted offsite backup publication, a PostgreSQL-backed Keycloak OIDC development profile, raw-evidence verifier ablation and final GraphSAGE/TTA diagnostics. The Render Free deployment remains a synthetic read-only showcase on provider-reported app commit `0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f`. This is controlled lab/CI evidence, not production certification.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
-## Latest verified integration evidence — 23 December 2026
+## Latest verified integration evidence — 24 December 2026
 
 The latest full DEMO/LIVE Compose acceptance [run #51408305835](https://github.com/Shrulex/chain2wire-soc/actions/runs/51408305835) passed both jobs. LIVE verified unique event IDs and SHA-256-addressed evidence object references, including required telemetry and Zeek event IDs after PostgreSQL/API restart. It also exercised 48-event backlog drain, consumer recovery, broker/database/object-store recovery, JWT revocation persistence, stable incident identity and non-causal context association.
 
-The hosted Render read-only smoke [run #51407897794](https://github.com/Shrulex/chain2wire-soc/actions/runs/51407897794) passed 20/20 checks: API and dashboard reads 200, seven pages 200, feeds consistent, ingestion 503, candidate inventory without token 401 and four write probes 405. The hosted surface is synthetic and read-only. Research results and their limits are in the [status and acceptance report](STATUS_AND_ACCEPTANCE_2026-12-23.md).
+The hosted Render read-only smoke [run #51407897794](https://github.com/Shrulex/chain2wire-soc/actions/runs/51407897794) passed 20/20 checks: API and dashboard reads 200, seven pages 200, feeds consistent, ingestion 503, candidate inventory without token 401 and four write probes 405. The hosted surface is synthetic and read-only. The newer Keycloak OIDC lifecycle, three-broker HA and offsite publisher acceptance evidence is recorded in the [LIVE readiness report](live/PRODUCTION_READINESS.md).
 
 ## Earlier dual-runtime integration evidence — 22 December 2026
 
@@ -133,9 +133,9 @@ The LIVE profile is a controlled single-host research/integration lab. It is not
 
 ### Identity prerequisite
 
-The production-style LIVE profile uses `SOC_AUTH_MODE=jwt`. You must configure a trusted external identity provider that can issue the repository's expected HS256 JWT format with the correct issuer, audience, key ID, tenant and role claims. The repository validates tokens; it does not host a user directory, operate an OIDC login page or issue tokens. Do not invent an issuer or use placeholder signing keys as a real identity configuration.
+The LIVE profile uses `SOC_AUTH_MODE=jwt`. It validates configured HS256 JWTs and supports asymmetric OIDC access tokens (RS256, ES256 and EdDSA) using a trusted provider's HTTPS JWKS endpoint. Configure exact issuer, audience, role claim and tenant claim; use tenant `LIVE` and only the intended roles: `Admin`, `Analyst`, `Ingestor` or `Read-Only`. The repository validates tokens; it does not host a production user directory or issue production tokens.
 
-The required JWT claims and rotation procedure are in [LIVE operations](live/OPERATIONS.md#live-jwt-authentication-and-key-rotation). Use tenant `LIVE` and only the intended roles: `Admin`, `Analyst`, `Ingestor` or `Read-Only`. A LIVE JWT is not accepted by DEMO and a DEMO credential is not accepted by LIVE.
+For a disposable self-hosted local identity provider, use the loopback-only Keycloak 26.3.3 + PostgreSQL development profile described in [the external OIDC runbook](live/OIDC_IDENTITY_PROVIDER_RUNBOOK.md). Its imported realm and credentials are test-only. Production must use an operator-provisioned HTTPS IdP, secret manager, managed role/tenant attributes and a reviewed lifecycle/revocation process. A LIVE credential is not accepted by DEMO and a DEMO credential is not accepted by LIVE.
 
 ### Setup
 
