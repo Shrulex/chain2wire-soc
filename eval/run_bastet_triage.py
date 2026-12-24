@@ -28,8 +28,8 @@ from sklearn.svm import LinearSVC
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 FOLDER_URL = "https://drive.google.com/drive/folders/1b3jp6SaNehX4ccZbrmbqeBUoXijXTOmz"
-MODEL_ID = "HuggingFaceTB/SmolLM2-360M-Instruct"
-MODEL_REVISION = "a10cc15"
+MODEL_ID = "Qwen/Qwen2.5-0.5B-Instruct"
+MODEL_REVISION = "7ae557604adf67be50417f59c2c2f167def9a775"
 TARGET_TAGS = (
     "DoS", "Input Validation", "Access Control", "Oracle", "Slippage",
     "Arithmetic", "Logic error", "Chainlink", "Accounting Error",
