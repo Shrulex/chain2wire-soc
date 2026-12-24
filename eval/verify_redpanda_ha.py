@@ -45,22 +45,43 @@ def _partitions(admin: KafkaAdminClient) -> list[dict]:
     return partitions
 
 
+def _wait_for_admin(timeout_seconds: int = 120) -> KafkaAdminClient:
+    deadline = time.time() + timeout_seconds
+    last_error: Exception | None = None
+    while time.time() < deadline:
+        admin = None
+        try:
+            admin = admin_client()
+            admin.describe_cluster()
+            return admin
+        except Exception as exc:
+            last_error = exc
+            if admin is not None:
+                admin.close()
+            time.sleep(2)
+    raise TimeoutError(f"Kafka admin API did not become ready: {last_error}")
+
+
 def wait_for_isr(expected: int, *, timeout_seconds: int = 150) -> list[dict]:
     deadline = time.time() + timeout_seconds
     last_error: Exception | None = None
     while time.time() < deadline:
+        admin = None
         try:
-            with admin_client() as admin:
-                partitions = _partitions(admin)
-                if all(
-                    len(partition.get("isr", [])) == expected
-                    and int(partition.get("leader", -1)) >= 0
-                    and len(partition.get("replicas", [])) == 3
-                    for partition in partitions
-                ):
-                    return partitions
+            admin = admin_client()
+            partitions = _partitions(admin)
+            if all(
+                len(partition.get("isr", [])) == expected
+                and int(partition.get("leader", -1)) >= 0
+                and len(partition.get("replicas", [])) == 3
+                for partition in partitions
+            ):
+                return partitions
         except Exception as exc:
             last_error = exc
+        finally:
+            if admin is not None:
+                admin.close()
         time.sleep(2)
     raise TimeoutError(f"partitions did not converge to ISR={expected}; last_error={last_error}")
 
@@ -186,13 +207,16 @@ def _record(phase: str, result: dict) -> None:
 
 def run(phase: str) -> dict:
     if phase == "bootstrap":
-        with admin_client() as admin:
+        admin = _wait_for_admin()
+        try:
             admin.create_topics([
                 NewTopic(
                     TOPIC, num_partitions=3, replication_factor=3,
                     topic_configs={"min.insync.replicas": "2"},
                 )
             ], timeout_ms=30_000)
+        finally:
+            admin.close()
         partitions = wait_for_isr(3)
         _produce(range(0, 30))
         result = {
