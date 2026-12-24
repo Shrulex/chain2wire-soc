@@ -19,7 +19,7 @@ PR #292 contains the consolidated R3/R4, sustained-load, Redpanda recovery, back
 - [Final-year project report](docs/FINAL_YEAR_PROJECT_REPORT.md)
 - [Research paper draft](docs/RESEARCH_PAPER_DRAFT.md)
 - [Presentation outline](docs/PRESENTATION_OUTLINE.md)
-- [Overall status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-23.md)
+- [Overall status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-24.md)
 
 These are evidence-grounded drafts. The research paper is not submission-ready until the graph/provenance and deterministic-verification ablations are completed.
 Earlier merged milestones remain relevant: PR #146 unified the DEMO/LIVE runtime; #155/#158/#159 established database, tenant and object-store controls; #161/#172 added worker replay; #170/#192/#195/#197/#200/#203/#205 cover bounded failure and broker-recovery tests; #181–#191 add OIDC/JWKS, revocation and encrypted backup/restore; #206 governs dataset admission; and #208/#210/#211 update parser, Node typing and provenance-artifact workflows. Kafka transport remains at-least-once; idempotent persistence/replay tests do not establish end-to-end exactly-once delivery. All queue/rebalance tests are bounded single-node CI observations, not HA or a throughput SLA. No balanced independently label-audited benign dataset is admitted. Public-data baseline classifiers have been run on CAM-LDS and THEIA, but no Chain2Wire graph/GNN detector checkpoint or central-thesis performance result is claimed.
