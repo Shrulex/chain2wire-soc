@@ -33,7 +33,7 @@ def test_tqh_labels_cross_check_published_binary_column():
         "label_raw": ["benign", "benign_external", "malicious_c2", "malicious_recon"],
         "y": [0, 0, 1, 1],
     })
-    assert labels_from_frame(frame).tolist() == [0, 0, 1]
+    assert labels_from_frame(frame).tolist() == [0, 0, 1, 1]
     frame.loc[2, "y"] = 0
     with pytest.raises(ValueError, match="disagrees"):
         labels_from_frame(frame)
