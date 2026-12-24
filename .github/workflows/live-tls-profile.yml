@@ -53,6 +53,7 @@ jobs:
           trap 'docker compose -f compose.live.tls.smoke.yaml logs --no-color; docker compose -f compose.live.tls.smoke.yaml down -v' EXIT
           mkdir -p artifacts/live-tls
           for _ in $(seq 1 30); do
+            curl --insecure --silent --output /dev/null https://soc.localhost:8443/healthz || true
             if docker compose -f compose.live.tls.smoke.yaml exec -T live-caddy test -s /data/caddy/pki/authorities/local/root.crt; then
               break
             fi
