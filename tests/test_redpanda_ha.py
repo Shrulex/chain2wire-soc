@@ -5,7 +5,7 @@ pytest.importorskip("kafka")
 from eval.verify_redpanda_ha import (
     MESSAGES_PER_PHASE, MINIMUM_OBSERVED_RATE_PER_SECOND, MIN_IN_SYNC_REPLICAS,
     SUSTAINED_RATE_PER_SECOND, TOPIC,
-    _consume_expected, _expect_quorum_write_failure,
+    _consume_expected, _expect_quorum_write_failure, _unacknowledged_probe_outcome,
 )
 
 
@@ -35,3 +35,11 @@ def test_ha_acceptance_uses_sustained_traffic_and_full_recovery_drain():
     assert MINIMUM_OBSERVED_RATE_PER_SECOND == 8.0
     assert MIN_IN_SYNC_REPLICAS == 2
     assert 3 * MESSAGES_PER_PHASE == 900
+
+
+def test_unacknowledged_probe_timeout_is_not_misreported_as_guaranteed_non_delivery():
+    # Kafka producer timeout means unknown delivery outcome, not proof that
+    # the record was never appended. The integration test reports visibility
+    # separately and validates only the 900 positively acknowledged records.
+    assert _unacknowledged_probe_outcome({999}) == "visible_after_recovery_delivery_outcome_unknown"
+    assert _unacknowledged_probe_outcome(set()) == "not_observed_delivery_outcome_unknown"
