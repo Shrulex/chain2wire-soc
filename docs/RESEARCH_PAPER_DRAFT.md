@@ -106,15 +106,15 @@ A separate TQH-C2 labelled attack TTA replay (11,528 held-out flows) had frozen 
 
 ## 5.5 Real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The expanded four-fold repository-disjoint split has 33 test findings across nine repositories. The available CSV exposes only 166 selected single-tag rows across six classes; it does not include the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B model served all three prompt-separated ICJ roles.
+The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The final four-fold StratifiedGroupKFold out-of-fold evaluation scored 166 selected single-tag rows exactly once across 42 repository groups. The CSV SHA-256 is `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`; it exposes 572 tagged rows but not the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B-Instruct model was pinned to revision `7ae557604adf67be50417f59c2c2f167def9a775` for all three prompt-separated ICJ roles.
 
-| Method | Accuracy | Macro-F1 | Coverage | Human-review rate |
-|---|---:|---:|---:|---:|
-| TF-IDF + LinearSVC | 0.3333 | 0.3624 | 100% | 0% |
-| Local LLM text-only | 0.1818 | 0.1133 | 96.97% | 3.03% |
-| Local LLM ICJ | 0.1212 | 0.0370 | 96.97% | 3.03% |
+| Method | Accuracy | Macro-F1 | Group-bootstrap 95% macro-F1 CI | Coverage | Human-review rate |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF + LinearSVC | 0.3133 | 0.2897 | 0.2195–0.3552 | 100.00% | 0.00% |
+| Local LLM text-only | 0.1627 | 0.0895 | 0.0484–0.1300 | 98.19% | 1.81% |
+| Local LLM ICJ | 0.1446 | 0.0566 | 0.0313–0.0845 | 95.78% | 4.22% |
 
-The fixed Judge predicted Access Control on 32/33 test rows and abstained once. ICJ underperformed TF-IDF and the text-only LLM on macro-F1. Reversing allowed-label order on identical inputs changed predictions (macro-F1 0.1139; review 18.18%) but did not resolve the collapse or outperform TF-IDF. The small 33-row/9-repository split and incomplete annotation provenance limit generalization; this is a negative finding, not evidence of multi-agent lift.
+The fixed Judge predicted Access Control on 158/166 rows (95.18%), Arithmetic once and abstained seven times. The ICJ model predicted no Accounting Error, DoS, Input Validation or Logic error cases. This 4.22% raw abstention is not a calibrated review policy. Reversing allowed-label order on identical inputs produced macro-F1 0.1049 and 21.08% review, but remained below TF-IDF and is a diagnostic only. ICJ underperformed both baselines and the Judge collapse remains unresolved. Full class-wise metrics and confusion matrices are in the linked R3 result report. The CSV is incomplete relative to the paper-reported annotation count; this is a negative finding, not evidence of multi-agent lift.
 
 ## 5.6 Deterministic-verification mechanism ablation
 
@@ -171,7 +171,7 @@ The tagged engineering baseline is `v0.1.0-lab-rc.1` at `6871203b80992525ff2f5d6
 
 - **R1 (GraphSAGE):** frozen-threshold CESNET benign FPR remains 78.8984% for GraphSAGE versus 8.0074% for edge logistic. Validation-only calibration on W44–W46 yields untouched W47 benign FPR 4.8193% and 4.8143%, respectively. CESNET has no attack labels. The endpoint-context graph is not cross-layer provenance, and the experiment cannot estimate attack recall. R1 remains partial.
 - **R2 (deterministic verifier):** the four-row mechanism experiment reuses two base Forge and two package executions; its labels share runtime evidence with the verifier. It cannot support independent accuracy or valid grouped uncertainty. Independent adjudication on a distinct execution corpus is still required.
-- **R3 (ICJ):** four-fold repository-disjoint Bastet evaluation (33 findings, nine repositories) gives macro-F1 0.3624 TF-IDF, 0.1133 text-only LLM and 0.0370 ICJ. The Judge predicts Access Control on 32/33 cases. Reverse label order on identical inputs yields 0.1139 macro-F1 and 18.18% review, confirming prompt-order sensitivity rather than a selected improvement. The task is vulnerability taxonomy classification, not SOC incident triage.
+- **R3 (ICJ):** four-fold repository-grouped out-of-fold Bastet evaluation (166 findings, 42 repository groups) gives macro-F1 0.2897 TF-IDF (95% group-bootstrap CI 0.2195–0.3552), 0.0895 text-only LLM (0.0484–0.1300) and 0.0566 ICJ (0.0313–0.0845). The fixed Judge predicts Access Control on 158/166 rows; raw abstention/review is 4.22% and is not calibrated. Reversed label order on identical inputs yields 0.1049 macro-F1 and 21.08% review, still below TF-IDF. The class collapse persists; the task is vulnerability taxonomy classification, not SOC incident triage.
 - **R4 (TTA):** causal replay median classifier-alert delay 234.93 s, p95 955.57 s; frozen and pseudo-label TTA metrics are identical (recall 2.291%, FPR 1.338%). Confidence-only adaptation accepted malicious pseudo-labels (8 across three seeds; 100 of 9,820 in forced-drift replay). No detection lift or safe online adaptation is demonstrated.
 
 These are mixed and adverse findings. The central hypothesis—cross-layer provenance correlation plus deterministic verification improves multi-stage attack detection and reduces false-positive SOC decisions—remains **unproven**. No metric should be interpreted as an effect estimate for the central hypothesis.
