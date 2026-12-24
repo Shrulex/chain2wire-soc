@@ -43,6 +43,10 @@ No current admitted dataset in the repository provides independent, labelled run
 
 An independent security reviewer or dataset curator must supply/approve the ground-truth adjudication protocol and labels for a genuinely distinct execution corpus. This need not involve paid infrastructure, but it does require an independent human action. Until then, R2 remains open and the central provenance-plus-verifier superiority hypothesis remains unproven.
 
+## Independent reviewer intake
+
+The exact intake schema and pre-registration protocol are now available in [R2 independent adjudication protocol](R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md) and [empty CSV template](R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv). The template is intentionally header-only; no independent reviewer labels have been fabricated or admitted. This reduces the setup work but does not close the human-adjudication gate.
+
 ## Evidence
 
 - [Current ablation protocol and adverse result](DETERMINISTIC_VERIFICATION_ABLATION_2026-12-24.md)
