@@ -17,12 +17,14 @@ def main() -> None:
     requests = metrics.get("http_reqs", {}).get("values", {})
     dropped = metrics.get("dropped_iterations", {}).get("values", {}).get("count", 0)
     report = {
-        "benchmark": "Chain2Wire LIVE local Compose API load smoke",
+        "benchmark": "Chain2Wire LIVE ten-minute sustained mixed-load and backpressure benchmark",
         "workload": {
             "arrival_rate_per_second": 10,
             "duration_seconds": 600,
             "burst_profile": "additional 10→50→10 writes/second over 120 seconds, starting at t=300s",
             "per_vu_token_count": 40,
+            "worker_restart_at_seconds": 300,
+            "worker_restart_during_burst": True,
             "writes": writes,
             "overview_reads": reads,
             "total_http_requests": requests.get("count", 0),
@@ -42,7 +44,7 @@ def main() -> None:
         "limitations": [
             "This is a reproducible single-host CI lab workload, not a production capacity or multi-host SLO certification.",
             "The workload sends repository-owned synthetic Suricata EVE events to the ephemeral LIVE Compose stack.",
-            "The benchmark does not include external TLS termination, real sensor traffic, multi-broker HA, or off-host storage.",
+            "The benchmark includes a controlled worker restart and post-run backlog-drain verification; it does not include external TLS termination, real sensor traffic, multi-host HA, or off-host storage.",
         ],
     }
     report_path = Path("artifacts/load/load-report.json")
@@ -55,6 +57,8 @@ def main() -> None:
         raise SystemExit("k6 request failure or check pass-rate threshold violated")
     if duration.get("p(95)") is None or duration["p(95)"] >= 1500:
         raise SystemExit("k6 p95 latency threshold violated")
+    if duration.get("p(99)") is None or duration["p(99)"] >= 3000:
+        raise SystemExit("k6 p99 latency threshold violated")
     print(json.dumps(report, indent=2, sort_keys=True))
 
 
