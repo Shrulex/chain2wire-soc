@@ -53,6 +53,8 @@ class GraphRecord:
     edge_label_index: np.ndarray
     edge_features: np.ndarray
     labels: np.ndarray
+    context_flow_count: int
+    unseen_endpoint_count: int
 
     def to_data(self, node_scaler: StandardScaler, edge_scaler: StandardScaler) -> Data:
         node_x = node_scaler.transform(self.node_features)
@@ -68,18 +70,38 @@ class GraphRecord:
         )
 
 
-def build_capture_graphs(frame: pd.DataFrame, edge_features: np.ndarray, labels: np.ndarray) -> list[GraphRecord]:
+def build_capture_graphs(
+    frame: pd.DataFrame,
+    edge_features: np.ndarray,
+    labels: np.ndarray,
+    *,
+    warmup_fraction: float = 0.2,
+) -> list[GraphRecord]:
+    """Build causal capture graphs using only the initial warmup flows as context."""
     if len(frame) != len(edge_features) or len(frame) != len(labels):
         raise ValueError("frame, edge features and labels must be aligned")
+    if not 0.0 < warmup_fraction < 1.0:
+        raise ValueError("warmup_fraction must be strictly between 0 and 1")
     graphs: list[GraphRecord] = []
     for capture_id, positions in frame.groupby("capture_id", sort=True).indices.items():
         indexes = np.asarray(positions, dtype=np.int64)
-        group = frame.iloc[indexes].reset_index(drop=True)
-        flow_x = edge_features[indexes]
-        flow_y = labels[indexes]
-        endpoints = sorted(set(group["orig_h"].astype(str)) | set(group["resp_h"].astype(str)))
+        group = frame.iloc[indexes].copy()
+        group["_feature_row"] = indexes
+        group = group.sort_values("ts", kind="mergesort").reset_index(drop=True)
+        context_count = max(1, int(len(group) * warmup_fraction))
+        if context_count >= len(group):
+            raise ValueError(f"capture {capture_id} has no post-warmup target flows")
+        context = group.iloc[:context_count]
+        target = group.iloc[context_count:]
+        context_positions = context["_feature_row"].to_numpy(dtype=np.int64)
+        target_positions = target["_feature_row"].to_numpy(dtype=np.int64)
+        flow_x = edge_features[target_positions]
+        flow_y = labels[target_positions]
+
+        endpoints = sorted(
+            set(group["orig_h"].astype(str)) | set(group["resp_h"].astype(str))
+        )
         node_index = {address: index for index, address in enumerate(endpoints)}
-        n_nodes = len(endpoints)
         stats = {
             address: {
                 "out_bytes": 0.0, "in_bytes": 0.0,
@@ -89,13 +111,13 @@ def build_capture_graphs(frame: pd.DataFrame, edge_features: np.ndarray, labels:
             }
             for address in endpoints
         }
-        src_indexes: list[int] = []
-        dst_indexes: list[int] = []
-        for row in group.itertuples(index=False):
+        context_src: list[int] = []
+        context_dst: list[int] = []
+        for row in context.itertuples(index=False):
             source = str(row.orig_h)
             destination = str(row.resp_h)
-            src_indexes.append(node_index[source])
-            dst_indexes.append(node_index[destination])
+            context_src.append(node_index[source])
+            context_dst.append(node_index[destination])
             orig_bytes = max(float(row.orig_bytes or 0.0), 0.0)
             resp_bytes = max(float(row.resp_bytes or 0.0), 0.0)
             orig_packets = max(float(row.orig_pkts or 0.0), 0.0)
@@ -134,24 +156,34 @@ def build_capture_graphs(frame: pd.DataFrame, edge_features: np.ndarray, labels:
                 np.log1p(float(np.mean(durations)) if durations else 0.0),
                 np.log1p(float(np.mean(pps)) if pps else 0.0),
             ])
-        src = np.asarray(src_indexes, dtype=np.int64)
-        dst = np.asarray(dst_indexes, dtype=np.int64)
-        # Bidirectional message-passing adjacency; supervised edge labels remain directed.
+        context_src_array = np.asarray(context_src, dtype=np.int64)
+        context_dst_array = np.asarray(context_dst, dtype=np.int64)
         adjacency = np.concatenate([
-            np.stack([src, dst], axis=0),
-            np.stack([dst, src], axis=0),
+            np.stack([context_src_array, context_dst_array], axis=0),
+            np.stack([context_dst_array, context_src_array], axis=0),
         ], axis=1)
-        edge_label_index = np.stack([src, dst], axis=0)
+        target_src = np.asarray(
+            [node_index[str(value)] for value in target["orig_h"]], dtype=np.int64
+        )
+        target_dst = np.asarray(
+            [node_index[str(value)] for value in target["resp_h"]], dtype=np.int64
+        )
+        seen_endpoints = set(context["orig_h"].astype(str)) | set(context["resp_h"].astype(str))
+        unseen_endpoint_count = sum(
+            str(value) not in seen_endpoints
+            for value in list(target["orig_h"]) + list(target["resp_h"])
+        )
         graphs.append(GraphRecord(
             capture_id=str(capture_id),
             node_features=np.asarray(node_rows, dtype=np.float64),
             edge_index=adjacency,
-            edge_label_index=edge_label_index,
+            edge_label_index=np.stack([target_src, target_dst], axis=0),
             edge_features=np.asarray(flow_x, dtype=np.float64),
             labels=np.asarray(flow_y, dtype=np.int64),
+            context_flow_count=len(context_positions),
+            unseen_endpoint_count=int(unseen_endpoint_count),
         ))
     return graphs
-
 
 def _filter_valid(frame: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, int]:
     recon_excluded = int((~binary_eligible_mask(frame)).sum())
@@ -397,6 +429,10 @@ def run() -> dict[str, Any]:
             "train_capture_count": len(train_records),
             "validation_capture_count": len(validation_records),
             "test_capture_count": len(test_records),
+            "warmup_fraction_per_capture": 0.2,
+            "train_context_flow_count": int(sum(graph.context_flow_count for graph in train_records)),
+            "validation_context_flow_count": int(sum(graph.context_flow_count for graph in validation_records)),
+            "test_context_flow_count": int(sum(graph.context_flow_count for graph in test_records)),
             "train_flow_count": int(sum(len(graph.labels) for graph in train_records)),
             "validation_flow_count": int(sum(len(graph.labels) for graph in validation_records)),
             "test_flow_count": int(sum(len(graph.labels) for graph in test_records)),
@@ -415,8 +451,8 @@ def run() -> dict[str, Any]:
             "edges": "directed per-flow edge with reverse adjacency for message passing",
             "node_features": ["log_out_flows", "log_in_flows", "log_out_bytes", "log_in_bytes", "log_unique_peers", "log_unique_ports", "log_mean_duration", "log_mean_packets_per_second"],
             "edge_features": ["log_total_bytes", "log_total_packets", "log_duration_ms", "log_packets_per_second", "log_directional_byte_ratio"],
-            "target": "per-flow benign versus malicious (C2 or reconnaissance)",
-            "transductive": "one full capture snapshot is used to build unsupervised endpoint aggregates; no labels or IP values are used as features",
+            "target": "per-flow benign versus malicious C2; malicious reconnaissance rows are excluded because the published binary y column encodes C2 only",
+            "causal_context": "first 20% of each capture (timestamp order) builds endpoint aggregates and message-passing adjacency; only later 80% flows are prediction targets; target/future flows do not contribute to node features",
         },
         "baseline": baseline_result,
         "graphsage_seeds": seed_results,
