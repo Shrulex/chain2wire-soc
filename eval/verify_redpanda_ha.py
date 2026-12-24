@@ -52,8 +52,15 @@ def _wait_for_admin(timeout_seconds: int = 120) -> KafkaAdminClient:
         admin = None
         try:
             admin = admin_client()
-            admin.describe_cluster()
-            return admin
+            cluster = admin.describe_cluster()
+            brokers = cluster.get("brokers", [])
+            if len(brokers) == 3:
+                return admin
+            admin.close()
+            admin = None
+            last_error = RuntimeError(
+                f"expected 3 joined brokers before topic creation, observed {len(brokers)}"
+            )
         except Exception as exc:
             last_error = exc
             if admin is not None:
