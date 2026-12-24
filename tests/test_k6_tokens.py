@@ -1,3 +1,5 @@
+import json
+
 import jwt
 
 from eval.create_k6_tokens import (
@@ -15,7 +17,7 @@ def test_k6_tokens_cover_full_load_test_and_stay_within_soc_max_lifetime():
 
 def test_k6_tokens_are_per_vu_and_have_the_declared_ttl():
     env = {
-        "SOC_JWT_SIGNING_KEYS": '{"load-test-key":"0123456789abcdef0123456789abcdef"}',
+        "SOC_JWT_SIGNING_KEYS": json.dumps({"load-test-key": bytes(range(32)).hex()}),
         "SOC_JWT_ISSUER": "https://issuer.local.test",
         "SOC_JWT_AUDIENCE": "chain2wire-soc",
     }
