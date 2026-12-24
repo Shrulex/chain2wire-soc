@@ -27,16 +27,18 @@ All metrics are out-of-fold over 166 rows. Abstentions count as errors in all-ca
 
 ICJ is 0.2331 macro-F1 below TF-IDF and 0.0329 below the text-only LLM. The group-bootstrap intervals are descriptive of this repository-group sample; they do not repair the source annotation limitations or establish generalization to SOC incidents.
 
-## ICJ class-wise results
+## Class-wise precision, recall and F1
 
-| Class | Support | Precision | Recall | F1 |
+Each cell is precision / recall / F1; support is the true-class count. The full confusion matrices follow.
+
+| Class | Support | TF-IDF P/R/F1 | Text-only LLM P/R/F1 | ICJ P/R/F1 |
 |---|---:|---:|---:|---:|
-| Access Control | 24 | 0.1456 | 0.9583 | 0.2527 |
-| Accounting Error | 21 | 0.0000 | 0.0000 | 0.0000 |
-| Arithmetic | 22 | 1.0000 | 0.0455 | 0.0870 |
-| DoS | 44 | 0.0000 | 0.0000 | 0.0000 |
-| Input Validation | 34 | 0.0000 | 0.0000 | 0.0000 |
-| Logic error | 21 | 0.0000 | 0.0000 | 0.0000 |
+| Access Control | 24 | 0.2222 / 0.3333 / 0.2667 | 0.1456 / 0.9583 / 0.2527 | 0.1456 / 0.9583 / 0.2527 |
+| Accounting Error | 21 | 0.3846 / 0.2381 / 0.2941 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Arithmetic | 22 | 0.3333 / 0.3182 / 0.3256 | 1.0000 / 0.1364 / 0.2400 | 1.0000 / 0.0455 / 0.0870 |
+| DoS | 44 | 0.4490 / 0.5000 / 0.4731 | 1.0000 / 0.0227 / 0.0444 | 0 / 0 / 0 |
+| Input Validation | 34 | 0.2188 / 0.2059 / 0.2121 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Logic error | 21 | 0.2000 / 0.1429 / 0.1667 | 0 / 0 / 0 | 0 / 0 / 0 |
 
 The fixed Judge predicted Access Control for 158/166 rows (95.18%), Arithmetic once, and abstained seven times. It made zero predictions for Accounting Error, DoS, Input Validation and Logic error. The raw 4.22% abstention rate is **not calibrated abstention** and does not constitute a validated human-review policy.
 
