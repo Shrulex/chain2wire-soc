@@ -25,6 +25,8 @@ required_workflows=(
   "Off-host encrypted PostgreSQL backup and cross-runner restore"
   "Clean-clone release reproducibility"
   "Local LIVE TLS reverse-proxy acceptance"
+  "Keycloak OIDC identity lifecycle and RBAC integration"
+  "Deterministic verification provenance ablation"
 )
 
 main_sha="$(git ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')"
