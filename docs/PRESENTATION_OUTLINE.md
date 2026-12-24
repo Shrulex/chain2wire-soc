@@ -82,8 +82,8 @@
 - Interpretation: strong internal holdout does not transfer; TTA does not improve benign FPR.
 
 ## Slide 13 — Real-data ICJ and deterministic verification
-- Bastet vulnerability-finding taxonomy (33 repo-disjoint test findings/9 repositories): ICJ macro-F1 0.0370; text-only LLM 0.1133; TF-IDF 0.3624.
-- Judge selected Access Control on 32/33 rows and abstained once; reverse-order diagnostic macro-F1 0.1139 with 18.18% review. No ICJ lift; taxonomy task, not SOC incident triage.
+- Bastet four-fold repository-grouped out-of-fold evaluation (166 findings/42 repo groups): TF-IDF macro-F1 0.2897 (95% group-bootstrap CI 0.2195–0.3552); text-only LLM 0.0895 (0.0484–0.1300); ICJ 0.0566 (0.0313–0.0845).
+- Judge predicted Access Control on 158/166 (95.18%); raw abstention 4.22% is not calibrated. Reverse-label-order diagnostic macro-F1 0.1049 with 21.08% review, still below TF-IDF. No ICJ lift; taxonomy task, not SOC incident triage.
 - M4-E2 verifier mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
 - Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim.
 
@@ -108,11 +108,11 @@
 
 ## Research evidence update for final slides — 24 December 2026
 
-Replace the earlier R3 slide numbers with the expanded four-fold Bastet result:
-- 33 test findings across nine disjoint repositories.
-- Macro-F1: TF-IDF 0.3624, text-only LLM 0.1133, ICJ 0.0370.
-- Fixed Judge predicted Access Control for 32/33; reverse-order diagnostic macro-F1 0.1139 and review 18.18%.
-- Show the class-wise confusion matrix and explain this is DeFi vulnerability taxonomy classification, not SOC incident triage.
+Use the final-main R3 four-fold result:
+- 166 selected findings across 42 repository groups; each row tested once.
+- Macro-F1: TF-IDF 0.2897 (95% group-bootstrap CI 0.2195–0.3552), text-only LLM 0.0895 (0.0484–0.1300), ICJ 0.0566 (0.0313–0.0845).
+- Fixed Judge predicted Access Control on 158/166 (95.18%); raw abstention 4.22% is not calibrated. Reverse-order diagnostic macro-F1 0.1049, review 21.08%.
+- Show the updated class-wise confusion matrix from the R3 result report and explain this is DeFi vulnerability taxonomy classification, not SOC incident triage.
 
 Update the TTA slide:
 - Causal classifier-alert delay median 234.93 s; p95 955.57 s.
