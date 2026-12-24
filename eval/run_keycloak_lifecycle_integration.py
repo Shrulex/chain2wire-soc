@@ -224,6 +224,7 @@ def configure_soc_user_profile(admin: str) -> dict[str, Any]:
         "unmanagedAttributePolicy": "DISABLED",
     }
     payload = json.dumps(profile).encode()
+    print("KEYCLOAK_USER_PROFILE_UPDATE_PAYLOAD", json.dumps(profile, sort_keys=True))
     request = Request(
         url, data=payload,
         headers={"Authorization": f"Bearer {admin}", "Content-Type": "application/json"},
