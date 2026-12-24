@@ -16,7 +16,7 @@ def test_remaining_completion_tracker_covers_requested_workstreams():
     for task in (
         "R1 — Trained graph/GNN effectiveness evaluation",
         "R2 — Deterministic verification ablation",
-        "R3 — Real-data Investigate–Challenge–Judge triage comparison",
+        "R3 — Real-data Investigate–Challenge–Judge comparison",
         "R4 — Independent benign benchmark and TTA evaluation",
         "P1 — Off-host disaster recovery",
         "P2 — Multi-broker HA",
