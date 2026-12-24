@@ -100,7 +100,7 @@ def inspect_zip(path: Path) -> dict[str, Any]:
                     if not member.is_dir() and member.file_size <= 1024 * 1024:
                         text = archive.read(member).decode("utf-8", "replace")[:16000]
                         matches = re.findall(
-                            r"SPDX-License-Identifier:\\s*([A-Za-z0-9.+-]+)", text
+                            r"SPDX-License-Identifier:\s*([A-Za-z0-9.+-]+)", text
                         )
                         if matches:
                             for identifier in set(matches):
@@ -156,6 +156,8 @@ def main() -> None:
         ]
         csv_reports = [inspect_csv(path) for path in files if path.suffix.lower() == ".csv"]
         zip_reports = [inspect_zip(path) for path in files if path.suffix.lower() == ".zip"]
+        if not csv_reports or not zip_reports:
+            raise RuntimeError("Bastet folder must contain both annotation CSV and source archive")
         license_files = [
             path.name for path in files
             if path.name.lower() in {"license", "license.txt", "license.md", "copying", "notice"}
