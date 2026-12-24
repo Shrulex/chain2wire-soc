@@ -1,0 +1,82 @@
+import http from "k6/http";
+import { check } from "k6";
+import { Counter } from "k6/metrics";
+
+const ingestPosts = new Counter("live_ingest_posts");
+const overviewReads = new Counter("live_overview_reads");
+const tokens = JSON.parse(__ENV.K6_INGEST_TOKENS_JSON || "[]");
+const base = __ENV.LIVE_API_URL || "http://127.0.0.1:8010";
+
+export const options = {
+  scenarios: {
+    controlled_live_ingest: {
+      executor: "constant-arrival-rate",
+      rate: 10,
+      timeUnit: "1s",
+      duration: "60s",
+      preAllocatedVUs: 10,
+      maxVUs: 10,
+    },
+  },
+  thresholds: {
+    http_req_failed: ["rate<0.01"],
+    http_req_duration: ["p(95)<1500", "p(99)<3000"],
+    checks: ["rate>0.99"],
+  },
+};
+
+if (tokens.length !== 10) {
+  throw new Error("expected exactly 10 ephemeral per-VU tokens");
+}
+
+export default function () {
+  const vuToken = tokens[(__VU - 1) % tokens.length];
+  const now = Date.now();
+  const flowId = 700000000 + (__VU * 1000000) + __ITER;
+  const payload = JSON.stringify({
+    timestamp: new Date(now).toISOString(),
+    event_type: "alert",
+    src_ip: "192.0.2.10",
+    src_port: 40000 + __VU,
+    dest_ip: "198.51.100.20",
+    dest_port: 443,
+    proto: "TCP",
+    flow_id: flowId,
+    alert: {
+      signature: "Chain2Wire controlled k6 load fixture",
+      category: "Potentially Bad Traffic",
+      severity: 1,
+    },
+    app_proto: "tls",
+  }) + "\n";
+
+  const write = http.post(base + "/v1/telemetry", payload, {
+    headers: {
+      Authorization: "Bearer " + vuToken,
+      "X-Source-Format": "suricata-eve-json",
+      "X-Source-Name": "chain2wire-k6-controlled-load.jsonl",
+      "X-Scenario-ID": "k6-load-" + __VU + "-" + __ITER,
+      "Content-Type": "application/x-ndjson",
+    },
+    timeout: "5s",
+  });
+  ingestPosts.add(1);
+  check(write, {
+    "LIVE telemetry accepted": (r) => r.status === 202 || r.status === 207,
+  });
+
+  if (__ITER % 5 === 0) {
+    const read = http.get(base + "/v1/overview", {
+      headers: { Authorization: "Bearer " + vuToken },
+      timeout: "5s",
+    });
+    overviewReads.add(1);
+    check(read, { "LIVE overview read": (r) => r.status === 200 });
+  }
+}
+
+export function handleSummary(data) {
+  return {
+    "/out/k6-summary.json": JSON.stringify(data),
+  };
+}
