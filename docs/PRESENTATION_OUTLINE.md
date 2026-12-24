@@ -2,7 +2,13 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** 24 December 2026 evidence update; merged-main baseline `8d057505e8d93f283440e1171abca78820c9303e`; align figures/screenshots with the final local demo before presenting.
+**Status:** 24 December 2026 evidence update; merged-main baseline `2c3306ff45a23d5cc01751be6aba9859e92fcaa9`; consolidated candidate PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f` passed its exact-head workflows. Align figures/screenshots with the final local demo before presenting.
+
+## Evidence update — candidate acceptance
+- Exact PR #292 head passed CI, dependency security, DEMO/LIVE, GraphSAGE, TTA, Bastet, verifier, three-broker HA, encrypted backup/restore, clean-clone reproducibility, local TLS and OIDC workflows.
+- Ten-minute single-host LIVE test: 9,600 writes + 1,928 reads; zero dropped iterations/failures; p95 46.99 ms, p99 169.24 ms; all writes persisted after worker restart.
+- Three-broker single-host test: 6.39 s recovery; 900/900 acknowledged messages drained in 2.24 s; no duplicates or missing IDs.
+- Research findings remain negative/partial; the central hypothesis is not proven and production LIVE remains NO-GO.
 
 ## Slide 1 — Title
 - Chain2Wire-SOC: provenance-aware security operations for multi-stage CI/CD attack investigation.
@@ -98,3 +104,28 @@
 ## Latest validation evidence update
 
 **Evidence baseline:** merged main `8d057505e8d93f283440e1171abca78820c9303e`; DEMO/LIVE integration and the 19-workflow mainline sweep passed (runs #51541817734 and #51541817682 plus dedicated suites). The dedicated workflows are green, but research gates R1–R4 and durable offsite/multi-host production gates remain open. Do not describe the project as production-certified or claim the central hypothesis is proven.
+
+
+## Research evidence update for final slides — 24 December 2026
+
+Replace the earlier R3 slide numbers with the expanded four-fold Bastet result:
+- 33 test findings across nine disjoint repositories.
+- Macro-F1: TF-IDF 0.3624, text-only LLM 0.1133, ICJ 0.0370.
+- Fixed Judge predicted Access Control for 32/33; reverse-order diagnostic macro-F1 0.1139 and review 18.18%.
+- Show the class-wise confusion matrix and explain this is DeFi vulnerability taxonomy classification, not SOC incident triage.
+
+Update the TTA slide:
+- Causal classifier-alert delay median 234.93 s; p95 955.57 s.
+- Frozen vs pseudo-label-gated recall/FPR unchanged at 2.291%/1.338%.
+- Eight malicious updates across three ordinary seeds; 100/9,820 attack rows accepted in forced-drift confidence-only replay.
+- Conclusion: no TTA improvement; adaptation gate requires independent trusted feedback.
+
+Update the GNN slide:
+- Keep the frozen CESNET benign FPR 78.90% visible.
+- Add W44–W46 validation-only threshold calibration and untouched W47 benign FPR 4.8193% GraphSAGE vs 4.8143% edge logistic.
+- Explicitly state CESNET has no attack labels and this is not cross-layer provenance evaluation.
+
+Update the final conclusion:
+- R1 partial; R2 blocked by independent ground truth; R3 negative ICJ comparison; R4 no TTA lift.
+- Central thesis unproven; project is a controlled lab/research candidate, not production-certified.
+- The ten-minute mixed-load and sustained HA benchmarks are candidates until exact-head CI evidence is green.

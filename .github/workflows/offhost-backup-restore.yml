@@ -7,6 +7,7 @@ on:
       - "scripts/backup_soc_database.sh"
       - "scripts/restore_soc_database.sh"
       - ".github/workflows/offhost-backup-restore.yml"
+      - "docs/live/KEY_CUSTODY_AND_ROTATION.md"
       - "docs/live/OFFSITE_BACKUP_RUNBOOK.md"
       - "services/live/offsite_backup.py"
       - "tests/test_offsite_backup.py"
@@ -16,6 +17,7 @@ on:
       - "scripts/backup_soc_database.sh"
       - "scripts/restore_soc_database.sh"
       - ".github/workflows/offhost-backup-restore.yml"
+      - "docs/live/KEY_CUSTODY_AND_ROTATION.md"
       - "docs/live/OFFSITE_BACKUP_RUNBOOK.md"
       - "services/live/offsite_backup.py"
       - "tests/test_offsite_backup.py"
@@ -182,7 +184,7 @@ jobs:
           name: offhost-postgres-backup
           path: ${{ runner.temp }}/offhost-backup/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 90
 
   cross-runner-restore:
     needs: encrypted-backup
@@ -242,14 +244,52 @@ jobs:
           chmod 600 "$identity"
           backup="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.dump.age' -print -quit)"
           test -n "$backup"
+          restore_started="$(date +%s.%N)"
           SOC_MODE="$SOC_MODE" LIVE_MIGRATION_DATABASE_URL="$LIVE_MIGRATION_DATABASE_URL" \
             BACKUP_FILE="$backup" AGE_IDENTITY_FILE="$identity" CONFIRM_RESTORE="$CONFIRM_RESTORE" \
             bash scripts/restore_soc_database.sh
           actual="$(psql "$LIVE_MIGRATION_DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*)::text || ':' || md5(string_agg(id::text || '|' || tenant_id || '|' || payload::text, E'\\n' ORDER BY id)) FROM public.backup_probe")"
           test "$actual" = "$EXPECTED_FINGERPRINT"
-          test "$(psql "$LIVE_MIGRATION_DATABASE_URL" -At -c 'SELECT count(*) FROM public.backup_probe')" = "3"
+          row_count="$(psql "$LIVE_MIGRATION_DATABASE_URL" -At -c 'SELECT count(*) FROM public.backup_probe')"
+          test "$row_count" = "3"
+          restore_completed="$(date +%s.%N)"
+          RESTORE_STARTED_EPOCH="$restore_started" RESTORE_COMPLETED_EPOCH="$restore_completed" \
+            BACKUP_FILE="$backup" RESTORED_FINGERPRINT="$actual" EXPECTED_FINGERPRINT="$EXPECTED_FINGERPRINT" \
+            RESTORED_ROW_COUNT="$row_count" RUN_ID="$GITHUB_RUN_ID" \
+            python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          backup = Path(os.environ["BACKUP_FILE"])
+          started = float(os.environ["RESTORE_STARTED_EPOCH"])
+          completed = float(os.environ["RESTORE_COMPLETED_EPOCH"])
+          report = {
+              "status": "passed",
+              "workflow_run_id": int(os.environ["RUN_ID"]),
+              "backup_file": backup.name,
+              "backup_sha256": hashlib.sha256(backup.read_bytes()).hexdigest(),
+              "restore_duration_seconds": round(completed - started, 3),
+              "restored_row_count": int(os.environ["RESTORED_ROW_COUNT"]),
+              "expected_fingerprint": os.environ["EXPECTED_FINGERPRINT"],
+              "restored_fingerprint": os.environ["RESTORED_FINGERPRINT"],
+              "fingerprint_match": os.environ["EXPECTED_FINGERPRINT"] == os.environ["RESTORED_FINGERPRINT"],
+              "restore_host": os.uname().nodename,
+              "scope": "separate GitHub-hosted runner; synthetic PostgreSQL fixture",
+          }
+          Path(os.environ["BACKUP_FILE"]).parent.joinpath("restore-report.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
           echo "PASS: encrypted remote artifact restored on a separate runner; row count and deterministic data fingerprint match."
       - name: Verify restore artifact checksum
         run: |
           cd "${{ runner.temp }}/offhost-backup"
           sha256sum --check *.dump.age.sha256
+
+      - name: Upload cross-runner restore evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offhost-postgres-restore
+          path: ${{ runner.temp }}/offhost-backup/restore-report.json
+          if-no-files-found: ignore
+          retention-days: 90

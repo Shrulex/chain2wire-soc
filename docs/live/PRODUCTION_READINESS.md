@@ -2,7 +2,9 @@
 
 ## Current verified position — 24 December 2026
 
-**Current main at this report snapshot:** `d28a7abda5eeece21c973049f0409f354f2a9ba1`. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
+**Candidate acceptance note:** PR #292 exact head `da22f4d163d385397b7d45282bd7f6da3cf1e62f` passed all 13 candidate workflows. The merged main remains `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` until merge and exact-main reruns complete.
+
+**Current merged main at this report snapshot:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). **Consolidated release candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`; its exact-head CI, security, DEMO/LIVE, GNN, TTA, Bastet, verifier, HA, backup, clean-clone, TLS and OIDC workflows passed (runs #51578936442–#51578937045). PR #292 remains unmerged in this snapshot. The older 22–23 December sections below are retained as historical acceptance records; this section supersedes their stale research/security summaries.
 
 ### Merged engineering and evidence
 
@@ -23,11 +25,11 @@
 | Independent benign/TTA | **PARTIAL** | CESNET known-service benign cohort and three-seed TTA completed; adaptation did not improve FPR. Attack recall, detection delay and replay/poisoning stress tests remain open. |
 | Real-data ICJ | **SCOPED COMPARISON COMPLETE; no lift** | Bastet taxonomy comparison completed; no adjudicated end-to-end SOC incident triage benchmark. |
 | Deterministic verification ablation | **PARTIAL / research claim unproven** | Four-case raw execution-oracle mechanism test; independent labels and enough independent groups for inferential uncertainty remain absent. |
-| Off-host disaster recovery | **PARTIAL** | Encrypted cross-runner restore passed; separate operator-owned storage, independent key custody, retention/PITR and host-loss restore remain open. |
-| Multi-broker HA | **PENDING** | Three-broker Redpanda Raft leader failover workflow is under validation in PR #273. Single-host failure domain only. |
-| External identity lifecycle/RBAC | **PENDING** | Self-hosted Keycloak OIDC lifecycle and role-denial semantics are under validation in PR #270. |
-| Automated security audit | **PASS, CI scope** | PR #276: Gitleaks 0 findings, Trivy config/dependency 0 HIGH/CRITICAL, 126-component SBOM. Not an independent penetration test. |
-| Load benchmark | **PASS, bounded synthetic scope** | k6 run #51504073994: 720 requests, 0 failures, p95 14.68 ms. No sustained or multi-host capacity evidence. |
+| Off-host disaster recovery | **PARTIAL** | PR #292 encrypted backup/cross-runner restore #51578936535 passed. Separate operator-owned storage, independent key custody, retention/Object Lock, PITR and host-loss restore remain open. |
+| Multi-broker HA | **PASS, single-host lab scope** | PR #292 run #51578937045: broker recovery 6.389 s; all 900 acknowledged records drained in 2.241 s with no missing/duplicate IDs. Three brokers share one Docker host; no multi-host/multi-AZ claim. |
+| External identity lifecycle/RBAC | **PASS, self-hosted Keycloak CI scope** | PR #292 run #51578936442 passed. Production issuer/audience/JWKS configuration and external IdP sign-off remain deployment-specific. |
+| Automated security audit | **PASS, candidate CI scope** | PR #292 security run #51578936457 passed all Python dependency, secret/IaC and dashboard dependency jobs. Prior detailed Gitleaks/Trivy/Bandit/npm/SBOM evidence remains #51512537090. Not an independent penetration test. |
+| Load benchmark | **PASS, 10-minute single-host lab scope** | PR #292 run #51578937027: 9,600 writes, 1,928 reads, 11,528 requests, zero drops/failures, p95 46.99 ms, p99 169.24 ms; all writes persisted after worker restart. No production/multi-host SLO claim. |
 | Browser-level workflow | **OPEN** | HTTP/API acceptance and dashboard build are not authenticated browser E2E. |
 | Production LIVE release | **NO-GO** | External security review, off-host DR, multi-host HA, browser E2E, deployment-specific identity/TLS/secrets, monitoring/SLOs and independent detector effectiveness remain gates. |
 
@@ -331,3 +333,23 @@ The merged-main dual-runtime gate is now green: [run #51117885485](https://githu
 8. Re-run the full acceptance matrix after fixes and update this register with exact workflow, commit, artifact and deployment references.
 
 No production-ready or 100%-complete claim is permitted while any production gate above remains open. The zero-purchase constraint remains in force; no paid infrastructure should be provisioned as a shortcut.
+
+
+## 24 December 2026 release-candidate refresh
+
+- PR #282 merged after DEMO and LIVE both passed [run #51554282256](https://github.com/Shrulex/chain2wire-soc/actions/runs/51554282256).
+- PR #283 merged temporal GraphSAGE/CESNET calibration as main `319c11758ec781ccc3a15f850c2b360be645c96d`; main CI #51563850083, security #51563850145 and R1 evaluation #51563850050 passed.
+- R1 calibration: frozen GraphSAGE CESNET benign FPR 78.8984%; W44–W46 validation-only threshold calibration gave 4.8193% on untouched W47. CESNET has no attack labels; the graph is not cross-layer provenance.
+- R3 current reproduction [#51565320648](https://github.com/Shrulex/chain2wire-soc/actions/runs/51565320648) confirms 33-row/9-repository Bastet test: TF-IDF macro-F1 .3624, text-only LLM .1133, ICJ .0370; fixed Judge predicts Access Control 32/33.
+- R4 [#51561906477](https://github.com/Shrulex/chain2wire-soc/actions/runs/51561906477): causal median first classifier-alert delay 234.93s, p95 955.57s; TTA did not improve frozen recall/FPR and confidence-only pseudo-labeling admitted malicious updates.
+- R2 remains blocked: four mechanism rows reuse two Forge and two package executions; no independent non-circular labels or valid grouped inference.
+- PR #292 exact-head LIVE mixed-load run #51578937027 passed a 600.02-second profile: 9,600 writes, 1,928 overview reads, 11,528 HTTP requests, zero dropped iterations, zero failed requests, p95 46.99 ms, p99 169.24 ms; all 9,600 accepted writes persisted after a worker restart, with a 0.0083-second measured post-run drain wait. This is a one-host synthetic CI workload, not a production SLO.
+- PR #292 exact-head Redpanda HA run #51578937045 passed: 900/900 acknowledged records recovered, no missing or duplicate acknowledged IDs, broker recovery 6.39 seconds, backlog drain 2.24 seconds. One timed-out quorum-loss probe remained explicitly ambiguous. All three brokers shared one Docker host; this is not multi-host HA.
+- PR #292 exact-head clean-clone run #51578936444 passed 940 tests, skipped 15, one warning; `git fsck`, dependency lock installation, synthetic drift smoke and dataset-manifest structural audit passed. The audit covered 27 manifest rows / 6 admitted rows but did not download and re-hash external archives or independently verify rights.
+- PR #292 exact-head TLS run #51578936614 passed local Caddy internal-CA, dashboard/API route and security-header acceptance. This does not provision production DNS or a publicly trusted certificate.
+- Production LIVE remains NO-GO. Local/CI acceptance cannot substitute for an independently administered offsite target/key custody, external identity/TLS sign-off, third-party penetration review or multi-host fault-domain test.
+
+
+### Self-hosted TLS profile added to the release candidate
+
+PR #292 candidate adds a loopback-only Caddy TLS reverse proxy for the local LIVE profile, with an internal development CA, dashboard/API routes, security headers, root-CA export/verification scripts and an isolated CI TLS smoke. See [TLS reverse-proxy runbook](TLS_REVERSE_PROXY_RUNBOOK.md). This closes the self-hostable local TLS configuration task only; it does not satisfy production DNS/CA, deployment OIDC/JWKS, secret custody/rotation or external monitoring sign-off. Exact workflow evidence is pending on the final candidate head.

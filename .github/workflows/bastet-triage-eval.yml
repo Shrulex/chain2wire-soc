@@ -8,6 +8,7 @@ on:
       - "eval/preflight_bastet.py"
       - "tests/test_bastet_triage.py"
       - ".github/workflows/bastet-triage-eval.yml"
+      - "docs/research/R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md"
   push:
     branches: [main]
     paths:
@@ -15,6 +16,7 @@ on:
       - "eval/preflight_bastet.py"
       - "tests/test_bastet_triage.py"
       - ".github/workflows/bastet-triage-eval.yml"
+      - "docs/research/R3_BASTET_LARGER_SPLIT_JUDGE_COLLAPSE_2026-12-24.md"
   workflow_dispatch:
 
 permissions:

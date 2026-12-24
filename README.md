@@ -1,22 +1,25 @@
 # Chain2Wire-SOC
 
-> **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, the isolated local interactive DEMO, the local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
+> **Operator guide:** [Service user and operator manual](docs/USER_OPERATOR_MANUAL.md)  
+> **Local LIVE HTTPS:** [TLS reverse-proxy runbook](docs/live/TLS_REVERSE_PROXY_RUNBOOK.md) describes the loopback-only Caddy development profile and its production boundary.  
+> The [operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, isolated local interactive DEMO, local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
-## Current release — 23 December 2026
+## Current release candidate — 24 December 2026
 
-The validated application-code baseline was 597473b6c34232c30e9ff838200fa32490b4f934; the subsequent documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. Latest merged work includes [PR #236](https://github.com/Shrulex/chain2wire-soc/pull/236) (CAM-LDS labelled steps), [PR #253](https://github.com/Shrulex/chain2wire-soc/pull/253) (cross-job artifact integrity), [PR #254](https://github.com/Shrulex/chain2wire-soc/pull/254) (THEIA T3 allowlist baseline), [PR #256](https://github.com/Shrulex/chain2wire-soc/pull/256) (grouped CAM-LDS multi-label baselines), and [PR #257](https://github.com/Shrulex/chain2wire-soc/pull/257) (event/evidence-link verification across restart).
+**Merged main baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). **Consolidated candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`. PR #282's integrated dual-runtime gate passed on exact PR head `5aec87c578c9c075545a1b6753ba5e41dd96e0f8` in [run #51554282256](https://github.com/Shrulex/chain2wire-soc/actions/runs/51554282256), with both DEMO and LIVE jobs green. On PR #292's exact head, core CI #51578936640, security #51578936457, dual-runtime #51578937027, GNN #51578936445, TTA #51578936487, Bastet #51578936609, verifier #51578936603, Redpanda HA #51578937045, backup/restore #51578936535, clean-clone reproducibility #51578936444, TLS #51578936614 and OIDC #51578936442 all passed.
 
-The latest full DEMO+LIVE Compose acceptance passed with unique event IDs and content-addressed evidence links verified before and after restart. The hosted Render read-only smoke passed 20/20 checks. CAM-LDS and THEIA E3 now have reproducible real-data baseline results; neither proves the central provenance/GNN thesis. See the [23 December status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-23.md) for exact metrics, CI links, limitations and remaining gates.
+The research record now includes temporal benign calibration/domain-shift analysis for GraphSAGE, a four-fold repo-disjoint Bastet ICJ confusion-matrix evaluation, and causal TTA/poisoning replay. Findings remain adverse or incomplete: GraphSAGE frozen benign FPR 78.90% (calibrated later-week benign FPR approximately 4.82%, with no attack labels); ICJ macro-F1 0.0370 vs TF-IDF 0.3624; TTA showed no classifier metric lift and admitted malicious pseudo-labels; verifier effectiveness remains blocked by non-circular independent ground truth. The central cross-layer provenance plus deterministic-verification hypothesis is **not proven**.
 
-**Current boundary:** ready for a controlled academic/lab demonstration; not production-certified. CAM-LDS is attack-only and cannot establish benign FPR. THEIA's negative process-node semantics apply only within the audited T3 REAPr protocol. LIVE remains NO-GO for production traffic.
+PR #292 contains the consolidated R3/R4, sustained-load, Redpanda recovery, backup/key-custody, local TLS and clean-clone reproducibility candidate; its exact-head workflows above passed. It remains unmerged at this documentation snapshot. Its final-main tag is gated by `.github/workflows/release-tag.yml` and is not production certification. The public Render services remain a synthetic read-only showcase; local LIVE is not production-certified. The zero-purchase constraint remains in force.
+
 
 ## Final-year submission drafts
 
 - [Final-year project report](docs/FINAL_YEAR_PROJECT_REPORT.md)
 - [Research paper draft](docs/RESEARCH_PAPER_DRAFT.md)
 - [Presentation outline](docs/PRESENTATION_OUTLINE.md)
-- [Overall status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-23.md)
+- [Overall status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-24.md)
 
 These are evidence-grounded drafts. The research paper is not submission-ready until the graph/provenance and deterministic-verification ablations are completed.
 Earlier merged milestones remain relevant: PR #146 unified the DEMO/LIVE runtime; #155/#158/#159 established database, tenant and object-store controls; #161/#172 added worker replay; #170/#192/#195/#197/#200/#203/#205 cover bounded failure and broker-recovery tests; #181–#191 add OIDC/JWKS, revocation and encrypted backup/restore; #206 governs dataset admission; and #208/#210/#211 update parser, Node typing and provenance-artifact workflows. Kafka transport remains at-least-once; idempotent persistence/replay tests do not establish end-to-end exactly-once delivery. All queue/rebalance tests are bounded single-node CI observations, not HA or a throughput SLA. No balanced independently label-audited benign dataset is admitted. Public-data baseline classifiers have been run on CAM-LDS and THEIA, but no Chain2Wire graph/GNN detector checkpoint or central-thesis performance result is claimed.

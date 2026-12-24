@@ -1,0 +1,29 @@
+# Disposable mock upstreams for validating the actual compose.live.tls.yaml overlay.
+# No LIVE credentials, databases, broker or external DNS are required.
+services:
+  live-api:
+    image: python:3.12-alpine
+    profiles: ["tls-smoke"]
+    command: ["python", "/fixtures/tls_upstream.py", "--port", "8010", "--name", "live-api"]
+    volumes:
+      - ./tests/fixtures/tls_upstream.py:/fixtures/tls_upstream.py:ro
+    networks: [live_dashboard_private]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/healthz')"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  live-dashboard:
+    image: python:3.12-alpine
+    profiles: ["tls-smoke"]
+    command: ["python", "/fixtures/tls_upstream.py", "--port", "3000", "--name", "live-dashboard"]
+    volumes:
+      - ./tests/fixtures/tls_upstream.py:/fixtures/tls_upstream.py:ro
+    networks: [live_dashboard_private]
+
+networks:
+  live_dashboard_private:
+    internal: true
+  live_host_access:
+    driver: bridge

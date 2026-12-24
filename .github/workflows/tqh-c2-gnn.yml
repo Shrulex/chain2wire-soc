@@ -11,6 +11,7 @@ on:
       - "tests/test_tqh_c2_gnn.py"
       - "tests/test_cesnet_gnn_benign.py"
       - ".github/workflows/tqh-c2-gnn.yml"
+      - "docs/research/R1_GNN_CESNET_TEMPORAL_CALIBRATION_RESULTS_2026-12-24.md"
   push:
     branches: [main]
     paths:
@@ -21,6 +22,7 @@ on:
       - "tests/test_tqh_c2_gnn.py"
       - "tests/test_cesnet_gnn_benign.py"
       - ".github/workflows/tqh-c2-gnn.yml"
+      - "docs/research/R1_GNN_CESNET_TEMPORAL_CALIBRATION_RESULTS_2026-12-24.md"
   workflow_dispatch:
 
 permissions:

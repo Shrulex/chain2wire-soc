@@ -19,3 +19,8 @@ paths = [
   '''^docs/deployment/RENDER_RESEARCH_DEMO\.md$''',
   '''^research/method/IMPLEMENTATION_RESEARCH_LINKAGE\.md$''',
 ]
+
+[[rules.allowlists]]
+description = "Commit-pinned historical false positive: test-only JWT fixture key from the k6 token TTL unit test; current test derives the key at runtime and no credential is deployed."
+commits = ["32847d6dc45f393bfd4f0f3f0c92f52ef116690c"]
+paths = ['''^tests/test_k6_tokens\.py$''']

@@ -1,0 +1,28 @@
+import json
+
+import jwt
+
+from eval.create_k6_tokens import (
+    LOAD_DURATION_SECONDS,
+    TOKEN_SAFETY_MARGIN_SECONDS,
+    TOKEN_TTL_SECONDS,
+    build_tokens,
+)
+
+
+def test_k6_tokens_cover_full_load_test_and_stay_within_soc_max_lifetime():
+    assert TOKEN_TTL_SECONDS >= LOAD_DURATION_SECONDS + TOKEN_SAFETY_MARGIN_SECONDS
+    assert TOKEN_TTL_SECONDS <= 3600
+
+
+def test_k6_tokens_are_per_vu_and_have_the_declared_ttl():
+    env = {
+        "SOC_JWT_SIGNING_KEYS": json.dumps({"load-test-key": bytes(range(32)).hex()}),
+        "SOC_JWT_ISSUER": "https://issuer.local.test",
+        "SOC_JWT_AUDIENCE": "chain2wire-soc",
+    }
+    tokens = build_tokens(env, now=1_800_000_000)
+    assert len(tokens) == 80
+    claims = [jwt.decode(token, options={"verify_signature": False, "verify_exp": False, "verify_aud": False}) for token in tokens]
+    assert len({claim["sub"] for claim in claims}) == 80
+    assert all(claim["exp"] - claim["iat"] == TOKEN_TTL_SECONDS for claim in claims)

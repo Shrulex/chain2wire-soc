@@ -1,8 +1,8 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
-**Last checked:** 23 December 2026.  
-**Implementation validation baseline:** 597473b6c34232c30e9ff838200fa32490b4f934; documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. PRs #253, #254, #256 and #257 add cross-job artifact integrity, THEIA/CAM baselines and strict event/evidence link verification. Full DEMO/LIVE Compose acceptance passed in run #51408305835; Render public read-only smoke passed 20/20 in run #51407897794. The Render Free deployment remains a synthetic read-only showcase on provider-reported app commit 0b31dd53ef9ac7b27580c9f69d64ffb0b2cbe22f. This is controlled lab/CI evidence, not production certification.
+**Last checked:** 24 December 2026.  
+**Merged implementation baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). PR #282's DEMO/LIVE gate passed both jobs in run #51554282256 before merge. Mainline CI/security and R1 GraphSAGE calibration workflows passed in runs #51563850083, #51563850145 and #51563850050. PR #292 carries additional release-candidate changes and must pass its exact-head checks before merge. The public Render surface remains a synthetic read-only showcase; this is controlled lab/CI evidence, not production certification.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
@@ -266,3 +266,18 @@ See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [
 - [LIVE operations and deployment](live/OPERATIONS.md)
 - [LIVE production readiness](live/PRODUCTION_READINESS.md)
 - [SOAR, artifact inspection and real-data evaluation](live/SOAR_EVALUATION_AND_SANDBOX.md)
+
+
+## Research and release boundary — 24 December 2026
+
+- R1: GraphSAGE's frozen CESNET benign FPR was 78.8984%; temporal validation-only calibration reduced untouched W47 benign FPR to 4.8193%, but CESNET has no attack labels and this flow-interaction graph is not the cross-layer provenance graph.
+- R2: the deterministic verifier ablation still lacks independent human-adjudicated labels and independent execution groups. Do not treat runtime-derived fixture labels as independent truth.
+- R3: expanded Bastet run #51565320648 (33 test rows/9 repositories) yielded macro-F1 0.3624 TF-IDF, 0.1133 text-only LLM and 0.0370 ICJ; Judge chose Access Control on 32/33 rows.
+- R4: causal TTA replay had median first classifier alert delay 234.93 s and p95 955.57 s; adaptation did not improve frozen metrics and confidence-only gates admitted malicious pseudo-labels.
+- PR #290 adds candidate sustained mixed-load, three-broker recovery and clean-clone reproducibility workflows. Do not claim these as passed until the current candidate SHA's workflows complete.
+- LIVE remains NO-GO for production pending independent ground truth/security review, durable separately administered offsite recovery, deployment-specific TLS/identity/secrets and multi-host failure testing.
+
+
+## Optional local LIVE TLS reverse proxy
+
+For local HTTPS testing without paid services or external DNS, use the optional loopback-only Caddy profile described in [the TLS reverse-proxy runbook](live/TLS_REVERSE_PROXY_RUNBOOK.md). It uses an ephemeral Caddy internal CA, exposes only `127.0.0.1:8443`, and routes dashboard/API traffic separately. Export the local CA with `bash scripts/export_live_tls_root_ca.sh`, then run `bash scripts/verify_live_tls_profile.sh`. Do not distribute the generated root CA or treat this as production PKI. Production domain, CA, OIDC issuer/JWKS and secret custody remain operator-side gates.
