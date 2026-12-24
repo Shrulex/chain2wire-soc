@@ -142,3 +142,13 @@ Two reproducible public-data baselines now exist. They establish realistic bench
 - THEIA E3 mirror: https://huggingface.co/datasets/alafage/darpa_tc_e3_theia (pinned revision above; CC0-1.0).
 - Official THEIA/REAPr evaluation code: https://github.com/lorenzo9uerra/theseus.
 - Evaluation protocol paper: https://arxiv.org/abs/2608.01454 (NDSS 2027).
+
+
+## 24 December 2026 — additional research gate completed
+
+- [PR #260](https://github.com/Shrulex/chain2wire-soc/pull/260) merged as `285d62114f0e791fbddc041e0b2c549933956da5`. It adds a strict chronological THEIA sensitivity protocol without changing the canonical baseline.
+- [THEIA research workflow #51443043375](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043375), [main CI #51443043381](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043381), and [dependency audit #51443043281](https://github.com/Shrulex/chain2wire-soc/actions/runs/51443043281) all passed on the PR head. The research workflow executed both protocols against the pinned public dataset and uploaded metadata-only results (artifact ID 17708162910).
+- Strict chronological executable novelty: TP61/FP104/FN6/TN77388; precision 36.97%, recall 91.04%, F1 52.59%, FPR 0.134%, MCC 0.580. Full-command novelty: TP63/FP7412/FN4/TN70080; precision 0.843%, recall 94.03%, F1 1.67%, FPR 9.565%, MCC 0.084.
+- Research log, THEIA readiness document, final-year report and paper draft now record the sensitivity results and caveats. The strict protocol uses 10 April train, 11 April validation, 12–13 April test (US/Eastern), and excludes attack/contaminated training nodes from benign vocabulary construction. It is a one-slice sensitivity result with only 67 labelled test positives, no multi-seed or confidence interval, and is not a GNN/provenance result.
+
+**Current completion boundary is unchanged:** engineering and controlled Compose acceptance are complete for their tested scope; the public Render deployment remains a synthetic read-only showcase; the central cross-layer provenance + deterministic verification hypothesis remains unproven. The next substantive research gates are a defensible graph/provenance evaluation and controlled deterministic-verification/triage ablations. THEIA's sparse process labels and lack of a general benign edge-label set do not justify forcing a supervised GNN claim. Production LIVE remains NO-GO for the reasons listed above.
