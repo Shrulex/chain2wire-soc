@@ -2,13 +2,29 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
+
+
+
+def _tagged_status_counts(metrics: dict, metric_prefix: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for name, metric in metrics.items():
+        if not name.startswith(metric_prefix):
+            continue
+        match = re.search(r"status[:=]([0-9]{3})", name)
+        if match:
+            counts[match.group(1)] = counts.get(match.group(1), 0) + int(
+                metric.get("values", {}).get("count", 0)
+            )
+    return counts
 
 
 def main() -> None:
     source = Path("artifacts/load/k6-summary.json")
     summary = json.loads(source.read_text(encoding="utf-8"))
     metrics = summary.get("metrics", {})
+    actual_duration_ms = float(summary.get("state", {}).get("testRunDurationMs", 0))
     duration = metrics.get("http_req_duration", {}).get("values", {})
     failed = metrics.get("http_req_failed", {}).get("values", {})
     checks = metrics.get("checks", {}).get("values", {})
@@ -16,6 +32,10 @@ def main() -> None:
     reads = metrics.get("live_overview_reads", {}).get("values", {}).get("count", 0)
     requests = metrics.get("http_reqs", {}).get("values", {})
     dropped = metrics.get("dropped_iterations", {}).get("values", {}).get("count", 0)
+    ingest_status_counts = _tagged_status_counts(metrics, "live_ingest_status")
+    overview_status_counts = _tagged_status_counts(metrics, "live_overview_status")
+    accepted_writes = sum(ingest_status_counts.get(code, 0) for code in ("202", "207"))
+    unexpected_writes = writes - accepted_writes
     report = {
         "benchmark": "Chain2Wire LIVE ten-minute sustained mixed-load and backpressure benchmark",
         "workload": {
@@ -26,6 +46,10 @@ def main() -> None:
             "worker_restart_at_seconds": 300,
             "worker_restart_during_burst": True,
             "writes": writes,
+            "ingest_status_counts": ingest_status_counts,
+            "overview_status_counts": overview_status_counts,
+            "accepted_ingest_statuses_202_207": accepted_writes,
+            "unexpected_ingest_status_count": unexpected_writes,
             "overview_reads": reads,
             "total_http_requests": requests.get("count", 0),
             "dropped_iterations": dropped,
@@ -51,6 +75,10 @@ def main() -> None:
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if actual_duration_ms < 590_000:
         raise SystemExit(f"k6 run shorter than the 10-minute sustained workload: {actual_duration_ms / 1000:.1f}s")
+    if not ingest_status_counts or not overview_status_counts:
+        raise SystemExit("k6 summary is missing per-status counters; cannot diagnose HTTP failures")
+    if accepted_writes != writes or unexpected_writes != 0:
+        raise SystemExit(f"unexpected LIVE ingestion response statuses: {ingest_status_counts}")
     if writes < 9500 or reads < 1800:
         raise SystemExit(f"load sample count below contract: writes={writes}, reads={reads}")
     if dropped > 0:
