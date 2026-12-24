@@ -23,11 +23,12 @@ def test_local_live_tls_profile_is_loopback_and_uses_internal_ca():
 
 def test_tls_smoke_topology_uses_same_caddyfile_and_isolated_upstreams():
     compose = (ROOT / "compose.live.tls.smoke.yaml").read_text(encoding="utf-8")
+    overlay = (ROOT / "compose.live.tls.yaml").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/live-tls-profile.yml").read_text(encoding="utf-8")
 
     assert "live-api:" in compose
     assert "live-dashboard:" in compose
-    assert "live-caddy:" in compose
-    assert "Caddyfile.live.local:/etc/caddy/Caddyfile:ro" in compose
+    assert "live-caddy:" in overlay
+    assert "Caddyfile.live.local:/etc/caddy/Caddyfile:ro" in overlay
     assert "curl --silent --show-error --fail --cacert" in workflow
     assert "live-tls-reverse-proxy-acceptance" in workflow
