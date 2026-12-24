@@ -33,8 +33,8 @@ required_workflows=(
 
 main_sha="$(git ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')"
 if [[ "$main_sha" != "$TARGET_SHA" ]]; then
-  echo "Refusing to tag stale main commit $TARGET_SHA; current main is $main_sha" >&2
-  exit 1
+  echo "WAITING: stale event commit $TARGET_SHA; current main is $main_sha"
+  exit 0
 fi
 
 runs_json="$(gh api "repos/${GITHUB_REPOSITORY:?}/actions/runs?head_sha=$TARGET_SHA&per_page=100")"
@@ -60,8 +60,8 @@ for workflow in "${required_workflows[@]}"; do
     exit 0
   fi
   if [[ "$latest_conclusion" != "success" ]]; then
-    echo "BLOCKED: latest $workflow run $latest_run_id concluded $latest_conclusion" >&2
-    exit 1
+    echo "BLOCKED: latest $workflow run $latest_run_id concluded $latest_conclusion; no tag will be created"
+    exit 0
   fi
 
   echo "PASS: $workflow run $latest_run_id"
@@ -69,8 +69,8 @@ done
 
 open_prs="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq 'length')"
 if [[ "$open_prs" != "0" ]]; then
-  echo "BLOCKED: $open_prs open pull request(s) remain" >&2
-  exit 1
+  echo "WAITING: $open_prs open pull request(s) remain; no tag will be created"
+  exit 0
 fi
 
 if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
