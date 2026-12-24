@@ -35,6 +35,23 @@ The role claim must map to one of the supported SOC roles: Admin, Analyst, Inges
 
 The test realm is configured for a five-minute access token and test-only direct grant to make CI lifecycle tests deterministic. Production authorization-code/PKCE or an approved service-to-service grant should be selected by the operator and the IdP security policy; do not copy the test grant or fixture secrets.
 
+### Optional local Keycloak development profile
+
+For a self-hosted, disposable local IdP, start the separate identity-dev Compose profile. It binds only to loopback and uses a dedicated PostgreSQL volume:
+
+```bash
+export KEYCLOAK_ADMIN='local-admin'
+export KEYCLOAK_ADMIN_PASSWORD='[strong local-only password]'
+export KEYCLOAK_DB_NAME='keycloak'
+export KEYCLOAK_DB_USER='keycloak'
+export KEYCLOAK_DB_PASSWORD='[strong local-only database password]'
+docker compose -f compose.keycloak.dev.yaml --profile identity-dev up -d
+```
+
+The imported realm includes test-only credentials and a direct-grant client; it is a local integration fixture, not a production realm. Open the admin console at http://127.0.0.1:8081. The local OIDC issuer is http://127.0.0.1:8081/realms/chain2wire and its JWKS endpoint is http://127.0.0.1:8081/realms/chain2wire/protocol/openid-connect/certs. These loopback HTTP URLs are accepted for local tests only. Remote deployment must use HTTPS.
+
+Stop the profile with `docker compose -f compose.keycloak.dev.yaml --profile identity-dev down`. Add `--volumes` only when intentionally deleting the local Keycloak database.
+
 ## Lifecycle and revocation semantics
 
 - A role change affects newly issued tokens. Existing access tokens remain valid until expiry unless their JWT ID (jti) is explicitly revoked.
