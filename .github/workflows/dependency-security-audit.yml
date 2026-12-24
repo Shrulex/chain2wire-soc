@@ -68,3 +68,51 @@ jobs:
       - name: Audit dashboard dependency tree
         working-directory: dashboard
         run: npm audit --audit-level=high
+
+  secrets-and-infrastructure:
+    name: Secret and infrastructure configuration audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout full history for secret scanning
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Prepare security report directory
+        run: mkdir -p artifacts/security
+      - name: Scan repository history for secrets with Gitleaks
+        id: gitleaks
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/repo" \
+            zricethezav/gitleaks:v8.24.2 \
+            git /repo --report-format json \
+            --report-path /repo/artifacts/security/gitleaks.json \
+            --redact --exit-code 1
+      - name: Scan Docker, Compose, Render and workflow configuration with Trivy
+        id: trivy
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/repo" \
+            aquasec/trivy:0.67.2 \
+            config --scanners misconfig --severity HIGH,CRITICAL \
+            --format json --output /repo/artifacts/security/trivy-config.json \
+            --exit-code 1 /repo
+      - name: Upload secret and infrastructure scan reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secret-and-infrastructure-security-reports
+          path: artifacts/security/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Enforce security scan results
+        if: always()
+        env:
+          GITLEAKS_OUTCOME: ${{ steps.gitleaks.outcome }}
+          TRIVY_OUTCOME: ${{ steps.trivy.outcome }}
+        run: |
+          test "$GITLEAKS_OUTCOME" = "success"
+          test "$TRIVY_OUTCOME" = "success"
