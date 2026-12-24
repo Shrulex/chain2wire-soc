@@ -19,6 +19,7 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/ci.yml"
       - "services/soc/kev_feed.py"
       - "services/soc/store.py"
       - "services/soc/main.py"
