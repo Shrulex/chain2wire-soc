@@ -554,7 +554,7 @@ def test_only_admin_can_revoke_live_tokens(monkeypatch):
             json={"jti": "target-jti"},
             headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
         )
-        assert response.status_code == 401
+        assert response.status_code == 403
         assert repo.revocation_events == []
 
 
