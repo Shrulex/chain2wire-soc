@@ -7,11 +7,6 @@ def test_keycloak_test_realm_maps_tenant_role_and_audience_claims():
     realm = json.loads(path.read_text(encoding="utf-8"))
     assert realm["realm"] == "chain2wire"
     assert realm["accessTokenLifespan"] <= 3600
-    profile = realm["userProfile"]
-    assert profile["unmanagedAttributePolicy"] == "DISABLED"
-    profile_attributes = {item["name"]: item for item in profile["attributes"]}
-    assert set(profile_attributes) == {"tenant_id", "soc_role"}
-    assert all(item["permissions"] == {"view": ["admin"], "edit": ["admin"]} for item in profile_attributes.values())
     client = next(item for item in realm["clients"] if item["clientId"] == "chain2wire-live")
     assert client["directAccessGrantsEnabled"] is True
     mappers = {item["name"]: item for item in client["protocolMappers"]}
@@ -28,3 +23,13 @@ def test_keycloak_test_users_cover_admin_analyst_and_foreign_tenant():
     assert users["soc-analyst"]["attributes"] == {"tenant_id": ["LIVE"], "soc_role": ["Analyst"]}
     assert users["soc-foreign-tenant"]["attributes"]["tenant_id"] == ["DEMO"]
     assert all(user["credentials"][0]["temporary"] is False for user in users.values())
+
+
+
+def test_keycloak_lifecycle_configures_managed_soc_attributes_via_admin_profile_api():
+    script = Path(__file__).resolve().parents[1] / "eval/run_keycloak_lifecycle_integration.py"
+    source = script.read_text(encoding="utf-8")
+    assert "/users/profile" in source
+    assert '"unmanagedAttributePolicy" = "DISABLED"' in source
+    assert '"tenant_id", "soc_role"' in source
+    assert '"view": ["admin"], "edit": ["admin"]' in source
