@@ -1,5 +1,17 @@
 # LIVE production readiness and acceptance gates
 
+## Current status — 24 December 2026
+
+Current main baseline: `ad86d31a48c197f72013780962adeb1940bb7e9b`. New scoped evidence since the 23 December status:
+
+- PR #269 merged: public Bastet expert-labelled vulnerability-finding taxonomy comparison; [run #51504850518](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504850518). ICJ did not outperform text-only LLM or TF-IDF. This is not SOC incident triage.
+- PR #271 merged: reproducible LIVE API load smoke; [run #51504073994](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504073994). 600 writes and 120 reads over 60 seconds; 100% checks, zero failed requests, p95 14.68 ms. This is single-host synthetic CI, not production capacity.
+- PR #272 merged: encrypted PostgreSQL cross-runner backup/restore; [run #51504753055](https://github.com/Shrulex/chain2wire-soc/actions/runs/51504753055). This verifies encrypted artifact transfer and restore across GitHub-hosted runners, not a durable operator-owned offsite target or host-loss recovery.
+- Research GNN/TTA and multi-broker/Keycloak work are still under validation in open PRs; do not count them as merged or production-ready.
+
+**LIVE remains NO-GO for production.** Outstanding gates include durable offsite backup target and separate key custody, multi-broker failover, external identity lifecycle, independent security review, secret/config/IaC scanning, multi-host capacity evidence, and generalizable detector effectiveness. All work remains within the zero-purchase constraint; no paid resources or payment setup were introduced.
+
+
 ## Current status — 23 December 2026
 
 Validated implementation baseline was 597473b6c34232c30e9ff838200fa32490b4f934; documentation-only refresh merged as 61e194cf203adfb62ea254caccdab0cc50ea6e66. PRs #253, #254, #256 and #257 are also merged. Artifact integrity, CPU/application CI, dependency audits, CAM-LDS/THEIA baselines, optional GNN/LangGraph tests and full dual-runtime acceptance passed. Exact links and boundaries are in the [current status and acceptance report](../STATUS_AND_ACCEPTANCE_2026-12-23.md).
