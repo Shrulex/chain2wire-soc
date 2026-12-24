@@ -25,7 +25,7 @@ def test_live_completion_tracker_covers_ordered_priorities_and_evidence():
         "P3.2 — Three-broker HA under sustained traffic",
         "P3.3 — Backup/DR completion",
         "P3.4 — OIDC lifecycle/RBAC integration tests",
-        "P3.5 — TLS/deployment configuration",
+        "P3.5 — Self-hosted TLS/deployment configuration",
         "P4.1 — Documentation reconciliation",
         "P4.2 — Dataset manifest source/license/hash/label audit",
         "P4.3 — Architecture/data-flow diagrams",
