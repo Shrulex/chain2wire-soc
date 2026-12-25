@@ -129,3 +129,57 @@ The expanded run applies identical findings and the same frozen Judge checkpoint
 The ICJ gate auto-accepted **0/166** held-out findings and sent **166/166** to human review. Across the four validation folds, stable-prediction counts were 9, 16, 18 and 7; Wilson lower precision bounds were 0.0632, 0.1416, 0.0900 and 0.1582, all below the predeclared 0.70 target. Therefore the gate correctly failed closed rather than emitting low-confidence labels. The ICJ confusion matrix is six true-class rows by seven prediction columns (six classes plus ABSTAIN); all 166 counts are in the ABSTAIN column. The artifact contains the full TF-IDF, text-only, gated-ICJ and reverse-order diagnostic confusion matrices and per-class precision/recall/F1.
 
 For diagnosis, the forward-order raw Judge emitted Access Control on 162/166 findings (97.59%), Arithmetic on 2, Input Validation on 1 and abstained on 1. The reverse-order diagnostic produced macro-F1 0.1147, coverage 96.39% and human-review rate 3.61%; it still underperformed TF-IDF and is not selected as a replacement model. Validation precision was insufficient in every fold. This is evidence of prompt-order sensitivity and a conservative abstention response, **not** a successful resolution of the underlying classifier collapse or evidence of useful ICJ triage. The defensible outcome remains: no automated ICJ class assignment; human review required for all rows on this benchmark.
+
+
+### Candidate class-wise metrics and confusion matrices
+
+For all matrices below, rows are true classes and columns are predicted classes in this fixed order: Access Control, Accounting Error, Arithmetic, DoS, Input Validation, Logic error, ABSTAIN. A zero metric for gated ICJ is intentional: all cases were abstained and sent to review.
+
+| Comparator / true class | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| TF-IDF — Access Control | 0.3529 | 0.5000 | 0.4138 | 24 |
+| TF-IDF — Accounting Error | 0.4167 | 0.2381 | 0.3030 | 21 |
+| TF-IDF — Arithmetic | 0.1667 | 0.1364 | 0.1500 | 22 |
+| TF-IDF — DoS | 0.3860 | 0.5000 | 0.4356 | 44 |
+| TF-IDF — Input Validation | 0.2258 | 0.2059 | 0.2154 | 34 |
+| TF-IDF — Logic error | 0.2143 | 0.1429 | 0.1714 | 21 |
+| Text-only LLM — Access Control | 0.1456 | 0.9583 | 0.2527 | 24 |
+| Text-only LLM — Accounting Error | 0.0000 | 0.0000 | 0.0000 | 21 |
+| Text-only LLM — Arithmetic | 1.0000 | 0.1364 | 0.2400 | 22 |
+| Text-only LLM — DoS | 1.0000 | 0.0227 | 0.0444 | 44 |
+| Text-only LLM — Input Validation | 0.0000 | 0.0000 | 0.0000 | 34 |
+| Text-only LLM — Logic error | 0.0000 | 0.0000 | 0.0000 | 21 |
+| Gated ICJ — each of six classes | 0.0000 | 0.0000 | 0.0000 | see row supports above |
+
+**TF-IDF confusion matrix**
+
+| True \ Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Access Control | 12 | 0 | 1 | 6 | 3 | 2 | 0 |
+| Accounting Error | 3 | 5 | 5 | 3 | 4 | 1 | 0 |
+| Arithmetic | 1 | 2 | 3 | 10 | 6 | 0 | 0 |
+| DoS | 4 | 2 | 5 | 22 | 7 | 4 | 0 |
+| Input Validation | 9 | 2 | 3 | 9 | 7 | 4 | 0 |
+| Logic error | 5 | 1 | 1 | 7 | 4 | 3 | 0 |
+
+**Text-only LLM confusion matrix**
+
+| True \ Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Access Control | 23 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Accounting Error | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Arithmetic | 18 | 0 | 3 | 0 | 0 | 0 | 1 |
+| DoS | 42 | 0 | 0 | 1 | 1 | 0 | 0 |
+| Input Validation | 33 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Logic error | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+**ICJ calibrated-gate confusion matrix**
+
+| True \ Predicted | Access Control | Accounting Error | Arithmetic | DoS | Input Validation | Logic error | ABSTAIN |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Access Control | 0 | 0 | 0 | 0 | 0 | 0 | 24 |
+| Accounting Error | 0 | 0 | 0 | 0 | 0 | 0 | 21 |
+| Arithmetic | 0 | 0 | 0 | 0 | 0 | 0 | 22 |
+| DoS | 0 | 0 | 0 | 0 | 0 | 0 | 44 |
+| Input Validation | 0 | 0 | 0 | 0 | 0 | 0 | 34 |
+| Logic error | 0 | 0 | 0 | 0 | 0 | 0 | 21 |
