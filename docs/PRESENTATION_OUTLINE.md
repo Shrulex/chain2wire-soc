@@ -29,11 +29,11 @@
 
 **R2:** four mechanism rows from two Forge and two package executions; verifier labels derive from the same runtime evidence, so accuracy is circular. No independent grouped bootstrap or effectiveness lift. R2 remains open.
 
-**R3:** Bastet CSV SHA-256 `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`; 166 single-tag rows/42 repositories/four-fold group-disjoint OOF. Macro-F1: TF-IDF .2897 (95% CI .2195–.3552), text-only LLM .0895 (.0484–.1300), ICJ .0566 (.0313–.0845). Judge Access Control 158/166 (95.18%). Reverse-order sensitivity diagnostic macro-F1 .1049 and review 21.08%, not calibrated abstention. R3 remains negative/unresolved.
+**R3:** the PR #296 four-fold candidate run on 166 findings/42 repositories reports TF-IDF macro-F1 .2815 (95% group-bootstrap CI .2291–.3393), text-only LLM .0895 (.0484–.1300), and calibrated ICJ macro-F1 0.0 because all 166 rows are abstained to human review. All four validation folds failed the predeclared Wilson lower-precision bound .70. Raw forward Judge still selected Access Control 162/166; reverse-order diagnostic macro-F1 .1147 remains below TF-IDF. This is safe abstention, not a fix to class collapse.
 
-**R4:** 11,528 TQH-C2 flows; frozen and confidence-gated TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 .0421; recall 95% CI 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57 s. Confidence-only updates accepted 8 malicious examples across three seeds and 100/9,820 forced-drift attack attempts; trusted-feedback gate accepted zero. Quarantine primitive exists but live authenticated reviewer/durable audit/rollback integration remains open.
+**R4:** 11,528 TQH-C2 flows; frozen and quarantined-without-review TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 .0421. Median/p95 causal alert delay 234.93/955.57 s. Confidence-only self-training accepted 8 malicious updates across three seeds and 100/9,820 forced-drift attempts; durable quarantine committed zero unreviewed candidates, bounded pending at 256, rejected 5,184 overflow attempts and rolled back cleanly. No detection lift; LIVE JWT/role/tenant reviewer adapter remains open.
 
-**Deployment boundary:** Compose LIVE is one host/one broker/local S3-compatible storage; TLS and Keycloak are local integration profiles; off-site encrypted backup publisher/runbook exist but no independently administered destination was exercised. Prometheus/Grafana configs exist. PR #296 adds Kustomize Kubernetes LIVE manifests and strict schema validation; no cluster apply/acceptance has been performed. No independent pentest, external operator sign-off or multi-host DR/HA has been performed. **Production LIVE: NO-GO.**
+**Deployment boundary:** Compose LIVE is one host/one broker/local S3-compatible storage; TLS and Keycloak are local integration profiles; off-site encrypted backup publisher/runbook exist but no independently administered destination was exercised. Prometheus/Grafana configs exist. PR #296 adds Kustomize Kubernetes LIVE manifests and strict schema validation; PR candidate run #51724372270 passed Kustomize render, kubeconform, Prometheus config/rules and Grafana JSON validation. No cluster apply/acceptance has been performed. No independent pentest, external operator sign-off or multi-host DR/HA has been performed. **Production LIVE: NO-GO.**
 
 ## Evidence update — candidate acceptance
 - Exact PR #292 head passed CI, dependency security, DEMO/LIVE, GraphSAGE, TTA, Bastet, verifier, three-broker HA, encrypted backup/restore, clean-clone reproducibility, local TLS and OIDC workflows.
@@ -165,3 +165,10 @@ Update the final conclusion:
 ## Final evidence and claim boundary
 
 The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed all 13 required workflows listed in the Final-main snapshot above. PR #296 adds the Kubernetes schema-validation workflow; the next immutable release body will carry the exact tag-target SHA and all 15 required workflow links after merge. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
+
+
+## PR #296 candidate evidence addendum
+
+- R3's calibrated ICJ gate sent 166/166 cases to human review; the raw Judge class collapse remains unresolved. R4's quarantine replay committed zero unreviewed candidates but did not improve recall/FPR.
+- Kubernetes manifests and monitoring configuration pass schema/config validation; this does not constitute deployment to a live cluster.
+- Use the published v1.0.0-rc.3 release page for the exact merged commit SHA and 15-workflow exact-main matrix after the release gate completes.

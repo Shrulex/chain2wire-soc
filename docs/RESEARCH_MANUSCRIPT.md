@@ -219,3 +219,10 @@ The exact-main snapshot passed core CI, dependency security, DEMO/LIVE integrati
 
 
 Reproduction entry point: `git clone https://github.com/Shrulex/chain2wire-soc.git && cd chain2wire-soc && git checkout v1.0.0-rc.3 && python -m pip install -r requirements/ci-py311-linux.lock && pytest -q`. Use the release page for the immutable tag-target SHA and exact-main CI matrix. Dataset acquisition, checksum verification and experiment runners are separately documented in `docs/research/DATASET_MANIFEST.md` and the individual R1–R4 protocols/results. The general test suite is not a substitute for downloading and rerunning each full experiment.
+
+
+## PR #296 follow-up evidence and limitations
+
+The PR-candidate evidence is summarized in the final-year report addendum and R1–R4 result files. R3's validation-calibrated order-stability gate abstains on 166/166 held-out rows because no fold reaches the predeclared Wilson lower precision bound of 0.70; the reverse-order Judge diagnostic remains inferior to TF-IDF and the class collapse is not repaired. R4's durable SQLite quarantine commits no unreviewed pseudo-labels and its forced-drift rollback test leaves no pending/committed candidates, but detector recall/FPR are unchanged. Kubernetes LIVE manifests, Prometheus configuration/rules and Grafana JSON pass CI validation without a real cluster deployment. These are fail-closed and reproducibility improvements, not evidence that the central research hypothesis is proven.
+
+The exact final merged SHA and 15 exact-main workflow links are published by the immutable v1.0.0-rc.3 GitHub Release. The release is a research/lab candidate only; external human adjudication and production acceptance remain open.
