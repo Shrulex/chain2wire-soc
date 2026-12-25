@@ -39,9 +39,9 @@ jobs:
           # Kubeconform fetches the pinned Kubernetes schemas from the upstream schema repository.
           # Retry transient raw.githubusercontent.com failures; never convert schema errors into success.
           for attempt in 1 2 3; do
-            if docker run --rm \\
-              -v "$RUNNER_TEMP/chain2wire-k8s:/work:ro" \\
-              ghcr.io/yannh/kubeconform:v0.6.7 \\
+            if docker run --rm \
+              -v "$RUNNER_TEMP/chain2wire-k8s:/work:ro" \
+              ghcr.io/yannh/kubeconform:v0.6.7 \
               -strict -summary -kubernetes-version 1.30.0 /work/rendered.yaml; then
               exit 0
             fi
@@ -55,13 +55,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/chain2wire-metrics-secrets"
           printf 'validation-only-token-00000000000000000000000000000000' > "$RUNNER_TEMP/chain2wire-metrics-secrets/metrics-token"
           chmod 644 "$RUNNER_TEMP/chain2wire-metrics-secrets/metrics-token"
-          docker run --rm --entrypoint /bin/promtool \\
-            -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \\
-            -v "$RUNNER_TEMP/chain2wire-metrics-secrets:/run/secrets:ro" \\
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
+            -v "$RUNNER_TEMP/chain2wire-metrics-secrets:/run/secrets:ro" \
             prom/prometheus:v2.53.0 check config /etc/prometheus/prometheus-kubernetes.yml
-          docker run --rm --entrypoint /bin/promtool \\
-            -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \\
-            -v "$RUNNER_TEMP/chain2wire-metrics-secrets:/run/secrets:ro" \\
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
+            -v "$RUNNER_TEMP/chain2wire-metrics-secrets:/run/secrets:ro" \
             prom/prometheus:v2.53.0 check rules /etc/prometheus/alerts.yml
           python - <<'PY'
           import json
