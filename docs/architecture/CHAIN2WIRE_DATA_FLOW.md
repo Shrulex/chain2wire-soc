@@ -1,6 +1,6 @@
 # Chain2Wire-SOC architecture and data-flow diagrams
 
-**Evidence baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (main, 2026-12-24; PR #284). These diagrams describe the repository's current tested lab architecture; they are not a deployment topology guarantee. Confirm service names and environment settings against the Compose files before changing infrastructure.
+**Diagram provenance:** originally reconciled at `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (main, 2026-12-24; PR #284). PR #296 adds the Kustomize LIVE deployment overlay and schema validation; the diagrams describe logical flow and trust boundaries, not a production topology guarantee. The final release tag and exact main SHA are canonical for the current code. Confirm service names and environment settings against the Compose/Kustomize manifests before changing infrastructure.
 
 ## 1. Logical event and evidence flow
 

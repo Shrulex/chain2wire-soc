@@ -1,8 +1,8 @@
 # R4 — Causal TTA replay, drift seeds and poisoning stress results
 
-**Final-main reproduction:** [#51637779767](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779767), commit `435c470bd2c901da5a04fd404efee3cd8626ac49`.  
-**Artifact:** `tqh-c2-held-out-tta-results`, artifact ID `17789840355`, SHA-256 `d869fa0f9e578a5ee612f82ef95ed8def07d6e185baf840580212882b686a877`.  
-The earlier PR-head reproduction is historical; use this final-main run for release evidence.
+**Exact-current-main reproduction:** [#51644718016](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718016), commit `197128b2e9f9bff670a29caa44ae54d32d87f34d`.  
+**Artifact:** `tqh-c2-held-out-tta-results`, artifact ID `17792770305`, ZIP SHA-256 `74d907020553c0a69f81a0c58f0ffa6d0ac7554f1fc6ca13f4789026aebc207f`.  
+The older #51637779767 run is a predecessor snapshot; use the exact-current-main run above for release evidence.
 
 ## Dataset and evaluation scope
 
@@ -56,3 +56,29 @@ The bounded forced-drift replay used 1,964 held-out malicious feature rows repea
 **Negative result:** TTA did not improve FPR or attack recall in this experiment. Pseudo-label self-training admitted 8 malicious updates across the three seeds, and the forced replay admitted 100 attack updates before its cap. Do not claim safe online adaptation or improved detection.
 
 **Still open:** independent attack-family benchmark, independent analyst-confirmed benign feedback, online rollback/recovery under adversarial label corruption, and end-to-end production alert delivery latency.
+
+
+## Durable quarantine implementation added in the current follow-up
+
+The current follow-up adds `SQLitePseudoLabelQuarantine` and `QuarantinedFeatureAdapter`. Candidate feature vectors are persisted transactionally in SQLite with source-event ID, confidence, status, reviewer identity and an append-only audit table. The database uses WAL/FULL synchronous mode and restrictive file permissions. Candidate staging never changes the adapter. The wrapper applies an update only after an upstream caller supplies an authorized reviewer identity and explicit benign confirmation; committed updates are rehydrated after process restart. Authorized rollback restores the adapter baseline, marks committed entries rolled back and rejects all pending candidates. Tests cover persistence across reopen, unauthorized approval/rollback, malicious rejection, idempotency, pending-capacity bounds, rehydration and rollback.
+
+The R4 experiment now compares the unsafe confidence-only self-training control against the persistent quarantine path. The offline experiment intentionally supplies no human reviewer to the production path: all candidates remain pending and the adapter remains frozen. The ground-truth oracle branch is explicitly an upper bound only. The experiment's adversarial replay stresses the quarantine capacity and authorized rollback.
+
+**Remaining boundary:** the SQLite ledger and controller are implemented and tested, but the application must still wire a real authenticated reviewer/JWT/role/tenant authorization adapter to `review_candidate` in the deployed adaptation service. This is not inferred from a boolean supplied by an arbitrary request; deployment must enforce the trust boundary.
+
+
+## Exact PR-candidate experiment integration
+
+The follow-up integrates the durable ledger into the TQH-C2 stream replay. It now reports four arms: frozen detector; retrospective dataset-oracle upper bound; deliberately unsafe confidence-only self-training; and the durable quarantine path with no reviewer. The offline quarantine arm stages candidates into SQLite and applies none because no authenticated reviewer exists in the experiment. The adversarial replay uses 5 rounds of held-out attack feature rows, exercises the 256-pending capacity bound, and runs authorized rollback that rejects pending candidates and restores the adapter baseline. The full TTA workflow is [#51653701776](https://github.com/Shrulex/chain2wire-soc/actions/runs/51653701776) on code commit `67a170782ec165eb87880efb03181f560ed4a169`; inspect the final artifact before replacing the previous numerical results. The persistent store/controller is unit-tested across process reopen and rollback. A production JWT/role/tenant authentication adapter is still not wired into a live API endpoint.
+
+
+## PR #296 durable quarantine follow-up — controlled adversarial replay
+
+**Candidate run:** [#51657365672](https://github.com/Shrulex/chain2wire-soc/actions/runs/51657365672), code head `f3b91c1951ee2ff070b9d46f16c5316b90d08a7a`.  
+**Artifact:** `tqh-c2-held-out-tta-results`, artifact ID `17796692705`, ZIP SHA-256 `856e2edf1ecb7426116e52156d66a7f18080cc39b440a9b9d9e279e91acac6f1`. PR-candidate evidence; an exact post-merge-main rerun remains required.
+
+The follow-up adds a durable SQLite quarantine ledger with bounded pending capacity, restart rehydration, explicit reviewer approval, audit events and authorized rollback. On the 11,528-row TQH-C2 holdout, all three KSWIN seeds (42/43/44) retained the same frozen/quarantine-without-review detector metrics: attack recall **2.2912%**, benign FPR **1.3384%**, precision **26.01%**, F1 **0.0421**. No quarantined candidate was committed without an authenticated reviewer. The classifier did not gain detection lift.
+
+The forced-drift adversarial replay repeated 1,964 attack rows over five rounds (9,820 attempted malicious updates). Confidence-only self-training accepted **100/9,820 (1.018%)** malicious updates. The durable quarantine staged 256 candidates, rejected 5,184 additional attempts at its bounded queue limit, committed **zero** candidates before or after rollback, and an authorized rollback left zero pending/committed updates. Trusted-feedback accepted zero malicious updates. Median/p95 causal classifier alert delay remained **234.93/955.57 seconds**; this is offline timestamp-order alert latency, not production delivery latency.
+
+The durable controller and rollback mechanics are tested, but the running LIVE adaptation service still lacks an endpoint adapter that verifies reviewer JWT, role and tenant claims and binds those claims to a durable reviewer decision. The candidate does not prove production reviewer identity, external key custody or cross-host recovery. R4 remains a negative detection-effectiveness result with improved fail-closed quarantine mechanics, not a successful TTA result.

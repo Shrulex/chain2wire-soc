@@ -10,6 +10,8 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
+from services.wire_ml.tta_quarantine import QuarantineDecision, SQLitePseudoLabelQuarantine
+
 
 @dataclass(frozen=True, slots=True)
 class AdaptationDecision:
@@ -66,6 +68,7 @@ class GatedFeatureAdapter:
         self._variance = [1.0] * self.feature_count
         self._baseline_variance = [1.0] * self.feature_count
         self._initialized = True
+        self.adaptation_count = 0
 
     def _validate(self, values: Sequence[float]) -> None:
         if len(values) != self.feature_count:
@@ -118,6 +121,18 @@ class GatedFeatureAdapter:
         self.adaptation_count += 1
         return AdaptationDecision(True, "trusted_benign_drift_adapted", self.adaptation_count, True)
 
+    def rollback(self) -> None:
+        """Restore the immutable initialized baseline and clear update count."""
+        if not self._initialized:
+            raise RuntimeError("initialize the trusted baseline before rollback")
+        self._mean = self._baseline_mean[:]
+        self._variance = self._baseline_variance[:]
+        self.adaptation_count = 0
+
+    @property
+    def can_update(self) -> bool:
+        return self._initialized and self.adaptation_count < self.max_updates
+
     def transform(self, values: Sequence[float]) -> list[float]:
         sample = [float(value) for value in values]
         self._validate(sample)
@@ -139,3 +154,99 @@ class GatedFeatureAdapter:
             "baseline_mean": list(self._baseline_mean),
             "baseline_variance": list(self._baseline_variance),
         }
+
+
+class QuarantinedFeatureAdapter:
+    """Apply feature adaptation only after durable, authorized benign review.
+
+    The caller must authenticate/authorize the reviewer before setting
+    `reviewer_authorized=True`. Candidate observations are persisted but never
+    affect the adapter until `review_candidate` commits them. The SQLite
+    quarantine ledger is the source of truth across process restarts.
+    """
+
+    def __init__(
+        self,
+        adapter: GatedFeatureAdapter,
+        quarantine: SQLitePseudoLabelQuarantine,
+    ) -> None:
+        if not adapter.state["initialized"]:
+            raise RuntimeError("initialize the feature adapter before attaching quarantine")
+        self.adapter = adapter
+        self.quarantine = quarantine
+        # Rehydrate previously reviewed benign updates after a process restart.
+        for row in quarantine.committed:
+            decision = adapter.observe(
+                row["features"],
+                drift_detected=True,
+                anomaly_score=float(row["confidence"]),
+                analyst_confirmed_benign=True,
+            )
+            if not decision.accepted:
+                raise RuntimeError("persisted trusted update could not be replayed safely")
+
+    def stage_candidate(
+        self,
+        values: Sequence[float],
+        *,
+        drift_detected: bool,
+        anomaly_score: float,
+        source_event_id: str,
+    ) -> QuarantineDecision:
+        if not drift_detected:
+            return QuarantineDecision("none", "rejected", "no_drift", self.adapter.adaptation_count)
+        score = float(anomaly_score)
+        if not math.isfinite(score) or not 0.0 <= score <= 1.0:
+            raise ValueError("anomaly_score must be finite and in [0, 1]")
+        if not self.adapter.can_update:
+            return QuarantineDecision("none", "rejected", "adaptation_budget_exhausted", self.adapter.adaptation_count)
+        if score > self.adapter.anomaly_score_threshold:
+            return QuarantineDecision("none", "rejected", "anomaly_score_above_threshold", self.adapter.adaptation_count)
+        return self.quarantine.stage(
+            values, confidence=score, source_event_id=source_event_id,
+        )
+
+    def review_candidate(
+        self,
+        candidate_id: str,
+        *,
+        reviewer_id: str,
+        reviewer_authorized: bool,
+        benign_confirmed: bool,
+    ) -> QuarantineDecision:
+        decision = self.quarantine.approve(
+            candidate_id,
+            reviewer_id=reviewer_id,
+            reviewer_authorized=reviewer_authorized,
+            benign_confirmed=benign_confirmed,
+        )
+        if decision.status != "committed" or decision.features is None or decision.confidence is None:
+            return decision
+        applied = self.adapter.observe(
+            decision.features,
+            drift_detected=True,
+            anomaly_score=decision.confidence,
+            analyst_confirmed_benign=True,
+        )
+        if applied.accepted:
+            return decision
+        # A stale budget/state must never leave an un-applied item marked active.
+        self.quarantine.rollback(reviewer_id=reviewer_id, reviewer_authorized=reviewer_authorized)
+        self.adapter.rollback()
+        return QuarantineDecision(candidate_id, "rejected", "adapter_commit_failed_and_rolled_back",
+                                  self.adapter.adaptation_count)
+
+    def transform(self, values: Sequence[float]) -> list[float]:
+        return self.adapter.transform(values)
+
+    def rollback(self, *, reviewer_id: str, reviewer_authorized: bool) -> QuarantineDecision:
+        decision = self.quarantine.rollback(
+            reviewer_id=reviewer_id, reviewer_authorized=reviewer_authorized,
+        )
+        if decision.status == "rolled_back":
+            self.adapter.rollback()
+        return decision
+
+    @property
+    def state(self) -> dict[str, object]:
+        return self.adapter.state

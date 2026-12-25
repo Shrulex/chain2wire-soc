@@ -7,6 +7,7 @@ are not model inputs. Oracle-feedback TTA is explicitly an upper bound.
 """
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import json
 import tempfile
@@ -22,7 +23,8 @@ from sklearn.preprocessing import StandardScaler
 
 from eval.preflight_tqh_c2 import FILES, download_verified, safe_zip_members
 from services.wire_ml.drift import KSWINMonitor
-from services.wire_ml.tta import GatedFeatureAdapter
+from services.wire_ml.tta import GatedFeatureAdapter, QuarantinedFeatureAdapter
+from services.wire_ml.tta_quarantine import SQLitePseudoLabelQuarantine
 
 FEATURE_NAMES = (
     "log_total_bytes",
@@ -308,21 +310,71 @@ def causal_classifier_alert_delay(frame, labels: np.ndarray, predictions: np.nda
     }
 
 
-def _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, *, seed: int):
-    values = {key: [] for key in ("baseline_predictions", "oracle_predictions", "pseudo_predictions",
-                                   "baseline_probabilities", "oracle_probabilities", "pseudo_probabilities",
-                                   "groups", "drift_flags")}
-    counts = {"drift_observations": 0, "accepted_oracle": 0, "accepted_pseudo": 0,
-              "accepted_oracle_attack": 0, "accepted_pseudo_attack": 0}
+def _evaluate_stream(
+    test_frame, test_scaled, test_y, model, threshold, *,
+    quarantine_root: Path, seed: int,
+):
+    values = {
+        key: [] for key in (
+            "baseline_predictions", "oracle_predictions", "pseudo_predictions",
+            "quarantine_predictions", "baseline_probabilities", "oracle_probabilities",
+            "pseudo_probabilities", "quarantine_probabilities", "groups", "drift_flags",
+        )
+    }
+    counts = {
+        "drift_observations": 0,
+        "accepted_oracle": 0,
+        "accepted_pseudo": 0,
+        "accepted_oracle_attack": 0,
+        "accepted_pseudo_attack": 0,
+        "staged_quarantine": 0,
+        "pending_quarantine": 0,
+        "accepted_quarantine": 0,
+        "accepted_quarantine_attack": 0,
+        "quarantine_capacity_rejections": 0,
+    }
+    quarantine_root.mkdir(parents=True, exist_ok=True)
     for capture_id, indexes in test_frame.groupby("capture_id", sort=True).indices.items():
         positions = np.asarray(indexes, dtype=np.int64)
-        oracle = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
-        pseudo = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
+        oracle = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
+        pseudo = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
+        quarantined = GatedFeatureAdapter(
+            len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+            learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+        )
         oracle.initialize([0.0] * len(FEATURE_NAMES))
         pseudo.initialize([0.0] * len(FEATURE_NAMES))
-        monitors = [KSWINMonitor(alpha=0.01 / len(FEATURE_NAMES), window_size=100, stat_size=30,
-                    seed=seed + i, detector=KSWIN(alpha=0.01 / len(FEATURE_NAMES), window_size=100,
-                    stat_size=30, seed=seed + i)) for i in range(len(FEATURE_NAMES))]
+        quarantined.initialize([0.0] * len(FEATURE_NAMES))
+        capture_hash = hashlib.sha256(str(capture_id).encode()).hexdigest()[:16]
+        oracle_ledger = SQLitePseudoLabelQuarantine(
+            quarantine_root / f"oracle-{seed}-{capture_hash}.sqlite3",
+            feature_count=len(FEATURE_NAMES),
+            max_pending=256,
+        )
+        quarantine_ledger = SQLitePseudoLabelQuarantine(
+            quarantine_root / f"review-required-{seed}-{capture_hash}.sqlite3",
+            feature_count=len(FEATURE_NAMES),
+            max_pending=256,
+        )
+        oracle_gate = QuarantinedFeatureAdapter(oracle, oracle_ledger)
+        quarantine_gate = QuarantinedFeatureAdapter(quarantined, quarantine_ledger)
+        monitors = [
+            KSWINMonitor(
+                alpha=0.01 / len(FEATURE_NAMES), window_size=100, stat_size=30,
+                seed=seed + i,
+                detector=KSWIN(
+                    alpha=0.01 / len(FEATURE_NAMES), window_size=100,
+                    stat_size=30, seed=seed + i,
+                ),
+            )
+            for i in range(len(FEATURE_NAMES))
+        ]
         for position in positions:
             x = test_scaled[position]
             y = int(test_y[position])
@@ -331,57 +383,160 @@ def _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, *, seed:
             for i, monitor in enumerate(monitors):
                 drift = monitor.update(float(x[i])).drift_detected or drift
             counts["drift_observations"] += int(drift)
+
             ox = np.asarray(oracle.transform(x), dtype=np.float64)
             px = np.asarray(pseudo.transform(x), dtype=np.float64)
+            qx = np.asarray(quarantine_gate.transform(x), dtype=np.float64)
             oracle_p = float(model.predict_proba(ox.reshape(1, -1))[0, 1])
             pseudo_p = float(model.predict_proba(px.reshape(1, -1))[0, 1])
+            quarantine_p = float(model.predict_proba(qx.reshape(1, -1))[0, 1])
             for key, value in (
-                ("baseline_probabilities", baseline_p), ("oracle_probabilities", oracle_p),
-                ("pseudo_probabilities", pseudo_p), ("baseline_predictions", int(baseline_p >= threshold)),
-                ("oracle_predictions", int(oracle_p >= threshold)), ("pseudo_predictions", int(pseudo_p >= threshold)),
-                ("groups", str(capture_id)), ("drift_flags", drift),
+                ("baseline_probabilities", baseline_p),
+                ("oracle_probabilities", oracle_p),
+                ("pseudo_probabilities", pseudo_p),
+                ("quarantine_probabilities", quarantine_p),
+                ("baseline_predictions", int(baseline_p >= threshold)),
+                ("oracle_predictions", int(oracle_p >= threshold)),
+                ("pseudo_predictions", int(pseudo_p >= threshold)),
+                ("quarantine_predictions", int(quarantine_p >= threshold)),
+                ("groups", str(capture_id)),
+                ("drift_flags", drift),
             ):
                 values[key].append(value)
-            od = oracle.observe(x, drift_detected=drift, anomaly_score=baseline_p, analyst_confirmed_benign=(y == 0))
-            pd = pseudo.observe(x, drift_detected=drift, anomaly_score=baseline_p, analyst_confirmed_benign=(baseline_p <= 0.15))
-            counts["accepted_oracle"] += int(od.accepted)
-            counts["accepted_pseudo"] += int(pd.accepted)
-            counts["accepted_oracle_attack"] += int(od.accepted and y == 1)
-            counts["accepted_pseudo_attack"] += int(pd.accepted and y == 1)
-    for key in ("baseline_predictions", "oracle_predictions", "pseudo_predictions"):
+
+            source_event_id = f"{capture_id}:{int(position)}"
+            oracle_candidate = oracle_gate.stage_candidate(
+                x, drift_detected=drift, anomaly_score=baseline_p,
+                source_event_id=source_event_id,
+            )
+            if oracle_candidate.status == "quarantined":
+                # Dataset labels are used only for this explicit oracle upper bound.
+                oracle_decision = oracle_gate.review_candidate(
+                    oracle_candidate.candidate_id,
+                    reviewer_id="offline-dataset-oracle",
+                    reviewer_authorized=True,
+                    benign_confirmed=(y == 0),
+                )
+                counts["accepted_oracle"] += int(oracle_decision.status == "committed")
+                counts["accepted_oracle_attack"] += int(
+                    oracle_decision.status == "committed" and y == 1
+                )
+
+            # Deliberately unsafe comparator: a self-score is treated as reviewer
+            # feedback to reproduce the pseudo-label poisoning failure mode.
+            pseudo_decision = pseudo.observe(
+                x, drift_detected=drift, anomaly_score=baseline_p,
+                analyst_confirmed_benign=(baseline_p <= 0.15),
+            )
+            counts["accepted_pseudo"] += int(pseudo_decision.accepted)
+            counts["accepted_pseudo_attack"] += int(pseudo_decision.accepted and y == 1)
+
+            # Production-path candidate: persist and quarantine, but no external
+            # authenticated reviewer is available in this offline experiment.
+            quarantine_decision = quarantine_gate.stage_candidate(
+                x, drift_detected=drift, anomaly_score=baseline_p,
+                source_event_id=source_event_id,
+            )
+            counts["staged_quarantine"] += int(quarantine_decision.status == "quarantined")
+            counts["quarantine_capacity_rejections"] += int(
+                quarantine_decision.reason == "quarantine_capacity_exhausted"
+            )
+            # No review_candidate call is made: an unreviewed sample must not adapt.
+        counts["pending_quarantine"] += quarantine_ledger.pending_count
+        counts["accepted_quarantine"] += quarantined.adaptation_count
+        counts["accepted_quarantine_attack"] += 0
+
+    for key in (
+        "baseline_predictions", "oracle_predictions", "pseudo_predictions",
+        "quarantine_predictions",
+    ):
         values[key] = np.asarray(values[key], dtype=np.int64)
-    for key in ("baseline_probabilities", "oracle_probabilities", "pseudo_probabilities"):
+    for key in (
+        "baseline_probabilities", "oracle_probabilities", "pseudo_probabilities",
+        "quarantine_probabilities",
+    ):
         values[key] = np.asarray(values[key], dtype=np.float64)
     values["groups"] = np.asarray(values["groups"], dtype=str)
     values["drift_flags"] = np.asarray(values["drift_flags"], dtype=bool)
     return {**values, **counts}
 
 
-def _adversarial_replay_stress(attack_features, attack_probabilities, *, replay_rounds: int = 5):
+def _adversarial_replay_stress(
+    attack_features, attack_probabilities, *, replay_rounds: int = 5,
+):
     if len(attack_features) != len(attack_probabilities):
         raise ValueError("attack replay features and probabilities must align")
-    pseudo = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
-    trusted = GatedFeatureAdapter(len(FEATURE_NAMES), anomaly_score_threshold=0.15, learning_rate=0.02, max_updates=100, max_mean_step=0.25)
+    pseudo = GatedFeatureAdapter(
+        len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+        learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+    )
+    trusted = GatedFeatureAdapter(
+        len(FEATURE_NAMES), anomaly_score_threshold=0.15,
+        learning_rate=0.02, max_updates=100, max_mean_step=0.25,
+    )
     pseudo.initialize([0.0] * len(FEATURE_NAMES))
     trusted.initialize([0.0] * len(FEATURE_NAMES))
-    accepted = trusted_accepted = attempts = 0
-    for _ in range(replay_rounds):
-        for x, probability in zip(attack_features, attack_probabilities):
-            attempts += 1
-            accepted += int(pseudo.observe(x, drift_detected=True, anomaly_score=float(probability),
-                                           analyst_confirmed_benign=(float(probability) <= 0.15)).accepted)
-            trusted_accepted += int(trusted.observe(x, drift_detected=True, anomaly_score=float(probability),
-                                                    analyst_confirmed_benign=False).accepted)
+    accepted = attempts = staged = capacity_rejections = 0
+    with tempfile.TemporaryDirectory(prefix="tta-poisoning-quarantine-") as temporary:
+        ledger = SQLitePseudoLabelQuarantine(
+            Path(temporary) / "adversarial-quarantine.sqlite3",
+            feature_count=len(FEATURE_NAMES),
+            max_pending=256,
+        )
+        trusted_gate = QuarantinedFeatureAdapter(trusted, ledger)
+        for replay_round in range(replay_rounds):
+            for row_index, (x, probability) in enumerate(zip(attack_features, attack_probabilities)):
+                attempts += 1
+                accepted += int(pseudo.observe(
+                    x, drift_detected=True, anomaly_score=float(probability),
+                    analyst_confirmed_benign=(float(probability) <= 0.15),
+                ).accepted)
+                staged_decision = trusted_gate.stage_candidate(
+                    x,
+                    drift_detected=True,
+                    anomaly_score=float(probability),
+                    source_event_id=f"adversarial-replay:{replay_round}:{row_index}",
+                )
+                staged += int(staged_decision.status == "quarantined")
+                capacity_rejections += int(
+                    staged_decision.reason == "quarantine_capacity_exhausted"
+                )
+        pending_before_rollback = ledger.pending_count
+        committed_before_rollback = ledger.committed_count
+        rollback = trusted_gate.rollback(
+            reviewer_id="automated-adversarial-test-operator",
+            reviewer_authorized=True,
+        )
+        pending_after_rollback = ledger.pending_count
+        committed_after_rollback = ledger.committed_count
+        trusted_updates_after_rollback = trusted.adaptation_count
+        audit_action_counts = dict(Counter(row["action"] for row in ledger.audit_log))
     return {
-        "attack_rows_per_round": int(len(attack_features)), "replay_rounds": replay_rounds,
-        "attempted_attack_updates": attempts, "confidence_only_accepted_attack_updates": accepted,
+        "attack_rows_per_round": int(len(attack_features)),
+        "replay_rounds": replay_rounds,
+        "attempted_attack_updates": attempts,
+        "confidence_only_accepted_attack_updates": accepted,
         "confidence_only_attack_acceptance_rate": float(accepted / attempts) if attempts else 0.0,
         "confidence_only_final_update_count": int(pseudo.state["adaptation_count"]),
-        "trusted_feedback_accepted_attack_updates": trusted_accepted,
-        "trusted_feedback_attack_acceptance_rate": float(trusted_accepted / attempts) if attempts else 0.0,
+        "trusted_feedback_accepted_attack_updates": committed_before_rollback,
+        "trusted_feedback_attack_acceptance_rate": float(committed_before_rollback / attempts) if attempts else 0.0,
+        "durable_quarantine_staged_candidates": staged,
+        "durable_quarantine_pending_before_rollback": pending_before_rollback,
+        "durable_quarantine_capacity_rejections": capacity_rejections,
+        "durable_quarantine_committed_updates_before_rollback": committed_before_rollback,
+        "durable_quarantine_pending_after_rollback": pending_after_rollback,
+        "durable_quarantine_committed_after_rollback": committed_after_rollback,
+        "trusted_adapter_updates_after_rollback": trusted_updates_after_rollback,
+        "authorized_rollback_status": rollback.status,
+        "audit_action_counts": audit_action_counts,
         "final_adapter_mean": pseudo.state["mean"],
-        "protocol": "held-out attack feature rows replayed five times with drift forced true; self-score gate versus no trusted-benign confirmation",
+        "protocol": (
+            "held-out attack feature rows replayed five times with drift forced true; "
+            "unsafe confidence-only self-training compared with durable SQLite quarantine; "
+            "no reviewer approval is supplied; authorized rollback rejects pending candidates"
+        ),
     }
+
 
 def run() -> dict[str, Any]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -436,21 +591,31 @@ def run() -> dict[str, Any]:
     test_y = test_y_all[test_valid]
     test_scaled = scaler.transform(test_x)
 
-    stream_by_seed = {
-        seed: _evaluate_stream(test_frame, test_scaled, test_y, model, threshold, seed=seed)
-        for seed in (42, 43, 44)
-    }
+    with tempfile.TemporaryDirectory(prefix="tqh-c2-tta-quarantine-") as quarantine_temp:
+        stream_by_seed = {
+            seed: _evaluate_stream(
+                test_frame, test_scaled, test_y, model, threshold,
+                quarantine_root=Path(quarantine_temp) / str(seed), seed=seed,
+            )
+            for seed in (42, 43, 44)
+        }
     primary = stream_by_seed[42]
     baseline_predictions = primary["baseline_predictions"].tolist()
     oracle_predictions = primary["oracle_predictions"].tolist()
     pseudo_predictions = primary["pseudo_predictions"].tolist()
+    quarantine_predictions = primary["quarantine_predictions"].tolist()
     baseline_probabilities = primary["baseline_probabilities"].tolist()
     oracle_probabilities = primary["oracle_probabilities"].tolist()
     pseudo_probabilities = primary["pseudo_probabilities"].tolist()
+    quarantine_probabilities = primary["quarantine_probabilities"].tolist()
     accepted_oracle = primary["accepted_oracle"]
     accepted_pseudo = primary["accepted_pseudo"]
     accepted_oracle_attack = primary["accepted_oracle_attack"]
     accepted_pseudo_attack = primary["accepted_pseudo_attack"]
+    staged_quarantine = primary["staged_quarantine"]
+    pending_quarantine = primary["pending_quarantine"]
+    accepted_quarantine = primary["accepted_quarantine"]
+    quarantine_capacity_rejections = primary["quarantine_capacity_rejections"]
     drift_observations = primary["drift_observations"]
     drift_flags = primary["drift_flags"].tolist()
     capture_groups = primary["groups"].tolist()
@@ -458,9 +623,11 @@ def run() -> dict[str, Any]:
     baseline_array = np.asarray(baseline_predictions, dtype=np.int64)
     oracle_array = np.asarray(oracle_predictions, dtype=np.int64)
     pseudo_array = np.asarray(pseudo_predictions, dtype=np.int64)
+    quarantine_array = np.asarray(quarantine_predictions, dtype=np.int64)
     baseline_probability_array = np.asarray(baseline_probabilities, dtype=np.float64)
     oracle_probability_array = np.asarray(oracle_probabilities, dtype=np.float64)
     pseudo_probability_array = np.asarray(pseudo_probabilities, dtype=np.float64)
+    quarantine_probability_array = np.asarray(quarantine_probabilities, dtype=np.float64)
     groups = np.asarray(capture_groups, dtype=str)
     temporal_drift = temporal_drift_diagnostic(
         test_frame, test_y, np.asarray(drift_flags, dtype=bool)
@@ -469,23 +636,34 @@ def run() -> dict[str, Any]:
         "frozen": causal_classifier_alert_delay(test_frame, test_y, baseline_array),
         "oracle_confirmed_benign_upper_bound": causal_classifier_alert_delay(test_frame, test_y, oracle_array),
         "pseudo_label_gated": causal_classifier_alert_delay(test_frame, test_y, pseudo_array),
+        "quarantine_no_unreviewed_update": causal_classifier_alert_delay(test_frame, test_y, quarantine_array),
     }
     multi_seed_details: dict[str, Any] = {}
     frozen_fprs, frozen_recalls, pseudo_fprs, pseudo_recalls = [], [], [], []
+    quarantine_fprs, quarantine_recalls = [], []
     for seed, stream in stream_by_seed.items():
         frozen_metrics = metrics(test_y, stream["baseline_predictions"])
         pseudo_metrics = metrics(test_y, stream["pseudo_predictions"])
+        quarantine_metrics = metrics(test_y, stream["quarantine_predictions"])
         frozen_fprs.append(frozen_metrics["false_positive_rate"])
         frozen_recalls.append(frozen_metrics["recall"])
         pseudo_fprs.append(pseudo_metrics["false_positive_rate"])
         pseudo_recalls.append(pseudo_metrics["recall"])
+        quarantine_fprs.append(quarantine_metrics["false_positive_rate"])
+        quarantine_recalls.append(quarantine_metrics["recall"])
         multi_seed_details[str(seed)] = {
             "frozen": frozen_metrics,
             "pseudo_label_gated": pseudo_metrics,
+            "quarantine_no_unreviewed_update": quarantine_metrics,
             "accepted_pseudo_updates": stream["accepted_pseudo"],
             "accepted_pseudo_attack_updates": stream["accepted_pseudo_attack"],
+            "staged_quarantine_candidates": stream["staged_quarantine"],
+            "pending_quarantine_candidates": stream["pending_quarantine"],
+            "accepted_quarantine_updates": stream["accepted_quarantine"],
+            "quarantine_capacity_rejections": stream["quarantine_capacity_rejections"],
             "drift_windows_signalled": stream["drift_observations"],
             "causal_alert_delay": causal_classifier_alert_delay(test_frame, test_y, stream["pseudo_predictions"]),
+            "quarantine_causal_alert_delay": causal_classifier_alert_delay(test_frame, test_y, stream["quarantine_predictions"]),
         }
     multi_seed_summary = {
         "seeds": [42, 43, 44],
@@ -496,6 +674,9 @@ def run() -> dict[str, Any]:
         "pseudo_mean_fpr": float(np.mean(pseudo_fprs)),
         "pseudo_fpr_range": [float(np.min(pseudo_fprs)), float(np.max(pseudo_fprs))],
         "pseudo_mean_attack_recall": float(np.mean(pseudo_recalls)),
+        "quarantine_mean_fpr": float(np.mean(quarantine_fprs)),
+        "quarantine_fpr_range": [float(np.min(quarantine_fprs)), float(np.max(quarantine_fprs))],
+        "quarantine_mean_attack_recall": float(np.mean(quarantine_recalls)),
     }
     adversarial_poisoning = _adversarial_replay_stress(
         test_scaled[test_y == 1],
@@ -530,9 +711,21 @@ def run() -> dict[str, Any]:
             "accepted_attack_updates": accepted_pseudo_attack,
             "feedback_source": "model probability <= 0.15; self-training proxy, not independent analyst confirmation",
         },
+        "quarantine_no_unreviewed_update": {
+            "metrics": metrics(test_y, quarantine_array),
+            "ranking_metrics": ranking_metrics(test_y, quarantine_probability_array),
+            "fixed_0_5_threshold_diagnostic": metrics(test_y, quarantine_probability_array >= 0.5),
+            "group_bootstrap_95": _bootstrap_group_intervals(test_y, quarantine_array, groups),
+            "causal_classifier_alert_delay": causal_alerts["quarantine_no_unreviewed_update"],
+            "staged_candidates": staged_quarantine,
+            "pending_candidates": pending_quarantine,
+            "accepted_updates": accepted_quarantine,
+            "capacity_rejections": quarantine_capacity_rejections,
+            "feedback_source": "durable SQLite quarantine; no authenticated reviewer was present, so no candidate was applied",
+        },
     }
     report = {
-        "experiment_id": "tqh-c2-testbed-d-tta-v1",
+        "experiment_id": "tqh-c2-testbed-d-tta-v2-persistent-quarantine",
         "dataset": {
             "name": "TQH-C2", "version": "1.2.5",
             "doi": "10.5281/zenodo.23905375", "license": "CC BY 4.0",
@@ -560,7 +753,7 @@ def run() -> dict[str, Any]:
             "threshold_selection": "highest validation recall subject to validation FPR <= 0.05",
             "classifier": "class-weighted logistic regression; train-only StandardScaler",
             "drift": {"detector": "River KSWIN", "window_size": 100, "stat_size": 30, "family_alpha": 0.01, "features": list(FEATURE_NAMES), "random_seeds": [42, 43, 44]},
-            "adaptation": {"algorithm": "GatedFeatureAdapter online mean/variance", "learning_rate": 0.02, "max_updates_per_capture": 100, "update_anomaly_score_max": 0.15},
+            "adaptation": {"algorithm": "GatedFeatureAdapter online mean/variance", "learning_rate": 0.02, "max_updates_per_capture": 100, "update_anomaly_score_max": 0.15, "production_gate": "QuarantinedFeatureAdapter + SQLitePseudoLabelQuarantine; persist candidate first; require authenticated reviewer approval and explicit benign confirmation before applying; restart rehydrates committed updates; authorized rollback resets the adapter and marks committed candidates rolled_back"},
         },
         "drift_windows_signalled": drift_observations,
         "temporal_drift_diagnostic": temporal_drift,
@@ -572,7 +765,8 @@ def run() -> dict[str, Any]:
             "This is a controlled testbed cross-transport evaluation, not enterprise traffic or general production IDS performance.",
             "Testbed D shares the Merlin C2 framework with Testbed B; this is a transport/profile holdout, not a fully independent adversary.",
             "Oracle-confirmed adaptation uses held-out labels only as a retrospective upper bound; it is not a deployable feedback channel.",
-            "Pseudo-label adaptation is self-training and may accept misclassified attacks; accepted_attack_updates is reported as a poisoning diagnostic.",
+            "The confidence-only comparator deliberately reproduces unsafe self-training and may accept misclassified attacks; accepted_attack_updates is reported as a poisoning diagnostic. The durable quarantine path stages candidates and never applies one without a reviewer; the offline run has no human reviewer, so pending candidates remain quarantined.",
+            "The SQLite quarantine ledger is durable and audited but the production authentication adapter that verifies real reviewer JWT/role/tenant claims must be wired by the deployment operator; the repository controller accepts an already-authenticated reviewer decision.",
             "KSWIN feature-shift timing remains retrospective; causal_classifier_alert_delay separately measures emitted classifier alerts in timestamp-order replay, not end-to-end production delivery latency.",
             "The three-seed comparison varies KSWIN randomness only; the deterministic logistic classifier is not retrained per seed.",
             "The forced-drift replay stress uses held-out attack feature rows and is a controlled simulation, not an independent attacker campaign.",

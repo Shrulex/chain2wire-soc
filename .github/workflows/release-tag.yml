@@ -16,6 +16,8 @@ on:
       - Local LIVE TLS reverse-proxy acceptance
       - Keycloak OIDC identity lifecycle and RBAC integration
       - Deterministic verification provenance ablation
+      - Kubernetes LIVE manifest validation
+      - Chain2Wire-SOC optional GNN model tests
     types: [completed]
     branches: [main]
 
@@ -40,17 +42,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
       - name: Evaluate exact-main release gates and create immutable lab RC tag
+        id: release_gate
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.2"
+        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.3"
       - name: Publish GitHub prerelease with exact-main evidence summary
+        if: steps.release_gate.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -Eeuo pipefail
-          tag="v1.0.0-rc.2"
+          tag="v1.0.0-rc.3"
           if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "Tag gate not yet satisfied; no release is published on this event."
             exit 0
@@ -63,9 +67,9 @@ jobs:
             echo
             echo "## Exact final-main validation"
             echo
-            echo "- Tagged commit: `$TARGET_SHA`"
-            echo "- Tag: `$tag`"
-            echo "- All 13 required push-triggered workflows below completed successfully on this exact main SHA."
+            printf -- '- Tagged commit: `%s`\n' "$TARGET_SHA"
+            printf -- '- Tag: `%s`\n' "$tag"
+            echo "- All 15 required push-triggered workflows below completed successfully on this exact main SHA."
             echo
             while IFS= read -r workflow; do
               run_id="$(jq -r --arg name "$workflow" --arg sha "$TARGET_SHA" '
@@ -91,6 +95,8 @@ jobs:
           Local LIVE TLS reverse-proxy acceptance
           Keycloak OIDC identity lifecycle and RBAC integration
           Deterministic verification provenance ablation
+          Kubernetes LIVE manifest validation
+          Chain2Wire-SOC optional GNN model tests
           WORKFLOWS
           } >> "$notes"
 
@@ -98,7 +104,7 @@ jobs:
             gh release edit "$tag" --notes-file "$notes"
           else
             gh release create "$tag" \
-              --title "Chain2Wire-SOC v1.0.0-rc.2 — Research/Lab Candidate" \
+              --title "Chain2Wire-SOC v1.0.0-rc.3 — Research/Lab Candidate" \
               --notes-file "$notes" \
               --prerelease
           fi

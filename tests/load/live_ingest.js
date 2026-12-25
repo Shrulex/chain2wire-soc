@@ -15,8 +15,9 @@ export const options = {
       rate: 10,
       timeUnit: "1s",
       duration: "600s",
-      preAllocatedVUs: 10,
-      maxVUs: 10,
+      // Reserve enough concurrency to absorb the bounded worker restart without dropping arrivals.
+      preAllocatedVUs: 30,
+      maxVUs: 60,
     },
     burst_backpressure: {
       executor: "ramping-arrival-rate",

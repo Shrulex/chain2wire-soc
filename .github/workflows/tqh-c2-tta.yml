@@ -8,9 +8,10 @@ on:
       - "eval/preflight_tqh_c2.py"
       - "services/wire_ml/drift.py"
       - "services/wire_ml/tta.py"
+      - "services/wire_ml/tta_quarantine.py"
       - "tests/test_tqh_c2_tta.py"
+      - "tests/test_wire_tta.py"
       - ".github/workflows/tqh-c2-tta.yml"
-      - "docs/research/R4_CAUSAL_TTA_AND_POISONING_RESULTS_2026-12-24.md"
   push:
     branches: [main]
     paths:
@@ -21,11 +22,14 @@ on:
       - "tests/test_tqh_c2_tta.py"
       - ".github/workflows/tqh-c2-tta.yml"
       - "docs/research/R4_CAUSAL_TTA_AND_POISONING_RESULTS_2026-12-24.md"
-      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   held-out-profile-tta:

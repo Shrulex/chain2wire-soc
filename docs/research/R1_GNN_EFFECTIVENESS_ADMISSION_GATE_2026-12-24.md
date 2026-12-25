@@ -62,3 +62,16 @@ The first open item therefore remains open pending an admissible public dataset/
 The earlier no-go was superseded for a narrow flow-edge task by TQH-C2 v1.2.5 (CC BY 4.0, DOI 10.5281/zenodo.23905375). Three GraphSAGE seeds were trained on Testbeds A/B/C and evaluated once on 12 held-out Testbed D captures with chronological 20% warmup context. The edge logistic baseline used identical flow-summary features and validation-only threshold selection. Full results, split details, hashes and adverse independent-benign transfer are in [TQH-C2 GraphSAGE results](TQH_C2_GRAPHSAGE_RESULTS_2026-12-24.md). Workflow run: https://github.com/Shrulex/chain2wire-soc/actions/runs/51504835457; artifact SHA-256: `2d82046156d0c915e5a3a4449246c9006467067ddd87fe860823eba93a4d6c12`.
 
 **Revised decision:** R1 is complete only as a scoped flow-edge GNN experiment. The model's independent CESNET-QUIC22 known-service benign FPR was 78.90% (80,013 flows; day-cluster bootstrap 95% 77.59–79.90%), versus 8.01% for the edge logistic baseline. The external result demonstrates poor transfer and blocks production detector promotion. Testbed D shares the Merlin C2 family with training Testbed B, so the held-out test is cross-profile rather than adversary-family independent. The central cross-layer provenance and deterministic-verification thesis remains unproven.
+
+
+## Exact-current-main reproduction — 25 December 2026
+
+The scoped flow-edge experiment was rerun on exact main `197128b2e9f9bff670a29caa44ae54d32d87f34d`: [workflow #51644718020](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718020), artifact ID `17792566431`, ZIP SHA-256 `7d7718cd89d882107c93964ca4b14fa4a37c22ce03966c96c365c7d9f3eb59a6`. TQH-C2 v1.2.5 archives were verified against SHA-256 `c68ab96cd429bf2b999be9d1b6467cf9860b7292e9fc3ead5e79680215723617` and `5f1c6c26329f2d68079514b3cfc926931f4fcfe34284862b2681bf213d11a412`. Independent CESNET known-service benign FPR remains 78.8984% for frozen GraphSAGE versus 8.0074% for edge logistic; validation-only temporal calibration gives untouched W47 FPR 4.8193% and 4.8143%, respectively. The CESNET cohort has no attack labels. This does not constitute the requested cross-layer provenance-versus-tabular attack/benign ablation. R1 remains partially complete.
+
+
+## PR #296 candidate rerun — scoped graph and benign-transfer result
+
+**Candidate run:** [#51657365633](https://github.com/Shrulex/chain2wire-soc/actions/runs/51657365633), code head `f3b91c1951ee2ff070b9d46f16c5316b90d08a7a`.  
+**Artifact:** `tqh-c2-graphsage-and-cesnet-benign-results`, artifact ID `17798738530`, ZIP SHA-256 `afb97680cca9843dc445a10cffe12bb16cc4d1baa711fc6295b967583f1bd826`.
+
+The rerun reproduces the three-seed TQH-C2 Testbed-D GraphSAGE holdout (AP 0.9559–1.0000; F1 0.9640–0.9934) and the independent CESNET known-service benign cohort. The uncalibrated GraphSAGE benign FPR remains 78.90%, compared with 8.0074% for edge-only logistic. Validation-only W44–W46 threshold calibration followed by untouched W47 gives 4.8193% GraphSAGE and 4.8143% logistic benign FPR. CESNET has no attack labels. The task is a flow-interaction graph; it is not the requested PR/build/container cross-layer provenance graph, so this does not close the provenance-versus-tabular ablation or support an attack-recall claim.

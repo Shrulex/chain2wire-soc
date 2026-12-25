@@ -14,14 +14,14 @@ The research record now includes temporal benign calibration/domain-shift analys
 PR #292 contains the consolidated R3/R4, sustained-load, Redpanda recovery, backup/key-custody, local TLS and clean-clone reproducibility candidate; its exact-head workflows above passed. It remains unmerged at this documentation snapshot. Its final-main tag is gated by `.github/workflows/release-tag.yml` and is not production certification. The public Render services remain a synthetic read-only showcase; local LIVE is not production-certified. The zero-purchase constraint remains in force.
 
 
-## Final-year submission drafts
+## Final-year submission documents
 
 - [Final-year project report](docs/FINAL_YEAR_PROJECT_REPORT.md)
-- [Research paper draft](docs/RESEARCH_PAPER_DRAFT.md)
+- [Research manuscript](docs/RESEARCH_MANUSCRIPT.md)
 - [Presentation outline](docs/PRESENTATION_OUTLINE.md)
 - [Overall status and acceptance report](docs/STATUS_AND_ACCEPTANCE_2026-12-24.md)
 
-These are evidence-grounded drafts. The research paper is not submission-ready until the graph/provenance and deterministic-verification ablations are completed.
+These are consolidated, evidence-grounded submission documents. The research manuscript is not camera-ready or suitable for a central-hypothesis claim until the graph/provenance and deterministic-verification ablations are completed and independently adjudicated.
 Earlier merged milestones remain relevant: PR #146 unified the DEMO/LIVE runtime; #155/#158/#159 established database, tenant and object-store controls; #161/#172 added worker replay; #170/#192/#195/#197/#200/#203/#205 cover bounded failure and broker-recovery tests; #181–#191 add OIDC/JWKS, revocation and encrypted backup/restore; #206 governs dataset admission; and #208/#210/#211 update parser, Node typing and provenance-artifact workflows. Kafka transport remains at-least-once; idempotent persistence/replay tests do not establish end-to-end exactly-once delivery. All queue/rebalance tests are bounded single-node CI observations, not HA or a throughput SLA. No balanced independently label-audited benign dataset is admitted. Public-data baseline classifiers have been run on CAM-LDS and THEIA, but no Chain2Wire graph/GNN detector checkpoint or central-thesis performance result is claimed.
 
 The merged codebase supports one shared typed SOC processing engine with separate `SOC_MODE=demo` and `SOC_MODE=live` runtime boundaries. DEMO has an inert scenario simulator and epoch-fenced DEMO-only reset. LIVE has a separate API/worker, PostgreSQL evidence store, S3-compatible raw/evidence buckets, Kafka transport, JWT/RBAC, case workflow and DRY_RUN-only SOAR planning. Each mode has separate environment configuration, database/schema, buckets, topics and operator paths.

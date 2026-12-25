@@ -2,7 +2,38 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** consolidated technical presentation outline, 24 December 2026. Prior lab tag `v0.1.0-lab-rc.1` points to `6871203b80992525ff2f5d670c0f8f10262f67b7`; PR #293 added the fail-closed pseudo-label quarantine primitive. PR #294 candidate head `aa48c1bd4ba6f49893fc0364462a5bde40a36ee3` passed 12 triggered workflows; the exact-main push matrix after merge must be reported separately. Refresh screenshots and rerun the clean-clone demo on the final tag.
+**Status:** consolidated technical presentation outline, 25 December 2026. Prior exact-main snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d` ([v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2)); this predates PR #296. The final merged SHA and exact 15-workflow matrix are published in the v1.0.0-rc.3 GitHub Release. Refresh screenshots and run the clean-clone demo on the release tag before viva.
+
+## Final-main evidence snapshot — 25 December 2026
+
+**Prior main baseline before PR #296:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`  
+**Published research/lab prerelease:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). All 13 required push-triggered workflows passed on this exact SHA; all 30 commit check-run records concluded success. Zero open PRs were returned by the repository PR query.
+
+| Gate | Exact-main run |
+|---|---:|
+| Core CI | [#51644718051](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718051) |
+| CISA KEV | [#51644718025](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718025) |
+| Security audit | [#51644718170](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718170) |
+| Dual-runtime DEMO/LIVE | [#51644718096](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718096) |
+| GraphSAGE/CESNET | [#51644718020](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718020) |
+| TTA/causal replay | [#51644718016](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718016) |
+| Bastet ICJ | [#51644718092](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718092) |
+| Three-broker HA | [#51644718056](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718056) |
+| Encrypted backup/restore | [#51644718042](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718042) |
+| Clean clone | [#51644718037](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718037) |
+| Local TLS | [#51644718149](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718149) |
+| Keycloak OIDC | [#51644718027](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718027) |
+| Verifier ablation | [#51644718022](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718022) |
+
+**R1:** TQH-C2 v1.2.5 archive SHA-256 values: `c68ab96cd429bf2b999be9d1b6467cf9860b7292e9fc3ead5e79680215723617` and `5f1c6c26329f2d68079514b3cfc926931f4fcfe34284862b2681bf213d11a412`. GraphSAGE Testbed-D AP 0.9559–1.0000/F1 0.9640–0.9934; independent CESNET benign FPR 78.8984% versus edge-logistic 8.0074%. W44–W46 validation-only calibration then untouched W47 gave 4.8193% versus 4.8143%. CESNET has no attack labels and no direct cross-layer provenance-versus-tabular ablation was run. R1 remains partial.
+
+**R2:** four mechanism rows from two Forge and two package executions; verifier labels derive from the same runtime evidence, so accuracy is circular. No independent grouped bootstrap or effectiveness lift. R2 remains open.
+
+**R3:** the PR #296 four-fold candidate run on 166 findings/42 repositories reports TF-IDF macro-F1 .2815 (95% group-bootstrap CI .2291–.3393), text-only LLM .0895 (.0484–.1300), and calibrated ICJ macro-F1 0.0 because all 166 rows are abstained to human review. All four validation folds failed the predeclared Wilson lower-precision bound .70. Raw forward Judge still selected Access Control 162/166; reverse-order diagnostic macro-F1 .1147 remains below TF-IDF. This is safe abstention, not a fix to class collapse.
+
+**R4:** 11,528 TQH-C2 flows; frozen and quarantined-without-review TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 .0421. Median/p95 causal alert delay 234.93/955.57 s. Confidence-only self-training accepted 8 malicious updates across three seeds and 100/9,820 forced-drift attempts; durable quarantine committed zero unreviewed candidates, bounded pending at 256, rejected 5,184 overflow attempts and rolled back cleanly. No detection lift; LIVE JWT/role/tenant reviewer adapter remains open.
+
+**Deployment boundary:** Compose LIVE is one host/one broker/local S3-compatible storage; TLS and Keycloak are local integration profiles; off-site encrypted backup publisher/runbook exist but no independently administered destination was exercised. Prometheus/Grafana configs exist. PR #296 adds Kustomize Kubernetes LIVE manifests and strict schema validation; PR candidate run #51724372270 passed Kustomize render, kubeconform, Prometheus config/rules and Grafana JSON validation. No cluster apply/acceptance has been performed. No independent pentest, external operator sign-off or multi-host DR/HA has been performed. **Production LIVE: NO-GO.**
 
 ## Evidence update — candidate acceptance
 - Exact PR #292 head passed CI, dependency security, DEMO/LIVE, GraphSAGE, TTA, Bastet, verifier, three-broker HA, encrypted backup/restore, clean-clone reproducibility, local TLS and OIDC workflows.
@@ -77,15 +108,15 @@
 
 ## Slide 12 — TQH-C2 GraphSAGE and independent benign transfer
 - Three GraphSAGE seeds: Testbed-D holdout AP 0.9559–1.0000, F1 0.9640–0.9934.
-- External CESNET known-service benign cohort: final-main GraphSAGE run #51637779788; frozen FPR 78.8984%.
+- External CESNET known-service benign cohort: exact-current-main GraphSAGE run #51644718020; frozen FPR 78.8984%.
 - Edge-logistic baseline FPR 8.007%; validation-only W44–W46 calibration on untouched W47 gives GraphSAGE 4.8193% and logistic 4.8143%; three-seed gated TTA FPR 8.187–8.249%.
 - Interpretation: strong internal holdout does not transfer; TTA does not improve benign FPR.
 
 ## Slide 13 — Real-data ICJ and deterministic verification
 - Bastet four-fold repository-grouped out-of-fold evaluation (166 findings/42 repo groups): TF-IDF macro-F1 0.2897 (95% group-bootstrap CI 0.2195–0.3552); text-only LLM 0.0895 (0.0484–0.1300); ICJ 0.0566 (0.0313–0.0845).
 - Judge predicted Access Control on 158/166 (95.18%); raw abstention 4.22% is not calibrated. Reverse-label-order diagnostic macro-F1 0.1049 with 21.08% review, still below TF-IDF. No ICJ lift; taxonomy task, not SOC incident triage.
-- M4-E2 verifier final-main run #51637779754; mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
-- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim. Final-main TTA run #51637779767 shows no lift; median/p95 causal alert delay 234.93s/955.57s.
+- M4-E2 verifier exact-current-main run #51644718022; mechanism test derives labels from raw Foundry invariant and sinkhole HTTP evidence.
+- Four rows reuse two base Forge and two package executions; verifier-only 1.0 accuracy is circular, no independent lift claim. Exact-current-main TTA run #51644718016 shows no lift; median/p95 causal alert delay 234.93s/955.57s.
 
 ## Slide 14 — Security, operations and production boundary
 - Gitleaks full history: 0 findings; Trivy config/dependency: 0 HIGH/CRITICAL; Syft SBOM: 126 components.
@@ -133,4 +164,11 @@ Update the final conclusion:
 
 ## Final evidence and claim boundary
 
-The final-main commit before R3 documentation reconciliation, `435c470bd2c901da5a04fd404efee3cd8626ac49`, passed all 13 named workflows: core #51637779956; security #51637779798; dual-runtime #51637779983; GraphSAGE #51637779788; TTA #51637779767; Bastet #51637779824; verifier #51637779754; HA #51637779750; backup/restore #51637779955; clean-clone #51637779948; TLS #51637779911; OIDC #51637779756; KEV #51637779993. The `435c470...` matrix is the predecessor validation record; the v1.0.0-rc.2 GitHub Release body carries the exact tag-target SHA and all 13 successful exact-main workflow links. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
+The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed all 13 required workflows listed in the Final-main snapshot above. PR #296 adds the Kubernetes schema-validation workflow; the next immutable release body will carry the exact tag-target SHA and all 15 required workflow links after merge. The central research hypothesis remains unproven; production LIVE remains NO-GO pending external infrastructure, independent human review and operator sign-off.
+
+
+## PR #296 candidate evidence addendum
+
+- R3's calibrated ICJ gate sent 166/166 cases to human review; the raw Judge class collapse remains unresolved. R4's quarantine replay committed zero unreviewed candidates but did not improve recall/FPR.
+- Kubernetes manifests and monitoring configuration pass schema/config validation; this does not constitute deployment to a live cluster.
+- Use the published v1.0.0-rc.3 release page for the exact merged commit SHA and 15-workflow exact-main matrix after the release gate completes.

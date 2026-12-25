@@ -133,7 +133,7 @@ Two reproducible public-data baselines now exist. They establish realistic bench
 1. **Engineering P0 — complete:** CI artifact round-trip, dependency/security scans, deterministic crypto smoke, current-main CPU/contract CI and research preflight workflows pass.
 2. **Integration P1 — complete for the controlled Compose/public-read-only scope:** DEMO/LIVE full integration, event/evidence reference validation, restart persistence, outage recovery, dashboard routes, Render read-only contract and relay smoke pass.
 3. **Research P2 — baseline stage complete; thesis stage open:** CAM-LDS grouped multi-label and THEIA T3 allowlist baselines are reproducible. Still needed: provenance/graph detector training and ablations, deterministic-verification comparison, multi-agent triage comparison, drift/TTA evaluation, label-leakage review and independent benign benchmark where the protocol supports it.
-4. **Submission P3 — draft artifacts added:** [final-year report](FINAL_YEAR_PROJECT_REPORT.md), [research paper draft](RESEARCH_PAPER_DRAFT.md) and [presentation outline](PRESENTATION_OUTLINE.md) are in the repository. They require supervisor/examiner review and should not be presented as a completed thesis until the P2 scientific gates are satisfied.
+4. **Submission P3 — draft artifacts added:** [final-year report](FINAL_YEAR_PROJECT_REPORT.md), [research manuscript](RESEARCH_MANUSCRIPT.md) and [presentation outline](PRESENTATION_OUTLINE.md) are in the repository. They require supervisor/examiner review and should not be presented as a completed thesis until the P2 scientific gates are satisfied.
 
 ## Research and reference links
 

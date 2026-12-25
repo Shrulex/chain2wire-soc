@@ -2,7 +2,7 @@
 
 **Status:** not closed. This document records the reproducible evidence boundary rather than manufacturing an accuracy estimate.
 
-**Final-main reproduction:** [workflow #51637779754](https://github.com/Shrulex/chain2wire-soc/actions/runs/51637779754), artifact `17788654973`, SHA-256 `3276a42682aa026518f7c4b34a7642a0bd6ebb278fcf0b2284927d5164f6002f`. This rerun confirms the same four-row mechanism limitation; it does not create independent labels or additional execution groups.
+**Exact-current-main reproduction:** [workflow #51644718022](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718022), commit `197128b2e9f9bff670a29caa44ae54d32d87f34d`, artifact `17792008446`, ZIP SHA-256 `34a2ececfad41704607cc22a69ce2f7b843fd6a6ca04ff1b43a3de77330dd7dc`. This exact-main rerun confirms the same four-row mechanism limitation; it does not create independent labels or additional execution groups.
 
 ## Existing experiment
 
@@ -66,3 +66,11 @@ The public-data search did not identify a dataset that supplies independent runt
 | [SolidiFI benchmark](https://github.com/DependableSystemsLab/SolidiFI-benchmark) | 9,369 injected bugs across seven types and 50 base contracts, with injection logs. | Useful for synthetic mechanism stress only. Injection-derived labels are not independent human adjudication or real SOC incident ground truth; repeated injected cases must be grouped by base contract to avoid pseudo-replication. |
 
 These datasets may support separately scoped smart-contract analysis experiments. They do not justify relabelling the current verifier rows, computing group-bootstrap intervals over reused fixtures, or claiming real-world cross-layer provenance-plus-verifier lift. The independent reviewer intake and frozen protocol remain the required admission route.
+
+
+## PR #296 exact candidate rerun — unchanged evidence boundary
+
+**Candidate run:** [#51657365709](https://github.com/Shrulex/chain2wire-soc/actions/runs/51657365709), code head `f3b91c1951ee2ff070b9d46f16c5316b90d08a7a`.  
+**Artifact:** `deterministic-verification-ablation`, artifact ID `17797830444`, ZIP SHA-256 `e47e9cbf7d8866820612a0dfa0b3778c5634b7e7d71e137fd632e1ed79a7daac`.
+
+The rerun still contains four mechanism rows from two base Forge executions and two package executions. The verifier-only result is 2 TP, 2 TN, 0 FP, 0 FN on this constructed mechanism set, but its labels are derived from the same runtime evidence used by the verifier. It is therefore not independent accuracy. No independent execution-group bootstrap interval is estimable. R2 remains open; repeated execution of the same two fixture pairs is not an acceptable substitute for distinct scenario groups and independent ground-truth adjudication.

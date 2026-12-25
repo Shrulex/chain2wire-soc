@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: chain2wire-live
+resources:
+  - namespace.yaml
+  - service-account.yaml
+  - configmap.yaml
+  - deployment-api.yaml
+  - deployment-worker.yaml
+  - deployment-dashboard.yaml
+  - services.yaml
+  - ingress.yaml
+  - network-policy.yaml
+  - availability.yaml
+images:
+  - name: chain2wire-live-api
+    newName: registry.example.invalid/chain2wire/live-api
+    newTag: replace-with-immutable-build-tag
+  - name: chain2wire-live-dashboard
+    newName: registry.example.invalid/chain2wire/live-dashboard
+    newTag: replace-with-immutable-build-tag
