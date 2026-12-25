@@ -2,7 +2,7 @@
 
 **Working title:** Architecture and Preliminary Benchmarking of Chain2Wire-SOC for Multi-Stage CI/CD Attack Investigation  
 **Date:** 25 December 2026  
-**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Evidence snapshot: exact main `197128b2e9f9bff670a29caa44ae54d32d87f34d`, release [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation, R2 independent adjudication, R3 class-collapse remediation and R4 deployed trusted-feedback integration remain open.
+**Status:** consolidated research manuscript for supervisor review; not peer-reviewed or camera-ready. Prior exact-main evidence snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d` ([v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2)); PR #296 adds the Kubernetes validation and final R3/R4 candidate evidence. The merged release SHA and exact 15-workflow matrix are published in the v1.0.0-rc.3 GitHub Release. The central cross-layer provenance plus deterministic-verification hypothesis remains unproven; R1 direct provenance ablation, R2 independent adjudication, R3 class-collapse remediation and R4 deployed trusted-feedback integration remain open.
 
 ## Final-main evidence snapshot — 24 December 2026
 

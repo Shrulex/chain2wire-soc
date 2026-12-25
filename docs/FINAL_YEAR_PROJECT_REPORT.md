@@ -3,12 +3,12 @@
 **Project:** Chain2Wire-SOC  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
 **Report date:** 25 December 2026  
-**Exact main commit at final evidence snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`. **Release:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2).  
+**Prior exact-main evidence snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d` ([v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2)); this predates PR #296. The merged release commit and exact 15-workflow matrix are published in the v1.0.0-rc.3 GitHub Release.  
 **Status:** consolidated technical report for academic review. It is not peer-reviewed publication acceptance or production certification; R1–R4 limitations remain explicit.
 
 ## Final-main evidence snapshot — 24 December 2026
 
-**Exact main commit:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`  
+**Prior main baseline before PR #296:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`  
 **Research/lab release:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2) (annotated tag and published GitHub prerelease).  
 **Release classification:** engineering/research lab candidate only. This is not production certification and does not close the central research hypothesis.
 

@@ -2,11 +2,11 @@
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** consolidated technical presentation outline, 25 December 2026. Exact-main evidence snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d`; published research/lab prerelease [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). All 13 required push-triggered workflows passed on this SHA. Refresh screenshots and run the clean-clone demo on the release tag before viva.
+**Status:** consolidated technical presentation outline, 25 December 2026. Prior exact-main snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d` ([v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2)); this predates PR #296. The final merged SHA and exact 15-workflow matrix are published in the v1.0.0-rc.3 GitHub Release. Refresh screenshots and run the clean-clone demo on the release tag before viva.
 
 ## Final-main evidence snapshot — 25 December 2026
 
-**Exact main commit:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`  
+**Prior main baseline before PR #296:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`  
 **Published research/lab prerelease:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). All 13 required push-triggered workflows passed on this exact SHA; all 30 commit check-run records concluded success. Zero open PRs were returned by the repository PR query.
 
 | Gate | Exact-main run |
