@@ -43,6 +43,11 @@ spec:
             - name: http
               containerPort: 8010
               protocol: TCP
+          env:
+            - name: METRICS_AUTH_TOKEN_FILE
+              value: /run/secrets/metrics-token
+            - name: METRICS_AUTH_TOKEN_GID
+              value: "10001"
           envFrom:
             - configMapRef:
                 name: chain2wire-live-config
