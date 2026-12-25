@@ -23,4 +23,9 @@ paths = [
 [[rules.allowlists]]
 description = "Commit-pinned historical false positive: test-only JWT fixture key from the k6 token TTL unit test; current test derives the key at runtime and no credential is deployed."
 commits = ["32847d6dc45f393bfd4f0f3f0c92f52ef116690c"]
-paths = ['''^tests/test_k6_tokens\.py$''']
+paths = ['''^tests/test_k6_tokens\.py'']
+[[rules.allowlists]]
+description = "Commit-pinned false positive: fixed private Kubernetes service hostname matched the generic-api-key detector; it is a non-secret DNS name, not a credential."
+commits = ["7d67650b25371c8232890fb5bf4239990391c875"]
+paths = ['''^dashboard/lib/live-auth\.ts'']
+regexes = ['''live-api''']
