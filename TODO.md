@@ -1,6 +1,6 @@
 # Chain2Wire-SOC — Live execution and release tracker
 
-**Prior main baseline:** `197128b2e9f9bff670a29caa44ae54d32d87f34d` (predates PR #296; final merged SHA and 15-workflow matrix are recorded in the v1.0.0-rc.3 GitHub Release).
+**Tracker baseline:** `197128b2e9f9bff670a29caa44ae54d32d87f34d` (prior main snapshot before PR #296; final merged SHA and 15-workflow matrix are recorded in the v1.0.0-rc.3 GitHub Release).
 **Previous baseline reconciled:** prior tracker and release references were reconciled to this exact main snapshot.
 **Main evidence snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`; published prerelease [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). The current follow-up PR adds a Kubernetes LIVE workload template and schema gate; after merge, its 15-workflow exact-main matrix and new release candidate supersede this baseline.
 **Policy:** zero-purchase; open-source tooling; public datasets and reproducible GitHub Actions/local environments only. No paid accounts, payment methods, or synthetic-to-real claims.
