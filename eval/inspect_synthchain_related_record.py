@@ -23,13 +23,19 @@ def main() -> int:
     entries = files_section.get("entries", []) if isinstance(files_section, dict) else files_section
     latest_url = (metadata.get("links") or {}).get("latest")
     latest_metadata: dict[str, Any] | None = None
+    latest_resolution_error: str | None = None
     if latest_url:
         latest_request = urllib.request.Request(
             latest_url,
             headers={"User-Agent": "Chain2Wire-SOC-research-audit/1.0"},
         )
-        with urllib.request.urlopen(latest_request, timeout=45) as response:
-            latest_metadata = json.loads(response.read(2_000_001))
+        try:
+            with urllib.request.urlopen(latest_request, timeout=90) as response:
+                latest_metadata = json.loads(response.read(2_000_001))
+        except (TimeoutError, urllib.error.URLError, OSError) as exc:
+            # The metadata record itself is still useful; do not fail the
+            # archive audit solely because Zenodo's version alias is slow.
+            latest_resolution_error = f"{type(exc).__name__}: {exc}"
     latest_files_section = (latest_metadata or {}).get("files", {})
     latest_entries = (
         latest_files_section.get("entries", [])
@@ -48,6 +54,7 @@ def main() -> int:
             key: value for key, value in (metadata.get("links") or {}).items()
             if key in {"self", "latest", "latest_html", "versions", "parent"}
         },
+        "latest_resolution_error": latest_resolution_error,
         "files": [
             {
                 "key": item.get("key"),
