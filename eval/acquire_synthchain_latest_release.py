@@ -217,7 +217,7 @@ def build_ioc_line_manifest(
         "out_of_range_lines": 0, "empty_lines": 0,
         "lines_with_indicator_substring_match": 0,
         "lines_without_indicator_substring_match": 0,
-        "lines_without_literal_indicator_value": 0,
+        "lines_without_literal_indicator_value": 0, "invalid_line_references": 0,
     }
     for scenario_id in (f"sc{index}" for index in range(1, 8)):
         scenario = value.get(scenario_id, {})
@@ -255,6 +255,7 @@ def build_ioc_line_manifest(
                     entry["types"].add(ioc_type)
                     if indicator_value:
                         entry["values"].add(indicator_value)
+            totals["invalid_line_references"] += invalid_lines
             if not line_meta:
                 continue
             totals["files_with_iocs"] += 1
@@ -331,6 +332,7 @@ def build_ioc_line_manifest(
             and totals["missing_or_ambiguous_files"] == 0
             and totals["out_of_range_lines"] == 0
             and totals["empty_lines"] == 0
+            and totals["invalid_line_references"] == 0
         ),
         "file_reports": file_reports,
         "line_manifest": manifest,
