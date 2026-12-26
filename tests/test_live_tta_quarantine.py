@@ -54,7 +54,22 @@ def principal(subject="analyst-1", role="Analyst", tenant="LIVE"):
     return SocPrincipal(subject, tenant, role, "jti-"+subject, "https://issuer.test", "chain2wire-live", 2_000_000_000)
 
 
+def insert_source_event(gate, event_id, event_type="flow_alert"):
+    with gate.pool.connection() as conn:
+        conn.execute(
+            """INSERT INTO live_events
+               (tenant_id,event_id,event_type,scenario_id,occurred_at,payload,
+                raw_bucket,raw_object_key,raw_sha256,raw_size_bytes)
+               VALUES ('LIVE',%s,%s,'tta-test',now(),%s::jsonb,
+                       'tta-test',%s,repeat('0',64),1)
+               ON CONFLICT (tenant_id,event_id) DO NOTHING""",
+            (event_id, event_type, json.dumps({"event_id": event_id, "event_type": event_type}),
+             "sha256/" + ("0" * 64)),
+        )
+
+
 def stage(gate, source="evt-1", actor=None):
+    insert_source_event(gate, source)
     return gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01, source_event_id=source,
                       principal=actor or principal())
 
