@@ -43,29 +43,34 @@ No PR is merged merely because it is green when the change requires independent 
 
 ## R1 — cross-layer provenance
 
-**Status: dataset integrity verified; full supervised comparison not currently defensible.**
+**Status: publisher archive integrity verified for v1 and latest public v4; corrected v4 annotation audit is running; no Chain2Wire graph-versus-tabular result yet.**
 
-SynthChain v1 was acquired and audited on exact script commit `6f6250bb3a2f997e1a7c329f7c91ed1967e15084`:
-- [Zenodo v1 record 18481572](https://zenodo.org/records/18481572)
-- Archive `SynthChain.zip`, 48,701,282 bytes.
-- Publisher MD5 matched: `9a5c32306d6ef596d4d08511ed79fcf8`.
-- SHA-256: `da6e6acaf0ef41f03ed7f5312660474ada35774de6dc1fb9d5a6624989c5c9e2`.
-- 1,918 ZIP entries; 1,641 files; 277 directories; 546,561,043 uncompressed bytes.
-- Successful acquisition/audit [run #51966175690](https://github.com/Shrulex/chain2wire-soc/actions/runs/51966175690); machine-readable artifact [#17919376241](https://github.com/Shrulex/chain2wire-soc/actions/runs/51966175690/artifacts/17919376241).
+### v1 — integrity verified, not selected as final corpus
+- [Zenodo v1 record 18481572](https://zenodo.org/records/18481572); archive `SynthChain.zip`, 48,701,282 bytes.
+- Publisher MD5 matched: `9a5c32306d6ef596d4d08511ed79fcf8`; SHA-256 `da6e6acaf0ef41f03ed7f5312660474ada35774de6dc1fb9d5a6624989c5c9e2`.
+- 1,918 ZIP entries; 1,641 files; 546,561,043 uncompressed bytes. [Audit artifact #17919376241](https://github.com/Shrulex/chain2wire-soc/actions/runs/51966175690/artifacts/17919376241).
+- v1 had 82,094 publisher event-step rows, but only SC1, SC2 and SC4; no independently adjudicated benign/negative cohort. `scenario_ttps_full.csv` is scenario-to-technique mapping; `total_scenarios.csv` is derived source/mode evaluation output, not independent ground truth. It is not a defensible seven-scenario supervised benchmark.
 
-The deeper annotation audit found:
-- `scenario_ttps_full.csv`: 504 scenario-to-ATT&CK-technique mappings; not event-level benign/malicious labels.
-- `total_scenarios.csv`: 43 derived source/mode evaluation rows; not 43 independent execution groups and not independent ground truth.
-- `case_evidence/*_step_events/*.csv`: 82,094 publisher-provided event-step rows, but only for SC1, SC2 and SC4. SC1 has 8 rows; SC2 has 5,186; SC4 has 76,900. SC4 alone contributes 76,876 OUTBOUND_CONN rows (74,257 Suricata and 2,619 Zeek).
-- The inspected event-step exports contain positive step labels; a defensible independently adjudicated benign/negative cohort was not established.
-- The case timelines are incomplete relative to expected chains. Missing annotated steps must not be interpreted as proof those steps did not occur.
-- Source-file paths, timestamps, process IDs and endpoint tuples are candidate join evidence, not automatically causal provenance.
+### Latest public release — v4 archive and appendix integrity verified
+- Zenodo latest-version link from record 22133645 resolves to [record 23884315](https://doi.org/10.5281/zenodo.23884315), in the same concept DOI family.
+- Archive `SynthChain-CCS26-AE.zip`, 37,510,303 bytes; publisher MD5 matched `7a88fc85a1996327776d67aca8a46679`; SHA-256 `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
+- Two-page Artifact Appendix, 429,660 bytes; publisher MD5 matched `c6b045aab571c815c7dd63fe8fb0b2f6`; SHA-256 `c902ee217740b22fe269880f4a82540b52da8e3a4383777905eadcaa85daf526`.
+- ZIP inventory: 200 entries; 457,970,837 uncompressed bytes. [Integrity artifact #17919197527](https://github.com/Shrulex/chain2wire-soc/actions/runs/51967225678/artifacts/17919197527).
+- Appendix describes public v4 as seven scenarios, ~0.59M runtime events, 11 telemetry source types and 2,919 manually verified IOC annotations across 22 log files. It explicitly scopes the artifact to observability and chain reconstruction, not conventional classifier training.
+- Archive contains `iocs/ioc_ground_truth.json`, `ana/case_evidence`, publisher label/reconstruction code and `artifact/CLAIMS.md`, `DATA.md`, `SECURITY.md`. No archive member was executed.
 
-Therefore a seven-scenario supervised graph-versus-tabular experiment, FPR/specificity estimate, event-random split or row-level bootstrap would be invalid. A three-scenario exploratory reconstruction/coverage analysis may be feasible after source-file resolution and label-lineage review, but it cannot establish independent generalization. See [SynthChain v1 label audit](research/SYNTHCHAIN_V1_LABEL_AUDIT_2026-12-26.md).
+The first v4 annotation-summary attempt had an archive-root prefix mismatch (`SynthChain/` vs `SynthChain-CCS26-AE/`); its zero case-evidence count is invalid. The corrected script now handles the v4 prefix, summarizes IOC schema/categories without exporting raw IOC values, streams case-evidence summaries and captures publisher documentation/labeling/reconstruction source for review. Regression tests were added. The corrected acquisition workflow is running on the current PR branch; until its artifact is inspected, do not assert the 2,919 IOC count as Chain2Wire event-level ground truth or assume a benign/negative cohort.
 
-A separate related later record exists: [Zenodo 22133645, v3](https://zenodo.org/records/22133645), with a 37.5 MB `SynthChain-CCS26-AE.zip`. It was not acquired or substituted for v1. Its exact version, annotation schema and relationship to v1 must be audited before the R1 corpus is frozen.
+### R1 experiment boundary
+The v4 archive may support a bounded multi-source observability/chain-reconstruction experiment. It does not automatically validate the full PR/build/container provenance thesis. Before choosing it:
+1. Audit `ioc_ground_truth.json` structure, per-scenario coverage, source-log references and IOC-to-event label mapping.
+2. Inspect `artifact/CLAIMS.md`, `DATA.md`, `SECURITY.md`, root `LICENSE`, `ana/labeling/rules.py`, `tagger.py`, `ana/analysis/benign_fp_eval.py`, `event_graph.py` and `chain_builder.py`.
+3. Determine whether the benign false-positive evaluation uses a genuinely labelled benign cohort or heuristic unmatched events. Unknown events must remain unknown.
+4. Verify explicit source/build/process/network/file relationships; timestamps and endpoint similarity alone remain contextual, not causal.
+5. Freeze scenario-group splits and compare graph and tabular representations on identical evidence. With seven scenarios, report per-scenario outcomes and descriptive uncertainty; do not claim broad enterprise generalization.
+6. Do not use publisher-derived `total_scenarios.csv` or `paper_claims.json` as independent ground truth.
 
-The v1 record declares CC BY 4.0, but per-file package/source rights and sanitization remain unresolved. The archive contains source trees and metadata; no member was executed, and raw archive/payload material must not be redistributed before rights and safety review.
+**No R1 effectiveness claim, FPR/specificity estimate or PR/build/container provenance lift has been produced.** See [v1 audit](research/SYNTHCHAIN_V1_LABEL_AUDIT_2026-12-26.md) and [v4 archive audit](research/SYNTHCHAIN_V4_ARCHIVE_AUDIT_2026-12-26.md).
 
 ## R2 — deterministic verifier
 
