@@ -254,3 +254,17 @@ These results do not prove the central cross-layer provenance-plus-deterministic
 The clean-clone reproducibility workflow [#51578936444](https://github.com/Shrulex/chain2wire-soc/actions/runs/51578936444) audited this manifest at candidate commit `fc42c48819686bb6f6f7cfa26b924c039f101de9`. The audit reported 27 dataset table rows, 6 admitted rows and 4 R1–R4 evidence references. Every admitted row had declared licence and 64-character SHA-256 metadata. Clean-clone artifact `17765730997`, ZIP SHA-256 `4248db9899065320706e28ebb4adeb3e36d6472809ab4e3593c688d48d9b6a46`.
 
 **Important limitation:** the validator checks manifest structure and declared metadata only. It does not download or independently re-hash the external archives, verify publisher-side licence changes, or adjudicate third-party rights. Dataset source records and rights statements must be checked by the researcher before redistribution or non-academic use. The Bastet source is marked CC BY-NC 4.0 and is limited to non-commercial academic research.
+
+
+## SynthChain v4 — candidate archive and IOC line audit (not admitted)
+
+PR [#315](https://github.com/Shrulex/chain2wire-soc/pull/315) merged the pinned v1/v4 acquisition and archive audit. Follow-up PR #317 adds raw-byte verification of IOC source-line references. Exact-head acquisition artifact: [run #51991645834 / artifact #17929121158](https://github.com/Shrulex/chain2wire-soc/actions/runs/51991645834/artifacts/17929121158).
+
+- Latest v4 archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
+- Publisher IOC metadata: 3,223 raw references deduplicate to 2,919 unique file-line records across 22 files/seven scenarios.
+- 2,841 references resolve to unique text archive members and in-range one-indexed lines; 78 references point to binary `SC2/azure_events.parquet` and remain unsupported because no Parquet row-index contract or independently verified CSV/Parquet row equivalence is available.
+- Four SC1 `azure_process.csv` references (lines 65, 75, 78, 86) point to blank lines; no neighboring line contains the literal indicator, and no offset correction is inferred. Thus 2,837 non-empty text-line locations remain.
+- 2,152 text lines contain the literal IOC value as a substring; 685 do not. This is a diagnostic only, not a validity or benign-label decision.
+- 82,094 step-event `source_file` references resolve to archive members, but exact raw-line linkage is not established because the step-event CSVs lack source-line identifiers.
+
+**Admission status: NOT_ADMITTED.** This audit establishes file/line provenance for a bounded subset, not independently adjudicated positive/negative event labels, graph-versus-tabular effectiveness, FPR, or enterprise generalization. Do not use unmatched telemetry as benign.
