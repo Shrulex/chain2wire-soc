@@ -17,11 +17,13 @@ The ZIP inventory contains 200 entries and 457,970,837 uncompressed bytes. The P
 
 ## Publisher-described scope
 
-The appendix describes:
+The appendix and the archive's `artifact/DATA.md` describe:
 - Seven supply-chain attack scenarios (SC1–SC7).
-- Approximately 0.59 million runtime events.
+- 593,729 normalized runtime telemetry records.
 - Eleven telemetry source types.
-- 2,919 manually verified IOC annotations across 22 log files.
+- 2,919 unique records with manually verified IOC labels across 22 log files.
+
+The publisher's per-scenario table reports: SC1 23,534 records / 656 IOC-labelled; SC2 53,978 / 78; SC3 88,674 / 289; SC4 188,270 / 51; SC5 7,453 / 833; SC6 9,774 / 377; SC7 222,046 / 635. The seven IOC-labelled counts sum to 2,919. These are positive IOC matches, not a complete attack/benign label for every telemetry row.
 - Sanitized host, system and network telemetry; IOC ground truth; analysis code; precomputed analysis data; and artifact reproduction scripts.
 
 The appendix explicitly frames the benchmark around single-source observability limits, complementary telemetry fusion, chain-reconstruction failures and sampling sensitivity. It is **not a conventional classifier-training benchmark**. The paper's claims and expected values should be treated as publisher claims to reproduce, not as Chain2Wire's independent results.
