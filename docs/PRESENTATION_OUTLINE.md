@@ -202,3 +202,36 @@ The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed 
 - R3's calibrated ICJ gate sent 166/166 cases to human review; the raw Judge class collapse remains unresolved. R4's quarantine replay committed zero unreviewed candidates but did not improve recall/FPR.
 - Kubernetes manifests and monitoring configuration pass schema/config validation; this does not constitute deployment to a live cluster.
 - Use the published v1.0.0-rc.3 release page for the exact merged commit SHA and 15-workflow exact-main matrix after the release gate completes.
+
+
+---
+
+## Current final-lap presentation update — 26 December 2026
+
+### Slide: engineering status
+- Main baseline: `22a4811507d528a99c31dc17cc3091fafcf47f8c`.
+- Merged: #301 dashboard Chromium E2E (public/read-only only); #302 R2 intake validator; #303 dataset screening; #305 telemetry/Zeek boundary tests; #310 request-boundary and zero-drop sustained-load acceptance.
+- Open: #309 SynthChain audit; #314 LIVE PostgreSQL TTA quarantine with persisted drift evidence and separated producer/stager roles.
+- Superseded PRs #299, #304, #306, #307 and #308 closed unmerged.
+
+### Slide: SynthChain v4 audit and R1 boundary
+- Latest v4 archive integrity verified: SHA-256 `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
+- 2,919 unique positive IOC file-line records from 3,223 raw references across 7 scenarios and 22 files.
+- Separate step-event evidence: 82,094 rows in SC1/SC2/SC4 only.
+- Step-event source paths are publisher absolute paths; all 82,094 rows map uniquely to archive members, but no source-line IDs exist. No direct IOC-to-step row join is established.
+- Publisher's 74-to-21 reduction is candidate volume, not detector accuracy. Unmatched events remain unknown.
+- No graph-vs-tabular effectiveness result or full PR/build/container provenance lift.
+
+### Slide: research findings
+- R1 partial: a scenario-grouped positive-only protocol exists; no defensible benign FPR or full-thesis experiment.
+- R2 open: existing execution labels are not independent; PR #302 validates intake metadata only.
+- R3 negative: TF-IDF outperformed text-only LLM/ICJ; Judge class collapse and prompt-order sensitivity remain; fail-closed policy routed 166/166 to human review.
+- R4 no detection lift: quarantine improves update safety; TTA remains disabled and disconnected from scorer pending a real model/feature contract and independent efficacy evaluation.
+
+### Slide: operational readiness
+- CI covers worker restart, PostgreSQL/MinIO dependency outages, offset retention/replay, and same-stack restore drills.
+- The previous sustained-load run failed at 9,400 accepted writes with 200 dropped iterations. The 9,500 accepted-write and zero-drop thresholds remain mandatory; PR #310's higher VU/token ceiling is under exact-head validation.
+- Production LIVE remains no-go: independent off-site backup/key custody, separate-host DR/multi-host failover, external identity/DNS/certificates, independent penetration test, authenticated LIVE browser acceptance, SLO/incident-response and operator sign-off remain external.
+
+### Closing statement
+Chain2Wire-SOC is a substantial engineering/lab platform, not a 100%-complete or production-certified SOC. Its research contribution must be presented with the current R1/R2 limitations and the negative R3/R4 results intact. Do not claim the central cross-layer provenance hypothesis is proven.
