@@ -2,7 +2,9 @@ import http from "k6/http";
 import { check } from "k6";
 import { Counter } from "k6/metrics";
 
-const ingestPosts = new Counter("live_ingest_posts");
+const ingestPosts = new Counter("live_ingest_posts"); // accepted writes only
+const ingestAttempts = new Counter("live_ingest_attempts");
+const ingestRetries = new Counter("live_ingest_retries");
 const overviewReads = new Counter("live_overview_reads");
 const tokens = JSON.parse(__ENV.K6_INGEST_TOKENS_JSON || "[]");
 const base = __ENV.LIVE_API_URL || "http://127.0.0.1:8010";
@@ -64,7 +66,7 @@ export default function () {
     app_proto: "tls",
   }) + "\n";
 
-  const write = http.post(base + "/v1/telemetry", payload, {
+  const requestOptions = {
     headers: {
       Authorization: "Bearer " + vuToken,
       "X-Source-Format": "suricata-eve-json",
@@ -73,10 +75,28 @@ export default function () {
       "Content-Type": "application/x-ndjson",
     },
     timeout: "5s",
-  });
-  ingestPosts.add(1);
+  };
+
+  // Retry only transient transport/broker/backpressure responses. The exact
+  // payload bytes stay unchanged, so the API's content-addressed event IDs
+  // make an ambiguous timeout safe to replay at the worker's idempotency gate.
+  let write = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    write = http.post(base + "/v1/telemetry", payload, requestOptions);
+    ingestAttempts.add(1, { status: String(write.status) });
+    if (write.status === 202 || write.status === 207) {
+      ingestPosts.add(1);
+      break;
+    }
+    const transient = write.status === 0 || write.status === 429 ||
+      write.status === 500 || write.status === 502 ||
+      write.status === 503 || write.status === 504;
+    if (!transient || attempt === 2) break;
+    ingestRetries.add(1, { status: String(write.status) });
+    sleep(0.25 * (attempt + 1));
+  }
   check(write, {
-    "LIVE telemetry accepted": (r) => r.status === 202 || r.status === 207,
+    "LIVE telemetry accepted": (r) => r !== null && (r.status === 202 || r.status === 207),
   });
 
   if (__ITER % 5 === 0) {
