@@ -902,3 +902,51 @@ def test_live_telemetry_rejects_oversized_body_before_publish(monkeypatch):
 
     assert response.status_code == 413
     assert publisher.messages == []
+
+
+
+def test_live_drift_context_write_is_restricted_to_ingestor_or_admin(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    monkeypatch.setenv(
+        "SOC_JWT_SIGNING_KEYS",
+        json.dumps({"test-live": "ci-live-test-jwt-secret-0123456789abcdef"}),
+    )
+    monkeypatch.setenv("SOC_JWT_ISSUER", "https://identity.example.test/")
+    monkeypatch.setenv("SOC_JWT_AUDIENCE", "chain2wire-live")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    payload = {
+        "record_type": "flow_drift_observation",
+        "payload": {
+            "event_id": "drift-role-check-1",
+            "scenario_id": "role-check-scenario",
+            "timestamp": "2026-12-20T10:00:00Z",
+            "window_id": "role-check-window",
+            "sample_count": 120,
+            "feature_names": ["mean_packet_bytes"],
+            "drift_features": ["mean_packet_bytes"],
+            "feature_p_values": {"mean_packet_bytes": 0.001},
+            "family_alpha": 0.01,
+            "per_feature_alpha": 0.005,
+            "payload_bytes_used": False,
+            "attack_labels_present": False,
+            "online_model_adaptation": False,
+        },
+    }
+
+    with TestClient(app) as client:
+        analyst = client.post(
+            "/v1/context", json=payload,
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Analyst")},
+        )
+        ingestor = client.post(
+            "/v1/context", json=payload,
+            headers={"Authorization": "Bearer " + _jwt_for_test(role="Ingestor")},
+        )
+
+    assert analyst.status_code == 403
+    assert ingestor.status_code == 200
+    assert len(publisher.messages) == 1
+    assert publisher.messages[0][1]["record_type"] == "flow_drift_observation"
