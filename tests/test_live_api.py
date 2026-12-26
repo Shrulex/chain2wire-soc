@@ -786,8 +786,8 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
             self.staged = None
             self.reviewed = None
 
-        def stage(self, features, *, drift_detected, anomaly_score, source_event_id, principal):
-            self.staged = (features, drift_detected, anomaly_score, source_event_id, principal.subject)
+        def stage(self, features, *, drift_event_id, anomaly_score, source_event_id, principal):
+            self.staged = (features, drift_event_id, anomaly_score, source_event_id, principal.subject)
             return {"candidate_id": "a" * 64, "status": "quarantined"}
 
         def list_candidates(self, *, status="pending", limit=100):
@@ -829,7 +829,7 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
     with TestClient(app) as client:
         client.app.state.live_tta_quarantine = tta
         staged = client.post("/v1/tta/candidates", json={
-            "source_event_id": "event-1", "features": [0.1, 0.2], "drift_detected": True, "anomaly_score": 0.01,
+            "source_event_id": "event-1", "drift_event_id": "drift-1", "features": [0.1, 0.2], "anomaly_score": 0.01,
         }, headers={"Authorization": "Bearer verified-token"})
         queue = client.get("/v1/tta/candidates", headers={"Authorization": "Bearer verified-token"})
         reviewed = client.post("/v1/tta/candidates/" + "a" * 64 + "/review", json={
@@ -859,6 +859,6 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
     assert transformed.json()["features"] == [0.2, 0.4]
     assert rollback_denied.status_code == 403
     assert revoked_state.status_code == 401
-    assert tta.staged == ([0.1, 0.2], True, 0.01, "event-1", "analyst-1")
+    assert tta.staged == ([0.1, 0.2], "drift-1", 0.01, "event-1", "analyst-1")
     assert tta.reviewed == ("a" * 64, "analyst-1", "Analyst", True, 0)
     assert all(tenant == "LIVE" for tenant, _roles in calls)
