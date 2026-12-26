@@ -244,6 +244,18 @@ class PostgresTtaQuarantine:
                 ).fetchone()
                 if candidate is None or candidate["status"] != "pending":
                     raise TtaCandidateConflict("candidate is not pending or does not exist")
+                staged_by = conn.execute(
+                    """SELECT actor_subject FROM live_tta_audit
+                       WHERE tenant_id='LIVE' AND candidate_id=%s AND action='staged'
+                       ORDER BY sequence ASC LIMIT 1""",
+                    (candidate_id,),
+                ).fetchone()
+                if staged_by is None:
+                    raise TtaCandidateConflict("candidate has no durable staging audit identity")
+                if staged_by["actor_subject"] == principal.subject:
+                    raise TtaAuthorizationError(
+                        "candidate staging and approval require different authenticated operators"
+                    )
                 if int(candidate["model_version_at_stage"]) != version:
                     raise TtaStaleModelVersion("candidate was staged against a stale model version")
                 if not benign_confirmed:
