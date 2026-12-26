@@ -270,3 +270,14 @@ def test_candidate_cannot_be_staged_without_observed_drift(gate):
         gate.stage([0.1, 0.2], drift_detected=False, anomaly_score=0.01,
                    source_event_id="no-drift-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
+
+
+def test_candidate_requires_existing_flow_alert_provenance(gate):
+    with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_alert"):
+        gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01,
+                   source_event_id="missing-event", principal=principal())
+    insert_source_event(gate, "code-event", event_type="code_alert")
+    with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_alert"):
+        gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01,
+                   source_event_id="code-event", principal=principal())
+    assert gate.list_candidates(status="pending") == []
