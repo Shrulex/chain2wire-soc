@@ -55,7 +55,7 @@ def principal(subject="analyst-1", role="Analyst", tenant="LIVE"):
 
 
 def stage(gate, source="evt-1", actor=None):
-    return gate.stage([0.1, 0.2], anomaly_score=0.01, source_event_id=source,
+    return gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01, source_event_id=source,
                       principal=actor or principal())
 
 
