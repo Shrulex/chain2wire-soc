@@ -182,6 +182,7 @@ def create_app(
                 "telemetry:write": ("Admin", "Ingestor"),
                 "alert:write": ("Admin", "Ingestor", "Analyst"),
                 "context:write": ("Admin", "Ingestor", "Analyst"),
+                "drift:write": ("Admin", "Ingestor"),
                 "live:read": ("Admin", "Read-Only", "Ingestor", "Analyst"),
             }[scope]
             try:
@@ -202,6 +203,7 @@ def create_app(
             "telemetry:write": config.ingest_token,
             "alert:write": config.alert_token,
             "context:write": config.alert_token,
+            "drift:write": config.alert_token,
             "live:read": config.read_token,
         }
         expected = tokens[scope]
@@ -382,14 +384,15 @@ def create_app(
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
         """Accept strict PR/build/Zeek/drift context; drift remains non-alert evidence."""
-        fingerprint = authenticate(authorization, "context:write", request)
-        repo, objects, bus = state(request)
-        rate_limit(repo, "context:write", fingerprint, config.alert_rpm)
         if record_request.record_type not in {"pull_request", "build_scenario", "zeek_connection", "flow_drift_observation"}:
             raise HTTPException(
                 status_code=422,
                 detail="LIVE context endpoint accepts only pull_request, build_scenario, zeek_connection or flow_drift_observation records",
             )
+        scope = "drift:write" if record_request.record_type == "flow_drift_observation" else "context:write"
+        fingerprint = authenticate(authorization, scope, request)
+        repo, objects, bus = state(request)
+        rate_limit(repo, scope, fingerprint, config.alert_rpm)
         if not isinstance(record_request.payload.get("event_id"), str) or not record_request.payload["event_id"].strip():
             raise HTTPException(
                 status_code=422,
@@ -561,7 +564,7 @@ def create_app(
     def stage_tta_candidate(candidate: TtaCandidateInput, request: Request,
                             authorization: str | None = Header(default=None)) -> dict[str, Any]:
         _repo, tta = tta_dependencies(request)
-        principal = tta_authenticate(authorization, request, ("Admin", "Analyst", "Ingestor"))
+        principal = tta_authenticate(authorization, request, ("Admin", "Analyst"))
         try:
             result = tta.stage(candidate.features, drift_event_id=candidate.drift_event_id,
                 anomaly_score=candidate.anomaly_score, source_event_id=candidate.source_event_id,
