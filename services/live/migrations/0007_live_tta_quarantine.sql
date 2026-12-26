@@ -1,4 +1,23 @@
 -- Authenticated, tenant-pinned and transactional LIVE TTA quarantine.
+
+-- Persist distribution-only drift observations in the LIVE event ledger. These
+-- are context records, never alerts or incident verdicts.
+ALTER TABLE live_events
+    DROP CONSTRAINT IF EXISTS live_events_event_type_check;
+
+ALTER TABLE live_events
+    ADD CONSTRAINT live_events_event_type_check
+    CHECK (
+        event_type IN (
+            'security_telemetry',
+            'code_alert',
+            'flow_alert',
+            'zeek_connection',
+            'pull_request',
+            'build_scenario',
+            'flow_drift_observation'
+        )
+    );
 CREATE TABLE IF NOT EXISTS live_tta_model_state (
     tenant_id TEXT PRIMARY KEY CHECK (tenant_id = 'LIVE'),
     model_id TEXT NOT NULL,
