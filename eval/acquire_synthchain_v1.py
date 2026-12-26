@@ -126,7 +126,7 @@ def acquire_and_inventory() -> dict[str, Any]:
                     if suffix == ".md" and PurePosixPath(info.filename).name.lower() == "readme.md":
                         summary["preview"] = decoded[:12_000]
                     elif suffix in {".csv", ".tsv"}:
-                        delimiter = "\\t" if suffix == ".tsv" else ","
+                        delimiter = "\t" if suffix == ".tsv" else ","
                         reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
                         summary["columns"] = reader.fieldnames or []
                         row_count = 0
