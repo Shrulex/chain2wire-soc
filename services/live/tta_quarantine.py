@@ -299,6 +299,34 @@ class PostgresTtaQuarantine:
                             details={"previous_model_version": expected_model_version})
                 return {"status": "rolled_back", "model_version": new_version}
 
+    def list_candidates(self, *, status: str = "pending", limit: int = 100) -> list[dict[str, Any]]:
+        """Return a bounded, tenant-pinned review queue for authenticated analysts."""
+        if status not in {"pending", "approved", "rejected", "rolled_back"}:
+            raise ValueError("unsupported TTA candidate status")
+        if not 1 <= int(limit) <= 500:
+            raise ValueError("candidate limit must be between 1 and 500")
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """SELECT candidate_id, source_event_id, features, anomaly_score,
+                          status, model_version_at_stage, reviewed_model_version,
+                          reviewer_subject, reviewer_role, review_reason, created_at, reviewed_at
+                   FROM live_tta_candidates
+                   WHERE tenant_id='LIVE' AND status=%s
+                   ORDER BY created_at, candidate_id
+                   LIMIT %s""",
+                (status, int(limit)),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            if isinstance(item["features"], str):
+                item["features"] = json.loads(item["features"])
+            for field in ("created_at", "reviewed_at"):
+                if item[field] is not None and hasattr(item[field], "isoformat"):
+                    item[field] = item[field].isoformat()
+            result.append(item)
+        return result
+
     def transform(self, values: Sequence[float]) -> list[float]:
         """Normalize features using the durable, currently approved LIVE model state."""
         state = self.state()
