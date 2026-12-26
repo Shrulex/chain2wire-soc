@@ -42,3 +42,24 @@ def test_ioc_summary_handles_nested_lists_and_unknown_shapes():
     result = summarize_ioc_ground_truth([{"tactic": "Execution"}, {"tactic": "Persistence"}])
     assert result["root_type"] == "list"
     assert result["safe_categorical_counts"]["tactic"] == {"Execution": 1, "Persistence": 1}
+
+
+
+def test_ioc_summary_counts_unique_file_line_records_per_scenario():
+    from eval.acquire_synthchain_latest_release import summarize_ioc_ground_truth
+
+    result = summarize_ioc_ground_truth({
+        "_metadata": {"total_unique_ioc_records": 3, "line_indexing": "one-indexed"},
+        "sc1": {
+            "files": {
+                "a.csv": {"iocs": [{"type": "ip", "lines": [1, 2, 2]}]},
+                "b.csv": {"iocs": []},
+            }
+        },
+        "sc2": {"files": {"c.json": {"iocs": [{"type": "hash", "lines": [4]}]}}},
+    })
+    assert result["metadata_summary"]["total_unique_ioc_records"] == 3
+    assert result["scenario_stats"]["SC1"]["unique_file_line_records"] == 2
+    assert result["scenario_stats"]["SC1"]["annotated_line_references"] == 3
+    assert result["scenario_stats"]["SC1"]["files_without_iocs"] == 1
+    assert result["scenario_stats"]["SC2"]["unique_file_line_records"] == 1
