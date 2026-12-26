@@ -183,3 +183,8 @@ For all matrices below, rows are true classes and columns are predicted classes 
 | DoS | 0 | 0 | 0 | 0 | 0 | 0 | 44 |
 | Input Validation | 0 | 0 | 0 | 0 | 0 | 0 | 34 |
 | Logic error | 0 | 0 | 0 | 0 | 0 | 0 | 21 |
+
+
+## v1.0.0-rc.3 exact-main result superseding earlier snapshots
+
+**Workflow:** [#51773580129](https://github.com/Shrulex/chain2wire-soc/actions/runs/51773580129), exact main SHA `417b6b5f10d4bb021d9d71371b87e001aa024672`. The final 166-row, 42-repository four-fold evaluation gives TF-IDF macro-F1 **0.2815** (95% group-bootstrap CI **0.2291–0.3393**) and text-only LLM **0.0895** (CI **0.0484–0.1300**). The calibrated ICJ order-stability gate abstained on **166/166** rows (100% human review) because all four validation folds failed the predeclared Wilson precision lower-bound threshold of 0.70. Raw forward-order Judge output still selected Access Control on **162/166**; reverse-order diagnostic macro-F1 was **0.1147**, below TF-IDF. This is fail-closed routing, not a successful classifier fix. Use the release page for this final run; older numbers in this file are historical.
