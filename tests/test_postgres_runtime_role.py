@@ -62,3 +62,15 @@ def test_runtime_rls_migration_removes_legacy_permissive_policies():
     assert "FROM pg_policies" in migration
     assert "DROP POLICY %I ON %I.%I" in migration
     assert "PostgreSQL OR-combines permissive policies" in migration
+
+
+def test_live_tta_runtime_grants_are_minimal_and_audit_is_append_only():
+    script = ROLE_SETUP.read_text(encoding="utf-8")
+
+    assert (
+        "GRANT SELECT, INSERT, UPDATE ON TABLE public.live_tta_model_state, "
+        "public.live_tta_candidates TO %I"
+    ) in script
+    assert "GRANT SELECT, INSERT ON TABLE public.live_tta_audit TO %I" in script
+    assert "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.live_tta_audit" not in script
+    assert "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.live_tta_candidates" not in script
