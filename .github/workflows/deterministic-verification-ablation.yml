@@ -72,4 +72,5 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-<!-- rc.4-final-sweep: final exact-main evidence validation marker -->
+
+# rc.4-final-sweep: final exact-main evidence validation marker.
