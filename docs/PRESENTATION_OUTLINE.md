@@ -1,8 +1,38 @@
+## Canonical release evidence — v1.0.0-rc.3
+
+**Exact final `main` commit:** `417b6b5f10d4bb021d9d71371b87e001aa024672`  
+**Annotated tag:** [`v1.0.0-rc.3`](https://github.com/Shrulex/chain2wire-soc/tree/v1.0.0-rc.3)  
+**Published GitHub prerelease:** https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3  
+**Release-gate run:** [#51778834042](https://github.com/Shrulex/chain2wire-soc/actions/runs/51778834042)  
+**Pull requests:** zero open at release-gate time.  
+**CI:** all 15 required push-triggered workflows passed on the exact tagged SHA. The complete exact-SHA matrix is embedded in the published release body; this release body is the canonical run-ID index. The release gate also verifies zero open PRs. Repeated/cancelled release-gate attempts are not part of the 15-workflow matrix.
+
+### Final bounded research findings
+
+- **R1 — partial / central provenance claim untested.** Flow-interaction GraphSAGE on TQH-C2 Testbed-D: three-seed AP 0.9559–1.0000 and F1 0.9640–0.9934. Independent CESNET benign FPR: frozen GraphSAGE 78.8984% versus edge-logistic 8.0074%; after validation-only W44–W46 calibration and untouched W47 test: 4.8193% versus 4.8143%. CESNET has no attack labels. No direct PR/build/container cross-layer provenance-versus-tabular ablation has been run.
+- **R2 — open.** The verifier ablation still has four mechanism rows from two Forge and two package executions; the labels derive from the same runtime evidence consumed by the verifier. No independent execution-group effectiveness estimate, valid grouped bootstrap CI, or independent FP/FN analysis is supported.
+- **R3 — fail-closed, classifier unresolved.** Four-fold repository-disjoint Bastet evaluation: 166 single-tag rows across 42 repository groups. TF-IDF macro-F1 0.2815 (95% group-bootstrap CI 0.2291–0.3393); text-only LLM 0.0895 (0.0484–0.1300). ICJ abstained on 166/166 (100% human review) because every validation fold failed the predeclared Wilson precision lower-bound threshold of 0.70. Raw forward-order Judge chose Access Control on 162/166; reverse-order diagnostic macro-F1 0.1147, below TF-IDF. Safe abstention is not a successful automated triage model.
+- **R4 — quarantine safety primitive passes; no detection lift.** On 11,528 TQH-C2 Testbed-D flows, frozen and quarantined-without-review TTA both achieved recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; group-bootstrap 95% CIs: recall 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57 s. Confidence-only self-training accepted 8 malicious updates across three seeds and 100/9,820 forced-drift attack attempts; durable quarantine committed zero unreviewed updates, rejected 5,184 over-capacity attempts, and rollback left no pending/committed candidates. Detection effectiveness remains poor and LIVE reviewer auth integration remains open.
+
+### Engineering and production boundary
+
+The exact-main matrix validates CPU/contract tests, security audits, dual-runtime Compose, GraphSAGE/TTA/ICJ/verifier experiments, three-broker single-host failover, encrypted PostgreSQL backup/cross-runner restore, clean clone, local TLS, Keycloak OIDC/RBAC lifecycle, Kubernetes manifest/schema/config validation and CISA KEV compatibility. The 10-minute single-host workload recorded 9,600 writes and 1,928 reads, zero dropped iterations/failures, p95 46.99 ms and p99 169.24 ms; three-broker single-host recovery restored 900/900 acknowledged records. These are bounded lab results, not production SLOs or multi-host availability.
+
+Kubernetes manifests, TLS ingress, NetworkPolicies, PDB/HPA, restricted pods, migration Job and monitoring configs are validated but not applied to an operator-owned cluster. Compose LIVE is single-host. Independently administered off-site backup/retention and offline key custody, production DNS/CA/IdP secrets, multi-host cluster, browser E2E, independent pentest, external reviewer adjudication and operator sign-off remain unperformed.
+
+**Verdict: NOT 100% READY.** Engineering lab release acceptance passed. R1–R3 remain research blockers; R4 has no detection lift. Production LIVE is NO-GO until external deployment/security/operations gates are completed. No paid service is required to reproduce the CI/lab evidence; real deployment requires operator-owned infrastructure and human sign-off.
+
+---
+
 # Chain2Wire-SOC — Presentation Outline
 
 **Audience:** final-year project review / technical examiner  
 **Target length:** 15 slides, 10–12 minutes  
-**Status:** consolidated technical presentation outline, 25 December 2026. Prior exact-main snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d` ([v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2)); this predates PR #296. The final merged SHA and exact 15-workflow matrix are published in the v1.0.0-rc.3 GitHub Release. Refresh screenshots and run the clean-clone demo on the release tag before viva.
+**Status:** consolidated research/technical document for supervisor and examiner review; not peer-reviewed publication acceptance or production certification.nsolidated technical presentation outline, 25 December 2026. Prior exact-main snapshot: `197128b2e9f9bff670a29caa44ae54d32d87f34d` ([v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2)); this predates PR #296. The final merged SHA and exact 15-workflow matrix are published in the v1.0.0-rc.3 GitHub Release. Refresh screenshots and run the clean-clone demo on the release tag before viva.
+
+## Historical snapshot — superseded by the canonical v1.0.0-rc.3 release evidence
+
+The earlier snapshot below is retained only as a historical audit trail. It is not the final-main run matrix or final experiment result. Use the canonical release addendum at the beginning of this document and the published release page for the final commit, 15-workflow matrix, and final R1–R4 findings.
 
 ## Final-main evidence snapshot — 25 December 2026
 
