@@ -798,7 +798,7 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
             return {"candidate_id": candidate_id, "status": "approved", "model_version": 1}
 
         def state(self):
-            return {"tenant_id": "LIVE", "model_id": "wire-test-v1", "model_version": 1}
+            return {"tenant_id": "LIVE", "model_id": "wire-test-v1", "model_version": 1, "feature_names": ["mean_packet_bytes", "p95_iat_ms"]}
 
         def transform(self, features):
             return [float(value) * 2 for value in features]
