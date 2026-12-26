@@ -139,3 +139,30 @@ def test_ioc_line_manifest_does_not_guess_ambiguous_or_out_of_range_lines():
     assert result["all_references_resolve"] is False
     assert result["totals"]["missing_or_ambiguous_files"] == 1
     assert result["totals"]["mapped_lines"] == 0
+
+
+def test_ioc_line_manifest_flags_blank_annotation_without_shifting_its_line_number():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("root/sanidata/sc1/a.csv", "header\\nknown-indicator\\n\\nbenign\\n")
+    archive_bytes.seek(0)
+    payload = {
+        "_metadata": {"total_unique_ioc_records": 1},
+        "sc1": {"files": {"a.csv": {"iocs": [
+            {"type": "domain", "value": "known-indicator", "lines": [3]}
+        ]}}},
+    }
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        result = build_ioc_line_manifest(payload, archive, members)
+    assert result["all_references_resolve"] is True
+    assert result["all_references_are_nonempty"] is False
+    blank = result["file_reports"][0]["empty_line_references"][0]
+    assert blank["line_number_1_indexed"] == 3
+    assert blank["previous_literal_indicator_match"] is True
+    assert blank["next_literal_indicator_match"] is False
