@@ -1,6 +1,8 @@
 # Chain2Wire-SOC — execution and release tracker
 
 **Canonical final-main SHA and 15-workflow matrix:** published in the immutable [v1.0.0-rc.4 release](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
+**Tracker baseline:** `63d117cfeea789ea200cc136b1c576e76db8ffb0` (main commit from which this final evidence reconciliation branch was created).  
+**Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (v1.0.0-rc.3 release target).  
 **Current published research/lab release:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
 **Policy:** zero-purchase, open-source tooling, public datasets, reproducible local/CI only. Never treat a green workflow as proof of a research hypothesis or production deployment.
 
