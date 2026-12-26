@@ -228,6 +228,7 @@ class FlowDriftObservation(EventEnvelope):
     sample_count: int = Field(ge=1)
     feature_names: list[str] = Field(min_length=1)
     drift_features: list[str] = Field(default_factory=list)
+    feature_values: dict[str, float] = Field(default_factory=dict)
     feature_p_values: dict[str, float | None]
     family_alpha: float = Field(gt=0.0, lt=1.0)
     per_feature_alpha: float = Field(gt=0.0, lt=0.01)
