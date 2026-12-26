@@ -108,7 +108,7 @@ def test_ioc_line_manifest_binds_one_indexed_positive_lines_to_exact_archive_byt
         members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
         result = build_ioc_line_manifest(payload, archive, members)
     assert result["count_matches_publisher_metadata"] is True
-    assert result["all_references_resolve"] is True
+    assert result["all_references_resolve"] is True, result
     assert result["totals"]["mapped_lines"] == 1
     line = result["line_manifest"][0]
     assert line["line_number_1_indexed"] == 2
