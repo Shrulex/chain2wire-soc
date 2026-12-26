@@ -169,13 +169,23 @@ class PostgresTtaQuarantine:
                     "SELECT model_version FROM live_tta_model_state WHERE tenant_id='LIVE' FOR UPDATE"
                 ).fetchone()
                 source_event = conn.execute(
-                    """SELECT event_type FROM live_events
+                    """SELECT event_type, payload FROM live_events
                        WHERE tenant_id='LIVE' AND event_id=%s""",
                     (source_event_id,),
                 ).fetchone()
                 if source_event is None or source_event["event_type"] != "flow_alert":
                     raise TtaCandidateConflict(
                         "TTA candidate must reference an existing persisted LIVE flow_alert event"
+                    )
+                event_payload = source_event["payload"]
+                if isinstance(event_payload, str):
+                    event_payload = json.loads(event_payload)
+                persisted_score = event_payload.get("anomaly_score") if isinstance(event_payload, dict) else None
+                if persisted_score is None or not math.isfinite(float(persisted_score)) or not math.isclose(
+                    float(persisted_score), score, rel_tol=0.0, abs_tol=1e-9
+                ):
+                    raise TtaCandidateConflict(
+                        "candidate anomaly score must match the persisted flow-alert score"
                     )
                 if state is None:
                     raise RuntimeError("LIVE TTA model state has not been initialized")
