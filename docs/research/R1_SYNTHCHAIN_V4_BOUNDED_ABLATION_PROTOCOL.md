@@ -1,0 +1,66 @@
+# R1 bounded SynthChain v4 ablation protocol
+
+**Status:** protocol draft for a bounded runtime-telemetry reconstruction study. It is not an admission decision, a completed experiment, or a replacement for the full PR/build/container provenance hypothesis.
+
+## 1. What this dataset can test
+
+SynthChain public v4 contains 593,729 normalized runtime telemetry records across seven controlled software-supply-chain scenarios and 11 telemetry source types. Its publisher-verified IOC ground truth contains 2,919 unique positive file-line records across 22 files. The separate step-event excerpts contain 82,094 rows but only for SC1, SC2 and SC4.
+
+This supports a bounded question:
+
+> On identical sanitized multi-source runtime telemetry, does an explicit event-relationship graph improve reconstruction/coverage of publisher-labelled IOC events and manually documented attack-step evidence compared with a tabular event representation?
+
+It does **not** directly test whether Chain2Wire's PR/build/container provenance edges improve enterprise SOC attack detection. The public artifact does not establish a complete PR/build/container provenance corpus.
+
+## 2. Ground-truth contract
+
+- Parse `iocs/ioc_ground_truth.json` using the publisher's line-index contract: all line numbers are one-indexed; CSV line 1 is the header; NDJSON line 1 is the first record.
+- Deduplicate repeated IOC references within each file by unique line number, not across files. The publisher metadata reports 2,919 unique file-line records from 3,223 raw IOC line references.
+- Keep the 2,919 IOC-labelled file-line records as positive evidence only.
+- A record not listed in the IOC ground truth is **unknown**, not benign.
+- The publisher's 74-to-21 candidate-window result is a candidate-volume proxy. Its attack/benign labels derive from scenario attack intervals, not independent per-event adjudication.
+- Use the case-evidence step labels only for their documented scenarios (SC1, SC2, SC4). Do not impute missing steps in SC3/SC5/SC6/SC7 as negatives.
+- Preserve source-file and line-number references as provenance; do not treat timestamps, host/user equality or endpoint similarity as causal proof.
+
+## 3. Paired comparison
+
+Use the same raw records, normalized fields, IOC positives, scenario groups and train/validation/test allocation in both arms.
+
+| Arm | Representation | Permitted relationships |
+|---|---|---|
+| T — tabular baseline | Per-event feature rows | Same timestamp, process, flow, source, file and network fields available to G |
+| G — graph | Event nodes plus typed relationships | Explicit process/parent, stable flow/UID, file/hash and source-reference relationships only; temporal/IP/user-only edges remain contextual features and must not be described as causal |
+
+The tabular arm must receive the same evidence fields as the graph arm. Do not give the graph arm extra labels, extra sources or a larger time window.
+
+## 4. Grouping and leakage controls
+
+- Group by scenario (SC1–SC7); never split individual events randomly across train and test.
+- Freeze the split manifest before feature/model selection.
+- Report all seven per-scenario outcomes. A seven-group benchmark is too small for broad enterprise generalization claims.
+- Do not bootstrap 593,729 event rows as if they were independent.
+- Do not train against `ana/total_scenarios.csv`, `paper_claims.json`, precomputed chain outputs or publisher reconstruction metrics as if they were independent labels.
+- If using publisher tagger/graph code as a baseline, pin its archive SHA-256 and report its exact version/configuration. Do not silently reuse its outputs as labels.
+
+## 5. Metrics that are defensible
+
+Primary, positive-label metrics:
+- IOC-positive recall/coverage at the file-line level.
+- Scenario-level recall and source coverage.
+- Reconstruction of documented attack-step evidence, but only for SC1/SC2/SC4 and only against the published step-event subset.
+- Per-scenario graph connectivity and evidence-path completeness, with explicit edge-type breakdown.
+
+Do not report FPR, specificity, precision over all events, or false-positive reduction unless a genuinely labelled benign cohort is identified and independently reviewed. Unmatched events remain unknown. Candidate-volume reduction may be reported only as the publisher-defined time-window proxy, not detector accuracy.
+
+## 6. Required preflight before running
+
+1. Complete the latest v4 audit and verify the IOC metadata/per-scenario dedup counts.
+2. Review `artifact/CLAIMS.md`, `DATA.md`, `SECURITY.md`, root `LICENSE`, `ana/labeling/rules.py`, `tagger.py`, `ana/recons/event_graph.py`, `chain_builder.py`, `candidate_reduction.py` and `benign_fp_eval.py`.
+3. Reproduce publisher fast tables with `make smoke`, `make reproduce-report`, `make verify` in a no-secrets, non-privileged, offline-after-install CI job; upload only logs and derived summary outputs.
+4. Resolve all IOC source-file references to exact normalized event records and verify line offsets.
+5. Freeze the scenario-group split and comparison protocol.
+6. Run the paired graph/tabular study and preserve per-scenario outputs and exclusions.
+
+## 7. Full-thesis limitation
+
+Even a successful v4 graph-versus-tabular result would establish only a bounded multi-source runtime-telemetry reconstruction result. It would not prove the complete Chain2Wire thesis about PR/build/container provenance or deterministic verification. That requires a separate labelled cohort with explicit source/build/container evidence and independent adjudication.

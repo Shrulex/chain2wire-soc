@@ -1,0 +1,365 @@
+"""Acquire and audit the publisher's latest SynthChain concept release.
+
+The script downloads the pinned Zenodo record 23884315, verifies both publisher
+MD5 values, computes SHA-256, inventories the ZIP without extraction/execution,
+summarizes event-step annotation coverage, and extracts text from the published
+Artifact Appendix PDF. It never publishes the raw dataset archive.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import re
+import urllib.request
+import zipfile
+from pathlib import PurePosixPath
+from typing import Any
+
+RECORD_ID = 23884315
+RECORD_API = f"https://zenodo.org/api/records/{RECORD_ID}"
+EXPECTED = {
+    "SynthChain-CCS26-AE.zip": {
+        "size": 37_510_303,
+        "md5": "7a88fc85a1996327776d67aca8a46679",
+        "max_bytes": 100_000_000,
+    },
+    "Artifact Appendix.pdf": {
+        "size": 429_660,
+        "md5": "c6b045aab571c815c7dd63fe8fb0b2f6",
+        "max_bytes": 10_000_000,
+    },
+}
+MAX_MEMBERS = 20_000
+MAX_UNCOMPRESSED = 2_000_000_000
+CHUNK = 1024 * 1024
+
+
+class AuditError(RuntimeError):
+    pass
+
+
+def read_url(url: str, limit: int) -> bytes:
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "Chain2Wire-SOC-research-audit/1.0"}
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        payload = response.read(limit + 1)
+    if len(payload) > limit:
+        raise AuditError(f"response exceeds configured limit of {limit} bytes")
+    return payload
+
+
+def safe_path(name: str) -> bool:
+    path = PurePosixPath(name)
+    return not path.is_absolute() and ".." not in path.parts and not re.match(r"^[A-Za-z]:", name)
+
+
+def get_file_entries(metadata: dict[str, Any]) -> list[dict[str, Any]]:
+    section = metadata.get("files", [])
+    entries = section.get("entries", []) if isinstance(section, dict) else section
+    if not isinstance(entries, list):
+        raise AuditError("Zenodo files metadata has an unsupported shape")
+    return [item for item in entries if isinstance(item, dict)]
+
+
+def summarize_ioc_ground_truth(value: Any) -> dict[str, Any]:
+    field_names: set[str] = set()
+    list_lengths: dict[str, int] = {}
+    categorical_counts: dict[str, dict[str, int]] = {}
+    safe_categories = {
+        "scenario", "scenario_id", "scenario_name", "type", "ioc_type",
+        "step", "label", "category", "tactic", "technique",
+    }
+
+    def walk(node: Any, path: str = "$") -> None:
+        if isinstance(node, list):
+            list_lengths[path] = len(node)
+            for index, item in enumerate(node):
+                walk(item, f"{path}[{index}]")
+        elif isinstance(node, dict):
+            for key, item in node.items():
+                field_names.add(str(key))
+                normalized = str(key).strip().lower()
+                if normalized in safe_categories and isinstance(item, (str, int, float)):
+                    label = str(item)[:120]
+                    counts = categorical_counts.setdefault(normalized, {})
+                    counts[label] = counts.get(label, 0) + 1
+                else:
+                    walk(item, f"{path}.{key}")
+
+    walk(value)
+    scenario_stats: dict[str, dict[str, Any]] = {}
+    if isinstance(value, dict):
+        for scenario_id in (f"sc{index}" for index in range(1, 8)):
+            scenario = value.get(scenario_id, {})
+            files = scenario.get("files", {}) if isinstance(scenario, dict) else {}
+            if not isinstance(files, dict):
+                continue
+            file_count = len(files)
+            files_with_iocs = 0
+            definition_count = 0
+            annotated_line_references = 0
+            unique_file_line_records = 0
+            for file_info in files.values():
+                if not isinstance(file_info, dict):
+                    continue
+                iocs = file_info.get("iocs", [])
+                if not isinstance(iocs, list):
+                    continue
+                if iocs:
+                    files_with_iocs += 1
+                definition_count += len(iocs)
+                unique_lines: set[str] = set()
+                for ioc in iocs:
+                    if not isinstance(ioc, dict):
+                        continue
+                    lines = ioc.get("lines", [])
+                    if isinstance(lines, list):
+                        annotated_line_references += len(lines)
+                        unique_lines.update(str(line) for line in lines)
+                unique_file_line_records += len(unique_lines)
+            scenario_stats[scenario_id.upper()] = {
+                "files": file_count,
+                "files_with_iocs": files_with_iocs,
+                "files_without_iocs": file_count - files_with_iocs,
+                "ioc_definitions": definition_count,
+                "annotated_line_references": annotated_line_references,
+                "unique_file_line_records": unique_file_line_records,
+            }
+    metadata = value.get("_metadata", {}) if isinstance(value, dict) else {}
+    metadata_summary = {}
+    if isinstance(metadata, dict):
+        allowed = {
+            "total_scenarios", "total_files", "total_files_with_iocs",
+            "total_files_without_iocs", "total_unique_ioc_records",
+            "line_indexing", "note_on_dedup", "note_on_split_files",
+        }
+        metadata_summary = {key: metadata[key] for key in allowed if key in metadata}
+    return {
+        "root_type": type(value).__name__,
+        "root_keys": sorted(value) if isinstance(value, dict) else [],
+        "field_names": sorted(field_names),
+        "list_lengths": list_lengths,
+        "metadata_summary": metadata_summary,
+        "scenario_stats": scenario_stats,
+        "safe_categorical_counts": {
+            key: dict(sorted(counts.items()))
+            for key, counts in sorted(categorical_counts.items())
+        },
+        "raw_indicator_values_exported": False,
+    }
+
+
+def main() -> int:
+    metadata = json.loads(read_url(RECORD_API, 2_000_000))
+    if metadata.get("id") != RECORD_ID:
+        raise AuditError("Zenodo API returned an unexpected record ID")
+    entries = get_file_entries(metadata)
+    by_name = {item.get("key"): item for item in entries if isinstance(item, dict)}
+    if set(EXPECTED) - set(by_name):
+        raise AuditError("latest pinned record is missing one or more expected files")
+
+    downloaded: dict[str, bytes] = {}
+    file_reports: dict[str, dict[str, Any]] = {}
+    for name, expected in EXPECTED.items():
+        item = by_name[name]
+        declared_size = int(item.get("size", -1))
+        checksum = str(item.get("checksum", "")).lower().removeprefix("md5:")
+        if declared_size != expected["size"] or checksum != expected["md5"]:
+            raise AuditError(f"publisher metadata changed for {name}; review and repin explicitly")
+        url = (item.get("links") or {}).get("self") or (item.get("links") or {}).get("download")
+        if not url:
+            raise AuditError(f"missing publisher download URL for {name}")
+        payload = read_url(url, expected["max_bytes"])
+        if len(payload) != declared_size:
+            raise AuditError(f"size mismatch for {name}: {len(payload)} != {declared_size}")
+        md5 = hashlib.md5(payload, usedforsecurity=False).hexdigest()
+        if md5 != expected["md5"]:
+            raise AuditError(f"publisher MD5 mismatch for {name}: {md5}")
+        downloaded[name] = payload
+        file_reports[name] = {
+            "size": len(payload),
+            "publisher_md5": md5,
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+
+    zip_bytes = downloaded["SynthChain-CCS26-AE.zip"]
+    members: list[dict[str, Any]] = []
+    case_evidence: list[dict[str, Any]] = []
+    text_summaries: list[dict[str, Any]] = []
+    candidate_reduction_summary: dict[str, Any] | None = None
+    source_materials: dict[str, str] = {}
+    ioc_ground_truth_summary: dict[str, Any] | None = None
+    total_uncompressed = 0
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
+        infos = archive.infolist()
+        if len(infos) > MAX_MEMBERS:
+            raise AuditError("ZIP member count exceeds configured limit")
+        seen: set[str] = set()
+        for info in infos:
+            if info.filename in seen:
+                raise AuditError(f"duplicate ZIP member: {info.filename}")
+            seen.add(info.filename)
+            if not safe_path(info.filename):
+                raise AuditError(f"unsafe ZIP member path: {info.filename}")
+            if info.flag_bits & 0x1:
+                raise AuditError(f"encrypted ZIP member: {info.filename}")
+            if info.is_dir():
+                members.append({"path": info.filename, "directory": True})
+                continue
+            total_uncompressed += info.file_size
+            if total_uncompressed > MAX_UNCOMPRESSED:
+                raise AuditError("ZIP uncompressed size exceeds configured limit")
+            if info.file_size and info.compress_size == 0:
+                raise AuditError(f"invalid compressed size: {info.filename}")
+            if info.compress_size and info.file_size / info.compress_size > 500:
+                raise AuditError(f"suspicious compression ratio: {info.filename}")
+            digest = hashlib.sha256()
+            actual = 0
+            with archive.open(info) as stream:
+                while chunk := stream.read(CHUNK):
+                    actual += len(chunk)
+                    if actual > info.file_size:
+                        raise AuditError(f"member expanded beyond declared size: {info.filename}")
+                    digest.update(chunk)
+            if actual != info.file_size:
+                raise AuditError(f"member size mismatch: {info.filename}")
+            members.append({
+                "path": info.filename,
+                "directory": False,
+                "size": actual,
+                "compressed_size": info.compress_size,
+                "sha256": digest.hexdigest(),
+            })
+            suffix = PurePosixPath(info.filename).suffix.lower()
+            if "/ana/case_evidence/" in info.filename and suffix == ".csv":
+                with archive.open(info) as raw:
+                    stream = io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="")
+                    reader = csv.DictReader(stream)
+                    columns = reader.fieldnames or []
+                    rows = 0
+                    steps: dict[str, int] = {}
+                    sources: dict[str, int] = {}
+                    missing = {key: 0 for key in ("ts", "step", "source", "source_file")}
+                    for row in reader:
+                        rows += 1
+                        for key in missing:
+                            if key in columns and not (row.get(key) or "").strip():
+                                missing[key] += 1
+                        step, source = (row.get("step") or "").strip(), (row.get("source") or "").strip()
+                        if step:
+                            steps[step] = steps.get(step, 0) + 1
+                        if source:
+                            sources[source] = sources.get(source, 0) + 1
+                case_evidence.append({
+                    "path": info.filename,
+                    "rows": rows,
+                    "columns": columns,
+                    "step_counts": dict(sorted(steps.items())),
+                    "source_counts": dict(sorted(sources.items())),
+                    "missing_counts": missing,
+                    "annotation_interpretation": "publisher-provided event-step evidence; not independently re-adjudicated by Chain2Wire",
+                })
+            if info.filename.endswith("/iocs/ioc_ground_truth.json"):
+                with archive.open(info) as raw:
+                    ioc_payload = json.loads(raw.read(2_000_001))
+                ioc_ground_truth_summary = summarize_ioc_ground_truth(ioc_payload)
+            if info.filename.endswith("/ana/candidate_reduction/candidate_windows.csv"):
+                with archive.open(info) as raw:
+                    stream = io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="")
+                    reader = csv.DictReader(stream)
+                    columns = reader.fieldnames or []
+                    rows = 0
+                    counts: dict[str, dict[str, int]] = {
+                        key: {} for key in ("scenario", "setting", "label", "join_reason")
+                    }
+                    unique_windows: set[tuple[str, str, str, str]] = set()
+                    for row in reader:
+                        rows += 1
+                        for key in counts:
+                            value = (row.get(key) or "").strip()
+                            if value:
+                                counts[key][value] = counts[key].get(value, 0) + 1
+                        unique_windows.add((
+                            (row.get("scenario") or "").strip(),
+                            (row.get("setting") or "").strip(),
+                            (row.get("label") or "").strip(),
+                            (row.get("window_start") or "").strip(),
+                        ))
+                candidate_reduction_summary = {
+                    "path": info.filename,
+                    "rows": rows,
+                    "columns": columns,
+                    "value_counts": {key: dict(sorted(value.items())) for key, value in counts.items()},
+                    "unique_scenario_setting_label_windows": len(unique_windows),
+                    "interpretation": "publisher candidate-volume proxy; labels derive from scenario attack intervals, not an independent benign cohort",
+                }
+            review_suffixes = {
+                "/LICENSE", "/artifact/CLAIMS.md", "/artifact/DATA.md",
+                "/artifact/SECURITY.md", "/artifact/README.md",
+                "/README.md", "/ana/labeling/rules.py", "/ana/labeling/tagger.py",
+                "/ana/recons/event_graph.py", "/ana/recons/chain_builder.py",
+                "/ana/scenarios.py", "/ana/analysis/benign_fp_eval.py",
+                "/ana/analysis/missing_step_audit.py", "/ana/analysis/candidate_reduction.py",
+                "/ana/analysis/metrics.py", "/ana/analysis/coverage.py",
+                "/ana/analysis/negative_chains.py",
+                "/artifact/scripts/smoke_test.py", "/artifact/scripts/reproduce_report.py",
+                "/artifact/scripts/verify_results.py", "/artifact/scripts/reproduce_full.py",
+                "/artifact/scripts/check_release.py", "/artifact/expected/paper_claims.json",
+                "/Makefile", "/requirements-artifact.txt",
+            }
+            if actual <= 100_000 and any(info.filename.endswith(path) for path in review_suffixes):
+                with archive.open(info) as raw:
+                    source_materials[info.filename] = raw.read(100_001).decode("utf-8-sig", errors="replace")
+            if actual <= 2_000_000 and suffix in {".md", ".txt", ".csv"}:
+                with archive.open(info) as raw:
+                    text = raw.read(2_000_001).decode("utf-8-sig", errors="replace")
+                if len(text.encode("utf-8")) <= 2_000_000:
+                    item: dict[str, Any] = {"path": info.filename, "kind": suffix[1:]}
+                    if suffix == ".md" and PurePosixPath(info.filename).name.lower() == "readme.md":
+                        item["preview"] = text[:12_000]
+                    elif suffix == ".csv":
+                        reader = csv.DictReader(io.StringIO(text))
+                        item["columns"] = reader.fieldnames or []
+                    text_summaries.append(item)
+
+    from pypdf import PdfReader
+
+    pdf = PdfReader(io.BytesIO(downloaded["Artifact Appendix.pdf"]))
+    appendix_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    latest_link = (metadata.get("links") or {}).get("latest")
+    report = {
+        "record_id": RECORD_ID,
+        "doi": metadata.get("doi"),
+        "conceptdoi": metadata.get("conceptdoi"),
+        "title": (metadata.get("metadata") or {}).get("title"),
+        "publication_date": (metadata.get("metadata") or {}).get("publication_date"),
+        "license": (metadata.get("metadata") or {}).get("license"),
+        "latest_link": latest_link,
+        "files": file_reports,
+        "zip_member_count": len(members),
+        "zip_uncompressed_bytes": total_uncompressed,
+        "members": members,
+        "case_evidence_summaries": case_evidence,
+        "ioc_ground_truth_summary": ioc_ground_truth_summary,
+        "candidate_reduction_summary": candidate_reduction_summary,
+        "text_summaries": text_summaries,
+        "source_materials": source_materials,
+        "appendix_pages": len(pdf.pages),
+        "appendix_text": appendix_text[:200_000],
+        "admission_decision": "NOT_ADMITTED",
+        "reason": "Latest-record acquisition and schema inspection do not replace per-file rights, annotation lineage, independent negative labels, scenario-group feasibility and reviewer adjudication.",
+    }
+    with open("synthchain-latest-release-audit.json", "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    print(json.dumps({key: value for key, value in report.items() if key not in {"members", "text_summaries", "appendix_text"}}, indent=2))
+    print("\n--- APPENDIX TEXT PREVIEW ---\n")
+    print(appendix_text[:12000])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
