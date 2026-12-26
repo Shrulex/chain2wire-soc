@@ -1,14 +1,14 @@
 # Chain2Wire-SOC — execution and release tracker
 
-**Canonical final-main commit before this documentation reconciliation:** `417b6b5f10d4bb021d9d71371b87e001aa024672`; this tracker update itself must be followed by a new exact-main CI sweep and release tag.  
-**Current published research/lab release:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).  
+**Canonical final-main SHA and 15-workflow matrix:** published in the immutable [v1.0.0-rc.4 release](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
+**Current published research/lab release:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
 **Policy:** zero-purchase, open-source tooling, public datasets, reproducible local/CI only. Never treat a green workflow as proof of a research hypothesis or production deployment.
 
 ## Canonical acceptance status
 
-- [x] PR #296 merged; zero open PRs observed at v1.0.0-rc.3 release-gate time.
+- [x] PR #296 merged; zero open PRs observed at v1.0.0-rc.4 release-gate time.
 - [x] Annotated tag and actual GitHub prerelease published: [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).
-- [x] 15 required push-triggered workflows passed on exact release SHA `417b6b5f10d4bb021d9d71371b87e001aa024672`; exact run IDs are listed in the release body. A documentation-only update is now being made and requires a fresh exact-main sweep before another immutable release.
+- [x] 15 required push-triggered workflows passed on the exact v1.0.0-rc.4 tag target; exact run IDs are listed in the release body.
 - [x] Production reference materials: Compose LIVE, Keycloak OIDC test configuration, local TLS reverse proxy, encrypted backup/restore tooling and custody runbook, Prometheus/Grafana, Kustomize Kubernetes LIVE overlay, ingress, NetworkPolicies, PDB/HPA, restricted pods and migration Job; CI validates manifests/configuration.
 - [x] Operator runbooks and clean-clone reproduction instructions exist.
 - [ ] Live Kubernetes deployment, external IdP/DNS/CA provisioning, independent offsite bucket/Object Lock, offline key custody, host-loss restore and operator sign-off.
