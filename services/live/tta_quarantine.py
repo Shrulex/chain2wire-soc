@@ -218,12 +218,17 @@ class PostgresTtaQuarantine:
                     or drift_payload.get("scenario_id") != event_payload.get("scenario_id")
                     or not isinstance(drift_payload.get("drift_features"), list)
                     or not drift_payload["drift_features"]
-                    or drift_payload.get("feature_names") != self.feature_names
-                    or not isinstance(drift_payload.get("feature_values"), dict)
-                    or set(drift_payload["feature_values"]) != set(self.feature_names)
                     or drift_payload.get("online_model_adaptation") is not False
                     or drift_payload.get("attack_labels_present") is not False
                     or drift_payload.get("payload_bytes_used") is not False
+                ):
+                    raise TtaCandidateConflict(
+                        "persisted drift observation must be same-scenario distribution-only evidence with detected features"
+                    )
+                if (
+                    drift_payload.get("feature_names") != self.feature_names
+                    or not isinstance(drift_payload.get("feature_values"), dict)
+                    or set(drift_payload["feature_values"]) != set(self.feature_names)
                 ):
                     raise TtaCandidateConflict(
                         "persisted drift observation must match the ordered model feature contract and contain numeric feature values"
