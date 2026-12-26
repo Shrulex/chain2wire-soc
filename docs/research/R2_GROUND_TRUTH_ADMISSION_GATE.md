@@ -74,3 +74,8 @@ These datasets may support separately scoped smart-contract analysis experiments
 **Artifact:** `deterministic-verification-ablation`, artifact ID `17797830444`, ZIP SHA-256 `e47e9cbf7d8866820612a0dfa0b3778c5634b7e7d71e137fd632e1ed79a7daac`.
 
 The rerun still contains four mechanism rows from two base Forge executions and two package executions. The verifier-only result is 2 TP, 2 TN, 0 FP, 0 FN on this constructed mechanism set, but its labels are derived from the same runtime evidence used by the verifier. It is therefore not independent accuracy. No independent execution-group bootstrap interval is estimable. R2 remains open; repeated execution of the same two fixture pairs is not an acceptable substitute for distinct scenario groups and independent ground-truth adjudication.
+
+
+## v1.0.0-rc.3 exact-main reproduction
+
+The deterministic verifier workflow [#51773580046](https://github.com/Shrulex/chain2wire-soc/actions/runs/51773580046) passed on `417b6b5f10d4bb021d9d71371b87e001aa024672`. It reproduces the four-row mechanism experiment, still based on two Forge and two package executions with labels derived from the verifier's own runtime evidence. This does not supply independent execution groups, non-circular labels, grouped bootstrap intervals or defensible FP/FN effectiveness. R2 remains open; independent human adjudication is the irreducible research input.
