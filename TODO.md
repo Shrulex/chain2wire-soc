@@ -1,16 +1,16 @@
 # Chain2Wire-SOC — execution and release tracker
 
-**Canonical final-main SHA and 15-workflow matrix:** published in the immutable [v1.0.0-rc.4 release](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
+**Canonical published final-main SHA and 15-workflow matrix:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).  
 **Tracker baseline:** `63d117cfeea789ea200cc136b1c576e76db8ffb0` (main commit from which this final evidence reconciliation branch was created).  
 **Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (v1.0.0-rc.3 release target).  
-**Current published research/lab release:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
+**Current published research/lab release:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). RC.4 remains an unpublished draft until its release gate passes.  
 **Policy:** zero-purchase, open-source tooling, public datasets, reproducible local/CI only. Never treat a green workflow as proof of a research hypothesis or production deployment. Never make synthetic-to-real claims; distinguish synthetic simulation, public labelled datasets and real-world operational evidence.
 
 ## Canonical acceptance status
 
 - [x] PR #296 merged; zero open PRs observed at v1.0.0-rc.4 release-gate time.
 - [x] Annotated tag and actual GitHub prerelease published: [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).
-- [x] 15 required push-triggered workflows passed on the exact v1.0.0-rc.4 tag target; exact run IDs are listed in the release body.
+- [x] 15 required push-triggered workflows passed on the exact v1.0.0-rc.3 tag target; exact run IDs are listed in the release body.
 - [x] Production reference materials: Compose LIVE, Keycloak OIDC test configuration, local TLS reverse proxy, encrypted backup/restore tooling and custody runbook, Prometheus/Grafana, Kustomize Kubernetes LIVE overlay, ingress, NetworkPolicies, PDB/HPA, restricted pods and migration Job; CI validates manifests/configuration.
 - [x] Operator runbooks and clean-clone reproduction instructions exist.
 - [ ] Live Kubernetes deployment, external IdP/DNS/CA provisioning, independent offsite bucket/Object Lock, offline key custody, host-loss restore and operator sign-off.
@@ -21,7 +21,7 @@
 - [ ] **R1:** Flow-interaction GraphSAGE is evaluated on TQH-C2; three-seed Testbed-D AP 0.9559–1.0000, F1 0.9640–0.9934. Independent CESNET benign FPR is 78.8984% frozen GraphSAGE vs 8.0074% edge-logistic; validation-only W44–W46 calibration and untouched W47 yields 4.8193% vs 4.8143%. CESNET has no attack labels. Direct cross-layer PR/build/container provenance-versus-tabular ablation is not implemented/evaluated. **R1 is partial.**
 - [ ] **R2:** Four mechanism rows reuse two Forge and two package executions; labels derive from the same raw runtime evidence consumed by the verifier. No independent group-level accuracy, grouped CI, or valid FP/FN estimate. Independent human-adjudicated execution groups are required. **R2 is open.**
 - [ ] **R3:** Four-fold repository-disjoint Bastet, 166 rows/42 repositories. TF-IDF macro-F1 0.2815 (95% group-bootstrap CI 0.2291–0.3393); text-only LLM 0.0895 (0.0484–0.1300). ICJ abstains 166/166 after all four validation folds fail the predeclared Wilson precision lower-bound 0.70. Raw Judge picks Access Control 162/166; reverse-order diagnostic macro-F1 0.1147. **Safe abstention works; class collapse and useful automated triage are unresolved.**
-- [ ] **R4:** Frozen and quarantined-without-review TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; grouped 95% CI recall 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57s. Confidence-only self-training accepted 8 malicious updates in three seeds and 100/9,820 forced-drift attempts; quarantine committed zero unreviewed candidates, rejected 5,184 over-capacity attempts and rollback cleared all candidates. **Safety gate improved; no detection lift; deployed reviewer JWT/role/tenant adapter remains open.**
+- [ ] **R4:** Frozen and quarantined-without-review TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; grouped 95% CI recall 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57s. Confidence-only self-training accepted 8 malicious updates in three seeds and 100/9,820 forced-drift attempts; quarantine committed zero unreviewed candidates, rejected 5,184 over-capacity attempts and rollback cleared all candidates. **Safety gate improved; no detection lift.** PR #299 adds the authenticated PostgreSQL LIVE reviewer/tenant boundary and passed 17 real-PostgreSQL transactional tests; this is control-plane safety evidence, not scorer integration or detection-lift evidence.
 
 ## Final engineering results
 

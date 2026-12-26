@@ -81,6 +81,12 @@ A single-window inference request can only construct a two-endpoint graph. For c
 
 No drift-rate, detection-delay, adaptation-count, false-positive, or attack-recall result has been measured. The optional Torch and River execution tests are skipped on the lightweight CPU CI runner when those packages are absent.
 
+### LIVE persistence boundary (PostgreSQL quarantine)
+
+The authenticated LIVE service uses `services/live/tta_quarantine.py` and the PostgreSQL tables introduced by migration `0007_live_tta_quarantine.sql`. Its HTTP review path derives reviewer identity and role from a verified, non-revoked LIVE JWT principal; it does not accept the local SQLite adapter's caller-supplied `reviewer_authorized` flag or reviewer ID. A candidate must reference an already-persisted LIVE `flow_alert`, carry an observed drift signal, and match the anomaly score stored in that source event. Staging never updates the adaptation state; an authorized Analyst/Admin review is required, and model-state change plus audit entry commit atomically.
+
+This durable LIVE quarantine is a control-plane capability, **not yet a wire-model scoring integration**. `services/wire_ml/main.py` continues to score the TCN+GraphSAGE checkpoint using its trained input contract and emits `tta_adapted=false`. The persisted TTA transform is not applied to sequence tensors, host-graph features, or model logits. Do not connect it by guessing a feature order or supplying an arbitrary `LIVE_TTA_INITIAL_MEAN`: the model checkpoint currently has no validated train-time normalization contract for that transform. Integration remains blocked until an admitted dataset, frozen feature/preprocessing schema, checkpoint metadata and parity tests define the exact transform placement. The legacy SQLite quarantine/adapter remains a local research harness and is not the LIVE authorization boundary.
+
 ## 8. API
 
 Run the service on loopback after installing the lightweight extras:

@@ -22,6 +22,7 @@ from services.live.kafka_io import LiveKafkaPublisher
 from services.live.object_store import S3ObjectStore
 from services.live.postgres import PostgresLiveRepository
 from services.live.settings import LiveSettings
+from services.live.tta_quarantine import PostgresTtaQuarantine, TtaAuthorizationError, TtaCandidateConflict, TtaStaleModelVersion
 from shared.jwt_rbac import JwtAuthError, JwtAuthorizationError, verify_authorization_header
 from services.observability import install_http_metrics
 from shared.request_body_limits import RequestBodyLimitMiddleware
@@ -51,6 +52,26 @@ class TokenRevocationInput(BaseModel):
     reason: str = Field(default="", max_length=256)
 
 
+class TtaCandidateInput(BaseModel):
+    source_event_id: str = Field(min_length=1, max_length=512)
+    drift_detected: bool
+    features: list[float] = Field(min_length=1, max_length=512)
+    anomaly_score: float = Field(ge=0.0, le=1.0)
+
+
+class TtaReviewInput(BaseModel):
+    benign_confirmed: bool
+    expected_model_version: int = Field(ge=0)
+
+
+class TtaRollbackInput(BaseModel):
+    expected_model_version: int = Field(ge=0)
+
+
+class TtaTransformInput(BaseModel):
+    features: list[float] = Field(min_length=1, max_length=512)
+
+
 def _token_fingerprint(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -76,6 +97,29 @@ def create_app(
         app_repository.check()
         app_objects.check()
         application.state.live_repository = app_repository
+        initial_mean_raw = os.getenv("LIVE_TTA_INITIAL_MEAN", "").strip()
+        if initial_mean_raw:
+            if auth_mode != "jwt":
+                raise RuntimeError("LIVE TTA requires SOC_AUTH_MODE=jwt")
+            if not hasattr(app_repository, "pool"):
+                raise RuntimeError("LIVE TTA requires the PostgreSQL repository connection pool")
+            try:
+                initial_mean = json.loads(initial_mean_raw)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError("LIVE_TTA_INITIAL_MEAN must be a JSON numeric array") from exc
+            if not isinstance(initial_mean, list) or not initial_mean:
+                raise RuntimeError("LIVE_TTA_INITIAL_MEAN must be a non-empty JSON numeric array")
+            tta = PostgresTtaQuarantine(
+                app_repository.pool,
+                model_id=os.getenv("LIVE_TTA_MODEL_ID", "wire-live-v1").strip(),
+                initial_mean=initial_mean,
+                learning_rate=float(os.getenv("LIVE_TTA_LEARNING_RATE", "0.02")),
+                anomaly_score_threshold=float(os.getenv("LIVE_TTA_ANOMALY_THRESHOLD", "0.15")),
+                max_pending=int(os.getenv("LIVE_TTA_MAX_PENDING", "256")),
+                max_updates=int(os.getenv("LIVE_TTA_MAX_UPDATES", "100")),
+            )
+            tta.initialize()
+            application.state.live_tta_quarantine = tta
         application.state.live_object_store = app_objects
         application.state.live_publisher = app_publisher
         try:
@@ -488,6 +532,120 @@ def create_app(
         repo, _objects, _bus = state(request)
         return {"mode": "LIVE", "tenant_id": "LIVE", "items": repo.list_events(limit)}
 
+
+
+    def tta_dependencies(request: Request) -> tuple[Any, PostgresTtaQuarantine]:
+        repo, _objects, _publisher = state(request)
+        tta = getattr(request.app.state, "live_tta_quarantine", None)
+        if tta is None:
+            raise HTTPException(status_code=503, detail="LIVE TTA is not configured")
+        return repo, tta
+
+    def tta_authenticate(authorization: str | None, request: Request,
+                         roles: tuple[str, ...]) -> Any:
+        if auth_mode != "jwt":
+            raise HTTPException(status_code=503, detail="LIVE TTA requires JWT RBAC")
+        try:
+            principal = verify_authorization_header(
+                authorization, tenant_id="LIVE", allowed_roles=roles,
+            )
+        except JwtAuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except JwtAuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        repo, _objects, _publisher = state(request)
+        ensure_not_revoked(repo, principal)
+        return principal
+
+    @app.post("/v1/tta/candidates", status_code=201)
+    def stage_tta_candidate(candidate: TtaCandidateInput, request: Request,
+                            authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        principal = tta_authenticate(authorization, request, ("Admin", "Analyst", "Ingestor"))
+        try:
+            result = tta.stage(candidate.features, drift_detected=candidate.drift_detected,
+                anomaly_score=candidate.anomaly_score, source_event_id=candidate.source_event_id,
+                principal=principal)
+        except TtaAuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except TtaCandidateConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"mode": "LIVE", "tenant_id": "LIVE", **result}
+
+    @app.get("/v1/tta/candidates")
+    def list_tta_candidates(request: Request, status: str = "pending", limit: int = 100,
+                            authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        tta_authenticate(authorization, request, ("Admin", "Analyst"))
+        try:
+            items = tta.list_candidates(status=status, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"mode": "LIVE", "tenant_id": "LIVE", "status": status, "items": items}
+
+    @app.post("/v1/tta/candidates/{candidate_id}/review")
+    def review_tta_candidate(candidate_id: str, review: TtaReviewInput, request: Request,
+                             authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        principal = tta_authenticate(authorization, request, ("Admin", "Analyst"))
+        try:
+            result = tta.review(candidate_id, principal=principal,
+                benign_confirmed=review.benign_confirmed,
+                expected_model_version=review.expected_model_version)
+        except TtaAuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (TtaStaleModelVersion, TtaCandidateConflict) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"mode": "LIVE", "tenant_id": "LIVE", **result}
+
+    @app.post("/v1/tta/transform")
+    def transform_tta_features(payload: TtaTransformInput, request: Request,
+                               authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        tta_authenticate(authorization, request, ("Admin", "Analyst", "Ingestor", "Read-Only"))
+        try:
+            state = tta.state()
+            transformed = tta.transform(payload.features)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "mode": "LIVE", "tenant_id": "LIVE",
+            "model_id": state["model_id"], "model_version": state["model_version"],
+            "features": transformed,
+        }
+
+    @app.get("/v1/tta/audit")
+    def get_tta_audit(request: Request,
+                      authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        tta_authenticate(authorization, request, ("Admin", "Analyst"))
+        return {"mode": "LIVE", "tenant_id": "LIVE", **tta.verify_audit_chain(),
+                "entries": tta.audit_entries()}
+
+    @app.post("/v1/tta/rollback")
+    def rollback_tta(rollback: TtaRollbackInput, request: Request,
+                     authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        principal = tta_authenticate(authorization, request, ("Admin",))
+        try:
+            result = tta.rollback(principal=principal,
+                expected_model_version=rollback.expected_model_version)
+        except TtaAuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except TtaStaleModelVersion as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"mode": "LIVE", "tenant_id": "LIVE", **result}
+
+    @app.get("/v1/tta/state")
+    def get_tta_state(request: Request,
+                      authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        tta_authenticate(authorization, request, ("Admin", "Analyst", "Read-Only"))
+        return {"mode": "LIVE", "tenant_id": "LIVE", **tta.state()}
 
     @app.post("/v1/auth/revocations", status_code=201)
     def revoke_live_token(

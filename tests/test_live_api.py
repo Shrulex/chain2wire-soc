@@ -746,3 +746,94 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
     assert control_scenario_id.status_code == 422
     assert "scenario_id exceeds safe identifier bounds" in control_scenario_id.json()["detail"]
     assert len(publisher.messages) == 2
+
+
+def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(monkeypatch):
+    from shared.jwt_rbac import SocPrincipal
+    import services.live.main as live_main
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "jwt")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    class TtaStub:
+        def __init__(self):
+            self.staged = None
+            self.reviewed = None
+
+        def stage(self, features, *, drift_detected, anomaly_score, source_event_id, principal):
+            self.staged = (features, drift_detected, anomaly_score, source_event_id, principal.subject)
+            return {"candidate_id": "a" * 64, "status": "quarantined"}
+
+        def list_candidates(self, *, status="pending", limit=100):
+            return [{"candidate_id": "a" * 64, "status": status}]
+
+        def review(self, candidate_id, *, principal, benign_confirmed, expected_model_version):
+            self.reviewed = (candidate_id, principal.subject, principal.role, benign_confirmed, expected_model_version)
+            return {"candidate_id": candidate_id, "status": "approved", "model_version": 1}
+
+        def state(self):
+            return {"tenant_id": "LIVE", "model_id": "wire-test-v1", "model_version": 1}
+
+        def transform(self, features):
+            return [float(value) * 2 for value in features]
+
+        def verify_audit_chain(self):
+            return {"valid": True, "entries": 0, "head_hash": None}
+
+        def audit_entries(self):
+            return []
+
+        def rollback(self, *, principal, expected_model_version):
+            return {"status": "rolled_back", "model_version": expected_model_version + 1}
+
+    tta = TtaStub()
+    principal = SocPrincipal("analyst-1", "LIVE", "Analyst", "jti-analyst", "issuer", "audience", 2_000_000_000)
+    calls = []
+
+    def verify(_authorization, *, tenant_id, allowed_roles):
+        calls.append((tenant_id, allowed_roles))
+        if tenant_id != "LIVE":
+            raise AssertionError("tenant must be pinned to LIVE")
+        if principal.role not in allowed_roles and principal.role != "Admin":
+            from shared.jwt_rbac import JwtAuthorizationError
+            raise JwtAuthorizationError("JWT role is not permitted for this operation")
+        return principal
+
+    monkeypatch.setattr(live_main, "verify_authorization_header", verify)
+    with TestClient(app) as client:
+        client.app.state.live_tta_quarantine = tta
+        staged = client.post("/v1/tta/candidates", json={
+            "source_event_id": "event-1", "features": [0.1, 0.2], "drift_detected": True, "anomaly_score": 0.01,
+        }, headers={"Authorization": "Bearer verified-token"})
+        queue = client.get("/v1/tta/candidates", headers={"Authorization": "Bearer verified-token"})
+        reviewed = client.post("/v1/tta/candidates/" + "a" * 64 + "/review", json={
+            "benign_confirmed": True, "expected_model_version": 0,
+        }, headers={"Authorization": "Bearer verified-token"})
+        state = client.get("/v1/tta/state", headers={"Authorization": "Bearer verified-token"})
+        audit = client.get("/v1/tta/audit", headers={"Authorization": "Bearer verified-token"})
+        transformed = client.post("/v1/tta/transform", json={"features": [0.1, 0.2]}, headers={"Authorization": "Bearer verified-token"})
+        rollback_denied = client.post("/v1/tta/rollback", json={
+            "expected_model_version": 1,
+        }, headers={"Authorization": "Bearer verified-token"})
+        # LIVE TTA endpoints must consult the same persistent JWT revocation
+        # store as the rest of the LIVE API, not merely validate signature/role.
+        repo.revoked_tokens.add(principal.token_id)
+        revoked_state = client.get(
+            "/v1/tta/state", headers={"Authorization": "Bearer verified-token"}
+        )
+
+    assert staged.status_code == 201
+    assert queue.status_code == 200
+    assert queue.json()["items"][0]["candidate_id"] == "a" * 64
+    assert reviewed.status_code == 200
+    assert state.status_code == 200
+    assert audit.status_code == 200
+    assert audit.json()["valid"] is True
+    assert transformed.status_code == 200
+    assert transformed.json()["features"] == [0.2, 0.4]
+    assert rollback_denied.status_code == 403
+    assert revoked_state.status_code == 401
+    assert tta.staged == ([0.1, 0.2], True, 0.01, "event-1", "analyst-1")
+    assert tta.reviewed == ("a" * 64, "analyst-1", "Analyst", True, 0)
+    assert all(tenant == "LIVE" for tenant, _roles in calls)

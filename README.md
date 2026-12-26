@@ -5,14 +5,22 @@
 > The [operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, isolated local interactive DEMO, local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
-## Current release candidate — 24 December 2026
+## Current release and engineering status — 26 December 2026
 
-**Merged main baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). **Consolidated candidate:** PR #292 head `da22f4d163d385397b7d45282bd7f6da3cf1e62f`. PR #282's integrated dual-runtime gate passed on exact PR head `5aec87c578c9c075545a1b6753ba5e41dd96e0f8` in [run #51554282256](https://github.com/Shrulex/chain2wire-soc/actions/runs/51554282256), with both DEMO and LIVE jobs green. On PR #292's exact head, core CI #51578936640, security #51578936457, dual-runtime #51578937027, GNN #51578936445, TTA #51578936487, Bastet #51578936609, verifier #51578936603, Redpanda HA #51578937045, backup/restore #51578936535, clean-clone reproducibility #51578936444, TLS #51578936614 and OIDC #51578936442 all passed.
+**Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). RC.4 is not published; its draft notes remain a candidate until the exact-main release gate completes.
 
-The research record now includes temporal benign calibration/domain-shift analysis for GraphSAGE, a four-fold repo-disjoint Bastet ICJ confusion-matrix evaluation, and causal TTA/poisoning replay. Findings remain adverse or incomplete: GraphSAGE frozen benign FPR 78.90% (calibrated later-week benign FPR approximately 4.82%, with no attack labels); ICJ macro-F1 0.0370 vs TF-IDF 0.3624; TTA showed no classifier metric lift and admitted malicious pseudo-labels; verifier effectiveness remains blocked by non-circular independent ground truth. The central cross-layer provenance plus deterministic-verification hypothesis is **not proven**.
+**Active engineering PR:** [#299 — PostgreSQL-backed LIVE TTA quarantine and authenticated reviewer authorization](https://github.com/Shrulex/chain2wire-soc/pull/299), branch `codex/live-postgres-tta-quarantine`. It adds durable PostgreSQL candidate/model/audit state, verified LIVE JWT principal and role checks, tenant pinning, revocation checks, transactional review/rollback, and regression coverage. PostgreSQL 17.6 integration passed 17/17 tests; core CI, dependency/security audit, Keycloak OIDC and deterministic-verification ablation have passed on the latest documentation-aligned PR head. Clean-clone and full dual-runtime Compose checks are still running.
 
-PR #292 contains the consolidated R3/R4, sustained-load, Redpanda recovery, backup/key-custody, local TLS and clean-clone reproducibility candidate; its exact-head workflows above passed. It remains unmerged at this documentation snapshot. Its final-main tag is gated by `.github/workflows/release-tag.yml` and is not production certification. The public Render services remain a synthetic read-only showcase; local LIVE is not production-certified. The zero-purchase constraint remains in force.
+The earlier full-stack CI attempt recorded 9,600 writes, 1,922 reads, zero dropped iterations and zero failed requests; a worker restart occurred during the burst and all acknowledged writes drained. This is single-host CI evidence only, not a production SLO. The newest dual-runtime run must pass its sustained-load, restart and drain gates before acceptance.
 
+### Research findings remain bounded
+
+- **R1:** TQH-C2 GraphSAGE results are narrow controlled flow-edge results. CESNET benign calibration achieved 4.8193% FPR on untouched W47, but CESNET has no attack labels and the model is not the cross-layer PR/build/container provenance graph.
+- **R2:** The deterministic verifier ablation uses only two independent execution pairs and runtime-derived labels sharing evidence with the verifier. Independent execution groups and human-adjudicated labels remain required.
+- **R3:** ICJ safely abstains under the predeclared precision gate, but class collapse and low automated triage performance remain unresolved.
+- **R4:** TTA quarantine improves update safety, not detection metrics. The LIVE PostgreSQL quarantine is a control-plane capability; it is not connected to the TCN+GraphSAGE scoring path because no validated training-time feature-normalization contract/checkpoint exists.
+
+The project is a research/lab candidate, **not production-certified**. Kubernetes/operator deployment, external identity/DNS/CA, independent off-site backup and key custody, penetration testing, browser E2E, multi-host failover, independent ground truth and measured detection effectiveness remain open. The zero-purchase constraint remains in force.
 
 ## Final-year submission documents
 
