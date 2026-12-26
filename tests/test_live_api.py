@@ -701,6 +701,28 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
             },
             headers={"Authorization": "Bearer " + api_settings().alert_token},
         )
+        drift_context = client.post(
+            "/v1/context",
+            json={
+                "record_type": "flow_drift_observation",
+                "payload": {
+                    "event_id": "drift-context-417",
+                    "scenario_id": "live-investigation-417",
+                    "timestamp": "2026-12-20T10:00:00Z",
+                    "window_id": "window-417",
+                    "sample_count": 120,
+                    "feature_names": ["mean_packet_bytes", "p95_iat_ms"],
+                    "drift_features": ["mean_packet_bytes"],
+                    "feature_p_values": {"mean_packet_bytes": 0.001, "p95_iat_ms": 0.5},
+                    "family_alpha": 0.01,
+                    "per_feature_alpha": 0.005,
+                    "payload_bytes_used": False,
+                    "attack_labels_present": False,
+                    "online_model_adaptation": False,
+                },
+            },
+            headers={"Authorization": "Bearer " + api_settings().alert_token},
+        )
         rejected = client.post(
             "/v1/context",
             json={"record_type": "code_alert", "payload": {}},
@@ -738,6 +760,9 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
     assert zeek_context.status_code == 200
     assert publisher.messages[1][1]["record_type"] == "zeek_connection"
     assert publisher.messages[1][1]["raw_object"]["bucket"] == "chain2wire-live-raw"
+    assert drift_context.status_code == 200
+    assert publisher.messages[2][1]["record_type"] == "flow_drift_observation"
+    assert publisher.messages[2][1]["raw_object"]["bucket"] == "chain2wire-live-evidence"
     assert rejected.status_code == 422
     assert missing_id.status_code == 422
     assert "event_id is required" in missing_id.json()["detail"]
@@ -745,7 +770,7 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
     assert "event_id exceeds safe identifier bounds" in control_event_id.json()["detail"]
     assert control_scenario_id.status_code == 422
     assert "scenario_id exceeds safe identifier bounds" in control_scenario_id.json()["detail"]
-    assert len(publisher.messages) == 2
+    assert len(publisher.messages) == 3
 
 
 def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(monkeypatch):
