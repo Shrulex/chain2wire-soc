@@ -79,19 +79,29 @@ Until those human-reviewed groups exist, no independent verifier accuracy or cau
 
 ## R3 — ICJ triage
 
-**Status: negative result retained.**
+**Status: final negative effectiveness result for the current benchmark; no autonomous triage claim.**
 
-The existing benchmark shows class collapse and lower macro-F1 than the simpler TF-IDF baseline. The frozen precision gate routes the benchmark to human review rather than issuing unsupported classifications.
+The exact-main v1.0.0-rc.3 evaluation is [workflow #51773580129](https://github.com/Shrulex/chain2wire-soc/actions/runs/51773580129), commit `417b6b5f10d4bb021d9d71371b87e001aa024672`. It evaluates 166 selected single-tag Bastet findings across 42 repository groups using four-fold repository-disjoint evaluation.
 
-Keep this negative result in the paper. Further changes must be developed on a separate validation corpus and evaluated on a separate held-out corpus. Measure review workload and do not present a 100% abstention rate as successful autonomous triage.
+| Method | Accuracy | Macro-F1 | Group-bootstrap 95% CI | Coverage | Human review |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF + LinearSVC | 0.3133 | 0.2815 | 0.2291–0.3393 | 100% | 0% |
+| Text-only local LLM | 0.1627 | 0.0895 | 0.0484–0.1300 | 98.19% | 1.81% |
+| ICJ with calibrated order-stability gate | 0.0000 | 0.0000 | 0.0000–0.0000 | 0% | 100% |
+
+The ICJ gate accepted 0/166 labels because every validation fold failed the predeclared Wilson lower-bound selective-precision threshold of 0.70. It routed all 166 to human review. Raw forward-order Judge output selected Access Control on 162/166 findings; reverse-order macro-F1 was 0.1147, still below TF-IDF. This is correct fail-closed behavior, not successful autonomous classification or a validated reduction in SOC analyst workload.
+
+Bastet is a DeFi vulnerability-finding taxonomy, not an SOC incident/alert disposition corpus. The public CSV exposes incomplete annotations relative to the paper-reported count, and row-level reviewer identity/status is not available. Preserve the negative result. Any new ICJ policy must be developed on a separate validation corpus and evaluated on an untouched corpus; do not tune on the same 166 rows.
 
 ## R4 — TTA efficacy
 
-**Status: safety controls implemented; detection efficacy unproven.**
+**Status: no detection lift; durable quarantine controls improved, but adaptation remains disconnected from the scorer.**
 
-The PostgreSQL quarantine, immutable audit, JWT/RBAC and two-person approval controls are engineering safeguards. The previous controlled adaptation experiment showed no recall/FPR/precision/F1 lift. No validated scorer checkpoint and train-time feature-normalization contract currently authorizes scorer integration.
+The exact-main v1.0.0-rc.3 TQH-C2 evaluation [#51773580236](https://github.com/Shrulex/chain2wire-soc/actions/runs/51773580236) covered 11,528 Testbed-D flows. Frozen and quarantined-without-review adaptation both produced recall 2.2912%, FPR 1.3384%, precision 26.01% and F1 0.0421. Median/p95 causal offline alert delay was 234.93/955.57 seconds; this is not production delivery latency. Confidence-only self-training admitted 8 malicious updates across three seeds and 100/9,820 malicious attempts in forced-drift replay. Durable quarantine committed zero unreviewed candidates; over-capacity attempts were rejected and rollback left zero pending/committed candidates.
 
-Keep `tta_adapted=false` until a real checkpoint, exact feature contract, baseline replay, controlled with/without adaptation evaluation, poisoning tests and independent attack-family evaluation are available.
+PR #299 adds a PostgreSQL-backed LIVE quarantine control plane with JWT/RBAC, persisted source-event checks, model-version concurrency control, append-only audit at the runtime-role boundary and different authenticated JWT subjects for staging and approval. Its PostgreSQL integration suite passes 18/18 on the current PR head. A COMMENT security review is recorded as [review #6515328144](https://github.com/Shrulex/chain2wire-soc/pull/299#pullrequestreview-6515328144); it is not an approval. Distinct JWT subjects do not prove distinct humans without an IdP identity guarantee, and database triggers are not WORM/off-site audit custody.
+
+Keep TTA opt-in and `tta_adapted=false`. Do not connect `/v1/tta/transform` to scoring until a real checkpoint, exact feature order/normalization contract, scorer compatibility, controlled efficacy evaluation and independent attack-family benchmark are established. PR #299 remains open pending exact-head dual-runtime completion and independent security/operator review.
 
 ## Production infrastructure
 
