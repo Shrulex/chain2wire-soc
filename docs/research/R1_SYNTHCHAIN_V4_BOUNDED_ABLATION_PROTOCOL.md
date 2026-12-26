@@ -66,3 +66,16 @@ Do not report FPR, specificity, precision over all events, or false-positive red
 ## 7. Full-thesis limitation
 
 Even a successful v4 graph-versus-tabular result would establish only a bounded multi-source runtime-telemetry reconstruction result. It would not prove the complete Chain2Wire thesis about PR/build/container provenance or deterministic verification. That requires a separate labelled cohort with explicit source/build/container evidence and independent adjudication.
+
+## Exact IOC source-line audit — PR #317
+
+The latest pinned v4 acquisition workflow [#51991645834](https://github.com/Shrulex/chain2wire-soc/actions/runs/51991645834), artifact [#17929121158](https://github.com/Shrulex/chain2wire-soc/actions/runs/51991645834/artifacts/17929121158), now verifies IOC references against archive bytes without extracting or executing publisher files.
+
+- The publisher count remains 2,919 unique file-line references across 22 files, and the audit independently reproduces that count.
+- 2,841 references point to text members with unique archive paths and in-range one-indexed physical lines: zero missing/ambiguous files and zero out-of-range/invalid text offsets.
+- 78 references point to `SC2/azure_events.parquet`. Parquet is a binary columnar format, not a line-indexed text file. These 78 offsets are explicitly unsupported and are not mapped to byte offsets or silently transferred to the CSV twin. A publisher-defined row-index contract or independently verified CSV/Parquet row-order equivalence is required.
+- Four SC1 `azure_process.csv` references (lines 65, 75, 78 and 86) point to physically blank lines. The adjacent lines do not contain the literal IOC value. No offset correction is inferred. These remain unresolved positive labels.
+- Therefore 2,837 non-empty text-line locations are presently verifiable; 2,152 contain the literal IOC value as a substring and 685 do not. Literal substring matching is diagnostic only; a non-match is not a benign label and may reflect encoding/normalization or annotation semantics.
+- The 82,094 case-evidence step rows still map only to unique archive members. They do not contain raw source-line identifiers, so exact step-row-to-raw-line/IOC-line matching remains open.
+
+**Admission decision remains NOT_ADMITTED for supervised detection.** The archive and IOC line audit is reproducible, but the 78 Parquet offsets, four blank references, 685 literal nonmatches, missing independently adjudicated benign cohort, and absent direct graph-versus-tabular experiment prevent a stronger claim. Do not report FPR, specificity, precision over all telemetry, or attack-detection lift from these labels.
