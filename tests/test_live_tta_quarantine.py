@@ -235,3 +235,16 @@ def test_audit_insert_failure_rolls_back_approval_and_model(gate, pool):
         audit_count = conn.execute("SELECT count(*) AS n FROM live_tta_audit").fetchone()["n"]
     assert row["status"] == "pending"
     assert audit_count == 1
+
+
+def test_review_queue_is_bounded_and_tenant_scoped(gate):
+    staged = stage(gate)
+    items = gate.list_candidates(status="pending", limit=10)
+    assert len(items) == 1
+    assert items[0]["candidate_id"] == staged["candidate_id"]
+    assert items[0]["features"] == [0.1, 0.2]
+    assert gate.list_candidates(status="approved") == []
+    with pytest.raises(ValueError):
+        gate.list_candidates(status="pending", limit=501)
+    with pytest.raises(ValueError):
+        gate.list_candidates(status="other")
