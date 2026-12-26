@@ -316,3 +316,43 @@ The following are reproducible PR-candidate runs, not post-merge exact-main evid
 - Candidate full-history Gitleaks, Trivy configuration/dependency, Python and dashboard audits passed in [run #51724225688](https://github.com/Shrulex/chain2wire-soc/actions/runs/51724225688). Post-merge exact-main runs remain the release gate.
 
 These candidate results do not close R1–R3 and do not certify production LIVE.
+
+---
+
+## Current final-lap status — 26 December 2026
+
+**Baseline:** current main `22a4811507d528a99c31dc17cc3091fafcf47f8c`. This section distinguishes merged code from open PR candidates; open PR work is not part of main until merged.
+
+### Merged engineering work
+- **PR #301:** Chromium dashboard E2E, 4/4 browser tests. This covers the public/read-only dashboard, not authenticated LIVE operator workflows.
+- **PR #302:** R2 intake metadata/protocol validator. It enforces declared grouping and reviewer separation but does not authenticate reviewers or create independent ground truth.
+- **PR #303:** initial SynthChain candidate screening.
+- **PR #305:** telemetry request-boundary and Zeek/context edge-case tests. Clock skew, NAT without a mapping, reversed direction as non-causal context, and duplicate-row ambiguity have explicit outcomes.
+
+### Open exact-head acceptance work
+- **PR #309 — SynthChain acquisition and audit:** exact head `d959a6db2927218249e5aa7e4322f5154044a78e`. Core CI, clean-clone, dependency/security, related-record metadata and corrected acquisition/audit workflows passed. Dual-runtime is still pending. The previous audit artifact [#17923547430](https://github.com/Shrulex/chain2wire-soc/actions/runs/51978329996/artifacts/17923547430) remains supporting evidence. Dataset admission and the R1 experiment are not complete.
+- **PR #310 — MERGED** (merge commit `22a4811507d528a99c31dc17cc3091fafcf47f8c`). Adds truncated JSON (422) and oversized request (413) rejection tests, transient idempotent retries, separate accepted-write/attempt counters, and a 160-token/160-VU capacity ceiling. Exact-head dual-runtime run [#51980033127](https://github.com/Shrulex/chain2wire-soc/actions/runs/51980033127) passed DEMO and LIVE: 9,599 accepted writes, 0 dropped iterations, 0 failed requests, 9,599/9,599 persisted once after a worker restart during the burst, 0 quarantined, and 0.0104s backlog drain. LIVE p95/p99 were 28.10/208.92ms in single-host CI only. The previous failed run #51977411073 remains documented; the 9,500 floor and zero-drop requirement were not weakened.
+- **PR #313 — LIVE TTA quarantine:** exact head `db58fb15e7808c1eb6e86067c93fbfb15a80f21b`. It requires persisted same-scenario drift evidence, a dedicated Ingestor/Admin `drift:write` scope, Analyst/Admin staging, distinct reviewer identity, and the forward-only event-type migration. Exact-head PostgreSQL, CI, security/OIDC and dual-runtime validation are pending. PR #311's predecessor passed PostgreSQL 19/19; #312 was superseded after two test-fixture issues were corrected.
+- PRs #299, #304, #306, #307 and #308 were closed unmerged as superseded. No code from those superseded PRs is in main.
+
+### Research evidence and limitations
+
+**R1 — cross-layer provenance: PARTIAL.** SynthChain v1 and latest public v4 archives have publisher-checksum verification and SHA-256 records. Latest v4 record 23884315 contains 593,729 normalized runtime records across seven controlled scenarios and 11 source types. Its IOC metadata contains 3,223 raw references deduplicated within files to 2,919 unique positive file-line records across 22/22 IOC-bearing files: SC1 656, SC2 78, SC3 289, SC4 51, SC5 833, SC6 377, SC7 635. These are positive IOC annotations, not a complete attack/benign label set.
+
+The separate event-step exports contain 82,094 rows and cover only SC1, SC2 and SC4. Their `source_file` values are absolute paths from the publisher's workstation. A deterministic suffix audit mapped all 82,094 step-event rows to exactly one archive member (zero ambiguous/missing), but the CSVs contain no source-line IDs. File-level source lineage is complete; direct event-step-to-IOC row/line mapping has not been demonstrated. The publisher's 74-to-21 candidate-window reduction is explicitly a candidate-volume proxy; its attack/benign labels derive from scenario attack intervals, and its false-positive helper assumes a caller-supplied pure-benign cohort. Unmatched events remain unknown. The publisher event graph uses temporal adjacency, entity, flow-ID and IP-pair edges; it is not explicit PR/build/container provenance.
+
+The [R1 bounded ablation protocol](../docs/research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md) defines scenario-group splits and positive-only metrics. No Chain2Wire graph-versus-tabular effectiveness result, defensible FPR/specificity estimate or full PR/build/container provenance lift has been produced. Even a successful bounded SynthChain runtime-telemetry experiment would not, by itself, prove the full thesis.
+
+**R2 — deterministic verifier: OPEN.** The existing mechanism rows reuse two Forge and two package executions, and labels derive from evidence also consumed by the verifier. PR #302 validates intake metadata and reviewer separation declarations only. Independent execution groups, independently adjudicated/blinded labels and a valid grouped effectiveness estimate are still absent.
+
+**R3 — ICJ triage: NEGATIVE RESULT PRESERVED.** On the repository-disjoint Bastet benchmark, the simpler TF-IDF baseline outperformed text-only LLM and ICJ. The Judge showed class collapse and prompt-order sensitivity. The calibrated fail-closed gate abstained on all 166 held-out rows and routed them to human review. Bastet is a DeFi vulnerability-finding taxonomy, not a general SOC disposition corpus. Do not claim autonomous triage success or reduced analyst workload.
+
+**R4 — TTA: SAFETY CONTROL, NO DETECTION LIFT.** Frozen and pseudo-label-gated adaptation did not improve the measured held-out recall/FPR. Poisoning tests show why confidence-only self-training is unsafe. TTA remains opt-in and `tta_adapted=false`; no scorer integration is allowed until a trained checkpoint, exact feature order/normalization contract, compatible inference transform and independent efficacy experiment exist. PR #311 is a governance/control-plane implementation, not an efficacy result.
+
+### Production acceptance
+
+Production LIVE remains **NO-GO**. The project has useful single-host CI evidence for worker, PostgreSQL, broker and MinIO fault recovery, plus same-stack backup/restore drills. These do not prove independent off-site backup/key custody, separate-host disaster recovery or multi-host failover. External identity, DNS, certificates, independent penetration testing, authenticated LIVE browser acceptance, SLO/incident-response operations and named operator sign-off remain external acceptance gates. No paid infrastructure or billing change is assumed.
+
+### Final verdict
+
+Chain2Wire-SOC has a substantial engineering foundation and a defensible research/lab direction, but it is **not 100% complete**. Engineering/lab completion remains gated on green exact-head PR #310 and #311 validation and final documentation reconciliation. Research completion remains gated on R1 evidence and R2 independent adjudication. R3 should remain a documented negative result; R4 should remain disabled absent a valid scorer contract. Production certification cannot be claimed under the current external-infrastructure constraints.
