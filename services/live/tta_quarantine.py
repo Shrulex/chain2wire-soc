@@ -309,6 +309,34 @@ class PostgresTtaQuarantine:
             for index, value in enumerate(sample)
         ]
 
+    def verify_audit_chain(self) -> dict[str, Any]:
+        """Recompute the complete LIVE TTA hash chain from durable audit rows."""
+        rows = self.audit_entries()
+        previous_hash: str | None = None
+        for row in rows:
+            details = row["details"]
+            if isinstance(details, str):
+                details = json.loads(details)
+            payload = {
+                "tenant_id": row["tenant_id"],
+                "candidate_id": row["candidate_id"],
+                "action": row["action"],
+                "actor_subject": row["actor_subject"],
+                "actor_role": row["actor_role"],
+                "model_version": int(row["model_version"]),
+                "details": details,
+                "previous_hash": row["previous_hash"],
+            }
+            expected = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+            if row["previous_hash"] != previous_hash or row["entry_hash"] != expected:
+                return {
+                    "valid": False,
+                    "entries": len(rows),
+                    "failed_sequence": row["sequence"],
+                }
+            previous_hash = row["entry_hash"]
+        return {"valid": True, "entries": len(rows), "head_hash": previous_hash}
+
     def audit_entries(self) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(
