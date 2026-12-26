@@ -804,7 +804,7 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
     with TestClient(app) as client:
         client.app.state.live_tta_quarantine = tta
         staged = client.post("/v1/tta/candidates", json={
-            "source_event_id": "event-1", "features": [0.1, 0.2], "anomaly_score": 0.01,
+            "source_event_id": "event-1", "features": [0.1, 0.2], "drift_detected": True, "anomaly_score": 0.01,
         }, headers={"Authorization": "Bearer verified-token"})
         queue = client.get("/v1/tta/candidates", headers={"Authorization": "Bearer verified-token"})
         reviewed = client.post("/v1/tta/candidates/" + "a" * 64 + "/review", json={
