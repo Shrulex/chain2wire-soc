@@ -111,3 +111,20 @@ def test_rejects_non_blinded_review_and_wrong_protocol_hash(tmp_path):
 
     with pytest.raises(ValueError, match="protocol_sha256.*blinded_to_verifier"):
         validate_intake(intake, protocol)
+
+
+def test_disagreement_accepts_distinct_third_adjudicator(tmp_path):
+    protocol = tmp_path / "protocol.md"
+    digest = _write_protocol(protocol)
+    intake = tmp_path / "intake.csv"
+    row = _row(digest)
+    row["reviewer_2_label"] = "benign"
+    row["adjudicator_id"] = "reviewer-c"
+    row["adjudicator_label"] = "unknown"
+    row["ground_truth_label"] = "unknown"
+    _write_csv(intake, [row])
+
+    report = validate_intake(intake, protocol)
+
+    assert report["label_counts"] == {"unknown": 1}
+    assert report["admission_decision"] == "NOT_ADMITTED"
