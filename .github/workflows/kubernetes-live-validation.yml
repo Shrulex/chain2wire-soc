@@ -76,3 +76,5 @@ jobs:
           ! grep -R -nE 'kind: Secret|password:|token:' deploy/kubernetes/live --include='*.yaml'
           grep -q '192.0.2.0/25' deploy/kubernetes/live/network-policy.yaml
           grep -q 'replace-with-immutable-build-tag' deploy/kubernetes/live/kustomization.yaml
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

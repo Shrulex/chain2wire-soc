@@ -71,3 +71,5 @@ jobs:
           path: artifacts/verification-ablation/
           if-no-files-found: error
           retention-days: 30
+
+<!-- rc.4-final-sweep: final exact-main evidence validation marker -->

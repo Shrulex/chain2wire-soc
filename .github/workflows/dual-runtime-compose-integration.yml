@@ -312,3 +312,5 @@ jobs:
             artifacts/load/
           if-no-files-found: ignore
           retention-days: 7
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

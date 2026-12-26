@@ -130,3 +130,5 @@
 - [x] R4 SQLite quarantine persistence, restart rehydration, bounded capacity, adversarial pseudo-label replay and authorized rollback tested; no detection lift and no deployed reviewer JWT/role/tenant adapter.
 - [x] Kubernetes manifests, Kustomize rendering, strict schema validation, Prometheus configuration/rules and Grafana JSON validated in CI; no live cluster has been provisioned or applied.
 - [ ] Exact post-merge-main 15-workflow matrix, zero open PRs and immutable v1.0.0-rc.3 release are still required before calling the lab release complete.
+
+<!-- rc.4-final-sweep: final exact-main evidence validation marker -->

@@ -295,3 +295,5 @@ jobs:
           path: ${{ runner.temp }}/offhost-backup/restore-report.json
           if-no-files-found: ignore
           retention-days: 90
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.
