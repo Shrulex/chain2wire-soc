@@ -25,22 +25,11 @@ CREATE TABLE IF NOT EXISTS live_tta_candidates (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     reviewed_at TIMESTAMPTZ,
     PRIMARY KEY (tenant_id, candidate_id),
-    UNIQUE (tenant_id, source_event_id)
+    UNIQUE (tenant_id, source_event_id),
+    CONSTRAINT live_tta_candidates_source_event_fk
+        FOREIGN KEY (tenant_id, source_event_id)
+        REFERENCES live_events (tenant_id, event_id)
 );
-DO $
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conname = 'live_tta_candidates_source_event_fk'
-    ) THEN
-        ALTER TABLE live_tta_candidates
-            ADD CONSTRAINT live_tta_candidates_source_event_fk
-            FOREIGN KEY (tenant_id, source_event_id)
-            REFERENCES live_events (tenant_id, event_id);
-    END IF;
-END;
-$;
-
 CREATE INDEX IF NOT EXISTS live_tta_candidates_status_idx
     ON live_tta_candidates (tenant_id, status, created_at);
 
