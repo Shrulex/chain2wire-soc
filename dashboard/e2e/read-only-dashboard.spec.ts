@@ -28,20 +28,21 @@ test.describe("read-only SOC dashboard", () => {
 
     await page.getByRole("link", { name: "OPEN TELEMETRY IMPORT" }).click();
     await expect(page).toHaveURL(/\/ingest$/);
-    await expect(page.getByRole("heading", { name: /telemetry/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Import telemetry" })).toBeVisible();
   });
 
   test("loads provenance view without fabricating links", async ({ page }) => {
     await page.goto("/provenance");
     await expect(page.getByRole("heading", { name: "Provenance graph" })).toBeVisible();
     await expect(page.getByText("GLOBAL EVIDENCE LINEAGE")).toBeVisible();
-    await expect(page.getByText(/Scenario membership, matching timestamps, common hosts and IPs/i)).toHaveCount(0);
+    await expect(page.getByText(/Scenario membership, matching timestamps, common hosts and IPs/i)).toBeVisible();
     await expect(page.getByText("GRAPH NODES ARE TYPED REFERENCES, NOT ATTACK VERDICTS")).toBeVisible();
   });
 
   test("keeps LIVE workspace locked until an operator supplies a token", async ({ page }) => {
     await page.goto("/live");
-    await expect(page.getByRole("heading", { name: /live workspace/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /connect|load workspace/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Live operations" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "LIVE operator JWT" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "CONNECT" })).toBeDisabled();
   });
 });
