@@ -54,7 +54,7 @@ class TokenRevocationInput(BaseModel):
 
 class TtaCandidateInput(BaseModel):
     source_event_id: str = Field(min_length=1, max_length=512)
-    drift_detected: bool
+    drift_event_id: str = Field(min_length=1, max_length=512)
     features: list[float] = Field(min_length=1, max_length=512)
     anomaly_score: float = Field(ge=0.0, le=1.0)
 
@@ -381,14 +381,14 @@ def create_app(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        """Accept strict, typed PR/build/Zeek context; never a detector verdict."""
+        """Accept strict PR/build/Zeek/drift context; drift remains non-alert evidence."""
         fingerprint = authenticate(authorization, "context:write", request)
         repo, objects, bus = state(request)
         rate_limit(repo, "context:write", fingerprint, config.alert_rpm)
-        if record_request.record_type not in {"pull_request", "build_scenario", "zeek_connection"}:
+        if record_request.record_type not in {"pull_request", "build_scenario", "zeek_connection", "flow_drift_observation"}:
             raise HTTPException(
                 status_code=422,
-                detail="LIVE context endpoint accepts only pull_request, build_scenario or zeek_connection records",
+                detail="LIVE context endpoint accepts only pull_request, build_scenario, zeek_connection or flow_drift_observation records",
             )
         if not isinstance(record_request.payload.get("event_id"), str) or not record_request.payload["event_id"].strip():
             raise HTTPException(
@@ -563,7 +563,7 @@ def create_app(
         _repo, tta = tta_dependencies(request)
         principal = tta_authenticate(authorization, request, ("Admin", "Analyst", "Ingestor"))
         try:
-            result = tta.stage(candidate.features, drift_detected=candidate.drift_detected,
+            result = tta.stage(candidate.features, drift_event_id=candidate.drift_event_id,
                 anomaly_score=candidate.anomaly_score, source_event_id=candidate.source_event_id,
                 principal=principal)
         except TtaAuthorizationError as exc:
