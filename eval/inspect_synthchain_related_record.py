@@ -21,6 +21,20 @@ def main() -> int:
         metadata: dict[str, Any] = json.loads(response.read(2_000_001))
     files_section = metadata.get("files", {})
     entries = files_section.get("entries", []) if isinstance(files_section, dict) else files_section
+    latest_url = (metadata.get("links") or {}).get("latest")
+    latest_metadata: dict[str, Any] | None = None
+    if latest_url:
+        latest_request = urllib.request.Request(
+            latest_url,
+            headers={"User-Agent": "Chain2Wire-SOC-research-audit/1.0"},
+        )
+        with urllib.request.urlopen(latest_request, timeout=45) as response:
+            latest_metadata = json.loads(response.read(2_000_001))
+    latest_files_section = (latest_metadata or {}).get("files", {})
+    latest_entries = (
+        latest_files_section.get("entries", [])
+        if isinstance(latest_files_section, dict) else latest_files_section
+    )
     report = {
         "record_id": metadata.get("id"),
         "doi": metadata.get("doi"),
@@ -43,6 +57,23 @@ def main() -> int:
             }
             for item in entries if isinstance(item, dict)
         ],
+        "latest_release": None if latest_metadata is None else {
+            "record_id": latest_metadata.get("id"),
+            "doi": latest_metadata.get("doi"),
+            "conceptdoi": latest_metadata.get("conceptdoi"),
+            "version": (latest_metadata.get("metadata") or {}).get("version"),
+            "publication_date": (latest_metadata.get("metadata") or {}).get("publication_date"),
+            "title": (latest_metadata.get("metadata") or {}).get("title"),
+            "license": (latest_metadata.get("metadata") or {}).get("license"),
+            "files": [
+                {
+                    "key": item.get("key"),
+                    "size": item.get("size"),
+                    "checksum": item.get("checksum"),
+                }
+                for item in latest_entries if isinstance(item, dict)
+            ],
+        },
         "decision": "METADATA_ONLY_NOT_ACQUIRED",
         "note": "A newer-version URL or non-latest flag requires following the publisher's latest immutable record before selecting a dataset release.",
     }
