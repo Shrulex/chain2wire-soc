@@ -43,7 +43,7 @@ No PR is merged merely because it is green when the change requires independent 
 
 ## R1 — cross-layer provenance
 
-**Status: publisher archive integrity verified for v1 and latest public v4; corrected v4 annotation audit is running; no Chain2Wire graph-versus-tabular result yet.**
+**Status: v1 and latest public v4 archive integrity verified; corrected v4 IOC and event-step audit passed; no Chain2Wire graph-versus-tabular result yet.**
 
 ### v1 — integrity verified, not selected as final corpus
 - [Zenodo v1 record 18481572](https://zenodo.org/records/18481572); archive `SynthChain.zip`, 48,701,282 bytes.
@@ -57,9 +57,11 @@ No PR is merged merely because it is green when the change requires independent 
 - Two-page Artifact Appendix, 429,660 bytes; publisher MD5 matched `c6b045aab571c815c7dd63fe8fb0b2f6`; SHA-256 `c902ee217740b22fe269880f4a82540b52da8e3a4383777905eadcaa85daf526`.
 - ZIP inventory: 200 entries; 457,970,837 uncompressed bytes. [Integrity artifact #17919197527](https://github.com/Shrulex/chain2wire-soc/actions/runs/51967225678/artifacts/17919197527).
 - Appendix describes public v4 as seven scenarios, ~0.59M runtime events, 11 telemetry source types and 2,919 manually verified IOC annotations across 22 log files. It explicitly scopes the artifact to observability and chain reconstruction, not conventional classifier training.
+- Corrected audit independently verified IOC metadata: 7 scenarios, 22/22 files with IOC labels, 3,223 raw line references deduplicated within files to 2,919 unique file-line records. Per-scenario unique positive records: SC1 656, SC2 78, SC3 289, SC4 51, SC5 833, SC6 377, SC7 635. See [corrected audit artifact #17920256139](https://github.com/Shrulex/chain2wire-soc/actions/runs/51968088673/artifacts/17920256139).
+- Event-step exports are a distinct subset of 82,094 rows, only SC1 (8), SC2 (5,186) and SC4 (76,900). The 2,919 IOC-positive records do not label all other telemetry as benign.
 - Archive contains `iocs/ioc_ground_truth.json`, `ana/case_evidence`, publisher label/reconstruction code and `artifact/CLAIMS.md`, `DATA.md`, `SECURITY.md`. No archive member was executed.
 
-The first v4 annotation-summary attempt had an archive-root prefix mismatch (`SynthChain/` vs `SynthChain-CCS26-AE/`); its zero case-evidence count is invalid. The corrected script now handles the v4 prefix, summarizes IOC schema/categories without exporting raw IOC values, streams case-evidence summaries and captures publisher documentation/labeling/reconstruction source for review. Regression tests were added. The corrected acquisition workflow is running on the current PR branch; until its artifact is inspected, do not assert the 2,919 IOC count as Chain2Wire event-level ground truth or assume a benign/negative cohort.
+The first v4 annotation-summary attempt had an archive-root prefix mismatch (`SynthChain/` vs `SynthChain-CCS26-AE/`); its zero case-evidence count was invalid. The corrected streaming audit passed and captured the publisher's documentation and label/reconstruction source for review without executing it. It confirms positive IOC labels across all seven scenarios, but event-step excerpts only in SC1/SC2/SC4. The publisher's candidate-window “benign” label is based on scenario attack intervals, and the candidate reduction README explicitly says it is a volume proxy, not detector accuracy. The `benign_fp_eval.py` helper assumes a caller-supplied pure-benign DataFrame; it does not establish that cohort. The publisher event graph uses time-adjacency, entity, flow-ID and IP-pair edges; this is runtime telemetry correlation, not explicit PR/build/container provenance.
 
 ### R1 experiment boundary
 The v4 archive may support a bounded multi-source observability/chain-reconstruction experiment. It does not automatically validate the full PR/build/container provenance thesis. Before choosing it:
