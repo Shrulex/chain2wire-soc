@@ -64,17 +64,39 @@ def insert_source_event(gate, event_id, event_type="flow_alert"):
                VALUES ('LIVE',%s,%s,'tta-test',now(),%s::jsonb,
                        'tta-test',%s,repeat('0',64),1)
                ON CONFLICT (tenant_id,event_id) DO NOTHING""",
-            (event_id, event_type, json.dumps({"event_id": event_id, "event_type": event_type, "anomaly_score": 0.01}),
+            (event_id, event_type, json.dumps({"event_id": event_id, "event_type": event_type, "scenario_id": "tta-test", "anomaly_score": 0.01}),
              "sha256/" + ("0" * 64)),
         )
 
 
-def stage(gate, source="evt-1", actor=None):
+def insert_drift_event(gate, event_id="drift-1", *, scenario_id="tta-test", drift_features=None):
+    payload = {
+        "event_id": event_id, "event_type": "flow_drift_observation",
+        "scenario_id": scenario_id, "window_id": "window-tta-1", "sample_count": 120,
+        "feature_names": ["mean_packet_bytes", "p95_iat_ms"],
+        "drift_features": drift_features if drift_features is not None else ["mean_packet_bytes"],
+        "feature_p_values": {"mean_packet_bytes": 0.001, "p95_iat_ms": 0.5},
+        "family_alpha": 0.01, "per_feature_alpha": 0.005,
+        "payload_bytes_used": False, "attack_labels_present": False,
+        "online_model_adaptation": False,
+    }
+    with gate.pool.connection() as conn:
+        conn.execute(
+            """INSERT INTO live_events
+               (tenant_id,event_id,event_type,scenario_id,occurred_at,payload,
+                raw_bucket,raw_object_key,raw_sha256,raw_size_bytes)
+               VALUES ('LIVE',%s,'flow_drift_observation',%s,now(),%s::jsonb,
+                       'tta-test',%s,repeat('1',64),1)
+               ON CONFLICT (tenant_id,event_id) DO NOTHING""",
+            (event_id, scenario_id, json.dumps(payload), "sha256/" + ("1" * 64)),
+        )
+
+
+def stage(gate, source="evt-1", actor=None, drift_event="drift-1"):
     insert_source_event(gate, source)
+    insert_drift_event(gate, drift_event)
     return gate.stage(
-        [0.1, 0.2],
-        drift_detected=True,
-        anomaly_score=0.01,
+        [0.1, 0.2], drift_event_id=drift_event, anomaly_score=0.01,
         source_event_id=source,
         principal=actor or principal(subject="ingestor-1", role="Ingestor"),
     )
@@ -285,27 +307,30 @@ def test_review_queue_is_bounded_and_tenant_scoped(gate):
         gate.list_candidates(status="other")
 
 
-def test_candidate_cannot_be_staged_without_observed_drift(gate):
-    with pytest.raises(ValueError, match="observed drift"):
-        gate.stage([0.1, 0.2], drift_detected=False, anomaly_score=0.01,
-                   source_event_id="no-drift-event", principal=principal())
+def test_candidate_requires_a_persisted_drift_observation(gate):
+    insert_source_event(gate, "flow-no-drift-event")
+    with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_drift_observation"):
+        gate.stage([0.1, 0.2], drift_event_id="missing-drift-event", anomaly_score=0.01,
+                   source_event_id="flow-no-drift-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
 
 
 def test_candidate_requires_existing_flow_alert_provenance(gate):
     with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_alert"):
-        gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01,
+        gate.stage([0.1, 0.2], drift_event_id="drift-1", anomaly_score=0.01,
                    source_event_id="missing-event", principal=principal())
     insert_source_event(gate, "code-event", event_type="code_alert")
+    insert_drift_event(gate, "drift-code")
     with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_alert"):
-        gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01,
+        gate.stage([0.1, 0.2], drift_event_id="drift-code", anomaly_score=0.01,
                    source_event_id="code-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
 
 
 def test_candidate_score_must_match_persisted_flow_alert(gate):
     insert_source_event(gate, "score-mismatch-event")
+    insert_drift_event(gate, "score-mismatch-drift")
     with pytest.raises(TtaCandidateConflict, match="match the persisted flow-alert score"):
-        gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.02,
+        gate.stage([0.1, 0.2], drift_event_id="score-mismatch-drift", anomaly_score=0.02,
                    source_event_id="score-mismatch-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
