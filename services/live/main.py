@@ -119,7 +119,7 @@ def create_app(
                 feature_names = json.loads(feature_names_raw)
             except json.JSONDecodeError as exc:
                 raise RuntimeError("LIVE_TTA_FEATURE_NAMES must be a JSON string array") from exc
-            if not isinstance(feature_names, list) or not feature_names:
+            if not isinstance(feature_names, list) or not feature_names or any(not isinstance(name, str) or not name.strip() for name in feature_names):
                 raise RuntimeError("LIVE_TTA_FEATURE_NAMES must be a non-empty JSON string array")
             tta = PostgresTtaQuarantine(
                 app_repository.pool,
