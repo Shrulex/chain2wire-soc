@@ -84,8 +84,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: dual-runtime-compose-integration-${{ github.ref }}
-  cancel-in-progress: false
+  # On a PR, only the newest head is actionable; cancel stale integration runs
+  # so an older 10-minute load test cannot block validation of the current commit.
+  # On main, preserve the in-flight evidence run rather than interrupting it.
+  group: dual-runtime-compose-integration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   demo-compose:
