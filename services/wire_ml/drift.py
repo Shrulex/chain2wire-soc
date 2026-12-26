@@ -17,6 +17,7 @@ class DriftObservation:
     warmed_up: bool
     drift_detected: bool
     p_value: float | None
+    value: float
 
 
 class KSWINMonitor:
