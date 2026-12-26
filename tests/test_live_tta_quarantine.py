@@ -248,3 +248,10 @@ def test_review_queue_is_bounded_and_tenant_scoped(gate):
         gate.list_candidates(status="pending", limit=501)
     with pytest.raises(ValueError):
         gate.list_candidates(status="other")
+
+
+def test_candidate_cannot_be_staged_without_observed_drift(gate):
+    with pytest.raises(ValueError, match="observed drift"):
+        gate.stage([0.1, 0.2], drift_detected=False, anomaly_score=0.01,
+                   source_event_id="no-drift-event", principal=principal())
+    assert gate.list_candidates(status="pending") == []
