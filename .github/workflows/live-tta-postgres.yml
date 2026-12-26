@@ -14,8 +14,10 @@ on:
     branches: [main]
     paths:
       - "services/live/tta_quarantine.py"
+      - "services/live/main.py"
       - "services/live/migrations/**"
       - "tests/test_live_tta_quarantine.py"
+      - "tests/test_live_api.py"
       - ".github/workflows/live-tta-postgres.yml"
       - "shared/jwt_rbac.py"
   workflow_dispatch:
