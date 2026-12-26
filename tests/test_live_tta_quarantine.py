@@ -158,6 +158,7 @@ def test_audit_hash_chain_and_restart_recovery(gate, pool):
     assert restarted.state() == before
     rows = restarted.audit_entries()
     assert [row["action"] for row in rows] == ["staged", "approved"]
+    assert restarted.verify_audit_chain()["valid"] is True
     previous = None
     import hashlib, json
     for row in rows:
