@@ -1,0 +1,62 @@
+# SynthChain public v4 / latest publisher release audit — 26 December 2026
+
+## Decision
+
+**Latest publisher archive and appendix integrity verified; dataset remains NOT_ADMITTED pending label and provenance audit.**
+
+The latest-version link from Zenodo record 22133645 resolves to record 23884315, DOI [10.5281/zenodo.23884315](https://doi.org/10.5281/zenodo.23884315), published 2 November 2026, under concept DOI 10.5281/zenodo.18481571. The two-page Artifact Appendix identifies the included archive as the public SynthChain v4 artifact and points to the v4 record 22133892. The latest record contains the same archive checksum as the v3 record plus the appendix PDF.
+
+## Publisher checksums
+
+| File | Bytes | Publisher MD5 | SHA-256 |
+|---|---:|---|---|
+| `SynthChain-CCS26-AE.zip` | 37,510,303 | `7a88fc85a1996327776d67aca8a46679` (matched) | `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893` |
+| `Artifact Appendix.pdf` | 429,660 | `c6b045aab571c815c7dd63fe8fb0b2f6` (matched) | `c902ee217740b22fe269880f4a82540b52da8e3a4383777905eadcaa85daf526` |
+
+The ZIP inventory contains 200 entries and 457,970,837 uncompressed bytes. The PDF contains two pages. The raw archive was not extracted to a working tree or executed. Only a bounded machine-readable audit manifest was uploaded: [artifact #17919197527](https://github.com/Shrulex/chain2wire-soc/actions/runs/51967225678/artifacts/17919197527).
+
+## Publisher-described scope
+
+The appendix describes:
+- Seven supply-chain attack scenarios (SC1–SC7).
+- Approximately 0.59 million runtime events.
+- Eleven telemetry source types.
+- 2,919 manually verified IOC annotations across 22 log files.
+- Sanitized host, system and network telemetry; IOC ground truth; analysis code; precomputed analysis data; and artifact reproduction scripts.
+
+The appendix explicitly frames the benchmark around single-source observability limits, complementary telemetry fusion, chain-reconstruction failures and sampling sensitivity. It is **not a conventional classifier-training benchmark**. The paper's claims and expected values should be treated as publisher claims to reproduce, not as Chain2Wire's independent results.
+
+The archive includes:
+- `iocs/ioc_ground_truth.json`
+- `ana/case_evidence/` scenario evidence and event-step exports
+- `artifact/CLAIMS.md`, `DATA.md`, `SECURITY.md` and `README.md`
+- `ana/labeling/`, `ana/recons/` and analysis scripts including benign false-positive evaluation
+- `sanidata/` telemetry for the seven scenarios.
+
+The record declares CC BY 4.0; the archive includes its own `LICENSE` and usage/security documentation. Those files must be reviewed before redistributing derived data or code. The appendix says executable malicious payloads and end-to-end attack orchestration are not part of the public release, but still recommends isolated analysis and review of the shipped security/data guidance. Chain2Wire has not executed any archive member.
+
+## Label and provenance audit
+
+The first bounded pass verified the archive and extracted the appendix but did not summarize v4's annotation files because the script expected the v1 root prefix `SynthChain/` while v4 uses `SynthChain-CCS26-AE/`. That first pass's zero case-evidence summary is invalid and must not be interpreted as absence of labels.
+
+A corrected pass now:
+- Matches case-evidence files independent of the archive root prefix.
+- Summarizes `ioc_ground_truth.json` schema and safe categorical fields without exporting raw IOC values.
+- Records event-step row counts and source/step distributions without exporting raw telemetry.
+- Captures the publisher's `CLAIMS.md`, `DATA.md`, `SECURITY.md`, `LICENSE`, labeler and graph/reconstruction code for review, without executing it.
+- Has regression tests for both Zenodo file-metadata response shapes and redacted IOC summary behavior.
+
+The corrected exact-head acquisition run is pending. This document will be amended with the verified IOC object count, per-scenario/source coverage, and findings from the publisher's label and benign-FP code once that artifact is available.
+
+## R1 claim boundary
+
+The dataset may support a bounded cross-source observability and chain-reconstruction study, but not automatically an attack classifier. Before the R1 graph-versus-tabular ablation:
+1. Verify IOC records, scenario/source attribution, file references and how IOC matches become event labels.
+2. Inspect `ana/labeling/rules.py` and `tagger.py`; separate direct IOC matches from inferred or contextual matches.
+3. Inspect `ana/analysis/benign_fp_eval.py` and the publisher's documented benign set. Do not call unmatched events benign without independent support.
+4. Resolve event identifiers and exact source-file joins. Treat timestamps/endpoints as contextual unless the relation is explicit.
+5. Freeze scenario-group splits and use identical evidence/features for graph and tabular arms.
+6. Report per-scenario reconstruction/step coverage and uncertainty at the scenario level. Seven scenarios are too few for broad enterprise generalization.
+7. Preserve unknown/ambiguous labels and do not use publisher-derived `total_scenarios.csv` or `paper_claims.json` as independent ground truth.
+
+Until those checks pass, **R1 remains partial and no Chain2Wire graph-versus-tabular effectiveness claim is made**.
