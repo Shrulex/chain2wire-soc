@@ -149,7 +149,7 @@ def test_ioc_line_manifest_flags_blank_annotation_without_shifting_its_line_numb
 
     archive_bytes = io.BytesIO()
     with zipfile.ZipFile(archive_bytes, "w") as archive:
-        archive.writestr("root/sanidata/sc1/a.csv", "header\\nknown-indicator\\n\\nbenign\\n")
+        archive.writestr("root/sanidata/sc1/a.csv", "header\nknown-indicator\n\nbenign\n")
     archive_bytes.seek(0)
     payload = {
         "_metadata": {"total_unique_ioc_records": 1},
