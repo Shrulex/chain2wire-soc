@@ -51,7 +51,7 @@ def gate(pool):
     return value
 
 
-def principal(subject="analyst-1", role="Analyst", tenant="LIVE"):
+def principal(subject="reviewer-1", role="Analyst", tenant="LIVE"):
     return SocPrincipal(subject, tenant, role, "jti-"+subject, "https://issuer.test", "chain2wire-live", 2_000_000_000)
 
 
@@ -99,7 +99,7 @@ def stage(gate, source="evt-1", actor=None, drift_event=None):
     return gate.stage(
         [0.1, 0.2], drift_event_id=drift_event, anomaly_score=0.01,
         source_event_id=source,
-        principal=actor or principal(subject="analyst-1", role="Analyst"),
+        principal=actor or principal(subject="stager-1", role="Analyst"),
     )
 
 
