@@ -269,3 +269,41 @@ def test_ingestion_app_factory_enforces_default_write_burst(tmp_path, monkeypatc
     assert statuses[:30] == [202] * 30
     assert statuses[30] == 429
 
+
+
+
+def test_truncated_event_json_is_rejected_without_persistence_or_publish(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "truncated.sqlite3", publisher=publisher)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/events",
+            content=b'{"event_type":"pull_request","event_id":"truncated"',
+            headers={"Content-Type": "application/json"},
+        )
+        outbox = client.get("/api/v1/outbox/status")
+
+    assert response.status_code == 422
+    assert publisher.messages == []
+    assert outbox.status_code == 200
+    assert outbox.json()["pending"] == 0
+
+
+def test_oversized_event_request_is_rejected_before_persistence_or_publish(tmp_path):
+    publisher = RecordingPublisher()
+    app = create_app(tmp_path / "oversized.sqlite3", publisher=publisher)
+    oversized = b" " * (1024 * 1024 + 1)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/events",
+            content=oversized,
+            headers={"Content-Type": "application/json"},
+        )
+        outbox = client.get("/api/v1/outbox/status")
+
+    assert response.status_code == 413
+    assert publisher.messages == []
+    assert outbox.status_code == 200
+    assert outbox.json()["pending"] == 0
