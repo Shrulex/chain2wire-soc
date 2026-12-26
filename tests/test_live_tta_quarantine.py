@@ -99,7 +99,7 @@ def stage(gate, source="evt-1", actor=None, drift_event=None):
     return gate.stage(
         [0.1, 0.2], drift_event_id=drift_event, anomaly_score=0.01,
         source_event_id=source,
-        principal=actor or principal(subject="ingestor-1", role="Ingestor"),
+        principal=actor or principal(subject="analyst-1", role="Analyst"),
     )
 
 
@@ -352,4 +352,11 @@ def test_candidate_rejects_drift_from_another_scenario_or_without_detected_featu
         gate.stage([0.1, 0.2], drift_event_id="drift-no-features",
                    anomaly_score=0.01, source_event_id="flow-no-drift-features",
                    principal=principal())
+    assert gate.list_candidates(status="pending") == []
+
+
+def test_candidate_staging_requires_analyst_or_admin(gate):
+    with pytest.raises(TtaAuthorizationError, match="role is not permitted"):
+        stage(gate, source="ingestor-stage-event",
+              actor=principal(subject="ingestor-1", role="Ingestor"))
     assert gate.list_candidates(status="pending") == []
