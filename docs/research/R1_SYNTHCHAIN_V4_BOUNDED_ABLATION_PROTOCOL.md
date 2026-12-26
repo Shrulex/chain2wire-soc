@@ -6,6 +6,8 @@
 
 SynthChain public v4 contains 593,729 normalized runtime telemetry records across seven controlled software-supply-chain scenarios and 11 telemetry source types. Its publisher-verified IOC ground truth contains 2,919 unique positive file-line records across 22 files. The separate step-event excerpts contain 82,094 rows but only for SC1, SC2 and SC4.
 
+**Latest source-lineage audit:** all 82,094 step-event rows map by source_file suffix to exactly one member in the pinned archive (zero ambiguous and zero missing). The CSV rows do not carry source-line numbers, so the mapping stops at archive-member identity; exact row-to-raw-line/IOC-line resolution is still required before using the step-event table as line-level ground truth.
+
 This supports a bounded question:
 
 > On identical sanitized multi-source runtime telemetry, does an explicit event-relationship graph improve reconstruction/coverage of publisher-labelled IOC events and manually documented attack-step evidence compared with a tabular event representation?
