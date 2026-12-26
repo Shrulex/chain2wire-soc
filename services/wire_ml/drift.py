@@ -74,6 +74,7 @@ class KSWINMonitor:
             warmed_up=warmed_up,
             drift_detected=drift_detected,
             p_value=p_value if warmed_up else None,
+            value=numeric,
         )
 
 
