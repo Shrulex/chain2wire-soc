@@ -174,6 +174,8 @@ class PostgresTtaQuarantine:
         score = float(anomaly_score)
         if not math.isfinite(score) or not 0 <= score <= self.anomaly_score_threshold:
             raise ValueError("candidate anomaly score exceeds the TTA acceptance threshold")
+        if isinstance(anomaly_score, bool):
+            raise ValueError("anomaly_score must be numeric, not boolean")
         sample = _features(values, len(self.initial_mean))
         if list(feature_names) != self.feature_names:
             raise TtaCandidateConflict("candidate feature names/order do not match the persisted model contract")
