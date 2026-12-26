@@ -1,0 +1,78 @@
+name: SynthChain publisher artifact reproducibility
+
+on:
+  push:
+    branches:
+      - codex/synthchain-publisher-repro
+    paths:
+      - .github/workflows/synthchain-publisher-repro.yml
+      - eval/acquire_synthchain_latest_release.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Chain2Wire-SOC
+        uses: actions/checkout@v4
+
+      - name: Set up acquisition Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install bounded acquisition dependency
+        run: python -m pip install --disable-pip-version-check pypdf==5.1.0
+
+      - name: Acquire and checksum-audit pinned Zenodo record; preserve original ZIP
+        run: |
+          mkdir -p artifacts
+          python eval/acquire_synthchain_latest_release.py --archive-output "artifacts/SynthChain-CCS26-AE-v4-original.zip"
+
+      - name: Set up publisher reference Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Safely unpack only after archive path and symlink audit
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/synthchain-extract
+          unzip -q artifacts/SynthChain-CCS26-AE-v4-original.zip -d artifacts/synthchain-extract
+          test -d artifacts/synthchain-extract/SynthChain-CCS26-AE
+
+      - name: Verify publisher release checksums and allowlist
+        working-directory: artifacts/synthchain-extract/SynthChain-CCS26-AE
+        run: python artifact/scripts/check_release.py ../../SynthChain-CCS26-AE-v4-original.zip
+
+      - name: Install pinned, non-attack artifact analysis dependencies
+        working-directory: artifacts/synthchain-extract/SynthChain-CCS26-AE
+        run: python -m pip install --disable-pip-version-check -r requirements-artifact.txt
+
+      - name: Run dependency-free publisher smoke test
+        working-directory: artifacts/synthchain-extract/SynthChain-CCS26-AE
+        run: make smoke
+
+      - name: Reproduce fast paper-facing tables and diagnostics
+        working-directory: artifacts/synthchain-extract/SynthChain-CCS26-AE
+        run: make reproduce-report
+
+      - name: Verify reproduced results against publisher claims
+        working-directory: artifacts/synthchain-extract/SynthChain-CCS26-AE
+        run: make verify
+
+      - name: Preserve original archive, audit manifest and reproduced outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthchain-v4-original-and-reproduced-results
+          retention-days: 90
+          if-no-files-found: warn
+          path: |
+            artifacts/SynthChain-CCS26-AE-v4-original.zip
+            synthchain-latest-release-audit.json
+            artifacts/synthchain-extract/SynthChain-CCS26-AE/artifact/results/
