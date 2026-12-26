@@ -90,11 +90,60 @@ def summarize_ioc_ground_truth(value: Any) -> dict[str, Any]:
                     walk(item, f"{path}.{key}")
 
     walk(value)
+    scenario_stats: dict[str, dict[str, Any]] = {}
+    if isinstance(value, dict):
+        for scenario_id in (f"sc{index}" for index in range(1, 8)):
+            scenario = value.get(scenario_id, {})
+            files = scenario.get("files", {}) if isinstance(scenario, dict) else {}
+            if not isinstance(files, dict):
+                continue
+            file_count = len(files)
+            files_with_iocs = 0
+            definition_count = 0
+            annotated_line_references = 0
+            unique_file_line_records = 0
+            for file_info in files.values():
+                if not isinstance(file_info, dict):
+                    continue
+                iocs = file_info.get("iocs", [])
+                if not isinstance(iocs, list):
+                    continue
+                if iocs:
+                    files_with_iocs += 1
+                definition_count += len(iocs)
+                unique_lines: set[str] = set()
+                for ioc in iocs:
+                    if not isinstance(ioc, dict):
+                        continue
+                    lines = ioc.get("lines", [])
+                    if isinstance(lines, list):
+                        annotated_line_references += len(lines)
+                        unique_lines.update(str(line) for line in lines)
+                unique_file_line_records += len(unique_lines)
+            scenario_stats[scenario_id.upper()] = {
+                "files": file_count,
+                "files_with_iocs": files_with_iocs,
+                "files_without_iocs": file_count - files_with_iocs,
+                "ioc_definitions": definition_count,
+                "annotated_line_references": annotated_line_references,
+                "unique_file_line_records": unique_file_line_records,
+            }
+    metadata = value.get("_metadata", {}) if isinstance(value, dict) else {}
+    metadata_summary = {}
+    if isinstance(metadata, dict):
+        allowed = {
+            "total_scenarios", "total_files", "total_files_with_iocs",
+            "total_files_without_iocs", "total_unique_ioc_records",
+            "line_indexing", "note_on_dedup", "note_on_split_files",
+        }
+        metadata_summary = {key: metadata[key] for key in allowed if key in metadata}
     return {
         "root_type": type(value).__name__,
         "root_keys": sorted(value) if isinstance(value, dict) else [],
         "field_names": sorted(field_names),
         "list_lengths": list_lengths,
+        "metadata_summary": metadata_summary,
+        "scenario_stats": scenario_stats,
         "safe_categorical_counts": {
             key: dict(sorted(counts.items()))
             for key, counts in sorted(categorical_counts.items())
@@ -222,7 +271,9 @@ def main() -> int:
                 "/README.md", "/ana/labeling/rules.py", "/ana/labeling/tagger.py",
                 "/ana/recons/event_graph.py", "/ana/recons/chain_builder.py",
                 "/ana/scenarios.py", "/ana/analysis/benign_fp_eval.py",
-                "/ana/analysis/missing_step_audit.py",
+                "/ana/analysis/missing_step_audit.py", "/ana/analysis/candidate_reduction.py",
+                "/ana/analysis/metrics.py", "/ana/analysis/coverage.py",
+                "/ana/analysis/negative_chains.py",
             }
             if actual <= 100_000 and any(info.filename.endswith(path) for path in review_suffixes):
                 with archive.open(info) as raw:
