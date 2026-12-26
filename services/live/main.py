@@ -583,6 +583,14 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"mode": "LIVE", "tenant_id": "LIVE", **result}
 
+    @app.get("/v1/tta/audit")
+    def get_tta_audit(request: Request,
+                      authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        tta_authenticate(authorization, request, ("Admin", "Analyst"))
+        return {"mode": "LIVE", "tenant_id": "LIVE", **tta.verify_audit_chain(),
+                "entries": tta.audit_entries()}
+
     @app.post("/v1/tta/rollback")
     def rollback_tta(rollback: TtaRollbackInput, request: Request,
                      authorization: str | None = Header(default=None)) -> dict[str, Any]:
