@@ -1,3 +1,4 @@
+# Publish the next immutable candidate only after the 15 exact-main gates pass.
 name: Gate and create research-lab release candidate tag
 
 on:
@@ -46,7 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.3"
+        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.4"
       - name: Publish GitHub prerelease with exact-main evidence summary
         if: steps.release_gate.outputs.ready == 'true'
         env:
@@ -54,7 +55,7 @@ jobs:
           TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -Eeuo pipefail
-          tag="v1.0.0-rc.3"
+          tag="v1.0.0-rc.4"
           if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "Tag gate not yet satisfied; no release is published on this event."
             exit 0
@@ -104,7 +105,7 @@ jobs:
             gh release edit "$tag" --notes-file "$notes"
           else
             gh release create "$tag" \
-              --title "Chain2Wire-SOC v1.0.0-rc.3 — Research/Lab Candidate" \
+              --title "Chain2Wire-SOC v1.0.0-rc.4 — Research/Lab Candidate" \
               --notes-file "$notes" \
               --prerelease
           fi
