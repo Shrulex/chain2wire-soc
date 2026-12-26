@@ -210,7 +210,7 @@ The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed 
 
 ### Slide: engineering status
 - Main baseline: `eef957abbf6b2f3425b0d7996e955bdac4683e3e`.
-- Merged: #301 dashboard Chromium E2E (public/read-only only); #302 R2 intake validator; #303 dataset screening; #305 telemetry/Zeek boundary tests.
+- Merged: #301 dashboard Chromium E2E (public/read-only only); #302 R2 intake validator; #303 dataset screening; #305 telemetry/Zeek boundary tests; #310 request-boundary and zero-drop sustained-load acceptance.
 - Open: #309 SynthChain audit; #310 truncated/oversized request tests and zero-drop sustained-load gate; #313 LIVE PostgreSQL TTA quarantine with persisted drift evidence and separated producer/stager roles.
 - Superseded PRs #299, #304, #306, #307 and #308 closed unmerged.
 
