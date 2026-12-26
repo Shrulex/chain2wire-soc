@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Bastet real-data text-only vs ICJ triage evaluation
 
 on:
