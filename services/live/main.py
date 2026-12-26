@@ -54,6 +54,7 @@ class TokenRevocationInput(BaseModel):
 
 class TtaCandidateInput(BaseModel):
     source_event_id: str = Field(min_length=1, max_length=512)
+    drift_detected: bool
     features: list[float] = Field(min_length=1, max_length=512)
     anomaly_score: float = Field(ge=0.0, le=1.0)
 
@@ -562,8 +563,9 @@ def create_app(
         _repo, tta = tta_dependencies(request)
         principal = tta_authenticate(authorization, request, ("Admin", "Analyst", "Ingestor"))
         try:
-            result = tta.stage(candidate.features, anomaly_score=candidate.anomaly_score,
-                source_event_id=candidate.source_event_id, principal=principal)
+            result = tta.stage(candidate.features, drift_detected=candidate.drift_detected,
+                anomaly_score=candidate.anomaly_score, source_event_id=candidate.source_event_id,
+                principal=principal)
         except TtaAuthorizationError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
