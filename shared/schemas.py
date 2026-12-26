@@ -258,6 +258,14 @@ class FlowDriftObservation(EventEnvelope):
             raise ValueError("drift_features must be a subset of feature_names")
         if set(self.feature_p_values) != set(self.feature_names):
             raise ValueError("feature_p_values must contain exactly one entry per feature")
+        if self.feature_values:
+            if set(self.feature_values) != set(self.feature_names):
+                raise ValueError("feature_values must contain exactly one numeric value per feature")
+            if any(
+                isinstance(value, bool) or not math.isfinite(float(value))
+                for value in self.feature_values.values()
+            ):
+                raise ValueError("feature_values must be finite numeric values, not booleans")
         for feature, value in self.feature_p_values.items():
             if value is not None and (
                 not math.isfinite(value) or not 0.0 <= value <= 1.0
