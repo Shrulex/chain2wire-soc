@@ -149,7 +149,7 @@ class PostgresTtaQuarantine:
 
     def stage(self, values: Sequence[float], *, drift_event_id: str, anomaly_score: float,
               source_event_id: str, principal: SocPrincipal) -> dict[str, Any]:
-        _principal(principal, roles=("Analyst", "Ingestor"))
+        _principal(principal, roles=("Analyst",))
         if not source_event_id or len(source_event_id) > 512:
             raise ValueError("source_event_id is required and must be at most 512 characters")
         if not drift_event_id or len(drift_event_id) > 512:
