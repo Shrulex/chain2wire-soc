@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS live_tta_candidates (
     tenant_id TEXT NOT NULL DEFAULT 'LIVE' CHECK (tenant_id = 'LIVE'),
     candidate_id CHAR(64) NOT NULL,
     source_event_id TEXT NOT NULL,
+    drift_event_id TEXT NOT NULL,
     features JSONB NOT NULL,
     anomaly_score DOUBLE PRECISION NOT NULL CHECK (anomaly_score >= 0 AND anomaly_score <= 1),
     status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','rolled_back')),
@@ -28,7 +29,12 @@ CREATE TABLE IF NOT EXISTS live_tta_candidates (
     UNIQUE (tenant_id, source_event_id),
     CONSTRAINT live_tta_candidates_source_event_fk
         FOREIGN KEY (tenant_id, source_event_id)
-        REFERENCES live_events (tenant_id, event_id)
+        REFERENCES live_events (tenant_id, event_id),
+    CONSTRAINT live_tta_candidates_drift_event_fk
+        FOREIGN KEY (tenant_id, drift_event_id)
+        REFERENCES live_events (tenant_id, event_id),
+    CONSTRAINT live_tta_candidates_distinct_events
+        CHECK (source_event_id <> drift_event_id)
 );
 CREATE INDEX IF NOT EXISTS live_tta_candidates_status_idx
     ON live_tta_candidates (tenant_id, status, created_at);
