@@ -67,6 +67,10 @@ class TtaRollbackInput(BaseModel):
     expected_model_version: int = Field(ge=0)
 
 
+class TtaTransformInput(BaseModel):
+    features: list[float] = Field(min_length=1, max_length=512)
+
+
 def _token_fingerprint(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -582,6 +586,22 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"mode": "LIVE", "tenant_id": "LIVE", **result}
+
+    @app.post("/v1/tta/transform")
+    def transform_tta_features(payload: TtaTransformInput, request: Request,
+                               authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        tta_authenticate(authorization, request, ("Admin", "Analyst", "Ingestor", "Read-Only"))
+        try:
+            state = tta.state()
+            transformed = tta.transform(payload.features)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "mode": "LIVE", "tenant_id": "LIVE",
+            "model_id": state["model_id"], "model_version": state["model_version"],
+            "features": transformed,
+        }
 
     @app.get("/v1/tta/audit")
     def get_tta_audit(request: Request,
