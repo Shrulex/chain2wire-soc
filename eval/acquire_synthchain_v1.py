@@ -72,6 +72,7 @@ def acquire_and_inventory() -> dict[str, Any]:
 
     members: list[dict[str, Any]] = []
     text_summaries: list[dict[str, Any]] = []
+    case_evidence_summaries: list[dict[str, Any]] = []
     total_uncompressed = 0
     with zipfile.ZipFile(__import__("io").BytesIO(archive)) as zf:
         infos = zf.infolist()
@@ -117,6 +118,44 @@ def acquire_and_inventory() -> dict[str, Any]:
                 "sha256": digest.hexdigest(),
             })
             suffix = PurePosixPath(info.filename).suffix.lower()
+            if info.filename.startswith("SynthChain/ana/case_evidence/") and suffix == ".csv":
+                with zf.open(info, "r") as member:
+                    stream = io.TextIOWrapper(member, encoding="utf-8-sig", errors="replace", newline="")
+                    reader = csv.DictReader(stream)
+                    columns = reader.fieldnames or []
+                    row_count = 0
+                    step_counts: dict[str, int] = {}
+                    source_counts: dict[str, int] = {}
+                    missing_counts = {key: 0 for key in ("ts", "step", "source", "source_file")}
+                    timestamp_min: str | None = None
+                    timestamp_max: str | None = None
+                    for row in reader:
+                        row_count += 1
+                        for key in missing_counts:
+                            if key in columns and not (row.get(key) or "").strip():
+                                missing_counts[key] += 1
+                        step = (row.get("step") or "").strip()
+                        source = (row.get("source") or "").strip()
+                        timestamp = (row.get("ts") or "").strip()
+                        if step:
+                            step_counts[step] = step_counts.get(step, 0) + 1
+                        if source:
+                            source_counts[source] = source_counts.get(source, 0) + 1
+                        if timestamp:
+                            timestamp_min = timestamp if timestamp_min is None else min(timestamp_min, timestamp)
+                            timestamp_max = timestamp if timestamp_max is None else max(timestamp_max, timestamp)
+                    case_evidence_summaries.append({
+                        "path": info.filename,
+                        "bytes": actual,
+                        "columns": columns,
+                        "rows": row_count,
+                        "step_counts": dict(sorted(step_counts.items())),
+                        "source_counts": dict(sorted(source_counts.items())),
+                        "missing_counts": missing_counts,
+                        "timestamp_min": timestamp_min,
+                        "timestamp_max": timestamp_max,
+                        "annotation_interpretation": "publisher-provided event-step evidence; not independently re-adjudicated by Chain2Wire",
+                    })
             if actual <= 2_000_000 and suffix in {".md", ".txt", ".csv", ".tsv"}:
                 with zf.open(info, "r") as member:
                     raw_text = member.read(2_000_001)
@@ -162,6 +201,7 @@ def acquire_and_inventory() -> dict[str, Any]:
         "uncompressed_bytes": total_uncompressed,
         "members": members,
         "text_summaries": text_summaries,
+        "case_evidence_summaries": case_evidence_summaries,
         "admission_decision": "NOT_ADMITTED",
         "reason": "Inventory and integrity checks do not replace human review of per-file rights, schemas, label lineage, reviewer independence and scenario split.",
     }
