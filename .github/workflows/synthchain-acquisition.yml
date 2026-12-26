@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "eval/acquire_synthchain_v1.py"
+      - "eval/inspect_synthchain_related_record.py"
       - ".github/workflows/synthchain-acquisition.yml"
 
 permissions:
@@ -25,10 +26,14 @@ jobs:
           python-version: "3.12"
       - name: Acquire pinned archive, verify publisher MD5, compute SHA-256 and inventory members
         run: python eval/acquire_synthchain_v1.py --output synthchain-acquisition-manifest.json
-      - name: Upload inventory only (never publish raw dataset archive)
+      - name: Inspect separate related SynthChain record version metadata
+        run: python eval/inspect_synthchain_related_record.py
+      - name: Upload bounded metadata and inventory only (never publish raw dataset archive)
         uses: actions/upload-artifact@v4
         with:
           name: synthchain-v1-acquisition-manifest
-          path: synthchain-acquisition-manifest.json
+          path: |
+            synthchain-acquisition-manifest.json
+            synthchain-related-record-metadata.json
           if-no-files-found: error
           retention-days: 30
