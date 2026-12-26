@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Callable, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, StrictBool, ValidationError, field_validator
 
 from services.ingestion.normalization import ParseError, TelemetryInputError, normalize_batch
 from services.ingestion.zeek_adapter import parse_zeek_conn_batch
