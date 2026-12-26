@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS live_tta_model_state (
     model_version BIGINT NOT NULL DEFAULT 0 CHECK (model_version >= 0),
     initial_mean JSONB NOT NULL,
     initial_variance JSONB NOT NULL,
+    feature_names JSONB NOT NULL CHECK (jsonb_typeof(feature_names) = 'array'),
     current_mean JSONB NOT NULL,
     current_variance JSONB NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
