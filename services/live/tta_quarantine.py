@@ -147,20 +147,23 @@ class PostgresTtaQuarantine:
              _canonical(details), previous_hash, entry_hash),
         )
 
-    def stage(self, values: Sequence[float], *, drift_detected: bool, anomaly_score: float,
+    def stage(self, values: Sequence[float], *, drift_event_id: str, anomaly_score: float,
               source_event_id: str, principal: SocPrincipal) -> dict[str, Any]:
         _principal(principal, roles=("Analyst", "Ingestor"))
-        if not isinstance(drift_detected, bool) or not drift_detected:
-            raise ValueError("candidate staging requires an explicit observed drift signal")
         if not source_event_id or len(source_event_id) > 512:
             raise ValueError("source_event_id is required and must be at most 512 characters")
+        if not drift_event_id or len(drift_event_id) > 512:
+            raise ValueError("drift_event_id is required and must be at most 512 characters")
+        if drift_event_id == source_event_id:
+            raise ValueError("drift observation and source flow alert must be distinct events")
         score = float(anomaly_score)
         if not math.isfinite(score) or not 0 <= score <= self.anomaly_score_threshold:
             raise ValueError("candidate anomaly score exceeds the TTA acceptance threshold")
         sample = _features(values, len(self.initial_mean))
         candidate_id = hashlib.sha256(_canonical({
             "tenant_id": principal.tenant_id, "source_event_id": source_event_id,
-            "features": sample, "anomaly_score": score, "model_id": self.model_id,
+            "drift_event_id": drift_event_id, "features": sample,
+            "anomaly_score": score, "model_id": self.model_id,
         }).encode("utf-8")).hexdigest()
         with self.pool.connection() as conn:
             with conn.transaction():
@@ -180,6 +183,31 @@ class PostgresTtaQuarantine:
                 event_payload = source_event["payload"]
                 if isinstance(event_payload, str):
                     event_payload = json.loads(event_payload)
+                drift_event = conn.execute(
+                    """SELECT event_type, payload FROM live_events
+                       WHERE tenant_id='LIVE' AND event_id=%s""",
+                    (drift_event_id,),
+                ).fetchone()
+                if drift_event is None or drift_event["event_type"] != "flow_drift_observation":
+                    raise TtaCandidateConflict(
+                        "TTA candidate must reference a persisted LIVE flow_drift_observation"
+                    )
+                drift_payload = drift_event["payload"]
+                if isinstance(drift_payload, str):
+                    drift_payload = json.loads(drift_payload)
+                if (
+                    not isinstance(event_payload, dict)
+                    or not isinstance(drift_payload, dict)
+                    or drift_payload.get("scenario_id") != event_payload.get("scenario_id")
+                    or not isinstance(drift_payload.get("drift_features"), list)
+                    or not drift_payload["drift_features"]
+                    or drift_payload.get("online_model_adaptation") is not False
+                    or drift_payload.get("attack_labels_present") is not False
+                    or drift_payload.get("payload_bytes_used") is not False
+                ):
+                    raise TtaCandidateConflict(
+                        "persisted drift observation must be same-scenario distribution-only evidence with detected features"
+                    )
                 persisted_score = event_payload.get("anomaly_score") if isinstance(event_payload, dict) else None
                 if persisted_score is None or not math.isfinite(float(persisted_score)) or not math.isclose(
                     float(persisted_score), score, rel_tol=0.0, abs_tol=1e-9
@@ -190,8 +218,8 @@ class PostgresTtaQuarantine:
                 if state is None:
                     raise RuntimeError("LIVE TTA model state has not been initialized")
                 existing = conn.execute(
-                    "SELECT candidate_id,status FROM live_tta_candidates WHERE tenant_id='LIVE' AND (candidate_id=%s OR source_event_id=%s)",
-                    (candidate_id, source_event_id),
+                    "SELECT candidate_id,status FROM live_tta_candidates WHERE tenant_id='LIVE' AND (candidate_id=%s OR source_event_id=%s OR drift_event_id=%s)",
+                    (candidate_id, source_event_id, drift_event_id),
                 ).fetchone()
                 if existing:
                     return {"candidate_id": existing["candidate_id"], "status": "duplicate",
@@ -207,13 +235,16 @@ class PostgresTtaQuarantine:
                 version = int(state["model_version"])
                 conn.execute(
                     """INSERT INTO live_tta_candidates
-                       (tenant_id,candidate_id,source_event_id,features,anomaly_score,status,model_version_at_stage)
-                       VALUES ('LIVE',%s,%s,%s::jsonb,%s,'pending',%s)""",
-                    (candidate_id, source_event_id, _canonical(sample), score, version),
+                       (tenant_id,candidate_id,source_event_id,drift_event_id,features,anomaly_score,status,model_version_at_stage)
+                       VALUES ('LIVE',%s,%s,%s,%s::jsonb,%s,'pending',%s)""",
+                    (candidate_id, source_event_id, drift_event_id, _canonical(sample), score, version),
                 )
                 self._audit(conn, candidate_id=candidate_id, action="staged",
                             principal=principal, version=version,
-                            details={"source_event_id_sha256": hashlib.sha256(source_event_id.encode()).hexdigest()})
+                            details={
+                                "source_event_id_sha256": hashlib.sha256(source_event_id.encode()).hexdigest(),
+                                "drift_event_id_sha256": hashlib.sha256(drift_event_id.encode()).hexdigest(),
+                            })
                 return {"candidate_id": candidate_id, "status": "quarantined",
                         "reason": "awaiting_authenticated_review", "model_version": version}
 
@@ -340,7 +371,7 @@ class PostgresTtaQuarantine:
             raise ValueError("candidate limit must be between 1 and 500")
         with self.pool.connection() as conn:
             rows = conn.execute(
-                """SELECT candidate_id, source_event_id, features, anomaly_score,
+                """SELECT candidate_id, source_event_id, drift_event_id, features, anomaly_score,
                           status, model_version_at_stage, reviewed_model_version,
                           reviewer_subject, reviewer_role, review_reason, created_at, reviewed_at
                    FROM live_tta_candidates
