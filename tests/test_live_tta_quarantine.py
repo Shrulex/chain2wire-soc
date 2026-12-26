@@ -69,12 +69,12 @@ def insert_source_event(gate, event_id, event_type="flow_alert"):
         )
 
 
-def insert_drift_event(gate, event_id="drift-1", *, scenario_id="tta-test", drift_features=None):
+def insert_drift_event(gate, event_id="drift-1", *, scenario_id="tta-test", drift_features=None, feature_values=None):
     payload = {
         "event_id": event_id, "event_type": "flow_drift_observation",
         "scenario_id": scenario_id, "window_id": "window-tta-1", "sample_count": 120,
         "feature_names": ["mean_packet_bytes", "p95_iat_ms"],
-        "feature_values": {"mean_packet_bytes": 0.1, "p95_iat_ms": 0.2},
+        "feature_values": feature_values if feature_values is not None else {"mean_packet_bytes": 0.1, "p95_iat_ms": 0.2},
         "drift_features": drift_features if drift_features is not None else ["mean_packet_bytes"],
         "feature_p_values": {"mean_packet_bytes": 0.001, "p95_iat_ms": 0.5},
         "family_alpha": 0.01, "per_feature_alpha": 0.005,
@@ -403,3 +403,18 @@ def test_review_requires_a_nontrivial_audit_reason(gate):
             expected_model_version=0,
         )
     assert gate.state()["model_version"] == 0
+
+
+def test_candidate_requires_persisted_numeric_feature_snapshot(gate):
+    insert_source_event(gate, "no-feature-snapshot-event")
+    insert_drift_event(gate, "no-feature-snapshot-drift", feature_values={})
+    with pytest.raises(TtaCandidateConflict, match="ordered model feature contract"):
+        gate.stage(
+            [0.1, 0.2],
+            feature_names=["mean_packet_bytes", "p95_iat_ms"],
+            drift_event_id="no-feature-snapshot-drift",
+            anomaly_score=0.01,
+            source_event_id="no-feature-snapshot-event",
+            principal=principal(subject="stager-1"),
+        )
+    assert gate.list_candidates(status="pending") == []
