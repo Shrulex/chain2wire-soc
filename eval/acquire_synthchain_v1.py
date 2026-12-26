@@ -123,22 +123,27 @@ def acquire_and_inventory() -> dict[str, Any]:
                 if len(raw_text) <= 2_000_000:
                     decoded = raw_text.decode("utf-8-sig", errors="replace")
                     summary: dict[str, Any] = {"path": info.filename, "kind": suffix[1:]}
-                    if suffix == ".md" and info.filename.endswith("README.md"):
+                    if suffix == ".md" and PurePosixPath(info.filename).name.lower() == "readme.md":
                         summary["preview"] = decoded[:12_000]
                     elif suffix in {".csv", ".tsv"}:
                         delimiter = "\\t" if suffix == ".tsv" else ","
                         reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
                         summary["columns"] = reader.fieldnames or []
                         row_count = 0
+                        sample_rows: list[dict[str, str]] = []
                         label_counts: dict[str, dict[str, int]] = {}
                         for row in reader:
                             row_count += 1
+                            if info.filename.startswith(("SynthChain/ana/", "SynthChain/scenarios/")) and len(sample_rows) < 5:
+                                sample_rows.append({key: (value or "")[:300] for key, value in row.items() if key})
                             for key, value in row.items():
                                 if key and value and any(token in key.lower() for token in ("label", "class", "attack", "benign", "ttp", "technique")):
                                     bucket = label_counts.setdefault(key, {})
                                     normalized = value.strip()[:128]
                                     bucket[normalized] = bucket.get(normalized, 0) + 1
                         summary["data_rows"] = row_count
+                        if sample_rows:
+                            summary["sample_rows"] = sample_rows
                         summary["candidate_label_value_counts"] = label_counts
                     elif suffix == ".txt":
                         summary["preview"] = decoded[:4_000]
