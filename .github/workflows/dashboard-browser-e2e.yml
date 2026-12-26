@@ -1,0 +1,110 @@
+name: Dashboard Chromium browser E2E
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "dashboard/**"
+      - "services/soc/**"
+      - "shared/**"
+      - ".github/workflows/dashboard-browser-e2e.yml"
+  push:
+    branches: [main]
+    paths:
+      - "dashboard/**"
+      - "services/soc/**"
+      - "shared/**"
+      - ".github/workflows/dashboard-browser-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-browser-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install API runtime
+        run: python -m pip install -e ".[service]"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: dashboard/package.json
+
+      - name: Install dashboard and browser-test dependencies
+        working-directory: dashboard
+        run: npm install --no-audit --no-fund
+
+      - name: Install Chromium and OS dependencies
+        working-directory: dashboard
+        run: npx playwright install --with-deps chromium
+
+      - name: Build production dashboard
+        working-directory: dashboard
+        env:
+          SOC_API_BASE_URL: http://127.0.0.1:8004
+          SOC_API_READ_TOKEN: ci-browser-read-token-only
+        run: npm run build
+
+      - name: Start isolated read-only SOC API
+        env:
+          SOC_READ_ONLY: "true"
+          SOC_MODE: "demo"
+          SOC_DEMO_MODE: "false"
+          SOC_DATABASE_PATH: /tmp/chain2wire-browser-e2e.sqlite3
+          SOC_API_READ_TOKEN: ci-browser-read-token-only
+        run: |
+          nohup python -m uvicorn services.soc.main:app --host 127.0.0.1 --port 8004 --no-access-log > /tmp/chain2wire-browser-api.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:8004/healthz > /tmp/chain2wire-browser-api-health.json; then break; fi
+            sleep 1
+          done
+          python -c "import json; d=json.load(open('/tmp/chain2wire-browser-api-health.json')); assert d['read_only'] is True and d['demo_mode'] is True"
+
+      - name: Start production dashboard
+        working-directory: dashboard
+        env:
+          SOC_API_BASE_URL: http://127.0.0.1:8004
+          SOC_API_READ_TOKEN: ci-browser-read-token-only
+        run: |
+          nohup npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/chain2wire-browser-dashboard.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000/api/health > /tmp/chain2wire-browser-dashboard-health.json; then break; fi
+            sleep 1
+          done
+          python -c "import json; assert json.load(open('/tmp/chain2wire-browser-dashboard-health.json'))['status'] == 'ok'"
+
+      - name: Run Chromium browser E2E
+        working-directory: dashboard
+        env:
+          CI: "true"
+          DASHBOARD_BASE_URL: http://127.0.0.1:3000
+        run: npm run test:e2e
+
+      - name: Upload browser traces and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-chromium-e2e
+          path: |
+            dashboard/test-results/
+            dashboard/playwright-report/
+            /tmp/chain2wire-browser-api.log
+            /tmp/chain2wire-browser-dashboard.log
+          if-no-files-found: ignore
+          retention-days: 14
