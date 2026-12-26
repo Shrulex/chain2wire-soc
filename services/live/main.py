@@ -570,6 +570,17 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"mode": "LIVE", "tenant_id": "LIVE", **result}
 
+    @app.get("/v1/tta/candidates")
+    def list_tta_candidates(request: Request, status: str = "pending", limit: int = 100,
+                            authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        _repo, tta = tta_dependencies(request)
+        tta_authenticate(authorization, request, ("Admin", "Analyst"))
+        try:
+            items = tta.list_candidates(status=status, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"mode": "LIVE", "tenant_id": "LIVE", "status": status, "items": items}
+
     @app.post("/v1/tta/candidates/{candidate_id}/review")
     def review_tta_candidate(candidate_id: str, review: TtaReviewInput, request: Request,
                              authorization: str | None = Header(default=None)) -> dict[str, Any]:
