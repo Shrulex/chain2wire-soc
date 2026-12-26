@@ -761,8 +761,8 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
             self.staged = None
             self.reviewed = None
 
-        def stage(self, features, *, anomaly_score, source_event_id, principal):
-            self.staged = (features, anomaly_score, source_event_id, principal.subject)
+        def stage(self, features, *, drift_detected, anomaly_score, source_event_id, principal):
+            self.staged = (features, drift_detected, anomaly_score, source_event_id, principal.subject)
             return {"candidate_id": "a" * 64, "status": "quarantined"}
 
         def list_candidates(self, *, status="pending", limit=100):
@@ -827,6 +827,6 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
     assert transformed.status_code == 200
     assert transformed.json()["features"] == [0.2, 0.4]
     assert rollback_denied.status_code == 403
-    assert tta.staged == ([0.1, 0.2], 0.01, "event-1", "analyst-1")
+    assert tta.staged == ([0.1, 0.2], True, 0.01, "event-1", "analyst-1")
     assert tta.reviewed == ("a" * 64, "analyst-1", "Analyst", True, 0)
     assert all(tenant == "LIVE" for tenant, _roles in calls)
