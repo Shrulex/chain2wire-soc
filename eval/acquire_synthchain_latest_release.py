@@ -17,11 +17,6 @@ import zipfile
 from pathlib import PurePosixPath
 from typing import Any
 
-try:
-    from pypdf import PdfReader
-except ImportError as exc:  # pragma: no cover - exercised by CI setup
-    raise SystemExit("pypdf is required; install the pinned workflow dependency") from exc
-
 RECORD_ID = 23884315
 RECORD_API = f"https://zenodo.org/api/records/{RECORD_ID}"
 EXPECTED = {
@@ -61,11 +56,19 @@ def safe_path(name: str) -> bool:
     return not path.is_absolute() and ".." not in path.parts and not re.match(r"^[A-Za-z]:", name)
 
 
+def get_file_entries(metadata: dict[str, Any]) -> list[dict[str, Any]]:
+    section = metadata.get("files", [])
+    entries = section.get("entries", []) if isinstance(section, dict) else section
+    if not isinstance(entries, list):
+        raise AuditError("Zenodo files metadata has an unsupported shape")
+    return [item for item in entries if isinstance(item, dict)]
+
+
 def main() -> int:
     metadata = json.loads(read_url(RECORD_API, 2_000_000))
     if metadata.get("id") != RECORD_ID:
         raise AuditError("Zenodo API returned an unexpected record ID")
-    entries = (metadata.get("files") or {}).get("entries", [])
+    entries = get_file_entries(metadata)
     by_name = {item.get("key"): item for item in entries if isinstance(item, dict)}
     if set(EXPECTED) - set(by_name):
         raise AuditError("latest pinned record is missing one or more expected files")
@@ -179,6 +182,8 @@ def main() -> int:
                         reader = csv.DictReader(io.StringIO(text))
                         item["columns"] = reader.fieldnames or []
                     text_summaries.append(item)
+
+    from pypdf import PdfReader
 
     pdf = PdfReader(io.BytesIO(downloaded["Artifact Appendix.pdf"]))
     appendix_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
