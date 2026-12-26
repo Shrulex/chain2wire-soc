@@ -334,3 +334,21 @@ def test_candidate_score_must_match_persisted_flow_alert(gate):
         gate.stage([0.1, 0.2], drift_event_id="score-mismatch-drift", anomaly_score=0.02,
                    source_event_id="score-mismatch-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
+
+
+
+def test_candidate_rejects_drift_from_another_scenario_or_without_detected_features(gate):
+    insert_source_event(gate, "flow-other-scenario")
+    insert_drift_event(gate, "drift-other-scenario", scenario_id="other-scenario")
+    with pytest.raises(TtaCandidateConflict, match="same-scenario"):
+        gate.stage([0.1, 0.2], drift_event_id="drift-other-scenario",
+                   anomaly_score=0.01, source_event_id="flow-other-scenario",
+                   principal=principal())
+
+    insert_source_event(gate, "flow-no-drift-features")
+    insert_drift_event(gate, "drift-no-features", drift_features=[])
+    with pytest.raises(TtaCandidateConflict, match="same-scenario"):
+        gate.stage([0.1, 0.2], drift_event_id="drift-no-features",
+                   anomaly_score=0.01, source_event_id="flow-no-drift-features",
+                   principal=principal())
+    assert gate.list_candidates(status="pending") == []
