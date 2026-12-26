@@ -25,9 +25,9 @@ A drift observation is distribution-change context only. It is not an attack ver
 
 ## API sequence
 
-1. Ingest the typed drift record at `POST /v1/context` using the scoped context-write JWT.
+1. Ingest the typed drift record at `POST /v1/context` using an Ingestor/Admin JWT with the dedicated `drift:write` scope. Analyst tokens cannot create drift evidence.
 2. Ensure the related `flow_alert` has been persisted in LIVE.
-3. Submit `POST /v1/tta/candidates` with `source_event_id`, `drift_event_id`, feature vector and persisted anomaly score.
+3. Submit `POST /v1/tta/candidates` as Analyst/Admin with `source_event_id`, `drift_event_id`, feature vector and persisted anomaly score. Ingestor-only identities cannot stage candidates.
 4. Review through `POST /v1/tta/candidates/{candidate_id}/review` as a different Analyst/Admin.
 5. Verify `GET /v1/tta/audit`; rollback through `POST /v1/tta/rollback` if needed.
 
