@@ -5,8 +5,10 @@ import hashlib
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+import pytest
+from pydantic import ValidationError
 
-from services.live.main import create_app
+from services.live.main import TtaCandidateInput, TtaReviewInput, TtaTransformInput, create_app
 from services.live.settings import LiveSettings
 
 
@@ -950,3 +952,31 @@ def test_live_drift_context_write_is_restricted_to_ingestor_or_admin(monkeypatch
     assert ingestor.status_code == 200
     assert len(publisher.messages) == 1
     assert publisher.messages[0][1]["record_type"] == "flow_drift_observation"
+
+
+def test_tta_http_models_reject_boolean_coercion():
+    names = ["mean_packet_bytes", "p95_iat_ms"]
+    with pytest.raises(ValidationError):
+        TtaCandidateInput(
+            source_event_id="event-1",
+            drift_event_id="drift-1",
+            feature_names=names,
+            features=[True, 0.2],
+            anomaly_score=0.01,
+        )
+    with pytest.raises(ValidationError):
+        TtaCandidateInput(
+            source_event_id="event-1",
+            drift_event_id="drift-1",
+            feature_names=names,
+            features=[0.1, 0.2],
+            anomaly_score=True,
+        )
+    with pytest.raises(ValidationError):
+        TtaReviewInput(
+            benign_confirmed="true",
+            review_reason="independent reviewer checked persisted evidence",
+            expected_model_version=0,
+        )
+    with pytest.raises(ValidationError):
+        TtaTransformInput(feature_names=names, features=[False, 0.2])
