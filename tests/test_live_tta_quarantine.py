@@ -5,6 +5,7 @@ The dedicated GitHub Actions workflow provisions PostgreSQL and runs this file.
 """
 from __future__ import annotations
 
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 
