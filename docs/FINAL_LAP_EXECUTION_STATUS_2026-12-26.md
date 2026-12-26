@@ -14,7 +14,7 @@ Do not convert implementation evidence into claims of research efficacy. The cen
 
 | PR | Change | Disposition at assessment |
 |---|---|---|
-| #299 | PostgreSQL-backed LIVE TTA quarantine, JWT/RBAC, append-only audit, two-person stage/approve separation | Open; exact-head core/clean-clone/PostgreSQL/OIDC/security/verifier checks passed; dual-runtime run pending; independent security review still required |
+| #299 | PostgreSQL-backed LIVE TTA quarantine, JWT/RBAC, append-only audit, distinct-subject stage/approve separation | Open; exact-head core/clean-clone/PostgreSQL 18/18/OIDC/security/verifier checks passed; security review notes submitted; dual-runtime run and independent review still required |
 | #301 | Chromium browser E2E for production-built public read-only dashboard | Merged; 4/4 browser tests and exact-head DEMO/LIVE dual-runtime Compose passed |
 | #302 | R2 reviewer-intake metadata validator | Merged; CI/clean-clone/security checks passed; does not authenticate reviewers or admit a corpus |
 | #303 | SynthChain admission gate documentation | Merged; candidate explicitly not admitted |
@@ -43,29 +43,29 @@ No PR is merged merely because it is green when the change requires independent 
 
 ## R1 — cross-layer provenance
 
-**Status: partial; central comparison not yet performed.**
+**Status: dataset integrity verified; full supervised comparison not currently defensible.**
 
-SynthChain v1 archive acquisition was successfully verified in GitHub Actions:
-- Record: [Zenodo 18481572](https://zenodo.org/records/18481572)
-- Archive: `SynthChain.zip`
-- Size: 48,701,282 bytes
-- Publisher MD5: `9a5c32306d6ef596d4d08511ed79fcf8` (matched)
-- SHA-256: `da6e6acaf0ef41f03ed7f5312660474ada35774de6dc1fb9d5a6624989c5c9e2`
-- ZIP inventory: 1,918 entries (1,641 files, 277 directories); 546,561,043 uncompressed bytes.
-- Inventory/schema artifact: [#17918587470](https://github.com/Shrulex/chain2wire-soc/actions/runs/51965203790/artifacts/17918587470).
+SynthChain v1 was acquired and audited on exact script commit `6f6250bb3a2f997e1a7c329f7c91ed1967e15084`:
+- [Zenodo v1 record 18481572](https://zenodo.org/records/18481572)
+- Archive `SynthChain.zip`, 48,701,282 bytes.
+- Publisher MD5 matched: `9a5c32306d6ef596d4d08511ed79fcf8`.
+- SHA-256: `da6e6acaf0ef41f03ed7f5312660474ada35774de6dc1fb9d5a6624989c5c9e2`.
+- 1,918 ZIP entries; 1,641 files; 277 directories; 546,561,043 uncompressed bytes.
+- Successful acquisition/audit [run #51966175690](https://github.com/Shrulex/chain2wire-soc/actions/runs/51966175690); machine-readable artifact [#17919376241](https://github.com/Shrulex/chain2wire-soc/actions/runs/51966175690/artifacts/17919376241).
 
-The archive was inspected without extraction or execution. It contains seven named attack scenarios in the publisher README, multi-source telemetry, scenario/technique mappings, case-evidence CSVs, source packages and analysis material. It also contains `__MACOSX` metadata and an embedded `.git` directory. The record declares CC BY 4.0, but per-file rights and embedded third-party package/source rights need review.
+The deeper annotation audit found:
+- `scenario_ttps_full.csv`: 504 scenario-to-ATT&CK-technique mappings; not event-level benign/malicious labels.
+- `total_scenarios.csv`: 43 derived source/mode evaluation rows; not 43 independent execution groups and not independent ground truth.
+- `case_evidence/*_step_events/*.csv`: 82,094 publisher-provided event-step rows, but only for SC1, SC2 and SC4. SC1 has 8 rows; SC2 has 5,186; SC4 has 76,900. SC4 alone contributes 76,876 OUTBOUND_CONN rows (74,257 Suricata and 2,619 Zeek).
+- The inspected event-step exports contain positive step labels; a defensible independently adjudicated benign/negative cohort was not established.
+- The case timelines are incomplete relative to expected chains. Missing annotated steps must not be interpreted as proof those steps did not occur.
+- Source-file paths, timestamps, process IDs and endpoint tuples are candidate join evidence, not automatically causal provenance.
 
-The archive hash and member inventory are verified. This is **not** dataset admission. Exact event-label semantics, lineage, benign/unknown meaning, scenario grouping and the ability to build explicit cross-layer provenance edges still need review. Seven attack scenarios are a small effective number of independent groups.
+Therefore a seven-scenario supervised graph-versus-tabular experiment, FPR/specificity estimate, event-random split or row-level bootstrap would be invalid. A three-scenario exploratory reconstruction/coverage analysis may be feasible after source-file resolution and label-lineage review, but it cannot establish independent generalization. See [SynthChain v1 label audit](research/SYNTHCHAIN_V1_LABEL_AUDIT_2026-12-26.md).
 
-Required experiment:
-1. Freeze the acquired archive and manifest.
-2. Map only explicit source/build/container/event relationships; keep endpoint/time associations contextual.
-3. Freeze scenario-group splits and avoid event-random leakage.
-4. Compare provenance graph and tabular baselines on identical evidence and splits.
-5. Report group-level metrics and uncertainty; do not claim enterprise generalization.
+A separate related later record exists: [Zenodo 22133645, v3](https://zenodo.org/records/22133645), with a 37.5 MB `SynthChain-CCS26-AE.zip`. It was not acquired or substituted for v1. Its exact version, annotation schema and relationship to v1 must be audited before the R1 corpus is frozen.
 
-No R1 detection-lift result or FPR claim is currently established.
+The v1 record declares CC BY 4.0, but per-file package/source rights and sanitization remain unresolved. The archive contains source trees and metadata; no member was executed, and raw archive/payload material must not be redistributed before rights and safety review.
 
 ## R2 — deterministic verifier
 
