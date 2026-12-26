@@ -206,24 +206,32 @@ The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed 
 
 ---
 
-## Post-rc.4 final-lap update — 26 December 2026
+## Current final-lap presentation update — 26 December 2026
 
-**This section is a current working-branch status update. It does not rewrite the immutable v1.0.0-rc.4 release evidence above.** At the time of this update, main is `eef957abbf6b2f3425b0d7996e955bdac4683e3e`; the following post-release changes are in open PRs and are not yet part of main.
+### Slide: engineering status
+- Main baseline: `eef957abbf6b2f3425b0d7996e955bdac4683e3e`.
+- Merged: #301 dashboard Chromium E2E (public/read-only only); #302 R2 intake validator; #303 dataset screening; #305 telemetry/Zeek boundary tests.
+- Open: #309 SynthChain audit; #310 truncated/oversized request tests and zero-drop sustained-load gate; #311 LIVE PostgreSQL TTA quarantine with persisted drift evidence.
+- Superseded PRs #299, #304, #306, #307 and #308 closed unmerged.
 
-### Engineering changes since rc.4
-- PR #301 merged: public read-only dashboard Chromium E2E, 4/4 tests; authenticated LIVE browser operations remain a separate gate.
-- PR #302 merged: R2 intake metadata validator and frozen reviewer protocol; no reviewer identity or ground truth is fabricated.
-- PR #303 merged: SynthChain admission audit.
-- PR #305 merged: telemetry request-boundary and Zeek context edge-case tests; exact-head CI 949 passed, 21 skipped, 1 warning; clean-clone and security audits passed.
-- PR #299 remains open at `659723ef7872fad4387d2f2cfddee034d0e19e91`: core CI, clean clone, PostgreSQL 17.6 TTA 18/18, OIDC, security audits, verifier and exact-head DEMO+LIVE dual-runtime Compose passed. The LIVE run included sustained mixed load, worker restart during burst and acknowledged-write drain. A security COMMENT review (#6515328144) is not an independent human approval; the PR is not merged.
-- PR #304 remains open: its code/test head `1ac5e3a4217dc5263e4ac1fec751f5ee99c32576` passed core CI (955 passed, 21 skipped, 1 warning), clean-clone and security audits. The corrected SynthChain v4 annotation audit passed in [run #51968088673](https://github.com/Shrulex/chain2wire-soc/actions/runs/51968088673); the PR adds acquisition/audit tooling, not an admitted dataset or a completed R1 experiment.
+### Slide: SynthChain v4 audit and R1 boundary
+- Latest v4 archive integrity verified: SHA-256 `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
+- 2,919 unique positive IOC file-line records from 3,223 raw references across 7 scenarios and 22 files.
+- Separate step-event evidence: 82,094 rows in SC1/SC2/SC4 only.
+- Step-event source paths are publisher absolute paths; no portable source-line identifiers. No direct IOC-to-step row join is established.
+- Publisher's 74-to-21 reduction is candidate volume, not detector accuracy. Unmatched events remain unknown.
+- No graph-vs-tabular effectiveness result or full PR/build/container provenance lift.
 
-### Updated research evidence
-- **R1:** v1 is integrity-verified but not selected: its 82,094 event-step rows cover only SC1/SC2/SC4 and its 43-row derived evaluation table is not independent ground truth. The latest public v4 archive (Zenodo 23884315) and appendix are integrity-verified. Publisher DATA.md reports 593,729 normalized records and 2,919 unique positive IOC-labelled records across seven scenarios (SC1 656, SC2 78, SC3 289, SC4 51, SC5 833, SC6 377, SC7 635). The corrected IOC JSON audit verified 22/22 files with labels and 3,223 raw line references deduplicated within files to 2,919 unique file-line records ([artifact #17920256139](https://github.com/Shrulex/chain2wire-soc/actions/runs/51968088673/artifacts/17920256139)). Separate event-step exports still cover only SC1/SC2/SC4 (82,094 rows). Positive IOC labels do not make all unmatched events benign.
-- The v4 publisher's `benign_fp_eval.py` computes false positives only when supplied a caller-asserted “pure benign” DataFrame. Its 74-to-21 candidate-window reduction is explicitly a candidate-volume proxy, not detector accuracy: attack/benign labels derive from scenario attack intervals, and joins can fall back to host, user or time-only context. The publisher event graph uses time-adjacency, entity, flow-ID and IP-pair edges; it is not explicit PR/build/container provenance. R1 is therefore not complete: no Chain2Wire graph-versus-tabular experiment, FPR/specificity estimate or PR/build/container provenance lift has been produced. See `docs/research/SYNTHCHAIN_V4_ARCHIVE_AUDIT_2026-12-26.md`.
-- **R2:** still open. Four existing mechanism rows reuse two Forge and two package executions. No independent human-adjudicated execution groups or independent verifier effectiveness estimate exist.
-- **R3:** final negative benchmark outcome: 166 Bastet findings/42 repositories. TF-IDF macro-F1 0.2815 (95% group-bootstrap CI 0.2291–0.3393); text-only LLM 0.0895 (0.0484–0.1300); calibrated ICJ gate abstained on 166/166 and routed all to human review. This is not autonomous triage.
-- **R4:** no detection lift. On 11,528 TQH-C2 Testbed-D flows, frozen and quarantined-without-review TTA both had recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421. PostgreSQL quarantine controls improve update governance, not detection efficacy. Keep `tta_adapted=false`.
+### Slide: research findings
+- R1 partial: a scenario-grouped positive-only protocol exists; no defensible benign FPR or full-thesis experiment.
+- R2 open: existing execution labels are not independent; PR #302 validates intake metadata only.
+- R3 negative: TF-IDF outperformed text-only LLM/ICJ; Judge class collapse and prompt-order sensitivity remain; fail-closed policy routed 166/166 to human review.
+- R4 no detection lift: quarantine improves update safety; TTA remains disabled and disconnected from scorer pending a real model/feature contract and independent efficacy evaluation.
 
-### Current completion decision
-The engineering/lab platform is substantially advanced, but the central research hypothesis remains unproven. R1 and R2 are not complete; R3 is a documented negative result; R4 has no measured lift. Production LIVE remains no-go until independent off-site backup/key custody, separate-host recovery/failover, external IdP/DNS/certificates, independent penetration testing, authenticated LIVE browser acceptance and operator sign-off are completed. No billing or paid infrastructure changes are part of this work.
+### Slide: operational readiness
+- CI covers worker restart, PostgreSQL/MinIO dependency outages, offset retention/replay, and same-stack restore drills.
+- The previous sustained-load run failed at 9,400 accepted writes with 200 dropped iterations. The 9,500 accepted-write and zero-drop thresholds remain mandatory; PR #310's higher VU/token ceiling is under exact-head validation.
+- Production LIVE remains no-go: independent off-site backup/key custody, separate-host DR/multi-host failover, external identity/DNS/certificates, independent penetration test, authenticated LIVE browser acceptance, SLO/incident-response and operator sign-off remain external.
+
+### Closing statement
+Chain2Wire-SOC is a substantial engineering/lab platform, not a 100%-complete or production-certified SOC. Its research contribution must be presented with the current R1/R2 limitations and the negative R3/R4 results intact. Do not claim the central cross-layer provenance hypothesis is proven.
