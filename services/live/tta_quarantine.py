@@ -299,6 +299,16 @@ class PostgresTtaQuarantine:
                             details={"previous_model_version": expected_model_version})
                 return {"status": "rolled_back", "model_version": new_version}
 
+    def transform(self, values: Sequence[float]) -> list[float]:
+        """Normalize features using the durable, currently approved LIVE model state."""
+        state = self.state()
+        sample = _features(values, len(state["mean"]))
+        return [
+            (value - float(state["mean"][index]))
+            / math.sqrt(float(state["variance"][index]) + 1e-6)
+            for index, value in enumerate(sample)
+        ]
+
     def audit_entries(self) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(
