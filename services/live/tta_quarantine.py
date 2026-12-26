@@ -58,6 +58,7 @@ class PostgresTtaQuarantine:
         *,
         model_id: str,
         initial_mean: Sequence[float],
+        feature_names: Sequence[str],
         initial_variance: Sequence[float] | None = None,
         learning_rate: float = 0.02,
         anomaly_score_threshold: float = 0.15,
@@ -70,8 +71,15 @@ class PostgresTtaQuarantine:
         self.pool = pool
         self.model_id = model_id
         self.initial_mean = [float(v) for v in initial_mean]
+        self.feature_names = [str(name).strip() for name in feature_names]
         if not self.initial_mean or not all(math.isfinite(v) for v in self.initial_mean):
             raise ValueError("initial_mean must contain finite features")
+        if (
+            len(self.feature_names) != len(self.initial_mean)
+            or any(not name for name in self.feature_names)
+            or len(set(self.feature_names)) != len(self.feature_names)
+        ):
+            raise ValueError("feature_names must be unique, non-empty and match initial_mean order")
         self.initial_variance = [float(v) for v in (initial_variance or [1.0] * len(self.initial_mean))]
         if len(self.initial_variance) != len(self.initial_mean) or not all(
             math.isfinite(v) and v > 0 for v in self.initial_variance
@@ -92,18 +100,23 @@ class PostgresTtaQuarantine:
             with conn.transaction():
                 conn.execute(
                     """INSERT INTO live_tta_model_state
-                       (tenant_id, model_id, initial_mean, initial_variance, current_mean, current_variance)
-                       VALUES ('LIVE', %s, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb)
+                       (tenant_id, model_id, initial_mean, initial_variance, feature_names,
+                        current_mean, current_variance)
+                       VALUES ('LIVE', %s, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb)
                        ON CONFLICT (tenant_id) DO NOTHING""",
                     (self.model_id, _canonical(self.initial_mean), _canonical(self.initial_variance),
-                     _canonical(self.initial_mean), _canonical(self.initial_variance)),
+                     _canonical(self.feature_names), _canonical(self.initial_mean),
+                     _canonical(self.initial_variance)),
                 )
                 row = conn.execute(
                     "SELECT * FROM live_tta_model_state WHERE tenant_id='LIVE' FOR UPDATE"
                 ).fetchone()
                 if row["model_id"] != self.model_id:
                     raise TtaCandidateConflict("a different model already owns the LIVE TTA state")
-                return self._state(row)
+                state = self._state(row)
+                if state["feature_names"] != self.feature_names:
+                    raise TtaCandidateConflict("LIVE TTA feature order differs from the persisted model contract")
+                return state
 
     @staticmethod
     def _state(row: dict[str, Any]) -> dict[str, Any]:
@@ -116,6 +129,7 @@ class PostgresTtaQuarantine:
             "variance": decoded(row["current_variance"]),
             "initial_mean": decoded(row["initial_mean"]),
             "initial_variance": decoded(row["initial_variance"]),
+            "feature_names": decoded(row["feature_names"]),
         }
 
     def state(self) -> dict[str, Any]:
@@ -147,7 +161,8 @@ class PostgresTtaQuarantine:
              _canonical(details), previous_hash, entry_hash),
         )
 
-    def stage(self, values: Sequence[float], *, drift_event_id: str, anomaly_score: float,
+    def stage(self, values: Sequence[float], *, feature_names: Sequence[str],
+              drift_event_id: str, anomaly_score: float,
               source_event_id: str, principal: SocPrincipal) -> dict[str, Any]:
         _principal(principal, roles=("Analyst",))
         if not source_event_id or len(source_event_id) > 512:
@@ -160,6 +175,8 @@ class PostgresTtaQuarantine:
         if not math.isfinite(score) or not 0 <= score <= self.anomaly_score_threshold:
             raise ValueError("candidate anomaly score exceeds the TTA acceptance threshold")
         sample = _features(values, len(self.initial_mean))
+        if list(feature_names) != self.feature_names:
+            raise TtaCandidateConflict("candidate feature names/order do not match the persisted model contract")
         candidate_id = hashlib.sha256(_canonical({
             "tenant_id": principal.tenant_id, "source_event_id": source_event_id,
             "drift_event_id": drift_event_id, "features": sample,
@@ -201,12 +218,28 @@ class PostgresTtaQuarantine:
                     or drift_payload.get("scenario_id") != event_payload.get("scenario_id")
                     or not isinstance(drift_payload.get("drift_features"), list)
                     or not drift_payload["drift_features"]
+                    or drift_payload.get("feature_names") != self.feature_names
+                    or not isinstance(drift_payload.get("feature_values"), dict)
+                    or set(drift_payload["feature_values"]) != set(self.feature_names)
                     or drift_payload.get("online_model_adaptation") is not False
                     or drift_payload.get("attack_labels_present") is not False
                     or drift_payload.get("payload_bytes_used") is not False
                 ):
                     raise TtaCandidateConflict(
-                        "persisted drift observation must be same-scenario distribution-only evidence with detected features"
+                        "persisted drift observation must match the ordered model feature contract and contain numeric feature values"
+                    )
+                persisted_features = [
+                    float(drift_payload["feature_values"][name]) for name in self.feature_names
+                ]
+                if (
+                    not all(math.isfinite(value) for value in persisted_features)
+                    or any(
+                        not math.isclose(observed, supplied, rel_tol=0.0, abs_tol=1e-12)
+                        for observed, supplied in zip(persisted_features, sample, strict=True)
+                    )
+                ):
+                    raise TtaCandidateConflict(
+                        "candidate feature vector must exactly match the persisted drift-observation snapshot"
                     )
                 persisted_score = event_payload.get("anomaly_score") if isinstance(event_payload, dict) else None
                 if persisted_score is None or not math.isfinite(float(persisted_score)) or not math.isclose(
@@ -249,12 +282,15 @@ class PostgresTtaQuarantine:
                         "reason": "awaiting_authenticated_review", "model_version": version}
 
     def review(self, candidate_id: str, *, principal: SocPrincipal,
-               benign_confirmed: bool, expected_model_version: int) -> dict[str, Any]:
+               benign_confirmed: bool, review_reason: str,
+               expected_model_version: int) -> dict[str, Any]:
         _principal(principal, roles=("Analyst",))
         if len(candidate_id) != 64 or any(c not in "0123456789abcdef" for c in candidate_id):
             raise ValueError("candidate_id must be a lowercase SHA-256 digest")
         if not isinstance(benign_confirmed, bool):
             raise ValueError("benign_confirmed must be an explicit boolean decision")
+        if not isinstance(review_reason, str) or not 10 <= len(review_reason.strip()) <= 1000:
+            raise ValueError("review_reason must contain 10 to 1000 non-whitespace characters")
         with self.pool.connection() as conn:
             with conn.transaction():
                 conn.execute("SELECT pg_advisory_xact_lock(hashtext('chain2wire-live-tta'))")
@@ -292,12 +328,13 @@ class PostgresTtaQuarantine:
                 if not benign_confirmed:
                     conn.execute(
                         """UPDATE live_tta_candidates SET status='rejected',reviewer_subject=%s,
-                           reviewer_role=%s,review_reason='reviewer_rejected',reviewed_at=now()
+                           reviewer_role=%s,review_reason=%s,reviewed_at=now()
                            WHERE tenant_id='LIVE' AND candidate_id=%s AND status='pending'""",
-                        (principal.subject, principal.role, candidate_id),
+                        (principal.subject, principal.role, review_reason.strip(), candidate_id),
                     )
                     self._audit(conn, candidate_id=candidate_id, action="rejected",
-                                principal=principal, version=version, details={"reason": "reviewer_rejected"})
+                                principal=principal, version=version,
+                                details={"reason": review_reason.strip(), "decision": "rejected"})
                     return {"candidate_id": candidate_id, "status": "rejected", "model_version": version}
                 committed = conn.execute(
                     "SELECT count(*) AS n FROM live_tta_candidates WHERE tenant_id='LIVE' AND status='approved'"
@@ -323,15 +360,16 @@ class PostgresTtaQuarantine:
                 )
                 changed = conn.execute(
                     """UPDATE live_tta_candidates SET status='approved',reviewer_subject=%s,
-                       reviewer_role=%s,reviewed_model_version=%s,review_reason='confirmed_benign',
+                       reviewer_role=%s,reviewed_model_version=%s,review_reason=%s,
                        reviewed_at=now() WHERE tenant_id='LIVE' AND candidate_id=%s AND status='pending'""",
-                    (principal.subject, principal.role, new_version, candidate_id),
+                    (principal.subject, principal.role, new_version, review_reason.strip(), candidate_id),
                 )
                 if changed.rowcount != 1:
                     raise TtaCandidateConflict("candidate review lost a concurrent update")
                 self._audit(conn, candidate_id=candidate_id, action="approved",
                             principal=principal, version=new_version,
-                            details={"previous_model_version": version, "anomaly_score": float(candidate["anomaly_score"])})
+                            details={"previous_model_version": version, "anomaly_score": float(candidate["anomaly_score"]),
+                                     "review_reason": review_reason.strip()})
                 return {"candidate_id": candidate_id, "status": "approved", "model_version": new_version}
 
     def rollback(self, *, principal: SocPrincipal, expected_model_version: int) -> dict[str, Any]:
