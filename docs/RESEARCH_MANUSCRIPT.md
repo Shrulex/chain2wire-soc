@@ -286,7 +286,7 @@ A leakage-aware, scenario-grouped positive-only protocol is recorded in [R1_SYNT
 
 ### R4 — test-time adaptation
 
-**Status: no detection lift; safe control plane only.** Frozen and pseudo-label-gated TTA had identical held-out recall/FPR in the reported TQH-C2 experiment. Confidence-only self-training admitted malicious updates in poisoning replay; trusted-feedback quarantine prevented unreviewed commits. TTA remains disabled (`tta_adapted=false`) and disconnected from scoring until a real checkpoint, exact feature-order/normalization contract, compatible transform and independent attack-family efficacy study exist. PR #311 adds a PostgreSQL-backed, JWT-governed quarantine path and requires persisted same-scenario drift evidence; it is not a detection-efficacy result.
+**Status: no detection lift; safe control plane only.** Frozen and pseudo-label-gated TTA had identical held-out recall/FPR in the reported TQH-C2 experiment. Confidence-only self-training admitted malicious updates in poisoning replay; trusted-feedback quarantine prevented unreviewed commits. TTA remains disabled (`tta_adapted=false`) and disconnected from scoring until a real checkpoint, exact feature-order/normalization contract, compatible transform and independent attack-family efficacy study exist. PR #312 adds a PostgreSQL-backed, JWT-governed quarantine path with separate Ingestor/Admin drift ingestion and Analyst/Admin staging, and requires persisted same-scenario drift evidence; it is not a detection-efficacy result.
 
 ### Engineering acceptance and operational scope
 
