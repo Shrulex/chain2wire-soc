@@ -765,6 +765,9 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
             self.staged = (features, anomaly_score, source_event_id, principal.subject)
             return {"candidate_id": "a" * 64, "status": "quarantined"}
 
+        def list_candidates(self, *, status="pending", limit=100):
+            return [{"candidate_id": "a" * 64, "status": status}]
+
         def review(self, candidate_id, *, principal, benign_confirmed, expected_model_version):
             self.reviewed = (candidate_id, principal.subject, principal.role, benign_confirmed, expected_model_version)
             return {"candidate_id": candidate_id, "status": "approved", "model_version": 1}
@@ -803,6 +806,7 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
         staged = client.post("/v1/tta/candidates", json={
             "source_event_id": "event-1", "features": [0.1, 0.2], "anomaly_score": 0.01,
         }, headers={"Authorization": "Bearer verified-token"})
+        queue = client.get("/v1/tta/candidates", headers={"Authorization": "Bearer verified-token"})
         reviewed = client.post("/v1/tta/candidates/" + "a" * 64 + "/review", json={
             "benign_confirmed": True, "expected_model_version": 0,
         }, headers={"Authorization": "Bearer verified-token"})
@@ -814,6 +818,8 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
         }, headers={"Authorization": "Bearer verified-token"})
 
     assert staged.status_code == 201
+    assert queue.status_code == 200
+    assert queue.json()["items"][0]["candidate_id"] == "a" * 64
     assert reviewed.status_code == 200
     assert state.status_code == 200
     assert audit.status_code == 200
