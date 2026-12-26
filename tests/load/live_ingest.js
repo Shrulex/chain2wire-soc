@@ -1,5 +1,5 @@
 import http from "k6/http";
-import { check } from "k6";
+import { check, sleep } from "k6";
 import { Counter } from "k6/metrics";
 
 const ingestPosts = new Counter("live_ingest_posts"); // accepted writes only
