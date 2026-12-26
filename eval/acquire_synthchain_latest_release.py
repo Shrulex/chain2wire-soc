@@ -189,6 +189,7 @@ def main() -> int:
     members: list[dict[str, Any]] = []
     case_evidence: list[dict[str, Any]] = []
     text_summaries: list[dict[str, Any]] = []
+    candidate_reduction_summary: dict[str, Any] | None = None
     source_materials: dict[str, str] = {}
     ioc_ground_truth_summary: dict[str, Any] | None = None
     total_uncompressed = 0
@@ -265,6 +266,36 @@ def main() -> int:
                 with archive.open(info) as raw:
                     ioc_payload = json.loads(raw.read(2_000_001))
                 ioc_ground_truth_summary = summarize_ioc_ground_truth(ioc_payload)
+            if info.filename.endswith("/ana/candidate_reduction/candidate_windows.csv"):
+                with archive.open(info) as raw:
+                    stream = io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="")
+                    reader = csv.DictReader(stream)
+                    columns = reader.fieldnames or []
+                    rows = 0
+                    counts: dict[str, dict[str, int]] = {
+                        key: {} for key in ("scenario", "setting", "label", "join_reason")
+                    }
+                    unique_windows: set[tuple[str, str, str, str]] = set()
+                    for row in reader:
+                        rows += 1
+                        for key in counts:
+                            value = (row.get(key) or "").strip()
+                            if value:
+                                counts[key][value] = counts[key].get(value, 0) + 1
+                        unique_windows.add((
+                            (row.get("scenario") or "").strip(),
+                            (row.get("setting") or "").strip(),
+                            (row.get("label") or "").strip(),
+                            (row.get("window_start") or "").strip(),
+                        ))
+                candidate_reduction_summary = {
+                    "path": info.filename,
+                    "rows": rows,
+                    "columns": columns,
+                    "value_counts": {key: dict(sorted(value.items())) for key, value in counts.items()},
+                    "unique_scenario_setting_label_windows": len(unique_windows),
+                    "interpretation": "publisher candidate-volume proxy; labels derive from scenario attack intervals, not an independent benign cohort",
+                }
             review_suffixes = {
                 "/LICENSE", "/artifact/CLAIMS.md", "/artifact/DATA.md",
                 "/artifact/SECURITY.md", "/artifact/README.md",
@@ -274,6 +305,10 @@ def main() -> int:
                 "/ana/analysis/missing_step_audit.py", "/ana/analysis/candidate_reduction.py",
                 "/ana/analysis/metrics.py", "/ana/analysis/coverage.py",
                 "/ana/analysis/negative_chains.py",
+                "/artifact/scripts/smoke_test.py", "/artifact/scripts/reproduce_report.py",
+                "/artifact/scripts/verify_results.py", "/artifact/scripts/reproduce_full.py",
+                "/artifact/scripts/check_release.py", "/artifact/expected/paper_claims.json",
+                "/Makefile", "/requirements-artifact.txt",
             }
             if actual <= 100_000 and any(info.filename.endswith(path) for path in review_suffixes):
                 with archive.open(info) as raw:
@@ -309,6 +344,7 @@ def main() -> int:
         "members": members,
         "case_evidence_summaries": case_evidence,
         "ioc_ground_truth_summary": ioc_ground_truth_summary,
+        "candidate_reduction_summary": candidate_reduction_summary,
         "text_summaries": text_summaries,
         "source_materials": source_materials,
         "appendix_pages": len(pdf.pages),
