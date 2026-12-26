@@ -1,43 +1,38 @@
-# Chain2Wire-SOC — Live execution and release tracker
+# Chain2Wire-SOC — execution and release tracker
 
-**Tracker baseline:** `197128b2e9f9bff670a29caa44ae54d32d87f34d` (prior main snapshot before PR #296; final merged SHA and 15-workflow matrix are recorded in the v1.0.0-rc.3 GitHub Release).
-**Previous baseline reconciled:** prior tracker and release references were reconciled to this exact main snapshot.
-**Main evidence snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`; published prerelease [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). The current follow-up PR adds a Kubernetes LIVE workload template and schema gate; after merge, its 15-workflow exact-main matrix and new release candidate supersede this baseline.
-**Policy:** zero-purchase; open-source tooling; public datasets and reproducible GitHub Actions/local environments only. No paid accounts, payment methods, or synthetic-to-real claims.
-**Evidence rule:** a checkbox is complete only when implementation, reproducible execution, artifacts, and exact commit/run evidence exist. A green workflow does not imply that its research or operational claim is proven.
+**Canonical final-main commit before this documentation reconciliation:** `417b6b5f10d4bb021d9d71371b87e001aa024672`; this tracker update itself must be followed by a new exact-main CI sweep and release tag.  
+**Current published research/lab release:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).  
+**Policy:** zero-purchase, open-source tooling, public datasets, reproducible local/CI only. Never treat a green workflow as proof of a research hypothesis or production deployment.
 
-## Current final-main acceptance snapshot — 25 December 2026
+## Canonical acceptance status
 
-- [x] **Exact-main CI matrix:** all 13 required push workflows passed on the baseline SHA `197128b2e9f9bff670a29caa44ae54d32d87f34d`; 30/30 commit check-run records succeeded. Zero open PRs observed.
-- [x] **Published release candidate:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2). This is an engineering/research lab prerelease, not a production release.
-- [x] **Final report/manuscript/presentation/tracker reconciled** to the exact-main snapshot and current experiment outputs. The manuscript remains for supervisor review and is not peer-reviewed/camera-ready.
-- [x] **Durable quarantine controller:** SQLite persistence, audit records, separate pending/committed/rejected/rolled-back states, process-restart rehydration, bounded pending queue and authorized rollback are implemented and unit-tested. The live API still needs a production JWT/role/tenant authorization adapter.
-- [ ] **R1 direct cross-layer provenance-versus-tabular attack/benign ablation:** flow-edge GNN evidence exists, but not the requested cross-layer provenance graph comparison; CESNET lacks attack labels.
-- [ ] **R2 independent verifier ground truth:** only four non-independent mechanism rows exist; independent adjudication and enough distinct execution groups are still absent.
-- [ ] **R3 Judge collapse and calibrated review:** PR-candidate run [#51657365655](https://github.com/Shrulex/chain2wire-soc/actions/runs/51657365655) applied the predeclared forward/reverse order-stability gate and validation Wilson lower-bound >=0.70 (at least 10 stable rows). All four folds failed calibration, so 166/166 test rows were sent to human review. The raw Judge still selected Access Control 162/166; reverse-order diagnostic macro-F1 .1147 remains below TF-IDF .2815. Operationally fail-closed; underlying class collapse not fixed.
-- [ ] **R4 adaptation quarantine:** PR-candidate run [#51657365672](https://github.com/Shrulex/chain2wire-soc/actions/runs/51657365672) verified 9,820 forced-drift attack attempts: confidence-only accepted 100 malicious updates; durable quarantine committed zero unreviewed updates, bounded pending at 256, rejected 5,184 overflow attempts and rollback cleared all candidates. Frozen/quarantined detector recall 2.2912%, FPR 1.3384%, F1 .0421 (no lift). LIVE JWT/role/tenant reviewer endpoint and independent attack-family validation remain open.
-- [x] **Self-hostable Compose LIVE, local TLS, Keycloak OIDC test profile, Prometheus/Grafana files, encrypted backup scripts/runbooks:** committed and CI-tested within the stated lab scope.
-- [x] **Kubernetes LIVE workload reference and static validation:** PR #296 includes API/worker/dashboard, one-shot migration Job, TLS ingress, NetworkPolicies, PDB/HPA, restricted pods and strict schema/config validation. Candidate run #51724372270 passed Kustomize render, kubeconform, Prometheus config/rules and Grafana JSON. [ ] Live cluster apply and external-service acceptance remain untested.
-- [ ] **External production controls:** independently administered off-site bucket/versioning/retention, offline key custody, multi-host broker/DB failover, production DNS/public CA/IdP secrets, browser E2E, independent pentest and operator sign-off.
-- [ ] **Research submission acceptance:** external human review/adjudication, independent data rights/labels and paper/supervisor sign-off remain necessary.
+- [x] PR #296 merged; zero open PRs observed at v1.0.0-rc.3 release-gate time.
+- [x] Annotated tag and actual GitHub prerelease published: [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).
+- [x] 15 required push-triggered workflows passed on exact release SHA `417b6b5f10d4bb021d9d71371b87e001aa024672`; exact run IDs are listed in the release body. A documentation-only update is now being made and requires a fresh exact-main sweep before another immutable release.
+- [x] Production reference materials: Compose LIVE, Keycloak OIDC test configuration, local TLS reverse proxy, encrypted backup/restore tooling and custody runbook, Prometheus/Grafana, Kustomize Kubernetes LIVE overlay, ingress, NetworkPolicies, PDB/HPA, restricted pods and migration Job; CI validates manifests/configuration.
+- [x] Operator runbooks and clean-clone reproduction instructions exist.
+- [ ] Live Kubernetes deployment, external IdP/DNS/CA provisioning, independent offsite bucket/Object Lock, offline key custody, host-loss restore and operator sign-off.
+- [ ] Independent penetration test, browser end-to-end acceptance and multi-host/multi-AZ failover.
 
-### Exact-main workflow matrix
+## Research gates — final bounded findings
 
-| Gate | Run |
-|---|---:|
-| Core CI | [#51644718051](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718051) |
-| CISA KEV | [#51644718025](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718025) |
-| Security audit | [#51644718170](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718170) |
-| Dual-runtime DEMO/LIVE | [#51644718096](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718096) |
-| GraphSAGE/CESNET | [#51644718020](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718020) |
-| TTA | [#51644718016](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718016) |
-| Bastet ICJ | [#51644718092](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718092) |
-| Three-broker HA | [#51644718056](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718056) |
-| Encrypted backup/restore | [#51644718042](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718042) |
-| Clean clone | [#51644718037](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718037) |
-| Local TLS | [#51644718149](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718149) |
-| Keycloak OIDC | [#51644718027](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718027) |
-| Verifier ablation | [#51644718022](https://github.com/Shrulex/chain2wire-soc/actions/runs/51644718022) |
+- [ ] **R1:** Flow-interaction GraphSAGE is evaluated on TQH-C2; three-seed Testbed-D AP 0.9559–1.0000, F1 0.9640–0.9934. Independent CESNET benign FPR is 78.8984% frozen GraphSAGE vs 8.0074% edge-logistic; validation-only W44–W46 calibration and untouched W47 yields 4.8193% vs 4.8143%. CESNET has no attack labels. Direct cross-layer PR/build/container provenance-versus-tabular ablation is not implemented/evaluated. **R1 is partial.**
+- [ ] **R2:** Four mechanism rows reuse two Forge and two package executions; labels derive from the same raw runtime evidence consumed by the verifier. No independent group-level accuracy, grouped CI, or valid FP/FN estimate. Independent human-adjudicated execution groups are required. **R2 is open.**
+- [ ] **R3:** Four-fold repository-disjoint Bastet, 166 rows/42 repositories. TF-IDF macro-F1 0.2815 (95% group-bootstrap CI 0.2291–0.3393); text-only LLM 0.0895 (0.0484–0.1300). ICJ abstains 166/166 after all four validation folds fail the predeclared Wilson precision lower-bound 0.70. Raw Judge picks Access Control 162/166; reverse-order diagnostic macro-F1 0.1147. **Safe abstention works; class collapse and useful automated triage are unresolved.**
+- [ ] **R4:** Frozen and quarantined-without-review TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; grouped 95% CI recall 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57s. Confidence-only self-training accepted 8 malicious updates in three seeds and 100/9,820 forced-drift attempts; quarantine committed zero unreviewed candidates, rejected 5,184 over-capacity attempts and rollback cleared all candidates. **Safety gate improved; no detection lift; deployed reviewer JWT/role/tenant adapter remains open.**
+
+## Final engineering results
+
+- [x] 10-minute single-host mixed workload: 9,600 writes, 1,928 reads, zero dropped iterations/failures, p95 46.99ms, p99 169.24ms.
+- [x] Three-broker single-host failover: 900/900 acknowledged records recovered; 6.389s broker recovery; 2.241s backlog drain.
+- [x] 15-workflow exact-main matrix passed at rc.3 SHA; see immutable release body for run links.
+- [ ] Do not describe these bounded tests as production SLOs, multi-host HA, or proof of research effectiveness.
+
+## Final verdict
+
+**NOT 100% READY.** Engineering lab acceptance passed; research effectiveness remains unproven and production LIVE remains NO-GO pending external human/operational gates. The historical execution log below is retained as an audit trail and must not override the canonical status above.
+
+---
 
 ## Historical execution log — older snapshots below are superseded by the current acceptance snapshot above
 
