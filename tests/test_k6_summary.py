@@ -9,6 +9,8 @@ def _summary(duration_ms=600_000):
             "http_req_failed": {"values": {"rate": 0.0}},
             "checks": {"values": {"rate": 1.0}},
             "live_ingest_posts": {"values": {"count": 9600}},
+            "live_ingest_attempts": {"values": {"count": 9600}},
+            "live_ingest_retries": {"values": {"count": 0}},
             "live_overview_reads": {"values": {"count": 1920}},
             "http_reqs": {"values": {"count": 11520, "rate": 19.2}},
             "dropped_iterations": {"values": {"count": 0}},
