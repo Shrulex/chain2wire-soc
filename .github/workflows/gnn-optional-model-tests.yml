@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Chain2Wire-SOC optional GNN model tests
 
 # This optional-dependency suite also runs on main so pytest skips are covered by dedicated CI.
