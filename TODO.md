@@ -1,16 +1,16 @@
 # Chain2Wire-SOC — execution and release tracker
 
-**Canonical final-main SHA and 15-workflow matrix:** published in the immutable [v1.0.0-rc.4 release](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
+**Canonical published final-main SHA and 15-workflow matrix:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).  
 **Tracker baseline:** `63d117cfeea789ea200cc136b1c576e76db8ffb0` (main commit from which this final evidence reconciliation branch was created).  
 **Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (v1.0.0-rc.3 release target).  
-**Current published research/lab release:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
+**Current published research/lab release:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). RC.4 remains an unpublished draft until its release gate passes.  
 **Policy:** zero-purchase, open-source tooling, public datasets, reproducible local/CI only. Never treat a green workflow as proof of a research hypothesis or production deployment. Never make synthetic-to-real claims; distinguish synthetic simulation, public labelled datasets and real-world operational evidence.
 
 ## Canonical acceptance status
 
 - [x] PR #296 merged; zero open PRs observed at v1.0.0-rc.4 release-gate time.
 - [x] Annotated tag and actual GitHub prerelease published: [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).
-- [x] 15 required push-triggered workflows passed on the exact v1.0.0-rc.4 tag target; exact run IDs are listed in the release body.
+- [x] 15 required push-triggered workflows passed on the exact v1.0.0-rc.3 tag target; exact run IDs are listed in the release body.
 - [x] Production reference materials: Compose LIVE, Keycloak OIDC test configuration, local TLS reverse proxy, encrypted backup/restore tooling and custody runbook, Prometheus/Grafana, Kustomize Kubernetes LIVE overlay, ingress, NetworkPolicies, PDB/HPA, restricted pods and migration Job; CI validates manifests/configuration.
 - [x] Operator runbooks and clean-clone reproduction instructions exist.
 - [ ] Live Kubernetes deployment, external IdP/DNS/CA provisioning, independent offsite bucket/Object Lock, offline key custody, host-loss restore and operator sign-off.
