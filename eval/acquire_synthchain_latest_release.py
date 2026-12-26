@@ -168,6 +168,178 @@ def summarize_ioc_ground_truth(value: Any) -> dict[str, Any]:
     }
 
 
+
+def resolve_ioc_file_member(scenario_id: str, file_key: str, members: list[dict[str, Any]]) -> list[str]:
+    """Resolve an IOC file key to one archive member without basename guessing."""
+    normalized = file_key.replace("\\\\", "/").strip("/")
+    if not normalized or ".." in PurePosixPath(normalized).parts:
+        return []
+    if normalized.startswith("sanidata/"):
+        suffix = "/" + normalized
+    elif normalized.startswith(scenario_id.lower() + "/"):
+        suffix = "/sanidata/" + normalized
+    else:
+        suffix = f"/sanidata/{scenario_id.lower()}/{normalized}"
+    candidates = sorted(
+        item["path"] for item in members
+        if not item.get("directory") and item["path"].endswith(suffix)
+    )
+    if candidates:
+        return candidates
+    # A basename-only metadata key may omit a nested attacker/victim folder.
+    # Accept only a unique match within the same scenario directory.
+    basename = PurePosixPath(normalized).name
+    scenario_marker = f"/sanidata/{scenario_id.lower()}/"
+    fallback = sorted(
+        item["path"] for item in members
+        if not item.get("directory")
+        and scenario_marker in "/" + item["path"]
+        and PurePosixPath(item["path"]).name == basename
+    )
+    return fallback
+
+
+def build_ioc_line_manifest(
+    value: Any, archive: zipfile.ZipFile, members: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Verify publisher one-indexed IOC line references against exact archive bytes.
+
+    The output contains source-line hashes and safe IOC type metadata only; raw
+    IOC values and telemetry lines are never exported.
+    """
+    if not isinstance(value, dict):
+        raise AuditError("IOC ground truth root must be an object")
+    manifest: list[dict[str, Any]] = []
+    file_reports: list[dict[str, Any]] = []
+    totals = {
+        "files_with_iocs": 0, "unique_file_line_records": 0,
+        "mapped_lines": 0, "missing_or_ambiguous_files": 0,
+        "out_of_range_lines": 0, "empty_lines": 0,
+        "lines_with_indicator_substring_match": 0,
+        "lines_without_indicator_substring_match": 0,
+        "lines_without_literal_indicator_value": 0,
+    }
+    for scenario_id in (f"sc{index}" for index in range(1, 8)):
+        scenario = value.get(scenario_id, {})
+        files = scenario.get("files", {}) if isinstance(scenario, dict) else {}
+        if not isinstance(files, dict):
+            raise AuditError(f"{scenario_id} IOC files metadata is not an object")
+        for file_key, file_info in sorted(files.items()):
+            if not isinstance(file_info, dict):
+                continue
+            iocs = file_info.get("iocs", [])
+            if not isinstance(iocs, list):
+                raise AuditError(f"{scenario_id}/{file_key} IOC list has an unsupported shape")
+            line_meta: dict[int, dict[str, set[str]]] = {}
+            invalid_lines = 0
+            for ioc in iocs:
+                if not isinstance(ioc, dict):
+                    continue
+                raw_lines = ioc.get("lines", [])
+                if not isinstance(raw_lines, list):
+                    invalid_lines += 1
+                    continue
+                ioc_type = str(ioc.get("type", "unknown"))[:80]
+                raw_value = ioc.get("value")
+                indicator_value = str(raw_value).strip() if raw_value is not None else ""
+                for raw_line in raw_lines:
+                    try:
+                        line_number = int(raw_line)
+                    except (TypeError, ValueError):
+                        invalid_lines += 1
+                        continue
+                    if line_number < 1:
+                        invalid_lines += 1
+                        continue
+                    entry = line_meta.setdefault(line_number, {"types": set(), "values": set()})
+                    entry["types"].add(ioc_type)
+                    if indicator_value:
+                        entry["values"].add(indicator_value)
+            if not line_meta:
+                continue
+            totals["files_with_iocs"] += 1
+            totals["unique_file_line_records"] += len(line_meta)
+            candidates = resolve_ioc_file_member(scenario_id, str(file_key), members)
+            file_report = {
+                "scenario": scenario_id.upper(),
+                "ioc_file_key": str(file_key),
+                "archive_member": candidates[0] if len(candidates) == 1 else None,
+                "file_resolution": "unique" if len(candidates) == 1 else "ambiguous" if candidates else "missing",
+                "unique_positive_lines": len(line_meta),
+                "invalid_line_references": invalid_lines,
+                "mapped_lines": 0,
+                "out_of_range_lines": 0,
+                "empty_lines": 0,
+                "literal_indicator_matches": 0,
+                "literal_indicator_nonmatches": 0,
+                "lines_without_literal_indicator": 0,
+            }
+            if len(candidates) != 1:
+                totals["missing_or_ambiguous_files"] += 1
+                file_reports.append(file_report)
+                continue
+            requested = set(line_meta)
+            found: dict[int, bytes] = {}
+            with archive.open(candidates[0]) as source:
+                for line_number, raw_line in enumerate(source, start=1):
+                    if line_number in requested:
+                        found[line_number] = raw_line
+            for line_number, metadata in sorted(line_meta.items()):
+                raw_line = found.get(line_number)
+                if raw_line is None:
+                    file_report["out_of_range_lines"] += 1
+                    totals["out_of_range_lines"] += 1
+                    continue
+                line_hash = hashlib.sha256(raw_line).hexdigest()
+                values = metadata["values"]
+                if not raw_line.strip():
+                    file_report["empty_lines"] += 1
+                    totals["empty_lines"] += 1
+                    match_status = "empty"
+                elif not values:
+                    file_report["lines_without_literal_indicator"] += 1
+                    totals["lines_without_literal_indicator_value"] += 1
+                    match_status = "no_literal_value_in_metadata"
+                elif any(item.casefold().encode("utf-8") in raw_line.lower() for item in values):
+                    file_report["literal_indicator_matches"] += 1
+                    totals["lines_with_indicator_substring_match"] += 1
+                    match_status = "literal_substring_match"
+                else:
+                    file_report["literal_indicator_nonmatches"] += 1
+                    totals["lines_without_indicator_substring_match"] += 1
+                    match_status = "no_literal_substring_match"
+                file_report["mapped_lines"] += 1
+                totals["mapped_lines"] += 1
+                manifest.append({
+                    "scenario": scenario_id.upper(),
+                    "ioc_file_key": str(file_key),
+                    "archive_member": candidates[0],
+                    "line_number_1_indexed": line_number,
+                    "source_line_sha256": line_hash,
+                    "ioc_types": sorted(metadata["types"]),
+                    "literal_value_match": match_status,
+                })
+            file_reports.append(file_report)
+    expected = (value.get("_metadata") or {}).get("total_unique_ioc_records")
+    return {
+        "line_index_contract": (value.get("_metadata") or {}).get("line_indexing"),
+        "publisher_expected_unique_file_line_records": expected,
+        "totals": totals,
+        "count_matches_publisher_metadata": expected == totals["unique_file_line_records"],
+        "all_references_resolve": (
+            totals["mapped_lines"] == totals["unique_file_line_records"]
+            and totals["missing_or_ambiguous_files"] == 0
+            and totals["out_of_range_lines"] == 0
+            and totals["empty_lines"] == 0
+        ),
+        "file_reports": file_reports,
+        "line_manifest": manifest,
+        "interpretation": (
+            "Exact source-file/one-indexed-line binding and raw-line SHA-256; literal IOC substring checks are diagnostic only. "
+            "A line match does not establish independent benign labels or detector effectiveness."
+        ),
+    }
+
 def main() -> int:
     metadata = json.loads(read_url(RECORD_API, 2_000_000))
     if metadata.get("id") != RECORD_ID:
@@ -285,8 +457,8 @@ def main() -> int:
                 })
             if info.filename.endswith("/iocs/ioc_ground_truth.json"):
                 with archive.open(info) as raw:
-                    ioc_payload = json.loads(raw.read(2_000_001))
-                ioc_ground_truth_summary = summarize_ioc_ground_truth(ioc_payload)
+                    ioc_ground_truth_payload = json.loads(raw.read(2_000_001))
+                ioc_ground_truth_summary = summarize_ioc_ground_truth(ioc_ground_truth_payload)
             if info.filename.endswith("/ana/candidate_reduction/candidate_windows.csv"):
                 with archive.open(info) as raw:
                     stream = io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="")
@@ -345,6 +517,9 @@ def main() -> int:
                         reader = csv.DictReader(io.StringIO(text))
                         item["columns"] = reader.fieldnames or []
                     text_summaries.append(item)
+        if ioc_ground_truth_payload is None:
+            raise AuditError("archive is missing ioc_ground_truth.json")
+        ioc_line_manifest = build_ioc_line_manifest(ioc_ground_truth_payload, archive, members)
 
     from pypdf import PdfReader
 
@@ -382,6 +557,7 @@ def main() -> int:
         "members": members,
         "case_evidence_summaries": case_evidence,
         "ioc_ground_truth_summary": ioc_ground_truth_summary,
+        "ioc_line_manifest": ioc_line_manifest,
         "candidate_reduction_summary": candidate_reduction_summary,
         "text_summaries": text_summaries,
         "source_materials": source_materials,
