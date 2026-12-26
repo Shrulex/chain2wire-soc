@@ -772,6 +772,12 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
         def state(self):
             return {"tenant_id": "LIVE", "model_version": 1}
 
+        def verify_audit_chain(self):
+            return {"valid": True, "entries": 0, "head_hash": None}
+
+        def audit_entries(self):
+            return []
+
         def rollback(self, *, principal, expected_model_version):
             return {"status": "rolled_back", "model_version": expected_model_version + 1}
 
@@ -798,6 +804,7 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
             "benign_confirmed": True, "expected_model_version": 0,
         }, headers={"Authorization": "Bearer verified-token"})
         state = client.get("/v1/tta/state", headers={"Authorization": "Bearer verified-token"})
+        audit = client.get("/v1/tta/audit", headers={"Authorization": "Bearer verified-token"})
         rollback_denied = client.post("/v1/tta/rollback", json={
             "expected_model_version": 1,
         }, headers={"Authorization": "Bearer verified-token"})
@@ -805,6 +812,8 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
     assert staged.status_code == 201
     assert reviewed.status_code == 200
     assert state.status_code == 200
+    assert audit.status_code == 200
+    assert audit.json()["valid"] is True
     assert rollback_denied.status_code == 403
     assert tta.staged == ([0.1, 0.2], 0.01, "event-1", "analyst-1")
     assert tta.reviewed == ("a" * 64, "analyst-1", "Analyst", True, 0)
