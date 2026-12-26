@@ -230,7 +230,7 @@ The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed 
 
 ### Slide: operational readiness
 - CI covers worker restart, PostgreSQL/MinIO dependency outages, offset retention/replay, and same-stack restore drills.
-- The previous sustained-load run failed at 9,400 accepted writes with 200 dropped iterations. The 9,500 accepted-write and zero-drop thresholds remain mandatory; PR #310's higher VU/token ceiling is under exact-head validation.
+- PR #310 passed the sustained-load gate: 9,599 accepted and persisted writes, zero dropped iterations, zero failed requests, worker restart during burst, and 0.0104s backlog drain. The earlier 9,400/200-drop failed run remains documented; thresholds were not weakened.
 - Production LIVE remains no-go: independent off-site backup/key custody, separate-host DR/multi-host failover, external identity/DNS/certificates, independent penetration test, authenticated LIVE browser acceptance, SLO/incident-response and operator sign-off remain external.
 
 ### Closing statement
