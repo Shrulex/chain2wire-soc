@@ -32,7 +32,7 @@ def _row(protocol_sha):
         "reviewers_blinded_to_verifier": "true",
         "verifier_outputs_withheld_from_labelers": "true",
         "adjudicator_id": "",
-        "adjudicator_label": "malicious",
+        "adjudicator_label": "",
         "split": "train",
     }
 
