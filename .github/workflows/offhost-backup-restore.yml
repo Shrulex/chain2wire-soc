@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Off-host encrypted PostgreSQL backup and cross-runner restore
 
 on:
@@ -294,3 +295,5 @@ jobs:
           path: ${{ runner.temp }}/offhost-backup/restore-report.json
           if-no-files-found: ignore
           retention-days: 90
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

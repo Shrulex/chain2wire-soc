@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Chain2Wire-SOC Dependency Security Audit
 
 on:
@@ -180,3 +181,5 @@ jobs:
           test "$SYFT_OUTCOME" = "success"
           test "$TRIVY_FS_OUTCOME" = "success"
           test "$TRIVY_VALIDATION_OUTCOME" = "success"
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

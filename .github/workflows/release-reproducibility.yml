@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Clean-clone release reproducibility
 
 on:
@@ -136,3 +137,5 @@ jobs:
           path: ${{ runner.temp }}/chain2wire-clean/artifacts/reproducibility/
           if-no-files-found: ignore
           retention-days: 30
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

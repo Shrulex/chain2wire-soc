@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Three-broker Redpanda HA and failover acceptance
 
 on:
@@ -68,3 +69,5 @@ jobs:
       - name: Stop HA lab
         if: always()
         run: docker compose -f compose.ha.yaml down -v
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

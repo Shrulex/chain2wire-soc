@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Keycloak OIDC identity lifecycle and RBAC integration
 
 on:
@@ -93,3 +94,5 @@ jobs:
           KEYCLOAK_DB_USER: keycloak
           KEYCLOAK_DB_PASSWORD: keycloak-ci-db-password-only
         run: docker compose -f compose.keycloak.dev.yaml --profile identity-dev down --volumes --remove-orphans
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

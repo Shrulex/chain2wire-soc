@@ -1,9 +1,9 @@
-## Canonical release evidence — v1.0.0-rc.3
+## Canonical release evidence — v1.0.0-rc.4
 
-**Exact final `main` commit:** `417b6b5f10d4bb021d9d71371b87e001aa024672`  
-**Annotated tag:** [`v1.0.0-rc.3`](https://github.com/Shrulex/chain2wire-soc/tree/v1.0.0-rc.3)  
-**Published GitHub prerelease:** https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3  
-**Release-gate run:** [#51778834042](https://github.com/Shrulex/chain2wire-soc/actions/runs/51778834042)  
+**Exact final `main` commit and 15-workflow run matrix:** see the immutable [v1.0.0-rc.4 release](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4).  
+**Annotated tag:** [`v1.0.0-rc.4`](https://github.com/Shrulex/chain2wire-soc/tree/v1.0.0-rc.4)  
+**Published GitHub prerelease:** https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4  
+**Release-gate run:** The rc.4 release-gate run is linked from the release's Actions evidence.  
 **Pull requests:** zero open at release-gate time.  
 **CI:** all 15 required push-triggered workflows passed on the exact tagged SHA. The complete exact-SHA matrix is embedded in the published release body; this release body is the canonical run-ID index. The release gate also verifies zero open PRs. Repeated/cancelled release-gate attempts are not part of the 15-workflow matrix.
 

@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Chain2Wire-SOC CI
 
 on:
@@ -361,3 +362,5 @@ jobs:
           python -m pytest -q
           tests/test_postgres_backup_scripts.py::test_real_age_cli_encrypts_decrypts_and_rejects_wrong_identity
           tests/test_live_object_backup.py::test_real_age_cli_encrypts_authenticates_and_restores_snapshot
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

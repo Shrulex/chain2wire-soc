@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Deterministic verification provenance ablation
 
 # Also execute this contract on main after merge so the release ledger is based on merged-commit evidence.
@@ -70,3 +71,6 @@ jobs:
           path: artifacts/verification-ablation/
           if-no-files-found: error
           retention-days: 30
+
+
+# rc.4-final-sweep: final exact-main evidence validation marker.

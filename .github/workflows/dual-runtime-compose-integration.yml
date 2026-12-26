@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Dual-runtime Compose integration
 
 # Also execute this contract on main after merge so the release ledger is based on merged-commit evidence.
@@ -311,3 +312,5 @@ jobs:
             artifacts/load/
           if-no-files-found: ignore
           retention-days: 7
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

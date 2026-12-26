@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: TQH-C2 held-out encrypted-flow TTA evaluation
 
 on:
@@ -56,3 +57,6 @@ jobs:
           path: artifacts/tqh-c2-tta/
           if-no-files-found: ignore
           retention-days: 30
+
+
+# rc.4-final-sweep: final exact-main evidence validation marker.

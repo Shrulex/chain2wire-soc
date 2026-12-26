@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Chain2Wire-SOC optional GNN model tests
 
 # This optional-dependency suite also runs on main so pytest skips are covered by dedicated CI.
@@ -67,3 +68,5 @@ jobs:
           PYTHONPATH: .
         run: |
           python -m pytest -q             tests/test_pyg_model.py             tests/test_wire_model.py             tests/test_wire_tent.py
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.

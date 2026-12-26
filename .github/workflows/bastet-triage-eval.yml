@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Bastet real-data text-only vs ICJ triage evaluation
 
 on:
@@ -55,3 +56,6 @@ jobs:
           path: artifacts/bastet-triage/
           if-no-files-found: ignore
           retention-days: 30
+
+
+# rc.4-final-sweep: final exact-main evidence validation marker.

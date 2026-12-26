@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: Local LIVE TLS reverse-proxy acceptance
 
 on:
@@ -76,3 +77,5 @@ jobs:
           path: artifacts/live-tls/
           if-no-files-found: ignore
           retention-days: 30
+
+# rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.
