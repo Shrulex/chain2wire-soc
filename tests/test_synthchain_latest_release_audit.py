@@ -63,3 +63,26 @@ def test_ioc_summary_counts_unique_file_line_records_per_scenario():
     assert result["scenario_stats"]["SC1"]["annotated_line_references"] == 3
     assert result["scenario_stats"]["SC1"]["files_without_iocs"] == 1
     assert result["scenario_stats"]["SC2"]["unique_file_line_records"] == 1
+
+
+def test_source_file_path_resolves_to_one_archive_member_without_trusting_absolute_prefix():
+    from eval.acquire_synthchain_latest_release import resolve_source_file_member
+
+    members = [
+        {"path": "SynthChain-CCS26-AE/sanidata/sc4/eve.json", "directory": False},
+        {"path": "SynthChain-CCS26-AE/sanidata/sc4/zeek_conn.csv", "directory": False},
+    ]
+    assert resolve_source_file_member(
+        "/Users/publisher/synthchain/sanidata/sc4/eve.json", members
+    ) == ["SynthChain-CCS26-AE/sanidata/sc4/eve.json"]
+
+
+def test_source_file_path_does_not_guess_missing_or_ambiguous_members():
+    from eval.acquire_synthchain_latest_release import resolve_source_file_member
+
+    members = [
+        {"path": "archive-a/sanidata/sc4/eve.json", "directory": False},
+        {"path": "archive-b/sanidata/sc4/eve.json", "directory": False},
+    ]
+    assert resolve_source_file_member("/Users/publisher/sanidata/sc4/missing.json", members) == []
+    assert len(resolve_source_file_member("/Users/publisher/sanidata/sc4/eve.json", members)) == 2
