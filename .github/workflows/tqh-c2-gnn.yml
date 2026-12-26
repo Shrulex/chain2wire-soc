@@ -1,3 +1,4 @@
+# Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
 name: TQH-C2 held-out flow interaction GraphSAGE evaluation
 
 on:
