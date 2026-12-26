@@ -46,7 +46,7 @@ def pool():
 
 @pytest.fixture()
 def gate(pool):
-    value = PostgresTtaQuarantine(pool, model_id="wire-v1", initial_mean=[0.0, 0.0])
+    value = PostgresTtaQuarantine(pool, model_id="wire-v1", initial_mean=[0.0, 0.0], feature_names=["mean_packet_bytes", "p95_iat_ms"])
     value.initialize()
     return value
 
@@ -74,6 +74,7 @@ def insert_drift_event(gate, event_id="drift-1", *, scenario_id="tta-test", drif
         "event_id": event_id, "event_type": "flow_drift_observation",
         "scenario_id": scenario_id, "window_id": "window-tta-1", "sample_count": 120,
         "feature_names": ["mean_packet_bytes", "p95_iat_ms"],
+        "feature_values": {"mean_packet_bytes": 0.1, "p95_iat_ms": 0.2},
         "drift_features": drift_features if drift_features is not None else ["mean_packet_bytes"],
         "feature_p_values": {"mean_packet_bytes": 0.001, "p95_iat_ms": 0.5},
         "family_alpha": 0.01, "per_feature_alpha": 0.005,
@@ -97,7 +98,8 @@ def stage(gate, source="evt-1", actor=None, drift_event=None):
     insert_source_event(gate, source)
     insert_drift_event(gate, drift_event)
     return gate.stage(
-        [0.1, 0.2], drift_event_id=drift_event, anomaly_score=0.01,
+        [0.1, 0.2], feature_names=["mean_packet_bytes", "p95_iat_ms"],
+        drift_event_id=drift_event, anomaly_score=0.01,
         source_event_id=source,
         principal=actor or principal(subject="stager-1", role="Analyst"),
     )
@@ -114,7 +116,7 @@ def test_caller_cannot_forge_reviewer_authorized_boolean(gate):
     candidate = stage(gate)
     with pytest.raises(TypeError):
         gate.review(candidate["candidate_id"], reviewer_id="attacker",
-                    reviewer_authorized=True, benign_confirmed=True, expected_model_version=0)
+                    reviewer_authorized=True, benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
 
 
 def test_wrong_role_and_cross_tenant_cannot_stage_or_review(gate):
@@ -123,14 +125,14 @@ def test_wrong_role_and_cross_tenant_cannot_stage_or_review(gate):
     candidate = stage(gate)
     with pytest.raises(TtaAuthorizationError):
         gate.review(candidate["candidate_id"], principal=principal(tenant="OTHER"),
-                    benign_confirmed=True, expected_model_version=0)
+                    benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
 
 
 def test_unauthorized_role_cannot_approve(gate):
     candidate = stage(gate)
     with pytest.raises(TtaAuthorizationError):
         gate.review(candidate["candidate_id"], principal=principal(role="Ingestor"),
-                    benign_confirmed=True, expected_model_version=0)
+                    benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     assert gate.state()["model_version"] == 0
 
 
@@ -141,8 +143,7 @@ def test_candidate_stager_cannot_approve_own_tta_candidate(gate):
         gate.review(
             candidate["candidate_id"],
             principal=principal(subject="same-operator", role="Analyst"),
-            benign_confirmed=True,
-            expected_model_version=0,
+            benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0,
         )
     assert gate.state()["model_version"] == 0
     assert gate.list_candidates(status="pending")[0]["candidate_id"] == candidate["candidate_id"]
@@ -151,7 +152,7 @@ def test_candidate_stager_cannot_approve_own_tta_candidate(gate):
 def test_malicious_or_unconfirmed_candidate_is_rejected(gate):
     candidate = stage(gate)
     result = gate.review(candidate["candidate_id"], principal=principal(),
-                         benign_confirmed=False, expected_model_version=0)
+                         benign_confirmed=False, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     assert result["status"] == "rejected"
     assert gate.state()["model_version"] == 0
 
@@ -162,21 +163,21 @@ def test_duplicate_stage_is_idempotent_and_no_double_commit(gate):
     assert first["candidate_id"] == second["candidate_id"]
     assert second["status"] == "duplicate"
     result = gate.review(first["candidate_id"], principal=principal(),
-                         benign_confirmed=True, expected_model_version=0)
+                         benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     assert result["model_version"] == 1
     with pytest.raises(TtaCandidateConflict):
         gate.review(first["candidate_id"], principal=principal(),
-                    benign_confirmed=True, expected_model_version=1)
+                    benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=1)
 
 
 def test_stale_model_version_is_rejected(gate):
     candidate = stage(gate)
     gate.review(candidate["candidate_id"], principal=principal(),
-                benign_confirmed=True, expected_model_version=0)
+                benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     next_candidate = stage(gate, source="evt-2")
     with pytest.raises(TtaStaleModelVersion):
         gate.review(next_candidate["candidate_id"], principal=principal(),
-                    benign_confirmed=True, expected_model_version=0)
+                    benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     assert gate.state()["model_version"] == 1
 
 
@@ -185,7 +186,7 @@ def test_concurrent_approval_commits_exactly_once(gate):
     def approve():
         try:
             return gate.review(candidate["candidate_id"], principal=principal(),
-                               benign_confirmed=True, expected_model_version=0)["status"]
+                               benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)["status"]
         except (TtaCandidateConflict, TtaStaleModelVersion):
             return "conflict"
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -198,7 +199,7 @@ def test_concurrent_approval_commits_exactly_once(gate):
 def test_rollback_requires_admin_and_restores_initial_model(gate):
     candidate = stage(gate)
     gate.review(candidate["candidate_id"], principal=principal(),
-                benign_confirmed=True, expected_model_version=0)
+                benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     with pytest.raises(TtaAuthorizationError):
         gate.rollback(principal=principal(), expected_model_version=1)
     result = gate.rollback(principal=principal(role="Admin"), expected_model_version=1)
@@ -210,9 +211,9 @@ def test_rollback_requires_admin_and_restores_initial_model(gate):
 def test_audit_hash_chain_and_restart_recovery(gate, pool):
     candidate = stage(gate)
     gate.review(candidate["candidate_id"], principal=principal(),
-                benign_confirmed=True, expected_model_version=0)
+                benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     before = gate.state()
-    restarted = PostgresTtaQuarantine(pool, model_id="wire-v1", initial_mean=[0.0, 0.0])
+    restarted = PostgresTtaQuarantine(pool, model_id="wire-v1", initial_mean=[0.0, 0.0], feature_names=["mean_packet_bytes", "p95_iat_ms"])
     assert restarted.state() == before
     rows = restarted.audit_entries()
     assert [row["action"] for row in rows] == ["staged", "approved"]
@@ -256,7 +257,7 @@ def test_transform_reads_persisted_approved_model_and_rollback_restores_baseline
     before = gate.transform(sample)
     candidate = stage(gate)
     gate.review(candidate["candidate_id"], principal=principal(),
-                benign_confirmed=True, expected_model_version=0)
+                benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     adapted = gate.transform(sample)
     assert adapted != before
     gate.rollback(principal=principal(role="Admin"), expected_model_version=1)
@@ -281,7 +282,7 @@ def test_audit_insert_failure_rolls_back_approval_and_model(gate, pool):
     try:
         with pytest.raises(Exception, match="injected audit persistence failure"):
             gate.review(candidate["candidate_id"], principal=principal(),
-                        benign_confirmed=True, expected_model_version=0)
+                        benign_confirmed=True, review_reason="independent reviewer checked persisted evidence and supporting context", expected_model_version=0)
     finally:
         with pool.connection() as conn:
             conn.execute("DROP TRIGGER IF EXISTS fail_live_tta_audit_insert_trigger ON live_tta_audit")
