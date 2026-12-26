@@ -3,18 +3,20 @@
 The script downloads the pinned Zenodo record 23884315, verifies both publisher
 MD5 values, computes SHA-256, inventories the ZIP without extraction/execution,
 summarizes event-step annotation coverage, and extracts text from the published
-Artifact Appendix PDF. It never publishes the raw dataset archive.
+Artifact Appendix PDF. It can optionally preserve the exact original archive as a short-lived CI artifact; it never commits telemetry to the repository.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import io
 import json
 import re
+import stat
 import urllib.request
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 RECORD_ID = 23884315
@@ -379,6 +381,13 @@ def build_ioc_line_manifest(
     }
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--archive-output",
+        type=Path,
+        help="optional path to preserve the exact downloaded ZIP for a CI artifact",
+    )
+    args = parser.parse_args()
     metadata = json.loads(read_url(RECORD_API, 2_000_000))
     if metadata.get("id") != RECORD_ID:
         raise AuditError("Zenodo API returned an unexpected record ID")
@@ -412,6 +421,9 @@ def main() -> int:
         }
 
     zip_bytes = downloaded["SynthChain-CCS26-AE.zip"]
+    if args.archive_output is not None:
+        args.archive_output.parent.mkdir(parents=True, exist_ok=True)
+        args.archive_output.write_bytes(zip_bytes)
     members: list[dict[str, Any]] = []
     case_evidence: list[dict[str, Any]] = []
     text_summaries: list[dict[str, Any]] = []
@@ -432,6 +444,9 @@ def main() -> int:
             seen.add(info.filename)
             if not safe_path(info.filename):
                 raise AuditError(f"unsafe ZIP member path: {info.filename}")
+            unix_mode = (info.external_attr >> 16) & 0xFFFF
+            if unix_mode and stat.S_ISLNK(unix_mode):
+                raise AuditError(f"symbolic link ZIP member is forbidden: {info.filename}")
             if info.flag_bits & 0x1:
                 raise AuditError(f"encrypted ZIP member: {info.filename}")
             if info.is_dir():
