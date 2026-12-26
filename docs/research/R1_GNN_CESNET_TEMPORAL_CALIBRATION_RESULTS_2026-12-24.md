@@ -72,3 +72,8 @@ The edge-only logistic baseline AP was 0.2606 on the same held-out TQH split. Th
 **Still open:** CESNET has no attack labels, so attack recall/precision are unavailable; no independently labelled cross-domain attack cohort is admitted; the GraphSAGE experiment is a flow-interaction graph, not the repository's cross-layer PR/build/container/contract provenance graph; no direct ablation proves that cross-layer provenance edges add value over tabular/flow-only features.
 
 R1 therefore remains **partially complete**, not closed. Keep the frozen 78.90% result visible and do not use calibrated benign FPR as evidence of attack detection generalization.
+
+
+## v1.0.0-rc.3 exact-main reproduction
+
+The release-candidate exact-main GraphSAGE/CESNET workflow is [#51773580229](https://github.com/Shrulex/chain2wire-soc/actions/runs/51773580229) on `417b6b5f10d4bb021d9d71371b87e001aa024672`. It retains the metrics above: frozen benign FPR 78.8984% GraphSAGE vs 8.0074% edge logistic; W47 after W44–W46 calibration 4.8193% vs 4.8143%. The source cohort has no attack labels, and this is still a flow-interaction graph—not a cross-layer provenance-vs-tabular attack/benign ablation. R1 remains partial.
