@@ -49,7 +49,7 @@ A corrected pass matched the v4 archive root and found 15 case-evidence files. T
 | SC2 | 5,186 | INSTALL 96; DOWNLOAD 1; EXFIL 4; AUTH 5,085 |
 | SC4 | 76,900 | INSTALL 21; DOWNLOAD 3; OUTBOUND_CONN 76,876 (74,257 Suricata; 2,619 Zeek) |
 
-All rows in these exports have non-empty timestamp, step, source and source-file fields. This event-step subset is distinct from the 2,919 unique IOC-positive records across all seven scenarios.
+All rows in these exports have non-empty timestamp, step, source and source-file fields. A follow-up audit of the actual `source_file` values found publisher-workstation absolute paths (for example `/Users/.../sanidata/sc4/eve.json`), not portable record IDs or source-line numbers. SC4 OUTBOUND_CONN step evidence references eve.json (74,257 rows), zeek_dns.csv (1,798), zeek_files.csv (424), and zeek_http.csv (397). SC2/SC1 likewise reference Azure/syslog files. The step-event rows therefore provide file-level source lineage, but do not directly map to IOC manifest file-line records without a separate deterministic record-resolution procedure. See [source-file lineage audit artifact #17923547430](https://github.com/Shrulex/chain2wire-soc/actions/runs/51978329996/artifacts/17923547430). This event-step subset is distinct from the 2,919 unique IOC-positive records across all seven scenarios.
 
 ### Publisher code audit findings
 
