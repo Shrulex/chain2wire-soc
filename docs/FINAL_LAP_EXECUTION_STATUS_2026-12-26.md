@@ -65,8 +65,8 @@ The first v4 annotation-summary attempt had an archive-root prefix mismatch (`Sy
 The v4 archive may support a bounded multi-source observability/chain-reconstruction experiment. It does not automatically validate the full PR/build/container provenance thesis. Before choosing it:
 1. Audit `ioc_ground_truth.json` structure, per-scenario coverage, source-log references and IOC-to-event label mapping.
 2. Inspect `artifact/CLAIMS.md`, `DATA.md`, `SECURITY.md`, root `LICENSE`, `ana/labeling/rules.py`, `tagger.py`, `ana/analysis/benign_fp_eval.py`, `event_graph.py` and `chain_builder.py`.
-3. Determine whether the benign false-positive evaluation uses a genuinely labelled benign cohort or heuristic unmatched events. Unknown events must remain unknown.
-4. Verify explicit source/build/process/network/file relationships; timestamps and endpoint similarity alone remain contextual, not causal.
+3. The publisher's `benign_fp_eval.py` only computes false positives on a caller-supplied DataFrame assumed to be pure benign. The 74-to-21 candidate-window reduction is explicitly a candidate-volume proxy, not detector accuracy: `candidate_reduction.py` labels windows attack/benign by whether timestamps fall inside scenario attack intervals. Its joins can fall back to host, user or time-only context. Unknown events must remain unknown.
+4. Verify explicit source/build/process/network/file relationships. The publisher's event graph uses time-adjacency, entity, flow-ID and IP-pair edges; these are a multi-source telemetry correlation baseline, not explicit PR/build/container provenance. Timestamps and endpoint similarity alone remain contextual, not causal.
 5. Freeze scenario-group splits and compare graph and tabular representations on identical evidence. With seven scenarios, report per-scenario outcomes and descriptive uncertainty; do not claim broad enterprise generalization.
 6. Do not use publisher-derived `total_scenarios.csv` or `paper_claims.json` as independent ground truth.
 
