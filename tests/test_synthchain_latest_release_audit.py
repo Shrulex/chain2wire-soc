@@ -166,3 +166,30 @@ def test_ioc_line_manifest_flags_blank_annotation_without_shifting_its_line_numb
     assert blank["line_number_1_indexed"] == 3
     assert blank["previous_literal_indicator_match"] is True
     assert blank["next_literal_indicator_match"] is False
+
+
+def test_ioc_line_manifest_does_not_treat_parquet_byte_offsets_as_record_lines():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("root/sanidata/sc2/azure_events.parquet", b"PAR1\\x00\\x01\\x02")
+    archive_bytes.seek(0)
+    payload = {
+        "_metadata": {"total_unique_ioc_records": 1},
+        "sc2": {"files": {"azure_events.parquet": {"iocs": [
+            {"type": "process", "value": "indicator", "lines": [1]}
+        ]}}},
+    }
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        result = build_ioc_line_manifest(payload, archive, members)
+    assert result["all_archive_members_unique"] is True
+    assert result["all_text_line_references_in_range"] is True
+    assert result["all_references_resolve"] is False
+    assert result["totals"]["unsupported_binary_line_references"] == 1
+    assert result["totals"]["mapped_lines"] == 0
+    assert result["file_reports"][0]["line_indexing_status"] == "unsupported_binary_format"
