@@ -87,3 +87,22 @@ The durable controller and rollback mechanics are tested, but the running LIVE a
 ## v1.0.0-rc.3 exact-main result superseding earlier snapshots
 
 **Workflow:** [#51773580236](https://github.com/Shrulex/chain2wire-soc/actions/runs/51773580236), exact main SHA `417b6b5f10d4bb021d9d71371b87e001aa024672`. On 11,528 TQH-C2 Testbed-D flows, frozen and quarantined-without-review TTA both produced recall **2.2912%**, FPR **1.3384%**, precision **26.01%**, F1 **0.0421**; grouped 95% intervals were recall **0–2.870%** and FPR **1.159–1.487%**. Median/p95 causal alert delay was **234.93/955.57 seconds**. Confidence-only self-training accepted 8 malicious updates across three seeds and 100/9,820 forced-drift attack attempts. Durable SQLite quarantine committed zero unreviewed candidates, rejected 5,184 over-capacity attempts and rollback left zero pending/committed candidates. This improves fail-closed mechanics, not detection; a deployed authenticated reviewer JWT/role/tenant adapter remains open.
+
+
+## 26 December 2026 — PostgreSQL LIVE quarantine PR #299 (implementation status only)
+
+[PR #299](https://github.com/Shrulex/chain2wire-soc/pull/299) adds a PostgreSQL-backed LIVE quarantine API on an unmerged candidate branch. The exact current PR head has passed core CI, clean-clone, Keycloak OIDC, security scans and the PostgreSQL 17.6 integration suite (18/18 tests). The tests include same-subject stage/approve rejection, transaction rollback, audit-chain verification, idempotency, concurrency, stale model version and authorized rollback.
+
+The API stages only an existing persisted LIVE `flow_alert` whose anomaly score matches the submitted score. Candidates remain quarantined until authenticated review. The review transaction updates candidate status, model state and audit entry atomically. The staging and approving JWT `sub` values must differ. This establishes distinct authenticated-subject separation; it does not by itself prove two distinct humans unless the configured external IdP guarantees one subject per person.
+
+A COMMENT security review (#6515328144) records remaining boundaries: the database trigger is runtime-role append-only, not tamper-proof/WORM against a database owner; the LIVE-only tenant key is not proof of multi-tenant adaptation isolation; and `LIVE_TTA_INITIAL_MEAN` is an operator-provided initialization vector, not a trained checkpoint/feature contract. The transform endpoint must remain disconnected from the detector.
+
+**Research conclusion unchanged:** these are governance and poisoning-safety controls. They do not change the frozen-vs-adapted metrics above and do not establish detection lift. Keep `tta_adapted=false`. PR #299 is still open pending exact-head dual-runtime completion and independent security/operator review.
+
+
+
+## Current LIVE control-plane implementation status — 26 December 2026
+
+The earlier statement that a production JWT/role/tenant adapter was not wired into a LIVE API endpoint describes the prior SQLite/offline checkpoint. The follow-up implementation is now proposed in [PR #313](https://github.com/Shrulex/chain2wire-soc/pull/313), not yet merged. It adds PostgreSQL-backed candidate/model/audit tables, JWT/RBAC and revocation checks, tenant pinning, a dedicated Ingestor/Admin `drift:write` scope, Analyst/Admin staging, distinct reviewer subjects, model-version compare-and-swap, transactional audit and rollback. Candidate staging requires a persisted LIVE `flow_alert` and a separate persisted same-scenario `flow_drift_observation`; the event-type migration explicitly permits that record as non-alert context. Predecessor PR #311 passed PostgreSQL 17.6 (19 tests), core CI, clean-clone, security/OIDC and verifier checks but was superseded after role-separation review. PR #312 exact-head PostgreSQL, core CI, security and dual-runtime validation are pending.
+
+This closes an implementation gap in the control plane only if PR #312's exact-head checks pass and it is merged. It does not create a trained scorer checkpoint, feature-order/normalization contract or inference-time scorer integration. The experiment still shows no detection lift; keep `tta_adapted=false` and TTA disabled until a separate efficacy protocol is completed.
