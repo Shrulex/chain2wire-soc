@@ -71,8 +71,13 @@ def insert_source_event(gate, event_id, event_type="flow_alert"):
 
 def stage(gate, source="evt-1", actor=None):
     insert_source_event(gate, source)
-    return gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01, source_event_id=source,
-                      principal=actor or principal())
+    return gate.stage(
+        [0.1, 0.2],
+        drift_detected=True,
+        anomaly_score=0.01,
+        source_event_id=source,
+        principal=actor or principal(subject="ingestor-1", role="Ingestor"),
+    )
 
 
 def test_unreviewed_candidate_does_not_change_model(gate):
@@ -104,6 +109,20 @@ def test_unauthorized_role_cannot_approve(gate):
         gate.review(candidate["candidate_id"], principal=principal(role="Ingestor"),
                     benign_confirmed=True, expected_model_version=0)
     assert gate.state()["model_version"] == 0
+
+
+
+def test_candidate_stager_cannot_approve_own_tta_candidate(gate):
+    candidate = stage(gate, actor=principal(subject="same-operator", role="Analyst"))
+    with pytest.raises(TtaAuthorizationError, match="different authenticated operators"):
+        gate.review(
+            candidate["candidate_id"],
+            principal=principal(subject="same-operator", role="Analyst"),
+            benign_confirmed=True,
+            expected_model_version=0,
+        )
+    assert gate.state()["model_version"] == 0
+    assert gate.list_candidates(status="pending")[0]["candidate_id"] == candidate["candidate_id"]
 
 
 def test_malicious_or_unconfirmed_candidate_is_rejected(gate):
