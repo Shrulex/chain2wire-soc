@@ -51,8 +51,9 @@ def validate_intake(csv_path: Path, protocol_path: Path) -> dict[str, Any]:
                 continue
             rows.append(row)
             prefix = f"line {line_number}"
+            optional_fields = {"adjudicator_id", "adjudicator_label"}
             for field in EXPECTED_COLUMNS:
-                if not row.get(field):
+                if field not in optional_fields and not row.get(field):
                     errors.append(f"{prefix}: missing {field}")
             if row.get("protocol_sha256") != protocol_digest:
                 errors.append(f"{prefix}: protocol_sha256 does not match the supplied frozen protocol")
@@ -60,8 +61,6 @@ def validate_intake(csv_path: Path, protocol_path: Path) -> dict[str, Any]:
                 errors.append(f"{prefix}: invalid ground_truth_label")
             if row.get("reviewer_1_label") not in LABELS or row.get("reviewer_2_label") not in LABELS:
                 errors.append(f"{prefix}: reviewer labels must be malicious, benign or unknown")
-            if row.get("adjudicator_label") not in LABELS:
-                errors.append(f"{prefix}: invalid adjudicator_label")
             if row.get("split") not in SPLITS:
                 errors.append(f"{prefix}: split must be train, validation or test")
             for field in ("source_sha256", "execution_manifest_sha256", "label_evidence_sha256"):
@@ -81,8 +80,11 @@ def validate_intake(csv_path: Path, protocol_path: Path) -> dict[str, Any]:
             if reviewer_1 and reviewer_2 and reviewer_1 == reviewer_2:
                 errors.append(f"{prefix}: reviewer identities must be distinct")
             disagreement = row.get("reviewer_1_label") != row.get("reviewer_2_label")
-            if disagreement and (not adjudicator or adjudicator in {reviewer_1, reviewer_2}):
-                errors.append(f"{prefix}: disagreement requires a distinct third adjudicator")
+            if disagreement:
+                if not adjudicator or adjudicator in {reviewer_1, reviewer_2}:
+                    errors.append(f"{prefix}: disagreement requires a distinct third adjudicator")
+                if row.get("adjudicator_label") not in LABELS:
+                    errors.append(f"{prefix}: disagreement requires an adjudicator_label")
             expected_final = row.get("adjudicator_label") if disagreement else row.get("reviewer_1_label")
             if row.get("ground_truth_label") != expected_final:
                 errors.append(f"{prefix}: ground_truth_label must equal consensus or the third-adjudicator label")
