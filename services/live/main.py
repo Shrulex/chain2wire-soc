@@ -55,12 +55,14 @@ class TokenRevocationInput(BaseModel):
 class TtaCandidateInput(BaseModel):
     source_event_id: str = Field(min_length=1, max_length=512)
     drift_event_id: str = Field(min_length=1, max_length=512)
+    feature_names: list[str] = Field(min_length=1, max_length=512)
     features: list[float] = Field(min_length=1, max_length=512)
     anomaly_score: float = Field(ge=0.0, le=1.0)
 
 
 class TtaReviewInput(BaseModel):
     benign_confirmed: bool
+    review_reason: str = Field(min_length=10, max_length=1000)
     expected_model_version: int = Field(ge=0)
 
 
@@ -69,6 +71,7 @@ class TtaRollbackInput(BaseModel):
 
 
 class TtaTransformInput(BaseModel):
+    feature_names: list[str] = Field(min_length=1, max_length=512)
     features: list[float] = Field(min_length=1, max_length=512)
 
 
@@ -109,10 +112,20 @@ def create_app(
                 raise RuntimeError("LIVE_TTA_INITIAL_MEAN must be a JSON numeric array") from exc
             if not isinstance(initial_mean, list) or not initial_mean:
                 raise RuntimeError("LIVE_TTA_INITIAL_MEAN must be a non-empty JSON numeric array")
+            feature_names_raw = os.getenv("LIVE_TTA_FEATURE_NAMES", "").strip()
+            if not feature_names_raw:
+                raise RuntimeError("LIVE_TTA_FEATURE_NAMES is required whenever LIVE_TTA_INITIAL_MEAN is set")
+            try:
+                feature_names = json.loads(feature_names_raw)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError("LIVE_TTA_FEATURE_NAMES must be a JSON string array") from exc
+            if not isinstance(feature_names, list) or not feature_names:
+                raise RuntimeError("LIVE_TTA_FEATURE_NAMES must be a non-empty JSON string array")
             tta = PostgresTtaQuarantine(
                 app_repository.pool,
                 model_id=os.getenv("LIVE_TTA_MODEL_ID", "wire-live-v1").strip(),
                 initial_mean=initial_mean,
+                feature_names=feature_names,
                 learning_rate=float(os.getenv("LIVE_TTA_LEARNING_RATE", "0.02")),
                 anomaly_score_threshold=float(os.getenv("LIVE_TTA_ANOMALY_THRESHOLD", "0.15")),
                 max_pending=int(os.getenv("LIVE_TTA_MAX_PENDING", "256")),
@@ -566,9 +579,9 @@ def create_app(
         _repo, tta = tta_dependencies(request)
         principal = tta_authenticate(authorization, request, ("Admin", "Analyst"))
         try:
-            result = tta.stage(candidate.features, drift_event_id=candidate.drift_event_id,
-                anomaly_score=candidate.anomaly_score, source_event_id=candidate.source_event_id,
-                principal=principal)
+            result = tta.stage(candidate.features, feature_names=candidate.feature_names,
+                drift_event_id=candidate.drift_event_id, anomaly_score=candidate.anomaly_score,
+                source_event_id=candidate.source_event_id, principal=principal)
         except TtaAuthorizationError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except TtaCandidateConflict as exc:
@@ -596,6 +609,7 @@ def create_app(
         try:
             result = tta.review(candidate_id, principal=principal,
                 benign_confirmed=review.benign_confirmed,
+                review_reason=review.review_reason,
                 expected_model_version=review.expected_model_version)
         except TtaAuthorizationError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -612,12 +626,15 @@ def create_app(
         tta_authenticate(authorization, request, ("Admin", "Analyst", "Ingestor", "Read-Only"))
         try:
             state = tta.state()
+            if payload.feature_names != state["feature_names"]:
+                raise ValueError("transform feature names/order do not match the persisted model contract")
             transformed = tta.transform(payload.features)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {
             "mode": "LIVE", "tenant_id": "LIVE",
             "model_id": state["model_id"], "model_version": state["model_version"],
+            "feature_names": state["feature_names"],
             "features": transformed,
         }
 
