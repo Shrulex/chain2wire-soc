@@ -218,6 +218,7 @@ def build_ioc_line_manifest(
         "lines_with_indicator_substring_match": 0,
         "lines_without_indicator_substring_match": 0,
         "lines_without_literal_indicator_value": 0, "invalid_line_references": 0,
+        "unsupported_binary_line_references": 0,
     }
     for scenario_id in (f"sc{index}" for index in range(1, 8)):
         scenario = value.get(scenario_id, {})
@@ -268,6 +269,8 @@ def build_ioc_line_manifest(
                 "file_resolution": "unique" if len(candidates) == 1 else "ambiguous" if candidates else "missing",
                 "unique_positive_lines": len(line_meta),
                 "invalid_line_references": invalid_lines,
+                "unsupported_line_references": 0,
+                "line_indexing_status": "pending",
                 "mapped_lines": 0,
                 "out_of_range_lines": 0,
                 "empty_lines": 0,
@@ -278,8 +281,16 @@ def build_ioc_line_manifest(
             }
             if len(candidates) != 1:
                 totals["missing_or_ambiguous_files"] += 1
+                file_report["line_indexing_status"] = "unresolved_file"
                 file_reports.append(file_report)
                 continue
+            if PurePosixPath(candidates[0]).suffix.lower() in {".parquet", ".arrow", ".feather"}:
+                file_report["line_indexing_status"] = "unsupported_binary_format"
+                file_report["unsupported_line_references"] = len(line_meta)
+                totals["unsupported_binary_line_references"] += len(line_meta)
+                file_reports.append(file_report)
+                continue
+            file_report["line_indexing_status"] = "text_line_indexed"
             requested = set(line_meta)
             inspected = requested | {number - 1 for number in requested if number > 1} | {number + 1 for number in requested}
             found: dict[int, bytes] = {}
@@ -344,13 +355,21 @@ def build_ioc_line_manifest(
         "publisher_expected_unique_file_line_records": expected,
         "totals": totals,
         "count_matches_publisher_metadata": expected == totals["unique_file_line_records"],
+        "all_archive_members_unique": totals["missing_or_ambiguous_files"] == 0,
+        "all_text_line_references_in_range": (
+            totals["out_of_range_lines"] == 0
+            and totals["mapped_lines"] == totals["unique_file_line_records"] - totals["unsupported_binary_line_references"]
+            and totals["invalid_line_references"] == 0
+        ),
         "all_references_resolve": (
             totals["mapped_lines"] == totals["unique_file_line_records"]
             and totals["missing_or_ambiguous_files"] == 0
             and totals["out_of_range_lines"] == 0
             and totals["invalid_line_references"] == 0
+            and totals["unsupported_binary_line_references"] == 0
         ),
         "all_references_are_nonempty": totals["empty_lines"] == 0,
+        "nonempty_text_line_records": totals["mapped_lines"] - totals["empty_lines"],
         "file_reports": file_reports,
         "line_manifest": manifest,
         "interpretation": (
