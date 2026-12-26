@@ -51,6 +51,22 @@ def read_url(url: str, limit: int) -> bytes:
     return payload
 
 
+def resolve_source_file_member(source_path: str, members: list[dict[str, Any]]) -> list[str]:
+    """Resolve publisher absolute source paths to archive member paths."""
+    normalized = source_path.replace("\\", "/")
+    marker = "/sanidata/"
+    if marker not in normalized:
+        return []
+    suffix = normalized.rsplit(marker, 1)[1]
+    target = f"/sanidata/{suffix}"
+    return sorted(
+        member["path"]
+        for member in members
+        if not member.get("directory")
+        and (member["path"] == target.lstrip("/") or member["path"].endswith(target))
+    )
+
+
 def safe_path(name: str) -> bool:
     path = PurePosixPath(name)
     return not path.is_absolute() and ".." not in path.parts and not re.match(r"^[A-Za-z]:", name)
@@ -335,6 +351,23 @@ def main() -> int:
     pdf = PdfReader(io.BytesIO(downloaded["Artifact Appendix.pdf"]))
     appendix_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
     latest_link = (metadata.get("links") or {}).get("latest")
+    for evidence in case_evidence:
+        resolutions = []
+        for source_path, row_count in sorted(evidence.get("source_file_counts", {}).items()):
+            candidates = resolve_source_file_member(source_path, members)
+            resolutions.append({
+                "source_path": source_path,
+                "rows": row_count,
+                "status": "unique_member" if len(candidates) == 1 else "ambiguous" if candidates else "missing",
+                "member_paths": candidates,
+            })
+        evidence["source_file_member_resolution"] = resolutions
+        evidence["source_file_resolution_totals"] = {
+            "source_rows": sum(item["rows"] for item in resolutions),
+            "uniquely_mapped_rows": sum(item["rows"] for item in resolutions if item["status"] == "unique_member"),
+            "ambiguous_rows": sum(item["rows"] for item in resolutions if item["status"] == "ambiguous"),
+            "unmapped_rows": sum(item["rows"] for item in resolutions if item["status"] == "missing"),
+        }
     report = {
         "record_id": RECORD_ID,
         "doi": metadata.get("doi"),
