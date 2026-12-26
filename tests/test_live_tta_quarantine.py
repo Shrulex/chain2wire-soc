@@ -190,3 +190,47 @@ def test_transaction_rollback_preserves_candidate_and_model(gate, pool):
         row = conn.execute("SELECT status FROM live_tta_candidates WHERE candidate_id=%s",
                            (candidate["candidate_id"],)).fetchone()
     assert row["status"] == "pending"
+
+
+def test_transform_reads_persisted_approved_model_and_rollback_restores_baseline(gate):
+    sample = [0.5, 0.25]
+    before = gate.transform(sample)
+    candidate = stage(gate)
+    gate.review(candidate["candidate_id"], principal=principal(),
+                benign_confirmed=True, expected_model_version=0)
+    adapted = gate.transform(sample)
+    assert adapted != before
+    gate.rollback(principal=principal(role="Admin"), expected_model_version=1)
+    assert gate.transform(sample) == before
+
+
+def test_audit_insert_failure_rolls_back_approval_and_model(gate, pool):
+    candidate = stage(gate)
+    with pool.connection() as conn:
+        conn.execute("""
+            CREATE OR REPLACE FUNCTION fail_live_tta_audit_insert() RETURNS trigger AS $$
+            BEGIN
+                RAISE EXCEPTION 'injected audit persistence failure';
+            END;
+            $$ LANGUAGE plpgsql
+        """)
+        conn.execute("""
+            CREATE TRIGGER fail_live_tta_audit_insert_trigger
+            BEFORE INSERT ON live_tta_audit
+            FOR EACH ROW EXECUTE FUNCTION fail_live_tta_audit_insert()
+        """)
+    try:
+        with pytest.raises(Exception, match="injected audit persistence failure"):
+            gate.review(candidate["candidate_id"], principal=principal(),
+                        benign_confirmed=True, expected_model_version=0)
+    finally:
+        with pool.connection() as conn:
+            conn.execute("DROP TRIGGER IF EXISTS fail_live_tta_audit_insert_trigger ON live_tta_audit")
+            conn.execute("DROP FUNCTION IF EXISTS fail_live_tta_audit_insert()")
+    assert gate.state()["model_version"] == 0
+    with pool.connection() as conn:
+        row = conn.execute("SELECT status FROM live_tta_candidates WHERE candidate_id=%s",
+                           (candidate["candidate_id"],)).fetchone()
+        audit_count = conn.execute("SELECT count(*) AS n FROM live_tta_audit").fetchone()["n"]
+    assert row["status"] == "pending"
+    assert audit_count == 1
