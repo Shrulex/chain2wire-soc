@@ -171,7 +171,7 @@ def summarize_ioc_ground_truth(value: Any) -> dict[str, Any]:
 
 def resolve_ioc_file_member(scenario_id: str, file_key: str, members: list[dict[str, Any]]) -> list[str]:
     """Resolve an IOC file key to one archive member without basename guessing."""
-    normalized = file_key.replace("\\\\", "/").strip("/")
+    normalized = file_key.replace("\\", "/").strip("/")
     if not normalized or ".." in PurePosixPath(normalized).parts:
         return []
     if normalized.startswith("sanidata/"):
@@ -380,6 +380,8 @@ def main() -> int:
     candidate_reduction_summary: dict[str, Any] | None = None
     source_materials: dict[str, str] = {}
     ioc_ground_truth_summary: dict[str, Any] | None = None
+    ioc_ground_truth_payload: Any | None = None
+    ioc_line_manifest: dict[str, Any] | None = None
     total_uncompressed = 0
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
         infos = archive.infolist()
