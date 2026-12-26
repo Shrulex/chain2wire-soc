@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test:security": "node --experimental-strip-types scripts/test-request-origin.mjs && node --experimental-strip-types scripts/test-code-candidate-access.mjs && node --experimental-strip-types scripts/test-live-access.mjs"
+    "test:security": "node --experimental-strip-types scripts/test-request-origin.mjs && node --experimental-strip-types scripts/test-code-candidate-access.mjs && node --experimental-strip-types scripts/test-live-access.mjs",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=24.22.1 <25"
@@ -21,6 +22,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@playwright/test": "1.58.0"
   }
 }
