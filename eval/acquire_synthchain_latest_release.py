@@ -274,16 +274,18 @@ def build_ioc_line_manifest(
                 "literal_indicator_matches": 0,
                 "literal_indicator_nonmatches": 0,
                 "lines_without_literal_indicator": 0,
+                "empty_line_references": [],
             }
             if len(candidates) != 1:
                 totals["missing_or_ambiguous_files"] += 1
                 file_reports.append(file_report)
                 continue
             requested = set(line_meta)
+            inspected = requested | {number - 1 for number in requested if number > 1} | {number + 1 for number in requested}
             found: dict[int, bytes] = {}
             with archive.open(candidates[0]) as source:
                 for line_number, raw_line in enumerate(source, start=1):
-                    if line_number in requested:
+                    if line_number in inspected:
                         found[line_number] = raw_line
             for line_number, metadata in sorted(line_meta.items()):
                 raw_line = found.get(line_number)
@@ -296,6 +298,21 @@ def build_ioc_line_manifest(
                 if not raw_line.strip():
                     file_report["empty_lines"] += 1
                     totals["empty_lines"] += 1
+                    previous_line = found.get(line_number - 1, b"")
+                    next_line = found.get(line_number + 1, b"")
+                    file_report["empty_line_references"].append({
+                        "line_number_1_indexed": line_number,
+                        "previous_line_sha256": hashlib.sha256(previous_line).hexdigest() if previous_line else None,
+                        "next_line_sha256": hashlib.sha256(next_line).hexdigest() if next_line else None,
+                        "previous_literal_indicator_match": any(
+                            item.casefold().encode("utf-8") in previous_line.lower()
+                            for item in values
+                        ),
+                        "next_literal_indicator_match": any(
+                            item.casefold().encode("utf-8") in next_line.lower()
+                            for item in values
+                        ),
+                    })
                     match_status = "empty"
                 elif not values:
                     file_report["lines_without_literal_indicator"] += 1
@@ -331,9 +348,9 @@ def build_ioc_line_manifest(
             totals["mapped_lines"] == totals["unique_file_line_records"]
             and totals["missing_or_ambiguous_files"] == 0
             and totals["out_of_range_lines"] == 0
-            and totals["empty_lines"] == 0
             and totals["invalid_line_references"] == 0
         ),
+        "all_references_are_nonempty": totals["empty_lines"] == 0,
         "file_reports": file_reports,
         "line_manifest": manifest,
         "interpretation": (
