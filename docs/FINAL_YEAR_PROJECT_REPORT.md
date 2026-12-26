@@ -316,3 +316,15 @@ The following are reproducible PR-candidate runs, not post-merge exact-main evid
 - Candidate full-history Gitleaks, Trivy configuration/dependency, Python and dashboard audits passed in [run #51724225688](https://github.com/Shrulex/chain2wire-soc/actions/runs/51724225688). Post-merge exact-main runs remain the release gate.
 
 These candidate results do not close R1–R3 and do not certify production LIVE.
+
+## 26 December 2026 — post-RC.3 LIVE TTA engineering addendum
+
+The latest published prerelease remains [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). RC.4 is an unpublished draft and must not be described as released.
+
+PR [#299](https://github.com/Shrulex/chain2wire-soc/pull/299), head `323749c0b93ccb1bcb8072ad7c131d17a66f6532`, adds the PostgreSQL-backed LIVE TTA quarantine and reviewer authorization boundary. The reviewer identity and role are derived from a verified, non-revoked LIVE JWT; the service pins operations to LIVE tenant scope. Candidate staging, review, rollback and audit persistence are transactional; the audit table is append-only for the runtime role. The PostgreSQL 17.6 integration suite passed 17/17 tests, including tenant/role authorization, forged reviewer-boolean rejection, duplicate staging, concurrent approval, stale model-version rejection, rollback, audit-chain integrity, failure atomicity and restart recovery. The API regression test also verifies that a revoked JWT is rejected.
+
+On the same PR head, core CI passed 939 tests (38 skipped, one warning), clean-clone passed 954 tests (32 skipped, one warning), Keycloak OIDC passed, dependency/security audit passed, deterministic provenance ablation passed, and CISA KEV compatibility passed. The exact-head dual-runtime DEMO/LIVE Compose run is still in progress; sustained LIVE mixed-load, worker restart and acknowledged-write drain acceptance remain pending.
+
+An earlier complete LIVE/DEMO integration attempt on an older PR head recorded 9,600 writes, 1,922 reads, zero dropped iterations, zero failed requests, p95 17.90 ms and p99 23.55 ms. The worker was restarted during the burst and all 9,600 acknowledged writes drained in 0.0072 seconds. This is single-host CI lab evidence, not a production SLO; the latest-head run remains the acceptance gate.
+
+This implementation closes the previously missing LIVE reviewer JWT/role/tenant control-plane adapter. It does **not** change the negative TTA efficacy findings and does **not** integrate the persisted transform into TCN+GraphSAGE inference. No validated training-time normalization contract or trained checkpoint is available to support a safe scorer integration. R1 cross-layer provenance effectiveness, R2 independent adjudicated execution groups, R3 useful automated ICJ triage, R4 detection lift, and external production-operation gates remain open. PR #299 is draft and unmerged; no production certification is claimed.
