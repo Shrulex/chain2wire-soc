@@ -179,8 +179,8 @@ class PostgresTtaQuarantine:
             raise TtaCandidateConflict("candidate feature names/order do not match the persisted model contract")
         candidate_id = hashlib.sha256(_canonical({
             "tenant_id": principal.tenant_id, "source_event_id": source_event_id,
-            "drift_event_id": drift_event_id, "features": sample,
-            "anomaly_score": score, "model_id": self.model_id,
+            "drift_event_id": drift_event_id, "feature_names": self.feature_names,
+            "features": sample, "anomaly_score": score, "model_id": self.model_id,
         }).encode("utf-8")).hexdigest()
         with self.pool.connection() as conn:
             with conn.transaction():
@@ -282,6 +282,8 @@ class PostgresTtaQuarantine:
                             details={
                                 "source_event_id_sha256": hashlib.sha256(source_event_id.encode()).hexdigest(),
                                 "drift_event_id_sha256": hashlib.sha256(drift_event_id.encode()).hexdigest(),
+                                "feature_names_sha256": hashlib.sha256(_canonical(self.feature_names).encode("utf-8")).hexdigest(),
+                                "feature_snapshot_sha256": hashlib.sha256(_canonical(persisted_features).encode("utf-8")).hexdigest(),
                             })
                 return {"candidate_id": candidate_id, "status": "quarantined",
                         "reason": "awaiting_authenticated_review", "model_version": version}
