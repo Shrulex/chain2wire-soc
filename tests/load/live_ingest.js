@@ -18,16 +18,16 @@ export const options = {
       timeUnit: "1s",
       duration: "600s",
       // Reserve enough concurrency to absorb the bounded worker restart without dropping arrivals.
-      preAllocatedVUs: 30,
-      maxVUs: 60,
+      preAllocatedVUs: 60,
+      maxVUs: 80,
     },
     burst_backpressure: {
       executor: "ramping-arrival-rate",
       startTime: "300s",
       startRate: 10,
       timeUnit: "1s",
-      preAllocatedVUs: 60,
-      maxVUs: 60,
+      preAllocatedVUs: 80,
+      maxVUs: 80,
       stages: [
         { duration: "60s", target: 50 },
         { duration: "60s", target: 10 },
@@ -41,8 +41,8 @@ export const options = {
   },
 };
 
-if (tokens.length !== 80) {
-  throw new Error("expected exactly 80 ephemeral per-VU tokens");
+if (tokens.length !== 160) {
+  throw new Error("expected exactly 160 ephemeral per-VU tokens");
 }
 
 export default function () {
