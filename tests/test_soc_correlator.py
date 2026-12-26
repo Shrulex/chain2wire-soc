@@ -510,3 +510,52 @@ def test_context_window_must_be_bounded_and_finite():
     for value in (0, -1, 301, float("nan"), float("inf"), True):
         with pytest.raises(ValueError, match="context_window_seconds"):
             ProvenanceCorrelator(context_window_seconds=value)
+
+
+
+def test_context_match_does_not_join_nat_translated_endpoint_without_explicit_mapping():
+    translated = _zeek(src_ip="203.0.113.77", src_port=62000)
+    incident = ProvenanceCorrelator(context_window_seconds=5).correlate(
+        [code_alert(), _telemetry(), translated],
+        "scenario-001",
+    )
+    assert incident.contextual_associations == []
+
+
+def test_context_match_accepts_reversed_endpoint_direction_as_non_causal_context():
+    reversed_direction = _zeek(
+        src_ip="198.51.100.20", src_port=443,
+        dst_ip="192.0.2.10", dst_port=53000,
+    )
+    incident = ProvenanceCorrelator(context_window_seconds=5).correlate(
+        [code_alert(), _telemetry(), reversed_direction],
+        "scenario-001",
+    )
+    assert len(incident.contextual_associations) == 1
+    association = incident.contextual_associations[0]
+    assert association.status == "matched"
+    assert association.target_record_id == "zeek-001"
+    assert association.relation == "endpoint_tuple_within_time_window_non_causal"
+    assert incident.edges == []
+
+
+def test_context_match_rejects_clock_skew_outside_the_source_time_window():
+    skewed = _zeek(timestamp="2026-12-20T10:05:00Z")
+    incident = ProvenanceCorrelator(context_window_seconds=5).correlate(
+        [code_alert(), _telemetry(), skewed],
+        "scenario-001",
+    )
+    assert incident.contextual_associations == []
+
+
+def test_context_match_does_not_select_between_duplicate_zeek_rows():
+    duplicate = _zeek(event_id="zeek-duplicate", zeek_uid="Ctest001")
+    incident = ProvenanceCorrelator(context_window_seconds=5).correlate(
+        [code_alert(), _telemetry(), _zeek(), duplicate],
+        "scenario-001",
+    )
+    assert len(incident.contextual_associations) == 1
+    association = incident.contextual_associations[0]
+    assert association.status == "ambiguous"
+    assert association.target_record_id is None
+    assert set(association.candidate_record_ids) == {"zeek-001", "zeek-duplicate"}

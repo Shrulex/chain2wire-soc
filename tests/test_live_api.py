@@ -746,3 +746,43 @@ def test_live_context_endpoint_accepts_build_context_but_not_detector_alerts(mon
     assert control_scenario_id.status_code == 422
     assert "scenario_id exceeds safe identifier bounds" in control_scenario_id.json()["detail"]
     assert len(publisher.messages) == 2
+
+
+
+def test_live_telemetry_rejects_truncated_json_without_publishing_or_storing(monkeypatch):
+    monkeypatch.setenv("SOC_AUTH_MODE", "static")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/telemetry",
+            content=b'{"ts": 1797760800.0, "uid": "truncated"',
+            headers={
+                "Authorization": "Bearer " + api_settings().ingest_token,
+                "X-Source-Format": "json",
+            },
+        )
+
+    assert response.status_code == 422
+    assert publisher.messages == []
+
+
+def test_live_telemetry_rejects_oversized_body_before_publish(monkeypatch):
+    monkeypatch.setenv("SOC_AUTH_MODE", "static")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    oversized = b"x" * (api_settings().max_event_bytes + 1)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/telemetry",
+            content=oversized,
+            headers={
+                "Authorization": "Bearer " + api_settings().ingest_token,
+                "Content-Type": "application/octet-stream",
+            },
+        )
+
+    assert response.status_code == 413
+    assert publisher.messages == []
