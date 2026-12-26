@@ -92,7 +92,8 @@ def insert_drift_event(gate, event_id="drift-1", *, scenario_id="tta-test", drif
         )
 
 
-def stage(gate, source="evt-1", actor=None, drift_event="drift-1"):
+def stage(gate, source="evt-1", actor=None, drift_event=None):
+    drift_event = drift_event or f"drift-{source}"
     insert_source_event(gate, source)
     insert_drift_event(gate, drift_event)
     return gate.stage(
