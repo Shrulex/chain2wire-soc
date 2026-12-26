@@ -154,6 +154,18 @@ SELECT format(
 WHERE :'schema_name' = 'live'
 \gexec
 SELECT format(
+  'GRANT SELECT, INSERT, UPDATE ON TABLE public.live_tta_model_state, public.live_tta_candidates TO %I',
+  :'runtime_user'
+)
+WHERE :'schema_name' = 'live'
+\gexec
+SELECT format(
+  'GRANT SELECT, INSERT ON TABLE public.live_tta_audit TO %I',
+  :'runtime_user'
+)
+WHERE :'schema_name' = 'live'
+\gexec
+SELECT format(
   'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I',
   :'runtime_user'
 )
