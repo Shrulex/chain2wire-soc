@@ -16,6 +16,8 @@ jobs:
   reproduce:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Checkout Chain2Wire-SOC
         uses: actions/checkout@v4
