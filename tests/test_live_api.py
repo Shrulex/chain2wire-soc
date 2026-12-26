@@ -816,6 +816,12 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
         rollback_denied = client.post("/v1/tta/rollback", json={
             "expected_model_version": 1,
         }, headers={"Authorization": "Bearer verified-token"})
+        # LIVE TTA endpoints must consult the same persistent JWT revocation
+        # store as the rest of the LIVE API, not merely validate signature/role.
+        repo.revoked_tokens.add(principal.token_id)
+        revoked_state = client.get(
+            "/v1/tta/state", headers={"Authorization": "Bearer verified-token"}
+        )
 
     assert staged.status_code == 201
     assert queue.status_code == 200
@@ -827,6 +833,7 @@ def test_live_tta_api_uses_verified_jwt_identity_and_enforces_reviewer_roles(mon
     assert transformed.status_code == 200
     assert transformed.json()["features"] == [0.2, 0.4]
     assert rollback_denied.status_code == 403
+    assert revoked_state.status_code == 401
     assert tta.staged == ([0.1, 0.2], True, 0.01, "event-1", "analyst-1")
     assert tta.reviewed == ("a" * 64, "analyst-1", "Analyst", True, 0)
     assert all(tenant == "LIVE" for tenant, _roles in calls)
