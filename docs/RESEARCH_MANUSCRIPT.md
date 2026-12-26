@@ -290,7 +290,7 @@ A leakage-aware, scenario-grouped positive-only protocol is recorded in [R1_SYNT
 
 ### Engineering acceptance and operational scope
 
-PRs #301, #302, #303 and #305 are merged. PR #309 carries the SynthChain acquisition/audit; its exact-head core CI, clean-clone, security and acquisition audit passed, while dual-runtime is pending. PR #310 carries truncated/oversized request tests and zero-drop sustained-load acceptance; its core CI, clean-clone and security audits passed, while dual-runtime is pending. PR #311 carries the TTA control plane and forward-only migration correction; exact-head checks are pending.
+PRs #301, #302, #303 and #305 are merged. PR #309 carries the SynthChain acquisition/audit; its exact-head core CI, clean-clone, security and acquisition audit passed, while dual-runtime is pending. PR #310 is merged: exact-head DEMO/LIVE CI passed with 9,599 accepted and persisted writes, zero dropped iterations, zero failed requests, and worker restart during the burst. PR #314 carries the TTA control plane and forward-only migration correction; exact-head checks are pending.
 
 The previous sustained-load run failed at 9,400 accepted writes with 200 dropped iterations. The required 9,500 accepted-write floor and zero-dropped-iteration gate have not been relaxed. Production LIVE remains no-go: single-host CI and same-stack restore do not establish independent off-site backup/key custody, separate-host disaster recovery, multi-host failover, external identity/DNS/certificates, independent penetration testing, authenticated LIVE browser acceptance or operator sign-off.
 
