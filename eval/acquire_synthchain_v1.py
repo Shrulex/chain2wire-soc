@@ -18,7 +18,6 @@ from typing import Any
 RECORD_API = "https://zenodo.org/api/records/18481572"
 EXPECTED_NAME = "SynthChain.zip"
 EXPECTED_MD5 = "9a5c32306d6ef596d4d08511ed79fcf8"
-EXPECTED_SIZE = 48_700_000  # publisher listing is rounded; metadata size is authoritative
 MAX_ARCHIVE_BYTES = 100_000_000
 MAX_MEMBERS = 20_000
 MAX_UNCOMPRESSED_BYTES = 2_000_000_000
@@ -45,8 +44,9 @@ def _safe_member(name: str) -> bool:
 
 def acquire_and_inventory() -> dict[str, Any]:
     metadata = json.loads(_read_url(RECORD_API, max_bytes=2_000_000))
-    files = metadata.get("files", {}).get("entries", [])
-    matches = [item for item in files if item.get("key") == EXPECTED_NAME]
+    files_section = metadata.get("files", [])
+    files = files_section.get("entries", []) if isinstance(files_section, dict) else files_section
+    matches = [item for item in files if isinstance(item, dict) and item.get("key") == EXPECTED_NAME]
     if len(matches) != 1:
         raise AdmissionError(f"expected exactly one {EXPECTED_NAME} in pinned Zenodo record")
     item = matches[0]
@@ -63,7 +63,7 @@ def acquire_and_inventory() -> dict[str, Any]:
     archive = _read_url(download_url, max_bytes=MAX_ARCHIVE_BYTES)
     if len(archive) != size:
         raise AdmissionError(f"downloaded size mismatch: expected {size}, got {len(archive)}")
-    md5 = hashlib.md5(archive).hexdigest()
+    md5 = hashlib.md5(archive, usedforsecurity=False).hexdigest()
     if md5 != EXPECTED_MD5:
         raise AdmissionError(f"publisher MD5 verification failed: {md5}")
     sha256 = hashlib.sha256(archive).hexdigest()
