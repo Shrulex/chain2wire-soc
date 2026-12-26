@@ -64,7 +64,7 @@ def insert_source_event(gate, event_id, event_type="flow_alert"):
                VALUES ('LIVE',%s,%s,'tta-test',now(),%s::jsonb,
                        'tta-test',%s,repeat('0',64),1)
                ON CONFLICT (tenant_id,event_id) DO NOTHING""",
-            (event_id, event_type, json.dumps({"event_id": event_id, "event_type": event_type}),
+            (event_id, event_type, json.dumps({"event_id": event_id, "event_type": event_type, "anomaly_score": 0.01}),
              "sha256/" + ("0" * 64)),
         )
 
@@ -281,4 +281,12 @@ def test_candidate_requires_existing_flow_alert_provenance(gate):
     with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_alert"):
         gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.01,
                    source_event_id="code-event", principal=principal())
+    assert gate.list_candidates(status="pending") == []
+
+
+def test_candidate_score_must_match_persisted_flow_alert(gate):
+    insert_source_event(gate, "score-mismatch-event")
+    with pytest.raises(TtaCandidateConflict, match="match the persisted flow-alert score"):
+        gate.stage([0.1, 0.2], drift_detected=True, anomaly_score=0.02,
+                   source_event_id="score-mismatch-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
