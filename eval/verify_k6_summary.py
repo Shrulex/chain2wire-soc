@@ -17,6 +17,8 @@ def build_report(summary: dict[str, Any]) -> tuple[dict[str, Any], float]:
     failed = metrics.get("http_req_failed", {}).get("values", {})
     checks = metrics.get("checks", {}).get("values", {})
     writes = metrics.get("live_ingest_posts", {}).get("values", {}).get("count", 0)
+    attempts = metrics.get("live_ingest_attempts", {}).get("values", {}).get("count", writes)
+    retries = metrics.get("live_ingest_retries", {}).get("values", {}).get("count", 0)
     reads = metrics.get("live_overview_reads", {}).get("values", {}).get("count", 0)
     requests = metrics.get("http_reqs", {}).get("values", {})
     dropped = metrics.get("dropped_iterations", {}).get("values", {}).get("count", 0)
@@ -26,10 +28,12 @@ def build_report(summary: dict[str, Any]) -> tuple[dict[str, Any], float]:
             "arrival_rate_per_second": 10,
             "duration_seconds": actual_duration_ms / 1000.0,
             "burst_profile": "additional 10→50→10 writes/second over 120 seconds, starting at t=300s",
-            "per_vu_token_count": 80,
+            "per_vu_token_count": 160,
             "worker_restart_at_seconds": 300,
             "worker_restart_during_burst": True,
             "writes": writes,
+            "write_attempts": attempts,
+            "transient_retries": retries,
             "overview_reads": reads,
             "total_http_requests": requests.get("count", 0),
             "dropped_iterations": dropped,
@@ -60,9 +64,9 @@ def validate_report(report: dict[str, Any], actual_duration_ms: float) -> None:
     latency = report["latency_ms"]
     if actual_duration_ms < 590_000:
         raise SystemExit(f"k6 run shorter than the 10-minute sustained workload: {actual_duration_ms / 1000:.1f}s")
-    if workload["writes"] < 9500 or workload["overview_reads"] < 1800:
+    if workload["writes"] < 9500 or workload["overview_reads"] < 1800 or workload["write_attempts"] < workload["writes"]:
         raise SystemExit(
-            f"load sample count below contract: writes={workload['writes']}, reads={workload['overview_reads']}"
+            f"load sample count below contract: accepted_writes={workload['writes']}, attempts={workload['write_attempts']}, reads={workload['overview_reads']}"
         )
     if workload["dropped_iterations"] > 0:
         raise SystemExit(f"k6 dropped iterations under sustained/burst load: {workload['dropped_iterations']}")
