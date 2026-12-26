@@ -6,6 +6,7 @@ assuming that the separately published v3 record is the latest immutable version
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 from typing import Any
 
