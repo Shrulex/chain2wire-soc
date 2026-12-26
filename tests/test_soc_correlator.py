@@ -522,7 +522,7 @@ def test_context_match_does_not_join_nat_translated_endpoint_without_explicit_ma
     assert incident.contextual_associations == []
 
 
-def test_context_match_does_not_join_reversed_endpoint_direction():
+def test_context_match_accepts_reversed_endpoint_direction_as_non_causal_context():
     reversed_direction = _zeek(
         src_ip="198.51.100.20", src_port=443,
         dst_ip="192.0.2.10", dst_port=53000,
@@ -531,7 +531,12 @@ def test_context_match_does_not_join_reversed_endpoint_direction():
         [code_alert(), _telemetry(), reversed_direction],
         "scenario-001",
     )
-    assert incident.contextual_associations == []
+    assert len(incident.contextual_associations) == 1
+    association = incident.contextual_associations[0]
+    assert association.status == "matched"
+    assert association.target_record_id == "zeek-001"
+    assert association.relation == "endpoint_tuple_within_time_window_non_causal"
+    assert incident.edges == []
 
 
 def test_context_match_rejects_clock_skew_outside_the_source_time_window():
