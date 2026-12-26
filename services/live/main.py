@@ -59,9 +59,23 @@ class TtaCandidateInput(BaseModel):
     features: list[float] = Field(min_length=1, max_length=512)
     anomaly_score: float = Field(ge=0.0, le=1.0)
 
+    @field_validator("features", mode="before")
+    @classmethod
+    def candidate_features_reject_booleans(cls, value: Any) -> Any:
+        if isinstance(value, list) and any(isinstance(item, bool) for item in value):
+            raise ValueError("feature values must be numeric, not boolean")
+        return value
+
+    @field_validator("anomaly_score", mode="before")
+    @classmethod
+    def anomaly_score_reject_boolean(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("anomaly_score must be numeric, not boolean")
+        return value
+
 
 class TtaReviewInput(BaseModel):
-    benign_confirmed: bool
+    benign_confirmed: StrictBool
     review_reason: str = Field(min_length=10, max_length=1000)
     expected_model_version: int = Field(ge=0)
 
@@ -73,6 +87,13 @@ class TtaRollbackInput(BaseModel):
 class TtaTransformInput(BaseModel):
     feature_names: list[str] = Field(min_length=1, max_length=512)
     features: list[float] = Field(min_length=1, max_length=512)
+
+    @field_validator("features", mode="before")
+    @classmethod
+    def transform_features_reject_booleans(cls, value: Any) -> Any:
+        if isinstance(value, list) and any(isinstance(item, bool) for item in value):
+            raise ValueError("feature values must be numeric, not boolean")
+        return value
 
 
 def _token_fingerprint(token: str) -> str:
