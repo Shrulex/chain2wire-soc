@@ -101,6 +101,7 @@ def test_flow_drift_monitor_applies_warmup_and_familywise_alpha():
     assert second.drift_features == ()
     assert third.drift_features == ("one_feature",)
     assert third.observations["one_feature"].p_value == pytest.approx(0.001)
+    assert third.observations["one_feature"].value == pytest.approx(1.0)
     assert third.family_alpha == pytest.approx(0.005)
     assert third.per_feature_alpha == pytest.approx(0.005)
 
@@ -226,6 +227,7 @@ def test_drift_signal_converts_to_typed_non_alert_soc_context():
         "mean_packet_bytes": 0.001,
         "p95_iat_ms": 0.001,
     }
+    assert record.feature_values == {"mean_packet_bytes": 1000.0, "p95_iat_ms": 10.0}
     assert record.timestamp.isoformat() == "2023-11-14T22:13:21+00:00"
     assert record.commit_sha is None
     assert record.payload_bytes_used is False
