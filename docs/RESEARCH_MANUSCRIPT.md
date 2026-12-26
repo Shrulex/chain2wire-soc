@@ -262,7 +262,7 @@ The exact final merged SHA and 15 exact-main workflow links are published by the
 
 ## Research status and evidence boundary — 26 December 2026
 
-**Repository baseline:** `eef957abbf6b2f3425b0d7996e955bdac4683e3e`. The current acquisition and engineering work is under review in PRs #309, #310 and #311; none is part of main until merged.
+**Repository baseline:** `22a4811507d528a99c31dc17cc3091fafcf47f8c`. The current acquisition and engineering work is under review in PRs #309, #310 and #311; none is part of main until merged.
 
 ### R1 — cross-layer provenance
 
