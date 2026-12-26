@@ -147,9 +147,11 @@ class PostgresTtaQuarantine:
              _canonical(details), previous_hash, entry_hash),
         )
 
-    def stage(self, values: Sequence[float], *, anomaly_score: float,
+    def stage(self, values: Sequence[float], *, drift_detected: bool, anomaly_score: float,
               source_event_id: str, principal: SocPrincipal) -> dict[str, Any]:
         _principal(principal, roles=("Analyst", "Ingestor"))
+        if not isinstance(drift_detected, bool) or not drift_detected:
+            raise ValueError("candidate staging requires an explicit observed drift signal")
         if not source_event_id or len(source_event_id) > 512:
             raise ValueError("source_event_id is required and must be at most 512 characters")
         score = float(anomaly_score)
