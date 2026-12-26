@@ -64,6 +64,45 @@ def get_file_entries(metadata: dict[str, Any]) -> list[dict[str, Any]]:
     return [item for item in entries if isinstance(item, dict)]
 
 
+def summarize_ioc_ground_truth(value: Any) -> dict[str, Any]:
+    field_names: set[str] = set()
+    list_lengths: dict[str, int] = {}
+    categorical_counts: dict[str, dict[str, int]] = {}
+    safe_categories = {
+        "scenario", "scenario_id", "scenario_name", "type", "ioc_type",
+        "step", "label", "category", "tactic", "technique",
+    }
+
+    def walk(node: Any, path: str = "$") -> None:
+        if isinstance(node, list):
+            list_lengths[path] = len(node)
+            for index, item in enumerate(node):
+                walk(item, f"{path}[{index}]")
+        elif isinstance(node, dict):
+            for key, item in node.items():
+                field_names.add(str(key))
+                normalized = str(key).strip().lower()
+                if normalized in safe_categories and isinstance(item, (str, int, float)):
+                    label = str(item)[:120]
+                    counts = categorical_counts.setdefault(normalized, {})
+                    counts[label] = counts.get(label, 0) + 1
+                else:
+                    walk(item, f"{path}.{key}")
+
+    walk(value)
+    return {
+        "root_type": type(value).__name__,
+        "root_keys": sorted(value) if isinstance(value, dict) else [],
+        "field_names": sorted(field_names),
+        "list_lengths": list_lengths,
+        "safe_categorical_counts": {
+            key: dict(sorted(counts.items()))
+            for key, counts in sorted(categorical_counts.items())
+        },
+        "raw_indicator_values_exported": False,
+    }
+
+
 def main() -> int:
     metadata = json.loads(read_url(RECORD_API, 2_000_000))
     if metadata.get("id") != RECORD_ID:
@@ -101,6 +140,8 @@ def main() -> int:
     members: list[dict[str, Any]] = []
     case_evidence: list[dict[str, Any]] = []
     text_summaries: list[dict[str, Any]] = []
+    source_materials: dict[str, str] = {}
+    ioc_ground_truth_summary: dict[str, Any] | None = None
     total_uncompressed = 0
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
         infos = archive.infolist()
@@ -143,7 +184,7 @@ def main() -> int:
                 "sha256": digest.hexdigest(),
             })
             suffix = PurePosixPath(info.filename).suffix.lower()
-            if info.filename.startswith("SynthChain/ana/case_evidence/") and suffix == ".csv":
+            if "/ana/case_evidence/" in info.filename and suffix == ".csv":
                 with archive.open(info) as raw:
                     stream = io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="")
                     reader = csv.DictReader(stream)
@@ -171,6 +212,21 @@ def main() -> int:
                     "missing_counts": missing,
                     "annotation_interpretation": "publisher-provided event-step evidence; not independently re-adjudicated by Chain2Wire",
                 })
+            if info.filename.endswith("/iocs/ioc_ground_truth.json"):
+                with archive.open(info) as raw:
+                    ioc_payload = json.loads(raw.read(2_000_001))
+                ioc_ground_truth_summary = summarize_ioc_ground_truth(ioc_payload)
+            review_suffixes = {
+                "/LICENSE", "/artifact/CLAIMS.md", "/artifact/DATA.md",
+                "/artifact/SECURITY.md", "/artifact/README.md",
+                "/README.md", "/ana/labeling/rules.py", "/ana/labeling/tagger.py",
+                "/ana/recons/event_graph.py", "/ana/recons/chain_builder.py",
+                "/ana/scenarios.py", "/ana/analysis/benign_fp_eval.py",
+                "/ana/analysis/missing_step_audit.py",
+            }
+            if actual <= 100_000 and any(info.filename.endswith(path) for path in review_suffixes):
+                with archive.open(info) as raw:
+                    source_materials[info.filename] = raw.read(100_001).decode("utf-8-sig", errors="replace")
             if actual <= 2_000_000 and suffix in {".md", ".txt", ".csv"}:
                 with archive.open(info) as raw:
                     text = raw.read(2_000_001).decode("utf-8-sig", errors="replace")
@@ -201,7 +257,9 @@ def main() -> int:
         "zip_uncompressed_bytes": total_uncompressed,
         "members": members,
         "case_evidence_summaries": case_evidence,
+        "ioc_ground_truth_summary": ioc_ground_truth_summary,
         "text_summaries": text_summaries,
+        "source_materials": source_materials,
         "appendix_pages": len(pdf.pages),
         "appendix_text": appendix_text[:200_000],
         "admission_decision": "NOT_ADMITTED",
