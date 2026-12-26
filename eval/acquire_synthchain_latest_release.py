@@ -242,6 +242,7 @@ def main() -> int:
                     rows = 0
                     steps: dict[str, int] = {}
                     sources: dict[str, int] = {}
+                    source_files: dict[str, int] = {}
                     missing = {key: 0 for key in ("ts", "step", "source", "source_file")}
                     for row in reader:
                         rows += 1
@@ -253,12 +254,16 @@ def main() -> int:
                             steps[step] = steps.get(step, 0) + 1
                         if source:
                             sources[source] = sources.get(source, 0) + 1
+                        source_file = (row.get("source_file") or "").strip()
+                        if source_file:
+                            source_files[source_file] = source_files.get(source_file, 0) + 1
                 case_evidence.append({
                     "path": info.filename,
                     "rows": rows,
                     "columns": columns,
                     "step_counts": dict(sorted(steps.items())),
                     "source_counts": dict(sorted(sources.items())),
+                    "source_file_counts": dict(sorted(source_files.items())),
                     "missing_counts": missing,
                     "annotation_interpretation": "publisher-provided event-step evidence; not independently re-adjudicated by Chain2Wire",
                 })
