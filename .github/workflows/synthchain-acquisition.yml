@@ -1,0 +1,46 @@
+name: SynthChain bounded acquisition and archive audit
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "eval/acquire_synthchain_v1.py"
+      - "eval/inspect_synthchain_related_record.py"
+      - "eval/acquire_synthchain_latest_release.py"
+      - ".github/workflows/synthchain-acquisition.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synthchain-acquisition-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  acquire-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Acquire pinned archive, verify publisher MD5, compute SHA-256 and inventory members
+        run: python eval/acquire_synthchain_v1.py --output synthchain-acquisition-manifest.json
+      - name: Inspect separate related SynthChain record version metadata
+        continue-on-error: true
+        run: python eval/inspect_synthchain_related_record.py
+      - name: Install PDF text extraction dependency
+        run: python -m pip install pypdf==5.4.0
+      - name: Acquire and audit latest publisher release plus appendix
+        run: python eval/acquire_synthchain_latest_release.py
+      - name: Upload bounded audit manifests only (never publish raw dataset archive)
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthchain-publisher-release-audit
+          path: |
+            synthchain-acquisition-manifest.json
+            synthchain-related-record-metadata.json
+            synthchain-latest-release-audit.json
+          if-no-files-found: error
+          retention-days: 30
