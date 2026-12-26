@@ -321,7 +321,7 @@ These candidate results do not close R1–R3 and do not certify production LIVE.
 
 ## Current final-lap status — 26 December 2026
 
-**Baseline:** current main `eef957abbf6b2f3425b0d7996e955bdac4683e3e`. This section distinguishes merged code from open PR candidates; open PR work is not part of main until merged.
+**Baseline:** current main `22a4811507d528a99c31dc17cc3091fafcf47f8c`. This section distinguishes merged code from open PR candidates; open PR work is not part of main until merged.
 
 ### Merged engineering work
 - **PR #301:** Chromium dashboard E2E, 4/4 browser tests. This covers the public/read-only dashboard, not authenticated LIVE operator workflows.
