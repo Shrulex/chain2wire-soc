@@ -624,3 +624,38 @@ def test_live_worker_accepts_typed_zeek_context_from_raw_bucket():
     assert validated["record_type"] == "zeek_connection"
     assert validated["payload"]["zeek_uid"] == "C417"
     assert validated["payload"]["scenario_id"] == "investigation-417"
+
+
+
+def test_live_worker_accepts_typed_distribution_drift_context(monkeypatch):
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "SSL")
+    digest = hashlib.sha256(b"drift evidence").hexdigest()
+    drift = {
+        "event_id": "drift-live-1",
+        "event_type": "flow_drift_observation",
+        "scenario_id": "tenant-scenario-1",
+        "timestamp": "2026-12-13T05:00:00+00:00",
+        "window_id": "window-1",
+        "sample_count": 120,
+        "feature_names": ["mean_packet_bytes", "p95_iat_ms"],
+        "drift_features": ["mean_packet_bytes"],
+        "feature_p_values": {"mean_packet_bytes": 0.001, "p95_iat_ms": 0.5},
+        "family_alpha": 0.01,
+        "per_feature_alpha": 0.005,
+        "payload_bytes_used": False,
+        "attack_labels_present": False,
+        "online_model_adaptation": False,
+    }
+    value = {
+        "mode": "LIVE", "tenant_id": "LIVE", "schema_version": "0.1.0",
+        "record_type": "flow_drift_observation", "event_id": drift["event_id"],
+        "payload": drift,
+        "raw_object": {
+            "bucket": "chain2wire-live-evidence",
+            "key": f"LIVE/evidence/sha256/{digest[:2]}/{digest}",
+            "sha256": digest, "size_bytes": len(b"drift evidence"),
+        },
+    }
+    result = validate_envelope(value, settings=make_settings(), object_store=FakeObjectStore())
+    assert result["record_type"] == "flow_drift_observation"
+    assert result["payload"]["online_model_adaptation"] is False
