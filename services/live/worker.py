@@ -22,7 +22,7 @@ from shared.schemas import CodeSliceAlert, EncryptedFlowAlert, SecurityTelemetry
 
 logger = logging.getLogger("chain2wire.live.worker")
 STOP = threading.Event()
-ALLOWED_TYPES = {"security_telemetry", "code_alert", "flow_alert", "zeek_connection", "pull_request", "build_scenario"}
+ALLOWED_TYPES = {"security_telemetry", "code_alert", "flow_alert", "zeek_connection", "pull_request", "build_scenario", "flow_drift_observation"}
 
 
 class InvalidLiveEnvelope(ValueError):
