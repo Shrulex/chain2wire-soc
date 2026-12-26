@@ -217,6 +217,9 @@ def verify_role_and_rls(settings: dict[str, str]) -> dict[str, Any]:
         "public.live_incident_evidence": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False, "TRUNCATE": False},
         "public.live_audit_log": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False, "TRUNCATE": False},
         "public.live_schema_migrations": {"SELECT": True, "INSERT": False, "UPDATE": False, "DELETE": False, "TRUNCATE": False},
+        "public.live_tta_model_state": {"SELECT": True, "INSERT": True, "UPDATE": True, "DELETE": False, "TRUNCATE": False},
+        "public.live_tta_candidates": {"SELECT": True, "INSERT": True, "UPDATE": True, "DELETE": False, "TRUNCATE": False},
+        "public.live_tta_audit": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False, "TRUNCATE": False},
         "public.live_incidents": {"SELECT": True, "INSERT": True, "UPDATE": True, "DELETE": False, "TRUNCATE": False},
         "public.live_worker_heartbeats": {"SELECT": True, "INSERT": True, "UPDATE": True, "DELETE": False, "TRUNCATE": False},
         "public.live_rate_limits": {"SELECT": True, "INSERT": True, "UPDATE": True, "DELETE": True, "TRUNCATE": False},
@@ -248,6 +251,8 @@ def verify_role_and_rls(settings: dict[str, str]) -> dict[str, Any]:
     denied = [
         ("live event deletion", "DELETE FROM public.live_events WHERE false;"),
         ("live audit mutation", "UPDATE public.live_audit_log SET details='{}'::jsonb WHERE false;"),
+        ("LIVE TTA audit mutation", "UPDATE public.live_tta_audit SET details='{}'::jsonb WHERE false;"),
+        ("LIVE TTA audit deletion", "DELETE FROM public.live_tta_audit WHERE false;"),
         (
             "migration metadata insertion",
             "INSERT INTO public.live_schema_migrations(version) VALUES ('ci-forbidden-migration');",
