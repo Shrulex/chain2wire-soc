@@ -1,0 +1,151 @@
+"""Acquire and inspect the pinned SynthChain v1 archive without extracting or executing it.
+
+The utility verifies the Zenodo record metadata, publisher MD5, computes SHA-256,
+and emits a bounded per-member inventory. It never extracts archive paths.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import urllib.request
+import zipfile
+from pathlib import PurePosixPath
+from typing import Any
+
+RECORD_API = "https://zenodo.org/api/records/18481572"
+EXPECTED_NAME = "SynthChain.zip"
+EXPECTED_MD5 = "9a5c32306d6ef596d4d08511ed79fcf8"
+EXPECTED_SIZE = 48_700_000  # publisher listing is rounded; metadata size is authoritative
+MAX_ARCHIVE_BYTES = 100_000_000
+MAX_MEMBERS = 20_000
+MAX_UNCOMPRESSED_BYTES = 2_000_000_000
+CHUNK = 1024 * 1024
+
+
+class AdmissionError(RuntimeError):
+    pass
+
+
+def _read_url(url: str, *, max_bytes: int) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "Chain2Wire-SOC-research-audit/1.0"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        data = response.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise AdmissionError(f"response exceeds bounded size ({max_bytes} bytes)")
+    return data
+
+
+def _safe_member(name: str) -> bool:
+    path = PurePosixPath(name)
+    return not path.is_absolute() and ".." not in path.parts and not re.match(r"^[A-Za-z]:", name)
+
+
+def acquire_and_inventory() -> dict[str, Any]:
+    metadata = json.loads(_read_url(RECORD_API, max_bytes=2_000_000))
+    files = metadata.get("files", {}).get("entries", [])
+    matches = [item for item in files if item.get("key") == EXPECTED_NAME]
+    if len(matches) != 1:
+        raise AdmissionError(f"expected exactly one {EXPECTED_NAME} in pinned Zenodo record")
+    item = matches[0]
+    size = int(item.get("size", -1))
+    checksum = str(item.get("checksum", ""))
+    if size <= 0 or size > MAX_ARCHIVE_BYTES:
+        raise AdmissionError(f"archive size outside configured bound: {size}")
+    if checksum.lower() not in {f"md5:{EXPECTED_MD5}", EXPECTED_MD5}:
+        raise AdmissionError(f"publisher MD5 differs from pinned v1 metadata: {checksum}")
+    links = item.get("links", {})
+    download_url = links.get("self") or links.get("download")
+    if not download_url:
+        raise AdmissionError("Zenodo metadata did not provide a file download URL")
+    archive = _read_url(download_url, max_bytes=MAX_ARCHIVE_BYTES)
+    if len(archive) != size:
+        raise AdmissionError(f"downloaded size mismatch: expected {size}, got {len(archive)}")
+    md5 = hashlib.md5(archive).hexdigest()
+    if md5 != EXPECTED_MD5:
+        raise AdmissionError(f"publisher MD5 verification failed: {md5}")
+    sha256 = hashlib.sha256(archive).hexdigest()
+
+    members: list[dict[str, Any]] = []
+    total_uncompressed = 0
+    with zipfile.ZipFile(__import__("io").BytesIO(archive)) as zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_MEMBERS:
+            raise AdmissionError(f"archive member count exceeds {MAX_MEMBERS}")
+        seen: set[str] = set()
+        for info in infos:
+            if info.filename in seen:
+                raise AdmissionError(f"duplicate archive member name: {info.filename}")
+            seen.add(info.filename)
+            if not _safe_member(info.filename):
+                raise AdmissionError(f"unsafe archive member path: {info.filename}")
+            if info.flag_bits & 0x1:
+                raise AdmissionError(f"encrypted archive member not supported: {info.filename}")
+            if info.is_dir():
+                members.append({"path": info.filename, "directory": True, "size": 0})
+                continue
+            total_uncompressed += info.file_size
+            if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
+                raise AdmissionError("archive total uncompressed size exceeds configured bound")
+            if info.file_size and info.compress_size == 0:
+                raise AdmissionError(f"invalid compressed size for {info.filename}")
+            if info.compress_size and info.file_size / info.compress_size > 500:
+                raise AdmissionError(f"suspicious compression ratio for {info.filename}")
+            digest = hashlib.sha256()
+            actual = 0
+            with zf.open(info, "r") as member:
+                while True:
+                    chunk = member.read(CHUNK)
+                    if not chunk:
+                        break
+                    actual += len(chunk)
+                    if actual > info.file_size:
+                        raise AdmissionError(f"member expanded beyond declared size: {info.filename}")
+                    digest.update(chunk)
+            if actual != info.file_size:
+                raise AdmissionError(f"member size mismatch: {info.filename}")
+            members.append({
+                "path": info.filename,
+                "directory": False,
+                "size": actual,
+                "compressed_size": info.compress_size,
+                "sha256": digest.hexdigest(),
+            })
+
+    return {
+        "dataset": "SynthChain",
+        "record": "https://zenodo.org/records/18481572",
+        "version": "v1",
+        "license_record_declaration": "CC BY 4.0",
+        "archive": EXPECTED_NAME,
+        "archive_size": size,
+        "publisher_md5": md5,
+        "archive_sha256": sha256,
+        "member_count": len(members),
+        "uncompressed_bytes": total_uncompressed,
+        "members": members,
+        "admission_decision": "NOT_ADMITTED",
+        "reason": "Inventory and integrity checks do not replace human review of per-file rights, schemas, label lineage, reviewer independence and scenario split.",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", default="synthchain-acquisition-manifest.json")
+    args = parser.parse_args()
+    try:
+        report = acquire_and_inventory()
+    except (AdmissionError, OSError, ValueError, zipfile.BadZipFile) as exc:
+        print(f"ACQUISITION_FAILED: {exc}", file=sys.stderr)
+        return 2
+    with open(args.output, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    print(json.dumps({key: value for key, value in report.items() if key != "members"}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
