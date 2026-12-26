@@ -218,7 +218,7 @@ The exact-current-main commit `197128b2e9f9bff670a29caa44ae54d32d87f34d` passed 
 - Latest v4 archive integrity verified: SHA-256 `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
 - 2,919 unique positive IOC file-line records from 3,223 raw references across 7 scenarios and 22 files.
 - Separate step-event evidence: 82,094 rows in SC1/SC2/SC4 only.
-- Step-event source paths are publisher absolute paths; no portable source-line identifiers. No direct IOC-to-step row join is established.
+- Step-event source paths are publisher absolute paths; all 82,094 rows map uniquely to archive members, but no source-line IDs exist. No direct IOC-to-step row join is established.
 - Publisher's 74-to-21 reduction is candidate volume, not detector accuracy. Unmatched events remain unknown.
 - No graph-vs-tabular effectiveness result or full PR/build/container provenance lift.
 
