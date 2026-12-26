@@ -316,3 +316,27 @@ The following are reproducible PR-candidate runs, not post-merge exact-main evid
 - Candidate full-history Gitleaks, Trivy configuration/dependency, Python and dashboard audits passed in [run #51724225688](https://github.com/Shrulex/chain2wire-soc/actions/runs/51724225688). Post-merge exact-main runs remain the release gate.
 
 These candidate results do not close R1–R3 and do not certify production LIVE.
+
+---
+
+## Post-rc.4 final-lap update — 26 December 2026
+
+**This section is a current working-branch status update. It does not rewrite the immutable v1.0.0-rc.4 release evidence above.** At the time of this update, main is `eef957abbf6b2f3425b0d7996e955bdac4683e3e`; the following post-release changes are in open PRs and are not yet part of main.
+
+### Engineering changes since rc.4
+- PR #301 merged: public read-only dashboard Chromium E2E, 4/4 tests; authenticated LIVE browser operations remain a separate gate.
+- PR #302 merged: R2 intake metadata validator and frozen reviewer protocol; no reviewer identity or ground truth is fabricated.
+- PR #303 merged: SynthChain admission audit.
+- PR #305 merged: telemetry request-boundary and Zeek context edge-case tests; exact-head CI 949 passed, 21 skipped, 1 warning; clean-clone and security audits passed.
+- PR #299 remains open at `659723ef7872fad4387d2f2cfddee034d0e19e91`: core CI, clean clone, PostgreSQL 17.6 TTA 18/18, OIDC, security audits, verifier and exact-head DEMO+LIVE dual-runtime Compose passed. The LIVE run included sustained mixed load, worker restart during burst and acknowledged-write drain. A security COMMENT review (#6515328144) is not an independent human approval; the PR is not merged.
+- PR #304 remains open: it adds bounded publisher acquisition and audit tooling, not an admitted dataset or a completed R1 experiment.
+
+### Updated research evidence
+- **R1:** SynthChain v1 archive integrity is verified (SHA-256 `da6e6acaf0ef41f03ed7f5312660474ada35774de6dc1fb9d5a6624989c5c9e2`). The event-step annotation audit found 82,094 publisher-labelled rows but only across SC1, SC2 and SC4; no defensible independent benign/negative cohort was found. Scenario-to-technique mapping and the 43-row derived source/mode evaluation table are not independent event labels. A seven-scenario supervised graph-versus-tabular comparison and FPR claim are therefore not justified on v1.
+- A later record in the same SynthChain concept lineage was identified: Zenodo 23884315 (DOI 10.5281/zenodo.23884315), with the 37.5 MB archive and an Artifact Appendix PDF. Its immutable archive and appendix audit is in progress; do not select v1 or the intermediate v3 record as final R1 data until this latest release is inspected.
+- **R2:** still open. Four existing mechanism rows reuse two Forge and two package executions. No independent human-adjudicated execution groups or independent verifier effectiveness estimate exist.
+- **R3:** final negative benchmark outcome: 166 Bastet findings/42 repositories. TF-IDF macro-F1 0.2815 (95% group-bootstrap CI 0.2291–0.3393); text-only LLM 0.0895 (0.0484–0.1300); calibrated ICJ gate abstained on 166/166 and routed all to human review. This is not autonomous triage.
+- **R4:** no detection lift. On 11,528 TQH-C2 Testbed-D flows, frozen and quarantined-without-review TTA both had recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421. PostgreSQL quarantine controls improve update governance, not detection efficacy. Keep `tta_adapted=false`.
+
+### Current completion decision
+The engineering/lab platform is substantially advanced, but the central research hypothesis remains unproven. R1 and R2 are not complete; R3 is a documented negative result; R4 has no measured lift. Production LIVE remains no-go until independent off-site backup/key custody, separate-host recovery/failover, external IdP/DNS/certificates, independent penetration testing, authenticated LIVE browser acceptance and operator sign-off are completed. No billing or paid infrastructure changes are part of this work.
