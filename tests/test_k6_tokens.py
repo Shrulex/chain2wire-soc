@@ -6,6 +6,7 @@ from eval.create_k6_tokens import (
     LOAD_DURATION_SECONDS,
     TOKEN_SAFETY_MARGIN_SECONDS,
     TOKEN_TTL_SECONDS,
+    TOKEN_COUNT,
     build_tokens,
 )
 
@@ -22,7 +23,7 @@ def test_k6_tokens_are_per_vu_and_have_the_declared_ttl():
         "SOC_JWT_AUDIENCE": "chain2wire-soc",
     }
     tokens = build_tokens(env, now=1_800_000_000)
-    assert len(tokens) == 160
+    assert len(tokens) == TOKEN_COUNT
     claims = [jwt.decode(token, options={"verify_signature": False, "verify_exp": False, "verify_aud": False}) for token in tokens]
-    assert len({claim["sub"] for claim in claims}) == 160
+    assert len({claim["sub"] for claim in claims}) == TOKEN_COUNT
     assert all(claim["exp"] - claim["iat"] == TOKEN_TTL_SECONDS for claim in claims)
