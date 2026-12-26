@@ -87,3 +87,14 @@ The durable controller and rollback mechanics are tested, but the running LIVE a
 ## v1.0.0-rc.3 exact-main result superseding earlier snapshots
 
 **Workflow:** [#51773580236](https://github.com/Shrulex/chain2wire-soc/actions/runs/51773580236), exact main SHA `417b6b5f10d4bb021d9d71371b87e001aa024672`. On 11,528 TQH-C2 Testbed-D flows, frozen and quarantined-without-review TTA both produced recall **2.2912%**, FPR **1.3384%**, precision **26.01%**, F1 **0.0421**; grouped 95% intervals were recall **0–2.870%** and FPR **1.159–1.487%**. Median/p95 causal alert delay was **234.93/955.57 seconds**. Confidence-only self-training accepted 8 malicious updates across three seeds and 100/9,820 forced-drift attack attempts. Durable SQLite quarantine committed zero unreviewed candidates, rejected 5,184 over-capacity attempts and rollback left zero pending/committed candidates. This improves fail-closed mechanics, not detection; a deployed authenticated reviewer JWT/role/tenant adapter remains open.
+
+
+## 26 December 2026 — PostgreSQL LIVE quarantine PR #299 (implementation status only)
+
+[PR #299](https://github.com/Shrulex/chain2wire-soc/pull/299) adds a PostgreSQL-backed LIVE quarantine API on an unmerged candidate branch. The exact current PR head has passed core CI, clean-clone, Keycloak OIDC, security scans and the PostgreSQL 17.6 integration suite (18/18 tests). The tests include same-subject stage/approve rejection, transaction rollback, audit-chain verification, idempotency, concurrency, stale model version and authorized rollback.
+
+The API stages only an existing persisted LIVE `flow_alert` whose anomaly score matches the submitted score. Candidates remain quarantined until authenticated review. The review transaction updates candidate status, model state and audit entry atomically. The staging and approving JWT `sub` values must differ. This establishes distinct authenticated-subject separation; it does not by itself prove two distinct humans unless the configured external IdP guarantees one subject per person.
+
+A COMMENT security review (#6515328144) records remaining boundaries: the database trigger is runtime-role append-only, not tamper-proof/WORM against a database owner; the LIVE-only tenant key is not proof of multi-tenant adaptation isolation; and `LIVE_TTA_INITIAL_MEAN` is an operator-provided initialization vector, not a trained checkpoint/feature contract. The transform endpoint must remain disconnected from the detector.
+
+**Research conclusion unchanged:** these are governance and poisoning-safety controls. They do not change the frozen-vs-adapted metrics above and do not establish detection lift. Keep `tta_adapted=false`. PR #299 is still open pending exact-head dual-runtime completion and independent security/operator review.
