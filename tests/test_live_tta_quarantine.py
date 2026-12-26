@@ -418,3 +418,25 @@ def test_candidate_requires_persisted_numeric_feature_snapshot(gate):
             principal=principal(subject="stager-1"),
         )
     assert gate.list_candidates(status="pending") == []
+
+def test_direct_tta_stage_rejects_boolean_feature_values_and_anomaly_scores(gate):
+    insert_source_event(gate, "bool-feature-event")
+    insert_drift_event(gate, "bool-feature-drift")
+    with pytest.raises(ValueError, match="not boolean"):
+        gate.stage(
+            [True, 0.2],
+            feature_names=["mean_packet_bytes", "p95_iat_ms"],
+            drift_event_id="bool-feature-drift",
+            anomaly_score=0.01,
+            source_event_id="bool-feature-event",
+            principal=principal(subject="stager-1"),
+        )
+    with pytest.raises(ValueError, match="not boolean"):
+        gate.stage(
+            [0.1, 0.2],
+            feature_names=["mean_packet_bytes", "p95_iat_ms"],
+            drift_event_id="bool-feature-drift",
+            anomaly_score=True,
+            source_event_id="bool-feature-event",
+            principal=principal(subject="stager-1"),
+        )
