@@ -41,14 +41,27 @@ The record declares CC BY 4.0; the archive includes its own `LICENSE` and usage/
 
 The first bounded pass verified the archive and extracted the appendix but did not summarize v4's annotation files because the script expected the v1 root prefix `SynthChain/` while v4 uses `SynthChain-CCS26-AE/`. That first pass's zero case-evidence summary is invalid and must not be interpreted as absence of labels.
 
-A corrected pass now:
-- Matches case-evidence files independent of the archive root prefix.
-- Summarizes `ioc_ground_truth.json` schema and safe categorical fields without exporting raw IOC values.
-- Records event-step row counts and source/step distributions without exporting raw telemetry.
-- Captures the publisher's `CLAIMS.md`, `DATA.md`, `SECURITY.md`, `LICENSE`, labeler and graph/reconstruction code for review, without executing it.
-- Has regression tests for both Zenodo file-metadata response shapes and redacted IOC summary behavior.
+A corrected pass matched the v4 archive root and found 15 case-evidence files. The publisher event-step exports cover only SC1, SC2 and SC4:
 
-The corrected exact-head acquisition run is pending. This document will be amended with the verified IOC object count, per-scenario/source coverage, and findings from the publisher's label and benign-FP code once that artifact is available.
+| Scenario | Step rows | Step coverage |
+|---|---:|---|
+| SC1 | 8 | INSTALL 4; AUTH 4 |
+| SC2 | 5,186 | INSTALL 96; DOWNLOAD 1; EXFIL 4; AUTH 5,085 |
+| SC4 | 76,900 | INSTALL 21; DOWNLOAD 3; OUTBOUND_CONN 76,876 (74,257 Suricata; 2,619 Zeek) |
+
+All rows in these exports have non-empty timestamp, step, source and source-file fields. This event-step subset is distinct from the 2,919 unique IOC-positive records across all seven scenarios.
+
+### Publisher code audit findings
+
+- `ana/candidate_reduction/README.md` explicitly calls the 74-to-21 reduction a **candidate-volume analysis, not detector accuracy**.
+- `ana/analysis/candidate_reduction.py` labels a candidate `attack` if its timestamp falls inside a scenario attack interval and `benign` otherwise. These are scenario-time proxy labels, not independently adjudicated benign events.
+- Its “chain context” uses a 15-minute downstream window and best-effort join reasons: process GUID, flow UID, PID+process, host, user and finally `time_only`. Host/user/time-only matches are contextual and must not be represented as causal provenance.
+- `ana/analysis/benign_fp_eval.py` can calculate FPs on an input DataFrame whose caller asserts is “pure benign”; it does not supply or authenticate that benign cohort.
+- The publisher event graph adds previous-event time edges, same-process/user edges, flow-ID edges and IP-pair edges. The chain builder also permits weak temporal bridges. This is a useful multi-source telemetry correlation baseline, but it is not equivalent to explicit PR/build/container provenance.
+- The publisher's missing-anchor audit includes 14 human-reviewed decisions (10 rule misses and 4 semantic ambiguities). The public archive does not establish reviewer identity or independence.
+
+The corrected script now summarizes the IOC JSON per scenario, counts unique file-line records after within-file deduplication, streams candidate-window counts, and captures the publisher's label/reconstruction and reproduction source for review without executing it. Regression tests cover Zenodo file-metadata response shapes, IOC redaction and per-scenario deduplication. The enhanced exact-head acquisition artifact is being generated.
+
 
 ## R1 claim boundary
 
