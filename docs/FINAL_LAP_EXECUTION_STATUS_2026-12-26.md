@@ -14,7 +14,7 @@ Do not convert implementation evidence into claims of research efficacy. The cen
 
 | PR | Change | Disposition at assessment |
 |---|---|---|
-| #299 | PostgreSQL-backed LIVE TTA quarantine, JWT/RBAC, append-only audit, distinct-subject stage/approve separation | Open; exact-head core/clean-clone/PostgreSQL 18/18/OIDC/security/verifier checks passed; security review notes submitted; dual-runtime run and independent review still required |
+| #299 | PostgreSQL-backed LIVE TTA quarantine, JWT/RBAC, append-only audit, distinct-subject stage/approve separation | Open; exact-head core/clean-clone/PostgreSQL 18/18/OIDC/security/verifier/DEMO+LIVE dual-runtime checks passed; security COMMENT submitted; independent human security approval still required |
 | #301 | Chromium browser E2E for production-built public read-only dashboard | Merged; 4/4 browser tests and exact-head DEMO/LIVE dual-runtime Compose passed |
 | #302 | R2 reviewer-intake metadata validator | Merged; CI/clean-clone/security checks passed; does not authenticate reviewers or admit a corpus |
 | #303 | SynthChain admission gate documentation | Merged; candidate explicitly not admitted |
@@ -101,7 +101,7 @@ The exact-main v1.0.0-rc.3 TQH-C2 evaluation [#51773580236](https://github.com/S
 
 PR #299 adds a PostgreSQL-backed LIVE quarantine control plane with JWT/RBAC, persisted source-event checks, model-version concurrency control, append-only audit at the runtime-role boundary and different authenticated JWT subjects for staging and approval. Its PostgreSQL integration suite passes 18/18 on the current PR head. A COMMENT security review is recorded as [review #6515328144](https://github.com/Shrulex/chain2wire-soc/pull/299#pullrequestreview-6515328144); it is not an approval. Distinct JWT subjects do not prove distinct humans without an IdP identity guarantee, and database triggers are not WORM/off-site audit custody.
 
-Keep TTA opt-in and `tta_adapted=false`. Do not connect `/v1/tta/transform` to scoring until a real checkpoint, exact feature order/normalization contract, scorer compatibility, controlled efficacy evaluation and independent attack-family benchmark are established. PR #299 remains open pending exact-head dual-runtime completion and independent security/operator review.
+Keep TTA opt-in and `tta_adapted=false`. Do not connect `/v1/tta/transform` to scoring until a real checkpoint, exact feature order/normalization contract, scorer compatibility, controlled efficacy evaluation and independent attack-family benchmark are established. PR #299's exact-head dual-runtime Compose passed both DEMO and LIVE, including sustained mixed load, worker restart during burst, threshold validation and acknowledged-write drain. The PR remains open pending independent human security approval; the COMMENT review is not approval.
 
 ## Production infrastructure
 
