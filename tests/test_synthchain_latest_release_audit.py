@@ -96,7 +96,7 @@ def test_ioc_line_manifest_binds_one_indexed_positive_lines_to_exact_archive_byt
 
     archive_bytes = io.BytesIO()
     with zipfile.ZipFile(archive_bytes, "w") as archive:
-        archive.writestr("SynthChain-CCS26-AE/sanidata/sc1/a.csv", "header\\nmalicious.example,443\\nbenign.example,80\\n")
+        archive.writestr("SynthChain-CCS26-AE/sanidata/sc1/a.csv", "header\nmalicious.example,443\nbenign.example,80\n")
     archive_bytes.seek(0)
     payload = {
         "_metadata": {"total_unique_ioc_records": 1, "line_indexing": "one-indexed"},
@@ -112,7 +112,7 @@ def test_ioc_line_manifest_binds_one_indexed_positive_lines_to_exact_archive_byt
     assert result["totals"]["mapped_lines"] == 1
     line = result["line_manifest"][0]
     assert line["line_number_1_indexed"] == 2
-    assert line["source_line_sha256"] == hashlib.sha256(b"malicious.example,443\\n").hexdigest()
+    assert line["source_line_sha256"] == hashlib.sha256(b"malicious.example,443\n").hexdigest()
     assert line["literal_value_match"] == "literal_substring_match"
 
 
@@ -124,8 +124,8 @@ def test_ioc_line_manifest_does_not_guess_ambiguous_or_out_of_range_lines():
 
     archive_bytes = io.BytesIO()
     with zipfile.ZipFile(archive_bytes, "w") as archive:
-        archive.writestr("one/sanidata/sc1/a.csv", "header\\npositive\\n")
-        archive.writestr("two/sanidata/sc1/a.csv", "header\\npositive\\n")
+        archive.writestr("one/sanidata/sc1/a.csv", "header\npositive\n")
+        archive.writestr("two/sanidata/sc1/a.csv", "header\npositive\n")
     archive_bytes.seek(0)
     payload = {
         "_metadata": {"total_unique_ioc_records": 1},
