@@ -356,7 +356,7 @@ def test_candidate_rejects_drift_from_another_scenario_or_without_detected_featu
 
 
 def test_candidate_staging_requires_analyst_or_admin(gate):
-    with pytest.raises(TtaAuthorizationError, match="role is not permitted"):
+    with pytest.raises(TtaAuthorizationError, match="role is not authorized"):
         stage(gate, source="ingestor-stage-event",
               actor=principal(subject="ingestor-1", role="Ingestor"))
     assert gate.list_candidates(status="pending") == []
