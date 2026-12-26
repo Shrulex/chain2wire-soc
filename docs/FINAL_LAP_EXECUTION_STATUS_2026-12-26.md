@@ -72,7 +72,7 @@ The v4 archive may support a bounded multi-source observability/chain-reconstruc
 5. Freeze scenario-group splits and compare graph and tabular representations on identical evidence. With seven scenarios, report per-scenario outcomes and descriptive uncertainty; do not claim broad enterprise generalization.
 6. Do not use publisher-derived `total_scenarios.csv` or `paper_claims.json` as independent ground truth.
 
-**No R1 effectiveness claim, FPR/specificity estimate or PR/build/container provenance lift has been produced.** See [v1 audit](research/SYNTHCHAIN_V1_LABEL_AUDIT_2026-12-26.md) and [v4 archive audit](research/SYNTHCHAIN_V4_ARCHIVE_AUDIT_2026-12-26.md).
+**No R1 effectiveness claim, FPR/specificity estimate or PR/build/container provenance lift has been produced.** A bounded, leakage-safe runtime-telemetry graph-vs-tabular protocol is drafted in [R1 SynthChain v4 ablation protocol](research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md); it does not replace the full thesis. See [v1 audit](research/SYNTHCHAIN_V1_LABEL_AUDIT_2026-12-26.md) and [v4 archive audit](research/SYNTHCHAIN_V4_ARCHIVE_AUDIT_2026-12-26.md).
 
 ## R2 — deterministic verifier
 
