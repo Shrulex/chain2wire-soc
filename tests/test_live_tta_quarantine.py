@@ -312,19 +312,19 @@ def test_review_queue_is_bounded_and_tenant_scoped(gate):
 def test_candidate_requires_a_persisted_drift_observation(gate):
     insert_source_event(gate, "flow-no-drift-event")
     with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_drift_observation"):
-        gate.stage([0.1, 0.2], drift_event_id="missing-drift-event", anomaly_score=0.01,
+        gate.stage([0.1, 0.2], feature_names=["mean_packet_bytes", "p95_iat_ms"], drift_event_id="missing-drift-event", anomaly_score=0.01,
                    source_event_id="flow-no-drift-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
 
 
 def test_candidate_requires_existing_flow_alert_provenance(gate):
     with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_alert"):
-        gate.stage([0.1, 0.2], drift_event_id="drift-1", anomaly_score=0.01,
+        gate.stage([0.1, 0.2], feature_names=["mean_packet_bytes", "p95_iat_ms"], drift_event_id="drift-1", anomaly_score=0.01,
                    source_event_id="missing-event", principal=principal())
     insert_source_event(gate, "code-event", event_type="code_alert")
     insert_drift_event(gate, "drift-code")
     with pytest.raises(TtaCandidateConflict, match="persisted LIVE flow_alert"):
-        gate.stage([0.1, 0.2], drift_event_id="drift-code", anomaly_score=0.01,
+        gate.stage([0.1, 0.2], feature_names=["mean_packet_bytes", "p95_iat_ms"], drift_event_id="drift-code", anomaly_score=0.01,
                    source_event_id="code-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
 
@@ -333,7 +333,7 @@ def test_candidate_score_must_match_persisted_flow_alert(gate):
     insert_source_event(gate, "score-mismatch-event")
     insert_drift_event(gate, "score-mismatch-drift")
     with pytest.raises(TtaCandidateConflict, match="match the persisted flow-alert score"):
-        gate.stage([0.1, 0.2], drift_event_id="score-mismatch-drift", anomaly_score=0.02,
+        gate.stage([0.1, 0.2], feature_names=["mean_packet_bytes", "p95_iat_ms"], drift_event_id="score-mismatch-drift", anomaly_score=0.02,
                    source_event_id="score-mismatch-event", principal=principal())
     assert gate.list_candidates(status="pending") == []
 
@@ -343,14 +343,14 @@ def test_candidate_rejects_drift_from_another_scenario_or_without_detected_featu
     insert_source_event(gate, "flow-other-scenario")
     insert_drift_event(gate, "drift-other-scenario", scenario_id="other-scenario")
     with pytest.raises(TtaCandidateConflict, match="same-scenario"):
-        gate.stage([0.1, 0.2], drift_event_id="drift-other-scenario",
+        gate.stage([0.1, 0.2], feature_names=["mean_packet_bytes", "p95_iat_ms"], drift_event_id="drift-other-scenario",
                    anomaly_score=0.01, source_event_id="flow-other-scenario",
                    principal=principal())
 
     insert_source_event(gate, "flow-no-drift-features")
     insert_drift_event(gate, "drift-no-features", drift_features=[])
     with pytest.raises(TtaCandidateConflict, match="same-scenario"):
-        gate.stage([0.1, 0.2], drift_event_id="drift-no-features",
+        gate.stage([0.1, 0.2], feature_names=["mean_packet_bytes", "p95_iat_ms"], drift_event_id="drift-no-features",
                    anomaly_score=0.01, source_event_id="flow-no-drift-features",
                    principal=principal())
     assert gate.list_candidates(status="pending") == []
@@ -361,3 +361,45 @@ def test_candidate_staging_requires_analyst_or_admin(gate):
         stage(gate, source="ingestor-stage-event",
               actor=principal(subject="ingestor-1", role="Ingestor"))
     assert gate.list_candidates(status="pending") == []
+
+def test_candidate_vector_must_match_persisted_drift_snapshot(gate):
+    insert_source_event(gate, "vector-mismatch-event")
+    insert_drift_event(gate, "vector-mismatch-drift")
+    with pytest.raises(TtaCandidateConflict, match="exactly match the persisted drift-observation snapshot"):
+        gate.stage(
+            [0.9, 0.2],
+            feature_names=["mean_packet_bytes", "p95_iat_ms"],
+            drift_event_id="vector-mismatch-drift",
+            anomaly_score=0.01,
+            source_event_id="vector-mismatch-event",
+            principal=principal(subject="stager-1"),
+        )
+    assert gate.list_candidates(status="pending") == []
+
+
+def test_candidate_feature_order_must_match_persisted_model_contract(gate):
+    insert_source_event(gate, "feature-order-event")
+    insert_drift_event(gate, "feature-order-drift")
+    with pytest.raises(TtaCandidateConflict, match="feature names/order"):
+        gate.stage(
+            [0.1, 0.2],
+            feature_names=["p95_iat_ms", "mean_packet_bytes"],
+            drift_event_id="feature-order-drift",
+            anomaly_score=0.01,
+            source_event_id="feature-order-event",
+            principal=principal(subject="stager-1"),
+        )
+    assert gate.list_candidates(status="pending") == []
+
+
+def test_review_requires_a_nontrivial_audit_reason(gate):
+    candidate = stage(gate)
+    with pytest.raises(ValueError, match="review_reason"):
+        gate.review(
+            candidate["candidate_id"],
+            principal=principal(),
+            benign_confirmed=True,
+            review_reason="  ",
+            expected_model_version=0,
+        )
+    assert gate.state()["model_version"] == 0
