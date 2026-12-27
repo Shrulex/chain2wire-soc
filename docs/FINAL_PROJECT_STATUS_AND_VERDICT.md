@@ -29,7 +29,8 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 **Assessment date:** 27 December 2026 (IST)  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
-**Current main SHA at assessment:** `b0170de2c77e9ad01d979889a9cde88c0c12e913`  
+**Application code baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319).  
+**Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
 **Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). There is no published v1.0.0-rc.4 release or tag.  
 **Open pull requests after the latest merges:** zero.  
 **Release status:** all 16 push-triggered workflows passed on PR #319 merge commit `b0170de2c77e9ad01d979889a9cde88c0c12e913`. Documentation reconciliation PR #322 merged at `13d31c5e7421c3ee486bf8b163b58f69546be21d`. Its CISA KEV workflow passed (#52068834582); the subsequent final-status documentation commit passed Kubernetes LIVE manifest validation (#52068861217). These documentation-only commits did not change application code, and the 16/16 matrix refers specifically to the PR #319 code baseline.
@@ -83,7 +84,7 @@ The SynthChain acquisition and IOC audit tooling is now merged. The byte-level a
 
 **Dataset admission remains NOT_ADMITTED.** The audit validates archive integrity and publisher annotation references; it does not establish independently adjudicated truth, benign labels or enterprise incident ground truth. The publisher's 74-to-21 candidate reduction is a candidate-volume proxy, not detector accuracy.
 
-Still required: freeze scenario-level groups and splits, then compare Chain2Wire's provenance graph with a tabular baseline using identical evidence and scenario-group allocations. Report group-level uncertainty. Do not claim PR/build/container provenance lift from SynthChain runtime telemetry alone.
+The seven-fold whole-scenario allocation is now frozen in [SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json](research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json) and covered by a manifest-invariant test. Still required: execute the dataset-specific adapter, resolve eligible IOC positives to normalized evidence without inferring negatives, run the paired graph/tabular comparison on identical evidence, and report per-scenario outcomes. Dataset admission and the effectiveness experiment remain open; do not claim PR/build/container provenance lift from SynthChain runtime telemetry alone.
 
 ### R2 — deterministic verifier: OPEN
 
