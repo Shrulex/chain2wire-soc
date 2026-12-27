@@ -4,6 +4,12 @@
 **Last checked:** 27 December 2026.  
 **Merged application baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319). PR #319's PostgreSQL LIVE TTA control-plane changes passed exact-head PostgreSQL 17.6 integration (25/25), all 13 PR-head checks and the 16/16 post-merge push workflow matrix. PR #322 subsequently reconciled the main reports; the public Render deployment remains a synthetic read-only showcase and LIVE remains a lab-only profile, not production certification. The public Render surface remains a synthetic read-only showcase; this is controlled lab/CI evidence, not production certification.
 
+## Current acceptance boundary — 27 December 2026
+
+The merged PR #319 implementation is the current code baseline. Later documentation/research reconciliation is under PR #323 and is not considered merged until its exact-head checks pass. The LIVE dual-runtime acceptance has since been expanded to include a ten-minute mixed-load profile, unique short-lived per-VU JWTs, a worker restart during burst, zero dropped iterations, request/error thresholds and post-restart durable drain. A prior PR #323 attempt completed the 600-second workload but recorded seven dropped iterations; the zero-drop gate correctly failed. The follow-up increased the two scenario VU ceilings to 150 each and the token pool to 300. Do not cite the prior PR #319 9,600-write result as proof that this expanded workload passed. Consult the current PR #323 exact-head Actions evidence before claiming it passed.
+
+**Production remains NO-GO.** No external penetration test, independent identity-governance attestation, separately administered off-host DR/key-custody exercise, multi-host failover acceptance or production operator sign-off is recorded. The Render deployment is synthetic and read-only. Local LIVE Compose is a lab target, not a production deployment.
+
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
 ## Latest verified integration evidence — 23 December 2026
