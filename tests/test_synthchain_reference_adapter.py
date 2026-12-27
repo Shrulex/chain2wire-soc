@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -23,7 +24,7 @@ def _fixture(tmp_path: Path):
         scenario = scenarios[index % len(scenarios)]
         records.append({
             "scenario": scenario, "archive_member": f"sanidata/{scenario.lower()}/fixture.csv",
-            "line_number_1_indexed": index + 1, "source_line_sha256": f"{index + 1:064x}",
+            "line_number_1_indexed": index + 1, "source_line_sha256": hashlib.sha256(f"fixture-source-line-{index}".encode()).hexdigest(),
             "ioc_types": ["FIXTURE_ONLY"], "literal_value_match": status,
         })
     file_reports = [{
@@ -66,7 +67,7 @@ def test_adapter_preserves_all_positive_and_unknown_reference_counts(tmp_path):
 
 def test_adapter_rejects_stale_archive_hash(tmp_path):
     audit, split, audit_path, split_path = _fixture(tmp_path)
-    audit["files"][0]["sha256"] = "0" * 64
+    audit["files"]["SynthChain-CCS26-AE.zip"]["sha256"] = "0" * 64
     with pytest.raises(AdapterError, match="archive SHA-256"):
         adapt(audit, split, audit_path, split_path)
 
