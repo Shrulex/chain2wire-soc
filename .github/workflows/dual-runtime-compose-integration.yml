@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - ".github/workflows/dual-runtime-compose-integration.yml"
       - "TODO.md"
       - "docs/architecture/**"
@@ -46,6 +47,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - ".github/workflows/dual-runtime-compose-integration.yml"
       - "docs/validation/OPERATIONAL_BENCHMARK_PROTOCOL.md"
       - "docker-compose.yml"
