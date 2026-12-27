@@ -2,11 +2,12 @@
 
 **Assessment date:** 27 December 2026.  
 **Tracker baseline:** `41511d45d10af76eee929df550c061cc9eb2e9bc`.  
+**Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (published rc.3 target; historical baseline).  
 **Main SHA at this tracker update:** `a3dc485af505698a9b1cfcbb81204589079426f5`.  
 **Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag/release exists.  
 **Open PRs:** zero after merging PRs #317 and #319.  
 **Canonical status:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).  
-**Policy:** zero-purchase, open-source tooling, public datasets and reproducible CI/lab only. A green workflow is not proof of a research hypothesis or production deployment.
+**Policy:** zero-purchase, open-source tooling, public datasets and reproducible CI/lab only. A green workflow is not proof of a research hypothesis or production deployment. Never make synthetic-to-real claims.
 
 ## Current engineering acceptance
 
@@ -38,7 +39,7 @@
 
 ## Final verdict
 
-**NOT 100% COMPLETE.** P0 engineering PRs #317 and #319 are reviewed and merged; exact PR-head checks passed. R1 and R2 remain research blockers. R3 is a documented negative result. R4 improves update safety but has no detection lift. Production LIVE remains NO-GO until external operational and independent security gates pass. The latest published release is still rc.3; do not call rc.4 released until the final exact-main release gate completes.
+**NOT 100% COMPLETE.** Do not mark project 100% complete while R1/R2 research evidence or production acceptance remains open. P0 engineering PRs #317 and #319 are reviewed and merged; exact PR-head checks passed. R1 and R2 remain research blockers. R3 is a documented negative result. R4 improves update safety but has no detection lift. Production LIVE remains NO-GO until external operational and independent security gates pass. The latest published release is still rc.3; do not call rc.4 released until the final exact-main release gate completes.
 
 ---
 
