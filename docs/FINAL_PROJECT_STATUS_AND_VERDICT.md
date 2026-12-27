@@ -1,0 +1,120 @@
+# Chain2Wire-SOC — final project status and verdict
+
+**Assessment date:** 27 December 2026 (IST)  
+**Repository:** https://github.com/Shrulex/chain2wire-soc  
+**Current main SHA at assessment:** `b0170de2c77e9ad01d979889a9cde88c0c12e913`  
+**Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). There is no published v1.0.0-rc.4 release or tag.  
+**Open pull requests after the latest merges:** zero.  
+**Release status:** the merged main commit's post-merge validation matrix is still running; do not treat PR-head green checks as the final main/release matrix.
+
+## Executive verdict
+
+The P0 engineering work in scope has materially advanced and the two final reviewed PRs have been merged. Chain2Wire-SOC is a substantial dual-runtime research/lab platform with durable evidence processing, authentication and tenant boundaries, a read-only browser-tested dashboard, and reproducible CI failure-recovery tests.
+
+It is **not 100% complete**. The central research hypothesis is still unproven; R1 and R2 require independent comparative evidence. R3 remains a negative result. R4 now has a stronger, persisted and authenticated TTA quarantine control plane, but the measured adaptation still has no detection lift and remains disconnected from scoring. Production LIVE remains a no-go pending external operational acceptance.
+
+## Latest merged work and exact-head evidence
+
+| PR | Disposition | Evidence and boundary |
+|---|---|---|
+| #301 | Merged | Public/read-only dashboard Chromium E2E, 4/4 browser tests. This is not authenticated LIVE browser acceptance. |
+| #302 | Merged | R2 intake metadata/protocol validation. It does not authenticate reviewers or create independent ground truth. |
+| #303 | Merged | SynthChain candidate screening; admission remains a separate decision. |
+| #305 | Merged | Zeek/context boundary outcomes for clock skew, NAT without explicit mapping, reversed direction as non-causal context and duplicate-row ambiguity. |
+| #310 | Merged | Truncated JSON and oversized request rejection; sustained-load acceptance with zero dropped iterations and durable idempotent writes. |
+| #315 | Merged | Pinned SynthChain v1/v4 acquisition and bounded archive audit. |
+| #317 | Merged at `05590df2785a498aa847b7c8070e1468a6dd115d` | Raw-byte IOC source-line verification. Exact PR-head check suite: 11 checks, all successful. Acquisition/audit artifact: [run #51991645834, artifact #17929121158](https://github.com/Shrulex/chain2wire-soc/actions/runs/51991645834/artifacts/17929121158). |
+| #319 | Merged at `b0170de2c77e9ad01d979889a9cde88c0c12e913` | LIVE PostgreSQL TTA quarantine bound to persisted drift snapshots and an ordered feature contract. Exact PR-head check suite: 13 checks, all successful. PostgreSQL 17.6 integration: 25/25 ([run #51993649144](https://github.com/Shrulex/chain2wire-soc/actions/runs/51993649144)). DEMO/LIVE dual-runtime passed ([run #51993649096](https://github.com/Shrulex/chain2wire-soc/actions/runs/51993649096)). |
+
+### PR #319 dual-runtime evidence
+
+The exact PR-head LIVE workload completed a 600-second mixed-load test with 9,600 write attempts/writes, 0 dropped iterations, 0 failed requests, 0 transient retries, a worker restart during the burst, and a successful backlog drain in approximately 0.0075 seconds. Measured p95/p99 latency was approximately 22.24/76.65 ms. This is a reproducible **single-host CI lab measurement**, not a production SLO, multi-host failover result or real-sensor capacity certification. DEMO and LIVE Compose jobs both passed.
+
+The exact PR-head suite also passed core CI, clean-clone reproducibility, dependency/security audits, Keycloak OIDC lifecycle/RBAC, dashboard Chromium E2E, deterministic-verifier ablation, CISA KEV compatibility and the held-out TTA evaluation. The main-commit post-merge matrix must still be checked independently.
+
+### LIVE TTA control-plane contract now merged
+
+- Drift evidence is persisted as a typed non-alert event and may only be ingested by Ingestor/Admin principals.
+- Candidate staging requires a persisted LIVE flow alert and a separate same-scenario drift observation.
+- Candidate features must match the persisted numeric feature snapshot and the exact ordered feature-name contract.
+- The candidate anomaly score must match the persisted alert.
+- Stager and reviewer must be different authenticated subjects; review requires a meaningful rationale.
+- PostgreSQL model state, candidates and append-only hash-chained audit are transactional; model-version checks and Admin rollback are enforced.
+- TTA remains opt-in. Leave `LIVE_TTA_INITIAL_MEAN` and `LIVE_TTA_FEATURE_NAMES` unset until a trained checkpoint and exact training/inference feature-normalization contract are approved. Keep `tta_adapted=false`. This is a safety/control-plane result, not scorer integration or a detection-efficacy result.
+
+## Research status
+
+### R1 — cross-layer provenance: PARTIAL; central ablation still open
+
+The SynthChain acquisition and IOC audit tooling is now merged. The byte-level audit reproduces 2,919 unique positive IOC file-line references from 3,223 publisher references across seven scenarios and 22 files:
+
+- 2,841 references resolve to unique text archive members and in-range one-indexed physical lines.
+- 78 references point to binary `SC2/azure_events.parquet`; they are explicitly marked unsupported for text-line offsets.
+- Four SC1 `azure_process.csv` references point to blank physical lines. No neighbouring-line correction is inferred.
+- Of the 2,837 non-empty text-line locations, 2,152 contain the literal indicator value as a substring and 685 do not. This is diagnostic only; a nonmatch is not a benign label or proof the publisher annotation is false.
+- All 82,094 step-event `source_file` references map to a unique archive member, but the CSV exports contain no raw source-line IDs. Exact step-row-to-IOC-line linkage remains unproven.
+
+**Dataset admission remains NOT_ADMITTED.** The audit validates archive integrity and publisher annotation references; it does not establish independently adjudicated truth, benign labels or enterprise incident ground truth. The publisher's 74-to-21 candidate reduction is a candidate-volume proxy, not detector accuracy.
+
+Still required: freeze scenario-level groups and splits, then compare Chain2Wire's provenance graph with a tabular baseline using identical evidence and scenario-group allocations. Report group-level uncertainty. Do not claim PR/build/container provenance lift from SynthChain runtime telemetry alone.
+
+### R2 — deterministic verifier: OPEN
+
+The intake schema and reviewer-separation protocol are implemented, but the current verifier experiment still reuses two Forge and two package execution pairs, with labels derived from runtime evidence consumed by the verifier. That is not independent ground truth and does not support an independent effectiveness estimate.
+
+Still required: obtain genuinely distinct vulnerable and benign execution groups; have independent reviewers adjudicate without seeing verifier predictions; freeze grouping/splits; then compare score-only, provenance-only, verifier-only and combined variants with group-level accuracy, FP/FN and uncertainty. Do not manufacture more copies of the existing pairs.
+
+### R3 — ICJ triage: NEGATIVE RESULT PRESERVED
+
+On 166 selected single-tag Bastet rows across 42 repository groups, the simpler TF-IDF baseline achieved macro-F1 0.2815 (group-bootstrap 95% CI 0.2291–0.3393), versus 0.0895 for the text-only LLM. The ICJ policy abstained on all 166 rows because the predeclared precision lower-bound gate failed in every validation fold. The Judge's forward-order output collapsed to Access Control on 162/166; reverse-order diagnostic macro-F1 was 0.1147.
+
+The fail-closed route is safer than unsupported automated classification, but 100% human referral is not a demonstrated workload reduction. Preserve the negative result. Any future improvement must be validated on a separate validation corpus and an independent SOC incident test set; do not tune on the frozen benchmark.
+
+### R4 — TTA: SAFETY CONTROL PLANE MERGED; NO DETECTION LIFT
+
+The held-out TQH-C2 experiment still shows frozen and quarantined-without-review TTA with the same recall 2.2912%, FPR 1.3384%, precision 26.01% and F1 0.0421. Confidence-only self-training admitted malicious updates in poisoning tests; trusted-feedback/quarantine controls prevented unreviewed updates from being committed. The new PostgreSQL control plane improves authorization, evidence binding, reviewer separation, auditability and rollback. It does not improve the detector's measured performance.
+
+Still required before any scorer integration: a real trained checkpoint; exact feature order and normalization metadata; a compatible inference transformation; an independent attack-family evaluation; and controlled with/without-adaptation results plus poisoning and rollback tests. Until then, keep TTA disabled from scoring.
+
+## Engineering acceptance matrix
+
+| Area | Current assessment | Remaining boundary |
+|---|---|---|
+| Shared SOC engine and DEMO/LIVE separation | Substantially implemented and exercised in CI | Operator-owned external deployment |
+| Telemetry ingestion and request boundaries | Partial-body, oversized-body and malformed-input gates implemented | Continue edge-case regression and external sensor validation |
+| Zeek/context correlation | Explicit outcomes for clock skew, NAT mismatch, reversed direction and duplicate rows | Broader field telemetry and ambiguous network identity |
+| Durable evidence and idempotency | PostgreSQL/object-store/broker/worker recovery exercised in CI | Independent off-site recovery and external failure domains |
+| Tenant isolation and JWT/RBAC | Strong CI/OIDC/PostgreSQL evidence | External IdP, secrets custody and independent security review |
+| Provenance correlation | Mechanism implemented; SynthChain lineage audited | Direct graph-versus-tabular effectiveness ablation |
+| Deterministic verifier | Mechanism and ablation harness exist | Independent execution labels/groups |
+| GraphSAGE | Narrow controlled-flow experiments evaluated | Cross-layer provenance graph experiment and generalization |
+| ICJ | Negative benchmark and abstention policy documented | Independent triage corpus and human-workflow workload study |
+| TTA | Authenticated PostgreSQL quarantine merged and tested | Valid scorer contract and efficacy study |
+| Dashboard | Public/read-only browser E2E passed | Authenticated LIVE browser acceptance |
+| CI/security | Extensive automated audits and integration tests | Independent penetration test and remediation |
+| DR and HA | Single-host broker/object-store/database recovery tests | Separate-host restore and multi-host/multi-zone failover |
+| Final-year documentation | Existing drafts reconciled in this status document | Final screenshots, supervisor review and tag-matched reproduction |
+| Production certification | NO-GO | External infrastructure, independent security review and operator sign-off |
+
+## Production acceptance — NO-GO
+
+The zero-purchase constraint remains respected. Code and single-host CI cannot provide the missing external failure domains or independent operators. Production certification still requires:
+
+1. Independently administered off-site encrypted backups, tested retention and offline key custody.
+2. Separate-host restore and multi-host/multi-zone failover.
+3. External identity provider, production DNS, certificates and secrets lifecycle.
+4. Independent penetration test, remediation and retest.
+5. Authenticated LIVE browser acceptance.
+6. Monitoring/SLO ownership, incident-response process and operator sign-off.
+
+The public Render showcase remains read-only and is not production LIVE. CI's local Keycloak/TLS and Compose tests do not satisfy external provisioning or production certification.
+
+## Final decision and next gates
+
+**Engineering/lab:** the latest reviewed P0 PRs are merged and their exact PR-head checks passed. The post-merge main validation matrix is the remaining immediate engineering gate. Once it passes, reconcile the final report/manuscript/presentation to that exact main SHA and publish a clearly labelled research/lab release candidate only if the release workflow's complete exact-SHA matrix passes.
+
+**Research:** not complete. R1 direct provenance-versus-tabular effectiveness and R2 independent adjudicated execution groups remain the critical academic blockers. R3 is a defensible negative result. R4 is a safety-control result without detection lift.
+
+**Production:** not certified and remains no-go until the external operational programme is completed.
+
+Do not state 100% completion, central-hypothesis success, enterprise generalization, automated SOC triage effectiveness, TTA detection lift or production certification without the corresponding independent evidence.
