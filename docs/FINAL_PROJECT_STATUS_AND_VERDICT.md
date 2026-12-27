@@ -32,7 +32,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 **Current main SHA at assessment:** `b0170de2c77e9ad01d979889a9cde88c0c12e913`  
 **Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). There is no published v1.0.0-rc.4 release or tag.  
 **Open pull requests after the latest merges:** zero.  
-**Release status:** the merged main commit's post-merge validation matrix is still running; do not treat PR-head green checks as the final main/release matrix.
+**Release status:** all 16 push-triggered workflows passed on PR #319 merge commit `b0170de2c77e9ad01d979889a9cde88c0c12e913`. Documentation reconciliation PR #322 is merged; its own main-commit validation is being checked separately.
 
 ## Executive verdict
 
