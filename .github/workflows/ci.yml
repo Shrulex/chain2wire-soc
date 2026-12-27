@@ -364,3 +364,5 @@ jobs:
           tests/test_live_object_backup.py::test_real_age_cli_encrypts_authenticates_and_restores_snapshot
 
 # rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.
+
+# Intentional exact-main release acceptance trigger: changes to this workflow rerun its gate on main.
