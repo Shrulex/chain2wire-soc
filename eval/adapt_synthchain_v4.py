@@ -78,9 +78,15 @@ def adapt(audit: dict[str, Any], split_manifest: dict[str, Any],
           audit_path: Path, split_path: Path) -> dict[str, Any]:
     if audit.get("record_id") != RECORD_ID:
         raise AdapterError("audit record ID mismatch")
-    files = audit.get("files", [])
-    archive_entries = [item for item in files if item.get("key") == "SynthChain-CCS26-AE.zip"]
-    if len(archive_entries) != 1 or archive_entries[0].get("sha256") != ARCHIVE_SHA256:
+    files = audit.get("files", {})
+    if isinstance(files, dict):
+        archive_entry = files.get("SynthChain-CCS26-AE.zip")
+    elif isinstance(files, list):
+        matches = [item for item in files if item.get("key") == "SynthChain-CCS26-AE.zip"]
+        archive_entry = matches[0] if len(matches) == 1 else None
+    else:
+        archive_entry = None
+    if not isinstance(archive_entry, dict) or archive_entry.get("sha256") != ARCHIVE_SHA256:
         raise AdapterError("audit does not prove the pinned SynthChain archive SHA-256")
     ioc = audit.get("ioc_line_manifest", {})
     totals = ioc.get("totals", {})
