@@ -1,8 +1,8 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
-**Last checked:** 24 December 2026.  
-**Merged implementation baseline:** `2c3306ff45a23d5cc01751be6aba9859e92fcaa9` (PR #284). PR #282's DEMO/LIVE gate passed both jobs in run #51554282256 before merge. Mainline CI/security and R1 GraphSAGE calibration workflows passed in runs #51563850083, #51563850145 and #51563850050. PR #292 carries additional release-candidate changes and must pass its exact-head checks before merge. The public Render surface remains a synthetic read-only showcase; this is controlled lab/CI evidence, not production certification.
+**Last checked:** 27 December 2026.  
+**Merged application baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319). PR #319's PostgreSQL LIVE TTA control-plane changes passed exact-head PostgreSQL 17.6 integration (25/25), all 13 PR-head checks and the 16/16 post-merge push workflow matrix. PR #322 subsequently reconciled the main reports; the public Render deployment remains a synthetic read-only showcase and LIVE remains a lab-only profile, not production certification. The public Render surface remains a synthetic read-only showcase; this is controlled lab/CI evidence, not production certification.
 
 This guide separates the existing public Render demonstration from the new local interactive DEMO and the isolated LIVE lab. They are different deployment profiles; do not connect one mode to another mode's database, object store, broker topics or credentials.
 
@@ -281,3 +281,8 @@ See [production readiness and acceptance gates](live/PRODUCTION_READINESS.md), [
 ## Optional local LIVE TLS reverse proxy
 
 For local HTTPS testing without paid services or external DNS, use the optional loopback-only Caddy profile described in [the TLS reverse-proxy runbook](live/TLS_REVERSE_PROXY_RUNBOOK.md). It uses an ephemeral Caddy internal CA, exposes only `127.0.0.1:8443`, and routes dashboard/API traffic separately. Export the local CA with `bash scripts/export_live_tls_root_ca.sh`, then run `bash scripts/verify_live_tls_profile.sh`. Do not distribute the generated root CA or treat this as production PKI. Production domain, CA, OIDC issuer/JWKS and secret custody remain operator-side gates.
+
+
+## 27 December 2026 — LIVE TTA operator boundary
+
+PR #319 adds the PostgreSQL-backed LIVE TTA control-plane endpoint. It validates the non-revoked JWT subject and role/scope, pins the operation to the LIVE tenant, requires a persisted LIVE flow alert and a separate same-scenario drift observation, checks the ordered feature names and exact numeric feature snapshot, and requires distinct authenticated stager/reviewer subjects plus a review rationale. Candidate/model/audit updates are transactional and support version checks and Admin rollback. This is an operator-controlled quarantine path, not automatic adaptation. Keep TTA opt-in, keep tta_adapted=false, and do not set the initial feature mean/name configuration until a trained checkpoint and exact training/inference normalization contract are approved. Distinct subjects are not proof of distinct people unless the external identity provider enforces that mapping. The deployment remains a lab profile; this does not certify production LIVE.
