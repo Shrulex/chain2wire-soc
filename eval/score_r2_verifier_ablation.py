@@ -11,7 +11,7 @@ import csv
 import hashlib
 import json
 import random
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -116,6 +116,8 @@ def score(intake_path: Path, protocol_path: Path, attestation_path: Path,
         raise ValueError("unexpected intake validator state")
     protocol_hash, intake_hash = sha256(protocol_path), sha256(intake_path)
     attestation = json.loads(attestation_path.read_text(encoding="utf-8"))
+    if attestation.get("fixture_only") is True:
+        raise ValueError("FIXTURE_ONLY attestation cannot authorize research scoring")
     required = {
         "custodian_id": bool(attestation.get("custodian_id")),
         "protocol_sha256": attestation.get("protocol_sha256") == protocol_hash,
