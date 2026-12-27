@@ -5,6 +5,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/**"
       - "services/**"
       - "shared/**"
@@ -17,6 +18,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/**"
       - "services/**"
       - "shared/**"
