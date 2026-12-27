@@ -1,38 +1,43 @@
 # Chain2Wire-SOC — execution and release tracker
 
-**Canonical published final-main SHA and 15-workflow matrix:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).  
-**Tracker baseline:** `63d117cfeea789ea200cc136b1c576e76db8ffb0` (main commit from which this final evidence reconciliation branch was created).  
-**Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (v1.0.0-rc.3 release target).  
-**Current published research/lab release:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). RC.4 remains an unpublished draft until its release gate passes.  
-**Policy:** zero-purchase, open-source tooling, public datasets, reproducible local/CI only. Never treat a green workflow as proof of a research hypothesis or production deployment. Never make synthetic-to-real claims; distinguish synthetic simulation, public labelled datasets and real-world operational evidence.
+**Assessment date:** 27 December 2026.  
+**Main SHA at this tracker update:** `a3dc485af505698a9b1cfcbb81204589079426f5`.  
+**Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag/release exists.  
+**Open PRs:** zero after merging PRs #317 and #319.  
+**Canonical status:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).  
+**Policy:** zero-purchase, open-source tooling, public datasets and reproducible CI/lab only. A green workflow is not proof of a research hypothesis or production deployment.
 
-## Canonical acceptance status
+## Current engineering acceptance
 
-- [x] PR #296 merged; zero open PRs observed at v1.0.0-rc.4 release-gate time.
-- [x] Annotated tag and actual GitHub prerelease published: [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3).
-- [x] 15 required push-triggered workflows passed on the exact v1.0.0-rc.3 tag target; exact run IDs are listed in the release body.
-- [x] Production reference materials: Compose LIVE, Keycloak OIDC test configuration, local TLS reverse proxy, encrypted backup/restore tooling and custody runbook, Prometheus/Grafana, Kustomize Kubernetes LIVE overlay, ingress, NetworkPolicies, PDB/HPA, restricted pods and migration Job; CI validates manifests/configuration.
-- [x] Operator runbooks and clean-clone reproduction instructions exist.
-- [ ] Live Kubernetes deployment, external IdP/DNS/CA provisioning, independent offsite bucket/Object Lock, offline key custody, host-loss restore and operator sign-off.
-- [ ] Independent penetration test, browser end-to-end acceptance and multi-host/multi-AZ failover.
+- [x] PR #301 public/read-only dashboard Chromium E2E; 4/4 browser tests. Authenticated LIVE browser acceptance remains separate.
+- [x] PR #302 R2 reviewer-intake metadata/protocol validator. It does not authenticate reviewers or create independent ground truth.
+- [x] PR #303 SynthChain candidate screening; dataset admission remains separate.
+- [x] PR #305 Zeek/context boundary outcomes: clock skew, NAT mismatch, reversed direction as non-causal context and duplicate-row ambiguity.
+- [x] PR #310 request-boundary and sustained-load acceptance: truncated JSON and oversized request rejected; 9,599 accepted writes persisted once, zero drops/failures, worker restart during burst.
+- [x] PR #315 pinned SynthChain v1/v4 acquisition and bounded archive audit.
+- [x] PR #317 raw-byte IOC source-line verification merged. Exact PR-head checks 11/11 passed; source-line audit artifact [#17929121158](https://github.com/Shrulex/chain2wire-soc/actions/runs/51991645834/artifacts/17929121158).
+- [x] PR #319 authenticated PostgreSQL TTA quarantine bound to persisted same-scenario drift feature snapshots, exact ordered feature contract, separate stager/reviewer and append-only audit merged. Exact PR-head checks 13/13 passed; PostgreSQL 17.6 25/25; DEMO/LIVE dual-runtime passed.
+- [ ] Post-merge main validation matrix must pass on the final documentation-reconciled SHA before publishing a new release. PR-head success is not a substitute for this gate.
+- [ ] External production acceptance: off-site backup/key custody, separate-host restore and multi-host failover, external IdP/DNS/certificates, independent penetration test, authenticated LIVE browser acceptance, SLO/incident response and operator sign-off.
 
-## Research gates — final bounded findings
+## Research gates — honest current findings
 
-- [ ] **R1:** Flow-interaction GraphSAGE is evaluated on TQH-C2; three-seed Testbed-D AP 0.9559–1.0000, F1 0.9640–0.9934. Independent CESNET benign FPR is 78.8984% frozen GraphSAGE vs 8.0074% edge-logistic; validation-only W44–W46 calibration and untouched W47 yields 4.8193% vs 4.8143%. CESNET has no attack labels. Direct cross-layer PR/build/container provenance-versus-tabular ablation is not implemented/evaluated. **R1 is partial.**
-- [ ] **R2:** Four mechanism rows reuse two Forge and two package executions; labels derive from the same raw runtime evidence consumed by the verifier. No independent group-level accuracy, grouped CI, or valid FP/FN estimate. Independent human-adjudicated execution groups are required. **R2 is open.**
-- [ ] **R3:** Four-fold repository-disjoint Bastet, 166 rows/42 repositories. TF-IDF macro-F1 0.2815 (95% group-bootstrap CI 0.2291–0.3393); text-only LLM 0.0895 (0.0484–0.1300). ICJ abstains 166/166 after all four validation folds fail the predeclared Wilson precision lower-bound 0.70. Raw Judge picks Access Control 162/166; reverse-order diagnostic macro-F1 0.1147. **Safe abstention works; class collapse and useful automated triage are unresolved.**
-- [ ] **R4:** Frozen and quarantined-without-review TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; grouped 95% CI recall 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57s. Confidence-only self-training accepted 8 malicious updates in three seeds and 100/9,820 forced-drift attempts; quarantine committed zero unreviewed candidates, rejected 5,184 over-capacity attempts and rollback cleared all candidates. **Safety gate improved; no detection lift.** PR #319 proposes the authenticated PostgreSQL LIVE reviewer/tenant boundary, persisted same-scenario drift evidence, explicit ordered feature contract, exact numeric snapshot binding, strict HTTP type validation and required reviewer rationale. Prior exact-head PostgreSQL 17.6 passed 24/24 and DEMO/LIVE dual-runtime passed (9,601 writes, zero drops/failures/retries); latest exact-head checks are running after strict input and Compose changes. This is control-plane safety work, not scorer integration or detection-lift evidence.
+- [ ] **R1 — PARTIAL.** SynthChain audit verifies 2,919 unique positive IOC file-line references across seven scenarios/22 files: 2,841 text-line references; 78 binary Parquet references explicitly unsupported as text offsets; four blank text lines; 2,152 of 2,837 non-empty lines contain the literal indicator and 685 do not. All 82,094 event-step source-file paths map to archive members, but CSV exports have no raw-line IDs. Dataset remains NOT_ADMITTED. Direct graph-versus-tabular effectiveness on identical scenario-group splits remains open; no FPR/specificity without independent benign ground truth.
+- [ ] **R2 — OPEN.** Current verifier mechanism rows reuse two Forge and two package executions, with runtime-derived labels. Obtain distinct execution groups and independent blinded human adjudication before effectiveness estimates.
+- [ ] **R3 — NEGATIVE RESULT PRESERVED.** Bastet: 166 selected single-tag rows/42 repository groups. TF-IDF macro-F1 0.2815; text-only LLM 0.0895; ICJ abstained 166/166 under the predeclared precision gate. Judge chose Access Control 162/166; reversed-order diagnostic macro-F1 0.1147. 100% referral is not workload reduction. Preserve the negative result; any new policy needs separate validation and independent SOC incident test data.
+- [ ] **R4 — SAFETY CONTROL PLANE MERGED; NO DETECTION LIFT.** Frozen and quarantined-without-review TTA both recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421. PR #319 strengthens JWT/role/tenant controls, persisted evidence binding, exact feature snapshot/order, distinct reviewer, rationale, audit and rollback. Keep TTA opt-in and disconnected from scoring until trained checkpoint, feature/normalization contract and independent efficacy evaluation exist.
 
-## Final engineering results
+## Final engineering evidence — exact PR-head scope
 
-- [x] 10-minute single-host mixed workload: 9,600 writes, 1,928 reads, zero dropped iterations/failures, p95 46.99ms, p99 169.24ms.
-- [x] Three-broker single-host failover: 900/900 acknowledged records recovered; 6.389s broker recovery; 2.241s backlog drain.
-- [x] 15-workflow exact-main matrix passed at rc.3 SHA; see immutable release body for run links.
-- [ ] Do not describe these bounded tests as production SLOs, multi-host HA, or proof of research effectiveness.
+- [x] PR #319 PostgreSQL 17.6 TTA integration: 25/25 tests ([run #51993649144](https://github.com/Shrulex/chain2wire-soc/actions/runs/51993649144)).
+- [x] PR #319 dual-runtime: 600-second LIVE workload, 9,600 writes, 0 dropped iterations, 0 failed requests, 0 retries, worker restart during burst, backlog drain ~0.0075s, p95/p99 22.24/76.65 ms ([run #51993649096](https://github.com/Shrulex/chain2wire-soc/actions/runs/51993649096)). Single-host CI only, not production SLO/HA.
+- [x] PR #319 core CI, clean clone, dependency/security, OIDC/RBAC, Chromium E2E, verifier, CISA KEV and held-out TTA checks passed on its exact head.
+- [x] PR #317 exact-head acquisition/source-line checks, clean-clone, security and DEMO/LIVE checks passed.
+- [ ] The final merged-main SHA still requires its own full required-workflow matrix after the last documentation changes.
 
 ## Final verdict
 
-**NOT 100% READY.** Engineering lab acceptance passed; research effectiveness remains unproven and production LIVE remains NO-GO pending external human/operational gates. The historical execution log below is retained as an audit trail and must not override the canonical status above.
+**NOT 100% COMPLETE.** P0 engineering PRs #317 and #319 are reviewed and merged; exact PR-head checks passed. R1 and R2 remain research blockers. R3 is a documented negative result. R4 improves update safety but has no detection lift. Production LIVE remains NO-GO until external operational and independent security gates pass. The latest published release is still rc.3; do not call rc.4 released until the final exact-main release gate completes.
 
 ---
 
