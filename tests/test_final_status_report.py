@@ -50,9 +50,9 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
     assert f"**Audited main SHA:** `{audited_sha}`" in report
     assert ledger["latest_release_tag"] in report
     assert ledger["repo_visibility"] in report
-    assert len(ledger["last_ci_matrix"]) == 15
+    assert len(ledger["last_ci_matrix"]) == 19
     assert all(item["head_sha"] == audited_sha for item in ledger["last_ci_matrix"])
-    assert "**11 success, 1 failure, 3 in progress**" in report
+    assert "**18 success, 0 failure, 1 in progress**" in report
 
     # Verify current repository metadata directly in Actions, not against copied prose.
     if os.environ.get("GITHUB_ACTIONS") == "true":
@@ -74,8 +74,11 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
         open_prs = _github_json("pulls?state=open&per_page=100")
         actual_open_numbers = sorted(item["number"] for item in open_prs)
         if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
-            assert actual_open_numbers == sorted(ledger["active_prs_at_snapshot"])
-            assert len(actual_open_numbers) == ledger["open_pr_count_at_snapshot"]
+            event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+            current_pr_number = int(event["pull_request"]["number"])
+            assert actual_open_numbers == [current_pr_number]
+            assert ledger["active_prs_at_snapshot"] == []
+            assert ledger["open_pr_count_at_snapshot"] == 0
         elif os.environ.get("GITHUB_REF") == "refs/heads/main":
             assert actual_open_numbers == sorted(ledger["active_prs"])
             assert len(actual_open_numbers) == ledger["expected_open_pr_count_after_merge"]
@@ -90,10 +93,10 @@ def test_final_status_preserves_research_and_production_boundaries():
         "R4 — NEGATIVE_RESULT_VERIFIED",
         "Production LIVE remains **NO-GO**",
         "tta_adapted=false",
-        "2,152 IOC_POSITIVE",
-        "685 non-literal UNKNOWN",
-        "4 blank UNKNOWN",
-        "78 Parquet/binary UNKNOWN",
-        "No detector metrics or FPR are claimed",
+        "2,152 `IOC_POSITIVE`",
+        "685 non-literal `UNKNOWN`",
+        "4 blank `UNKNOWN`",
+        "78 Parquet `UNKNOWN`",
+        "no event-level experiment, FPR, specificity or detector lift is claimed",
     ):
         assert required in report
