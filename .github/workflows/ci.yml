@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   cpu-contract-tests:
@@ -38,6 +39,8 @@ jobs:
       - name: Install project and lightweight parser test dependencies
         run: python -m pip install -e ".[dev,graph,drift,service,encrypted-storage,live]"
       - name: Run all CPU, mock, and Tree-sitter tests
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python -m pytest -q
       - name: Validate cached CESNET-QUIC22 adapter CLI without installing DataZoo or downloading data
         run: python -m eval.run_cesnet_quic22_drift --help
