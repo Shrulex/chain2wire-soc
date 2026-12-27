@@ -60,4 +60,7 @@ def test_graph_and_tabular_arms_share_the_same_evidence_contract() -> None:
     assert comparison["tabular_and_graph_same_labels"] is True
     assert comparison["tabular_and_graph_same_group_splits"] is True
     assert comparison["no_publisher_output_as_ground_truth"] is True
-    assert "timestamp proximity" in comparison["context_only"]
+    assert "timestamp proximity or previous-event ordering" in comparison["context_only"]
+    assert "PID/PPID equality without validated host-scoped process-lifetime resolution" in comparison["context_only"]
+    assert "repository pull request identity" in comparison["unavailable_layers"]
+    assert "Do not label these as causal provenance" in comparison["note"]
