@@ -96,3 +96,5 @@ jobs:
         run: docker compose -f compose.keycloak.dev.yaml --profile identity-dev down --volumes --remove-orphans
 
 # rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.
+
+# Intentional exact-main release acceptance trigger: changes to this workflow rerun its gate on main.
