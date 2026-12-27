@@ -7,6 +7,8 @@ on:
       - "eval/acquire_synthchain_v1.py"
       - "eval/inspect_synthchain_related_record.py"
       - "eval/acquire_synthchain_latest_release.py"
+      - "eval/adapt_synthchain_v4.py"
+      - "docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json"
       - ".github/workflows/synthchain-acquisition.yml"
 
 permissions:
@@ -34,7 +36,13 @@ jobs:
         run: python -m pip install pypdf==5.4.0
       - name: Acquire and audit latest publisher release plus appendix
         run: python eval/acquire_synthchain_latest_release.py
-      - name: Upload bounded audit manifests only (never publish raw dataset archive)
+      - name: Build positive-only reference adapter with frozen whole-scenario folds
+        run: >-
+          python -m eval.adapt_synthchain_v4
+          --audit synthchain-latest-release-audit.json
+          --split docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json
+          --output synthchain-v4-adapted-references.json
+      - name: Upload bounded audit and adapted reference manifests only (never publish raw dataset archive)
         uses: actions/upload-artifact@v4
         with:
           name: synthchain-publisher-release-audit
@@ -42,5 +50,6 @@ jobs:
             synthchain-acquisition-manifest.json
             synthchain-related-record-metadata.json
             synthchain-latest-release-audit.json
+            synthchain-v4-adapted-references.json
           if-no-files-found: error
           retention-days: 30
