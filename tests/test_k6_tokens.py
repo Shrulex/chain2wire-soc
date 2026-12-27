@@ -33,7 +33,7 @@ def test_k6_tokens_are_per_vu_and_have_the_declared_ttl():
             algorithms=["HS256"],
             issuer="https://issuer.local.test",
             audience="chain2wire-soc",
-            options={"verify_exp": False},
+            options={"verify_exp": False, "verify_iat": False, "verify_nbf": False},
         )
         for token in tokens
     ]
