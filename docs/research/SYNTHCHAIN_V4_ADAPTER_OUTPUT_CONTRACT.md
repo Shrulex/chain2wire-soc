@@ -50,3 +50,17 @@ The adapter artifact contains 2,841 exact text source-line references (2,152 IOC
 | **Total** | **2,152** | **689** | **78** | **767** |
 
 All seven whole-scenario folds were materialized and validated. This is adapter execution evidence only; it is not a paired graph-versus-tabular experiment and yields no detector metrics.
+
+## External dependency before the paired graph/tabular experiment
+
+The publisher's 82,094 step-event rows currently resolve to exactly one archive member each, but the CSV rows contain no source-record ID, raw-line number or byte offset. File-level resolution is not row-level identity. Timestamp-only, host/user, endpoint or nearest-neighbour joins would be ambiguous/contextual and are not accepted as ground truth.
+
+The publisher or an independent data custodian must provide a versioned crosswalk for the step-event subset with at least:
+
+```csv
+scenario,step_event_row_sha256,source_archive_member,source_record_id,line_number_1_indexed,record_locator_kind,source_schema_version
+```
+
+For text sources, `line_number_1_indexed` must identify the exact physical source line and be independently verified against the pinned archive. For Parquet, provide a documented row-group/row-index contract and file SHA-256; do not reinterpret a byte offset as a row number. Every crosswalk row must be uniquely resolvable; duplicate, missing or ambiguous mappings remain UNKNOWN and are reported separately.
+
+Until this crosswalk exists, the paired graph/tabular experiment is **BLOCKED_EXTERNAL**. The repository adapter and real-data audit are complete, but the crosswalk is not present in the public release. No event-level model, path-completeness metric or graph-versus-tabular lift is reported.
