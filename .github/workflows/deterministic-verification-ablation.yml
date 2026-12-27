@@ -16,16 +16,6 @@ on:
       - "TODO.md"
   push:
     branches: [main]
-    paths:
-      - "eval/run_deterministic_verification_ablation.py"
-      - "tests/test_verification_ablation.py"
-      - "services/sandbox/**"
-      - "services/soc/correlator.py"
-      - "lab/solidity/sandbox-verifier/**"
-      - "lab/sandbox/**"
-      - ".github/workflows/deterministic-verification-ablation.yml"
-      - "TODO.md"
-      - "docs/release/V1.0.0_RC_NOTES.md"
 
 permissions:
   contents: read
