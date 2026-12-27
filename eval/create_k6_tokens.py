@@ -11,7 +11,7 @@ import jwt
 TOKEN_TTL_SECONDS = 900
 LOAD_DURATION_SECONDS = 600
 TOKEN_SAFETY_MARGIN_SECONDS = 120
-TOKEN_COUNT = 200
+TOKEN_COUNT = 300
 
 
 def read_env(path: Path) -> dict[str, str]:
