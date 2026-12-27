@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-27T17:12:00Z",
-  "last_audited_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
+  "updated_at": "2026-12-27T17:49:41.707Z",
+  "last_audited_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
   "latest_release_tag": "v1.0.0-rc.4",
   "latest_release_target_sha": "b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0",
   "repo_visibility": "public",
@@ -9,124 +9,125 @@
   "active_prs": [],
   "last_ci_matrix": [
     {
-      "workflow": "Chain2Wire-SOC CI",
-      "run_id": 52138963987,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963987"
-    },
-    {
-      "workflow": "Dependency security audit",
-      "run_id": 52138963941,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963941"
-    },
-    {
       "workflow": "Dual-runtime Compose integration",
-      "run_id": 52138963986,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963986"
-    },
-    {
-      "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
-      "run_id": 52138963971,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963971"
-    },
-    {
-      "workflow": "Three-broker Redpanda HA and failover acceptance",
-      "run_id": 52138964034,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138964034"
-    },
-    {
-      "workflow": "Clean-clone release reproducibility",
-      "run_id": 52138963955,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963955"
-    },
-    {
-      "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
-      "run_id": 52138963989,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963989"
-    },
-    {
-      "workflow": "Local LIVE TLS reverse-proxy acceptance",
-      "run_id": 52138963954,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963954"
-    },
-    {
-      "workflow": "Kubernetes LIVE manifest validation",
-      "run_id": 52138964092,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138964092"
-    },
-    {
-      "workflow": "Live CISA KEV feed compatibility",
-      "run_id": 52138963968,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963968"
-    },
-    {
-      "workflow": "Deterministic verification provenance ablation",
-      "run_id": 52138963924,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963924"
-    },
-    {
-      "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
-      "run_id": 52138963991,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963991"
+      "run_id": 52146060447,
+      "status": "in_progress",
+      "conclusion": null,
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060447"
     },
     {
       "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
-      "run_id": 52138963969,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963969"
+      "run_id": 52146060372,
+      "status": "in_progress",
+      "conclusion": null,
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060372"
     },
     {
-      "workflow": "Optional GNN model tests",
-      "run_id": 52138963927,
+      "workflow": "Kubernetes LIVE manifest validation",
+      "run_id": 52146060450,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138963927"
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060450"
     },
     {
       "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
-      "run_id": 52138964008,
+      "run_id": 52146060459,
+      "status": "in_progress",
+      "conclusion": null,
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060459"
+    },
+    {
+      "workflow": "Live CISA KEV feed compatibility",
+      "run_id": 52146060456,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "7a0b5a90440513271b276737aea5f269d32ce3bf",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52138964008"
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060456"
+    },
+    {
+      "workflow": "Local LIVE TLS reverse-proxy acceptance",
+      "run_id": 52146060471,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060471"
+    },
+    {
+      "workflow": "Deterministic verification provenance ablation",
+      "run_id": 52146060488,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060488"
+    },
+    {
+      "workflow": "Chain2Wire-SOC Dependency Security Audit",
+      "run_id": 52146060451,
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060451",
+      "failure_class": "one commit-pinned Gitleaks generic-api-key false positive in deterministic test fixture; no Trivy HIGH/CRITICAL findings"
+    },
+    {
+      "workflow": "Chain2Wire-SOC optional GNN model tests",
+      "run_id": 52146060458,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060458"
+    },
+    {
+      "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
+      "run_id": 52146060407,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060407"
+    },
+    {
+      "workflow": "Chain2Wire-SOC CI",
+      "run_id": 52146060437,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060437"
+    },
+    {
+      "workflow": "Clean-clone release reproducibility",
+      "run_id": 52146060402,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060402"
+    },
+    {
+      "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
+      "run_id": 52146060454,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060454"
+    },
+    {
+      "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
+      "run_id": 52146060446,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060446"
+    },
+    {
+      "workflow": "Three-broker Redpanda HA and failover acceptance",
+      "run_id": 52146060445,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060445"
     }
   ],
   "security_audit": {
@@ -142,7 +143,7 @@
   },
   "tracks": {
     "P0": "BLOCKED_EXTERNAL",
-    "R1": "IN_PROGRESS",
+    "R1": "BLOCKED_EXTERNAL",
     "R2": "BLOCKED_EXTERNAL",
     "R3": "NEGATIVE_RESULT_VERIFIED",
     "R4": "NEGATIVE_RESULT_VERIFIED",
@@ -150,44 +151,219 @@
   },
   "attempt_counters": {
     "P0_visibility": 1,
-    "R1_synthchain_adapter": 0,
-    "R2_blinded_adjudication_kit": 0,
+    "R1_adapter_schema_fixture": 1,
+    "R1_adapter_scenario_fixture": 1,
+    "P0_gitleaks_fixture_false_positive": 1,
+    "R2_scoring_kit": 1,
     "R3_bastet_four_fold": 1,
     "R4_tta_contract_audit": 0,
     "P5_external_acceptance": 0,
-    "last_error_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "last_error_hash": "c7eff7ab37c19d4a5e0b6a66294061fa1b8567400a81083df7fe74eb6bbcfa7f"
   },
   "fallbacks_triggered": [
     {
       "task_id": "P0_visibility",
-      "path": "GitHub repository metadata verified visibility=public. Repository-settings mutation is not available through connected GitHub actions. Full-history Gitleaks ran via existing security CI with zero findings. Halt further release publication until owner changes visibility to private."
+      "path": "GitHub metadata confirms visibility=public. The supplied visibility decision remained an unselected template and immutable instructions prohibit visibility mutation; no change made."
+    },
+    {
+      "task_id": "R1_adapter_schema_fixture",
+      "path": "Initial synthetic test fixture assumed audit.files was a list; actual acquisition schema is a mapping. Corrected adapter and fixture; no production data logic weakened."
+    },
+    {
+      "task_id": "R1_adapter_scenario_fixture",
+      "path": "Synthetic test fixture initially distributed positives round-robin, unlike publisher per-scenario counts. Replaced fixture with exact audited per-scenario allocation; adapter retains exact totals."
+    },
+    {
+      "task_id": "P0_gitleaks_fixture_false_positive",
+      "path": "Gitleaks generic-api-key rule matched a deterministic 64-character synthetic SHA formatter at tests/test_synthchain_reference_adapter.py, commit 5e49a6dc894f246937df80f311676c61f14d2179. Verified source line is generated fixture data; added exact commit+path allowlist only. PR-head full-history Gitleaks subsequently passed with zero findings."
+    },
+    {
+      "task_id": "R3_bastet_four_fold",
+      "path": "Run 52144114616 was cancelled when a newer main push superseded it under workflow concurrency cancel-in-progress. No partial aggregate was used; run 52146060459 is the successor on the newer main SHA and remains in progress at this snapshot."
     }
   ],
   "external_blockers": [
     {
-      "id": "P0_REPOSITORY_VISIBILITY",
-      "required_action": "Change repository visibility from public to private in GitHub Settings > General > Danger Zone > Change repository visibility.",
-      "why": "Project context identifies this as a private repository; GitHub metadata currently reports public. RC.4 is already published; no further release should be published while mismatch remains."
+      "id": "P0_VISIBILITY_DECISION",
+      "required_action": "Replace the visibility-decision template with an explicit choice. Live GitHub state is public. If private is intended, the owner must change Settings > General > Danger Zone > Change repository visibility; no automated change was made.",
+      "why": "Repository visibility is a sensitive owner-controlled setting and project context previously expected private."
+    },
+    {
+      "id": "P0_PII_REVIEW",
+      "required_action": "Have an independent reviewer inspect repository history and committed artifacts for personal data/PII and document the review. Gitleaks is a secret scanner, not a PII detector.",
+      "why": "No dedicated automated PII scan is configured; a zero-finding secret scan does not certify absence of PII."
+    },
+    {
+      "id": "R1_STEP_EVENT_CROSSWALK",
+      "required_action": "Obtain a publisher/custodian crosswalk for the 82,094 case-evidence rows mapping each step-event row hash to an exact source archive member and stable source_record_id or one-indexed physical line. For Parquet, provide a documented row-group/row-index contract; do not reinterpret byte offsets as row indices.",
+      "why": "Current v4 release resolves step-event rows only to archive members, not exact raw event rows. Timestamp-only or endpoint joins would be ambiguous/contextual. Without this crosswalk the pre-registered paired graph/tabular experiment cannot be defensibly executed."
     },
     {
       "id": "R2_HUMAN_ADJUDICATION",
-      "required_action": "Independent custodian/reviewers supply blinded labels and attest distinct execution groups using the R2 intake kit.",
-      "why": "Human labels and independent case groups cannot be fabricated or replaced by CI."
+      "required_action": "Independent custodians/reviewers complete docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv, run `python -m eval.validate_r2_adjudication_intake --csv docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv --protocol docs/research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md`, then supply custodian attestation and frozen test predictions for `python -m eval.score_r2_verifier_ablation --intake docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv --protocol docs/research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md --attestation path/to/independent-custodian-attestation.json --predictions path/to/frozen-test-predictions.csv --output artifacts/research/r2-scoring-report.json`.",
+      "why": "Human ground truth, independent execution groups and reviewer blinding cannot be created or authenticated by CI."
     },
     {
       "id": "P5_PRODUCTION_ACCEPTANCE",
-      "required_action": "Independent penetration test, external IdP/DNS/TLS/secrets governance, off-host DR/offline key custody, multi-host/multi-zone failover, authenticated LIVE browser acceptance and operator sign-off.",
-      "why": "Single-host CI and repository tests cannot certify independently operated production controls."
+      "required_action": "Complete independent penetration test/retest, external IdP/DNS/TLS/secrets governance, independently administered off-host DR and offline key custody, multi-host/multi-zone failover and SLO validation, authenticated LIVE browser acceptance, monitoring/incident-response ownership and operator sign-off.",
+      "why": "Single-host CI and repository artifacts cannot certify independently operated production controls."
     }
   ],
   "research": {
+    "R1": {
+      "status": "BLOCKED_EXTERNAL_AFTER_ADAPTER_PASS",
+      "workflow_run_id": 52146687533,
+      "workflow_head_sha": "dce3ce316add24c30cd3c04a199f6f369996391c",
+      "artifact_id": 17989774507,
+      "artifact_zip_sha256": "13eb00b76d3596c709e71f502d87fa222c5e602f9a1d14983ce5ff624c16038a",
+      "adapter_sha256": "ea2b90b1b9cdd5e0de73b20926c7637524a2094e7bf47e9cd8b908cc1e06b1e4",
+      "audit_sha256": "e60ecd17523845e8363849867ef16f88779225702973c96cf224592858aa7048",
+      "split_manifest_sha256": "de2be7a0667449fb422d1edeb3e7164facbceb12a1436faccc498c77cb391873",
+      "archive_sha256": "b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893",
+      "archive_bytes": 37510303,
+      "ioc_positive": 2152,
+      "unknown_nonliteral": 685,
+      "unknown_blank": 4,
+      "unknown_binary_offsets": 78,
+      "per_scenario": {
+        "SC1": {
+          "positive": 612,
+          "unknown_text": 44,
+          "unknown_binary": 0
+        },
+        "SC2": {
+          "positive": 0,
+          "unknown_text": 0,
+          "unknown_binary": 78
+        },
+        "SC3": {
+          "positive": 288,
+          "unknown_text": 1,
+          "unknown_binary": 0
+        },
+        "SC4": {
+          "positive": 22,
+          "unknown_text": 29,
+          "unknown_binary": 0
+        },
+        "SC5": {
+          "positive": 334,
+          "unknown_text": 499,
+          "unknown_binary": 0
+        },
+        "SC6": {
+          "positive": 346,
+          "unknown_text": 31,
+          "unknown_binary": 0
+        },
+        "SC7": {
+          "positive": 550,
+          "unknown_text": 85,
+          "unknown_binary": 0
+        }
+      },
+      "paired_experiment": "NOT_RUN; BLOCKED_EXTERNAL pending exact step-event-to-source-record crosswalk"
+    },
+    "R2": {
+      "status": "BLOCKED_EXTERNAL",
+      "merged_pr": 328,
+      "merge_commit_sha": "7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c",
+      "scorer": "eval/score_r2_verifier_ablation.py",
+      "tests": "tests/test_r2_scoring.py",
+      "synthetic_fixture_tests": "passed in PR #328 exact-head CI; FIXTURE_ONLY only",
+      "human_labels": "none supplied; no research scoring run"
+    },
     "R3": {
-      "workflow_run_id": 52138964008,
-      "job_id": 161223135577,
-      "artifact_id": 17989487504,
+      "status": "NEGATIVE_RESULT_VERIFIED",
+      "previous_workflow_run_id": 52138964008,
       "report_sha256": "a99b3b4f857dc3720178b4325cc2cd0ed56f519472ae6b4304f992ef04f94fb5",
       "predictions_sha256": "89a770ca5f2d336afaae24ea3921f23dd92ff80fd489d98833a84e2a80f87e2c",
-      "result": "NEGATIVE_RESULT_VERIFIED"
+      "tfidf_macro_f1": 0.28155,
+      "tfidf_group_bootstrap_95_ci": [
+        0.22906,
+        0.33929
+      ],
+      "qwen05b_macro_f1": 0.08953,
+      "qwen05b_group_bootstrap_95_ci": [
+        0.04841,
+        0.12998
+      ],
+      "calibrated_icj_macro_f1": 0,
+      "icj_group_bootstrap_95_ci": [
+        0,
+        0
+      ],
+      "icj_coverage": 0,
+      "human_review_rate": 1,
+      "abstained_rows": 166,
+      "prompt_order_forward_macro_f1": 0.07079,
+      "prompt_order_reverse_macro_f1": 0.11465,
+      "order_stable_rows": 50,
+      "order_stable_fraction": 0.3012,
+      "current_main_rerun_id": 52146060459,
+      "current_main_rerun_status": "in_progress"
+    },
+    "R4": {
+      "status": "NEGATIVE_RESULT_VERIFIED",
+      "current_main_run_id": 52146060446,
+      "current_main_run_status": "success",
+      "frozen_and_gated_tta_metrics_identical": true,
+      "recall": 0.022912,
+      "fpr": 0.013384,
+      "precision": 0.2601,
+      "f1": 0.0421,
+      "tta_adapted": false,
+      "interpretation": "No detection lift; CESNET cohort remains benign-only calibration evidence without attack recall."
     }
-  }
+  },
+  "visibility_decision": "UNRESOLVED_TEMPLATE_NOT_SELECTED; no visibility change made under the immutable no-visibility-mutation invariant.",
+  "security_audit_main_7c0ab2": {
+    "workflow_run_id": 52146060451,
+    "conclusion": "failure",
+    "gitleaks_findings": 1,
+    "gitleaks_finding_class": "generic-api-key false positive in deterministic test fixture; file tests/test_synthchain_reference_adapter.py, commit 5e49a6dc894f246937df80f311676c61f14d2179, line 36",
+    "trivy_high_critical_findings": 0,
+    "note": "The exact commit+path allowlist is in PR #329. Do not interpret this historical main run as a clean secret scan."
+  },
+  "security_audit_pr_head": {
+    "workflow_run_id": 52147228838,
+    "head_sha": "9d3b76702290fc32522d875aeb0eb992cc2818cd",
+    "artifact_id": 17990708052,
+    "artifact_zip_sha256": "6437483f92b86b8e92e5629b2fce1677e7583a47585b658cdc3738ae292b3db7",
+    "gitleaks_findings": 0,
+    "gitleaks_report_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "trivy_config_high_critical_findings": 0,
+    "trivy_config_report_sha256": "3c7c92375a246bbff05ba19245928972f6086510a3858c84c37c6e78c62da8b9",
+    "trivy_fs_high_critical_findings": 0,
+    "trivy_fs_report_sha256": "99459fdb7d0108fd65844a28d80315f9f3f90bfb211ed258c21243e2a71c2d2b",
+    "sbom_sha256": "b2305b13647d219e6378cf9ab2a02844ad9f0e3e5e63dce2b5d685b51dc36ad6",
+    "sbom_components": 161
+  },
+  "production": {
+    "status": "NO_GO",
+    "runbooks": [
+      "docs/live/PRODUCTION_OPERATOR_SIGNOFF.md",
+      "docs/live/PRODUCTION_READINESS.md",
+      "docs/live/OFFSITE_BACKUP_RUNBOOK.md",
+      "docs/live/KEY_CUSTODY_AND_ROTATION.md",
+      "docs/live/OIDC_IDENTITY_PROVIDER_RUNBOOK.md",
+      "docs/live/TLS_REVERSE_PROXY_RUNBOOK.md",
+      "docs/live/OPERATIONS.md"
+    ],
+    "external_gates": [
+      "independent pen-test and retest",
+      "external IdP/DNS/public TLS/secrets governance",
+      "independently administered off-host DR and offline key custody",
+      "multi-host/multi-zone failover and SLOs",
+      "authenticated LIVE browser acceptance",
+      "monitoring/incident-response owner and operator sign-off"
+    ],
+    "tta_adapted": false
+  },
+  "snapshot_semantics": "This ledger records the audited parent main SHA. A Git commit cannot embed its own final SHA without a self-reference cycle. The commit containing this snapshot is separately validated by its own exact-head CI; the final proof packet must report that containing commit SHA and its exact-head matrix separately.",
+  "active_prs_at_snapshot": [
+    329
+  ],
+  "open_pr_count_at_snapshot": 1,
+  "expected_open_pr_count_after_merge": 0
 }

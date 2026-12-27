@@ -1,5 +1,26 @@
 # Chain2Wire-SOC
 
+## Current audit snapshot — 27 December 2026
+
+**Audited main parent SHA:** `7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c`.  
+**Visibility:** `public` on live GitHub metadata; no visibility change was made.  
+**Open PRs at snapshot:** 1 — [PR #329, SynthChain v4 positive-only adapter](https://github.com/Shrulex/chain2wire-soc/pull/329).  
+**Latest prerelease:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4), targeting older commit `b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0`. No production `v1.0.0` release exists.
+
+The 15 exact-main push workflows on the audited parent SHA were **11 success, 1 failure, 3 in progress**. The failed security gate was a single Gitleaks generic-api-key false positive in a deterministic test hash fixture; PR #329 carries a narrowly commit/path-pinned exception, and its PR-head security audit passed with zero Gitleaks findings and zero Trivy HIGH/CRITICAL findings. A dedicated PII scan is not configured.
+
+- **R1:** Real-data SynthChain adapter passed [workflow #52146687533](https://github.com/Shrulex/chain2wire-soc/actions/runs/52146687533); derived artifact [#17989774507](https://github.com/Shrulex/chain2wire-soc/actions/runs/52146687533/artifacts/17989774507), adapted-reference SHA-256 `ea2b90b1b9cdd5e0de73b20926c7637524a2094e7bf47e9cd8b908cc1e06b1e4`. Counts: 2,152 IOC-positive; 685 non-literal unknown; 4 blank unknown; 78 Parquet unknown. The paired graph/tabular experiment remains blocked on an exact source-row crosswalk for 82,094 publisher step-event rows.
+- **R2:** PR #328 merged the custodian-gated scorer, tests and handoff kit. No independent human labels exist; R2 remains blocked externally.
+- **R3:** Negative result preserved: TF-IDF Macro-F1 0.28155, text-only Qwen 0.08953, calibrated ICJ 0.00000 and 0% ICJ coverage. This is Bastet vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
+- **R4:** TTA showed no detection lift (Recall 2.2912%, FPR 1.3384%, F1 0.0421); `tta_adapted=false` remains locked.
+- **Production:** **NO-GO** pending independent penetration testing, external identity/DNS/TLS/secrets governance, separately administered DR and offline key custody, multi-zone acceptance, authenticated LIVE browser acceptance and operator sign-off.
+
+The detailed evidence, run IDs, artifact hashes, external blockers and track states are in [the final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [the autonomous state ledger](docs/AUTONOMOUS_STATE_LEDGER.json). The ledger is a parent-SHA snapshot; the commit containing it must be assessed using its own exact-head CI.
+
+---
+
+## Historical status snapshots (superseded; retained as audit trail)
+
 ## PR #323 merged — expanded LIVE acceptance passed (27 December 2026)
 
 **Merged main commit:** `4b35f0fb44e15bf63c1e3350287820254217b20d` (squash merge of PR #323; PR head `6ab6e57b45a30a52d2a22abcfbaf345744d8067b`). The PR head passed **14/14 check-runs across 8 workflows** before merge. The expanded LIVE mixed-load acceptance passed on that exact PR head.
