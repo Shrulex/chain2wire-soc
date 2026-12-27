@@ -1,14 +1,30 @@
 # Chain2Wire-SOC — execution and release tracker
 
 **Assessment date:** 27 December 2026.  
-**Tracker baseline:** `41511d45d10af76eee929df550c061cc9eb2e9bc`.  
+**Tracker baseline before this documentation reconciliation:** `41511d45d10af76eee929df550c061cc9eb2e9bc`.  
 **Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (published rc.3 target; historical baseline).  
-**Application code baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319).  
-**Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
-**Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag/release exists.  
-**Open PRs at this follow-up:** #323 (frozen R1 scenario split and R4 status reconciliation).  
+**Latest merged application/research baseline:** `4b35f0fb44e15bf63c1e3350287820254217b20d` (PR #323; application baseline PR #319).  
+**Previous main SHA before PR #323:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
+**Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). The v1.0.0-rc.4 exact-main gate is pending; it may publish only after all 15 required workflows pass on the final main SHA and no PRs remain open.  
+**Open PRs at this documentation reconciliation:** #324 (record PR #323 merge and expanded LIVE benchmark).  
 **Canonical status:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).  
 **Policy:** zero-purchase, open-source tooling, public datasets and reproducible CI/lab only. A green workflow is not proof of a research hypothesis or production deployment. Never make synthetic-to-real claims.
+
+## PR #323 acceptance evidence
+
+## PR #323 merged — expanded LIVE acceptance passed (27 December 2026)
+
+**Merged main commit:** `4b35f0fb44e15bf63c1e3350287820254217b20d` (squash merge of PR #323; PR head `6ab6e57b45a30a52d2a22abcfbaf345744d8067b`). The PR head passed **14/14 check-runs across 8 workflows** before merge. The expanded LIVE mixed-load acceptance passed on that exact PR head.
+
+- 600.001-second mixed workload; 9,599 accepted telemetry writes; 0 dropped iterations, 0 failed requests and 0 transient retries.
+- 1,950 overview reads; 11,549 total HTTP requests; 100% k6 checks passed.
+- p95 HTTP latency 20.856 ms; p99 45.149 ms; maximum 139.655 ms.
+- Worker restarted during the burst at 300 seconds. All 9,599 acknowledged writes persisted exactly once; measured post-restart backlog drain was 0.0061 seconds.
+- The workload used 300 unique short-lived per-VU JWTs and 150-VU ceilings for each of the two k6 scenarios. DEMO integration, LIVE auth/ingestion, S3 backup and restore, encrypted archive restore, PostgreSQL grants/RLS, dashboard/object-store/Kafka isolation, Keycloak OIDC/RBAC, three-broker Redpanda failover, clean-clone reproducibility, deterministic-verifier ablation, CISA KEV compatibility, security audits and CPU contract tests all passed.
+
+**Evidence scope:** ephemeral, single-host GitHub Actions lab run. These figures are not production capacity, external TLS, multi-host HA, off-host disaster recovery, or production SLO certification. The main-branch post-merge 15-workflow release gate is tracked separately on the exact current main SHA; do not infer its completion from PR-head success.
+
+**Research verdict remains unchanged:** SynthChain v4 archive acquisition and integrity are complete, but the dataset remains NOT_ADMITTED and R1 graph-versus-tabular efficacy is not established. R2 still requires independent execution groups and blinded human adjudication. R3 remains a negative ICJ result. R4 TTA showed no detection lift and remains disconnected from live scoring. Production remains NO-GO pending independent security, identity-governance, off-host DR/key-custody, multi-host failover and operator acceptance.
 
 ## Current engineering acceptance
 
@@ -137,6 +153,6 @@
 - [x] R3 full 166-row four-fold evaluation includes class-wise metrics and confusion matrices; calibrated order-stability gate sends all rows to human review because validation precision is insufficient. The model collapse remains an effectiveness failure.
 - [x] R4 SQLite quarantine persistence, restart rehydration, bounded capacity, adversarial pseudo-label replay and authorized rollback tested; no detection lift; PR #319 subsequently merged the PostgreSQL LIVE JWT/role/tenant control plane. The trained scorer and efficacy gate remain open.
 - [x] Kubernetes manifests, Kustomize rendering, strict schema validation, Prometheus configuration/rules and Grafana JSON validated in CI; no live cluster has been provisioned or applied.
-- [ ] Exact post-merge-main required-workflow matrix on the final documentation-reconciled SHA and immutable release-target verification remain required before publishing a new lab release. PR #323 is the current documentation/research-methodology candidate; do not count a merged PR as passed until its checks and post-merge results are verified.
+- [ ] Exact post-merge-main required-workflow matrix on the final documentation-reconciled SHA and immutable release-target verification remain required before publishing a new lab release. PR #323 is merged at `4b35f0fb44e15bf63c1e3350287820254217b20d`; its exact PR-head checks passed 14/14. The expanded LIVE benchmark is recorded above. The exact-main release gate remains separate.
 
 <!-- rc.4-final-sweep: final exact-main evidence validation marker -->
