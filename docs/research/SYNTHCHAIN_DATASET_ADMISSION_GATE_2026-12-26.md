@@ -74,3 +74,10 @@ SynthChain may be useful as an external attack-chain reference for correlation, 
 - [ ] Publish adverse and null results as well as improvements.
 
 **Current verdict:** promising candidate, not yet acquired, not admitted, no new R1 metric. R1 remains partial; R2 remains open.
+
+
+## Superseding acquisition and audit update — 27 December 2026
+
+The acquisition-state paragraph and checklist above are historical as-of-26-December statements and are superseded for the latest public release by the subsequent v4 audit. The latest-version link from Zenodo record 22133645 was resolved to record 23884315 / DOI 10.5281/zenodo.23884315. The exact `SynthChain-CCS26-AE.zip` bytes were acquired, publisher MD5 matched, SHA-256 pinned to `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`, and a 200-entry bounded inventory plus two-page appendix audit was recorded in [SYNTHCHAIN_V4_ARCHIVE_AUDIT_2026-12-26.md](SYNTHCHAIN_V4_ARCHIVE_AUDIT_2026-12-26.md). PR #317 subsequently added byte-level verification of IOC line references. PR #323 freezes the seven-scenario allocation in [SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json](SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json).
+
+This resolves **acquisition and integrity only**. It does not admit the dataset or complete R1. The 78 Parquet offsets, four blank-line references, 685 literal nonmatches, absent raw-line IDs in the 82,094 step-event rows, unclear benign semantics, unverified v4 file-level licence scope and missing paired graph-versus-tabular experiment remain blockers. Unknown records remain unknown; no FPR/specificity or detection-lift claim is permitted. The v1 record's CC BY 4.0 statement must not be assumed to cover the distinct v4 artifact without file-level rights review.
