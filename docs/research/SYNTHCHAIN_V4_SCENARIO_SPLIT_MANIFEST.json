@@ -143,17 +143,27 @@
     "tabular_and_graph_same_labels": true,
     "tabular_and_graph_same_group_splits": true,
     "graph_edges": [
-      "explicit process/parent identifiers",
-      "stable flow/UID identifiers",
-      "file/hash identifiers",
-      "source-reference identifiers"
+      "Zeek connection UID (`uid`) only where the source schema confirms connection identity across logs",
+      "Zeek file UID (`fuid`) and explicit parent file UID (`parent_fuid`) where present",
+      "exact file-content SHA-256 (`sha256`) where present",
+      "exact archive-member plus one-indexed physical-line locator for an audited IOC-positive source record"
     ],
     "context_only": [
-      "timestamp proximity",
-      "IP/endpoint similarity",
-      "host/user similarity"
+      "timestamp proximity or previous-event ordering",
+      "IP/endpoint/port tuple similarity",
+      "host or user equality",
+      "PID/PPID equality without validated host-scoped process-lifetime resolution",
+      "publisher-workstation source_file path without a raw source-line/event identifier",
+      "generic connection identifiers whose uniqueness semantics are not verified"
     ],
-    "no_publisher_output_as_ground_truth": true
+    "no_publisher_output_as_ground_truth": true,
+    "unavailable_layers": [
+      "repository pull request identity",
+      "CI build identity",
+      "signed artifact identity",
+      "container image/deployment provenance"
+    ],
+    "note": "The released event_graph.py also creates previous-event, PID/PPID/user and IP-pair edges; those edges must remain contextual unless independently validated. Its chain_builder.py can create weak temporal bridges. Do not label these as causal provenance."
   },
   "reproducibility": {
     "seed": "not_applicable_deterministic_group_allocation",
