@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Shared release-evidence trigger: required workflows watch this file so the final acceptance sweep runs on one exact main SHA.
+# Shared release-evidence trigger: required workflows watch this file so the final acceptance sweep runs on one exact main SHA. Keep the trigger-path contract in sync with release-gate.yml.
 
 TARGET_SHA="${1:?usage: create_lab_release_tag.sh <main-sha>}"
 TAG_NAME="${2:-v1.0.0-rc.1}"
