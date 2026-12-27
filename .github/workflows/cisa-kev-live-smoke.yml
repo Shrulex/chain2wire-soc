@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "services/soc/kev_feed.py"
       - "services/soc/store.py"
       - "services/soc/main.py"
@@ -19,6 +20,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - ".github/workflows/ci.yml"
       - "services/soc/kev_feed.py"
       - "services/soc/store.py"
