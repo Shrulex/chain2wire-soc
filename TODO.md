@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — execution and release tracker
 
 **Assessment date:** 27 December 2026.  
-**Tracker baseline before this documentation reconciliation:** `41511d45d10af76eee929df550c061cc9eb2e9bc`.  
+**Tracker baseline:** `4b35f0fb44e15bf63c1e3350287820254217b20d`.  
 **Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (published rc.3 target; historical baseline).  
 **Latest merged application/research baseline:** `4b35f0fb44e15bf63c1e3350287820254217b20d` (PR #323; application baseline PR #319).  
 **Previous main SHA before PR #323:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
