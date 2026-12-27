@@ -193,3 +193,28 @@ def test_ioc_line_manifest_does_not_treat_parquet_byte_offsets_as_record_lines()
     assert result["totals"]["unsupported_binary_line_references"] == 1
     assert result["totals"]["mapped_lines"] == 0
     assert result["file_reports"][0]["line_indexing_status"] == "unsupported_binary_format"
+
+
+def test_ioc_line_manifest_rejects_boolean_and_fractional_line_offsets():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("root/sanidata/sc1/a.csv", "header\\nvalid\\n")
+    archive_bytes.seek(0)
+    payload = {
+        "_metadata": {"total_unique_ioc_records": 1},
+        "sc1": {"files": {"a.csv": {"iocs": [
+            {"type": "domain", "value": "valid", "lines": [True, 2.5, "2.0", 0, "2"]}
+        ]}}},
+    }
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        result = build_ioc_line_manifest(payload, archive, members)
+
+    assert result["totals"]["invalid_line_references"] == 4
+    assert result["totals"]["mapped_lines"] == 1
+    assert result["line_manifest"][0]["line_number_1_indexed"] == 2
