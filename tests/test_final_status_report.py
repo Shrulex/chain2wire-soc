@@ -17,7 +17,9 @@ def _github_json(path):
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
         pytest.skip("GitHub metadata checks require the read-only Actions token")
-    url = "https://api.github.com/repos/" + repo + "/" + path.lstrip("/")
+    url = "https://api.github.com/repos/" + repo
+    if path:
+        url += "/" + path.lstrip("/")
     request = urllib.request.Request(
         url,
         headers={
