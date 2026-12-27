@@ -227,15 +227,15 @@ def build_ioc_line_manifest(
             raise AuditError(f"{scenario_id} IOC files metadata is not an object")
         for file_key, file_info in sorted(files.items()):
             if not isinstance(file_info, dict):
-                continue
+                raise AuditError(f"{scenario_id}/{file_key} IOC file metadata must be an object")
             iocs = file_info.get("iocs", [])
             if not isinstance(iocs, list):
                 raise AuditError(f"{scenario_id}/{file_key} IOC list has an unsupported shape")
             line_meta: dict[int, dict[str, set[str]]] = {}
             invalid_lines = 0
-            for ioc in iocs:
+            for ioc_index, ioc in enumerate(iocs):
                 if not isinstance(ioc, dict):
-                    continue
+                    raise AuditError(f"{scenario_id}/{file_key} IOC entry {ioc_index} must be an object")
                 raw_lines = ioc.get("lines", [])
                 if not isinstance(raw_lines, list):
                     invalid_lines += 1
