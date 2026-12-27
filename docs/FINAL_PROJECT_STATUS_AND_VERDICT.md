@@ -11,8 +11,6 @@
 
 ### Exact-main CI matrix on `7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c`
 
-<text> </text>
-
 | Workflow | Run | Status |
 |---|---:|---|
 | Core CI | [#52146060437](https://github.com/Shrulex/chain2wire-soc/actions/runs/52146060437) | success |
