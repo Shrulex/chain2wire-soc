@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-27T18:24:29.941Z",
+  "updated_at": "2026-12-27T18:36:22.620Z",
   "last_audited_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
   "latest_release_tag": "v1.0.0-rc.4",
   "latest_release_target_sha": "b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0",
@@ -13,6 +13,7 @@
       "run_id": 52149476544,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476544"
     },
     {
@@ -20,6 +21,7 @@
       "run_id": 52149476538,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476538"
     },
     {
@@ -27,6 +29,7 @@
       "run_id": 52149476564,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476564"
     },
     {
@@ -34,6 +37,7 @@
       "run_id": 52149476685,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476685"
     },
     {
@@ -41,6 +45,7 @@
       "run_id": 52149476717,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476717"
     },
     {
@@ -48,6 +53,7 @@
       "run_id": 52149476495,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476495"
     },
     {
@@ -55,6 +61,7 @@
       "run_id": 52149476525,
       "status": "in_progress",
       "conclusion": null,
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476525"
     },
     {
@@ -62,6 +69,7 @@
       "run_id": 52149476550,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476550"
     },
     {
@@ -69,6 +77,7 @@
       "run_id": 52149476490,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476490"
     },
     {
@@ -76,6 +85,7 @@
       "run_id": 52149476534,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476534"
     },
     {
@@ -83,6 +93,7 @@
       "run_id": 52149476520,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476520"
     },
     {
@@ -90,6 +101,7 @@
       "run_id": 52149476537,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476537"
     },
     {
@@ -97,6 +109,7 @@
       "run_id": 52149476532,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476532"
     },
     {
@@ -104,6 +117,7 @@
       "run_id": 52149476584,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476584"
     },
     {
@@ -111,6 +125,7 @@
       "run_id": 52149476552,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476552"
     },
     {
@@ -118,6 +133,7 @@
       "run_id": 52149476600,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476600"
     },
     {
@@ -125,21 +141,24 @@
       "run_id": 52149476589,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476589"
-    },
-    {
-      "workflow": "Dual-runtime Compose integration",
-      "run_id": 52149476650,
-      "status": "completed",
-      "conclusion": "success",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476650"
     },
     {
       "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
       "run_id": 52149476675,
       "status": "completed",
       "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476675"
+    },
+    {
+      "workflow": "Dual-runtime Compose integration",
+      "run_id": 52149476650,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476650"
     }
   ],
   "security_audit": {
