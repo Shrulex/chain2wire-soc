@@ -28,7 +28,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 
 **Application code baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319).  
-**Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`..  
+**Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
 **Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag or release exists.  
 **Latest reviewed engineering PRs:** #317 and #319 are merged. PR #317's exact-head checks passed 11/11. PR #319's exact-head checks passed 13/13, including PostgreSQL 17.6 (25/25), OIDC/RBAC, clean-clone, security, browser E2E, held-out TTA and DEMO/LIVE dual-runtime.  
 **Post-merge status:** the main-commit validation matrix on `b0170de2c77e9ad01d979889a9cde88c0c12e913` has completed successfully (16/16 push workflows passed). PR-head success is not a substitute for the final exact-main release matrix.  
