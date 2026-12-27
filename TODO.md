@@ -6,7 +6,7 @@
 **Application code baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319).  
 **Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
 **Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag/release exists.  
-**Open PRs:** zero after merging PRs #317 and #319.  
+**Open PRs at this follow-up:** #323 (frozen R1 scenario split and R4 status reconciliation).  
 **Canonical status:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).  
 **Policy:** zero-purchase, open-source tooling, public datasets and reproducible CI/lab only. A green workflow is not proof of a research hypothesis or production deployment. Never make synthetic-to-real claims.
 
@@ -137,6 +137,6 @@
 - [x] R3 full 166-row four-fold evaluation includes class-wise metrics and confusion matrices; calibrated order-stability gate sends all rows to human review because validation precision is insufficient. The model collapse remains an effectiveness failure.
 - [x] R4 SQLite quarantine persistence, restart rehydration, bounded capacity, adversarial pseudo-label replay and authorized rollback tested; no detection lift; PR #319 subsequently merged the PostgreSQL LIVE JWT/role/tenant control plane. The trained scorer and efficacy gate remain open.
 - [x] Kubernetes manifests, Kustomize rendering, strict schema validation, Prometheus configuration/rules and Grafana JSON validated in CI; no live cluster has been provisioned or applied.
-- [ ] Exact post-merge-main 15-workflow matrix, zero open PRs and immutable v1.0.0-rc.3 release are still required before calling the lab release complete.
+- [ ] Exact post-merge-main required-workflow matrix on the final documentation-reconciled SHA and immutable release-target verification remain required before publishing a new lab release. PR #323 is the current documentation/research-methodology candidate; do not count a merged PR as passed until its checks and post-merge results are verified.
 
 <!-- rc.4-final-sweep: final exact-main evidence validation marker -->
