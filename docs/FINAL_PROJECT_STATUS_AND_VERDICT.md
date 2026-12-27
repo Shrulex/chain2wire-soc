@@ -32,7 +32,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 **Current main SHA at assessment:** `b0170de2c77e9ad01d979889a9cde88c0c12e913`  
 **Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). There is no published v1.0.0-rc.4 release or tag.  
 **Open pull requests after the latest merges:** zero.  
-**Release status:** all 16 push-triggered workflows passed on PR #319 merge commit `b0170de2c77e9ad01d979889a9cde88c0c12e913`. Documentation reconciliation PR #322 is merged; its own main-commit validation is being checked separately.
+**Release status:** all 16 push-triggered workflows passed on PR #319 merge commit `b0170de2c77e9ad01d979889a9cde88c0c12e913`. Documentation reconciliation PR #322 merged at `13d31c5e7421c3ee486bf8b163b58f69546be21d`. Its CISA KEV workflow passed (#52068834582); the subsequent final-status documentation commit passed Kubernetes LIVE manifest validation (#52068861217). These documentation-only commits did not change application code, and the 16/16 matrix refers specifically to the PR #319 code baseline.
 
 ## Executive verdict
 
