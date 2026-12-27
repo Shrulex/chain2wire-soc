@@ -253,7 +253,7 @@ The exact final merged SHA and 15 exact-main workflow links are published by the
 
 ## Research status and evidence boundary — 26 December 2026
 
-**Repository baseline:** `22a4811507d528a99c31dc17cc3091fafcf47f8c`. The current SynthChain acquisition audit is under review in PR #315 and the LIVE TTA control plane in PR #316. PR #310's P0 request-boundary and zero-drop load acceptance is merged.
+**Repository baseline at 27 December 2026:** PRs #317 (SynthChain IOC byte/line audit) and #319 (LIVE PostgreSQL TTA quarantine bound to persisted feature snapshots) are merged. PR #310's P0 request-boundary and zero-drop load acceptance is also merged. Use docs/FINAL_PROJECT_STATUS_AND_VERDICT.md for the current merge SHA, post-merge validation status and remaining gates.
 
 ### R1 — cross-layer provenance
 
