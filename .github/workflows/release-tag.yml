@@ -23,6 +23,14 @@ on:
       - Live malicious package manifest compatibility
       - Real public telemetry input smoke
       - Real public Sigma rule compatibility smoke
+      - CAM-LDS labelled manifestations manifest
+      - Chain2Wire-SOC LangGraph triage tests
+      - DARPA TC E3 THEIA REAPr research preflight
+      - Dashboard Chromium browser E2E
+      - LIVE PostgreSQL TTA quarantine integration
+      - LIVE YARA static artifact scanner smoke
+      - M4 Docker sandbox smoke
+      - M4 Foundry verification
     types: [completed]
     branches: [main]
 
