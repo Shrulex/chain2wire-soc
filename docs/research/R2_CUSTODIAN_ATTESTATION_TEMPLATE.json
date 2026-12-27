@@ -1,0 +1,10 @@
+{
+  "custodian_id": "",
+  "protocol_sha256": "",
+  "intake_sha256": "",
+  "source_rights_attested": false,
+  "reviewer_separation_attested": false,
+  "independent_label_evidence_attested": false,
+  "approved_for_scoring": false,
+  "note": "Template only. An independent custodian must complete this file after review. Do not set booleans true without evidence. This file is not a signature."
+}
