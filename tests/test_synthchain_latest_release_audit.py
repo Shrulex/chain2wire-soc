@@ -218,3 +218,27 @@ def test_ioc_line_manifest_rejects_boolean_and_fractional_line_offsets():
     assert result["totals"]["invalid_line_references"] == 4
     assert result["totals"]["mapped_lines"] == 1
     assert result["line_manifest"][0]["line_number_1_indexed"] == 2
+
+
+def test_ioc_line_manifest_fails_closed_on_malformed_file_or_ioc_entries():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import AuditError, build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("root/sanidata/sc1/a.csv", "header\\nvalid\\n")
+    archive_bytes.seek(0)
+    malformed_payloads = [
+        {"sc1": {"files": {"a.csv": "not-an-object"}}},
+        {"sc1": {"files": {"a.csv": {"iocs": ["not-an-object"]}}}},
+    ]
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        for payload in malformed_payloads:
+            try:
+                build_ioc_line_manifest(payload, archive, members)
+            except AuditError:
+                continue
+            raise AssertionError("malformed publisher annotation entries must fail closed")
