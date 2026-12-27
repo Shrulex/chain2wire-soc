@@ -5,6 +5,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/run_tqh_c2_tta.py"
       - "eval/preflight_tqh_c2.py"
       - "services/wire_ml/drift.py"
@@ -16,6 +17,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/run_tqh_c2_tta.py"
       - "eval/preflight_tqh_c2.py"
       - "services/wire_ml/drift.py"
