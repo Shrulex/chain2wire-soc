@@ -21,6 +21,6 @@ def test_final_status_report_preserves_research_and_production_boundaries():
         "R4 — SAFETY CONTROLS, NO DETECTION LIFT",
         "Production LIVE:** NO-GO",
         "not production capacity",
-        "not independently",
+        "does not prove independently administered",
     ):
         assert required in text
