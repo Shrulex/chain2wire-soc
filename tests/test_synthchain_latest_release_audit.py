@@ -86,3 +86,110 @@ def test_source_file_path_does_not_guess_missing_or_ambiguous_members():
     ]
     assert resolve_source_file_member("/Users/publisher/sanidata/sc4/missing.json", members) == []
     assert len(resolve_source_file_member("/Users/publisher/sanidata/sc4/eve.json", members)) == 2
+
+def test_ioc_line_manifest_binds_one_indexed_positive_lines_to_exact_archive_bytes():
+    import hashlib
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("SynthChain-CCS26-AE/sanidata/sc1/a.csv", "header\nmalicious.example,443\nbenign.example,80\n")
+    archive_bytes.seek(0)
+    payload = {
+        "_metadata": {"total_unique_ioc_records": 1, "line_indexing": "one-indexed"},
+        "sc1": {"files": {"a.csv": {"iocs": [
+            {"type": "domain", "value": "malicious.example", "lines": [2, 2]}
+        ]}}},
+    }
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        result = build_ioc_line_manifest(payload, archive, members)
+    assert result["count_matches_publisher_metadata"] is True
+    assert result["all_references_resolve"] is True, result
+    assert result["totals"]["mapped_lines"] == 1
+    line = result["line_manifest"][0]
+    assert line["line_number_1_indexed"] == 2
+    assert line["source_line_sha256"] == hashlib.sha256(b"malicious.example,443\n").hexdigest()
+    assert line["literal_value_match"] == "literal_substring_match"
+
+
+def test_ioc_line_manifest_does_not_guess_ambiguous_or_out_of_range_lines():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("one/sanidata/sc1/a.csv", "header\npositive\n")
+        archive.writestr("two/sanidata/sc1/a.csv", "header\npositive\n")
+    archive_bytes.seek(0)
+    payload = {
+        "_metadata": {"total_unique_ioc_records": 1},
+        "sc1": {"files": {"a.csv": {"iocs": [
+            {"type": "hash", "value": "positive", "lines": [9]}
+        ]}}},
+    }
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        result = build_ioc_line_manifest(payload, archive, members)
+    assert result["all_references_resolve"] is False
+    assert result["totals"]["missing_or_ambiguous_files"] == 1
+    assert result["totals"]["mapped_lines"] == 0
+
+
+def test_ioc_line_manifest_flags_blank_annotation_without_shifting_its_line_number():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("root/sanidata/sc1/a.csv", "header\nknown-indicator\n\nbenign\n")
+    archive_bytes.seek(0)
+    payload = {
+        "_metadata": {"total_unique_ioc_records": 1},
+        "sc1": {"files": {"a.csv": {"iocs": [
+            {"type": "domain", "value": "known-indicator", "lines": [3]}
+        ]}}},
+    }
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        result = build_ioc_line_manifest(payload, archive, members)
+    assert result["all_references_resolve"] is True
+    assert result["all_references_are_nonempty"] is False
+    blank = result["file_reports"][0]["empty_line_references"][0]
+    assert blank["line_number_1_indexed"] == 3
+    assert blank["previous_literal_indicator_match"] is True
+    assert blank["next_literal_indicator_match"] is False
+
+
+def test_ioc_line_manifest_does_not_treat_parquet_byte_offsets_as_record_lines():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("root/sanidata/sc2/azure_events.parquet", b"PAR1\\x00\\x01\\x02")
+    archive_bytes.seek(0)
+    payload = {
+        "_metadata": {"total_unique_ioc_records": 1},
+        "sc2": {"files": {"azure_events.parquet": {"iocs": [
+            {"type": "process", "value": "indicator", "lines": [1]}
+        ]}}},
+    }
+    with zipfile.ZipFile(archive_bytes) as archive:
+        members = [{"path": info.filename, "directory": info.is_dir()} for info in archive.infolist()]
+        result = build_ioc_line_manifest(payload, archive, members)
+    assert result["all_archive_members_unique"] is True
+    assert result["all_text_line_references_in_range"] is True
+    assert result["all_references_resolve"] is False
+    assert result["totals"]["unsupported_binary_line_references"] == 1
+    assert result["totals"]["mapped_lines"] == 0
+    assert result["file_reports"][0]["line_indexing_status"] == "unsupported_binary_format"
