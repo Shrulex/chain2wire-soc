@@ -5,6 +5,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/run_bastet_triage.py"
       - "eval/preflight_bastet.py"
       - "tests/test_bastet_triage.py"
@@ -12,6 +13,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/run_bastet_triage.py"
       - "eval/preflight_bastet.py"
       - "tests/test_bastet_triage.py"
