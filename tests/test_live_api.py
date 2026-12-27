@@ -1013,7 +1013,7 @@ def test_live_telemetry_blocking_dependencies_do_not_block_asgi_health(monkeypat
         "id.resp_p": 443,
         "proto": "tcp",
         "service": "ssl",
-    }) + "\\n").encode()
+    }) + "\n").encode()
     headers = {
         "Authorization": "Bearer " + api_settings().ingest_token,
         "X-Source-Format": "auto",
