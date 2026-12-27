@@ -108,6 +108,12 @@ def _flow_drift_observation(**overrides):
             "source_destination_byte_ratio",
         ],
         "drift_features": ["mean_packet_bytes", "p95_iat_ms"],
+        "feature_values": {
+            "mean_packet_bytes": 128.0,
+            "p95_iat_ms": 14.5,
+            "packets_per_second": 8.0,
+            "source_destination_byte_ratio": 1.2,
+        },
         "feature_p_values": {
             "mean_packet_bytes": 0.001,
             "p95_iat_ms": 0.002,
@@ -142,6 +148,13 @@ def test_flow_drift_observation_is_context_not_an_alert():
         {"attack_labels_present": True},
         {"online_model_adaptation": True},
         {"drift_features": ["unobserved_feature"]},
+        {"feature_values": {"mean_packet_bytes": 128.0}},
+        {"feature_values": {
+            "mean_packet_bytes": 128.0,
+            "p95_iat_ms": True,
+            "packets_per_second": 8.0,
+            "source_destination_byte_ratio": 1.2,
+        }},
         {"per_feature_alpha": 0.005},
         {"feature_p_values": {"mean_packet_bytes": 0.1}},
         {"feature_p_values": {
@@ -162,3 +175,9 @@ def test_flow_drift_observation_rejects_invalid_or_unsafe_metadata(overrides):
     with pytest.raises(ValidationError):
         _flow_drift_observation(**overrides)
 
+
+
+def test_flow_drift_observation_retains_payload_minimized_numeric_feature_snapshot():
+    observation = _flow_drift_observation()
+    assert observation.feature_values["mean_packet_bytes"] == 128.0
+    assert set(observation.feature_values) == set(observation.feature_names)

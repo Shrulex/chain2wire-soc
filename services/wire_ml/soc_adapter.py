@@ -47,6 +47,10 @@ def to_soc_drift_observation(
         sample_count=signal.sample_count,
         feature_names=feature_names,
         drift_features=sorted(signal.drift_features),
+        feature_values={
+            name: signal.observations[name].value
+            for name in feature_names
+        },
         feature_p_values={
             name: signal.observations[name].p_value
             for name in feature_names

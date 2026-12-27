@@ -18,16 +18,17 @@ export const options = {
       timeUnit: "1s",
       duration: "600s",
       // Reserve enough concurrency to absorb the bounded worker restart without dropping arrivals.
-      preAllocatedVUs: 60,
-      maxVUs: 80,
+      // Preallocate enough workers for the controlled rate plus burst overlap.
+      preAllocatedVUs: 100,
+      maxVUs: 100,
     },
     burst_backpressure: {
       executor: "ramping-arrival-rate",
       startTime: "300s",
       startRate: 10,
       timeUnit: "1s",
-      preAllocatedVUs: 80,
-      maxVUs: 80,
+      preAllocatedVUs: 100,
+      maxVUs: 100,
       stages: [
         { duration: "60s", target: 50 },
         { duration: "60s", target: 10 },
@@ -41,8 +42,8 @@ export const options = {
   },
 };
 
-if (tokens.length !== 160) {
-  throw new Error("expected exactly 160 ephemeral per-VU tokens");
+if (tokens.length !== 200) {
+  throw new Error("expected exactly 200 ephemeral per-VU tokens");
 }
 
 export default function () {
@@ -93,6 +94,7 @@ export default function () {
       write.status === 503 || write.status === 504;
     if (!transient || attempt === 2) break;
     ingestRetries.add(1, { status: String(write.status) });
+    console.warn("Transient LIVE ingest response HTTP " + write.status + "; retry " + (attempt + 1) + "/2");
     sleep(0.25 * (attempt + 1));
   }
   check(write, {

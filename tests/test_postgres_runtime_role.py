@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ROLE_SETUP = ROOT / "scripts" / "create_soc_runtime_role.sh"
 RLS_MIGRATION = ROOT / "services" / "soc" / "migrations" / "0002_schema_bound_tenant_rls.sql"
+LIVE_TTA_MIGRATION = ROOT / "services" / "live" / "migrations" / "0007_live_tta_quarantine.sql"
 
 
 def test_runtime_role_is_not_granted_schema_wide_delete_or_truncate():
@@ -62,3 +63,25 @@ def test_runtime_rls_migration_removes_legacy_permissive_policies():
     assert "FROM pg_policies" in migration
     assert "DROP POLICY %I ON %I.%I" in migration
     assert "PostgreSQL OR-combines permissive policies" in migration
+
+
+def test_live_tta_runtime_grants_are_minimal_and_audit_is_append_only():
+    script = ROLE_SETUP.read_text(encoding="utf-8")
+
+    assert (
+        "GRANT SELECT, INSERT, UPDATE ON TABLE public.live_tta_model_state, "
+        "public.live_tta_candidates TO %I"
+    ) in script
+    assert "GRANT SELECT, INSERT ON TABLE public.live_tta_audit TO %I" in script
+    assert "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.live_tta_audit" not in script
+    assert "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.live_tta_candidates" not in script
+
+
+
+def test_live_tta_migration_allows_drift_observations_as_non_alert_context():
+    migration = LIVE_TTA_MIGRATION.read_text(encoding="utf-8")
+
+    assert "ALTER TABLE live_events" in migration
+    assert "'flow_drift_observation'" in migration
+    assert "flow_alert" in migration
+    assert "CREATE TABLE IF NOT EXISTS live_tta_candidates" in migration
