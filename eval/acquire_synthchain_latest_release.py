@@ -222,7 +222,9 @@ def build_ioc_line_manifest(
     }
     for scenario_id in (f"sc{index}" for index in range(1, 8)):
         scenario = value.get(scenario_id, {})
-        files = scenario.get("files", {}) if isinstance(scenario, dict) else {}
+        if not isinstance(scenario, dict):
+            raise AuditError(f"{scenario_id} IOC scenario metadata must be an object")
+        files = scenario.get("files", {})
         if not isinstance(files, dict):
             raise AuditError(f"{scenario_id} IOC files metadata is not an object")
         for file_key, file_info in sorted(files.items()):
