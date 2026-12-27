@@ -44,7 +44,7 @@ def _make_inputs(tmp_path, include_unknown=True):
         "reviewer_separation_attested": True,
         "independent_label_evidence_attested": True,
         "approved_for_scoring": True,
-        "fixture_only": True,
+        "fixture_only": False,
     }), encoding="utf-8")
     predictions = tmp_path / "predictions.csv"
     with predictions.open("w", encoding="utf-8", newline="") as handle:
@@ -72,6 +72,15 @@ def test_scoring_fails_without_custodian_attestation(tmp_path):
     data["approved_for_scoring"] = False
     attestation.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="approved_for_scoring"):
+        score(intake, protocol, attestation, predictions, resamples=200)
+
+
+def test_scoring_rejects_fixture_only_attestation(tmp_path):
+    intake, protocol, attestation, predictions = _make_inputs(tmp_path)
+    data = json.loads(attestation.read_text(encoding="utf-8"))
+    data["fixture_only"] = True
+    attestation.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="FIXTURE_ONLY"):
         score(intake, protocol, attestation, predictions, resamples=200)
 
 
