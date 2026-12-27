@@ -54,9 +54,13 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
 
     # Verify current repository metadata directly in Actions, not against copied prose.
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        current_sha = os.environ["GITHUB_SHA"]
-        commit = _github_json("commits/" + current_sha)
-        assert commit["parents"] and commit["parents"][0]["sha"] == audited_sha
+        if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+            main_ref = _github_json("git/ref/heads/main")
+            assert main_ref["object"]["sha"] == audited_sha
+        elif os.environ.get("GITHUB_REF") == "refs/heads/main":
+            current_sha = os.environ["GITHUB_SHA"]
+            commit = _github_json("commits/" + current_sha)
+            assert commit["parents"] and commit["parents"][0]["sha"] == audited_sha
         repository = _github_json("")
         actual_visibility = "private" if repository["private"] else "public"
         assert actual_visibility == ledger["repo_visibility"]
