@@ -5,6 +5,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "scripts/backup_soc_database.sh"
       - "scripts/restore_soc_database.sh"
       - ".github/workflows/offhost-backup-restore.yml"
@@ -15,6 +16,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "scripts/backup_soc_database.sh"
       - "scripts/restore_soc_database.sh"
       - ".github/workflows/offhost-backup-restore.yml"
