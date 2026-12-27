@@ -203,7 +203,7 @@ def test_ioc_line_manifest_rejects_boolean_and_fractional_line_offsets():
 
     archive_bytes = io.BytesIO()
     with zipfile.ZipFile(archive_bytes, "w") as archive:
-        archive.writestr("root/sanidata/sc1/a.csv", "header\\nvalid\\n")
+        archive.writestr("root/sanidata/sc1/a.csv", "header\nvalid\n")
     archive_bytes.seek(0)
     payload = {
         "_metadata": {"total_unique_ioc_records": 1},
