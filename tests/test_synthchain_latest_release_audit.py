@@ -228,7 +228,7 @@ def test_ioc_line_manifest_fails_closed_on_malformed_file_or_ioc_entries():
 
     archive_bytes = io.BytesIO()
     with zipfile.ZipFile(archive_bytes, "w") as archive:
-        archive.writestr("root/sanidata/sc1/a.csv", "header\\nvalid\\n")
+        archive.writestr("root/sanidata/sc1/a.csv", "header\nvalid\n")
     archive_bytes.seek(0)
     malformed_payloads = [
         {"sc1": {"files": {"a.csv": "not-an-object"}}},
