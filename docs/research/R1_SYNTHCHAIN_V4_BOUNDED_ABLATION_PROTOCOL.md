@@ -1,6 +1,6 @@
 # R1 bounded SynthChain v4 ablation protocol
 
-**Status:** protocol draft for a bounded runtime-telemetry reconstruction study. It is not an admission decision, a completed experiment, or a replacement for the full PR/build/container provenance hypothesis.
+**Status:** protocol and deterministic scenario-group allocation frozen on 27 December 2026. Dataset remains NOT_ADMITTED for supervised detection; the graph-versus-tabular experiment has not run. This bounded runtime-telemetry study does not replace the full PR/build/container provenance hypothesis.
 
 ## 1. What this dataset can test
 
@@ -43,6 +43,13 @@ The tabular arm must receive the same evidence fields as the graph arm. Do not g
 - Do not bootstrap 593,729 event rows as if they were independent.
 - Do not train against `ana/total_scenarios.csv`, `paper_claims.json`, precomputed chain outputs or publisher reconstruction metrics as if they were independent labels.
 - If using publisher tagger/graph code as a baseline, pin its archive SHA-256 and report its exact version/configuration. Do not silently reuse its outputs as labels.
+
+
+## Frozen scenario-group allocation — 27 December 2026
+
+A deterministic, whole-scenario split design is now frozen in [SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json](SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json). It pins the latest public archive SHA-256 and defines seven outer folds: each SC1–SC7 scenario is held out exactly once for test and exactly once for validation; the remaining five scenarios form training data. The validation scenario is the next numeric scenario with wraparound. This avoids event-level leakage and prevents the split from being chosen after model inspection.
+
+**Scope boundary:** this freezes the allocation design only. It does not admit the dataset, resolve the 78 Parquet offsets/four blank references/685 literal nonmatches, establish row-to-source-line mappings, or create benign labels. The primary metric remains positive-only recall/coverage over independently resolvable IOC-positive file-line references. Unmatched events remain unknown; FPR, specificity and false-positive reduction are prohibited. The actual graph-versus-tabular experiment has not run.
 
 ## 5. Metrics that are defensible
 
