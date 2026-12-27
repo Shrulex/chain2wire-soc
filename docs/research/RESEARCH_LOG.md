@@ -503,3 +503,12 @@
 - Froze `docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json` against the latest SynthChain v4 archive SHA-256. The deterministic seven-fold whole-scenario allocation holds each scenario out once for test and once for validation, with five training groups in each fold. Added tests for disjointness, complete scenario coverage, archive pinning and positive-only label boundaries.
 - This is a pre-registration/design artifact only. SynthChain remains NOT_ADMITTED for supervised detection; no adapter, graph-versus-tabular run, FPR or specificity result is claimed. Unmatched records remain unknown and unresolved IOC references remain excluded from the primary positive-only metric.
 - Reconciled R4 documentation: PR #319 now supplies the PostgreSQL LIVE JWT/role/tenant control plane, persisted evidence/snapshot binding, separate authenticated stager/reviewer subjects, transactional audit and rollback. The TQH-C2 detector still shows no adaptation lift; TTA remains disconnected from scoring until checkpoint/normalization and independent efficacy gates pass.
+
+
+## 2026-12-27 — PR #323 merge and expanded LIVE mixed-load acceptance
+
+- PR #323 was squash-merged at `4b35f0fb44e15bf63c1e3350287820254217b20d` after its exact head `6ab6e57b45a30a52d2a22abcfbaf345744d8067b` passed 14/14 check-runs across eight workflows.
+- The expanded 600.001-second single-host LIVE Compose benchmark passed: 9,599 accepted writes, zero dropped iterations, zero failed requests, zero transient retries, 1,950 overview reads, 100% k6 checks, p95 20.856 ms and p99 45.149 ms. Worker restart occurred during the burst at 300 seconds; all 9,599 acknowledged writes persisted exactly once and the measured backlog drained in 0.0061 seconds.
+- The load used 300 unique short-lived per-VU JWTs and 150-VU ceilings for each k6 scenario. DEMO/LIVE Compose, three-broker HA, Keycloak OIDC/RBAC, clean clone, CPU tests, security/dependency audits, CISA KEV compatibility and deterministic verifier ablation passed on the exact PR head.
+- Evidence: [workflow run #52073950361](https://github.com/Shrulex/chain2wire-soc/actions/runs/52073950361), artifact `dual-runtime-live-compose-evidence`. It is ephemeral single-host CI evidence, not a production SLO or multi-host DR claim.
+- Research verdict unchanged: SynthChain v4 remains NOT_ADMITTED for supervised detection; R1 efficacy not established; R2 awaits independent groups and blinded human adjudication; R3 negative ICJ result retained; R4 no TTA detection lift. Production remains NO-GO pending independent external acceptance.

@@ -114,7 +114,8 @@ services:
       context: .
       dockerfile: services/ingestion/Dockerfile
     profiles: ["live"]
-    command: ["uvicorn", "services.live.main:app", "--host", "0.0.0.0", "--port", "8010", "--no-access-log"]
+    # Keep per-VU HTTP connections reusable across the controlled steady-arrival workload.
+    command: ["uvicorn", "services.live.main:app", "--host", "0.0.0.0", "--port", "8010", "--timeout-keep-alive", "30", "--no-access-log"]
     environment:
       SOC_MODE: live
       CHAIN2WIRE_MODE: LIVE

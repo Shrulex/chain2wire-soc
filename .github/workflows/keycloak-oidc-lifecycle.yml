@@ -15,16 +15,6 @@ on:
       - "TODO.md"
   push:
     branches: [main]
-    paths:
-      - "config/keycloak/**"
-      - "compose.keycloak.dev.yaml"
-      - "eval/run_keycloak_lifecycle_integration.py"
-      - "tests/test_keycloak_realm.py"
-      - "services/live/main.py"
-      - "shared/jwt_rbac.py"
-      - ".github/workflows/keycloak-oidc-lifecycle.yml"
-      - "TODO.md"
-      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:

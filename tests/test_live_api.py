@@ -980,3 +980,64 @@ def test_tta_http_models_reject_boolean_coercion():
         )
     with pytest.raises(ValidationError):
         TtaTransformInput(feature_names=names, features=[False, 0.2])
+
+
+def test_live_telemetry_blocking_dependencies_do_not_block_asgi_health(monkeypatch):
+    import json
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setenv("SOC_AUTH_MODE", "static")
+
+    class BlockingPublisher(ApiPublisher):
+        def __init__(self):
+            super().__init__()
+            self.entered = threading.Event()
+            self.release = threading.Event()
+
+        def publish(self, event_id, envelope):
+            self.entered.set()
+            if not self.release.wait(timeout=3):
+                raise TimeoutError("test publisher release timed out")
+            super().publish(event_id, envelope)
+
+    repo, objects, publisher = ApiRepository(), ApiObjects(), BlockingPublisher()
+    app = create_app(api_settings(), repository=repo, object_store=objects, publisher=publisher)
+    raw = (json.dumps({
+        "ts": 1797760800.0,
+        "uid": "C-LIVE-BLOCKING-1",
+        "id.orig_h": "192.0.2.10",
+        "id.orig_p": 53000,
+        "id.resp_h": "198.51.100.20",
+        "id.resp_p": 443,
+        "proto": "tcp",
+        "service": "ssl",
+    }) + "\n").encode()
+    headers = {
+        "Authorization": "Bearer " + api_settings().ingest_token,
+        "X-Source-Format": "auto",
+        "X-Source-Name": "blocking-live-conn.jsonl",
+        "X-Scenario-ID": "live-blocking-dependency-test",
+    }
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as executor:
+        upload = executor.submit(
+            client.post,
+            "/v1/telemetry",
+            content=raw,
+            headers=headers,
+        )
+        assert publisher.entered.wait(timeout=1), "telemetry publisher was not reached"
+        started = time.monotonic()
+        try:
+            health = client.get("/healthz")
+            elapsed = time.monotonic() - started
+        finally:
+            publisher.release.set()
+        response = upload.result(timeout=4)
+
+    assert health.status_code == 200
+    assert elapsed < 1.0, "blocking LIVE dependencies stalled unrelated ASGI requests"
+    assert response.status_code == 202
+    assert response.json()["accepted"] == 1

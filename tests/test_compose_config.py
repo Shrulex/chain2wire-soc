@@ -178,6 +178,8 @@ def test_live_overlay_starts_dashboard_on_a_separate_loopback_only_network():
     }
     assert dashboard["ports"] == ["127.0.0.1:${LIVE_DASHBOARD_PORT:-3000}:3000"]
     assert api["ports"] == ["127.0.0.1:8010:8010"]
+    api_command = api["command"]
+    assert api_command[api_command.index("--timeout-keep-alive") + 1] == "30"
     assert dashboard["depends_on"]["live-api"]["condition"] == "service_healthy"
     assert dashboard["networks"] == ["live_dashboard_private", "live_host_access"]
     assert api["networks"] == ["live_private", "live_dashboard_private", "live_host_access"]

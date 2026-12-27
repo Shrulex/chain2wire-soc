@@ -16,17 +16,6 @@ on:
       - ".github/workflows/release-reproducibility.yml"
   push:
     branches: [main]
-    paths:
-      - "eval/**"
-      - "services/**"
-      - "shared/**"
-      - "tests/**"
-      - "pyproject.toml"
-      - "requirements/**"
-      - "TODO.md"
-      - "docs/research/DATASET_MANIFEST.md"
-      - ".github/workflows/release-reproducibility.yml"
-      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:
