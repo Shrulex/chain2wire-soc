@@ -97,6 +97,6 @@ def test_final_status_preserves_research_and_production_boundaries():
         "685 non-literal `UNKNOWN`",
         "4 blank `UNKNOWN`",
         "78 Parquet `UNKNOWN`",
-        "no event-level experiment, FPR, specificity or detector lift is claimed",
+        "no event-level detector metric, FPR or lift is claimed",
     ):
         assert required in report
