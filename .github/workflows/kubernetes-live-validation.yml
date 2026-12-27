@@ -4,6 +4,7 @@ name: Kubernetes LIVE manifest validation
 on:
   pull_request:
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "deploy/kubernetes/**"
       - ".github/workflows/kubernetes-live-validation.yml"
   push:
