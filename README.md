@@ -12,7 +12,7 @@
 
 **Evidence scope:** ephemeral, single-host GitHub Actions lab run. These figures are not production capacity, external TLS, multi-host HA, off-host disaster recovery, or production SLO certification. The main-branch post-merge 15-workflow release gate is tracked separately on the exact current main SHA; do not infer its completion from PR-head success.
 
-**Research verdict remains unchanged:** SynthChain v4 archive acquisition and integrity are complete, but the dataset remains NOT_ADMITTED and R1 graph-versus-tabular efficacy is not established. R2 still requires independent execution groups and blinded human adjudication. R3 remains a negative ICJ result. R4 TTA showed no detection lift and remains disconnected from live scoring. Production remains NO-GO pending independent security, identity-governance, off-host DR/key-custody, multi-host failover and operator acceptance.
+**Research verdict remains unchanged:** SynthChain v4 archive acquisition and integrity are complete, but the dataset remains NOT_ADMITTED and R1 graph-versus-tabular efficacy is not established. R2 still requires independent execution groups and blinded human adjudication. R3 remains a negative ICJ result; the completed four-fold evaluation and prompt-order diagnostic are documented in the dated result report. R4 TTA showed no detection lift and remains disconnected from live scoring. Production remains NO-GO pending independent security, identity-governance, off-host DR/key-custody, multi-host failover and operator acceptance.
 
 ## Exact-main post-merge CI acceptance — 27 December 2026
 
@@ -48,13 +48,19 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 ## Current release and engineering status — 27 December 2026
 
-**Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag or release exists yet.
+**Latest published prerelease:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4). It is an unsigned research/lab prerelease targeting `b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0`, not the newer audited main HEAD `7a0b5a90440513271b276737aea5f269d32ce3bf` and not a production release.
+
+**Current audited main HEAD:** `7a0b5a90440513271b276737aea5f269d32ce3bf`; 15/15 push-triggered release-gate workflows pass on this exact SHA; open PR count was 0. The full latest-run matrix, security scan hashes, current research evidence and external blockers are recorded in [docs/AUTONOMOUS_STATE_LEDGER.json](docs/AUTONOMOUS_STATE_LEDGER.json) and [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).
+
+**Repository visibility alert:** GitHub currently reports this repository as `public`, while the project context expects `private`. Restore private visibility in GitHub repository Settings before further release publication. Full-history Gitleaks on the audited SHA reported zero findings; do not interpret that as a reason to ignore the visibility mismatch.
+
+**Latest R3 result:** [Four-fold repository-disjoint Bastet/ICJ evaluation](docs/research/BASTET_ICJ_FOUR_FOLD_RESULTS_2026-12-27.md). The calibrated ICJ Judge abstained on all 166 findings (0% coverage); TF-IDF remains stronger. This is a negative taxonomy-classification result, not proof of end-to-end SOC incident triage.
 
 **Latest reviewed P0 work merged:** PR #317 adds byte-level verification of publisher IOC file/line references; PR #319 adds the PostgreSQL LIVE TTA quarantine bound to persisted same-scenario drift evidence, exact ordered feature snapshots, separate authenticated stager/reviewer identities, mandatory review rationale and append-only audit. Both were reviewed and merged. PR #317 exact-head checks passed 11/11. PR #319 exact-head checks passed 13/13, including PostgreSQL 17.6 (25/25), Keycloak OIDC/RBAC, clean clone, security audit, browser E2E, held-out TTA evaluation and DEMO/LIVE dual-runtime.
 
 The PR #319 LIVE single-host CI workload completed 9,600 writes in 600 seconds with zero dropped iterations, failed requests or retries, a worker restart during the burst and a successful backlog drain. p95/p99 latency was 22.24/76.65 ms. This is lab CI evidence, not a production SLO or multi-host availability result. The PR #319 code baseline `b0170de2c77e9ad01d979889a9cde88c0c12e913` passed 16/16 push-triggered workflows. Documentation-only reconciliation followed; the latest documentation commit at the start of this follow-up was `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`, whose Kubernetes validation passed. This does not imply a new 16-workflow matrix on the documentation commit.
 
-**Current detailed assessment:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md). The latest main change is not yet a new published release. TTA remains opt-in, disconnected from scoring and tta_adapted=false; no detection-lift claim.
+**Current detailed assessment:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md). The latest main change is not yet represented by a new release tag; RC.4 still targets its earlier commit. TTA remains opt-in, disconnected from scoring and tta_adapted=false; no detection-lift claim.
 
 ### Research findings remain bounded
 
