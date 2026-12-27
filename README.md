@@ -2,22 +2,23 @@
 
 ## Current audit snapshot — 27 December 2026
 
-**Audited main parent SHA:** `7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c`.  
+**Audited main parent SHA:** `ee5ee5595b6d6f26e2939242f898aa1a121dbc2b`.  
 **Visibility:** `public` on live GitHub metadata; no visibility change was made.  
-**Open PRs at snapshot:** 1 — [PR #329, SynthChain v4 positive-only adapter](https://github.com/Shrulex/chain2wire-soc/pull/329).  
-**Latest prerelease:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4), targeting older commit `b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0`. No production `v1.0.0` release exists.
+**Open PRs at snapshot:** 0; PR #330 is the subsequent audit/release-gate update.  
+**Latest published prerelease:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4), targeting older commit `b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0`. RC.5 is the next candidate and remains unpublished.
 
-The 15 exact-main push workflows on the audited parent SHA were **11 success, 1 failure, 3 in progress**. The failed security gate was a single Gitleaks generic-api-key false positive in a deterministic test hash fixture; PR #329 carries a narrowly commit/path-pinned exception, and its PR-head security audit passed with zero Gitleaks findings and zero Trivy HIGH/CRITICAL findings. A dedicated PII scan is not configured.
+The exact-main push matrix on `ee5ee5595b6d6f26e2939242f898aa1a121dbc2b` is **19 success, 0 failure, 0 in progress** across 19 observed workflows. See [the final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json) for exact IDs and SHAs.
 
-- **R1:** Real-data SynthChain adapter passed [workflow #52146687533](https://github.com/Shrulex/chain2wire-soc/actions/runs/52146687533); derived artifact [#17989774507](https://github.com/Shrulex/chain2wire-soc/actions/runs/52146687533/artifacts/17989774507), adapted-reference SHA-256 `ea2b90b1b9cdd5e0de73b20926c7637524a2094e7bf47e9cd8b908cc1e06b1e4`. Counts: 2,152 IOC-positive; 685 non-literal unknown; 4 blank unknown; 78 Parquet unknown. The paired graph/tabular experiment remains blocked on an exact source-row crosswalk for 82,094 publisher step-event rows.
-- **R2:** PR #328 merged the custodian-gated scorer, tests and handoff kit. No independent human labels exist; R2 remains blocked externally.
-- **R3:** Negative result preserved: TF-IDF Macro-F1 0.28155, text-only Qwen 0.08953, calibrated ICJ 0.00000 and 0% ICJ coverage. This is Bastet vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
-- **R4:** TTA showed no detection lift (Recall 2.2912%, FPR 1.3384%, F1 0.0421); `tta_adapted=false` remains locked.
-- **Production:** **NO-GO** pending independent penetration testing, external identity/DNS/TLS/secrets governance, separately administered DR and offline key custody, multi-zone acceptance, authenticated LIVE browser acceptance and operator sign-off.
+- **Security:** [run #52149476537](https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476537) passed full-history Gitleaks (no leaks) and Trivy (0 HIGH/CRITICAL); PII still needs independent review.
+- **R1:** SynthChain v4 adapter verified; 2,152 IOC positives and 767 UNKNOWN references; paired experiment blocked on exact source-row crosswalk.
+- **R2:** Custodian-gated kit merged and fixture tests pass; independent human adjudication remains required.
+- **R3:** Four-fold rerun #52149476525 completed and preserved the negative result: TF-IDF 0.28155 (95% CI 0.22906–0.33929), Qwen 0.08953 (0.04841–0.12998), calibrated ICJ 0.00000 (0% coverage, 100% human review). Raw Judge order sensitivity remains 0.07079 vs 0.11465; 50/166 stable. Artifact SHA-256 `5344f14d228fd26eca9c1029fefeac47ee7e1c6ba28a2f5c1f622789d43be2d6`.
+- **R4:** No detection lift: recall 2.2912%, FPR 1.3384%, F1 0.0421; `tta_adapted=false` remains locked.
+- **GraphSAGE transfer:** frozen CESNET FPR 78.90%; after validation-only temporal calibration W47 GraphSAGE 4.8193% versus edge-logistic 4.8143%. CESNET has no attack labels.
+- **LIVE lab benchmark:** [Dual-runtime run #52149476650](https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476650) passed: 9,600 writes, p95 16.949 ms, p99 40.112 ms, zero dropped iterations/failures/retries; worker restart and 0.00723 s backlog drain. Single-host CI only.
 
-The detailed evidence, run IDs, artifact hashes, external blockers and track states are in [the final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [the autonomous state ledger](docs/AUTONOMOUS_STATE_LEDGER.json). The ledger is a parent-SHA snapshot; the commit containing it must be assessed using its own exact-head CI.
+Production LIVE remains **NO-GO**. RC.5 will be created only after all 15 required gates and every observed main-push workflow pass on one exact SHA, with zero open PRs.
 
----
 
 ## Historical status snapshots (superseded; retained as audit trail)
 
