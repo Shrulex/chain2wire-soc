@@ -28,7 +28,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 
 **Application code baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319).  
-**Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`..  
+**Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
 **Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag or release exists.  
 **Latest reviewed engineering PRs:** #317 and #319 are merged. PR #317's exact-head checks passed 11/11. PR #319's exact-head checks passed 13/13, including PostgreSQL 17.6 (25/25), OIDC/RBAC, clean-clone, security, browser E2E, held-out TTA and DEMO/LIVE dual-runtime.  
 **Post-merge status:** the main-commit validation matrix on `b0170de2c77e9ad01d979889a9cde88c0c12e913` has completed successfully (16/16 push workflows passed). PR-head success is not a substitute for the final exact-main release matrix.  
@@ -370,7 +370,7 @@ PR #319 is merged and closes the LIVE TTA quarantine control-plane implementatio
 
 The separate event-step exports contain 82,094 rows and cover only SC1, SC2 and SC4. Their `source_file` values are absolute paths from the publisher's workstation. A deterministic suffix audit mapped all 82,094 step-event rows to exactly one archive member (zero ambiguous/missing), but the CSVs contain no source-line IDs. File-level source lineage is complete; direct event-step-to-IOC row/line mapping has not been demonstrated. The publisher's 74-to-21 candidate-window reduction is explicitly a candidate-volume proxy; its attack/benign labels derive from scenario attack intervals, and its false-positive helper assumes a caller-supplied pure-benign cohort. Unmatched events remain unknown. The publisher event graph uses temporal adjacency, entity, flow-ID and IP-pair edges; it is not explicit PR/build/container provenance.
 
-The [R1 bounded ablation protocol](../docs/research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md) defines scenario-group splits and positive-only metrics. No Chain2Wire graph-versus-tabular effectiveness result, defensible FPR/specificity estimate or full PR/build/container provenance lift has been produced. Even a successful bounded SynthChain runtime-telemetry experiment would not, by itself, prove the full thesis.
+The [R1 bounded ablation protocol](../docs/research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md) and frozen [seven-fold scenario split manifest](research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json) define leakage-safe scenario grouping and positive-only metrics. No Chain2Wire graph-versus-tabular effectiveness result, defensible FPR/specificity estimate or full PR/build/container provenance lift has been produced. Even a successful bounded SynthChain runtime-telemetry experiment would not, by itself, prove the full thesis.
 
 **R2 — deterministic verifier: OPEN.** The existing mechanism rows reuse two Forge and two package executions, and labels derive from evidence also consumed by the verifier. PR #302 validates intake metadata and reviewer separation declarations only. Independent execution groups, independently adjudicated/blinded labels and a valid grouped effectiveness estimate are still absent.
 
