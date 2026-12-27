@@ -1,9 +1,36 @@
 ## Current assessment — 27 December 2026
 
+## Exact-main post-merge CI acceptance — 27 December 2026
+
+**Code baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319 merge commit).  
+**Result:** all 16 push-triggered GitHub Actions workflows on this exact commit completed with `success`. This resolves the previously pending post-merge CI gate for that code baseline.
+
+- [Core CI — run #52066778950](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778950)
+- [Dependency security audit — run #52066778952](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778952)
+- [Three-broker Redpanda HA/failover — run #52066778970](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778970)
+- [TQH-C2 held-out TTA evaluation — run #52066778963](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778963)
+- [Kubernetes LIVE manifest validation — run #52066778981](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778981)
+- [Deterministic verification provenance ablation — run #52066778957](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778957)
+- [Local LIVE TLS reverse-proxy acceptance — run #52066778962](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778962)
+- [Real public telemetry input smoke — run #52066778925](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778925)
+- [Live CISA KEV feed compatibility — run #52066778927](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778927)
+- [Optional GNN model tests — run #52066778997](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778997)
+- [Keycloak OIDC identity lifecycle and RBAC — run #52066778969](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778969)
+- [Off-host encrypted PostgreSQL backup/cross-runner restore — run #52066778995](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778995)
+- [Dashboard Chromium browser E2E — run #52066778961](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778961)
+- [Clean-clone release reproducibility — run #52066778971](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778971)
+- [LIVE PostgreSQL TTA quarantine integration — run #52066778928](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778928)
+- [Dual-runtime Compose integration — run #52066778930](https://github.com/Shrulex/chain2wire-soc/actions/runs/52066778930)
+
+The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TTA, OIDC/RBAC, browser E2E, clean-clone reproducibility, verifier ablation, held-out TTA evaluation, GNN tests, public telemetry, CISA KEV, three-broker HA/failover, encrypted cross-runner restore, Kubernetes schema validation and local TLS.
+
+**Boundary:** these are bounded CI results on the PR #319 merge commit. They do not establish independent R1/R2 research evidence or production external-operator acceptance. Any later documentation-only commit must receive its own exact-SHA validation before a release is tagged.
+
+
 **Current main SHA at assessment:** `b0170de2c77e9ad01d979889a9cde88c0c12e913`.  
 **Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag or release exists.  
 **Latest reviewed engineering PRs:** #317 and #319 are merged. PR #317's exact-head checks passed 11/11. PR #319's exact-head checks passed 13/13, including PostgreSQL 17.6 (25/25), OIDC/RBAC, clean-clone, security, browser E2E, held-out TTA and DEMO/LIVE dual-runtime.  
-**Post-merge status:** the main-commit validation matrix is still running. PR-head success is not a substitute for the final exact-main release matrix.  
+**Post-merge status:** the main-commit validation matrix on `b0170de2c77e9ad01d979889a9cde88c0c12e913` has completed successfully (16/16 push workflows passed). PR-head success is not a substitute for the final exact-main release matrix.  
 **Canonical current report:** [Final project status and verdict](FINAL_PROJECT_STATUS_AND_VERDICT.md).
 
 ### Bounded research conclusions
@@ -15,7 +42,7 @@
 
 ### Engineering and production boundary
 
-PR #319's exact-head LIVE 600-second CI workload passed with 9,600 writes, zero dropped iterations, zero failed requests/retries, a worker restart during the burst and successful backlog drain. p95/p99 latency was 22.24/76.65 ms. This is single-host CI lab evidence, not a production SLO or multi-host HA proof. The latest PR-head DEMO/LIVE, PostgreSQL, OIDC, security, clean-clone and browser checks passed; the post-merge main matrix is still running.
+PR #319's exact-head LIVE 600-second CI workload passed with 9,600 writes, zero dropped iterations, zero failed requests/retries, a worker restart during the burst and successful backlog drain. p95/p99 latency was 22.24/76.65 ms. This is single-host CI lab evidence, not a production SLO or multi-host HA proof. The latest PR-head DEMO/LIVE, PostgreSQL, OIDC, security, clean-clone and browser checks passed; the post-merge exact-main matrix on the PR #319 merge commit passed 16/16 push workflows.
 
 **Verdict: NOT 100% COMPLETE.** The engineering/lab acceptance work has materially advanced. R1/R2 research evidence remains incomplete. R3 is negative; R4 has no detection lift. Production LIVE remains NO-GO until independent off-site backup/key custody, separate-host DR/multi-host failover, external identity/DNS/certificates, independent penetration testing, authenticated LIVE browser acceptance and operator sign-off are completed.
 
