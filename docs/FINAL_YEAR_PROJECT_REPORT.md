@@ -1,40 +1,29 @@
-## Canonical release evidence — v1.0.0-rc.4
+## Current assessment — 27 December 2026
 
-**Exact final `main` commit and 15-workflow run matrix:** recorded in the published [v1.0.0-rc.4 release](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4); the tag target is the immutable source of truth.  
-**Annotated tag:** [`v1.0.0-rc.4`](https://github.com/Shrulex/chain2wire-soc/tree/v1.0.0-rc.4)  
-**Published GitHub prerelease:** https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4  
-**Release-gate run:** The successful rc.4 release-gate run is linked from the release's Actions evidence.  
-**Pull requests:** zero open at release-gate time.  
-**CI:** all 15 required push-triggered workflows passed on the exact tagged SHA. The complete exact-SHA matrix is embedded in the published release body; this release body is the canonical run-ID index. The release gate also verifies zero open PRs. Repeated/cancelled release-gate attempts are not part of the 15-workflow matrix.
+**Current main SHA at assessment:** `b0170de2c77e9ad01d979889a9cde88c0c12e913`.  
+**Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag or release exists.  
+**Latest reviewed engineering PRs:** #317 and #319 are merged. PR #317's exact-head checks passed 11/11. PR #319's exact-head checks passed 13/13, including PostgreSQL 17.6 (25/25), OIDC/RBAC, clean-clone, security, browser E2E, held-out TTA and DEMO/LIVE dual-runtime.  
+**Post-merge status:** the main-commit validation matrix is still running. PR-head success is not a substitute for the final exact-main release matrix.  
+**Canonical current report:** [Final project status and verdict](FINAL_PROJECT_STATUS_AND_VERDICT.md).
 
-### Final bounded research findings
+### Bounded research conclusions
 
-- **R1 — partial / central provenance claim untested.** Flow-interaction GraphSAGE on TQH-C2 Testbed-D: three-seed AP 0.9559–1.0000 and F1 0.9640–0.9934. Independent CESNET benign FPR: frozen GraphSAGE 78.8984% versus edge-logistic 8.0074%; after validation-only W44–W46 calibration and untouched W47 test: 4.8193% versus 4.8143%. CESNET has no attack labels. No direct PR/build/container cross-layer provenance-versus-tabular ablation has been run.
-- **R2 — open.** The verifier ablation still has four mechanism rows from two Forge and two package executions; the labels derive from the same runtime evidence consumed by the verifier. No independent execution-group effectiveness estimate, valid grouped bootstrap CI, or independent FP/FN analysis is supported.
-- **R3 — fail-closed, classifier unresolved.** Four-fold repository-disjoint Bastet evaluation: 166 single-tag rows across 42 repository groups. TF-IDF macro-F1 0.2815 (95% group-bootstrap CI 0.2291–0.3393); text-only LLM 0.0895 (0.0484–0.1300). ICJ abstained on 166/166 (100% human review) because every validation fold failed the predeclared Wilson precision lower-bound threshold of 0.70. Raw forward-order Judge chose Access Control on 162/166; reverse-order diagnostic macro-F1 0.1147, below TF-IDF. Safe abstention is not a successful automated triage model.
-- **R4 — quarantine safety primitive passes; no detection lift.** On 11,528 TQH-C2 Testbed-D flows, frozen and quarantined-without-review TTA both achieved recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; group-bootstrap 95% CIs: recall 0–2.870%, FPR 1.159–1.487%. Median/p95 causal alert delay 234.93/955.57 s. Confidence-only self-training accepted 8 malicious updates across three seeds and 100/9,820 forced-drift attack attempts; durable quarantine committed zero unreviewed updates, rejected 5,184 over-capacity attempts, and rollback left no pending/committed candidates. Detection effectiveness remains poor. The current TTA control-plane proposal is PR #319: PostgreSQL-backed quarantine, persisted same-scenario drift evidence, dedicated Ingestor/Admin drift-write scope, Analyst/Admin staging, distinct reviewer identity, ordered feature-name contract, exact numeric snapshot binding and mandatory review rationale. Its prior exact head passed 24/24 PostgreSQL 17.6 tests and DEMO/LIVE dual-runtime (9,601 writes, zero drops/failures/retries); latest strict-input/Compose changes require fresh exact-head checks. This is control-plane safety work only: no measured detection lift and no TCN+GraphSAGE scorer integration.
+- **R1 — PARTIAL.** SynthChain archive and IOC source-line audit is merged. It verifies 2,919 unique positive file-line references: 2,841 text lines, 78 binary Parquet references explicitly unsupported for line offsets; four text references point to blank lines; 685 of 2,837 non-empty text lines do not contain the literal indicator value. All 82,094 step-event source-file paths map to archive members, but no raw-line IDs exist in the CSV exports. Dataset admission remains NOT_ADMITTED; direct graph-versus-tabular effectiveness and cross-layer PR/build/container lineage remain open.
+- **R2 — OPEN.** The verifier benchmark still lacks genuinely independent execution groups and blinded human-adjudicated ground truth.
+- **R3 — NEGATIVE RESULT PRESERVED.** TF-IDF macro-F1 0.2815 outperformed text-only LLM 0.0895; ICJ abstained on all 166 selected rows under the predeclared precision gate. This is safe referral, not automated triage success or workload reduction.
+- **R4 — SAFETY CONTROL PLANE MERGED; NO DETECTION LIFT.** LIVE PostgreSQL TTA quarantine now binds candidates to persisted drift snapshots and ordered feature names, separates stager/reviewer identities and supports append-only audit/rollback. Keep TTA opt-in and disconnected from scoring; do not claim efficacy without a validated model/normalization contract and independent experiment.
 
 ### Engineering and production boundary
 
-The exact-main matrix validates CPU/contract tests, security audits, dual-runtime Compose, GraphSAGE/TTA/ICJ/verifier experiments, three-broker single-host failover, encrypted PostgreSQL backup/cross-runner restore, clean clone, local TLS, Keycloak OIDC/RBAC lifecycle, Kubernetes manifest/schema/config validation and CISA KEV compatibility. The 10-minute single-host workload recorded 9,600 writes and 1,928 reads, zero dropped iterations/failures, p95 46.99 ms and p99 169.24 ms; three-broker single-host recovery restored 900/900 acknowledged records. These are bounded lab results, not production SLOs or multi-host availability.
+PR #319's exact-head LIVE 600-second CI workload passed with 9,600 writes, zero dropped iterations, zero failed requests/retries, a worker restart during the burst and successful backlog drain. p95/p99 latency was 22.24/76.65 ms. This is single-host CI lab evidence, not a production SLO or multi-host HA proof. The latest PR-head DEMO/LIVE, PostgreSQL, OIDC, security, clean-clone and browser checks passed; the post-merge main matrix is still running.
 
-Kubernetes manifests, TLS ingress, NetworkPolicies, PDB/HPA, restricted pods, migration Job and monitoring configs are validated but not applied to an operator-owned cluster. Compose LIVE is single-host. Independently administered off-site backup/retention and offline key custody, production DNS/CA/IdP secrets, multi-host cluster, browser E2E, independent pentest, external reviewer adjudication and operator sign-off remain unperformed.
-
-**Verdict: NOT 100% READY.** Engineering lab release acceptance passed. R1–R3 remain research blockers; R4 has no detection lift. Production LIVE is NO-GO until external deployment/security/operations gates are completed. No paid service is required to reproduce the CI/lab evidence; real deployment requires operator-owned infrastructure and human sign-off.
+**Verdict: NOT 100% COMPLETE.** The engineering/lab acceptance work has materially advanced. R1/R2 research evidence remains incomplete. R3 is negative; R4 has no detection lift. Production LIVE remains NO-GO until independent off-site backup/key custody, separate-host DR/multi-host failover, external identity/DNS/certificates, independent penetration testing, authenticated LIVE browser acceptance and operator sign-off are completed.
 
 ---
 
-# Chain2Wire-SOC — Final-Year Project Technical Report
-
-**Project:** Chain2Wire-SOC  
-**Repository:** https://github.com/Shrulex/chain2wire-soc  
-**Report date:** 25 December 2026  
-**Prior exact-main evidence snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d` ([v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2)); this predates PR #296. The merged release commit and exact 15-workflow matrix are published in the v1.0.0-rc.3 GitHub Release.  
-**Status:** consolidated research/technical document for supervisor and examiner review; not peer-reviewed publication acceptance or production certification.nsolidated technical report for academic review. It is not peer-reviewed publication acceptance or production certification; R1–R4 limitations remain explicit.
-
 ## Historical snapshot — superseded by the canonical v1.0.0-rc.3 release evidence
 
-The earlier snapshot below is retained only as a historical audit trail. It is not the final-main run matrix or final experiment result. Use the canonical release addendum at the beginning of this document and the published release page for the final commit, 15-workflow matrix, and final R1–R4 findings.
+The earlier snapshot below is retained only as a historical audit trail. It is not the final-main run matrix or final experiment result. Use the current assessment at the beginning of this document for the latest main/PR state; use the immutable v1.0.0-rc.3 release page only for that older tagged release's exact commit and workflow matrix.
 
 ## Final-main evidence snapshot — 24 December 2026
 
