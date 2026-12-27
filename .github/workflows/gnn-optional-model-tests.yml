@@ -8,6 +8,7 @@ on:
       - main
       - ci/gnn-optional-model-tests
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "services/graph_ml/**"
       - "services/wire_ml/**"
       - "tests/test_pyg_model.py"
@@ -17,6 +18,7 @@ on:
       - "pyproject.toml"
   pull_request:
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "services/graph_ml/**"
       - "services/wire_ml/**"
       - "tests/test_pyg_model.py"
