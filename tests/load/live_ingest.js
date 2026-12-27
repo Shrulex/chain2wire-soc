@@ -42,8 +42,8 @@ export const options = {
   },
 };
 
-if (tokens.length !== 200) {
-  throw new Error("expected exactly 200 ephemeral per-VU tokens");
+if (tokens.length !== 300) {
+  throw new Error("expected exactly 300 ephemeral per-VU tokens");
 }
 
 export default function () {
