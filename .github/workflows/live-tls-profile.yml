@@ -16,17 +16,6 @@ on:
       - ".github/workflows/live-tls-profile.yml"
   push:
     branches: [main]
-    paths:
-      - "Caddyfile.live.local"
-      - "compose.live.tls.yaml"
-      - "compose.live.tls.smoke.yaml"
-      - "tests/fixtures/tls_upstream.py"
-      - "tests/test_live_tls_profile.py"
-      - "scripts/export_live_tls_root_ca.sh"
-      - "scripts/verify_live_tls_profile.sh"
-      - "docs/live/TLS_REVERSE_PROXY_RUNBOOK.md"
-      - ".github/workflows/live-tls-profile.yml"
-      - "docs/release/V1.0.0_RC_NOTES.md"
   workflow_dispatch:
 
 permissions:
