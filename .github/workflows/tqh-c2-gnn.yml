@@ -5,6 +5,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/run_tqh_c2_gnn.py"
       - "eval/run_cesnet_gnn_benign.py"
       - "eval/run_tqh_c2_tta.py"
@@ -15,6 +16,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/create_lab_release_tag.sh"
       - "eval/run_tqh_c2_gnn.py"
       - "eval/run_cesnet_gnn_benign.py"
       - "eval/run_tqh_c2_tta.py"
