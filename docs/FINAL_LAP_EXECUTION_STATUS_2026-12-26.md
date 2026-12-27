@@ -1,14 +1,24 @@
-# Final-lap execution status — 26 December 2026
+# Final-lap execution status — 27 December 2026
 
 **Repository:** `Shrulex/chain2wire-soc`  
-**Assessment scope:** implementation, CI, research evidence, dataset admission and external production acceptance.  
-**Status:** engineering work substantially advanced; research and production completion remain open.
+**Assessment:** P0 engineering PRs #317 and #319 reviewed and merged; research and production completion remain open.  
+**Latest published release:** v1.0.0-rc.3. No rc.4 release/tag exists.  
+**Current canonical report:** [FINAL_PROJECT_STATUS_AND_VERDICT.md](FINAL_PROJECT_STATUS_AND_VERDICT.md).
 
-## Executive verdict
+## Current executive verdict
 
-Chain2Wire-SOC is a substantial dual-runtime SOC research/lab platform with durable evidence handling, provenance-oriented correlation, authenticated LIVE controls, a browser-tested read-only dashboard and extensive CI. It is **not** research-complete for its central hypothesis and is **not** production-certified.
+PR #317's IOC byte/line audit and PR #319's authenticated PostgreSQL TTA quarantine are merged. Exact PR-head validation passed 11/11 and 13/13 checks respectively. PR #319 PostgreSQL 17.6 passed 25/25; DEMO/LIVE dual-runtime passed with 9,600 LIVE writes, zero drops/failures/retries, a worker restart during the burst and successful backlog drain. These are PR-head CI results; the post-merge main matrix must pass on the final documentation-reconciled SHA before a new research/lab release.
 
-Do not convert implementation evidence into claims of research efficacy. The central hypothesis remains unproven because R1 and R2 lack the required independent comparative evidence. R3 remains a negative result. R4's quarantine controls improve update safety, not measured detection performance.
+The central research hypothesis remains unproven. R1 lacks direct graph-versus-tabular effectiveness evidence and dataset admission; R2 lacks independent execution groups and blinded human labels. R3 remains a negative result. R4's TTA quarantine is a safety-control capability, not a detection-lift result. Production LIVE remains no-go pending external infrastructure, independent security review and operator sign-off.
+
+## 27 December acceptance update
+
+- **PR #317 — MERGED** at `05590df2785a498aa847b7c8070e1468a6dd115d`. Raw-byte audit confirms 2,841 text IOC line references in range; 78 Parquet references explicitly unsupported for line offsets; four blank text references; 2,152 of 2,837 non-empty text lines contain the literal IOC value and 685 do not. The latter are diagnostic only. All 82,094 step-event source-file paths map to archive members, but row-to-raw-line linkage remains open. Dataset remains NOT_ADMITTED.
+- **PR #319 — MERGED** at `b0170de2c77e9ad01d979889a9cde88c0c12e913`. Exact-head PostgreSQL 17.6 passed 25/25. Exact-head dual-runtime passed DEMO and LIVE; 9,600 writes, zero dropped iterations, failed requests or retries; worker restart during burst; backlog drain ~0.0075s; p95/p99 22.24/76.65ms. Single-host CI only.
+- **Open PRs:** zero immediately after these merges. Do not equate this with research or production completion.
+- **Post-merge main:** required workflows were still running when this status was authored. Verify the final main SHA before tagging.
+
+## Historical PR snapshot — 26 December (superseded)
 
 ## Repository change disposition
 
