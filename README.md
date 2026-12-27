@@ -15,6 +15,8 @@ The PR #319 LIVE single-host CI workload completed 9,600 writes in 600 seconds w
 
 **Current detailed assessment:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md). The latest main change is not yet a new published release. TTA remains opt-in, disconnected from scoring and tta_adapted=false; no detection-lift claim.
 
+**Threat-intelligence validation:** the CISA Known Exploited Vulnerabilities feed integration and source boundary are documented in [THREAT_INTEL_SOURCES.md](docs/security/THREAT_INTEL_SOURCES.md); its compatibility smoke test is part of the exact-main release gate.
+
 ### Research findings remain bounded
 
 - **R1:** TQH-C2 GraphSAGE results are narrow controlled flow-edge results. CESNET benign calibration achieved 4.8193% FPR on untouched W47, but CESNET has no attack labels and the model is not the cross-layer PR/build/container provenance graph.
