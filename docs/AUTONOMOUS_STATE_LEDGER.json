@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-27T18:23:09.881Z",
+  "updated_at": "2026-12-27T18:24:29.941Z",
   "last_audited_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
   "latest_release_tag": "v1.0.0-rc.4",
   "latest_release_target_sha": "b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0",
@@ -364,6 +364,45 @@
       "backlog_drain_wait_seconds": 0.00723131,
       "worker_restart_during_burst": true,
       "limitation": "single-host ephemeral GitHub Actions CI; synthetic Suricata EVE events; not production capacity, multi-host HA, external TLS or off-host DR"
+    },
+    "TQH_C2_GRAPH_SAGE": {
+      "current_main_run_id": 52149476675,
+      "status": "success",
+      "artifact_id": 17992394802,
+      "artifact_zip_sha256": "89fb551cc89b578b9b391c6441ed909e0084acc4e26b4fba9238b9d8f684a20b",
+      "report_sha256": "d31959de35f71e3192af84720eb12633f2e4c9f07c126d65c4bf7a37b1614495",
+      "gnn_checkpoint_sha256": "ca9e1fb39b05a5a4b13f8c334c1ae1929d8d15d17bc39b8fd021d70274a257ad",
+      "logistic_checkpoint_sha256": "82362017469fa81cac220581533025234080797c9e512ff3def3e564a1c7ca64",
+      "cesnet_known_service_flows": 80013,
+      "frozen_graphsage_fpr": 0.7889842900528664,
+      "frozen_graphsage_day_cluster_bootstrap_95": [
+        0.7759345736468822,
+        0.799026413032749
+      ],
+      "frozen_edge_logistic_fpr": 0.08007448789571694,
+      "temporal_calibration_weeks": [
+        "W-2022-44",
+        "W-2022-45",
+        "W-2022-46"
+      ],
+      "temporal_test_week": "W-2022-47",
+      "calibration_flows": 60010,
+      "held_out_test_flows": 20003,
+      "held_out_test_day_groups": 8,
+      "calibrated_graphsage_w47_fpr": 0.04819277108433735,
+      "calibrated_graphsage_day_bootstrap_95": [
+        0.038998496840045804,
+        0.05458832149618768
+      ],
+      "calibrated_edge_logistic_w47_fpr": 0.04814277858321252,
+      "calibrated_edge_logistic_day_bootstrap_95": [
+        0.04626907461850763,
+        0.04968040558573338
+      ],
+      "target_validation_fpr": 0.05,
+      "attack_recall_estimable": false,
+      "no_cesnet_threshold_tuning": false,
+      "interpretation": "Frozen graph model shows severe benign-domain shift (78.90% FPR). Validation-only W44-W46 temporal calibration reduces W47 FPR to 4.8193%, essentially equal to edge logistic 4.8143%; no graph advantage. CESNET contains no attack labels, so attack recall is not estimable."
     }
   },
   "visibility_decision": "NO_CHANGE; live repository remains public. The supplied visibility field was an unselected template and this run's hard boundary prohibits visibility mutation.",
