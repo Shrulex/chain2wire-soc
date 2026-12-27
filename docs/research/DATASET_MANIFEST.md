@@ -258,7 +258,7 @@ The clean-clone reproducibility workflow [#51578936444](https://github.com/Shrul
 
 ## SynthChain v4 — candidate archive and IOC line audit (not admitted)
 
-PR [#315](https://github.com/Shrulex/chain2wire-soc/pull/315) merged the pinned v1/v4 acquisition and archive audit. Follow-up PR #317 adds raw-byte verification of IOC source-line references. Exact-head acquisition artifact: [run #51991645834 / artifact #17929121158](https://github.com/Shrulex/chain2wire-soc/actions/runs/51991645834/artifacts/17929121158).
+PR [#315](https://github.com/Shrulex/chain2wire-soc/pull/315) merged the pinned v1/v4 acquisition and archive audit; [PR #317](https://github.com/Shrulex/chain2wire-soc/pull/317) is now merged with raw-byte verification of IOC source-line references. Exact-head audit artifact: [run #51991645834 / artifact #17929121158](https://github.com/Shrulex/chain2wire-soc/actions/runs/51991645834/artifacts/17929121158). It verifies 2,841 text-line references in range and explicitly marks 78 Parquet references as unsupported for line offsets. Four references point to blank lines; 685 of 2,837 non-empty lines do not contain the literal indicator value. These are annotation diagnostics, not benign labels. Dataset admission remains NOT_ADMITTED; no event-step row-to-raw-line IDs are available.
 
 - Latest v4 archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
 - Publisher IOC metadata: 3,223 raw references deduplicate to 2,919 unique file-line records across 22 files/seven scenarios.
