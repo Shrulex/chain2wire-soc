@@ -61,6 +61,9 @@ def test_adapter_preserves_all_positive_and_unknown_reference_counts(tmp_path):
     }
     assert sum(row["label"] == "IOC_POSITIVE" for row in result["records"]) == 2152
     assert sum(row["label"] == "UNKNOWN" for row in result["records"]) == 689
+    assert result["per_scenario"]["SC2"]["IOC_POSITIVE"] == 0
+    assert result["per_scenario"]["SC2"]["UNKNOWN_BINARY_OFFSETS"] == 78
+    assert sum(row["UNKNOWN_TOTAL"] for row in result["per_scenario"].values()) == 767
     assert result["label_contract"]["negative_label_created"] is False
     assert result["label_contract"]["unknown_coerced_to_negative"] is False
 
