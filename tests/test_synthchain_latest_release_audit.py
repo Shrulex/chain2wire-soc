@@ -242,3 +242,22 @@ def test_ioc_line_manifest_fails_closed_on_malformed_file_or_ioc_entries():
             except AuditError:
                 continue
             raise AssertionError("malformed publisher annotation entries must fail closed")
+
+
+def test_ioc_line_manifest_fails_closed_on_malformed_scenario_metadata():
+    import io
+    import zipfile
+
+    from eval.acquire_synthchain_latest_release import AuditError, build_ioc_line_manifest
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w"):
+        pass
+    archive_bytes.seek(0)
+    with zipfile.ZipFile(archive_bytes) as archive:
+        try:
+            build_ioc_line_manifest({"sc1": ["not-an-object"]}, archive, [])
+        except AuditError as exc:
+            assert "scenario metadata must be an object" in str(exc)
+        else:
+            raise AssertionError("malformed scenario metadata must fail closed")
