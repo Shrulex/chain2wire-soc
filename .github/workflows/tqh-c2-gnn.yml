@@ -64,3 +64,5 @@ jobs:
 
 
 # rc.4-final-sweep: final exact-main evidence validation marker.
+
+# Intentional exact-main release acceptance trigger: changes to this workflow rerun its gate on main.
