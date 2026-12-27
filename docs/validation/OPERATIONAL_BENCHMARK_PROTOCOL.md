@@ -11,6 +11,7 @@ The LIVE Compose acceptance now runs a 10-minute k6 profile:
 - A read request on every fifth ingestion iteration.
 - 300 short-lived per-VU Ingestor JWTs; no token values are written to logs.
 - Worker container restart at the five-minute point while ingestion and reads continue.
+- LIVE Uvicorn keeps HTTP connections alive for 30 seconds so per-VU connections remain reusable across the steady-arrival profile; the HTTP failure-rate, dropped-iteration and latency thresholds are unchanged.
 - Zero dropped k6 iterations, at least 9,500 ingestion requests, at least 1,800 reads, HTTP failure rate below 0.1%, and check success above 99.9%.
 - Before/after authenticated LIVE overview snapshots. The baseline is accepted only after telemetry, worker-processed and quarantine counters remain stable for five consecutive two-second polls.
 - After load, the worker must persist and process at least the full k6 ingestion request count; any quarantine increase fails acceptance.
