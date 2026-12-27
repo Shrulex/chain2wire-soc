@@ -142,13 +142,17 @@ def adapt(audit: dict[str, Any], split_manifest: dict[str, Any],
         if count:
             if file_report.get("line_indexing_status") != "unsupported_binary_format":
                 raise AdapterError("unsupported references are not explicitly marked as binary")
+            scenario = file_report.get("scenario")
+            if scenario not in SCENARIOS or not isinstance(count, int) or count < 1:
+                raise AdapterError("binary unknown reference summary has an invalid scenario or count")
             binary_unknowns.append({
-                "scenario": file_report.get("scenario"),
+                "scenario": scenario,
                 "archive_member": file_report.get("archive_member"),
                 "count": count,
                 "label": "UNKNOWN",
                 "reason": "binary columnar offsets lack a verified row-index contract",
             })
+            scenario_counts[scenario]["UNKNOWN_BINARY"] += count
     if sum(item["count"] for item in binary_unknowns) != EXPECTED["unsupported_binary_line_references"]:
         raise AdapterError("Parquet/binary unknown-reference count does not reconcile")
 
@@ -163,6 +167,15 @@ def adapt(audit: dict[str, Any], split_manifest: dict[str, Any],
                 ),
                 "unknown_text_references": sum(
                     count["UNKNOWN"] for scenario, count in scenario_counts.items()
+                    if scenario_roles[scenario] == role
+                ),
+                "unknown_binary_offsets": sum(
+                    count["UNKNOWN_BINARY"] for scenario, count in scenario_counts.items()
+                    if scenario_roles[scenario] == role
+                ),
+                "unknown_total": sum(
+                    count["UNKNOWN"] + count["UNKNOWN_BINARY"]
+                    for scenario, count in scenario_counts.items()
                     if scenario_roles[scenario] == role
                 ),
             }
@@ -191,7 +204,15 @@ def adapt(audit: dict[str, Any], split_manifest: dict[str, Any],
             "total_references": EXPECTED["unique_file_line_records"],
         },
         "per_scenario": {
-            scenario: dict(sorted(scenario_counts[scenario].items()))
+            scenario: {
+                "IOC_POSITIVE": scenario_counts[scenario]["IOC_POSITIVE"],
+                "UNKNOWN_TEXT": scenario_counts[scenario]["UNKNOWN"],
+                "UNKNOWN_BINARY_OFFSETS": scenario_counts[scenario]["UNKNOWN_BINARY"],
+                "UNKNOWN_TOTAL": (
+                    scenario_counts[scenario]["UNKNOWN"]
+                    + scenario_counts[scenario]["UNKNOWN_BINARY"]
+                ),
+            }
             for scenario in SCENARIOS
         },
         "folds": fold_summaries,
