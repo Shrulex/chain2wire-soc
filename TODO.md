@@ -6,7 +6,7 @@
 **Latest merged application/research baseline:** `4b35f0fb44e15bf63c1e3350287820254217b20d` (PR #323; application baseline PR #319).  
 **Previous main SHA before PR #323:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
 **Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). The v1.0.0-rc.4 exact-main gate is pending; it may publish only after all 15 required workflows pass on the final main SHA and no PRs remain open.  
-**Open PRs at this documentation reconciliation:** #324 (record PR #323 merge and expanded LIVE benchmark).  
+**PR #321:** superseded by PR #324 and closed without merge. **Final follow-up PR:** #324 (merged after exact-head acceptance; see merge evidence).  
 **Canonical status:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).  
 **Policy:** zero-purchase, open-source tooling, public datasets and reproducible CI/lab only. A green workflow is not proof of a research hypothesis or production deployment. Never make synthetic-to-real claims.
 
