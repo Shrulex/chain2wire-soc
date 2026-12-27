@@ -5,13 +5,15 @@
 > The [operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, isolated local interactive DEMO, local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
-## Current release and engineering status — 26 December 2026
+## Current release and engineering status — 27 December 2026
 
-**Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). RC.4 is not published; its draft notes remain a candidate until the exact-main release gate completes.
+**Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag or release exists yet.
 
-**Active engineering PR:** [#319 — LIVE PostgreSQL TTA quarantine bound to persisted drift feature snapshots](https://github.com/Shrulex/chain2wire-soc/pull/319). It requires persisted same-scenario LIVE `flow_alert` and `flow_drift_observation` evidence, Ingestor/Admin-only drift writes, Analyst/Admin staging, a distinct reviewer, ordered model feature names, exact candidate-vector-to-persisted-snapshot equality, and a nontrivial reviewer rationale. Feature-name/snapshot hashes and review rationale are included in the append-only audit chain. On the prior exact head, PostgreSQL 17.6 passed 24/24 tests and DEMO/LIVE dual-runtime passed with 9,601 accepted/persisted writes, zero dropped iterations, zero failed requests/retries, worker restart during burst and 0.0068s backlog drain. The latest head adds strict HTTP type validation and Compose feature-name pass-through; its exact-head checks are running. TTA remains disconnected from scoring and `tta_adapted=false`; no detection-lift claim.
+**Latest reviewed P0 work merged:** PR #317 adds byte-level verification of publisher IOC file/line references; PR #319 adds the PostgreSQL LIVE TTA quarantine bound to persisted same-scenario drift evidence, exact ordered feature snapshots, separate authenticated stager/reviewer identities, mandatory review rationale and append-only audit. Both were reviewed and merged. PR #317 exact-head checks passed 11/11. PR #319 exact-head checks passed 13/13, including PostgreSQL 17.6 (25/25), Keycloak OIDC/RBAC, clean clone, security audit, browser E2E, held-out TTA evaluation and DEMO/LIVE dual-runtime.
 
-The earlier full-stack CI attempt recorded 9,600 writes, 1,922 reads, zero dropped iterations and zero failed requests; a worker restart occurred during the burst and all acknowledged writes drained. This is single-host CI evidence only, not a production SLO. The newest dual-runtime run must pass its sustained-load, restart and drain gates before acceptance.
+The PR #319 LIVE single-host CI workload completed 9,600 writes in 600 seconds with zero dropped iterations, failed requests or retries, a worker restart during the burst and a successful backlog drain. p95/p99 latency was 22.24/76.65 ms. This is lab CI evidence, not a production SLO or multi-host availability result. The post-merge main validation matrix is still running; do not equate PR-head checks with final release acceptance.
+
+**Current detailed assessment:** [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md). The latest main change is not yet a new published release. TTA remains opt-in, disconnected from scoring and tta_adapted=false; no detection-lift claim.
 
 ### Research findings remain bounded
 
