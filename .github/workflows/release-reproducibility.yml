@@ -139,3 +139,5 @@ jobs:
           retention-days: 30
 
 # rc.4-final-sweep: force this acceptance workflow to run on the final merged SHA.
+
+# Intentional exact-main release acceptance trigger: changes to this workflow rerun its gate on main.
