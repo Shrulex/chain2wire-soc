@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-27T18:36:22.620Z",
+  "updated_at": "2026-12-27T18:50:12.874Z",
   "last_audited_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
   "latest_release_tag": "v1.0.0-rc.4",
   "latest_release_target_sha": "b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0",
@@ -55,14 +55,6 @@
       "conclusion": "success",
       "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476495"
-    },
-    {
-      "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
-      "run_id": 52149476525,
-      "status": "in_progress",
-      "conclusion": null,
-      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476525"
     },
     {
       "workflow": "Live OSV SBOM compatibility",
@@ -159,6 +151,14 @@
       "conclusion": "success",
       "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
       "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476650"
+    },
+    {
+      "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
+      "run_id": 52149476525,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52149476525"
     }
   ],
   "security_audit": {
@@ -350,7 +350,40 @@
       "order_stable_rows": 50,
       "order_stable_fraction": 0.3012,
       "current_main_rerun_id": 52149476525,
-      "current_main_rerun_status": "in_progress"
+      "current_main_rerun_status": "success",
+      "current_main_artifact_id": 17994151188,
+      "current_main_artifact_zip_sha256": "5344f14d228fd26eca9c1029fefeac47ee7e1c6ba28a2f5c1f622789d43be2d6",
+      "current_main_report_sha256": "720c9c4b330670080e36f6cb03646c61d05b1879331a1ea2ebaa338ea7adf3db",
+      "dataset_csv_sha256": "27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d",
+      "qwen_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+      "aggregate": {
+        "n": 166,
+        "repository_groups": 42,
+        "tfidf_macro_f1": 0.2815466929413669,
+        "tfidf_group_bootstrap_95": [
+          0.2290639706588258,
+          0.3392885919574873
+        ],
+        "qwen_macro_f1": 0.08953194953194953,
+        "qwen_group_bootstrap_95": [
+          0.04840944114971854,
+          0.12997522783813695
+        ],
+        "calibrated_icj_macro_f1": 0,
+        "calibrated_icj_group_bootstrap_95": [
+          0,
+          0
+        ],
+        "calibrated_icj_coverage": 0,
+        "calibrated_icj_human_review_rate": 1,
+        "calibrated_icj_abstentions": 166,
+        "raw_judge_forward_macro_f1": 0.07078853046594981,
+        "raw_judge_reverse_macro_f1": 0.11465015709183002,
+        "order_stable": 50,
+        "order_stable_fraction": 0.30120481927710846,
+        "repo_group_disjoint_per_fold": true,
+        "no_test_fold_used_for_training_or_selection": true
+      }
     },
     "R4": {
       "status": "NEGATIVE_RESULT_VERIFIED",
@@ -480,5 +513,12 @@
     "trivy_high_critical_findings": 0,
     "artifact_id": 17992405722,
     "artifact_zip_sha256": "021dca536d4d136d729177330292c87de00e942a512317147a2df8e047b4c2aa"
+  },
+  "last_ci_matrix_summary": {
+    "total": 19,
+    "success": 19,
+    "failure": 0,
+    "in_progress": 0,
+    "head_sha": "ee5ee5595b6d6f26e2939242f898aa1a121dbc2b"
   }
 }
