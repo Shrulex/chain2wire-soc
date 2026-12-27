@@ -1,7 +1,6 @@
 import json
 import os
 import re
-import subprocess
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -11,10 +10,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs" / "FINAL_PROJECT_STATUS_AND_VERDICT.md"
 LEDGER = ROOT / "docs" / "AUTONOMOUS_STATE_LEDGER.json"
-
-
-def _git(*args):
-    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
 
 def _github_json(path):
@@ -57,16 +52,11 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
     assert all(item["head_sha"] == audited_sha for item in ledger["last_ci_matrix"])
     assert "**11 success, 1 failure, 3 in progress**" in report
 
-    # The ledger records its audited parent SHA; the containing commit is a descendant.
-    checkout_sha = _git("rev-parse", "HEAD")
-    assert re.fullmatch(r"[0-9a-f]{40}", checkout_sha)
-    subprocess.check_call(
-        ["git", "merge-base", "--is-ancestor", audited_sha, checkout_sha],
-        cwd=ROOT,
-    )
-
     # Verify current repository metadata directly in Actions, not against copied prose.
     if os.environ.get("GITHUB_ACTIONS") == "true":
+        current_sha = os.environ["GITHUB_SHA"]
+        commit = _github_json("commits/" + current_sha)
+        assert commit["parents"] and commit["parents"][0]["sha"] == audited_sha
         repository = _github_json("")
         actual_visibility = "private" if repository["private"] else "public"
         assert actual_visibility == ledger["repo_visibility"]
