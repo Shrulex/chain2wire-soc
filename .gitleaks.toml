@@ -30,3 +30,8 @@ description = "Commit-pinned false positive: fixed private Kubernetes service ho
 commits = ["7d67650b25371c8232890fb5bf4239990391c875"]
 paths = ['''^dashboard/lib/live-auth\.ts$''']
 regexes = ['''live-api''']
+
+[[rules.allowlists]]
+description = "Commit-pinned false positive: a deterministic 64-character synthetic SHA-256 fixture formatter in the SynthChain adapter unit test; the value is generated test data, not a credential. The current test uses hashlib over a fixture string."
+commits = ["5e49a6dc894f246937df80f311676c61f14d2179"]
+paths = ['''^tests/test_synthchain_reference_adapter\.py$''']
