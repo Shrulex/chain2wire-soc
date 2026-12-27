@@ -42,7 +42,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 ### Engineering and production boundary
 
-PR #319's exact-head LIVE 600-second CI workload passed with 9,600 writes, zero dropped iterations, zero failed requests/retries, a worker restart during the burst and successful backlog drain. p95/p99 latency was 22.24/76.65 ms. This is single-host CI lab evidence, not a production SLO or multi-host HA proof. The latest PR-head DEMO/LIVE, PostgreSQL, OIDC, security, clean-clone and browser checks passed; the post-merge main matrix is still running.
+PR #319's exact-head LIVE 600-second CI workload passed with 9,600 writes, zero dropped iterations, zero failed requests/retries, a worker restart during the burst and successful backlog drain. p95/p99 latency was 22.24/76.65 ms. This is single-host CI lab evidence, not a production SLO or multi-host HA proof. The latest PR-head DEMO/LIVE, PostgreSQL, OIDC, security, clean-clone and browser checks passed; the post-merge exact-main matrix on the PR #319 merge commit passed 16/16 push workflows.
 
 **Verdict: NOT 100% COMPLETE.** The engineering/lab acceptance work has materially advanced. R1/R2 research evidence remains incomplete. R3 is negative; R4 has no detection lift. Production LIVE remains NO-GO until independent off-site backup/key custody, separate-host DR/multi-host failover, external identity/DNS/certificates, independent penetration testing, authenticated LIVE browser acceptance and operator sign-off are completed.
 
