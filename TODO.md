@@ -1,6 +1,7 @@
 # Chain2Wire-SOC — execution and release tracker
 
 **Assessment date:** 27 December 2026.  
+**Tracker baseline:** `41511d45d10af76eee929df550c061cc9eb2e9bc`.  
 **Main SHA at this tracker update:** `a3dc485af505698a9b1cfcbb81204589079426f5`.  
 **Latest published research/lab prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag/release exists.  
 **Open PRs:** zero after merging PRs #317 and #319.  
