@@ -33,7 +33,7 @@ def _fixture(tmp_path: Path):
     }]
     audit = {
         "record_id": RECORD_ID,
-        "files": [{"key": "SynthChain-CCS26-AE.zip", "sha256": ARCHIVE_SHA256}],
+        "files": {"SynthChain-CCS26-AE.zip": {"sha256": ARCHIVE_SHA256}},
         "ioc_line_manifest": {
             "totals": {
                 **EXPECTED, "missing_or_ambiguous_files": 0, "out_of_range_lines": 0,
