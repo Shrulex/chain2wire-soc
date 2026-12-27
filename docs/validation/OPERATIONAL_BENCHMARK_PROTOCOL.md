@@ -9,7 +9,7 @@ The LIVE Compose acceptance now runs a 10-minute k6 profile:
 - Constant 10 ingestion requests/second for 600 seconds.
 - An additional ramping arrival-rate scenario beginning at minute five, ramping from 10 to 50 and back to 10 requests/second over 120 seconds.
 - A read request on every fifth ingestion iteration.
-- 80 short-lived per-VU Ingestor JWTs; no token values are written to logs.
+- 300 short-lived per-VU Ingestor JWTs; no token values are written to logs.
 - Worker container restart at the five-minute point while ingestion and reads continue.
 - Zero dropped k6 iterations, at least 9,500 ingestion requests, at least 1,800 reads, HTTP failure rate below 0.1%, and check success above 99.9%.
 - Before/after authenticated LIVE overview snapshots. The baseline is accepted only after telemetry, worker-processed and quarantine counters remain stable for five consecutive two-second polls.
@@ -53,7 +53,9 @@ During broker loss, partition metadata can lag leader movement. The sustained pr
 
 ### First 10-minute mixed-load attempt and capacity correction
 
-The first current-head run [#51575081507](https://github.com/Shrulex/chain2wire-soc/actions/runs/51575081507) exercised the full 600-second workload and worker restart. It produced 9,259 accepted writes and 1,868 overview reads with zero HTTP failures, 100% checks, and p95 669.1 ms, but reported 342 dropped iterations and missed the 9,500-write minimum. The burst profile reached 50 arrivals/second while the burst scenario was capped at 30 VUs; the sample shortfall is therefore treated as a real generator-capacity failure, not waived. The next attempt provisions 60 burst VUs and 80 distinct short-lived tokens (covering 10 steady VUs plus 60 burst VUs) and explicitly includes p(99) in the k6 summary statistics. The acceptance still requires zero dropped iterations and unchanged latency/error gates.
+The first current-head run [#51575081507](https://github.com/Shrulex/chain2wire-soc/actions/runs/51575081507) exercised the full 600-second workload and worker restart. It produced 9,259 accepted writes and 1,868 overview reads with zero HTTP failures, 100% checks, and p95 669.1 ms, but reported 342 dropped iterations and missed the 9,500-write minimum. The burst profile reached 50 arrivals/second while the burst scenario was capped at 30 VUs; the sample shortfall is therefore treated as a real generator-capacity failure, not waived. The next attempt provisions 60 burst VUs and 300 distinct short-lived tokens (covering the 150-VU steady and 150-VU burst scenario ceilings) and explicitly includes p(99) in the k6 summary statistics. The next attempt expands each k6 scenario to 150 preallocated/max VUs and provisions 300 distinct JWTs; the acceptance still requires zero dropped iterations and unchanged latency/error gates.
+
+The 27 December 2026 PR #323 LIVE run reached the full 600-second duration and completed the worker restart, but the unchanged zero-drop acceptance rejected 7 dropped iterations. The workflow correctly skipped post-load drain acceptance after the load gate failed, preserved diagnostics, and destroyed the ephemeral stack. This is a measured generator-capacity miss, not a reason to waive the zero-drop gate. The follow-up increases the two concurrent scenario ceilings from 100 to 150 VUs each and the unique tenant-scoped JWT pool from 200 to 300. Re-run and inspect actual k6 metrics before claiming the gate passes.
 
 
 ## Exact candidate measurements

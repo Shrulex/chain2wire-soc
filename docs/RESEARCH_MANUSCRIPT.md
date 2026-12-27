@@ -27,7 +27,8 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 **Boundary:** these are bounded CI results on the PR #319 merge commit. They do not establish independent R1/R2 research evidence or production external-operator acceptance. Any later documentation-only commit must receive its own exact-SHA validation before a release is tagged.
 
 
-**Current main SHA at assessment:** `b0170de2c77e9ad01d979889a9cde88c0c12e913`.  
+**Application code baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319).  
+**Latest documentation-only main SHA at start of this follow-up:** `c57a7ab8a2cd94743e02979d71e988cc4480fdd6`.  
 **Latest published prerelease:** [v1.0.0-rc.3](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.3). No v1.0.0-rc.4 tag or release exists.  
 **Latest reviewed engineering PRs:** #317 and #319 are merged. PR #317's exact-head checks passed 11/11. PR #319's exact-head checks passed 13/13, including PostgreSQL 17.6 (25/25), OIDC/RBAC, clean-clone, security, browser E2E, held-out TTA and DEMO/LIVE dual-runtime.  
 **Post-merge status:** the main-commit validation matrix on `b0170de2c77e9ad01d979889a9cde88c0c12e913` has completed successfully (16/16 push workflows passed). PR-head success is not a substitute for the final exact-main release matrix.  
@@ -35,7 +36,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 ### Bounded research conclusions
 
-- **R1 — PARTIAL.** SynthChain archive and IOC source-line audit is merged. It verifies 2,919 unique positive file-line references: 2,841 text lines, 78 binary Parquet references explicitly unsupported for line offsets; four text references point to blank lines; 685 of 2,837 non-empty text lines do not contain the literal indicator value. All 82,094 step-event source-file paths map to archive members, but no raw-line IDs exist in the CSV exports. Dataset admission remains NOT_ADMITTED; direct graph-versus-tabular effectiveness and cross-layer PR/build/container lineage remain open.
+- **R1 — PARTIAL.** SynthChain archive and IOC source-line audit is merged. It verifies 2,919 unique positive file-line references: 2,841 text lines, 78 binary Parquet references explicitly unsupported for line offsets; four text references point to blank lines; 685 of 2,837 non-empty text lines do not contain the literal indicator value. All 82,094 step-event source-file paths map to archive members, but no raw-line IDs exist in the CSV exports. Dataset admission remains NOT_ADMITTED. The seven-fold whole-scenario allocation is frozen in [SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json](research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json) and checked by a manifest-invariant test; the dataset adapter, paired graph-versus-tabular experiment and cross-layer PR/build/container lineage remain open.
 - **R2 — OPEN.** The verifier benchmark still lacks genuinely independent execution groups and blinded human-adjudicated ground truth.
 - **R3 — NEGATIVE RESULT PRESERVED.** TF-IDF macro-F1 0.2815 outperformed text-only LLM 0.0895; ICJ abstained on all 166 selected rows under the predeclared precision gate. This is safe referral, not automated triage success or workload reduction.
 - **R4 — SAFETY CONTROL PLANE MERGED; NO DETECTION LIFT.** LIVE PostgreSQL TTA quarantine now binds candidates to persisted drift snapshots and ordered feature names, separates stager/reviewer identities and supports append-only audit/rollback. Keep TTA opt-in and disconnected from scoring; do not claim efficacy without a validated model/normalization contract and independent experiment.
@@ -304,7 +305,7 @@ A leakage-aware, scenario-grouped positive-only protocol is recorded in [R1_SYNT
 
 ### R4 — test-time adaptation
 
-**Status: no detection lift; safe control plane only.** Frozen and pseudo-label-gated TTA had identical held-out recall/FPR in the reported TQH-C2 experiment. Confidence-only self-training admitted malicious updates in poisoning replay; trusted-feedback quarantine prevented unreviewed commits. TTA remains disabled (`tta_adapted=false`) and disconnected from scoring until a real checkpoint, exact feature-order/normalization contract, compatible transform and independent attack-family efficacy study exist. PR #313 adds a PostgreSQL-backed, JWT-governed quarantine path with separate Ingestor/Admin drift ingestion and Analyst/Admin staging, and requires persisted same-scenario drift evidence; it is not a detection-efficacy result.
+**Status: no detection lift; safe control plane only.** Frozen and pseudo-label-gated TTA had identical held-out recall/FPR in the reported TQH-C2 experiment. Confidence-only self-training admitted malicious updates in poisoning replay; trusted-feedback quarantine prevented unreviewed commits. TTA remains disabled (`tta_adapted=false`) and disconnected from scoring until a real checkpoint, exact feature-order/normalization contract, compatible transform and independent attack-family efficacy study exist. PR #319 merges the PostgreSQL-backed LIVE TTA control plane with verified JWT/revocation and role/tenant checks, persisted same-scenario drift evidence, ordered feature-snapshot equality, distinct authenticated stager/reviewer subjects, rationale, transactional audit and rollback. This is a safety/control-plane result, not scorer integration or detection efficacy.
 
 ### Engineering acceptance and operational scope
 

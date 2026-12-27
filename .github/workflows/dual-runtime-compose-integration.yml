@@ -1,4 +1,5 @@
 # Exact-main release evidence sweep: keep this gate reproducible on the immutable candidate commit.
+# LIVE k6 capacity is sized for 150 VUs in each concurrent scenario (300 unique JWTs total); zero dropped iterations remains mandatory.
 name: Dual-runtime Compose integration
 
 # Also execute this contract on main after merge so the release ledger is based on merged-commit evidence.
