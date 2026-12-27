@@ -460,3 +460,8 @@ A regression in the LIVE alert persistence SQL was also corrected: the alert ded
 Implementation and operations details: [LIVE dashboard workflow](docs/live/OPERATIONS.md#live-dashboard-workflow--zeek-and-late-arriving-context), [operator manual](docs/USER_OPERATOR_MANUAL.md), [LIVE production-readiness gates](docs/live/PRODUCTION_READINESS.md).
 
 The complete DEMO+LIVE Compose acceptance passed on commit `72a9d12713bb3f635b7085d30e49aef4539370e5` ([run 51085905695](https://github.com/Shrulex/chain2wire-soc/actions/runs/51085905695)). It includes incident/evidence durability across a full service restart, encrypted backup/restore, RLS and tenant, S3-prefix and Kafka-ACL isolation. The hosted Render Free services remain the legacy read-only synthetic showcase. They are not a deployed LIVE data plane; do not send real telemetry or expect hosted mutations. Full LIVE ingestion remains an isolated local/private Compose profile under the zero-purchase constraint.
+
+
+## Latest LIVE lab acceptance (27 December 2026)
+
+PR #324 retested the 600-second LIVE mixed-load profile after moving blocking ingestion work off the ASGI event loop. Exact-head run [#52078862711](https://github.com/Shrulex/chain2wire-soc/actions/runs/52078862711) recorded 9,600 accepted writes, zero drops, zero failed requests, zero retries, 1,951 reads, p95 22.758 ms and p99 128.839 ms; the worker restarted during burst and all writes persisted exactly once. This is single-host CI evidence, not production certification. The release gate requires all 15 workflows to pass on one exact main SHA.
