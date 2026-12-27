@@ -15,6 +15,7 @@ from typing import Any, Callable, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StrictBool, ValidationError, field_validator
+from starlette.concurrency import run_in_threadpool
 
 from services.ingestion.normalization import ParseError, TelemetryInputError, normalize_batch
 from services.ingestion.zeek_adapter import parse_zeek_conn_batch
@@ -295,21 +296,18 @@ def create_app(
         repo, _objects, _publisher = state(request)
         return repo.overview()
 
-    @app.post("/v1/telemetry")
-    async def ingest_telemetry(
+    def _process_telemetry_upload(
         request: Request,
-        response: Response,
-        x_source_format: str = Header(default="auto"),
-        x_source_name: str = Header(default="uploaded-live-telemetry"),
-        x_scenario_id: str | None = Header(default=None),
-        authorization: str | None = Header(default=None),
-    ) -> dict[str, Any]:
+        body: bytes,
+        x_source_format: str,
+        x_source_name: str,
+        x_scenario_id: str | None,
+        authorization: str | None,
+    ) -> tuple[int, dict[str, Any]]:
+        """Run blocking LIVE dependencies outside the ASGI event loop."""
         fingerprint = authenticate(authorization, "telemetry:write", request)
         repo, objects, bus = state(request)
         rate_limit(repo, "telemetry:write", fingerprint, config.telemetry_rpm)
-        body = await request.body()
-        if not body:
-            raise HTTPException(status_code=422, detail="telemetry upload must not be empty")
 
         record_type = "security_telemetry"
         try:
@@ -393,8 +391,7 @@ def create_app(
                     "raw_sha256": raw.sha256,
                 },
             )
-        response.status_code = 202 if not errors else 207
-        return {
+        result = {
             "mode": "LIVE",
             "tenant_id": "LIVE",
             "raw_object": {"bucket": raw.bucket, "key": raw.key, "sha256": raw.sha256, "size_bytes": raw.size_bytes},
@@ -410,6 +407,31 @@ def create_app(
             "record_type": record_type,
             "note": "LIVE records are queued for continuous worker processing; incidents are created only from explicit correlated code/flow alerts.",
         }
+        return (202 if not errors else 207), result
+
+    @app.post("/v1/telemetry")
+    async def ingest_telemetry(
+        request: Request,
+        response: Response,
+        x_source_format: str = Header(default="auto"),
+        x_source_name: str = Header(default="uploaded-live-telemetry"),
+        x_scenario_id: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        body = await request.body()
+        if not body:
+            raise HTTPException(status_code=422, detail="telemetry upload must not be empty")
+        status_code, result = await run_in_threadpool(
+            _process_telemetry_upload,
+            request,
+            body,
+            x_source_format,
+            x_source_name,
+            x_scenario_id,
+            authorization,
+        )
+        response.status_code = status_code
+        return result
 
     @app.post("/v1/context")
     def ingest_context(
