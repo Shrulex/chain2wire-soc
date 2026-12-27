@@ -244,6 +244,14 @@ def build_ioc_line_manifest(
                 raw_value = ioc.get("value")
                 indicator_value = str(raw_value).strip() if raw_value is not None else ""
                 for raw_line in raw_lines:
+                    # Do not let bools (int subclasses) or floats be silently
+                    # coerced into a different publisher line reference.
+                    if isinstance(raw_line, bool) or not isinstance(raw_line, (int, str)):
+                        invalid_lines += 1
+                        continue
+                    if isinstance(raw_line, str) and not raw_line.strip().isdigit():
+                        invalid_lines += 1
+                        continue
                     try:
                         line_number = int(raw_line)
                     except (TypeError, ValueError):
