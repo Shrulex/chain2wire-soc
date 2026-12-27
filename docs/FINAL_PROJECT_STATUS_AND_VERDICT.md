@@ -1,5 +1,67 @@
 # Chain2Wire-SOC — final project status and verdict
 
+## Current exact-main baseline — 27 December 2026
+
+**Default branch:** `main`  
+**Exact HEAD:** `b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0`  
+**Latest merged PR:** [#325 — final RC4 notes and status reconciliation](https://github.com/Shrulex/chain2wire-soc/pull/325), squash merge at this exact HEAD.  
+**Open PRs at verification:** 0.  
+**Latest research/lab prerelease:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4). The annotated tag targets this exact commit; it is unsigned and is a prerelease, not a production release.
+
+### Exact-head CI and release evidence
+
+All **15/15 required push workflows** completed successfully on `b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0`. The exact-main release-gate workflow [#52138208621](https://github.com/Shrulex/chain2wire-soc/actions/runs/52138208621) also passed and published RC.4.
+
+- [Core CI — run #52134465718](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465718)
+- [Dependency security audit — run #52134465623](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465623)
+- [Dual-runtime Compose — run #52134465679](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465679)
+- [Keycloak OIDC/RBAC — run #52134465741](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465741)
+- [Three-broker Redpanda HA — run #52134465720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465720)
+- [Clean-clone reproducibility — run #52134465641](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465641)
+- [Off-host PostgreSQL backup/cross-runner restore — run #52134465613](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465613)
+- [Local LIVE TLS reverse-proxy — run #52134465573](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465573)
+- [Kubernetes LIVE manifests — run #52134465673](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465673)
+- [CISA KEV compatibility — run #52134465674](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465674)
+- [Deterministic-verifier ablation — run #52134465616](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465616)
+- [TQH-C2 TTA evaluation — run #52134465612](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465612)
+- [TQH-C2 GraphSAGE evaluation — run #52134465614](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465614)
+- [Optional GNN tests — run #52134465685](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465685)
+- [Bastet ICJ triage evaluation — run #52134465719](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465719)
+
+### LIVE integration evidence on this exact HEAD
+
+[Dual-runtime Compose run #52134465679](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465679) passed DEMO and LIVE. The ten-minute synthetic LIVE mixed-load test recorded:
+
+- 9,599 accepted writes and 1,950 overview reads (11,549 HTTP requests total).
+- 0 dropped iterations, 0 failed requests, 0 transient retries; 100% of 11,549 checks passed.
+- p95 30.735 ms; p99 184.452 ms; maximum 378.081 ms.
+- Worker restarted during the burst; all 9,599 accepted writes were processed exactly once. Post-restart backlog drain was 0.00859 seconds.
+
+This is an ephemeral single-host GitHub Actions lab result, not production capacity, multi-host availability or a production SLO.
+
+The [off-host encrypted PostgreSQL backup/cross-runner restore run #52134465613](https://github.com/Shrulex/chain2wire-soc/actions/runs/52134465613) passed remote read-back checksum verification and restored a synthetic three-row PostgreSQL fixture on a separate GitHub-hosted runner with matching fingerprint (0.253 seconds). This is stronger CI recovery evidence, but it does not prove independently administered production storage, offline key custody, retention controls or restore after loss of an operator-owned failure domain.
+
+### Research results on the exact main SHA
+
+- **R1 — NOT ADMITTED / not proven.** The latest SynthChain v4 archive was acquired from Zenodo record 23884315 (37,510,303 bytes; SHA-256 `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`). The byte-level audit identifies 2,919 unique publisher IOC-positive file-line references: 2,152 non-empty text-line references contain the literal IOC value, 685 do not, 78 point to Parquet offsets, and 4 point to blank lines. The 82,094 step-event rows still lack stable source-line identifiers. These are audit facts, not independent benign labels. The dataset-specific R1 adapter and paired graph/tabular efficacy experiment remain incomplete; no negative labels are inferred.
+- **R2 — OPEN.** Intake validation and reviewer-separation protocol are implemented. Distinct vulnerable/benign execution groups and blinded independent human adjudication are still missing. Existing verifier rows reuse execution groups and cannot support an independent accuracy claim.
+- **R3 — NEGATIVE RESULT.** On 166 selected single-tag Bastet findings across 42 repository groups, TF-IDF/LinearSVC achieved macro-F1 0.2815 (group-bootstrap 95% CI 0.2291–0.3393); text-only Qwen 0.5B achieved 0.0895 (95% CI 0.0484–0.1300). The predeclared ICJ Judge stability/precision gate abstained on all 166 test rows (0% automated coverage; 100% human-review rate). The raw forward-order Judge diagnostic remains class-collapsed/order-sensitive. This is not validated autonomous SOC triage.
+- **R4 — SAFETY CONTROLS, NO DETECTION LIFT.** On 11,528 TQH-C2 flows, frozen and pseudo-label-gated TTA had identical recall 2.2912%, FPR 1.3384%, precision 26.01% and F1 0.0421. Confidence-only self-training accepted 3 malicious updates in the ordinary replay and 100/9,820 under forced drift; durable quarantine committed zero unreviewed updates and supported rollback. The separate CESNET benign cohort has no attack labels; temporal calibration brought GraphSAGE and edge-logistic FPR to approximately 4.82% and 4.81%, respectively, so no attack-recall claim is possible. Keep `tta_adapted=false` and TTA disconnected from live scoring until a validated checkpoint and exact feature/normalization contract exist.
+
+### Overall verdict
+
+**Engineering/lab release:** the exact-main 15-workflow matrix passed and RC.4 was published. The repo has substantial DEMO/LIVE integration, durable evidence, authentication/tenant controls, browser-tested read-only dashboard, security checks, and reproducible single-host failure-recovery tests.
+
+**Research:** not complete. The central cross-layer provenance-plus-deterministic-verification hypothesis is not proven. R1 and R2 remain the critical academic blockers; R3 is a retained negative result; R4 is a safety-control result without measured detection lift.
+
+**Production LIVE:** NO-GO / not certified. Still required: independently administered off-site backups and offline key custody; separate-host restore and multi-host/multi-zone failover; external IdP/DNS/certificates/secrets governance; independent penetration test and retest; authenticated LIVE browser acceptance; monitoring/SLO and incident-response ownership; and operator sign-off. The public Render deployment remains a read-only synthetic showcase. The zero-purchase constraint remains respected.
+
+---
+
+## Historical project-status snapshot (superseded by the exact-main section above)
+
+The material below records earlier PR #323/#324 and PR #319 baselines. Its commit SHAs, release-tag state, workflow counts and historical metrics must not be interpreted as the current main/release status. They are retained as an audit trail.
+
 ## PR #323 merged — expanded LIVE acceptance passed (27 December 2026)
 
 **Merged main commit:** `4b35f0fb44e15bf63c1e3350287820254217b20d` (squash merge of PR #323; PR head `6ab6e57b45a30a52d2a22abcfbaf345744d8067b`). The PR head passed **14/14 check-runs across 8 workflows** before merge. The expanded LIVE mixed-load acceptance passed on that exact PR head.
