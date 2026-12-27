@@ -14,19 +14,34 @@ def _fixture(tmp_path: Path):
         Path("docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json").read_text(encoding="utf-8")
     )
     records = []
-    scenarios = list(SCENARIOS)
-    for index in range(EXPECTED["mapped_lines"]):
-        status = (
-            "literal_substring_match" if index < EXPECTED["lines_with_indicator_substring_match"]
-            else "empty" if index < EXPECTED["lines_with_indicator_substring_match"] + EXPECTED["empty_lines"]
-            else "no_literal_substring_match"
-        )
-        scenario = scenarios[index % len(scenarios)]
-        records.append({
-            "scenario": scenario, "archive_member": f"sanidata/{scenario.lower()}/fixture.csv",
-            "line_number_1_indexed": index + 1, "source_line_sha256": hashlib.sha256(f"fixture-source-line-{index}".encode()).hexdigest(),
-            "ioc_types": ["FIXTURE_ONLY"], "literal_value_match": status,
-        })
+    scenario_counts = {
+        "SC1": (612, 44), "SC2": (0, 0), "SC3": (288, 1),
+        "SC4": (22, 29), "SC5": (334, 499), "SC6": (346, 31),
+        "SC7": (550, 85),
+    }
+    index = 0
+    blank_remaining = EXPECTED["empty_lines"]
+    for scenario, (positive_count, unknown_count) in scenario_counts.items():
+        for _ in range(positive_count):
+            records.append({
+                "scenario": scenario, "archive_member": f"sanidata/{scenario.lower()}/fixture.csv",
+                "line_number_1_indexed": index + 1,
+                "source_line_sha256": hashlib.sha256(f"fixture-source-line-{index}".encode()).hexdigest(),
+                "ioc_types": ["FIXTURE_ONLY"], "literal_value_match": "literal_substring_match",
+            })
+            index += 1
+        for _ in range(unknown_count):
+            status = "empty" if blank_remaining else "no_literal_substring_match"
+            if blank_remaining:
+                blank_remaining -= 1
+            records.append({
+                "scenario": scenario, "archive_member": f"sanidata/{scenario.lower()}/fixture.csv",
+                "line_number_1_indexed": index + 1,
+                "source_line_sha256": hashlib.sha256(f"fixture-source-line-{index}".encode()).hexdigest(),
+                "ioc_types": ["FIXTURE_ONLY"], "literal_value_match": status,
+            })
+            index += 1
+    assert blank_remaining == 0 and len(records) == EXPECTED["mapped_lines"]
     file_reports = [{
         "scenario": "SC2", "archive_member": "sanidata/sc2/fixture.parquet",
         "unsupported_line_references": EXPECTED["unsupported_binary_line_references"],
