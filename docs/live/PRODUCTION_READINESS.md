@@ -1,6 +1,35 @@
 # LIVE production readiness and acceptance gates
 
-## Current verified position — 25 December 2026
+## Current audit snapshot — 27 December 2026
+
+**Audited main parent SHA:** `7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c`. Exact-main matrix at this snapshot: 11/15 success, one security failure caused by a single Gitleaks generic-api-key false positive in a deterministic test fixture, and three workflows in progress. PR #329 contains an exact commit/path allowlist for that verified non-secret fixture; its PR-head security workflow passed. No production release was published; RC.4 remains a prerelease targeting an older commit.
+
+**Production LIVE decision: NO-GO.** The passing lab integrations do not certify production. The operator sign-off checklist at [PRODUCTION_OPERATOR_SIGNOFF.md](PRODUCTION_OPERATOR_SIGNOFF.md) remains mandatory.
+
+### Current external acceptance gates
+
+- [ ] Independent penetration test and retest with signed findings and remediation evidence.
+- [ ] Production OIDC/IdP provisioning, issuer/audience/JWKS governance, role/tenant administration and revocation ownership.
+- [ ] Operator-owned DNS, publicly trusted/approved TLS certificate, renewal and expiry monitoring.
+- [ ] External secret custody, least-privilege identities, rotation and break-glass process.
+- [ ] Separately administered off-host backup destination, retention/Object Lock policy where required, offline age key custody and repeated host-loss restore drills.
+- [ ] Multi-host/multi-zone broker/database/object-store failover with measured RPO/RTO and production SLOs.
+- [ ] Authenticated LIVE browser acceptance, monitoring/alert routing, incident-response ownership and named operator sign-off.
+- [ ] Independent detector effectiveness evaluation on representative, independently labelled data. Current R1–R4 results do not support production detection claims.
+
+### Current research/engineering boundary
+
+- R1 SynthChain positive-only adapter is verified; the paired graph/tabular experiment is blocked on an exact source-row crosswalk for 82,094 publisher step-event rows. Unknowns remain unknown.
+- R2 scoring kit is merged; independent human adjudication and custodian attestation remain external.
+- R3 remains a negative ICJ taxonomy-classification result; the Judge abstained on all 166 selected findings (0% coverage).
+- R4 TTA showed no detection lift. `tta_adapted=false` remains locked and TTA stays out of LIVE scoring.
+- The repository has runbooks for OIDC, TLS, off-site backup, key custody, operations and production sign-off. Their presence is not evidence that external controls are provisioned.
+
+No paid service, cloud billing or subscription is required by the repository. No operator-owned external account, IdP, certificate, off-site destination, offline key custodian or independent audit is asserted to exist.
+
+---
+
+## Historical verified position — 25 December 2026 (superseded)
 
 **Exact main snapshot:** `197128b2e9f9bff670a29caa44ae54d32d87f34d`.  
 **Published research/lab prerelease:** [v1.0.0-rc.2](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.2).  
