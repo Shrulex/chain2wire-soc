@@ -52,7 +52,7 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
     assert ledger["repo_visibility"] in report
     assert len(ledger["last_ci_matrix"]) == 19
     assert all(item["head_sha"] == audited_sha for item in ledger["last_ci_matrix"])
-    assert "**18 success, 0 failure, 1 in progress**" in report
+    assert "**19 success, 0 failure, 0 in progress**" in report
 
     # Verify current repository metadata directly in Actions, not against copied prose.
     if os.environ.get("GITHUB_ACTIONS") == "true":
