@@ -4,8 +4,8 @@
   "last_audited_sha": "b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d",
   "latest_release_tag": "v1.0.0-rc.5",
   "latest_release_target_sha": "756aab9fbc4743a5d5c60dd2796235349a504411",
-  "repo_visibility": "private",
-  "visibility_expected_by_project_context": "private",
+  "repo_visibility": "public",
+  "visibility_expected_by_project_context": "public",
   "active_prs": [
     331,
     332,
@@ -173,7 +173,7 @@
   "fallbacks_triggered": [
     {
       "task_id": "P0_visibility",
-      "path": "GitHub metadata confirms visibility=public. The supplied visibility decision remained an unselected template and immutable instructions prohibit visibility mutation; no change made."
+      "path": "Owner explicitly confirmed the repository was changed to public. Live GitHub metadata confirms visibility=public; audit ledger and report reconciled."
     },
     {
       "task_id": "R1_adapter_schema_fixture",
