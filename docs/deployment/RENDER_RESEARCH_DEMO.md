@@ -42,28 +42,27 @@ Free services may spin down after inactivity, use ephemeral storage, and share w
 - Flow drift observations remain informational context and cannot create an incident or change disposition.
 - No model is trained or loaded, and synthetic M8 scenarios are not detection-performance evidence.
 
-## Current deployment snapshot (13 December 2026, 06:44 UTC)
+## Current deployment snapshot (28 December 2026, 13:37 UTC)
 
-Both existing Chain2Wire services are one-instance Free web services in Singapore and Render reports both as `live`:
+Both Chain2Wire services are one-instance Free web services in Singapore. Live Render metadata confirms both are `live`, use automatic deployment with the `checksPass` trigger, and point at the public GitHub repository's `main` branch. Their currently live deploys both use audited main commit `b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d`.
 
 - **API:** https://chain2wire-soc-api-y299.onrender.com  
-  Service ID: `srv-dcd9udbl550s73cnj040` · Free · Singapore  
-  Live deploy: `dep-dcf3q76tlv9c73caaf9g` · API code commit `5ae4927`  
-  Runtime configuration: `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true`, `SOC_PUBLIC_READ_ONLY=true`. The demo-mode setting was applied to this existing service and its deploy log records application startup and `Your service is live`.
+  Service ID: `srv-dcd9udbl550s73cnj040` · Free · Singapore · health check `/healthz`  
+  Live deploy: `dep-dcp0u5lckfvc73alb8og` · commit `b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d` · Render status `live`.
+  Runtime environment-variable names: `SOC_API_READ_TOKEN`, `SOC_DATABASE_PATH`, `SOC_DEMO_MODE`, `SOC_PUBLIC_READ_ONLY`, `SOC_READ_ONLY`.
 
 - **Dashboard:** https://chain2wire-soc-dashboard-y299.onrender.com  
-  Service ID: `srv-dcd9ut3l550s73cnl4mg` · Free · Singapore  
-  Live deploy: `dep-dcf3t1dg1s2s739bugag` · merged main commit `1949371`  
-  Render logs record a successful Next.js production build, `Ready`, and `Your service is live`.
+  Service ID: `srv-dcd9ut3l550s73cnl4mg` · Free · Singapore · health check `/api/health`  
+  Live deploy: `dep-dcp0u5lckfvc73alb8t0` · commit `b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d` · Render status `live`.
+  Runtime environment-variable names: `NODE_ENV`, `SOC_API_BASE_URL`, `SOC_API_READ_TOKEN`, `SOC_CANDIDATES_UI_TOKEN`.
 
-The hosted API seeds eight synthetic scenarios, seven correlated incidents and one drift-only observation. These are walkthrough fixtures, not real detections or model outputs. The public API remains read-only; the hosted SQLite database is `/tmp/chain2wire-soc.sqlite3` and is ephemeral.
+Secret values were not read. The dashboard has no `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`; the API has no `SOC_CANDIDATE_WRITE_TOKEN`. Hosted telemetry uploads and candidate writes therefore remain disabled by configuration. The graph-analysis and npm package-analysis services remain local-only.
 
-The Render environment-variable **name** inventory contains `SOC_API_READ_TOKEN` on the API and dashboard and `SOC_CANDIDATES_UI_TOKEN` on the dashboard. Secret values were not read. The dashboard does not have `INGEST_API_BASE_URL` or `INGEST_API_TOKEN`, and the API does not have `SOC_CANDIDATE_WRITE_TOKEN`; hosted telemetry uploads and candidate writes remain disabled. The graph-analysis and npm package-analysis services are local-only.
+The hosted API seeds eight synthetic scenarios, seven correlated incidents and one drift-only observation. These are walkthrough fixtures, not real detections or model outputs. The public API remains read-only; the hosted SQLite database is `/tmp/chain2wire-soc.sqlite3` and is ephemeral. The Render workspace still contains only these two Chain2Wire services plus the separate ForgeAI service; no Chain2Wire Postgres, Key Value, queue, worker, model service or paid resource was created.
 
-The updated verifier passed in GitHub PR CI against local production API/dashboard processes, including the seeded and empty data-mode contracts and blocked mutations. A fresh public-URL smoke was not executed from this environment because the Render host was not reachable from the web/runtime network; Render deployment logs verify service startup, not external HTTP reachability. Do not describe this as a fresh public-route smoke test.
+Read-only Render log queries for the preceding seven-day window returned no application error logs and no 5xx request logs for either service. CPU, memory, request-count and latency metrics returned no datapoints, so this is not a measured availability or performance claim. The external HTTP probe from this execution environment could not be completed; Render's `live` deploy status and logs verify deployment state, not a fresh end-to-end public-route smoke test.
 
 No Render resource, database, queue, worker, model service, paid plan, payment method or billing setting was added or changed.
-
 ## Historical operational verification before PR #116 (12 December 2026)
 
 The latest public verification ran from GitHub-hosted Ubuntu after both services deployed main commit bb12b3b6a5dbfa2f6dfe6c6f7a754d6d0515150d:
