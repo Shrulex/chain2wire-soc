@@ -22,7 +22,7 @@ live = [
   "PyJWT[crypto]>=2.10,<3",
 ]
 encrypted-storage = [
-  "sqlcipher3>=0.6.5,<0.7",
+  "sqlcipher3>=0.6.5,<0.8",
 ]
 service = [
   "fastapi>=0.115,<1",
