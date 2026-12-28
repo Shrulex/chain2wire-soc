@@ -57,7 +57,9 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
             # The live main ref may advance while the PR is running; comparing it
             # here makes otherwise-valid Dependabot and maintenance PRs fail.
             event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-            assert event["pull_request"]["base"]["sha"] == audited_sha
+            base_sha = event["pull_request"]["base"]["sha"]
+            ancestry = _github_json("compare/" + audited_sha + "..." + base_sha)
+            assert ancestry["status"] in {"ahead", "identical"}
         elif github_ref == "refs/heads/main":
             commit = _github_json("commits/" + os.environ["GITHUB_SHA"])
             assert commit["parents"] and commit["parents"][0]["sha"] == audited_sha
