@@ -437,7 +437,7 @@
       "interpretation": "Frozen graph model shows severe benign-domain shift (78.90% FPR). Validation-only W44-W46 temporal calibration reduces W47 FPR to 4.8193%, essentially equal to edge logistic 4.8143%; no graph advantage. CESNET contains no attack labels, so attack recall is not estimable."
     }
   },
-  "visibility_decision": "NO_CHANGE; repository remains public. Visibility mutation is prohibited by this run's hard boundary.",
+  "visibility_decision": "OWNER_AUTHORIZED_PUBLIC; live GitHub metadata confirms repository visibility=public.",
   "security_audit_main_7c0ab2": {
     "workflow_run_id": 52146060451,
     "conclusion": "failure",
