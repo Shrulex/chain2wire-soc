@@ -53,7 +53,11 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
         event_name = os.environ.get("GITHUB_EVENT_NAME")
         github_ref = os.environ.get("GITHUB_REF")
         if event_name == "pull_request":
-            assert _github_json("git/ref/heads/main")["object"]["sha"] == audited_sha
+            # A PR validates against the exact base snapshot it was opened against.
+            # The live main ref may advance while the PR is running; comparing it
+            # here makes otherwise-valid Dependabot and maintenance PRs fail.
+            event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+            assert event["pull_request"]["base"]["sha"] == audited_sha
         elif github_ref == "refs/heads/main":
             commit = _github_json("commits/" + os.environ["GITHUB_SHA"])
             assert commit["parents"] and commit["parents"][0]["sha"] == audited_sha
