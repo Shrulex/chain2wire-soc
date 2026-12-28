@@ -58,7 +58,7 @@ drift = [
   "river>=0.22,<1",
 ]
 research = [
-  "duckdb>=1.4,<2",
+  "duckdb>=1.4,<3",
   "tzdata>=2025.2,<2027",
   "scikit-learn>=1.4,<2",
 ]
