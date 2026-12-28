@@ -13,27 +13,27 @@
 
 | Workflow | Run | Status | Commit SHA |
 |---|---:|---|---|
-| Local LIVE TLS reverse-proxy acceptance | [#52157230254](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230254) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Dual-runtime Compose integration | [#52157230041](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230041) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Bastet real-data text-only vs ICJ triage evaluation | [#52157230008](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230008) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Kubernetes LIVE manifest validation | [#52157230044](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230044) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Live CISA KEV feed compatibility | [#52157229984](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157229984) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Chain2Wire-SOC optional GNN model tests | [#52157229989](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157229989) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Chain2Wire-SOC Dependency Security Audit | [#52157230043](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230043) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Deterministic verification provenance ablation | [#52157229991](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157229991) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Chain2Wire-SOC CI | [#52157230025](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230025) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Clean-clone release reproducibility | [#52157230011](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230011) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Keycloak OIDC identity lifecycle and RBAC integration | [#52157229974](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157229974) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Off-host encrypted PostgreSQL backup and cross-runner restore | [#52157230059](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230059) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| Three-broker Redpanda HA and failover acceptance | [#52157230019](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230019) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| TQH-C2 held-out encrypted-flow TTA evaluation | [#52157230075](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230075) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
-| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#52157230021](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230021) | success | 756aab9fbc4743a5d5c60dd2796235349a504411 |
+| Bastet real-data text-only vs ICJ triage evaluation | [#52241647540](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647540) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#52241647326](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647326) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Dual-runtime Compose integration | [#52241647282](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647282) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Local LIVE TLS reverse-proxy acceptance | [#52241647344](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647344) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Off-host encrypted PostgreSQL backup and cross-runner restore | [#52241647313](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647313) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Chain2Wire-SOC Dependency Security Audit | [#52241647362](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647362) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Chain2Wire-SOC optional GNN model tests | [#52241647401](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647401) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Kubernetes LIVE manifest validation | [#52241647373](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647373) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Live CISA KEV feed compatibility | [#52241647320](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647320) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Deterministic verification provenance ablation | [#52241647286](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647286) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Keycloak OIDC identity lifecycle and RBAC integration | [#52241647269](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647269) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Clean-clone release reproducibility | [#52241647331](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647331) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Chain2Wire-SOC CI | [#52241647432](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647432) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| Three-broker Redpanda HA and failover acceptance | [#52241647435](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647435) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
+| TQH-C2 held-out encrypted-flow TTA evaluation | [#52241647361](https://github.com/Shrulex/chain2wire-soc/actions/runs/52241647361) | success | b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d |
 
 ### Security and visibility
 
 - Security audit [#52157230043](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230043) passed on this SHA. Artifact ZIP SHA-256: 3abfa470335a7b682a672ab7bb6709b53918fef60a20418016086b27cba2ae97. Included Gitleaks JSON is empty (SHA-256 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570). Trivy reports and SBOM are included.
 - Gitleaks is not a PII detector. Independent review of repository history and committed artifacts remains required.
-- Repository visibility remains public; no visibility setting was changed.
+- Repository visibility is private, confirmed from live GitHub repository metadata after owner restoration.
 
 ### Research evidence
 
@@ -50,7 +50,7 @@ Operator runbooks exist for readiness, sign-off, offsite backup, key custody/rot
 
 ### Release and snapshot semantics
 
-RC.5 is published and points to this audited parent SHA. No production v1.0.0 release is claimed. This report and ledger identify the audited parent SHA; the containing PR merge commit and its exact-head workflow matrix must be reported separately.
+RC.5 is published and targets `756aab9fbc4743a5d5c60dd2796235349a504411`; this later audit snapshot is main SHA `b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d`. No production v1.0.0 release is claimed. This report and ledger identify the audited parent SHA; the containing PR merge commit and its exact-head workflow matrix must be reported separately.
 
 ---
 ## Historical project-status snapshot (superseded by the exact-main section above)
