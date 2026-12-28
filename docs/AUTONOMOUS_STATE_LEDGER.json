@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28T11:57:32Z",
+  "updated_at": "2026-12-28T13:41:30.668Z",
   "last_audited_sha": "b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d",
   "latest_release_tag": "v1.0.0-rc.5",
   "latest_release_target_sha": "756aab9fbc4743a5d5c60dd2796235349a504411",
@@ -203,26 +203,6 @@
   "external_blockers": [
     {
       "id": "P0_PII_REVIEW",
-      "required_action": "Have an independent reviewer inspect repository history and committed artifacts for personal data/PII and document the review. Gitleaks is a secret scanner, not a PII detector.",
-      "why": "No dedicated automated PII scan is configured; a zero-finding secret scan does not certify absence of PII."
-    },
-    {
-      "id": "R1_STEP_EVENT_CROSSWALK",
-      "required_action": "Obtain a publisher/custodian crosswalk for the 82,094 case-evidence rows mapping each step-event row hash to an exact source archive member and stable source_record_id or one-indexed physical line. For Parquet, provide a documented row-group/row-index contract; do not reinterpret byte offsets as row indices.",
-      "why": "Current v4 release resolves step-event rows only to archive members, not exact raw event rows. Timestamp-only or endpoint joins would be ambiguous/contextual. Without this crosswalk the pre-registered paired graph/tabular experiment cannot be defensibly executed."
-    },
-    {
-      "id": "R2_HUMAN_ADJUDICATION",
-      "required_action": "Independent custodians/reviewers complete docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv, run `python -m eval.validate_r2_adjudication_intake --csv docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv --protocol docs/research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md`, then supply custodian attestation and frozen test predictions for `python -m eval.score_r2_verifier_ablation --intake docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv --protocol docs/research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md --attestation path/to/independent-custodian-attestation.json --predictions path/to/frozen-test-predictions.csv --output artifacts/research/r2-scoring-report.json`.",
-      "why": "Human ground truth, independent execution groups and reviewer blinding cannot be created or authenticated by CI."
-    },
-    {
-      "id": "P5_PRODUCTION_ACCEPTANCE",
-      "required_action": "Complete independent penetration test/retest, external IdP/DNS/TLS/secrets governance, independently administered off-host DR and offline key custody, multi-host/multi-zone failover and SLO validation, authenticated LIVE browser acceptance, monitoring/incident-response ownership and operator sign-off.",
-      "why": "Single-host CI and repository artifacts cannot certify independently operated production controls."
-    },
-    {
-      "id": "P0_PII_REVIEW",
       "required_action": "Independent reviewer must inspect repository history and committed artifacts for personal data/PII and record a signed review. Gitleaks is a secret scanner, not a PII detector.",
       "why": "No dedicated PII detector or independent human review exists; a clean secret scan cannot certify absence of PII."
     },
@@ -235,6 +215,11 @@
       "id": "R2_HUMAN_ADJUDICATION",
       "required_action": "Complete docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv, run python -m eval.validate_r2_adjudication_intake --csv docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv --protocol docs/research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md, then supply custodian attestation and frozen test predictions for python -m eval.score_r2_verifier_ablation --intake docs/research/R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv --protocol docs/research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md --attestation path/to/independent-custodian-attestation.json --predictions path/to/frozen-test-predictions.csv --output artifacts/research/r2-scoring-report.json.",
       "why": "Human ground truth, independent execution groups and reviewer blinding cannot be created or authenticated by CI."
+    },
+    {
+      "id": "P5_PRODUCTION_ACCEPTANCE",
+      "required_action": "Complete independent penetration test/retest, external IdP/DNS/TLS/secrets governance, independently administered off-host DR and offline key custody, multi-host/multi-zone failover and SLO validation, authenticated LIVE browser acceptance, monitoring/incident-response ownership and operator sign-off.",
+      "why": "Single-host CI and repository artifacts cannot certify independently operated production controls."
     }
   ],
   "research": {
