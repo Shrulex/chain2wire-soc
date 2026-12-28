@@ -2,12 +2,12 @@
 
 ## Current audit snapshot — 28 December 2026
 
-**Audited main parent SHA:** 756aab9fbc4743a5d5c60dd2796235349a504411.
-**Visibility:** public on live GitHub metadata; no visibility change was made.
+**Audited main parent SHA:** b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d.
+**Visibility:** private, verified on live GitHub metadata.
 **Open PRs at snapshot:** 4 (Dependabot PRs #331–#334).
 **Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), exact tag target 756aab9fbc4743a5d5c60dd2796235349a504411; lab prerelease only.
 
-Exact-main push matrix: **15 success, 0 failure, 0 in progress**. See the [final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
+Exact-main push matrix: **15 success, 0 failure, 0 in progress** on the exact audited SHA. See the [final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
 
 - **Security:** run #52157230043 passed; Gitleaks JSON empty. Trivy/SBOM artifacts retained. PII still needs independent review.
 - **R1:** SynthChain adapter verified; 2,152 IOC positives and 767 UNKNOWN references; paired experiment blocked on exact source-row crosswalk.
