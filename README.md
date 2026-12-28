@@ -2,17 +2,17 @@
 
 ## Current audit snapshot — 28 December 2026
 
-**Audited main parent SHA:** 756aab9fbc4743a5d5c60dd2796235349a504411.
-**Visibility:** public on live GitHub metadata; no visibility change was made.
+**Audited main parent SHA:** b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d.
+**Visibility:** public, verified on live GitHub metadata.
 **Open PRs at snapshot:** 4 (Dependabot PRs #331–#334).
 **Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), exact tag target 756aab9fbc4743a5d5c60dd2796235349a504411; lab prerelease only.
 
-Exact-main push matrix: **15 success, 0 failure, 0 in progress**. See the [final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
+Exact-main push matrix: **15 success, 0 failure, 0 in progress** on the exact audited SHA. See the [final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
 
-- **Security:** run #52157230043 passed; Gitleaks JSON empty. Trivy/SBOM artifacts retained. PII still needs independent review.
+- **Security:** run #52241647362 passed; Gitleaks JSON empty. Trivy/SBOM artifacts retained. PII still needs independent review.
 - **R1:** SynthChain adapter verified; 2,152 IOC positives and 767 UNKNOWN references; paired experiment blocked on exact source-row crosswalk.
 - **R2:** Custodian-gated scoring kit merged; independent human adjudication remains required.
-- **R3:** Current-main run #52157230008 reproduced TF-IDF 0.28155, Qwen 0.08953, calibrated ICJ 0.00000 with 0% coverage and 100% human review.
+- **R3:** Exact-main audit run #52241647540 reproduced TF-IDF 0.28155, Qwen 0.08953, calibrated ICJ 0.00000 with 0% coverage and 100% human review.
 - **R4:** No detection lift: recall 2.2912%, FPR 1.3384%, F1 0.0421; tta_adapted=false remains locked.
 - **GraphSAGE transfer:** Frozen CESNET FPR 78.90%; calibrated W47 GraphSAGE 4.8193% versus edge-logistic 4.8143%. CESNET has no attack labels.
 - **LIVE lab benchmark:** run #52157230041 passed: 9,600 writes, p95 65.406 ms, p99 166.681 ms, zero dropped iterations/failures/retries. Single-host CI only.
@@ -73,7 +73,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 **Current audited main HEAD:** `7a0b5a90440513271b276737aea5f269d32ce3bf`; 15/15 push-triggered release-gate workflows pass on this exact SHA; open PR count was 0. The full latest-run matrix, security scan hashes, current research evidence and external blockers are recorded in [docs/AUTONOMOUS_STATE_LEDGER.json](docs/AUTONOMOUS_STATE_LEDGER.json) and [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).
 
-**Repository visibility alert:** GitHub currently reports this repository as `public`, while the project context expects `private`. Restore private visibility in GitHub repository Settings before further release publication. Full-history Gitleaks on the audited SHA reported zero findings; do not interpret that as a reason to ignore the visibility mismatch.
+**Repository visibility:** The owner explicitly authorized public visibility on 28 December 2026. GitHub metadata confirms `public`; this is the current intended state. Full-history Gitleaks on the audited SHA reported zero findings, but that is not a PII review or a substitute for safe public-repository hygiene.
 
 **Latest R3 result:** [Four-fold repository-disjoint Bastet/ICJ evaluation](docs/research/BASTET_ICJ_FOUR_FOLD_RESULTS_2026-12-27.md). The calibrated ICJ Judge abstained on all 166 findings (0% coverage); TF-IDF remains stronger. This is a negative taxonomy-classification result, not proof of end-to-end SOC incident triage.
 
