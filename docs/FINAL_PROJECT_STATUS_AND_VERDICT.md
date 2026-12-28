@@ -3,7 +3,7 @@
 ## Current audited snapshot — 28 December 2026
 
 **Audited main SHA:** b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d (exact main snapshot before this reconciliation PR).
-**Repository visibility:** private (verified from live GitHub metadata after the owner restored it).
+**Repository visibility:** public (verified from live GitHub metadata after the owner changed visibility).
 **Open PRs at snapshot:** 4 — Dependabot PRs #331–#334.
 **Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), annotated tag target 756aab9fbc4743a5d5c60dd2796235349a504411. RC.5 is a research/lab prerelease, not a production release.
 
@@ -33,7 +33,7 @@
 
 - Security audit [#52157230043](https://github.com/Shrulex/chain2wire-soc/actions/runs/52157230043) passed on this SHA. Artifact ZIP SHA-256: 3abfa470335a7b682a672ab7bb6709b53918fef60a20418016086b27cba2ae97. Included Gitleaks JSON is empty (SHA-256 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570). Trivy reports and SBOM are included.
 - Gitleaks is not a PII detector. Independent review of repository history and committed artifacts remains required.
-- Repository visibility is private, confirmed from live GitHub repository metadata after owner restoration.
+- Repository visibility is public, confirmed from live GitHub repository metadata after owner authorization.
 
 ### Research evidence
 
