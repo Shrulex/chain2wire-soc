@@ -42,7 +42,7 @@ Free services may spin down after inactivity, use ephemeral storage, and share w
 - Flow drift observations remain informational context and cannot create an incident or change disposition.
 - No model is trained or loaded, and synthetic M8 scenarios are not detection-performance evidence.
 
-## Current deployment snapshot (28 December 2026, 13:37 UTC)
+## Current deployment snapshot (28 December 2026, 13:43 UTC)
 
 Both Chain2Wire services are one-instance Free web services in Singapore. Live Render metadata confirms both are `live`, use automatic deployment with the `checksPass` trigger, and point at the public GitHub repository's `main` branch. Their currently live deploys both use audited main commit `b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d`.
 
