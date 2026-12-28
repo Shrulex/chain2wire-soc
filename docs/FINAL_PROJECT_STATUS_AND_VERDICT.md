@@ -2,12 +2,12 @@
 
 ## Current audited snapshot — 28 December 2026
 
-**Audited main SHA:** 756aab9fbc4743a5d5c60dd2796235349a504411 (parent snapshot for this audit refresh).
-**Repository visibility:** public (live GitHub metadata); no visibility change was made.
+**Audited main SHA:** b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d (exact main snapshot before this reconciliation PR).
+**Repository visibility:** private (verified from live GitHub metadata after the owner restored it).
 **Open PRs at snapshot:** 4 — Dependabot PRs #331–#334.
 **Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), annotated tag target 756aab9fbc4743a5d5c60dd2796235349a504411. RC.5 is a research/lab prerelease, not a production release.
 
-**Exact-main push workflow snapshot:** **15 success, 0 failure, 0 in progress** across 15 observed workflows.
+**Exact-main push workflow snapshot:** **15 success, 0 failure, 0 in progress** across 15 observed workflows on the exact audited SHA.
 
 ### Exact-main CI matrix
 
