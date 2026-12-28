@@ -3,7 +3,7 @@
 ## Current audit snapshot — 28 December 2026
 
 **Audited main parent SHA:** b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d.
-**Visibility:** private, verified on live GitHub metadata.
+**Visibility:** public, verified on live GitHub metadata.
 **Open PRs at snapshot:** 4 (Dependabot PRs #331–#334).
 **Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), exact tag target 756aab9fbc4743a5d5c60dd2796235349a504411; lab prerelease only.
 
@@ -73,7 +73,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 
 **Current audited main HEAD:** `7a0b5a90440513271b276737aea5f269d32ce3bf`; 15/15 push-triggered release-gate workflows pass on this exact SHA; open PR count was 0. The full latest-run matrix, security scan hashes, current research evidence and external blockers are recorded in [docs/AUTONOMOUS_STATE_LEDGER.json](docs/AUTONOMOUS_STATE_LEDGER.json) and [Final project status and verdict](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md).
 
-**Repository visibility alert:** GitHub currently reports this repository as `public`, while the project context expects `private`. Restore private visibility in GitHub repository Settings before further release publication. Full-history Gitleaks on the audited SHA reported zero findings; do not interpret that as a reason to ignore the visibility mismatch.
+**Repository visibility:** The owner explicitly authorized public visibility on 28 December 2026. GitHub metadata confirms `public`; this is the current intended state. Full-history Gitleaks on the audited SHA reported zero findings, but that is not a PII review or a substitute for safe public-repository hygiene.
 
 **Latest R3 result:** [Four-fold repository-disjoint Bastet/ICJ evaluation](docs/research/BASTET_ICJ_FOUR_FOLD_RESULTS_2026-12-27.md). The calibrated ICJ Judge abstained on all 166 findings (0% coverage); TF-IDF remains stronger. This is a negative taxonomy-classification result, not proof of end-to-end SOC incident triage.
 
