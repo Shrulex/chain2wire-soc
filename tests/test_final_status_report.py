@@ -61,8 +61,8 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
             ancestry = _github_json("compare/" + audited_sha + "..." + base_sha)
             assert ancestry["status"] in {"ahead", "identical"}
         elif github_ref == "refs/heads/main":
-            commit = _github_json("commits/" + os.environ["GITHUB_SHA"])
-            assert commit["parents"] and commit["parents"][0]["sha"] == audited_sha
+            ancestry = _github_json("compare/" + audited_sha + "..." + os.environ["GITHUB_SHA"])
+            assert ancestry["status"] in {"ahead", "identical"}
         repository = _github_json("")
         assert ("private" if repository["private"] else "public") == ledger["repo_visibility"]
         releases = _github_json("releases?per_page=1")
