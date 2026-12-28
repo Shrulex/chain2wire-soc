@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28T13:41:30.668Z",
+  "updated_at": "2026-12-28T13:55:00.561Z",
   "last_audited_sha": "b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d",
   "latest_release_tag": "v1.0.0-rc.5",
   "latest_release_target_sha": "756aab9fbc4743a5d5c60dd2796235349a504411",
@@ -501,5 +501,11 @@
     "trivy_config_report_sha256": "07c2dbe3b0925e46fac0ff2a3aad5e3801ee603aef91cb3a9358da310947810d",
     "trivy_fs_report_sha256": "5d507839a0ff3657b0fa1fbdcf0ec10ab3a0e6efb6223fbc403646f6de29946a",
     "sbom_components": 161
+  },
+  "post_snapshot_allowed_prs": [
+    338
+  ],
+  "post_snapshot_pr_notes": {
+    "338": "Historical PR-inventory assertion correction opened after the audited main snapshot."
   }
 }
