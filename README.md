@@ -9,10 +9,10 @@
 
 Exact-main push matrix: **15 success, 0 failure, 0 in progress** on the exact audited SHA. See the [final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
 
-- **Security:** run #52157230043 passed; Gitleaks JSON empty. Trivy/SBOM artifacts retained. PII still needs independent review.
+- **Security:** run #52241647362 passed; Gitleaks JSON empty. Trivy/SBOM artifacts retained. PII still needs independent review.
 - **R1:** SynthChain adapter verified; 2,152 IOC positives and 767 UNKNOWN references; paired experiment blocked on exact source-row crosswalk.
 - **R2:** Custodian-gated scoring kit merged; independent human adjudication remains required.
-- **R3:** Current-main run #52157230008 reproduced TF-IDF 0.28155, Qwen 0.08953, calibrated ICJ 0.00000 with 0% coverage and 100% human review.
+- **R3:** Exact-main audit run #52241647540 reproduced TF-IDF 0.28155, Qwen 0.08953, calibrated ICJ 0.00000 with 0% coverage and 100% human review.
 - **R4:** No detection lift: recall 2.2912%, FPR 1.3384%, F1 0.0421; tta_adapted=false remains locked.
 - **GraphSAGE transfer:** Frozen CESNET FPR 78.90%; calibrated W47 GraphSAGE 4.8193% versus edge-logistic 4.8143%. CESNET has no attack labels.
 - **LIVE lab benchmark:** run #52157230041 passed: 9,600 writes, p95 65.406 ms, p99 166.681 ms, zero dropped iterations/failures/retries. Single-host CI only.
