@@ -43,7 +43,7 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
     assert f"**Audited main SHA:** {audited_sha}" in report
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"**Audited main parent SHA:** {audited_sha}." in readme
-    assert f"**Repository visibility:** {ledger["repo_visibility"]}" in report
+    assert f"**Repository visibility:** {ledger['repo_visibility']}" in report
     assert ledger["latest_release_tag"] in report
     assert ledger["repo_visibility"] in report
     assert len(ledger["last_ci_matrix"]) == 15
