@@ -90,16 +90,14 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
 def test_final_status_preserves_research_and_production_boundaries():
     report = REPORT.read_text(encoding="utf-8")
     for required in (
-        "R1 — SynthChain v4 lineage",
+        "R1 — SynthChain v4 event lineage",
         "R2 — deterministic verification",
-        "R3 — ICJ triage",
-        "R4 — test-time adaptation",
-        "Production LIVE remains **NO-GO**",
-        "tta_adapted=false",
-        "2,152 literal IOC matches",
-        "685 non-literal UNKNOWN",
-        "four blank UNKNOWN",
-        "78 Parquet/binary UNKNOWN",
-        "No event-level FPR, specificity, accuracy or provenance lift is claimed.",
+        "R3 — ICJ triage: negative result preserved",
+        "R4 — test-time adaptation: no improvement",
+        "**Production LIVE remains NO-GO.**",
+        "TTA remains disabled from scorer use.",
+        "2,619 unique candidate raw-record links",
+        "R1 remains **PARTIAL / NOT ADMITTED**",
+        "no event-level FPR, specificity or detection lift is claimed",
     ):
         assert required in report
