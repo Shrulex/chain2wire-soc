@@ -141,6 +141,7 @@ These negative and incomplete results are retained rather than tuned away. The d
 - Current Track B evidence matrix: [TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md](research/TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md)
 - R1 adapter contract: [SYNTHCHAIN_V4_ADAPTER_OUTPUT_CONTRACT.md](research/SYNTHCHAIN_V4_ADAPTER_OUTPUT_CONTRACT.md)
 - R2 protocol: [R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md](research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md)
+- R2 external dataset screening: [R2_EXTERNAL_DATASET_SCREENING.md](research/R2_EXTERNAL_DATASET_SCREENING.md)
 - Dataset provenance and licensing: [DATASET_MANIFEST.md](research/DATASET_MANIFEST.md)
 
 **Submission status:** research draft reconciled to RC.7 evidence. R1/R2 are not complete; the central hypothesis is not established. Supervisor review and the external evidence handoffs listed in the Track B closeout remain required.
