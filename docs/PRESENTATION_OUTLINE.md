@@ -41,12 +41,13 @@
 - Shared-precision fallback with a complete five-field network tuple recovered no additional unique links.
 - All 2,619 candidates are SC4 `OUTBOUND_CONN` rows from Zeek DNS/HTTP/file logs; no AUTH/INSTALL/DOWNLOAD/EXFIL row linked.
 - 74,257 Suricata `eve.json` rows remain unmatched.
-- Two-reviewer hash-only review packet is generated; paired graph/tabular experiment remains unadmitted and no FPR/detection-lift claim is made.
+- A 100-candidate / 100-unresolved review sample is split into separate reviewer files; independent decisions and custodian attestation remain outstanding.
+- Paired graph/tabular experiment remains unadmitted; no FPR/detection-lift claim is made.
 
 ## Slide 8 — R2 deterministic verifier evaluation
 - Existing four-case mechanism test reuses two Forge and two package execution pairs.
 - Labels are derived from verifier evidence; therefore accuracy is circular.
-- Public alternatives screened: Datadog is positive-only; SmartBugs CGT has source-level positive/negative labels but no runtime execution groups.
+- Public alternatives screened: SmartBugs CGT/CVE Smart Contracts are source-level; SCONE-bench/PoPoC are positive-only; the 389-case benchmark has only 17 safe cases and no per-case runtime manifests.
 - R2 needs independent execution groups, two blinded reviewers, adjudication and custodian attestation.
 - New scorer uses class-stratified paired group bootstrap; no real R2 labels have been admitted.
 
@@ -56,6 +57,7 @@
 - Text-only Qwen 0.5B 0.0895 (0.0484–0.1300).
 - Calibrated ICJ 0.0000, zero coverage, 100% human review (166/166 abstained).
 - Stable validation precision was 22–43%; Wilson lower bounds were 6–16%, below the frozen 70% acceptance target.
+- Paired 20k repository-cluster bootstrap: ICJ−TF-IDF ΔMacro-F1 −0.27997 (95% CI −0.33779 to −0.23188); ICJ−Qwen Δ −0.09082 (−0.13767 to −0.04942).
 - Conclusion: safe abstention, no automated triage lift; TF-IDF outperformed the tested LLM methods.
 
 ## Slide 10 — R4 TTA: no detection improvement
