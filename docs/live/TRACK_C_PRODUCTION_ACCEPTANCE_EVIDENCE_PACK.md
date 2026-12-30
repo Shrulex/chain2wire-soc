@@ -1,0 +1,187 @@
+# Track C — Production acceptance evidence pack
+
+**Status date:** 30 December 2026  
+**Repository baseline reviewed:** `79394c84d248cdec135dbcef303685445c9900d4`  
+**Decision:** **NO-GO for production LIVE**  
+**Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
+
+## 1. Executive decision
+
+Track C is **not complete**. The repository contains meaningful security, identity, Kubernetes, observability, backup, and runbook foundations. However, no evidence reviewed here establishes an independently administered production environment or acceptance by an independent security assessor and production operator.
+
+The current LIVE Compose profile is a **single-host integration profile**: one Redpanda broker, local MinIO, no KMS, no off-host backups, and no HA. The Kubernetes manifests are a production-oriented application workload template, not a provisioned cluster. They intentionally leave PostgreSQL, Redpanda/Kafka, S3, OIDC, ingress, certificate authority, metrics-server, secrets manager and registry to the operator.
+
+The public Render services are a read-only synthetic showcase, not authenticated LIVE. On 30 December 2026 the Render dashboard and API services were observed on the Free plan in Singapore, each with one instance, public IP allow-list `0.0.0.0/0`, health paths `/api/health` and `/healthz`, and latest observed live deploy commit `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. Repository main has since advanced to `79394c84d248cdec135dbcef303685445c9900d4`. The hosted demo's documented configuration is `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true`, and `SOC_PUBLIC_READ_ONLY=true`; fixtures are synthetic and SQLite is ephemeral. Do not treat the public service as a production LIVE acceptance target.
+
+## 2. Gate register
+
+| Gate | Repository/lab evidence | External acceptance still required | State |
+|---|---|---|---|
+| C1 Independent security assessment | Automated dependency/secret/IaC checks and security-oriented integration tests exist. | Independent scoped penetration test, signed report, severity-rated findings, remediation evidence and independent retest. | **BLOCKED_EXTERNAL** |
+| C2 Identity and infrastructure governance | Keycloak OIDC/RBAC lifecycle CI; JWT issuer/audience/JWKS and revocation controls; Kubernetes and TLS templates. | Operator-owned IdP tenant, issuer/audience/JWKS, role/tenant lifecycle, DNS, public TLS, secret custody, rotation and break-glass ownership. | **BLOCKED_EXTERNAL** |
+| C3 Separate-host and multi-zone DR | Encrypted PostgreSQL backup/cross-runner restore workflow; three-broker Redpanda CI; recovery runbooks and Kubernetes workload templates. | Independently administered off-host backup destination, retention/immutability, offline key custody, host-loss restore, multi-host/multi-zone data-plane failover and measured RPO/RTO. | **BLOCKED_EXTERNAL** |
+| C4 Monitoring, incident response and SLO ownership | Prometheus/Grafana dashboards, privacy-conscious metrics/access logs and alert rules. | Deployed independent monitoring, alert routing and delivery tests, named on-call/incident commander, approved SLO/error budgets and exercised incident process. | **PARTIAL / BLOCKED_EXTERNAL** |
+| C5 Authenticated LIVE browser acceptance | Local authenticated LIVE API/dashboard flow and OIDC/RBAC integration tests. | Browser E2E against the actual operator-provisioned LIVE environment, using real external IdP identities and validated TLS; evidence for role boundaries, revocation and tenant isolation. | **BLOCKED_EXTERNAL** |
+| C6 Independent operator sign-off | Operator runbooks, Kubernetes/Compose instructions and sign-off template. | Named operator reviews evidence, rehearses operations and recovery, accepts residual risks and signs the final go/no-go record. | **BLOCKED_EXTERNAL** |
+
+No gate may be marked PASS solely because documentation, manifests or tests exist.
+
+## 3. Evidence currently available
+
+### 3.1 Security assessment boundary
+
+Repository evidence includes automated security/dependency workflows and prior Gitleaks/Trivy/SBOM work. These are valuable software supply-chain controls. They are not an independent penetration test, do not cover the deployed environment's full attack surface, and do not provide independent exploitability assessment.
+
+Required independent report fields:
+- assessor organization and named lead, independence/conflict statement and assessment dates;
+- exact repository release SHA, image digests, target domains/IP ranges and environment scope;
+- methodology and exclusions, authenticated/unauthenticated coverage, API/UI and infrastructure coverage;
+- finding ID, severity, affected asset, reproducible evidence, impact and remediation recommendation;
+- retest status and residual risk acceptance signed by the accountable owner.
+
+Do not put secrets, raw customer data or exploitable details in public issues. Store the report in the approved restricted evidence location and publish only a sanitized summary.
+
+### 3.2 Identity and infrastructure governance
+
+The self-hosted Keycloak OIDC/RBAC integration workflow validates an integration path, not the existence of a production identity tenant. Kubernetes deployment instructions require operator-supplied OIDC issuer/JWKS, audience, role and tenant claims; external secrets; DNS and TLS; registry credentials; database, broker and object-store services.
+
+Required records:
+- production issuer URL, audience, JWKS URL, supported algorithms, key rotation and outage owner;
+- role mapping and least-privilege matrix for Admin, Analyst, Ingestor and Read-Only;
+- tenant provisioning, deprovisioning, access review and emergency revocation procedure;
+- DNS zone owner, certificate issuer, renewal automation and expiry alert test;
+- secret manager owner, workload identity, secret rotation evidence, break-glass access and audit trail;
+- approved network topology and ingress/egress rules.
+
+No issuer, credential, certificate, domain, external service or identity tenant is asserted to be provisioned by this repository.
+
+### 3.3 Separate-host and multi-zone disaster recovery
+
+Existing CI evidence is bounded:
+- encrypted PostgreSQL backup and cross-runner restore is not a test of a separately administered production backup account or physical host-loss recovery;
+- three-broker Redpanda failover on a CI host is not multi-host or multi-zone availability;
+- local MinIO and single-host Compose do not provide off-site object durability or KMS-backed key custody;
+- PDBs, HPA and pod anti-affinity do not create zone diversity when the cluster topology lacks multiple independent zones.
+
+Required DR architecture and evidence:
+1. Primary and recovery failure domains, including independent cloud account/tenant and region/zone.
+2. Encrypted, versioned backups with retention/immutability and deletion protection.
+3. Offline or separately controlled recovery-key custody; two-person access and key recovery test.
+4. Database PITR, broker topic/configuration recovery, object-store version/replication and application image/config recovery.
+5. Documented RPO/RTO targets approved by the service owner.
+6. A witnessed host-loss and zone-loss drill; timestamps, restore logs, integrity checks, record counts and measured RPO/RTO.
+7. Failback plan and evidence that restored services preserve tenant isolation and evidence integrity.
+
+Suggested minimum drill record (targets must be chosen and approved by the operator; do not infer targets from CI timing):
+
+| Field | Required value |
+|---|---|
+| Drill ID / date / environment | Operator-supplied |
+| Failure injected | Named host, zone or dependency loss |
+| Backup snapshot / object version | Immutable identifiers |
+| Key custodian / recovery approval | Named independent custodian(s) |
+| Data recovery start / end | Timestamped evidence |
+| Measured RPO / RTO | Calculated from observed timestamps |
+| Integrity and tenant-isolation tests | Test IDs and results |
+| Failback and residual issues | Evidence and owner |
+| Witness / approver | Named independent operator |
+
+### 3.4 Monitoring, incident response and SLOs
+
+The repository's LIVE Prometheus config scrapes the LIVE API with bearer-token authentication. Alert rules currently cover scrape target down, 5xx ratio above 5% and p95 latency above one second. Metrics avoid high-cardinality or identifying labels. Structured request logs intentionally omit raw paths, query strings, payloads, tokens and client IPs.
+
+Important limitation: the local observability profiles retain up to seven days/one GiB of Prometheus data and do not configure Alertmanager, email, paging or external notification delivery. Application access logs are not a durable or tamper-evident audit trail and are not shipped to an external SIEM/archive.
+
+Before acceptance, the operator must:
+- deploy monitoring outside the application failure domain;
+- configure Alertmanager or an approved equivalent with authenticated receivers;
+- test alert delivery to primary and secondary on-call contacts;
+- define SLI queries and approve SLOs/error budgets for availability, request latency, ingestion lag, evidence persistence, worker heartbeat and recovery;
+- document severity, incident commander, escalation, communications, evidence preservation and post-incident review;
+- test a simulated outage and prove alert acknowledgement and escalation;
+- set retention and access controls for logs, metrics and audit records.
+
+No SLO is claimed in this pack. The numeric thresholds in alert rules are alert conditions, not an approved service-level objective.
+
+### 3.5 Authenticated LIVE browser acceptance
+
+The public Render dashboard/API are deliberately synthetic and read-only. They cannot satisfy this gate. The target must be the operator-provisioned LIVE environment behind trusted TLS and the external IdP.
+
+Required browser evidence:
+- Admin, Analyst, Ingestor and Read-Only login/role tests;
+- allowed and denied route/action matrix for each role;
+- wrong issuer, audience, tenant, expired token, revoked token and unavailable revocation store tests;
+- tenant-crossing read/write denial;
+- API and dashboard request correlation without token or PII leakage;
+- ingest, worker processing, persisted evidence, incident display and restart/recovery checks;
+- certificate chain, hostname, expiry and redirect/cookie/session checks;
+- screenshots or trace files with secrets, personal data and bearer tokens redacted.
+
+Record browser version, test build SHA, deployment image digests, environment, IdP tenant identifier (non-secret), test account role, UTC timestamps, test case IDs and pass/fail results. Do not publish tokens or session traces.
+
+### 3.6 Independent operator sign-off
+
+A final sign-off must be made by a named operator who did not author the acceptance evidence alone. The operator must review the six gates, evidence links, residual findings, rollback and recovery procedures, monitoring ownership, access governance and research/detection limitations.
+
+The sign-off template is in section 6. Until completed by the actual accountable operator, C6 is blocked.
+
+## 4. Required external dependencies / user-side actions
+
+The following are indispensable and cannot be safely invented or provisioned from repository automation:
+
+1. **Independent assessor:** appoint an independent penetration-testing organization/person and provide an approved scope and access. Obtain signed report and retest.
+2. **Production environment owner:** identify the organization/account, approved region/zones, cluster and service owners. The current Render Free showcase is not a suitable substitute for multi-zone production infrastructure.
+3. **Identity/DNS/TLS owner:** provision the external IdP, DNS names, trusted certificates, secret manager and documented governance.
+4. **DR/key custodians:** provide a separately administered off-host destination and independent offline key custody; approve retention and RPO/RTO; execute witnessed restore/failover drills.
+5. **Operations owner:** name primary/secondary on-call, incident commander, SLO owner and escalation channel; configure and test alert delivery.
+6. **Independent operator:** execute authenticated LIVE browser acceptance and sign the final go/no-go record.
+
+Strict zero-purchase constraint: do not create paid resources, subscribe to hosted monitoring, purchase an audit, attach billing, or upgrade Render. Where a gate requires a service or assessor that is not available within existing free resources, record it as blocked rather than silently creating spend.
+
+## 5. Repository-side closeout plan
+
+The following work is safe to perform in-repository without claiming external acceptance:
+- keep the Kubernetes templates and alert rules schema/lint validated;
+- keep all secrets out of Git and ensure sample manifests contain no live credentials;
+- maintain immutable image pinning and deployment provenance;
+- add/maintain smoke and negative authorization tests for API/dashboard roles;
+- add runbook checks for alert delivery, backup verification, restore, failover and rollback;
+- add a machine-readable acceptance evidence index with immutable artifact hashes and owner fields;
+- keep deployment docs explicit that local Compose, CI and Render showcase are not production;
+- require exact release SHA and deployment image digest to match before sign-off.
+
+Any repository changes must pass exact-head required checks and post-merge main validation. Do not weaken assertions or convert external gates to PASS.
+
+## 6. Operator acceptance record — intentionally unsigned
+
+**Environment:** [operator-provisioned LIVE environment]  
+**Release commit / immutable image digests:** [exact values]  
+**Assessment window:** [UTC start/end]  
+**Independent security report:** [restricted evidence reference]  
+**Identity/DNS/TLS governance record:** [restricted evidence reference]  
+**DR drill record and measured RPO/RTO:** [restricted evidence reference]  
+**Monitoring/SLO and alert-delivery record:** [restricted evidence reference]  
+**Authenticated browser E2E report:** [restricted evidence reference]  
+**Open security findings and risk exceptions:** [list, severity, owner, expiry]  
+**Rollback and recovery procedure reviewed:** [yes/no and evidence]  
+**Primary operator:** [name / organization / role]  
+**Independent reviewer:** [name / organization / role]  
+**Decision:** [GO / CONDITIONAL GO / NO-GO]  
+**Signature and date:** [actual operator signature/date]
+
+This template is not an approval. It must be completed and signed by the accountable operator after the evidence above exists.
+
+## 7. Revalidation checklist
+
+Before changing this document's verdict:
+- [ ] All six gates have retained evidence and named owners.
+- [ ] Independent security assessment and retest are complete.
+- [ ] Production IdP, DNS, TLS, secrets and infrastructure governance are approved.
+- [ ] Off-host backup, independent key custody, host-loss and multi-zone drills pass.
+- [ ] Measured RPO/RTO meet operator-approved targets.
+- [ ] External monitoring and alert delivery are tested; SLO and incident ownership are accepted.
+- [ ] Authenticated LIVE browser E2E passes on the exact release image.
+- [ ] Independent operator signs GO.
+- [ ] Research/detection limitations are separately accepted; no unsupported efficacy claim is used to justify production.
+
+**Current verdict remains: NO-GO for production LIVE.** This is an evidence-based boundary, not a claim that the repository has no production-oriented engineering.
