@@ -85,12 +85,12 @@ def _timestamp_at_precision(value: str, precision: int) -> str:
         prefix, raw = "UTC:", raw[4:]
     elif raw.startswith("NAIVE:"):
         prefix, raw = "NAIVE:", raw[6:]
-    zone_match = re.search(r"(Z|[+-]\\d{2}:\\d{2})$", raw)
+    zone_match = re.search(r"(Z|[+-]\d{2}:\d{2})$", raw)
     zone = zone_match.group(1) if zone_match else ""
     body = raw[:-len(zone)] if zone else raw
     if "." in body:
         base, fraction = body.rsplit(".", 1)
-        fraction = re.sub(r"\\D.*$", "", fraction)
+        fraction = re.sub(r"\D.*$", "", fraction)
     else:
         base, fraction = body, ""
     if precision <= 0:
@@ -276,7 +276,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                         continue
                     if all(raw["values"].get(key) == value for key, value in common.items()):
                         candidates.append((raw, sorted(common)))
-                if not candidates and row.get("step", "").strip().upper() == "OUTBOUND_CONN":
+                if not candidates and str(row.get("step", "")).strip().upper() == "OUTBOUND_CONN":
                     # If the publisher step timestamp is more precise than the raw
                     # source clock, compare only at their shared precision. Require
                     # the complete five-tuple so a coarse time bucket alone cannot link.
