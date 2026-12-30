@@ -13,6 +13,8 @@ on:
       - "requirements/**"
       - "TODO.md"
       - "docs/research/DATASET_MANIFEST.md"
+      - "docs/FINAL_PROJECT_STATUS_AND_VERDICT.md"
+      - "docs/release/**"
       - ".github/workflows/release-reproducibility.yml"
   push:
     branches: [main]
