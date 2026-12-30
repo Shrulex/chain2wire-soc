@@ -38,6 +38,7 @@
 - Publisher describes 593,729 normalized records, seven scenarios, eleven sources and 2,919 unique positive IOC references.
 - Audit: 2,152 literal positive matches; 685 non-literal UNKNOWN; four blank UNKNOWN; 78 Parquet/binary UNKNOWN.
 - Exact-field audit: 2,619 unique candidate links (3.19%), 77,157 no exact candidate, 2,312 insufficient identifiers, six unsupported rows; zero reverse collisions.
+- Shared-precision fallback with a complete five-field network tuple recovered no additional unique links.
 - Candidates are concentrated in Zeek DNS/HTTP/file records; 74,257 Suricata `eve.json` rows remain unmatched.
 - Two-reviewer hash-only review packet is generated; paired graph/tabular experiment remains unadmitted and no FPR/detection-lift claim is made.
 
