@@ -164,7 +164,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
         raw_line = b"".join(lines[start_line - 1:end_line])
         index[timestamp].append({"line": end_line, "line_sha256": _sha(raw_line), "values": values})
     return index, {"status": "indexed", "row_count": sum(len(rows) for rows in index.values()),
-                   "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest
+                   "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest}
 
 
 def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
