@@ -132,6 +132,8 @@ def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
     writer.writerow(["ts", "source", "step", "src_ip", "src_port", "dst_ip", "dst_port", "proto", "source_file"])
     writer.writerow(["2026-01-01T00:00:00.123456789+00:00", "suricata", "OUTBOUND_CONN",
                      "192.0.2.10", "50000", "198.51.100.20", "443", "TCP", source])
+    writer.writerow(["2026-01-01T00:00:00.123456789+00:00", "suricata", "OUTBOUND_CONN",
+                     "192.0.2.10", "50000", "198.51.100.20", "443", "UDP", source])
     raw_bytes = raw_line
     step_bytes = step.getvalue().encode()
     archive_path = tmp_path / "precision.zip"
@@ -149,6 +151,7 @@ def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
     audit_path = tmp_path / "precision-audit.json"
     audit_path.write_text(json.dumps(manifest), encoding="utf-8")
     result = audit(str(archive_path), str(audit_path))
-    assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
-    assert result["rows"][0]["timestamp_match_mode"] == "SHARED_PRECISION_6"
-    assert result["rows"][0]["timestamp_common_precision"] == 6
+    assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1, "UNRESOLVED_NO_EXACT_CANDIDATE": 1}
+    candidate = next(row for row in result["rows"] if row["status"] == "CANDIDATE_UNIQUE")
+    assert candidate["timestamp_match_mode"] == "SHARED_PRECISION_6"
+    assert candidate["timestamp_common_precision"] == 6
