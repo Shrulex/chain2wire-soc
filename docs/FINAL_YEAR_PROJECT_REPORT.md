@@ -52,7 +52,7 @@ The repository-disjoint Bastet benchmark includes 166 findings from 42 repositor
 | Text-only Qwen 0.5B | 0.0895 | 0.0484–0.1300 |
 | Calibrated ICJ Judge | 0.0000 | 0.0000–0.0000 |
 
-The calibrated ICJ Judge abstained on all 166 cases, resulting in zero coverage and 100% human review. This is a fail-closed outcome, not automated triage success. TF-IDF outperformed the tested LLM configurations. The task is vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
+The calibrated ICJ Judge abstained on all 166 cases, resulting in zero coverage and 100% human review. Stable validation precision across folds was 0.2222–0.4286, with Wilson lower bounds 0.0632–0.1582 against a frozen 0.70 acceptance target. This is a fail-closed outcome, not automated triage success. TF-IDF outperformed the tested LLM configurations. The task is vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
 
 ### R4 — TTA
 
