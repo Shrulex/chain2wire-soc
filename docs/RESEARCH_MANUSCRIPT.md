@@ -47,7 +47,7 @@ The engineering system is a research instrument. Successful CI or deployment che
 
 The pinned public SynthChain v4 release describes 593,729 normalized telemetry records, seven scenarios, eleven source types and 2,919 unique publisher IOC file-line references. The bounded audit found 2,152 literal IOC-positive text-line matches, 685 non-literal references, four blank references and 78 Parquet/binary offsets. The latter categories remain UNKNOWN and are not coerced to benign.
 
-The publisher exports 82,094 step-event rows across SC1, SC2 and SC4. Their source-file paths resolve to archive members, but the step rows do not contain raw source-record IDs, physical line numbers or a documented Parquet row locator. Archive-member resolution is not event-level identity. The paired graph/tabular experiment is therefore not admitted and no event-level FPR, specificity, precision or lift is reported.
+The publisher exports 82,094 step-event rows across SC1, SC2 and SC4. A hash-bound exact-field feasibility audit resolved their source-file paths and identified 2,619 unique candidate raw-record links (3.1902%), with zero reverse collisions. These candidates were concentrated in Zeek DNS/HTTP/file records; no exact candidate was found for the 74,257 rows referencing Suricata `eve.json`. A further 2,312 rows lacked sufficient shared identifiers and six `auth.log` rows remained unsupported. Candidate links are not independent adjudication. The paired graph/tabular experiment is therefore not admitted and no event-level FPR, specificity, precision or lift is reported.
 
 The intended comparison freezes whole-scenario folds and uses identical source records, labels and features in both arms: (i) a tabular event baseline and (ii) a typed relationship graph. The effective independent sample is seven scenarios, not hundreds of thousands of correlated telemetry rows. Any future result must report per-scenario reconstruction/step coverage and scenario-level uncertainty. It must not use scenario attack windows as independent benign labels.
 
@@ -140,6 +140,7 @@ These negative and incomplete results are retained rather than tuned away. The d
 - RC.7 research/lab candidate: https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7
 - Current Track B evidence matrix: [TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md](research/TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md)
 - R1 adapter contract: [SYNTHCHAIN_V4_ADAPTER_OUTPUT_CONTRACT.md](research/SYNTHCHAIN_V4_ADAPTER_OUTPUT_CONTRACT.md)
+- R1 audit protocol and review packet: [R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md](research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md)
 - R2 protocol: [R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md](research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md)
 - R2 external dataset screening: [R2_EXTERNAL_DATASET_SCREENING.md](research/R2_EXTERNAL_DATASET_SCREENING.md)
 - Dataset provenance and licensing: [DATASET_MANIFEST.md](research/DATASET_MANIFEST.md)
