@@ -1,0 +1,255 @@
+"""Bounded exact-match feasibility audit for SynthChain publisher step-event rows.
+
+Only exact timestamp plus at least two shared non-time discriminators are considered.
+The output contains hashes and locators, never raw telemetry values. Candidate joins
+are not independent labels and do not by themselves admit the dataset.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import re
+import zipfile
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import PurePosixPath
+from typing import Any
+
+from eval.acquire_synthchain_latest_release import resolve_source_file_member
+
+ALIASES = {
+    "timestamp": ("ts", "timestamp", "time", "timegenerated", "eventtime", "datetime", "utc_time", "starttime"),
+    "pid": ("pid", "processid", "process_id", "processidnum"),
+    "cmdline": ("cmdline", "commandline", "processcommandline", "process_command_line", "command"),
+    "user": ("user", "username", "account", "accountname", "user_name", "subjectusername"),
+    "src_ip": ("src_ip", "srcip", "sourceip", "source_ip", "orig_h", "clientip", "sourceaddress"),
+    "src_port": ("src_port", "srcport", "sourceport", "source_port", "orig_p", "clientport"),
+    "dst_ip": ("dst_ip", "dstip", "dest_ip", "destip", "destinationip", "destination_ip", "resp_h", "serverip"),
+    "dst_port": ("dst_port", "dstport", "dest_port", "destinationport", "destination_port", "resp_p", "serverport"),
+    "proto": ("proto", "protocol"),
+}
+MIN_DISCRIMINATORS = 2
+
+
+def _norm_name(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", value.casefold())
+
+
+def _field_map(columns: list[str]) -> dict[str, str]:
+    by_name = {_norm_name(column): column for column in columns}
+    result: dict[str, str] = {}
+    for canonical, aliases in ALIASES.items():
+        for alias in aliases:
+            if _norm_name(alias) in by_name:
+                result[canonical] = by_name[_norm_name(alias)]
+                break
+    return result
+
+
+def _timestamp(value: str) -> str:
+    raw = value.strip()
+    if not raw:
+        return ""
+    candidate = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        parsed = datetime.fromisoformat(candidate)
+    except ValueError:
+        return raw
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc)
+        return "UTC:" + parsed.isoformat(timespec="auto")
+    return "NAIVE:" + parsed.isoformat(timespec="auto")
+
+
+def _canonical_value(name: str, value: str) -> str:
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    if name == "timestamp":
+        return _timestamp(raw)
+    if name in {"src_ip", "dst_ip", "proto"}:
+        return raw.casefold()
+    return raw
+
+
+def _values(row: dict[str, str], field_map: dict[str, str]) -> dict[str, str]:
+    return {key: _canonical_value(key, row.get(column, "")) for key, column in field_map.items()}
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _resolve_member(source_file: str, members: list[dict[str, Any]]) -> str | None:
+    candidates = resolve_source_file_member(source_file, members)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+    payload = archive.read(member)
+    text = payload.decode("utf-8-sig", errors="replace")
+    lines = payload.splitlines(keepends=True)
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    columns = reader.fieldnames or []
+    mapping = _field_map(columns)
+    if "timestamp" not in mapping:
+        return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in columns)}
+    index: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    previous_line = 1
+    for row in reader:
+        end_line = reader.line_num
+        start_line = previous_line + 1
+        previous_line = end_line
+        timestamp = _values(row, mapping).get("timestamp", "")
+        if not timestamp:
+            continue
+        raw_line = b"".join(lines[start_line - 1:end_line])
+        index[timestamp].append({
+            "line": end_line,
+            "line_sha256": _sha(raw_line),
+            "values": _values(row, mapping),
+        })
+    return index, {
+        "status": "indexed",
+        "row_count": sum(len(rows) for rows in index.values()),
+        "timestamp_buckets": len(index),
+        "fields": sorted(mapping),
+        "member_sha256": _sha(payload),
+    }
+
+
+def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
+    metadata = json.loads(open(audit_path, encoding="utf-8").read())
+    with zipfile.ZipFile(archive_path) as archive:
+        members = metadata.get("members", [])
+        step_files = sorted(
+            item["path"] for item in members
+            if not item.get("directory")
+            and "/ana/case_evidence/" in item["path"]
+            and "_step_events/" in item["path"]
+            and item["path"].lower().endswith(".csv")
+        )
+        raw_cache: dict[str, tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]] = {}
+        pending: list[dict[str, Any]] = []
+        source_member_counts: Counter[str] = Counter()
+        step_file_reports: list[dict[str, Any]] = []
+        for step_path in step_files:
+            payload = archive.read(step_path)
+            reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig", errors="replace"), newline=""))
+            rows_seen = 0
+            for row_number, row in enumerate(reader, start=2):
+                rows_seen += 1
+                source_path = (row.get("source_file") or "").strip()
+                raw_member = _resolve_member(source_path, members)
+                row_identity = _sha(
+                    (step_path + "\0" + str(row_number) + "\0" +
+                     json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))).encode("utf-8")
+                )
+                if raw_member is None:
+                    pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
+                                    "step_row": row_number, "status": "UNRESOLVED_MEMBER"})
+                    continue
+                source_member_counts[raw_member] += 1
+                if raw_member not in raw_cache:
+                    if not raw_member.lower().endswith(".csv"):
+                        raw_cache[raw_member] = ({}, {"status": "unsupported_format"})
+                    else:
+                        raw_cache[raw_member] = _raw_rows(archive, raw_member)
+                index, raw_report = raw_cache[raw_member]
+                if raw_report["status"] != "indexed":
+                    pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
+                                    "step_row": row_number, "source_archive_member": raw_member,
+                                    "status": "UNRESOLVED_RAW_SCHEMA"})
+                    continue
+                step_values = _values(row, _field_map(list(row)))
+                ts = step_values.get("timestamp", "")
+                discriminators = {key: value for key, value in step_values.items()
+                                  if key != "timestamp" and value}
+                if not ts or len(discriminators) < MIN_DISCRIMINATORS:
+                    pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
+                                    "step_row": row_number, "source_archive_member": raw_member,
+                                    "status": "INSUFFICIENT_SHARED_IDENTIFIERS"})
+                    continue
+                candidates = []
+                for raw in index.get(ts, []):
+                    common = {key: value for key, value in discriminators.items()
+                              if raw["values"].get(key)}
+                    if len(common) < MIN_DISCRIMINATORS:
+                        continue
+                    if all(raw["values"].get(key) == value for key, value in common.items()):
+                        candidates.append((raw, sorted(common)))
+                if not candidates:
+                    status = "UNRESOLVED_NO_EXACT_CANDIDATE"
+                    pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
+                                    "step_row": row_number, "source_archive_member": raw_member,
+                                    "status": status})
+                elif len(candidates) > 1:
+                    pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
+                                    "step_row": row_number, "source_archive_member": raw_member,
+                                    "status": "AMBIGUOUS_MULTIPLE_RAW_RECORDS",
+                                    "candidate_count": len(candidates)})
+                else:
+                    raw, matched_fields = candidates[0]
+                    pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
+                                    "step_row": row_number, "source_archive_member": raw_member,
+                                    "raw_line_number_1_indexed": raw["line"],
+                                    "raw_line_sha256": raw["line_sha256"],
+                                    "matched_fields": matched_fields,
+                                    "status": "CANDIDATE_UNIQUE"})
+            step_file_reports.append({"step_file": step_path, "rows": rows_seen})
+        reverse: Counter[tuple[str, int, str]] = Counter()
+        for item in pending:
+            if item["status"] == "CANDIDATE_UNIQUE":
+                reverse[(item["source_archive_member"], item["raw_line_number_1_indexed"],
+                         item["raw_line_sha256"])] += 1
+        for item in pending:
+            if item["status"] == "CANDIDATE_UNIQUE":
+                key = (item["source_archive_member"], item["raw_line_number_1_indexed"], item["raw_line_sha256"])
+                if reverse[key] > 1:
+                    item["status"] = "REVERSE_COLLISION"
+        counts = Counter(item["status"] for item in pending)
+        linked = counts["CANDIDATE_UNIQUE"]
+        total = len(pending)
+        return {
+            "schema_version": "1.0.0",
+            "archive_sha256": metadata.get("files", {}).get("SynthChain-CCS26-AE.zip", {}).get("sha256"),
+            "step_event_rows": total,
+            "step_files": step_file_reports,
+            "raw_source_members": [
+                {"member": member, "step_rows_referencing_member": count,
+                 "raw_schema_audit": raw_cache.get(member, ({}, {"status": "not_loaded"}))[1]}
+                for member, count in sorted(source_member_counts.items())
+            ],
+            "status_counts": dict(sorted(counts.items())),
+            "candidate_unique_before_reverse_check": sum(1 for x in pending if x["status"] in {"CANDIDATE_UNIQUE", "REVERSE_COLLISION"}),
+            "reverse_collision_rows": counts["REVERSE_COLLISION"],
+            "exact_one_to_one_candidate_rows": linked,
+            "exact_one_to_one_candidate_fraction": linked / total if total else None,
+            "rows": pending,
+            "admission_decision": "NOT_ADMITTED",
+            "interpretation": (
+                "A unique candidate match is a deterministic exact-field join candidate, not independent ground truth. "
+                "Only candidate rows with no reverse collision are listed as exact one-to-one candidates. "
+                "Independent blinded inspection and publisher/custodian validation remain required before R1 admission."
+            ),
+        }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", required=True)
+    parser.add_argument("--audit", required=True)
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    result = audit(args.archive, args.audit)
+    with open(args.output, "w", encoding="utf-8") as handle:
+        json.dump(result, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    print(json.dumps({key: value for key, value in result.items() if key != "rows"}, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
