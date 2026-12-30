@@ -59,6 +59,7 @@
 ## Slide 10 — R4 TTA: no detection improvement
 - TQH-C2 held-out profile D: 11,528 flows.
 - Recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421.
+- Group-bootstrap 95% intervals: recall 0–2.87%, FPR 1.16–1.49%, F1 0–0.0537.
 - Pseudo-label stress accepted three malicious updates.
 - Durable quarantine staged 23 candidates and applied zero without reviewer approval.
 - TTA remains disabled from scorer use.
