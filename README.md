@@ -1,23 +1,23 @@
 # Chain2Wire-SOC
 
-## Current audit snapshot — 28 December 2026
+## Current audit snapshot — 30 December 2026
 
-**Audited main parent SHA:** b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d.
+**Audited main parent SHA:** bf67673958b20d47137028d78c35ac69d7f0f54b.
 **Visibility:** public, verified on live GitHub metadata.
-**Open PRs at snapshot:** 4 (Dependabot PRs #331–#334).
-**Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), exact tag target 756aab9fbc4743a5d5c60dd2796235349a504411; lab prerelease only.
+**Open PRs:** 0.
+**Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), tag target `756aab9fbc4743a5d5c60dd2796235349a504411`; research/lab prerelease only.
 
-Exact-main push matrix: **15 success, 0 failure, 0 in progress** on the exact audited SHA. See the [final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
+Exact-main push matrix: **15 success, 0 failure, 0 in progress** on `bf67673958b20d47137028d78c35ac69d7f0f54b`. See the [final status report](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
 
-- **Security:** run #52241647362 passed; Gitleaks JSON empty. Trivy/SBOM artifacts retained. PII still needs independent review.
-- **R1:** SynthChain adapter verified; 2,152 IOC positives and 767 UNKNOWN references; paired experiment blocked on exact source-row crosswalk.
-- **R2:** Custodian-gated scoring kit merged; independent human adjudication remains required.
-- **R3:** Exact-main audit run #52241647540 reproduced TF-IDF 0.28155, Qwen 0.08953, calibrated ICJ 0.00000 with 0% coverage and 100% human review.
-- **R4:** No detection lift: recall 2.2912%, FPR 1.3384%, F1 0.0421; tta_adapted=false remains locked.
-- **GraphSAGE transfer:** Frozen CESNET FPR 78.90%; calibrated W47 GraphSAGE 4.8193% versus edge-logistic 4.8143%. CESNET has no attack labels.
-- **LIVE lab benchmark:** run #52157230041 passed: 9,600 writes, p95 65.406 ms, p99 166.681 ms, zero dropped iterations/failures/retries. Single-host CI only.
+- **Playwright:** dashboard E2E and dependency audit passed after PR #339 updated `@playwright/test` to 1.66.1.
+- **LIVE/DEMO:** 600.016-second single-host lab workload passed with 9,600 writes, 1,951 overview reads, p95 15.679 ms, p99 24.555 ms, zero drops/failures/retries, and 0.00652-second post-restart backlog drain. [Run #52694087748](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087748).
+- **R1:** SynthChain adapter verified; 2,152 IOC positives and 767 UNKNOWN references; paired experiment remains blocked on exact source-row crosswalk; dataset NOT_ADMITTED.
+- **R2:** custodian-gated scoring kit is implemented; independent human adjudication and custodian attestation remain outstanding.
+- **R3:** verified negative ICJ result; 0% calibrated coverage and 100% human review.
+- **R4:** no detection lift; recall 2.2912%, FPR 1.3384%, F1 0.0421; `tta_adapted=false`.
+- **GraphSAGE transfer:** calibrated W47 FPR 4.8193% versus edge-logistic 4.8143%; no graph advantage demonstrated.
 
-Production LIVE remains **NO-GO**. RC.5 is published; no production v1.0.0 release is claimed.
+Production LIVE remains **NO-GO**. Engineering/lab acceptance is green on this exact main SHA, but the full research and production programme is **not 100% complete** while independent R1/R2 evidence and external production acceptance remain outstanding. RC.5 is not a production release.
 
 ## Historical status snapshots (superseded; retained as audit trail)
 
