@@ -186,6 +186,8 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
             timestamp = values.get("timestamp", "")
             if timestamp:
                 row_count += 1
+                timestamp_min = timestamp if timestamp_min is None else min(timestamp_min, timestamp)
+                timestamp_max = timestamp if timestamp_max is None else max(timestamp_max, timestamp)
                 raw_precision = _timestamp_precision(row.get(mapping["timestamp"], ""))
                 record = {"line": line_number, "line_sha256": _sha(raw_line), "values": values, "timestamp_precision": raw_precision}
                 _index_raw_record(index, timestamp, raw_precision, record)
@@ -222,7 +224,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
         record = {"line": end_line, "line_sha256": _sha(raw_line), "values": values, "timestamp_precision": raw_precision}
         _index_raw_record(index, timestamp, raw_precision, record)
     return index, {"status": "indexed", "row_count": row_count,
-                   "timestamp_buckets": sum(1 for key in index if not key.startswith("__PRECISION_")), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest}
+                   "timestamp_buckets": sum(1 for key in index if not key.startswith("__PRECISION_")), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "timestamp_min": timestamp_min, "timestamp_max": timestamp_max, "fields": sorted(mapping), "member_sha256": digest}
 
 
 def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
