@@ -27,6 +27,15 @@ One row in `R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv` represents one independent
 - If reviewers disagree, a third adjudicator records the final label and rationale. Unknown/ambiguous cases remain unknown and are excluded from binary performance metrics, but their count and reason are reported.
 - Reviewer IDs may be pseudonymous, but the independent custodian must be able to attest that the reviewers are distinct and qualified. Do not publish personal contact details.
 
+## Independent reviewer intake files
+
+Do not circulate a single CSV containing both reviewer verdict columns. Once the case metadata and label evidence are frozen, prepare identical case rows in the two separate header-only templates:
+
+- `R2_REVIEWER_1_INDEPENDENT_TEMPLATE.csv` — reviewer 1 identity and label only.
+- `R2_REVIEWER_2_INDEPENDENT_TEMPLATE.csv` — reviewer 2 identity and label only.
+
+Send each file only to its named reviewer. The two files must contain the same case IDs, source hashes, evidence references and protocol hash, but neither reviewer may see the other's verdicts. Keep verifier predictions, provenance-match results and model scores withheld. Only after both files are returned and frozen may a custodian combine them into `R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv`, compute consensus, and request a third adjudicator for disagreements. The merged intake validator remains a metadata check; it cannot prove reviewer independence or authenticate identities.
+
 ## Evaluation protocol
 
 1. Freeze group-disjoint train/validation/test assignment before fitting.
