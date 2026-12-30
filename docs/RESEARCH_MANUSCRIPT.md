@@ -106,7 +106,7 @@ The frozen, pseudo-label-gated and quarantine-without-review scoring metrics wer
 | Temporally calibrated GraphSAGE on held-out W47 | 4.8193% |
 | Temporally calibrated edge-logistic on held-out W47 | 4.8143% |
 
-The initial frozen graph model did not transfer to the independent benign cohort. Temporal calibration brought both models near the 5% validation target, but GraphSAGE did not outperform the simpler edge-logistic baseline. The cohort contains no attack labels, so recall cannot be estimated.
+The initial frozen graph model did not transfer to the independent benign cohort. On the later held-out week, GraphSAGE FPR was 4.8193% (day-bootstrap 95% CI 3.8998–5.4588) and edge-logistic FPR was 4.8143% (4.6269–4.9680); the intervals overlap. Temporal calibration brought both models near the 5% validation target, but GraphSAGE did not outperform the simpler edge-logistic baseline. The cohort contains no attack labels, so recall cannot be estimated.
 
 ### 5.4 R1 and R2
 
