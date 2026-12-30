@@ -76,7 +76,7 @@ This reinforces the negative result on the existing corpus; it is not a new inde
 
 ## R4 and graph transfer
 
-- **R4 TTA:** no validated adaptation improvement. Confidence-only acceptance admitted malicious updates; TTA remains disabled from scorer use.
+- **R4 TTA:** no validated adaptation improvement. Latest exact-main workflow [#52773674114](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773674114) found 100 malicious updates accepted by confidence-only self-training under forced drift; durable quarantine staged 256, committed zero, and cleared all pending candidates after rollback. Trusted-feedback accepted zero. See [R4 revalidation](R4_TTA_REVALIDATION_2026-12-30.md). TTA remains disabled from scorer use.
 - **GraphSAGE:** no general graph advantage over the edge-logistic baseline on the evaluated benign drift cohort. CESNET-QUIC22 provides benign background/chronological drift, not attack labels.
 
 ## Final scientific boundary
