@@ -83,9 +83,9 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
             assert current_pr in actual_open
             assert ledger["open_pr_count_at_snapshot"] == len(snapshot_prs)
         elif github_ref == "refs/heads/main":
-            # The ledger records PRs known when it was updated. PRs can be
-            # opened/closed independently; validate recorded active entries.
-            assert set(ledger.get("active_prs", [])).issubset(set(actual_open))
+            # Current PRs are not part of the immutable RC.7 release
+            # snapshot. Validate the historical count, not a moving live list.
+            assert ledger["open_pr_count_at_snapshot"] == len(snapshot_prs)
 
 def test_final_status_preserves_research_and_production_boundaries():
     report = REPORT.read_text(encoding="utf-8")
