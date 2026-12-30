@@ -1,0 +1,30 @@
+{
+  "template_only": true,
+  "custodian_id": "",
+  "review_protocol_sha256": "",
+  "source_archive_sha256": "b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893",
+  "reviewer_1_submission_sha256": "",
+  "reviewer_2_submission_sha256": "",
+  "reviewer_independence_confirmed": false,
+  "reviewer_conflicts_reviewed": false,
+  "reviewer_blinding_confirmed": false,
+  "timestamp_timezone_semantics": "UNCONFIRMED",
+  "timestamp_semantics_scope_by_source": "",
+  "timestamp_precision_and_serialization": "",
+  "publisher_crosswalk_reference": "",
+  "adjudication_record_sha256": "",
+  "source_provenance_confirmed": false,
+  "approved_lineage_rows": [],
+  "rejected_or_unresolved_rows_preserved": true,
+  "admission_recommendation": "NOT_ADMITTED",
+  "evidence_references": [],
+  "signed_or_authenticated_by_custodian": false,
+  "signature_or_authentication_reference": "",
+  "attestation_date_utc": "",
+  "limitations": [
+    "Template only; no custodian has completed or signed this record.",
+    "Do not set confirmation fields true without inspecting supporting evidence.",
+    "A completed attestation must be stored with access controls and its hash recorded.",
+    "This JSON file is not a cryptographic signature."
+  ]
+}
