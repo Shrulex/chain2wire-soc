@@ -37,10 +37,10 @@
 ## Slide 7 — R1 SynthChain dataset audit
 - Publisher describes 593,729 normalized records, seven scenarios, eleven sources and 2,919 unique positive IOC references.
 - IOC line audit: 2,152 literal positive matches; 685 non-literal UNKNOWN; four blank UNKNOWN; 78 Parquet/binary UNKNOWN.
-- UTC-normalized step-lineage audit [#52771915241](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241): 28,910 unique candidates (35.22%), 5,144 ambiguous, 45,722 no candidate, 2,312 insufficient identifiers, six unsupported; zero reverse collisions.
-- Unique candidates: 26,287 Suricata `eve.json` OUTBOUND_CONN, 2,619 Zeek OUTBOUND_CONN, and four Azure process rows.
-- Shared-precision truncation (never rounding) added 824 unique and 107 ambiguous candidates; it requires the full five-field network tuple.
-- 42,826 `eve.json` rows still have no timestamp bucket. Ambiguous/unresolved rows remain unknown.
+- Conservative exact-field audit [#52771496684](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684): 2,619 unique candidates (3.19%), all SC4 Zeek; zero reverse collisions.
+- UTC-normalized/shared-precision sensitivity audit [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560): 28,910 candidates, 5,144 ambiguous, 45,722 no candidate, 2,312 insufficient identifiers, six unsupported; zero reverse collisions.
+- All 2,619 conservative candidates are a subset of the expanded set; expanded policy adds 26,291 candidates, mostly SC4 Suricata `eve.json`. It remains sensitivity-only pending publisher timestamp-semantics confirmation and independent review.
+- Ambiguous/unresolved rows remain unknown; see the R1 timestamp-semantics sensitivity report.
 - Final separate reviewer files are ready in artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245); distribute them separately. No independent decisions or custodian attestation yet.
 - Paired graph/tabular experiment remains unadmitted; no FPR/detection-lift claim is made.
 ## Slide 8 — R2 deterministic verifier evaluation
@@ -63,9 +63,9 @@
 - TQH-C2 held-out profile D: 11,528 flows.
 - Recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421.
 - Group-bootstrap 95% intervals: recall 0–2.87%, FPR 1.16–1.49%, F1 0–0.0537.
-- Pseudo-label stress accepted three malicious updates.
-- Durable quarantine staged 23 candidates and applied zero without reviewer approval.
-- TTA remains disabled from scorer use.
+- Ordinary pseudo-label stress accepted three malicious updates; quarantine staged 23 and applied zero without reviewer approval.
+- Forced-drift stress: confidence-only self-training accepted 100 malicious updates; durable quarantine staged 256, committed zero and cleared pending candidates after authorized rollback; trusted-feedback accepted zero.
+- No detection lift; TTA remains disabled from scorer use. See the R4 revalidation report.
 
 ## Slide 11 — Graph transfer and domain shift
 - CESNET-QUIC22 benign cohort: 80,013 flows; no attack labels.
