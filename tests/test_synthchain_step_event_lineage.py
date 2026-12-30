@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from eval.audit_synthchain_step_event_lineage import audit
+from eval.audit_synthchain_step_event_lineage import audit, _timestamp
 
 
 STEP_PATH = "SynthChain-CCS26-AE/ana/case_evidence/SC1_step_events/INSTALL.csv"
@@ -155,3 +155,8 @@ def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
     candidate = next(row for row in result["rows"] if row["status"] == "CANDIDATE_UNIQUE")
     assert candidate["timestamp_match_mode"] == "SHARED_PRECISION_6"
     assert candidate["timestamp_common_precision"] == 6
+
+
+def test_timezone_naive_iso_and_azure_utc_columns_normalize_consistently():
+    assert _timestamp("2025-12-15T14:59:38.427276") == _timestamp("2025-12-15T14:59:38.427276Z")
+    assert _timestamp("22/04/2025, 14:17:00.474") == _timestamp("2025-04-22T14:17:00.474")
