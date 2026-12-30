@@ -31,4 +31,6 @@ def test_tls_smoke_topology_uses_same_caddyfile_and_isolated_upstreams():
     assert "live-caddy:" in overlay
     assert "Caddyfile.live.local:/etc/caddy/Caddyfile:ro" in overlay
     assert "curl --silent --show-error --fail --cacert" in workflow
+    assert "--retry-all-errors" in workflow
+    assert "CA-validated dashboard/API HTTPS readiness did not converge" in workflow
     assert "live-tls-reverse-proxy-acceptance" in workflow
