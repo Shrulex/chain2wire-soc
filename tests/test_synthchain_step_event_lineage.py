@@ -116,3 +116,39 @@ def test_suricata_jsonl_exact_network_tuple_candidate(tmp_path):
     assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
     assert result["rows"][0]["raw_line_number_1_indexed"] == 1
     assert result["rows"][0]["matched_fields"] == ["dst_ip", "dst_port", "proto", "src_ip", "src_port"]
+
+
+def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
+    raw_path = "SynthChain-CCS26-AE/sanidata/sc4/eve.json"
+    step_path = "SynthChain-CCS26-AE/ana/case_evidence/SC4_step_events/OUTBOUND_CONN.csv"
+    source = "/Users/researcher/sanidata/sc4/eve.json"
+    raw_line = (json.dumps({
+        "timestamp": "2026-01-01T00:00:00.123456Z",
+        "src_ip": "192.0.2.10", "src_port": 50000,
+        "dest_ip": "198.51.100.20", "dest_port": 443, "proto": "TCP"
+    }) + "\\n").encode()
+    step = io.StringIO(newline="")
+    writer = csv.writer(step)
+    writer.writerow(["ts", "source", "step", "src_ip", "src_port", "dst_ip", "dst_port", "proto", "source_file"])
+    writer.writerow(["2026-01-01T00:00:00.123456789+00:00", "suricata", "OUTBOUND_CONN",
+                     "192.0.2.10", "50000", "198.51.100.20", "443", "TCP", source])
+    raw_bytes = raw_line
+    step_bytes = step.getvalue().encode()
+    archive_path = tmp_path / "precision.zip"
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(raw_path, raw_bytes)
+        archive.writestr(step_path, step_bytes)
+    members = [
+        {"path": raw_path, "directory": False, "sha256": hashlib.sha256(raw_bytes).hexdigest()},
+        {"path": step_path, "directory": False, "sha256": hashlib.sha256(step_bytes).hexdigest()},
+    ]
+    manifest = {
+        "files": {"SynthChain-CCS26-AE.zip": {"sha256": hashlib.sha256(archive_path.read_bytes()).hexdigest()}},
+        "members": members,
+    }
+    audit_path = tmp_path / "precision-audit.json"
+    audit_path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = audit(str(archive_path), str(audit_path))
+    assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
+    assert result["rows"][0]["timestamp_match_mode"] == "SHARED_PRECISION_6"
+    assert result["rows"][0]["timestamp_common_precision"] == 6
