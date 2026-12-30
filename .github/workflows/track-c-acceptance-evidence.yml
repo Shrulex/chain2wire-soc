@@ -1,0 +1,52 @@
+name: Track C acceptance evidence integrity
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md"
+      - ".github/workflows/track-c-acceptance-evidence.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md"
+      - ".github/workflows/track-c-acceptance-evidence.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate six-gate register and fail-closed verdict
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md")
+          text = path.read_text(encoding="utf-8")
+          required = [
+              "C1 Independent security assessment",
+              "C2 Identity and infrastructure governance",
+              "C3 Separate-host and multi-zone DR",
+              "C4 Monitoring, incident response and SLO ownership",
+              "C5 Authenticated LIVE browser acceptance",
+              "C6 Independent operator sign-off",
+          ]
+          missing = [item for item in required if item not in text]
+          if missing:
+              raise SystemExit(f"Missing Track C gates: {missing}")
+          if "**NO-GO for production LIVE**" not in text:
+              raise SystemExit("Production verdict must remain explicit until acceptance evidence exists.")
+          if "Operator acceptance record — intentionally unsigned" not in text:
+              raise SystemExit("Unsigned operator acceptance template missing.")
+          if "Current verdict remains: NO-GO for production LIVE." not in text:
+              raise SystemExit("Final fail-closed verdict missing.")
+          if re.search(r"\[x\].*(?:C[1-6]|PASS|GO)", text, re.IGNORECASE):
+              raise SystemExit("External acceptance appears checked without independent evidence.")
+          print("Track C evidence integrity passed: six gates present; external sign-off remains fail-closed.")
+          PY
