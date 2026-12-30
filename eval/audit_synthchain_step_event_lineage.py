@@ -70,6 +70,12 @@ def _timestamp(value: str) -> str:
     return "NAIVE:" + parsed.isoformat(timespec="auto")
 
 
+def _timestamp_precision(value: Any) -> int:
+    raw = str(value).strip() if value is not None else ""
+    match = re.search(r"\\.(\\d+)(?:Z|z|[+-]\\d{2}:?\\d{2})?$", raw)
+    return len(match.group(1)) if match else 0
+
+
 def _canonical_value(name: str, value: str) -> str:
     raw = str(value).strip() if value is not None else ""
     if not raw:
@@ -117,6 +123,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
         if "timestamp" not in mapping:
             return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in first_object), "member_sha256": digest}
         row_count = 0
+        precision_counts: Counter[str] = Counter()
         for line_number, raw_line in enumerate(physical_lines, start=1):
             if not raw_line.strip():
                 continue
@@ -127,12 +134,13 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
             if not isinstance(row, dict):
                 continue
             values = _values(row, mapping)
+            precision_counts[str(_timestamp_precision(row.get(mapping["timestamp"], "")))] += 1
             timestamp = values.get("timestamp", "")
             if timestamp:
                 row_count += 1
                 index[timestamp].append({"line": line_number, "line_sha256": _sha(raw_line), "values": values})
         return index, {"status": "indexed", "row_count": row_count,
-                       "timestamp_buckets": len(index), "fields": sorted(mapping), "member_sha256": digest}
+                       "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest
     if suffix != ".csv":
         return {}, {"status": "unsupported_format", "member_sha256": digest}
     text = payload.decode("utf-8-sig", errors="replace")
@@ -143,18 +151,20 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
     if "timestamp" not in mapping:
         return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in columns), "member_sha256": digest}
     previous_line = 1
+    precision_counts: Counter[str] = Counter()
     for row in reader:
         end_line = reader.line_num
         start_line = previous_line + 1
         previous_line = end_line
         values = _values(row, mapping)
+        precision_counts[str(_timestamp_precision(row.get(mapping["timestamp"], "")))] += 1
         timestamp = values.get("timestamp", "")
         if not timestamp:
             continue
         raw_line = b"".join(lines[start_line - 1:end_line])
         index[timestamp].append({"line": end_line, "line_sha256": _sha(raw_line), "values": values})
     return index, {"status": "indexed", "row_count": sum(len(rows) for rows in index.values()),
-                   "timestamp_buckets": len(index), "fields": sorted(mapping), "member_sha256": digest}
+                   "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest
 
 
 def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
@@ -183,8 +193,11 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                 raise ValueError(f"step-event member hash mismatch: {step_path}")
             reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig", errors="replace"), newline=""))
             rows_seen = 0
+            step_precision_counts: Counter[str] = Counter()
+            step_field_map = _field_map(reader.fieldnames or [])
             for row_number, row in enumerate(reader, start=2):
                 rows_seen += 1
+                step_precision_counts[str(_timestamp_precision(row.get(step_field_map.get("timestamp", ""), "")))] += 1
                 source_path = (row.get("source_file") or "").strip()
                 raw_member = _resolve_member(source_path, members)
                 row_identity = _sha(
@@ -243,7 +256,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                     "raw_line_sha256": raw["line_sha256"],
                                     "matched_fields": matched_fields,
                                     "status": "CANDIDATE_UNIQUE"})
-            step_file_reports.append({"step_file": step_path, "rows": rows_seen, "columns": reader.fieldnames or []})
+            step_file_reports.append({"step_file": step_path, "rows": rows_seen, "columns": reader.fieldnames or [], "timestamp_precision_counts": dict(sorted(step_precision_counts.items()))})
         reverse: Counter[tuple[str, int, str]] = Counter()
         for item in pending:
             if item["status"] == "CANDIDATE_UNIQUE":
