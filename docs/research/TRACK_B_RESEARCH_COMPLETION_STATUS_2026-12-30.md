@@ -28,6 +28,23 @@ The CI audit processed all 82,094 publisher step-event rows. It resolved the sou
 
 The 2,619 candidates were found in Zeek DNS/HTTP/file records. A shared-precision fallback (truncation only, no rounding) requiring the complete five-field network tuple was also tested for OUTBOUND_CONN; it recovered no additional unique links. No exact candidate was established for the large Suricata `eve.json`-referencing cohort. Azure event/process/syslog schemas are now indexed using source-specific aliases, but the shared step fields are insufficient for most rows. Six `auth.log` rows remain unsupported by the structured CSV/JSONL matcher.
 
+Per-source diagnostics from the exact-head lineage-only workflow [#52769825658](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658), artifact [#18248419457](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658/artifacts/18248419457) (ZIP SHA-256 `3b28d536da7e6a17d80f1a924d3885e75a8b52ffd2832b22fcecfd45a04f93e4`):
+
+| Raw source member | Step rows | Exact unique candidates | Diagnostic |
+|---|---:|---:|---|
+| SC4 `zeek_dns.csv` | 1,798 | 1,798 | Exact timestamp + complete network tuple |
+| SC4 `zeek_files.csv` | 424 | 424 | Exact timestamp + four shared tuple fields |
+| SC4 `zeek_http.csv` | 397 | 397 | Exact timestamp + four shared tuple fields |
+| SC4 `eve.json` | 74,257 | 0 | All 74,257 exact timestamp lookups missed; all shared-precision buckets missed |
+| SC2 `azure_syslog.csv` | 2,880 | 0 | 2,879 exact timestamp misses; one row lacked shared identifiers |
+| SC2 `azure_events.csv` | 2,306 | 0 | All 2,306 lacked sufficient shared identifiers |
+| SC1 `azure_events.csv` | 4 | 0 | All four lacked sufficient shared identifiers |
+| SC1 `azure_process.csv` | 4 | 0 | Four exact timestamp misses |
+| SC4 `azure_syslog.csv` | 18 | 0 | 17 exact timestamp misses; one lacked shared identifiers |
+| SC4 `auth.log` | 6 | 0 | Unsupported raw format |
+
+The 2,619 candidates are therefore entirely concentrated in three Zeek source members within SC4. They do not provide broad scenario or source coverage. The lineage JSON now retains these per-member diagnostics, rather than only aggregate counts. Audit JSON SHA-256: `ca53c8e813bb9cacd08e7da1c8141d8966734f244537199ae25944acb004fdde`.
+
 These are **candidate links**, not independently adjudicated lineage. The 3.19% result is not full event-level lineage and is not a detector metric. The remaining 79,475 rows are not treated as benign or as confirmed negatives.
 
 ### Review and experiment decision
