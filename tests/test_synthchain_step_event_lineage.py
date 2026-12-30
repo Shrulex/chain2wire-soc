@@ -65,6 +65,10 @@ def test_duplicate_raw_records_remain_ambiguous(tmp_path):
     result = audit(str(archive), str(manifest))
     assert result["status_counts"] == {"AMBIGUOUS_MULTIPLE_RAW_RECORDS": 1}
     assert result["exact_one_to_one_candidate_rows"] == 0
+    ambiguous = result["rows"][0]
+    assert ambiguous["candidate_count"] == 2
+    assert len(ambiguous["candidate_raw_records"]) == 2
+    assert all(item["raw_line_sha256"] for item in ambiguous["candidate_raw_records"])
 
 
 def test_reused_raw_record_is_rejected_as_reverse_collision(tmp_path):
