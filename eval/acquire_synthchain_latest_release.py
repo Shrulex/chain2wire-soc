@@ -7,6 +7,7 @@ Artifact Appendix PDF. It never publishes the raw dataset archive.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import io
@@ -14,7 +15,7 @@ import json
 import re
 import urllib.request
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 RECORD_ID = 23884315
@@ -389,6 +390,9 @@ def build_ioc_line_manifest(
     }
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive-output', type=Path, default=None, help='optional local path for the verified archive; do not upload this file')
+    args = parser.parse_args()
     metadata = json.loads(read_url(RECORD_API, 2_000_000))
     if metadata.get("id") != RECORD_ID:
         raise AuditError("Zenodo API returned an unexpected record ID")
@@ -422,6 +426,10 @@ def main() -> int:
         }
 
     zip_bytes = downloaded["SynthChain-CCS26-AE.zip"]
+    if args.archive_output is not None:
+        args.archive_output.parent.mkdir(parents=True, exist_ok=True)
+        args.archive_output.write_bytes(zip_bytes)
+        print(f"Verified raw archive retained locally for bounded lineage audit: {args.archive_output}")
     members: list[dict[str, Any]] = []
     case_evidence: list[dict[str, Any]] = []
     text_summaries: list[dict[str, Any]] = []
