@@ -1,15 +1,16 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T14:30:00Z",
+  "updated_at": "2026-12-30T15:00:00Z",
   "last_audited_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    356,
-    357,
-    358
+    360,
+    361,
+    362,
+    363
   ],
   "last_ci_matrix": [
     {
@@ -547,6 +548,7 @@
     357,
     358,
     359,
+    360,
     361,
     362,
     363
