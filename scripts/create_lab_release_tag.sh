@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 TARGET_SHA="${1:?usage: create_lab_release_tag.sh <main-sha>}"
-TAG_NAME="${2:-v1.0.0-rc.6}"
+TAG_NAME="${2:-v1.0.0-rc.7}"
 EXPECTED_BRANCH="${EXPECTED_BRANCH:-main}"
 GITHUB_OUTPUT="${GITHUB_OUTPUT:-/dev/null}"
 
