@@ -59,7 +59,7 @@ def _timestamp(value: str) -> str:
     raw = str(value).strip() if value is not None else ""
     if not raw:
         return ""
-    zone_match = re.search(r"(Z|z|[+-]\\d{2}:?\\d{2})$", raw)
+    zone_match = re.search(r"(Z|z|[+-]\d{2}:?\d{2})$", raw)
     zone = zone_match.group(1) if zone_match else ""
     body = raw[:-len(zone)] if zone else raw
     fraction = ""
