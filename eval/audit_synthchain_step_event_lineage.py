@@ -442,6 +442,14 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                     "step_row": row_number, "source_archive_member": raw_member,
                                     "status": "AMBIGUOUS_MULTIPLE_RAW_RECORDS",
                                     "candidate_count": len(candidates),
+                                    "candidate_raw_records": [
+                                        {
+                                            "raw_line_number_1_indexed": raw["line"],
+                                            "raw_line_sha256": raw["line_sha256"],
+                                            "matched_fields": matched_fields,
+                                        }
+                                        for raw, matched_fields in candidates
+                                    ],
                                     "timestamp_match_mode": timestamp_match_mode})
                 else:
                     raw, matched_fields = candidates[0]
