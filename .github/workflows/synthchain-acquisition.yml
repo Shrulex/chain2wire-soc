@@ -1,55 +1,66 @@
-name: SynthChain bounded acquisition and archive audit
+name: SynthChain v4 lineage, timestamp diagnostics and blinded review
 
 on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "eval/acquire_synthchain_v1.py"
-      - "eval/inspect_synthchain_related_record.py"
       - "eval/acquire_synthchain_latest_release.py"
       - "eval/adapt_synthchain_v4.py"
+      - "eval/audit_synthchain_step_event_lineage.py"
+      - "eval/build_synthchain_lineage_review_packet.py"
+      - "tests/test_synthchain_lineage_review_packet.py"
+      - "tests/test_synthchain_step_event_lineage.py"
       - "docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json"
+      - "docs/research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md"
       - ".github/workflows/synthchain-acquisition.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: synthchain-acquisition-${{ github.ref }}
-  cancel-in-progress: false
+  group: synthchain-lineage-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  acquire-audit:
+  lineage-audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Acquire pinned archive, verify publisher MD5, compute SHA-256 and inventory members
-        run: python eval/acquire_synthchain_v1.py --output synthchain-acquisition-manifest.json
-      - name: Inspect separate related SynthChain record version metadata
-        continue-on-error: true
-        run: python eval/inspect_synthchain_related_record.py
-      - name: Install PDF text extraction dependency
-        run: python -m pip install pypdf==5.4.0
-      - name: Acquire and audit latest publisher release plus appendix
-        run: python eval/acquire_synthchain_latest_release.py
+      - name: Acquire and verify pinned SynthChain v4 archive (appendix omitted for lineage-only run)
+        run: >-
+          python eval/acquire_synthchain_latest_release.py
+          --archive-output synthchain-verified-archive.zip
+          --skip-appendix
       - name: Build positive-only reference adapter with frozen whole-scenario folds
         run: >-
           python -m eval.adapt_synthchain_v4
           --audit synthchain-latest-release-audit.json
           --split docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json
           --output synthchain-v4-adapted-references.json
-      - name: Upload bounded audit and adapted reference manifests only (never publish raw dataset archive)
+      - name: Audit exact event-step to raw-record lineage without exporting raw telemetry
+        run: >-
+          python -m eval.audit_synthchain_step_event_lineage
+          --archive synthchain-verified-archive.zip
+          --audit synthchain-latest-release-audit.json
+          --output synthchain-step-event-lineage-audit.json
+      - name: Build blinded human review packet from hash-only lineage audit
+        run: >-
+          python -m eval.build_synthchain_lineage_review_packet
+          --audit synthchain-step-event-lineage-audit.json
+          --output-dir synthchain-lineage-review-packet
+          --code-sha ${GITHUB_SHA}
+      - name: Upload lineage audit, review packet and derived references only
         uses: actions/upload-artifact@v4
         with:
-          name: synthchain-publisher-release-audit
+          name: synthchain-v4-lineage-review
           path: |
-            synthchain-acquisition-manifest.json
-            synthchain-related-record-metadata.json
             synthchain-latest-release-audit.json
             synthchain-v4-adapted-references.json
+            synthchain-step-event-lineage-audit.json
+            synthchain-lineage-review-packet/
           if-no-files-found: error
           retention-days: 30

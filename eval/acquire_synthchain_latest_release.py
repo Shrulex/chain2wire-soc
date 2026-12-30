@@ -7,6 +7,7 @@ Artifact Appendix PDF. It never publishes the raw dataset archive.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import io
@@ -14,7 +15,7 @@ import json
 import re
 import urllib.request
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 RECORD_ID = 23884315
@@ -389,17 +390,24 @@ def build_ioc_line_manifest(
     }
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive-output', type=Path, default=None, help='optional local path for the verified archive; do not upload this file')
+    parser.add_argument('--skip-appendix', action='store_true', help='skip the small appendix PDF when only archive lineage metadata is needed')
+    args = parser.parse_args()
     metadata = json.loads(read_url(RECORD_API, 2_000_000))
     if metadata.get("id") != RECORD_ID:
         raise AuditError("Zenodo API returned an unexpected record ID")
     entries = get_file_entries(metadata)
     by_name = {item.get("key"): item for item in entries if isinstance(item, dict)}
-    if set(EXPECTED) - set(by_name):
+    required_files = set(EXPECTED) - ({"Artifact Appendix.pdf"} if args.skip_appendix else set())
+    if required_files - set(by_name):
         raise AuditError("latest pinned record is missing one or more expected files")
 
     downloaded: dict[str, bytes] = {}
     file_reports: dict[str, dict[str, Any]] = {}
     for name, expected in EXPECTED.items():
+        if args.skip_appendix and name == "Artifact Appendix.pdf":
+            continue
         item = by_name[name]
         declared_size = int(item.get("size", -1))
         checksum = str(item.get("checksum", "")).lower().removeprefix("md5:")
@@ -422,6 +430,10 @@ def main() -> int:
         }
 
     zip_bytes = downloaded["SynthChain-CCS26-AE.zip"]
+    if args.archive_output is not None:
+        args.archive_output.parent.mkdir(parents=True, exist_ok=True)
+        args.archive_output.write_bytes(zip_bytes)
+        print(f"Verified raw archive retained locally for bounded lineage audit: {args.archive_output}")
     members: list[dict[str, Any]] = []
     case_evidence: list[dict[str, Any]] = []
     text_summaries: list[dict[str, Any]] = []
@@ -571,10 +583,14 @@ def main() -> int:
             raise AuditError("archive is missing ioc_ground_truth.json")
         ioc_line_manifest = build_ioc_line_manifest(ioc_ground_truth_payload, archive, members)
 
-    from pypdf import PdfReader
-
-    pdf = PdfReader(io.BytesIO(downloaded["Artifact Appendix.pdf"]))
-    appendix_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    if args.skip_appendix:
+        appendix_pages = 0
+        appendix_text = ""
+    else:
+        from pypdf import PdfReader
+        pdf = PdfReader(io.BytesIO(downloaded["Artifact Appendix.pdf"]))
+        appendix_pages = len(pdf.pages)
+        appendix_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
     latest_link = (metadata.get("links") or {}).get("latest")
     for evidence in case_evidence:
         resolutions = []
@@ -611,7 +627,8 @@ def main() -> int:
         "candidate_reduction_summary": candidate_reduction_summary,
         "text_summaries": text_summaries,
         "source_materials": source_materials,
-        "appendix_pages": len(pdf.pages),
+        "appendix_pages": appendix_pages,
+        "appendix_status": "SKIPPED_FOR_LINEAGE_ONLY" if args.skip_appendix else "VERIFIED_AND_EXTRACTED",
         "appendix_text": appendix_text[:200_000],
         "admission_decision": "NOT_ADMITTED",
         "reason": "Latest-record acquisition and schema inspection do not replace per-file rights, annotation lineage, independent negative labels, scenario-group feasibility and reviewer adjudication.",
