@@ -95,7 +95,7 @@ The calibrated ICJ pipeline abstained on all 166 findings under the predeclared 
 | Median post-onset alert delay | 234.93 s |
 | P95 post-onset alert delay | 955.57 s |
 
-The frozen, pseudo-label-gated and quarantine-without-review scoring metrics were identical. The pseudo-label stress accepted three attack updates. The durable quarantine staged 23 candidates but committed zero without reviewer approval. This demonstrates the value of a fail-closed control boundary, not adaptation efficacy. TTA remains disabled from scorer use.
+The group-bootstrap 95% intervals were 0–2.8697% for recall, 1.1592–1.4874% for FPR and 0–0.0537 for F1. The frozen, pseudo-label-gated and quarantine-without-review scoring metrics and intervals were identical. The pseudo-label stress accepted three attack updates. The durable quarantine staged 23 candidates but committed zero without reviewer approval. This demonstrates the value of a fail-closed control boundary, not adaptation efficacy. TTA remains disabled from scorer use.
 
 ### 5.3 Graph transfer (CESNET)
 
