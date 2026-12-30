@@ -6,26 +6,21 @@
 
 **Archive integrity and member mapping are complete.** All 82,094 SynthChain v4 step-event rows map by source-file suffix to exactly one archive member, with no ambiguous or missing member paths.
 
-The strict exact-field audit [workflow #52771496684](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684), [artifact #18248094375](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684/artifacts/18248094375), produced 2,619 unique raw-record candidates (3.1902%) with zero reverse collisions. All candidates are confined to three SC4 Zeek source members:
+The latest reproducible two-policy audit is workflow [#52776958182](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182), artifact [#18251906308](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182/artifacts/18251906308). The pinned archive SHA-256 is `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`; the artifact ZIP SHA-256 is `5cdadd9d69ee831743c61e2bb8322b22eccef01449301a1b7a44acae04f0d903`.
 
-| Raw source member | Step rows | Unique candidates | Finding |
-|---|---:|---:|---|
-| SC4 `zeek_dns.csv` | 1,798 | 1,798 | Exact timestamp and complete network tuple |
-| SC4 `zeek_files.csv` | 424 | 424 | Exact timestamp and four shared tuple fields |
-| SC4 `zeek_http.csv` | 397 | 397 | Exact timestamp and four shared tuple fields |
-| SC4 `eve.json` | 74,257 | 0 | Every exact timestamp and shared-precision bucket missed |
-| SC2 `azure_syslog.csv` | 2,880 | 0 | 2,879 timestamp misses; one row lacked shared identifiers |
-| SC2 `azure_events.csv` | 2,306 | 0 | Insufficient shared identifiers |
-| SC1 `azure_events.csv` | 4 | 0 | Insufficient shared identifiers |
-| SC1 `azure_process.csv` | 4 | 0 | Exact timestamp misses |
-| SC4 `azure_syslog.csv` | 18 | 0 | 17 timestamp misses; one row lacked shared identifiers |
-| SC4 `auth.log` | 6 | 0 | Unsupported raw format |
+| Status | Conservative: naive timestamps distinct | UTC-normalized policy |
+|---|---:|---:|
+| Unique candidates | 2,623 | 28,910 |
+| Ambiguous matches | 0 | 5,144 |
+| No exact candidate | 77,153 | 45,722 |
+| Insufficient shared identifiers | 2,312 | 2,312 |
+| Unsupported raw schema | 6 | 6 |
 
-The 2,619 candidates are partial lineage, not broad scenario coverage. The remaining 79,475 rows have no exact candidate, insufficient shared identifiers or unsupported format. The 74,257 Suricata rows are a particularly important failure mode; no timestamp-proximity join is substituted.
+The conservative candidates comprise 2,619 SC4 Zeek rows (1,798 DNS, 424 file and 397 HTTP) plus four SC1 Azure process rows. This corrects the earlier 2,619-only count: the latest audit passes the timestamp policy into raw CSV normalization and recovers those four process records. The UTC policy adds 26,287 SC4 Suricata EVE unique candidates and exposes 5,144 ambiguous Suricata rows. All 2,623 conservative candidates are included in the UTC set; there are zero distinct-only candidates and zero reverse collisions. UTC interpretation remains an explicit assumption because the publisher's parser implementation is absent from the public archive.
 
-**Independent review handoff is prepared.** The same 100 proposed links and 100 unresolved rows are distributed in two separate CSVs; neither reviewer-facing file contains the other reviewer's verdict field. Reviewer 1 SHA-256: `77ea92ad2acf1bf23b15076fb96504675c52a9a8e5b631ce8588bccfea11d60b`. Reviewer 2 SHA-256: `dfea19052056f128afcccd1ab51df2d2d0631fd5a8799c1a3a7e4a5cd62473b7`. The exact-head artifact includes the manifest and code/schema hashes.
+**Independent review packet is prepared.** The artifact contains separate reviewer CSVs, each with 300 tasks: 100 proposed links, 100 ambiguous matches and 100 unresolved rows. Reviewer 1 SHA-256: `6abffc376af66ac4ae24c2f1b43fd6a5836bcf430dd33915e7382aacaf8f4e7e`. Reviewer 2 SHA-256: `e6493d6f08bffb7516a2257204e8b0aeb493b967de0a2e8bfec28f794c7b4c19`. The two files contain only their own verdict column; the manifest binds them to the source archive, audit schema and generation code. Distribute them separately and keep model outputs hidden from reviewers.
 
-**Admission remains NOT_ADMITTED.** Two independent reviewer decisions and publisher/custodian attestation are still missing. The paired graph/tabular detector experiment has not run on an admitted cohort. The 2,619 candidates do not create benign labels. No event-level FPR, specificity, precision or detection lift may be claimed.
+**Admission remains NOT_ADMITTED.** Independent reviewer decisions, third-party adjudication where needed, and publisher/custodian attestation are still missing. The paired graph/tabular detector experiment has not run on an admitted cohort. Candidate links do not create benign labels. No event-level FPR, specificity, precision or detection lift may be claimed. See [R1 timestamp-policy comparison and review handoff](R1_TIMESTAMP_SEMANTICS_SENSITIVITY_2026-12-30.md).
 
 ## R2 — independent execution groups and blinded adjudication
 
