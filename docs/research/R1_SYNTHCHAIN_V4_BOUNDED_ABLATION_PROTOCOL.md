@@ -6,7 +6,7 @@
 
 SynthChain public v4 contains 593,729 normalized runtime telemetry records across seven controlled software-supply-chain scenarios and 11 telemetry source types. Its publisher-verified IOC ground truth contains 2,919 unique positive file-line records across 22 files. The separate step-event excerpts contain 82,094 rows but only for SC1, SC2 and SC4.
 
-**Latest source-lineage audit:** all 82,094 step-event rows map by source_file suffix to exactly one member in the pinned archive (zero ambiguous and zero missing). The CSV rows do not carry source-line numbers, so the mapping stops at archive-member identity; exact row-to-raw-line/IOC-line resolution is still required before using the step-event table as line-level ground truth.
+**Latest source-lineage audit:** all 82,094 step-event rows map by source_file suffix to exactly one member in the pinned archive. The UTC-normalized raw-record audit found 28,910 unique candidates, 5,144 ambiguous rows and 48,040 unresolved/insufficient/unsupported rows; see the exact-field audit below. Candidate links are not independent validation and do not admit the dataset; blinded review and publisher/custodian confirmation remain mandatory.
 
 This supports a bounded question:
 
@@ -24,25 +24,26 @@ It does **not** directly test whether Chain2Wire's PR/build/container provenance
 - Use the case-evidence step labels only for their documented scenarios (SC1, SC2, SC4). Do not impute missing steps in SC3/SC5/SC6/SC7 as negatives.
 - Preserve source-file and line-number references as provenance; do not treat timestamps, host/user equality or endpoint similarity as causal proof.
 
-## 2A. Deterministic event-row linkage feasibility check
+## Exact-field feasibility audit — 30 December 2026
 
-Before treating the missing publisher crosswalk as an absolute blocker, attempt a bounded, reproducible linkage audit using the fields already present in the 82,094 step-event rows. These rows include timestamp, source, step, source-file path and, depending on source, command/executable, user, PID/PPID, network tuple, protocol and excerpt fields. This creates a testable candidate route to exact raw-record linkage; it does **not** establish that linkage exists.
+The latest UTC-normalized, lineage-only workflow [#52771915241](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241) verified the pinned v4 archive (SHA-256 `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`) and processed all 82,094 publisher step-event rows. Artifact [#18249911341](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241/artifacts/18249911341) ZIP SHA-256: `d5f9a6897f10f148e90507a01b07e44c81a2df7ba5ca1f144d48b872010d288f`. Step-lineage JSON SHA-256: `3df5e9a91d7cb58c8752ec7436d47b72a4d52799546565d91e60171be7d9a9c4`.
 
-The linkage audit must:
+The audit normalizes timezone-naive ISO timestamps as UTC, consistent with the publisher's `ana/analysis/candidate_reduction.py` UTC parsing and UTC-designated Azure columns. For OUTBOUND_CONN rows with differing serialized precision, it truncates only to common precision (never rounds) and requires all five network tuple fields to match exactly. It preserves fractional precision, reports per-source timestamp ranges and match modes, and checks reverse uniqueness. No timestamp-only joins are permitted.
 
-1. Verify the pinned archive SHA-256 and the exact step-event CSV member hashes before parsing.
-2. Resolve each publisher `source_file` to exactly one archive member using the existing deterministic suffix rules; preserve the original path and resolved member.
-3. Define source-specific canonicalization from the actual raw member schema. Never coerce missing values, round timestamps, drop distinguishing fields, or normalize command text in ways that can merge distinct events. If serialized step/raw timestamps have different precision, a fallback may truncate only the higher-precision value to the common serialized precision (never round); for OUTBOUND_CONN this fallback is permitted only when all five network tuple fields (source/destination IP, source/destination port and protocol) match exactly and the raw-record match is unique. Record the matching mode and common precision.
-4. Match on the strongest fields actually shared by the step row and raw record: source identity, timestamp at its documented precision, and available source-specific identifiers/payload fields (for example PID/PPID, executable/command, network tuple, protocol and excerpt). A timestamp-only match is insufficient.
-5. Emit candidate cardinality for every step row: zero matches, exactly one match, or multiple matches. Only exact, unique, one-to-one matches may be marked `LINKED_EXACT`; zero matches remain `UNRESOLVED`; multiple matches remain `AMBIGUOUS`.
-6. Check reverse uniqueness (one raw record must not be assigned to multiple distinct step rows unless the publisher documents that relationship), report collisions and all excluded rows, and independently inspect a blinded sample of matches and non-matches.
-7. Bind the output to archive, CSV, code, schema and configuration hashes. Do not use the resulting linkage to infer benign labels; publisher step annotations remain publisher-provided evidence, not independent adjudication.
+| Outcome | Rows | Share |
+|---|---:|---:|
+| Unique one-to-one candidate links, no reverse collision | 28,910 | 35.2157% |
+| Ambiguous multiple raw-record candidates | 5,144 | 6.2660% |
+| No timestamp/field candidate | 45,722 | 55.6947% |
+| Insufficient shared identifiers | 2,312 | 2.8163% |
+| Unsupported raw source format/schema | 6 | 0.0073% |
+| Reverse collisions | 0 | 0% |
 
-A CI-generated, hash-only review packet is produced from the audit: a deterministic sample of up to 100 proposed unique links and up to 100 unresolved rows. Two independent reviewers must verify the proposed raw-line locators against the pinned archive while blinded to detector/model outputs; unresolved rows are reviewed for missing schema/crosswalk information. The packet contains row hashes, member/line locators and blank reviewer fields only—no raw telemetry values. The packet itself is not an admission decision.
+The 28,910 unique candidates comprise 26,287 SC4 Suricata `eve.json` OUTBOUND_CONN rows (25,463 exact-timestamp and 824 shared-precision), 2,619 SC4 Zeek OUTBOUND_CONN rows (1,798 DNS, 424 file, 397 HTTP), and four SC1 Azure process rows. The 5,144 ambiguous rows are all in `eve.json` (5,037 exact-timestamp and 107 shared-precision). The shared-precision fallback added 824 unique links but also surfaced 107 ambiguous rows. Of 74,257 `eve.json`-referencing rows, 42,826 had no matching timestamp bucket at any permitted precision.
 
-A complete deterministic audit may establish exact event-to-raw-record lineage without a publisher-supplied line number if the join is unique, reversible and independently verified. If source schemas lack enough distinguishing fields, retain the unresolved rows and request the publisher/custodian crosswalk. The acceptance threshold and adjudication sample must be frozen before examining graph-versus-tabular outcomes.
+**Admission remains NOT_ADMITTED.** These are exact-field candidates, not independently verified source-line mappings or labels. Ambiguous, unmatched, insufficient-identifier and unsupported rows remain unknown. The review handoff is implemented in merged [PR #361](https://github.com/Shrulex/chain2wire-soc/pull/361). The UTC-normalized audit and separate reviewer files are in workflow [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560), artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245). It contains 100 candidate and 100 unresolved sample rows, including ambiguous rows. The unresolved sample comprises 10 ambiguous, 83 no-candidate and seven insufficient-identifier rows (zero unsupported rows), as verified against the audit hashes; this status composition is custodian-only and is not exposed in reviewer files. Reviewer 1 and reviewer 2 receive separate 200-row CSVs with only their own verdict column; never distribute the combined custodian-only file to either reviewer.
 
-**Current state:** this is a proposed feasibility route only. No source-specific join has yet been run against the pinned raw archive in this repository session. The 82,094 rows remain NOT_ADMITTED for event-level efficacy until the audit proves the above conditions.
+No paired graph/tabular detector experiment is admitted. No benign labels, FPR, specificity, precision over all telemetry, graph lift or detection improvement may be inferred from these publisher-annotated positive-only records.
 
 ## 3. Paired comparison
 
@@ -103,6 +104,6 @@ The latest pinned v4 acquisition workflow [#51991645834](https://github.com/Shru
 - 78 references point to `SC2/azure_events.parquet`. Parquet is a binary columnar format, not a line-indexed text file. These 78 offsets are explicitly unsupported and are not mapped to byte offsets or silently transferred to the CSV twin. A publisher-defined row-index contract or independently verified CSV/Parquet row-order equivalence is required.
 - Four SC1 `azure_process.csv` references (lines 65, 75, 78 and 86) point to physically blank lines. The adjacent lines do not contain the literal IOC value. No offset correction is inferred. These remain unresolved positive labels.
 - Therefore 2,837 non-empty text-line locations are presently verifiable; 2,152 contain the literal IOC value as a substring and 685 do not. Literal substring matching is diagnostic only; a non-match is not a benign label and may reflect encoding/normalization or annotation semantics.
-- The 82,094 case-evidence step rows still map only to unique archive members. They do not contain raw source-line identifiers, so exact step-row-to-raw-line/IOC-line matching remains open.
+- The 82,094 case-evidence step rows map to unique archive members. A subsequent strict exact-field audit found 2,619 candidate raw-record links (all SC4 Zeek DNS/file/HTTP) but did not resolve the remaining 79,475 rows. The 2,619 candidates remain pending independent reviewer decisions; no exact step-row-to-IOC-positive-line equivalence or benign labels are inferred.
 
 **Admission decision remains NOT_ADMITTED for supervised detection.** The archive and IOC line audit is reproducible, but the 78 Parquet offsets, four blank references, 685 literal nonmatches, missing independently adjudicated benign cohort, and absent direct graph-versus-tabular experiment prevent a stronger claim. Do not report FPR, specificity, precision over all telemetry, or attack-detection lift from these labels.
