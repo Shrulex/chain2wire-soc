@@ -32,6 +32,18 @@ All 166 calibrated Judge predictions were `ABSTAIN`. Each fold failed the predec
 - Only 50/166 predictions (30.12%) were order-stable.
 - The diagnostic was predeclared and not used to select a prompt variant on held-out predictions.
 
+## Additional paired repository-cluster uncertainty analysis
+
+A paired cluster bootstrap was computed from the same frozen 166 out-of-fold predictions, resampling the 42 repository groups with replacement and reusing each identical resample across all three methods. The bootstrap used 20,000 replicates and seed 20261230; abstentions count as errors, consistent with the primary Macro-F1 metric.
+
+| Paired difference | Mean Macro-F1 delta | Paired 95% percentile CI | Bootstrap probability delta > 0 |
+|---|---:|---:|---:|
+| ICJ − TF-IDF | −0.27997 | −0.33779 to −0.23188 | 0.0000 |
+| ICJ − text-only Qwen | −0.09082 | −0.13767 to −0.04942 | 0.0000 |
+| Text-only Qwen − TF-IDF | −0.18915 | −0.25627 to −0.12496 | 0.0000 |
+
+The paired intervals reinforce the ranking on this selected corpus: ICJ is below both comparators, and text-only Qwen is below TF-IDF. These are paired resampling intervals over the existing repository groups, not evidence from a new independent dataset. The bootstrap does not resolve the source annotation-count discrepancy or missing reviewer metadata.
+
 ## Judge decision and limits
 
 **NEGATIVE_RESULT_VERIFIED.** TF-IDF is the strongest evaluated method on this selected cohort. The calibrated ICJ Judge abstained on every test case. This result is taxonomy classification, not end-to-end SOC incident triage, attack detection, severity classification or analyst disposition. The annotation-count discrepancy and missing reviewer metadata remain unresolved. No ICJ improvement is claimed.
