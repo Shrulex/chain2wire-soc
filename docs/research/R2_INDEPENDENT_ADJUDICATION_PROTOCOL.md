@@ -8,7 +8,7 @@ Freeze and hash:
 1. Research question, unit of analysis, malicious/benign definitions and exclusions.
 2. Source inclusion criteria, public source licence/use rights, and the independent evidence types accepted for labels.
 3. Execution environment, exploit/benign scenario procedure, tool versions, timeouts and evidence retention.
-4. Independent execution-group definition and minimum group count per class.
+4. Independent execution-group definition and at least 10 independently sourced test groups per class as a hard floor for inferential scoring; target 20 or more per class and complete a prospective power analysis before confirmatory evaluation. Cohorts below 10 groups in either class are not scored for inferential metrics or bootstrap confidence intervals.
 5. Group-disjoint train/validation/test assignment and split-manifest hash.
 6. Primary metrics, threshold-selection rule, paired comparison, bootstrap unit and number of resamples.
 7. Reviewer blinding, disagreement handling and conflict-of-interest policy.
