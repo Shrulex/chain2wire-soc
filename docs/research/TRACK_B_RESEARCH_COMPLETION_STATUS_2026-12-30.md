@@ -26,7 +26,7 @@ The CI audit processed all 82,094 publisher step-event rows. It resolved the sou
 | Unsupported raw source format/schema | 6 | 0.0073% |
 | Reverse collisions | 0 | 0% |
 
-The 2,619 candidates were found in Zeek DNS/HTTP/file records. A shared-precision fallback (truncation only, no rounding) requiring the complete five-field network tuple was also tested for OUTBOUND_CONN; it recovered no additional unique links. No exact candidate was established for the large Suricata `eve.json`-referencing cohort. Azure event/process/syslog schemas are now indexed using source-specific aliases, but the shared step fields are insufficient for most rows. Six `auth.log` rows remain unsupported by the structured CSV/JSONL matcher.
+All 2,619 candidates are SC4 `OUTBOUND_CONN` step rows linked to Zeek DNS/HTTP/file records; no AUTH, INSTALL, DOWNLOAD or EXFIL step row was linked. A shared-precision fallback (truncation only, no rounding) requiring the complete five-field network tuple was also tested for OUTBOUND_CONN; it recovered no additional unique links. No exact candidate was established for the large Suricata `eve.json`-referencing cohort. Azure event/process/syslog schemas are now indexed using source-specific aliases, but the shared step fields are insufficient for most rows. Six `auth.log` rows remain unsupported by the structured CSV/JSONL matcher.
 
 Per-source diagnostics from the exact-head lineage-only workflow [#52769825658](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658), artifact [#18248419457](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658/artifacts/18248419457) (ZIP SHA-256 `3b28d536da7e6a17d80f1a924d3885e75a8b52ffd2832b22fcecfd45a04f93e4`):
 
