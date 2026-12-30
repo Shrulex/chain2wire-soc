@@ -1,4 +1,4 @@
-name: SynthChain v4 lineage and blinded review
+name: SynthChain v4 lineage, timestamp diagnostics and blinded review
 
 on:
   workflow_dispatch:
