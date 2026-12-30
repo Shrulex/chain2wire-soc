@@ -70,6 +70,25 @@ python -m eval.validate_r1_lineage_reviews \
 
 This reports raw agreement, Cohen's kappa, verdict counts and every disagreement. It deliberately leaves admission at NOT_ADMITTED; a distinct adjudicator and custodian evidence are still required.
 
+
+### R1 disagreement adjudication
+
+Use `docs/research/R1_LINEAGE_ADJUDICATION_TEMPLATE.csv` for one row per disagreement only. A third person, distinct from both reviewers, must record the two original verdicts, their adjudicated verdict, rationale, evidence reference and UTC date. Do not adjudicate agreements or erase unresolved outcomes.
+
+Validate the adjudication against the two frozen reviewer files:
+
+```bash
+python -m eval.validate_r1_adjudication \
+  --reviewer-1 path/to/R1_LINEAGE_REVIEWER_1.csv \
+  --reviewer-2 path/to/R1_LINEAGE_REVIEWER_2.csv \
+  --adjudication docs/research/R1_LINEAGE_ADJUDICATION_TEMPLATE.csv \
+  --reviewer-1-id reviewer-1-pseudonym \
+  --reviewer-2-id reviewer-2-pseudonym \
+  --output artifacts/research/r1-adjudication-validation.json
+```
+
+The validator checks that every disagreement is adjudicated exactly once by a third ID and that original decisions are preserved. It does not authenticate people or verify the cited source evidence; custodian confirmation remains mandatory.
+
 ### R2 separate reviewer templates and agreement command
 
 Use the repository's existing header-only templates:
