@@ -1,3 +1,5 @@
+# Chain2Wire-SOC
+
 ## Current audited snapshot — 30 December 2026
 
 **Audited main SHA:** `2823365c86286cc82954810e1c6417d8bda8bf0b` (commit `release: advance immutable lab candidate to rc.6 (#342)`).
