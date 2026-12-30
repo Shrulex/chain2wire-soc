@@ -70,3 +70,23 @@ def test_reviewers_receive_separate_files_without_each_others_verdicts(tmp_path)
     assert {row["blind_sample_id"] for row in reviewer_1} == {row["blind_sample_id"] for row in reviewer_2}
     assert manifest["reviewer_files"]["reviewer_1"]["sha256"]
     assert manifest["reviewer_files"]["reviewer_2"]["sha256"]
+
+
+def test_ambiguous_and_reverse_collision_rows_enter_unresolved_review_sample(tmp_path):
+    rows = []
+    for index, status in enumerate(["AMBIGUOUS_MULTIPLE_RAW_RECORDS", "REVERSE_COLLISION"]):
+        rows.append({
+            "step_event_row_sha256": f"{index + 20:064x}",
+            "step_file": "SC4/OUTBOUND_CONN.csv",
+            "step_row": index + 20,
+            "source_archive_member": "sanidata/sc4/eve.json",
+            "status": status,
+        })
+    audit = tmp_path / "audit.json"
+    audit.write_text(json.dumps({"archive_sha256": "c" * 64, "schema_version": "1.0.0", "rows": rows}), encoding="utf-8")
+    manifest = build_packet(audit, tmp_path / "review", candidate_count=0, unresolved_count=10)
+    assert manifest["actual_candidate_sample"] == 0
+    assert manifest["actual_unresolved_sample"] == 2
+    with (tmp_path / "review" / "R1_LINEAGE_BLINDED_REVIEW.csv").open(encoding="utf-8", newline="") as handle:
+        packet = list(csv.DictReader(handle))
+    assert {row["review_task"] for row in packet} == {"LOCATE_OR_EXPLAIN_UNRESOLVED"}
