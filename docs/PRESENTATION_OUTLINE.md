@@ -63,9 +63,9 @@
 - TQH-C2 held-out profile D: 11,528 flows.
 - Recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421.
 - Group-bootstrap 95% intervals: recall 0–2.87%, FPR 1.16–1.49%, F1 0–0.0537.
-- Pseudo-label stress accepted three malicious updates.
-- Durable quarantine staged 23 candidates and applied zero without reviewer approval.
-- TTA remains disabled from scorer use.
+- Ordinary pseudo-label stress accepted three malicious updates; quarantine staged 23 and applied zero without reviewer approval.
+- Exact-main forced-drift stress: confidence-only self-training accepted 100 malicious updates; durable quarantine staged 256, committed zero and cleared pending candidates after authorized rollback; trusted-feedback accepted zero.
+- No detection lift; TTA remains disabled from scorer use.
 
 ## Slide 11 — Graph transfer and domain shift
 - CESNET-QUIC22 benign cohort: 80,013 flows; no attack labels.
