@@ -51,6 +51,7 @@
 - TF-IDF LinearSVC Macro-F1 0.2815 (95% CI 0.2291–0.3393).
 - Text-only Qwen 0.5B 0.0895 (0.0484–0.1300).
 - Calibrated ICJ 0.0000, zero coverage, 100% human review (166/166 abstained).
+- Stable validation precision was 22–43%; Wilson lower bounds were 6–16%, below the frozen 70% acceptance target.
 - Conclusion: safe abstention, no automated triage lift; TF-IDF outperformed the tested LLM methods.
 
 ## Slide 10 — R4 TTA: no detection improvement
