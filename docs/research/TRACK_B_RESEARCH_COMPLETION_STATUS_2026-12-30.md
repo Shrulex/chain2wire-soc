@@ -63,7 +63,7 @@ Bastet contains 166 eligible findings across 42 repository groups.
 | Text-only Qwen 0.5B | 0.0895 | 0.0484–0.1300 |
 | Calibrated ICJ Judge | 0.0000 | 0.0000–0.0000 |
 
-ICJ coverage is 0%; all 166 findings were referred for human review. Fold-level stable validation precision ranged from 0.2222 to 0.4286; Wilson 95% lower bounds ranged from 0.0632 to 0.1582, below the frozen 0.70 acceptance target. Prompt-order Macro-F1 was 0.0708 forward and 0.1147 reverse; only 50/166 predictions were order-stable.
+ICJ coverage is 0%; all 166 findings were referred for human review. Fold-level stable validation precision ranged from 0.2222 to 0.4286; Wilson 95% lower bounds ranged from 0.0632 to 0.1582, below the frozen 0.70 acceptance target. Prompt-order Macro-F1 was 0.0708 forward and 0.1147 reverse; only 50/166 predictions were order-stable. A paired 20,000-replicate repository-cluster bootstrap on the same out-of-fold predictions estimated ICJ−TF-IDF Macro-F1 delta −0.27997 (95% CI −0.33779 to −0.23188) and ICJ−text-only delta −0.09082 (95% CI −0.13767 to −0.04942); no replicate favored ICJ. This is supplementary uncertainty analysis, not an independent cohort.
 
 **R3 status: NEGATIVE.** Preserve the result; do not lower the acceptance gate or tune on the held-out test set to force coverage.
 
