@@ -536,10 +536,17 @@
     339,
     342,
     343,
-    348
+    348,
+    349,
+    350,
+    351
   ],
   "post_snapshot_pr_notes": {
     "338": "Historical PR-inventory assertion correction merged after the prior audit snapshot.",
-    "339": "Playwright 1.66.1 dependency update recreated on current main, all exact-head checks passed, then merged."
+    "339": "Playwright 1.66.1 dependency update recreated on current main, all exact-head checks passed, then merged.",
+    "348": "Open documentation reconciliation PR aligning canonical status and release notes to immutable RC.7 evidence.",
+    "349": "Open Track B research findings and external evidence-gate reconciliation PR.",
+    "350": "Open Track B R2 group-bootstrap stratification research PR.",
+    "351": "Open Track B R1 event-linkage feasibility research PR."
   }
 }
