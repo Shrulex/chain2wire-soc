@@ -32,8 +32,12 @@ def _summarize(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def audit_sensitivity(archive_path: str, audit_path: str) -> dict[str, Any]:
-    utc_result = audit(archive_path, audit_path, naive_timestamp_policy="utc")
+def audit_sensitivity(archive_path: str, audit_path: str,
+                      utc_audit_path: str | None = None) -> dict[str, Any]:
+    if utc_audit_path:
+        utc_result = json.loads(Path(utc_audit_path).read_text(encoding="utf-8"))
+    else:
+        utc_result = audit(archive_path, audit_path, naive_timestamp_policy="utc")
     distinct_result = audit(archive_path, audit_path, naive_timestamp_policy="distinct")
     utc_candidates = {
         row["step_event_row_sha256"]
@@ -70,8 +74,9 @@ def main() -> None:
     parser.add_argument("--archive", required=True)
     parser.add_argument("--audit", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--utc-audit", help="reuse the full UTC-policy audit output from the preceding workflow step")
     args = parser.parse_args()
-    result = audit_sensitivity(args.archive, args.audit)
+    result = audit_sensitivity(args.archive, args.audit, utc_audit_path=args.utc_audit)
     Path(args.output).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, sort_keys=True))
 
