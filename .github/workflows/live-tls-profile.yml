@@ -44,13 +44,33 @@ jobs:
           trap 'docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke logs --no-color; docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke down -v' EXIT
           mkdir -p artifacts/live-tls
           for _ in $(seq 1 30); do
-            curl --insecure --silent --output /dev/null https://soc.localhost:8443/healthz || true
             if docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke exec -T live-caddy test -s /data/caddy/pki/authorities/local/root.crt; then
               break
             fi
             sleep 1
           done
+          docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke exec -T live-caddy test -s /data/caddy/pki/authorities/local/root.crt
           docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke cp live-caddy:/data/caddy/pki/authorities/local/root.crt artifacts/live-tls/root.crt
+          # Root-CA creation precedes leaf-certificate issuance. Wait for both
+          # CA-validated virtual hosts to complete TLS handshakes before the
+          # strict evidence-capture requests below; a root file alone is not
+          # proof that Caddy has finished obtaining the leaf certificates.
+          dashboard_ready=false
+          api_ready=false
+          for _ in $(seq 1 30); do
+            if curl --silent --show-error --fail --connect-timeout 2 --max-time 5 --cacert artifacts/live-tls/root.crt -o /dev/null https://soc.localhost:8443/healthz 2>/dev/null; then
+              dashboard_ready=true
+            fi
+            if curl --silent --show-error --fail --connect-timeout 2 --max-time 5 --cacert artifacts/live-tls/root.crt -o /dev/null https://api.soc.localhost:8443/healthz 2>/dev/null; then
+              api_ready=true
+            fi
+            if [ "$dashboard_ready" = true ] && [ "$api_ready" = true ]; then
+              break
+            fi
+            sleep 1
+          done
+          test "$dashboard_ready" = true
+          test "$api_ready" = true
           curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/dashboard.headers -o artifacts/live-tls/dashboard.json https://soc.localhost:8443/healthz
           curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/api.headers -o artifacts/live-tls/api.json https://api.soc.localhost:8443/healthz
           grep -qi '^X-Content-Type-Options: nosniff' artifacts/live-tls/dashboard.headers
