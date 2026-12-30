@@ -141,3 +141,21 @@ def test_reviewer_submission_rejects_cross_reviewer_verdict_column(tmp_path):
     _write_csv(reviewer1, fields, rows)
     with pytest.raises(ValueError, match="columns do not match"):
         validate_submissions(template, reviewer1, reviewer2, archive, manifest)
+
+
+def test_reviewer_submission_rejects_wrong_pinned_archive_or_template_manifest(tmp_path):
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
+    manifest.write_text(json.dumps({
+        "source_archive_sha256": "0" * 64,
+        "review_packet_sha256": hashlib.sha256(template.read_bytes()).hexdigest(),
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="pinned archive SHA-256"):
+        validate_submissions(template, reviewer1, reviewer2, archive, manifest)
+
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
+    manifest.write_text(json.dumps({
+        "source_archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "review_packet_sha256": "0" * 64,
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="custodian template SHA-256"):
+        validate_submissions(template, reviewer1, reviewer2, archive, manifest)
