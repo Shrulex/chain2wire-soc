@@ -1,132 +1,137 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T08:40:00Z",
-  "last_audited_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-  "latest_release_tag": "v1.0.0-rc.6",
-  "latest_release_target_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+  "updated_at": "2026-12-30T14:30:00Z",
+  "last_audited_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+  "latest_release_tag": "v1.0.0-rc.7",
+  "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
-  "active_prs": [],
+  "active_prs": [
+    348,
+    349,
+    350,
+    351
+  ],
   "last_ci_matrix": [
     {
       "workflow": "Chain2Wire-SOC CI",
-      "run_id": 52706704821,
+      "run_id": 52752418966,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704821"
-    },
-    {
-      "workflow": "Live CISA KEV feed compatibility",
-      "run_id": 52706704981,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704981"
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418966"
     },
     {
       "workflow": "Chain2Wire-SOC Dependency Security Audit",
-      "run_id": 52706704917,
+      "run_id": 52752418912,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704917"
-    },
-    {
-      "workflow": "Dual-runtime Compose integration",
-      "run_id": 52706704840,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704840"
-    },
-    {
-      "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
-      "run_id": 52706704867,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704867"
-    },
-    {
-      "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
-      "run_id": 52706704982,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704982"
-    },
-    {
-      "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
-      "run_id": 52706704902,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704902"
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418912"
     },
     {
       "workflow": "Three-broker Redpanda HA and failover acceptance",
-      "run_id": 52706704920,
+      "run_id": 52752418902,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704920"
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418902"
     },
     {
-      "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
-      "run_id": 52706705058,
+      "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
+      "run_id": 52752418932,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705058"
-    },
-    {
-      "workflow": "Clean-clone release reproducibility",
-      "run_id": 52706704930,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704930"
-    },
-    {
-      "workflow": "Local LIVE TLS reverse-proxy acceptance",
-      "run_id": 52706704865,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704865"
-    },
-    {
-      "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
-      "run_id": 52706704911,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704911"
-    },
-    {
-      "workflow": "Deterministic verification provenance ablation",
-      "run_id": 52706705121,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705121"
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418932"
     },
     {
       "workflow": "Kubernetes LIVE manifest validation",
-      "run_id": 52706704832,
+      "run_id": 52752418917,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704832"
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418917"
+    },
+    {
+      "workflow": "Deterministic verification provenance ablation",
+      "run_id": 52752418894,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418894"
+    },
+    {
+      "workflow": "Local LIVE TLS reverse-proxy acceptance",
+      "run_id": 52752419057,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419057"
+    },
+    {
+      "workflow": "Live CISA KEV feed compatibility",
+      "run_id": 52752418878,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418878"
+    },
+    {
+      "workflow": "Dual-runtime Compose integration",
+      "run_id": 52752419031,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419031"
+    },
+    {
+      "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
+      "run_id": 52752418903,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903"
+    },
+    {
+      "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
+      "run_id": 52752419002,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419002"
+    },
+    {
+      "workflow": "Clean-clone release reproducibility",
+      "run_id": 52752419120,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419120"
+    },
+    {
+      "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
+      "run_id": 52752419073,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419073"
+    },
+    {
+      "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
+      "run_id": 52752418940,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418940"
     },
     {
       "workflow": "Chain2Wire-SOC optional GNN model tests",
-      "run_id": 52706705122,
+      "run_id": 52752418991,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705122"
+      "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418991"
     }
   ],
   "security_audit": {
@@ -513,12 +518,12 @@
     "artifact_zip_sha256": "021dca536d4d136d729177330292c87de00e942a512317147a2df8e047b4c2aa"
   },
   "last_ci_matrix_summary": {
-    "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
     "workflow_count": 15,
-    "success": 15,
-    "failure": 0,
+    "successful": 15,
+    "failed": 0,
     "in_progress": 0,
-    "completed_at": "2026-12-30T08:39:06Z"
+    "head_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
+    "release_gate_run_id": 52756511654
   },
   "security_audit_main_rc5": {
     "workflow_run_id": 52157230043,
@@ -532,10 +537,10 @@
     "sbom_components": 161
   },
   "post_snapshot_allowed_prs": [
-    338,
-    339,
-    342,
-    343
+    348,
+    349,
+    350,
+    351
   ],
   "post_snapshot_pr_notes": {
     "338": "Historical PR-inventory assertion correction merged after the prior audit snapshot.",
