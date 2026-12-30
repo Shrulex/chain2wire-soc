@@ -103,20 +103,9 @@ ICJ coverage is 0%; all 166 findings were referred for human review. Fold-level 
 
 ## R4 — TTA: no demonstrated adaptation benefit
 
-TQH-C2 held-out profile D contains 11,528 flows: 9,564 benign and 1,964 malicious C2 flows.
+The latest exact-main revalidation is documented in [R4_TTA_REVALIDATION_2026-12-30.md](R4_TTA_REVALIDATION_2026-12-30.md), from workflow [#52773674114](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773674114). Frozen, pseudo-label-gated and quarantine-without-review detection metrics remained identical: recall 2.2912%, FPR 1.3384%, precision 26.0116%, F1 0.0421; median/P95 post-onset alert delay 234.93/955.57 seconds. The forced-drift poisoning stress accepted 100 malicious updates under confidence-only self-training, while durable quarantine staged 256, committed zero, and cleared all pending candidates after authorized rollback. Trusted-feedback control accepted zero malicious updates.
 
-| Metric | Result |
-|---|---:|
-| Recall | 2.2912% |
-| False-positive rate | 1.3384% |
-| Precision | 26.01% |
-| F1 | 0.0421 |
-| Median alert delay | 234.93 s |
-| P95 alert delay | 955.57 s |
-
-The frozen, pseudo-label-gated and quarantine-without-review scoring metrics were identical. Pseudo-label stress accepted three attack updates. Durable quarantine staged 23 candidates and applied zero without an authenticated reviewer.
-
-**R4 status: NEGATIVE / SAFETY CONTROL PRESERVED.** TTA remains disabled from scorer use.
+**R4 status: NEGATIVE / SAFETY CONTROL PRESERVED.** TTA remains disabled from scorer use. The quarantine is not a detection-lift result.
 
 ## Graph transfer result
 
