@@ -55,7 +55,7 @@ def _field_map(columns: list[str]) -> dict[str, str]:
     return result
 
 
-def _timestamp(value: str, naive_timestamp_policy: str = "utc") -> str:
+def _timestamp(value: str, naive_timestamp_policy: str = "distinct") -> str:
     raw = str(value).strip() if value is not None else ""
     if not raw:
         return ""
@@ -132,7 +132,7 @@ def _index_raw_record(index: dict[str, list[dict[str, Any]]], timestamp: str,
         index[f"__PRECISION_{precision}__{bucket}"].append(record)
 
 
-def _canonical_value(name: str, value: str, naive_timestamp_policy: str = "utc") -> str:
+def _canonical_value(name: str, value: str, naive_timestamp_policy: str = "distinct") -> str:
     raw = str(value).strip() if value is not None else ""
     if not raw:
         return ""
@@ -144,7 +144,7 @@ def _canonical_value(name: str, value: str, naive_timestamp_policy: str = "utc")
 
 
 def _values(row: dict[str, str], field_map: dict[str, str],
-            naive_timestamp_policy: str = "utc") -> dict[str, str]:
+            naive_timestamp_policy: str = "distinct") -> dict[str, str]:
     return {
         key: _canonical_value(key, row.get(column, ""), naive_timestamp_policy)
         for key, column in field_map.items()
@@ -242,7 +242,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str, naive_timestamp_policy: str
 
 
 
-def audit(archive_path: str, audit_path: str, naive_timestamp_policy: str = "utc") -> dict[str, Any]:
+def audit(archive_path: str, audit_path: str, naive_timestamp_policy: str = "distinct") -> dict[str, Any]:
     metadata = json.loads(open(audit_path, encoding="utf-8").read())
     archive_digest = _sha(open(archive_path, "rb").read())
     expected_archive_digest = metadata.get("files", {}).get("SynthChain-CCS26-AE.zip", {}).get("sha256")
@@ -432,6 +432,7 @@ def audit(archive_path: str, audit_path: str, naive_timestamp_policy: str = "utc
         total = len(pending)
         return {
             "schema_version": "1.0.0",
+            "naive_timestamp_policy": naive_timestamp_policy,
             "archive_sha256": metadata.get("files", {}).get("SynthChain-CCS26-AE.zip", {}).get("sha256"),
             "timestamp_normalization_assumption": {
                 "naive_iso_policy": naive_timestamp_policy,
@@ -470,7 +471,7 @@ def main() -> None:
     parser.add_argument("--archive", required=True)
     parser.add_argument("--audit", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--naive-timestamp-policy", choices=("utc", "distinct"), default="utc")
+    parser.add_argument("--naive-timestamp-policy", choices=("utc", "distinct"), default="distinct")
     args = parser.parse_args()
     result = audit(args.archive, args.audit, naive_timestamp_policy=args.naive_timestamp_policy)
     with open(args.output, "w", encoding="utf-8") as handle:
