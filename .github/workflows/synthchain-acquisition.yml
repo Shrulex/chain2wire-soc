@@ -63,6 +63,7 @@ jobs:
           python -m eval.audit_synthchain_step_event_lineage_utc_sensitivity
           --archive synthchain-verified-archive.zip
           --audit synthchain-latest-release-audit.json
+          --utc-audit synthchain-step-event-lineage-audit.json
           --output synthchain-step-event-lineage-utc-sensitivity.json
       - name: Upload lineage audits, reviewer packets and derived references only
         uses: actions/upload-artifact@v4
