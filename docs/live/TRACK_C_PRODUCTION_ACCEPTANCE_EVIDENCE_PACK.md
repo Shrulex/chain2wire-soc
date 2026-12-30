@@ -1,7 +1,7 @@
 # Track C — Production acceptance evidence pack
 
 **Status date:** 30 December 2026  
-**Repository baseline reviewed:** `7d79bb15abbc59eaa447e212946a3ef92292856d` (main HEAD at this review; 30 December 2026 14:31:32 UTC)  
+**Repository baseline reviewed:** `e9707607bda2209c4671f6be1e5cb614d8571176` (main HEAD at this revalidation; 30 December 2026 14:50 UTC)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
 
@@ -11,7 +11,7 @@ Track C is **not complete**. The repository contains meaningful security, identi
 
 The current LIVE Compose profile is a **single-host integration profile**: one Redpanda broker, local MinIO, no KMS, no off-host backups, and no HA. The Kubernetes manifests are a production-oriented application workload template, not a provisioned cluster. They intentionally leave PostgreSQL, Redpanda/Kafka, S3, OIDC, ingress, certificate authority, metrics-server, secrets manager and registry to the operator.
 
-The public Render services are a read-only synthetic showcase, not authenticated LIVE. On 30 December 2026 the Render dashboard and API services were observed on the Free plan in Singapore, each configured for one instance, public IP allow-list `0.0.0.0/0`, health paths `/api/health` and `/healthz`, and latest observed successful deploy commit `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. Both services were still reported not suspended at the time of review. The Render event history shows successful deploy/build completion for that commit; the API log shows application startup completion and the service-live message. The current repository main HEAD is newer (`7d79bb15abbc59eaa447e212946a3ef92292856d`), so the hosted service is not running the current main HEAD. The hosted demo's documented configuration is `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true`, and `SOC_PUBLIC_READ_ONLY=true`; fixtures are synthetic and SQLite is ephemeral. Do not treat the public service as a production LIVE acceptance target. No authenticated browser acceptance was performed against an operator-provisioned LIVE target.
+The public Render services are a read-only synthetic showcase, not authenticated LIVE. On 30 December 2026 at 14:50 UTC the Render dashboard and API services were rechecked on the Free plan in Singapore, each configured for one instance, public IP allow-list `0.0.0.0/0`, health paths `/api/health` and `/healthz`, and latest observed successful deploy commit `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. Both services were still reported not suspended at the time of review. The Render event history shows successful deploy/build completion for that commit; the API log shows application startup completion and the service-live message. The current repository main HEAD is newer (`7d79bb15abbc59eaa447e212946a3ef92292856d`), so the hosted service is not running the current main HEAD. The hosted demo's documented configuration is `SOC_DEMO_MODE=true`, `SOC_READ_ONLY=true`, and `SOC_PUBLIC_READ_ONLY=true`; fixtures are synthetic and SQLite is ephemeral. Do not treat the public service as a production LIVE acceptance target. No authenticated browser acceptance was performed against an operator-provisioned LIVE target.
 
 ## 2. Gate register
 
@@ -125,6 +125,25 @@ A final sign-off must be made by a named operator who did not author the accepta
 
 The sign-off template is in section 6. Until completed by the actual accountable operator, C6 is blocked.
 
+### 3.7 Current-main repository validation (30 December 2026, 14:50 UTC)
+
+The evidence pack was revalidated against main commit `e9707607bda2209c4671f6be1e5cb614d8571176`. The following exact-main GitHub Actions runs completed successfully:
+
+- Core CI (1,004 passed, 46 skipped on the successful rerun): [run #52773673977](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673977).
+- Dependency/security audit: [run #52773673891](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673891).
+- Kubernetes manifest/schema validation: [run #52773673875](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673875).
+- Local TLS reverse-proxy acceptance: [run #52773673833](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673833).
+- Keycloak OIDC identity lifecycle/RBAC integration: [run #52773673932](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673932).
+- Encrypted PostgreSQL backup and cross-runner restore: [run #52773673849](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673849). Backup and restore artifacts were retained as [artifact 18251305532](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673849/artifacts/18251305532) and [artifact 18250990871](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673849/artifacts/18250990871).
+- Three-broker Redpanda failover acceptance: [run #52773673866](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673866), with retained evidence [artifact 18250072729](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673866/artifacts/18250072729).
+- Clean-clone release reproducibility: [run #52773673903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673903), with retained evidence [artifact 18251150482](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773673903/artifacts/18251150482).
+
+The Track C evidence-integrity workflow itself passed on ancestor main commit `35134331fa5383f691d93cfdec4892df2839140a`: [run #52771992935](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771992935). Its workflow and evidence pack remain unchanged on the current main SHA.
+
+These are repository/CI acceptance results only. The Redpanda and PostgreSQL tests run in disposable CI infrastructure; they do not establish independent production hosts, multi-zone resilience, separate backup-account custody, production RPO/RTO, or a witnessed operator DR drill. Keycloak and TLS workflows exercise local disposable integrations, not an operator-owned external IdP or authenticated production browser session. The dependency audit is automated, not an independent penetration test. None of these runs changes C1–C6 external gate states or the production NO-GO verdict.
+
+The Render recheck still showed both public services on Free, one instance, Singapore, allow-listed to `0.0.0.0/0`, not suspended, and last successfully deployed at `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. They are not running current main `e9707607bda2209c4671f6be1e5cb614d8571176` and remain a synthetic read-only showcase, not the LIVE acceptance target.
+
 ## 4. Required external dependencies / user-side actions
 
 The following are indispensable and cannot be safely invented or provisioned from repository automation:
@@ -185,3 +204,39 @@ Before changing this document's verdict:
 - [ ] Research/detection limitations are separately accepted; no unsupported efficacy claim is used to justify production.
 
 **Current verdict remains: NO-GO for production LIVE.** This is an evidence-based boundary, not a claim that the repository has no production-oriented engineering.
+
+
+## 3.8 Track C revalidation against main snapshot b7c9c68285731ec82e54ac20a545d3b5de380919 (30 December 2026, 14:52 UTC)
+
+This section records the repository and hosted-service state observed after the prior evidence refresh. The snapshot is the parent/main commit reviewed before this documentation-only refresh; workflow IDs below are tied to that exact SHA.
+
+### Exact-main automated evidence
+
+The following GitHub Actions runs completed successfully on `b7c9c68285731ec82e54ac20a545d3b5de380919`:
+
+- Track C evidence-integrity check: [run #52774361385](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361385) — PASS.
+- Keycloak OIDC identity lifecycle and RBAC integration: [run #52774361386](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361386) — PASS; disposable local Keycloak integration only.
+- Off-host encrypted PostgreSQL backup and cross-runner restore: [run #52774361396](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361396) — PASS; the workflow's S3 endpoint is a local Moto emulator and the recovery runner is GitHub-hosted, not an independently administered production storage account or recovery host.
+- Three-broker Redpanda HA/failover: [run #52774361372](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361372) — PASS; disposable CI broker cluster, not independent production zones.
+- Local LIVE TLS reverse-proxy acceptance: [run #52774361500](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361500) — PASS; local/internal CA only.
+- Kubernetes LIVE manifest validation: [run #52774361667](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361667) — PASS; schema/manifest validation, not a provisioned cluster.
+- Dependency/security audit: [run #52774361378](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361378) — PASS; automated repository/dependency checks, not an independent penetration test.
+
+The exact-main repository CI workflow [run #52774361536](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361536) FAILED. Its single failing assertion is in `tests/test_final_status_report.py::test_final_status_matches_machine_readable_ledger_and_git_metadata`: the final-status test expects PR identifiers {360, 363, 367}, while the machine-readable ledger's actual set differs. The run reports 1 failed, 1,004 passed and 46 skipped. This is a release/report consistency failure, not a Track C security-control failure; it remains a real red CI result and must be resolved by the owner of the final-status ledger before a clean release. It is not acceptable to weaken or skip the assertion.
+
+The dashboard Chromium browser workflow was not triggered by this documentation-only main commit. The existing Playwright workflow exercises a local read-only DEMO API and checks that the LIVE page remains locked without an operator token. It does not yet constitute authenticated browser acceptance against an external LIVE deployment. Do not cite it as C5 production acceptance.
+
+### Hosted Render state rechecked
+
+Both Chain2Wire-SOC services remain on Render Free in Singapore with one instance and public IP allow-list `0.0.0.0/0`:
+
+- Dashboard: `srv-dcd9ut3l550s73cnl4mg`, [public URL](https://chain2wire-soc-dashboard-y299.onrender.com), auto-deploy on checks passing.
+- API service ID: `srv-dcd9udbl550s73cnj040`, [public URL](https://chain2wire-soc-api-y299.onrender.com), auto-deploy on checks passing.
+
+The latest observed successful deploy/build events for both services still reference commit `9cb2db493f14fdb93ff1a53d33a380693114c9b9` (30 December 2026, 13:08–13:09 UTC), not the reviewed main SHA. Both remain a publicly reachable synthetic/read-only showcase; their configuration and deployment are not an authenticated LIVE target. No Render service settings were changed during this revalidation.
+
+### Gate-state interpretation
+
+This revalidation strengthens the repository evidence for C2/C3/C4 engineering but does not change any external gate state. CI's local Keycloak, TLS, Moto S3 and Redpanda exercises cannot prove external ownership, independent custody, multi-zone resilience, alert delivery/on-call ownership, independent security review or independent sign-off. C5 remains blocked because no operator-provisioned authenticated LIVE browser target was supplied.
+
+**Verdict remains: NO-GO for production LIVE.**

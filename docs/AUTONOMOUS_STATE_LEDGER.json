@@ -584,12 +584,24 @@
       "reason": "R2 stratified paired group bootstrap"
     },
     {
+      "pr": 364,
+      "reason": "Track C release-gate subscription correction; merged as PR #364."
+    },
+    {
       "pr": 365,
-      "reason": "Parallel Track C release-gate subscription correction PR opened after the immutable audit snapshot; the subscription change is already merged via PR #364 and this PR retains the ledger record until closure."
+      "reason": "Track C release-evaluator subscription correction; merged as PR #365."
+    },
+    {
+      "pr": 366,
+      "reason": "Track C acceptance evidence refresh; merged as PR #366."
+    },
+    {
+      "pr": 367,
+      "reason": "Track B research closeout; remains open pending exact-head validation and merge."
     },
     {
       "pr": 369,
-      "reason": "Track C evidence workflow validation opened after the immutable RC.7 audit snapshot; retained as a separately scoped open PR while Track B closeout completes."
+      "reason": "Track C fail-closed acceptance ledger workflow; merged as PR #369."
     }
   ]
 }

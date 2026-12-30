@@ -50,3 +50,40 @@ jobs:
               raise SystemExit("External acceptance appears checked without independent evidence.")
           print("Track C evidence integrity passed: six gates present; external sign-off remains fail-closed.")
           PY
+      - name: Enforce explicit fail-closed state for every gate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          expected = {
+              "C1": "BLOCKED_EXTERNAL",
+              "C2": "BLOCKED_EXTERNAL",
+              "C3": "BLOCKED_EXTERNAL",
+              "C4": "PARTIAL / BLOCKED_EXTERNAL",
+              "C5": "BLOCKED_EXTERNAL",
+              "C6": "BLOCKED_EXTERNAL",
+          }
+          rows = {}
+          for line in lines:
+              match = re.match(r"^\|\s*(C[1-6])\s+.*\|\s*$", line)
+              if not match:
+                  continue
+              cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+              gate = match.group(1)
+              if gate in rows:
+                  raise SystemExit(f"Duplicate gate row: {gate}")
+              rows[gate] = cells[-1]
+
+          if set(rows) != set(expected):
+              raise SystemExit(f"Gate register mismatch: expected {sorted(expected)}, found {sorted(rows)}")
+          for gate, state in expected.items():
+              actual = rows[gate]
+              if actual != f"**{state}**":
+                  raise SystemExit(f"{gate} must remain **{state}**, found {actual!r}")
+              if re.search(r"\b(?:PASS|GO|VERIFIED|ACCEPTED)\b", actual, re.IGNORECASE):
+                  raise SystemExit(f"{gate} cannot be marked accepted without external evidence")
+          print("Track C gate-state ledger passed: C1-C3/C5-C6 blocked external; C4 partial and blocked external.")
+          PY
