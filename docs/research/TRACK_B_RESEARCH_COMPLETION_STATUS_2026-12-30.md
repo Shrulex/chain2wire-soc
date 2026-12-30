@@ -40,7 +40,7 @@ All 5,144 ambiguous rows are in the SC4 Suricata `eve.json` cohort: 5,037 exact-
 
 ### Independent reviewer packet separation
 
-[PR #361 — isolate blinded R1 reviewer submissions](https://github.com/Shrulex/chain2wire-soc/pull/361) is merged. The UTC-normalized audit and reviewer-separated packet were generated together in workflow [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560), artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245) (ZIP SHA-256 `aad20c0e077c10efea270b065895f49a49c59e4f373daaafdbab5eb9eeefc181`). The manifest records 100 candidate and 100 unresolved samples, with two 200-row reviewer files:
+[PR #361 — isolate blinded R1 reviewer submissions](https://github.com/Shrulex/chain2wire-soc/pull/361) is merged. The UTC-normalized audit and reviewer-separated packet were generated together in workflow [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560), artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245) (ZIP SHA-256 `aad20c0e077c10efea270b065895f49a49c59e4f373daaafdbab5eb9eeefc181`). The manifest records 100 candidate and 100 unresolved samples, with two 200-row reviewer files. The unresolved sample composition, verified by joining its blinded row hashes back to the audit, is 10 ambiguous, 83 no-candidate and seven insufficient-identifier rows (zero unsupported rows); reviewers do not see these source-status labels:
 
 - Reviewer 1: `R1_LINEAGE_REVIEWER_1.csv`, SHA-256 `2220dc16bef7095cdda6a6ee4266273d41ff6cbb34aedbd3fec77d209c205556`.
 - Reviewer 2: `R1_LINEAGE_REVIEWER_2.csv`, SHA-256 `ee97fb0a9d23a8d0fb8e20278a7ca17846bb1aafb2435e6c84bdced38dc980fb`.
