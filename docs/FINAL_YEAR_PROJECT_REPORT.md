@@ -88,5 +88,6 @@ The defensible contribution is the integrated engineering design, evidence integ
 - Research closeout: [Track B evidence and limitations](research/TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md)
 - Dataset manifest: [DATASET_MANIFEST.md](research/DATASET_MANIFEST.md)
 - R2 adjudication protocol: [R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md](research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md)
+- R2 external dataset screening: [R2_EXTERNAL_DATASET_SCREENING.md](research/R2_EXTERNAL_DATASET_SCREENING.md)
 
 **Academic review:** this report is a research/lab submission draft. It does not claim independent peer review, completed R1/R2 efficacy experiments or production certification.
