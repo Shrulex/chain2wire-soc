@@ -123,8 +123,13 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
 
 def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
     metadata = json.loads(open(audit_path, encoding="utf-8").read())
+    archive_digest = _sha(open(archive_path, "rb").read())
+    expected_archive_digest = metadata.get("files", {}).get("SynthChain-CCS26-AE.zip", {}).get("sha256")
+    if expected_archive_digest and archive_digest != expected_archive_digest:
+        raise ValueError("archive SHA-256 does not match the pinned publisher audit")
     with zipfile.ZipFile(archive_path) as archive:
         members = metadata.get("members", [])
+        member_hashes = {item["path"]: item.get("sha256") for item in members if item.get("sha256")}
         step_files = sorted(
             item["path"] for item in members
             if not item.get("directory")
@@ -138,6 +143,8 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
         step_file_reports: list[dict[str, Any]] = []
         for step_path in step_files:
             payload = archive.read(step_path)
+            if step_path in member_hashes and _sha(payload) != member_hashes[step_path]:
+                raise ValueError(f"step-event member hash mismatch: {step_path}")
             reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig", errors="replace"), newline=""))
             rows_seen = 0
             for row_number, row in enumerate(reader, start=2):
@@ -158,6 +165,10 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                         raw_cache[raw_member] = ({}, {"status": "unsupported_format"})
                     else:
                         raw_cache[raw_member] = _raw_rows(archive, raw_member)
+                    raw_report_check = raw_cache[raw_member][1]
+                    expected_member_hash = member_hashes.get(raw_member)
+                    if expected_member_hash and raw_report_check.get("member_sha256") != expected_member_hash:
+                        raise ValueError(f"raw source member hash mismatch: {raw_member}")
                 index, raw_report = raw_cache[raw_member]
                 if raw_report["status"] != "indexed":
                     pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
