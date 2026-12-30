@@ -553,7 +553,8 @@
     362,
     363,
     364,
-    365
+    365,
+    367
   ],
   "post_snapshot_pr_notes": [
     {
@@ -583,6 +584,10 @@
     {
       "pr": 365,
       "reason": "Parallel Track C release-gate subscription correction PR opened after the immutable audit snapshot; the subscription change is already merged via PR #364 and this PR retains the ledger record until closure."
+    },
+    {
+      "pr": 367,
+      "reason": "Track B research closeout opened after the immutable audit snapshot; remains open and must be included in PR-event metadata validation until merged or closed."
     }
   ]
 }

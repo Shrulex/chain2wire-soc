@@ -231,7 +231,7 @@ The dashboard Chromium browser workflow was not triggered by this documentation-
 Both Chain2Wire-SOC services remain on Render Free in Singapore with one instance and public IP allow-list `0.0.0.0/0`:
 
 - Dashboard: `srv-dcd9ut3l550s73cnl4mg`, [public URL](https://chain2wire-soc-dashboard-y299.onrender.com), auto-deploy on checks passing.
-- API: `srv-dcd9udbl550s73cnj040`, [public URL](https://chain2wire-soc-api-y299.onrender.com), auto-deploy on checks passing.
+- API service ID: `srv-dcd9udbl550s73cnj040`, [public URL](https://chain2wire-soc-api-y299.onrender.com), auto-deploy on checks passing.
 
 The latest observed successful deploy/build events for both services still reference commit `9cb2db493f14fdb93ff1a53d33a380693114c9b9` (30 December 2026, 13:08–13:09 UTC), not the reviewed main SHA. Both remain a publicly reachable synthetic/read-only showcase; their configuration and deployment are not an authenticated LIVE target. No Render service settings were changed during this revalidation.
 
