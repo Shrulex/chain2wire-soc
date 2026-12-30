@@ -87,6 +87,10 @@ def test_ambiguous_and_reverse_collision_rows_enter_unresolved_review_sample(tmp
     manifest = build_packet(audit, tmp_path / "review", candidate_count=0, unresolved_count=10)
     assert manifest["actual_candidate_sample"] == 0
     assert manifest["actual_unresolved_sample"] == 2
+    assert manifest["sampled_status_counts"]["unresolved"] == {
+        "AMBIGUOUS_MULTIPLE_RAW_RECORDS": 1,
+        "REVERSE_COLLISION": 1,
+    }
     with (tmp_path / "review" / "R1_LINEAGE_BLINDED_REVIEW.csv").open(encoding="utf-8", newline="") as handle:
         packet = list(csv.DictReader(handle))
     assert {row["review_task"] for row in packet} == {"LOCATE_OR_EXPLAIN_UNRESOLVED"}
