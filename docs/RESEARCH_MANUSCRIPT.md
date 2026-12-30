@@ -81,7 +81,7 @@ CESNET-QUIC22 is used as a known-service benign cohort for domain-transfer and f
 | Text-only Qwen 0.5B | 0.0895 | 0.0484–0.1300 | 98.19% | 1.81% |
 | Calibrated ICJ Judge | 0.0000 | 0.0000–0.0000 | 0% | 100% |
 
-The calibrated ICJ pipeline abstained on all 166 findings under the predeclared validation gate. Prompt-order diagnostics produced Macro-F1 0.0708 and 0.1147 for the two tested orders, with only 50/166 (30.12%) predictions order-stable. The result is a safe referral outcome but provides no automated triage coverage. TF-IDF outperformed both tested LLM configurations.
+The calibrated ICJ pipeline abstained on all 166 findings under the predeclared validation gate. Across the four outer folds, stable validation precision was 0.2222, 0.3125, 0.2222 and 0.4286; the corresponding Wilson 95% lower bounds were 0.0632, 0.1416, 0.0900 and 0.1582, all below the frozen 0.70 acceptance target. Prompt-order diagnostics produced Macro-F1 0.0708 and 0.1147 for the two tested orders, with only 50/166 (30.12%) predictions order-stable. The result is a safe referral outcome but provides no automated triage coverage. TF-IDF outperformed both tested LLM configurations.
 
 ### 5.2 TTA detection (R4)
 
