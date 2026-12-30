@@ -29,7 +29,7 @@ The 2,619 candidates are partial lineage, not broad scenario coverage. The remai
 
 ## R2 — independent execution groups and blinded adjudication
 
-The existing four-case mechanism corpus reuses two Forge and two package execution pairs; labels are derived from verifier evidence and therefore circular for an independent accuracy benchmark. The intake validator and scorer are present. The scorer now uses a class-stratified cluster bootstrap, preserving malicious/benign group counts and reusing identical sampled groups across all arms for paired comparisons.
+The existing four-case mechanism corpus reuses two Forge and two package execution pairs; labels are derived from verifier evidence and therefore circular for an independent accuracy benchmark. The intake validator and scorer are present. The scorer now uses a class-stratified cluster bootstrap, preserving malicious/benign group counts and reusing identical sampled groups across all arms for paired comparisons. It fails closed below 10 independent test groups per class; 20+ per class and a prospective power analysis are the target for confirmatory use.
 
 Two separate header-only reviewer templates are available:
 - `R2_REVIEWER_1_INDEPENDENT_TEMPLATE.csv`
