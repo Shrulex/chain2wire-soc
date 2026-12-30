@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import zipfile
 from pathlib import Path
 
@@ -68,13 +69,18 @@ def _fixtures(tmp_path: Path):
     ]
     _write_csv(reviewer1, COMMON_FIELDS + ["reviewer_1_verdict", "review_notes"], rows1)
     _write_csv(reviewer2, COMMON_FIELDS + ["reviewer_2_verdict", "review_notes"], rows2)
-    return template, reviewer1, reviewer2, archive_path
+    manifest = tmp_path / "R1_LINEAGE_REVIEW_PACKET_MANIFEST.json"
+    manifest.write_text(json.dumps({
+        "source_archive_sha256": hashlib.sha256(archive_path.read_bytes()).hexdigest(),
+        "review_packet_sha256": hashlib.sha256(template.read_bytes()).hexdigest(),
+    }), encoding="utf-8")
+    return template, reviewer1, reviewer2, archive_path, manifest
 
 
 def test_valid_reviewer_submissions_verify_raw_line_and_report_agreement(tmp_path):
-    template, reviewer1, reviewer2, archive = _fixtures(tmp_path)
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
     output = tmp_path / "validation.json"
-    report = validate_submissions(template, reviewer1, reviewer2, archive, output)
+    report = validate_submissions(template, reviewer1, reviewer2, archive, manifest, output)
     assert output.is_file()
     assert report["reviewer_rows"] == 2
     assert report["verified_raw_lines"] == {"reviewer_1": 1, "reviewer_2": 1}
@@ -91,7 +97,7 @@ def test_reviewer_submission_rejects_raw_line_hash_mismatch(tmp_path):
     rows[0]["verified_raw_line_sha256"] = "0" * 64
     _write_csv(reviewer1, fields, rows)
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
-        validate_submissions(template, reviewer1, reviewer2, archive)
+        validate_submissions(template, reviewer1, reviewer2, archive, manifest)
 
 
 def test_reviewer_submission_rejects_changed_identity_or_sample_set(tmp_path):
