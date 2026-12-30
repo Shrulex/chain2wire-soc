@@ -583,10 +583,14 @@ def main() -> int:
             raise AuditError("archive is missing ioc_ground_truth.json")
         ioc_line_manifest = build_ioc_line_manifest(ioc_ground_truth_payload, archive, members)
 
-    from pypdf import PdfReader
-
-    pdf = PdfReader(io.BytesIO(downloaded["Artifact Appendix.pdf"]))
-    appendix_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    if args.skip_appendix:
+        appendix_pages = 0
+        appendix_text = ""
+    else:
+        from pypdf import PdfReader
+        pdf = PdfReader(io.BytesIO(downloaded["Artifact Appendix.pdf"]))
+        appendix_pages = len(pdf.pages)
+        appendix_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
     latest_link = (metadata.get("links") or {}).get("latest")
     for evidence in case_evidence:
         resolutions = []
