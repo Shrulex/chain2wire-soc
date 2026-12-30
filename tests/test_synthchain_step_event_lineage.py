@@ -51,8 +51,8 @@ def test_exact_unique_event_linkage_candidate(tmp_path):
     assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
     assert result["exact_one_to_one_candidate_rows"] == 1
     assumption = result["timestamp_normalization_assumption"]
-    assert assumption["naive_iso_policy"] == "utc"
-    assert assumption["status"] == "ASSUMPTION_REQUIRES_INDEPENDENT_REVIEW"
+    assert assumption["naive_iso_policy"] == "distinct"
+    assert assumption["status"] == "NAIVE_TIMESTAMPS_KEPT_SEPARATE"
     assert assumption["paper_url"] == "https://arxiv.org/abs/2603.16694"
     row = result["rows"][0]
     assert row["status"] == "CANDIDATE_UNIQUE"
