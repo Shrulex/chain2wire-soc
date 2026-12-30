@@ -6,7 +6,7 @@
 **Repository visibility:** public. **Open PRs:** 0 at release-gate evaluation.
 **Latest published prerelease:** [v1.0.0-rc.6](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.6), annotated tag targets the exact audited SHA above. RC.6 is a research/lab candidate, not a production release.
 
-**Exact-main acceptance:** 15/15 required push-triggered workflows completed successfully on this exact SHA; no failed or in-progress workflow remained at the release gate. Gate run [#52713606587](https://github.com/Shrulex/chain2wire-soc/actions/runs/52713606587) created the immutable tag and published RC.6.
+**15/15 workflows successful, 0 failed, 0 in progress** on the exact RC.6 target SHA. **Exact-main acceptance:** 15/15 required push-triggered workflows completed successfully on this exact SHA; no failed or in-progress workflow remained at the release gate. Gate run [#52713606587](https://github.com/Shrulex/chain2wire-soc/actions/runs/52713606587) created the immutable tag and published RC.6.
 
 - [Chain2Wire-SOC CI — run #52706704821](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704821)
 - [Live CISA KEV feed compatibility — run #52706704981](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704981)
