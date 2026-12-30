@@ -34,7 +34,7 @@
 - **GraphSAGE transfer:** calibrated W47 benign FPR 4.8193% versus edge-logistic 4.8143%; no graph advantage demonstrated. CESNET is benign-only and cannot estimate attack recall.
 - **Production LIVE: NO-GO.** Independent penetration testing, PII review, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-host/multi-zone SLO validation, authenticated LIVE browser acceptance and operator sign-off remain external gates.
 
-**Completion verdict:** repository-executable engineering and automated lab acceptance are green on the exact RC.6 target SHA. The full research and production programme is not 100% complete. RC.6 is not production certification and does not prove the central cross-layer research hypothesis.
+**Completion verdict:** repository-executable engineering and automated lab acceptance are green on the exact RC.7 target SHA. The full research and production programme is not 100% complete. RC.7 is not production certification and does not prove the central cross-layer research hypothesis.
 
 ## Historical status snapshots (superseded; retained as audit trail)
 
