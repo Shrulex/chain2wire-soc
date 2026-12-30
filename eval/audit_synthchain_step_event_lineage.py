@@ -78,12 +78,18 @@ def _timestamp(value: str) -> str:
     try:
         parsed = datetime.fromisoformat(base + normalized_zone)
     except ValueError:
-        return raw
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(timezone.utc)
-        return "UTC:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "") + "+00:00"
-    return "NAIVE:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "")
-
+        try:
+            parsed = datetime.strptime(base, "%d/%m/%Y, %H:%M:%S")
+        except ValueError:
+            return raw
+    # SynthChain's Azure columns are explicitly UTC-named, its EVE timestamps
+    # carry Z, and the publisher's ISO parser uses utc=True for naive ISO values.
+    # Normalize timezone-naive serialized timestamps as UTC rather than making
+    # them incomparable to the same source's explicit-Z representation.
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    parsed = parsed.astimezone(timezone.utc)
+    return "UTC:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "") + "+00:00"
 
 def _timestamp_precision(value: Any) -> int:
     raw = str(value).strip() if value is not None else ""
