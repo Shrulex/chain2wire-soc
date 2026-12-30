@@ -98,3 +98,13 @@ pytest -q
 ```
 
 A clean-clone test does not automatically acquire all external datasets or rerun every research experiment. Dataset acquisition, licensing, split manifests and experiment commands are documented under `docs/research/`.
+
+
+## Track B supporting evidence
+
+- [Research manuscript](RESEARCH_MANUSCRIPT.md)
+- [R1 bounded lineage protocol and review packet specification](research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md)
+- [R2 independent adjudication protocol](research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md)
+- [R2 external dataset screening](research/R2_EXTERNAL_DATASET_SCREENING.md)
+- [Track B evidence closeout](research/TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md)
+- [R1 exact-lineage audit and blinded review packet workflow run #52768558444](https://github.com/Shrulex/chain2wire-soc/actions/runs/52768558444)
