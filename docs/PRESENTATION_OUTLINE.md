@@ -43,6 +43,7 @@
 ## Slide 8 — R2 deterministic verifier evaluation
 - Existing four-case mechanism test reuses two Forge and two package execution pairs.
 - Labels are derived from verifier evidence; therefore accuracy is circular.
+- Public alternatives screened: Datadog is positive-only; SmartBugs CGT has source-level positive/negative labels but no runtime execution groups.
 - R2 needs independent execution groups, two blinded reviewers, adjudication and custodian attestation.
 - New scorer uses class-stratified paired group bootstrap; no real R2 labels have been admitted.
 
