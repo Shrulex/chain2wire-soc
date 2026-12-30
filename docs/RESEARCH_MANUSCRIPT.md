@@ -1,6 +1,12 @@
 # Current verified engineering and research status — 30 December 2026
 
-> **Evidence snapshot:** exact main SHA `e9707607bda2209c4671f6be1e5cb614d8571176`. The immutable annotated prerelease tag `v1.0.0-rc.7` still points to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; it is not moved to later main commits. At this evidence snapshot, 10/15 mandatory exact-main push workflows had completed successfully and five were pending/in progress (Dual-runtime Compose, TTA, Bastet, Redpanda HA/failover and GraphSAGE). No new release tag is claimed.
+> **Evidence snapshot:** exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. At the 20:02 UTC observation, 12/15 mandatory exact-main workflows had passed; GraphSAGE, Bastet and Dual-runtime Compose remained in progress. No failure had been observed. This is not a completed release gate.
+
+## Exact-main engineering evidence
+
+- Core CI, dependency security, clean-clone reproducibility, local TLS, Keycloak OIDC/RBAC, Kubernetes validation, CISA KEV compatibility, deterministic provenance ablation, optional GNN tests, encrypted PostgreSQL backup/restore, Redpanda HA/failover and TTA evaluation passed on the same SHA.
+- The three remaining runs are [GraphSAGE #52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828), [Bastet #52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) and [Dual-runtime Compose #52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108). Their outcomes must be read from their final run conclusions before claiming matrix completion.
+- The successful TLS workflow is local disposable-proxy acceptance, not public production TLS. Keycloak and backup/restore workflows are CI integration evidence, not proof of externally administered production services.
 
 ## Research findings
 
