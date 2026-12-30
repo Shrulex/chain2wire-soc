@@ -233,6 +233,53 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
                    "timestamp_buckets": sum(1 for key in index if not key.startswith("__PRECISION_")), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "timestamp_min": timestamp_min, "timestamp_max": timestamp_max, "fields": sorted(mapping), "member_sha256": digest}
 
 
+
+def _publisher_timestamp_contract(archive: zipfile.ZipFile) -> dict[str, Any]:
+    """Capture hash-bound evidence for the publisher's naive-ISO UTC parser."""
+    candidates = (
+        "SynthChain-CCS26-AE/ana/parsing/utils.py",
+        "SynthChain-CCS26-AE/ana/labeling/tagger.py",
+        "SynthChain-CCS26-AE/ana/labeling/rules.py",
+    )
+    evidence = []
+    for member in candidates:
+        try:
+            payload = archive.read(member)
+        except KeyError:
+            continue
+        lines = payload.decode("utf-8", errors="replace").splitlines()
+        utc_lines = [index for index, line in enumerate(lines, start=1) if "utc=True" in line.replace(" ", "")]
+        if utc_lines:
+            contexts = []
+            for line_number in utc_lines:
+                start = max(1, line_number - 2)
+                end = min(len(lines), line_number + 2)
+                contexts.append({
+                    "line_start": start,
+                    "line_end": end,
+                    "lines": lines[start - 1:end],
+                })
+            evidence.append({
+                "member": member,
+                "member_sha256": _sha(payload),
+                "utc_true_line_numbers": utc_lines,
+                "contexts": contexts,
+            })
+    confirmed = bool(evidence)
+    return {
+        "status": "UTC_NORMALIZATION_EVIDENCE_FOUND" if confirmed else "UTC_NORMALIZATION_EVIDENCE_NOT_FOUND",
+        "naive_iso_timestamps_interpreted_as_utc_by_publisher": confirmed,
+        "evidence": evidence,
+        "interpretation": (
+            "Publisher source contains utc=True in its timestamp parsing path; naive ISO timestamps "
+            "are normalized as UTC for exact cross-source matching."
+            if confirmed else
+            "No utc=True timestamp parser evidence found in the inspected publisher modules; "
+            "naive ISO timestamp equivalence must not be assumed without manual source review."
+        ),
+    }
+
+
 def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
     metadata = json.loads(open(audit_path, encoding="utf-8").read())
     archive_digest = _sha(open(archive_path, "rb").read())
@@ -241,6 +288,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
         raise ValueError("archive SHA-256 does not match the pinned publisher audit")
     with zipfile.ZipFile(archive_path) as archive:
         members = metadata.get("members", [])
+        publisher_timestamp_contract = _publisher_timestamp_contract(archive)
         member_hashes = {item["path"]: item.get("sha256") for item in members if item.get("sha256")}
         step_files = sorted(
             item["path"] for item in members
@@ -416,6 +464,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
         return {
             "schema_version": "1.0.0",
             "archive_sha256": metadata.get("files", {}).get("SynthChain-CCS26-AE.zip", {}).get("sha256"),
+            "publisher_timestamp_contract": publisher_timestamp_contract,
             "step_event_rows": total,
             "step_files": step_file_reports,
             "raw_source_members": [
