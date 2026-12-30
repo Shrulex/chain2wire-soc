@@ -7,9 +7,11 @@ on:
       - "eval/acquire_synthchain_latest_release.py"
       - "eval/adapt_synthchain_v4.py"
       - "eval/audit_synthchain_step_event_lineage.py"
+      - "eval/audit_synthchain_step_event_lineage_utc_sensitivity.py"
       - "eval/build_synthchain_lineage_review_packet.py"
       - "tests/test_synthchain_lineage_review_packet.py"
       - "tests/test_synthchain_step_event_lineage.py"
+      - "tests/test_synthchain_step_event_lineage_utc_sensitivity.py"
       - "docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json"
       - "docs/research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md"
       - ".github/workflows/synthchain-acquisition.yml"
@@ -47,13 +49,24 @@ jobs:
           --archive synthchain-verified-archive.zip
           --audit synthchain-latest-release-audit.json
           --output synthchain-step-event-lineage-audit.json
+          --naive-timestamp-policy utc
       - name: Build blinded human review packet from hash-only lineage audit
         run: >-
           python -m eval.build_synthchain_lineage_review_packet
           --audit synthchain-step-event-lineage-audit.json
           --output-dir synthchain-lineage-review-packet
+          --candidate-count 100
+          --ambiguous-count 100
+          --unresolved-count 100
           --code-sha ${GITHUB_SHA}
-      - name: Upload lineage audit, review packet and derived references only
+      - name: Compare UTC-normalized and naive-distinct timestamp policies
+        run: >-
+          python -m eval.audit_synthchain_step_event_lineage_utc_sensitivity
+          --archive synthchain-verified-archive.zip
+          --audit synthchain-latest-release-audit.json
+          --utc-audit synthchain-step-event-lineage-audit.json
+          --output synthchain-step-event-lineage-utc-sensitivity.json
+      - name: Upload lineage audits, reviewer packets and derived references only
         uses: actions/upload-artifact@v4
         with:
           name: synthchain-v4-lineage-review
@@ -62,5 +75,6 @@ jobs:
             synthchain-v4-adapted-references.json
             synthchain-step-event-lineage-audit.json
             synthchain-lineage-review-packet/
+            synthchain-step-event-lineage-utc-sensitivity.json
           if-no-files-found: error
           retention-days: 30

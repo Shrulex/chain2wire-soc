@@ -5,9 +5,9 @@
 **Audited main SHA:** `9cb2db493f14fdb93ff1a53d33a380693114c9b9` (commit `release: advance immutable lab candidate to rc.6 (#342)`).
 **Audited main parent SHA:** 9cb2db493f14fdb93ff1a53d33a380693114c9b9.
 **Repository visibility:** public. **Open PRs:** 0 at release-gate evaluation; subsequent documentation/research PRs are tracked in the ledger.
-**Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7), annotated tag targets the exact audited SHA above. RC.6 is a research/lab candidate, not a production release.
+**Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7), annotated tag targets the exact audited SHA above. RC.7 is a research/lab candidate, not a production release.
 
-**Exact-main acceptance:** 15/15 required push-triggered workflows completed successfully on this exact SHA; no failed or in-progress workflow remained at the release gate. Gate run [#52756511654](https://github.com/Shrulex/chain2wire-soc/actions/runs/52713606587) created the immutable tag and published RC.6.
+**Exact-main acceptance:** 15/15 required push-triggered workflows completed successfully on this exact SHA; no failed or in-progress workflow remained at the release gate. Gate run [#52756511654](https://github.com/Shrulex/chain2wire-soc/actions/runs/52756511654) created the immutable tag and published RC.7.
 
 - [Chain2Wire-SOC CI — run #52752418966](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418966)
 - [Live CISA KEV feed compatibility — run #52752418878](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418878)
@@ -34,9 +34,8 @@
 - **GraphSAGE transfer:** calibrated W47 benign FPR 4.8193% versus edge-logistic 4.8143%; no graph advantage demonstrated. CESNET is benign-only and cannot estimate attack recall.
 - **Production LIVE: NO-GO.** Independent penetration testing, PII review, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-host/multi-zone SLO validation, authenticated LIVE browser acceptance and operator sign-off remain external gates.
 
-**Completion verdict:** repository-executable engineering and automated lab acceptance are green on the exact RC.6 target SHA. The full research and production programme is not 100% complete. RC.6 is not production certification and does not prove the central cross-layer research hypothesis.
+**Completion verdict:** repository-executable engineering and automated lab acceptance are green on the exact RC.7 target SHA. The full research and production programme is not 100% complete. RC.7 is not production certification and does not prove the central cross-layer research hypothesis.
 
-## Historical status snapshots (superseded; retained as audit trail)
 ## Historical status snapshots (superseded; retained as audit trail)
 
 ## PR #323 merged — expanded LIVE acceptance passed (27 December 2026)

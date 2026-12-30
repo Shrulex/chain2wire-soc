@@ -8,7 +8,7 @@ Freeze and hash:
 1. Research question, unit of analysis, malicious/benign definitions and exclusions.
 2. Source inclusion criteria, public source licence/use rights, and the independent evidence types accepted for labels.
 3. Execution environment, exploit/benign scenario procedure, tool versions, timeouts and evidence retention.
-4. Independent execution-group definition and minimum group count per class.
+4. Independent execution-group definition and at least 10 independently sourced test groups per class as a hard floor for inferential scoring; target 20 or more per class and complete a prospective power analysis before confirmatory evaluation. Cohorts below 10 groups in either class are not scored for inferential metrics or bootstrap confidence intervals.
 5. Group-disjoint train/validation/test assignment and split-manifest hash.
 6. Primary metrics, threshold-selection rule, paired comparison, bootstrap unit and number of resamples.
 7. Reviewer blinding, disagreement handling and conflict-of-interest policy.
@@ -26,6 +26,15 @@ One row in `R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv` represents one independent
 - The label evidence must not be the verifier's own Foundry invariant result, strace trace, sinkhole byte counter or any derived verifier feature.
 - If reviewers disagree, a third adjudicator records the final label and rationale. Unknown/ambiguous cases remain unknown and are excluded from binary performance metrics, but their count and reason are reported.
 - Reviewer IDs may be pseudonymous, but the independent custodian must be able to attest that the reviewers are distinct and qualified. Do not publish personal contact details.
+
+## Independent reviewer intake files
+
+Do not circulate a single CSV containing both reviewer verdict columns. Once case metadata and label evidence are frozen, prepare identical case rows in the two separate header-only templates:
+
+- `R2_REVIEWER_1_INDEPENDENT_TEMPLATE.csv` — reviewer 1 identity and label only.
+- `R2_REVIEWER_2_INDEPENDENT_TEMPLATE.csv` — reviewer 2 identity and label only.
+
+Send each file only to its named reviewer. Both files must contain the same case IDs, source hashes, evidence references and protocol hash, but neither reviewer may see the other's verdicts. Keep verifier predictions, provenance-match results and model scores withheld. Only after both files are returned and frozen may a custodian combine them into `R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv`, compute consensus, and request a third adjudicator for disagreements. The merged intake validator remains a metadata check; it cannot prove reviewer independence or authenticate identities.
 
 ## Evaluation protocol
 

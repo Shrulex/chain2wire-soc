@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from eval.audit_synthchain_step_event_lineage import audit
+from eval.audit_synthchain_step_event_lineage import audit, _timestamp
 
 
 STEP_PATH = "SynthChain-CCS26-AE/ana/case_evidence/SC1_step_events/INSTALL.csv"
@@ -14,17 +14,17 @@ RAW_PATH = "SynthChain-CCS26-AE/sanidata/sc1/windows/proc.csv"
 SOURCE_FILE = "/Users/researcher/sanidata/sc1/windows/proc.csv"
 
 
-def _fixture(tmp_path, *, raw_rows=1, step_rows=1):
+def _fixture(tmp_path, *, raw_rows=1, step_rows=1, raw_timestamp="2026-01-01T00:00:00Z", step_timestamp="2026-01-01T00:00:00+00:00"):
     raw = io.StringIO(newline="")
     writer = csv.writer(raw)
     writer.writerow(["timestamp", "ProcessId", "CommandLine", "User"])
     for _ in range(raw_rows):
-        writer.writerow(["2026-01-01T00:00:00Z", "42", "python setup.py", "builder"])
+        writer.writerow([raw_timestamp, "42", "python setup.py", "builder"])
     step = io.StringIO(newline="")
     writer = csv.writer(step)
     writer.writerow(["ts", "source", "step", "cmdline", "user", "pid", "source_file"])
     for _ in range(step_rows):
-        writer.writerow(["2026-01-01T00:00:00+00:00", "azure_process", "INSTALL",
+        writer.writerow([step_timestamp, "azure_process", "INSTALL",
                          "python setup.py", "builder", "42", SOURCE_FILE])
     raw_bytes, step_bytes = raw.getvalue().encode(), step.getvalue().encode()
     archive_path = tmp_path / "archive.zip"
@@ -50,6 +50,10 @@ def test_exact_unique_event_linkage_candidate(tmp_path):
     assert result["step_event_rows"] == 1
     assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
     assert result["exact_one_to_one_candidate_rows"] == 1
+    assumption = result["timestamp_normalization_assumption"]
+    assert assumption["naive_iso_policy"] == "distinct"
+    assert assumption["status"] == "NAIVE_TIMESTAMPS_KEPT_SEPARATE"
+    assert assumption["paper_url"] == "https://arxiv.org/abs/2603.16694"
     row = result["rows"][0]
     assert row["status"] == "CANDIDATE_UNIQUE"
     assert row["raw_line_number_1_indexed"] == 2
@@ -61,6 +65,10 @@ def test_duplicate_raw_records_remain_ambiguous(tmp_path):
     result = audit(str(archive), str(manifest))
     assert result["status_counts"] == {"AMBIGUOUS_MULTIPLE_RAW_RECORDS": 1}
     assert result["exact_one_to_one_candidate_rows"] == 0
+    ambiguous = result["rows"][0]
+    assert ambiguous["candidate_count"] == 2
+    assert len(ambiguous["candidate_raw_records"]) == 2
+    assert all(item["raw_line_sha256"] for item in ambiguous["candidate_raw_records"])
 
 
 def test_reused_raw_record_is_rejected_as_reverse_collision(tmp_path):
@@ -155,3 +163,26 @@ def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
     candidate = next(row for row in result["rows"] if row["status"] == "CANDIDATE_UNIQUE")
     assert candidate["timestamp_match_mode"] == "SHARED_PRECISION_6"
     assert candidate["timestamp_common_precision"] == 6
+
+
+def test_timezone_naive_timestamps_are_distinct_by_default_and_utc_only_by_explicit_policy():
+    naive = "2025-12-15T14:59:38.427276"
+    aware = "2025-12-15T14:59:38.427276Z"
+    assert _timestamp(naive).startswith("NAIVE:")
+    assert _timestamp(aware).startswith("UTC:")
+    assert _timestamp(naive) != _timestamp(aware)
+    assert _timestamp(naive, "utc") == _timestamp(aware, "utc")
+
+
+def test_raw_csv_timestamp_policy_is_applied_before_indexing(tmp_path):
+    archive, manifest = _fixture(
+        tmp_path,
+        raw_timestamp="2026-01-01T00:00:00",
+        step_timestamp="2026-01-01T00:00:00+00:00",
+    )
+    conservative = audit(str(archive), str(manifest))
+    expanded = audit(str(archive), str(manifest), naive_timestamp_policy="utc")
+    assert conservative["naive_timestamp_policy"] == "distinct"
+    assert conservative["exact_one_to_one_candidate_rows"] == 0
+    assert expanded["naive_timestamp_policy"] == "utc"
+    assert expanded["exact_one_to_one_candidate_rows"] == 1

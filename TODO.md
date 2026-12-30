@@ -1,5 +1,7 @@
 # Chain2Wire-SOC — execution and release tracker
 
+> **ARCHIVED HISTORICAL TRACKER — 27 December 2026.** This file is retained as an audit trail, not as the active completion checklist. Its RC.3/RC.4 release references and unchecked research/production tasks describe that earlier snapshot and are superseded by the [canonical final project status](docs/FINAL_PROJECT_STATUS_AND_VERDICT.md), [Track B research closeout](docs/research/TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md), and [Track C production acceptance evidence](docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md). Do not use this historical file to infer current release or gate state.
+
 **Assessment date:** 27 December 2026.  
 **Tracker baseline:** `e536e4b4c4f1ca5b616506f16d21f60b51647164`.  
 **Previous baseline reconciled:** `417b6b5f10d4bb021d9d71371b87e001aa024672` (published rc.3 target; historical baseline).  

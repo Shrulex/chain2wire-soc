@@ -55,7 +55,7 @@ def _field_map(columns: list[str]) -> dict[str, str]:
     return result
 
 
-def _timestamp(value: str) -> str:
+def _timestamp(value: str, naive_timestamp_policy: str = "distinct") -> str:
     raw = str(value).strip() if value is not None else ""
     if not raw:
         return ""
@@ -78,12 +78,22 @@ def _timestamp(value: str) -> str:
     try:
         parsed = datetime.fromisoformat(base + normalized_zone)
     except ValueError:
-        return raw
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(timezone.utc)
-        return "UTC:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "") + "+00:00"
-    return "NAIVE:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "")
-
+        try:
+            parsed = datetime.strptime(base, "%d/%m/%Y, %H:%M:%S")
+        except ValueError:
+            return raw
+    if naive_timestamp_policy not in {"utc", "distinct"}:
+        raise ValueError("naive_timestamp_policy must be 'utc' or 'distinct'")
+    if parsed.tzinfo is None and naive_timestamp_policy == "distinct":
+        return "NAIVE:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "")
+    if parsed.tzinfo is None:
+        # Published SynthChain method states canonical timestamps are normalized
+        # to a consistent time basis; the archive omits parser source. Treating
+        # naive ISO values as UTC is therefore an explicit assumption, not a
+        # publisher-code-verified fact, and is audited separately.
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    parsed = parsed.astimezone(timezone.utc)
+    return "UTC:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "") + "+00:00"
 
 def _timestamp_precision(value: Any) -> int:
     raw = str(value).strip() if value is not None else ""
@@ -122,19 +132,23 @@ def _index_raw_record(index: dict[str, list[dict[str, Any]]], timestamp: str,
         index[f"__PRECISION_{precision}__{bucket}"].append(record)
 
 
-def _canonical_value(name: str, value: str) -> str:
+def _canonical_value(name: str, value: str, naive_timestamp_policy: str = "distinct") -> str:
     raw = str(value).strip() if value is not None else ""
     if not raw:
         return ""
     if name == "timestamp":
-        return _timestamp(raw)
+        return _timestamp(raw, naive_timestamp_policy)
     if name in {"src_ip", "dst_ip", "proto"}:
         return raw.casefold()
     return raw
 
 
-def _values(row: dict[str, str], field_map: dict[str, str]) -> dict[str, str]:
-    return {key: _canonical_value(key, row.get(column, "")) for key, column in field_map.items()}
+def _values(row: dict[str, str], field_map: dict[str, str],
+            naive_timestamp_policy: str = "distinct") -> dict[str, str]:
+    return {
+        key: _canonical_value(key, row.get(column, ""), naive_timestamp_policy)
+        for key, column in field_map.items()
+    }
 
 
 def _sha(data: bytes) -> str:
@@ -146,7 +160,7 @@ def _resolve_member(source_file: str, members: list[dict[str, Any]]) -> str | No
     return candidates[0] if len(candidates) == 1 else None
 
 
-def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+def _raw_rows(archive: zipfile.ZipFile, member: str, naive_timestamp_policy: str = "distinct") -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     payload = archive.read(member)
     digest = _sha(payload)
     suffix = PurePosixPath(member).suffix.casefold()
@@ -181,7 +195,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
                 return {}, {"status": "unsupported_json_format", "member_sha256": digest}
             if not isinstance(row, dict):
                 continue
-            values = _values(row, mapping)
+            values = _values(row, mapping, naive_timestamp_policy)
             precision_counts[str(_timestamp_precision(row.get(mapping["timestamp"], "")))] += 1
             timestamp = values.get("timestamp", "")
             if timestamp:
@@ -211,7 +225,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
         end_line = reader.line_num
         start_line = previous_line + 1
         previous_line = end_line
-        values = _values(row, mapping)
+        values = _values(row, mapping, naive_timestamp_policy)
         raw_precision = _timestamp_precision(row.get(mapping["timestamp"], ""))
         precision_counts[str(raw_precision)] += 1
         timestamp = values.get("timestamp", "")
@@ -227,7 +241,8 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
                    "timestamp_buckets": sum(1 for key in index if not key.startswith("__PRECISION_")), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "timestamp_min": timestamp_min, "timestamp_max": timestamp_max, "fields": sorted(mapping), "member_sha256": digest}
 
 
-def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
+
+def audit(archive_path: str, audit_path: str, naive_timestamp_policy: str = "distinct") -> dict[str, Any]:
     metadata = json.loads(open(audit_path, encoding="utf-8").read())
     archive_digest = _sha(open(archive_path, "rb").read())
     expected_archive_digest = metadata.get("files", {}).get("SynthChain-CCS26-AE.zip", {}).get("sha256")
@@ -260,7 +275,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
             step_field_map = _field_map(reader.fieldnames or [])
             for row_number, row in enumerate(reader, start=2):
                 rows_seen += 1
-                step_ts = _timestamp(row.get(step_field_map.get("timestamp", ""), ""))
+                step_ts = _timestamp(row.get(step_field_map.get("timestamp", ""), ""), naive_timestamp_policy)
                 step_precision_counts[str(_timestamp_precision(row.get(step_field_map.get("timestamp", ""), "")))] += 1
                 if step_ts:
                     step_timestamp_min = step_ts if step_timestamp_min is None else min(step_timestamp_min, step_ts)
@@ -277,7 +292,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                     continue
                 source_member_counts[raw_member] += 1
                 if raw_member not in raw_cache:
-                    raw_cache[raw_member] = _raw_rows(archive, raw_member)
+                    raw_cache[raw_member] = _raw_rows(archive, raw_member, naive_timestamp_policy)
                     raw_report_check = raw_cache[raw_member][1]
                     expected_member_hash = member_hashes.get(raw_member)
                     if expected_member_hash and raw_report_check.get("member_sha256") != expected_member_hash:
@@ -291,7 +306,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                     "step_row": row_number, "source_archive_member": raw_member,
                                     "status": "UNRESOLVED_RAW_SCHEMA"})
                     continue
-                step_values = _values(row, _field_map(list(row)))
+                step_values = _values(row, _field_map(list(row)), naive_timestamp_policy)
                 ts = step_values.get("timestamp", "")
                 step_precision = _timestamp_precision(row.get(step_field_map.get("timestamp", ""), ""))
                 diag[f"step_timestamp_precision_{step_precision}"] += 1
@@ -382,6 +397,14 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                     "step_row": row_number, "source_archive_member": raw_member,
                                     "status": "AMBIGUOUS_MULTIPLE_RAW_RECORDS",
                                     "candidate_count": len(candidates),
+                                    "candidate_raw_records": [
+                                        {
+                                            "raw_line_number_1_indexed": raw["line"],
+                                            "raw_line_sha256": raw["line_sha256"],
+                                            "matched_fields": matched_fields,
+                                        }
+                                        for raw, matched_fields in candidates
+                                    ],
                                     "timestamp_match_mode": timestamp_match_mode})
                 else:
                     raw, matched_fields = candidates[0]
@@ -409,7 +432,17 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
         total = len(pending)
         return {
             "schema_version": "1.0.0",
+            "naive_timestamp_policy": naive_timestamp_policy,
             "archive_sha256": metadata.get("files", {}).get("SynthChain-CCS26-AE.zip", {}).get("sha256"),
+            "timestamp_normalization_assumption": {
+                "naive_iso_policy": naive_timestamp_policy,
+                "basis": "Published SynthChain method states canonical timestamps are normalized to a consistent time basis for stable ordering; the public dataset archive does not include the parser implementation.",
+                "status": (
+                    "ASSUMPTION_REQUIRES_INDEPENDENT_REVIEW"
+                    if naive_timestamp_policy == "utc" else "NAIVE_TIMESTAMPS_KEPT_SEPARATE"
+                ),
+                "paper_url": "https://arxiv.org/abs/2603.16694",
+            },
             "step_event_rows": total,
             "step_files": step_file_reports,
             "raw_source_members": [
@@ -438,8 +471,9 @@ def main() -> None:
     parser.add_argument("--archive", required=True)
     parser.add_argument("--audit", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--naive-timestamp-policy", choices=("utc", "distinct"), default="distinct")
     args = parser.parse_args()
-    result = audit(args.archive, args.audit)
+    result = audit(args.archive, args.audit, naive_timestamp_policy=args.naive_timestamp_policy)
     with open(args.output, "w", encoding="utf-8") as handle:
         json.dump(result, handle, indent=2, sort_keys=True)
         handle.write("\n")
