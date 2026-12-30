@@ -81,12 +81,22 @@ def test_ambiguous_and_reverse_collision_rows_enter_unresolved_review_sample(tmp
             "step_row": index + 20,
             "source_archive_member": "sanidata/sc4/eve.json",
             "status": status,
+            **({"candidate_count": 2, "candidate_raw_records": [
+                {"line": 101, "line_sha256": "a" * 64, "matched_fields": ["timestamp", "src_ip"]},
+                {"line": 102, "line_sha256": "b" * 64, "matched_fields": ["timestamp", "src_ip"]},
+            ]} if status == "AMBIGUOUS_MULTIPLE_RAW_RECORDS" else {}),
         })
     audit = tmp_path / "audit.json"
     audit.write_text(json.dumps({"archive_sha256": "c" * 64, "schema_version": "1.0.0", "rows": rows}), encoding="utf-8")
-    manifest = build_packet(audit, tmp_path / "review", candidate_count=0, unresolved_count=10)
+    manifest = build_packet(audit, tmp_path / "review", candidate_count=0, ambiguous_count=10, unresolved_count=10)
     assert manifest["actual_candidate_sample"] == 0
-    assert manifest["actual_unresolved_sample"] == 2
+    assert manifest["actual_ambiguous_sample"] == 1
+    assert manifest["actual_unresolved_sample"] == 1
     with (tmp_path / "review" / "R1_LINEAGE_BLINDED_REVIEW.csv").open(encoding="utf-8", newline="") as handle:
         packet = list(csv.DictReader(handle))
-    assert {row["review_task"] for row in packet} == {"LOCATE_OR_EXPLAIN_UNRESOLVED"}
+    assert {row["review_task"] for row in packet} == {
+        "REVIEW_AMBIGUOUS_CANDIDATES", "LOCATE_OR_EXPLAIN_UNRESOLVED"
+    }
+    ambiguous = next(row for row in packet if row["review_task"] == "REVIEW_AMBIGUOUS_CANDIDATES")
+    assert ambiguous["candidate_count"] == "2"
+    assert len(json.loads(ambiguous["candidate_raw_record_locators_json"])) == 2
