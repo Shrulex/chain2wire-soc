@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from eval.audit_synthchain_step_event_lineage import audit, _publisher_timestamp_contract, _timestamp
+from eval.audit_synthchain_step_event_lineage import audit, _timestamp
 
 
 STEP_PATH = "SynthChain-CCS26-AE/ana/case_evidence/SC1_step_events/INSTALL.csv"
@@ -50,6 +50,10 @@ def test_exact_unique_event_linkage_candidate(tmp_path):
     assert result["step_event_rows"] == 1
     assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
     assert result["exact_one_to_one_candidate_rows"] == 1
+    assumption = result["timestamp_normalization_assumption"]
+    assert assumption["naive_iso_policy"] == "interpret as UTC for candidate generation"
+    assert assumption["status"] == "ASSUMPTION_REQUIRES_INDEPENDENT_REVIEW"
+    assert assumption["paper_url"] == "https://arxiv.org/abs/2603.16694"
     row = result["rows"][0]
     assert row["status"] == "CANDIDATE_UNIQUE"
     assert row["raw_line_number_1_indexed"] == 2
@@ -160,25 +164,3 @@ def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
 def test_timezone_naive_iso_and_azure_utc_columns_normalize_consistently():
     assert _timestamp("2025-12-15T14:59:38.427276") == _timestamp("2025-12-15T14:59:38.427276Z")
     assert _timestamp("22/04/2025, 14:17:00.474") == _timestamp("2025-04-22T14:17:00.474")
-
-def test_publisher_timestamp_contract_is_hash_bound_and_explicit(tmp_path):
-    archive_path = tmp_path / "publisher.zip"
-    source = b"def parse_ts(values):\n    return pd.to_datetime(values, utc=True)\n"
-    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("SynthChain-CCS26-AE/ana/parsing/utils.py", source)
-    with zipfile.ZipFile(archive_path) as archive:
-        result = _publisher_timestamp_contract(archive)
-    assert result["status"] == "UTC_NORMALIZATION_EVIDENCE_FOUND"
-    assert result["naive_iso_timestamps_interpreted_as_utc_by_publisher"] is True
-    assert result["evidence"][0]["member_sha256"] == hashlib.sha256(source).hexdigest()
-    assert result["evidence"][0]["utc_true_line_numbers"] == [2]
-
-
-def test_publisher_timestamp_contract_fails_closed_when_no_utc_parser_is_found(tmp_path):
-    archive_path = tmp_path / "publisher-no-utc.zip"
-    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("SynthChain-CCS26-AE/ana/parsing/utils.py", b"def parse_ts(values):\n    return pd.to_datetime(values)\n")
-    with zipfile.ZipFile(archive_path) as archive:
-        result = _publisher_timestamp_contract(archive)
-    assert result["status"] == "UTC_NORMALIZATION_EVIDENCE_NOT_FOUND"
-    assert result["naive_iso_timestamps_interpreted_as_utc_by_publisher"] is False
