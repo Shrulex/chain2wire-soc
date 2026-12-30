@@ -39,6 +39,7 @@ def build_packet(audit_path: Path, output_dir: Path, *, seed: int = 20261230,
         "UNRESOLVED_NO_EXACT_CANDIDATE", "UNRESOLVED_RAW_SCHEMA",
         "UNRESOLVED_RAW_FORMAT", "UNRESOLVED_MEMBER",
         "UNRESOLVED_RAW_SCHEMA", "INSUFFICIENT_SHARED_IDENTIFIERS",
+        "AMBIGUOUS_MULTIPLE_RAW_RECORDS", "REVERSE_COLLISION",
     }]
     chosen_candidates = _sample(candidates, candidate_count, seed)
     chosen_unresolved = _sample(unresolved, unresolved_count, seed + 1)
