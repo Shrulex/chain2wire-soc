@@ -19,6 +19,7 @@ on:
       - Deterministic verification provenance ablation
       - Kubernetes LIVE manifest validation
       - Chain2Wire-SOC optional GNN model tests
+      - Track C acceptance evidence integrity
       - Live OSV SBOM compatibility
       - Live malicious package manifest compatibility
       - Real public telemetry input smoke
