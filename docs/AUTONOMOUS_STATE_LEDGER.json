@@ -10,7 +10,10 @@
     348,
     349,
     350,
-    351
+    351,
+    353,
+    354,
+    355
   ],
   "last_ci_matrix": [
     {
@@ -540,7 +543,10 @@
     348,
     349,
     350,
-    351
+    351,
+    353,
+    354,
+    355
   ],
   "post_snapshot_pr_notes": {
     "338": "Historical PR-inventory assertion correction merged after the prior audit snapshot.",
