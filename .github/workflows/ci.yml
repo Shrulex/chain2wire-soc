@@ -5,9 +5,7 @@ on:
   pull_request:
     branches: [main]
     paths-ignore:
-      - "docs/**"
       - "research/**"
-      - "README.md"
       - "CHANGELOG.md"
       - ".github/workflows/dive-*.yml"
       - ".github/workflows/smartbugs-curated-preflight.yml"
