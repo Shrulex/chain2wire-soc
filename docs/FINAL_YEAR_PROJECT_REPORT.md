@@ -60,7 +60,7 @@ On 11,528 held-out TQH-C2 flows, the frozen scorer achieved recall 2.2912%, FPR 
 
 ### Graph transfer
 
-On 80,013 benign CESNET-QUIC22 flows, frozen GraphSAGE FPR was 78.8984%, compared with 8.0074% for frozen edge-logistic. After temporal calibration, held-out-week GraphSAGE FPR was 4.8193%, essentially equal to edge-logistic at 4.8143%. CESNET is benign-only for this evaluation; attack recall cannot be estimated. No general graph advantage is claimed.
+On 80,013 benign CESNET-QUIC22 flows, frozen GraphSAGE FPR was 78.8984%, compared with 8.0074% for frozen edge-logistic. After temporal calibration, held-out-week GraphSAGE FPR was 4.8193% (day-bootstrap 95% CI 3.8998–5.4588), essentially equal to edge-logistic at 4.8143% (4.6269–4.9680). The intervals overlap. CESNET is benign-only for this evaluation; attack recall cannot be estimated. No general graph advantage is claimed.
 
 ## 5. Statistical and research integrity
 
