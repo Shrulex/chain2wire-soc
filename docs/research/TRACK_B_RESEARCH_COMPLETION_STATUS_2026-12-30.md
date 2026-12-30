@@ -16,48 +16,39 @@ Scientific Track B cannot be honestly closed because R1 has only partial candida
 
 Pinned archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
 
-The CI audit processed all 82,094 publisher step-event rows. It resolved the source-file paths to archive members and performed exact timestamp plus shared-field matching against raw CSV/JSONL records. The audit requires unique forward matches and rejects reverse collisions; it does not use timestamp-only joins.
+The latest UTC-normalized, lineage-only workflow [#52771915241](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241) verified the pinned v4 archive and processed all 82,094 publisher step-event rows. Its artifact [#18249911341](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241/artifacts/18249911341) has ZIP SHA-256 `d5f9a6897f10f148e90507a01b07e44c81a2df7ba5ca1f144d48b872010d288f`; the step-lineage JSON SHA-256 is `3df5e9a91d7cb58c8752ec7436d47b72a4d52799546565d91e60171be7d9a9c4`.
+
+The audit normalizes timezone-naive ISO timestamps as UTC, consistent with the publisher's `ana/analysis/candidate_reduction.py` UTC parsing and UTC-designated Azure columns. For OUTBOUND_CONN rows with differing serialized precision, it truncates only to common precision (never rounds) and requires the complete five-field network tuple. Timestamp-only matches are prohibited. The audit preserves full fractional precision, reports timestamp ranges and match modes, and checks reverse uniqueness.
 
 | Outcome | Rows | Share |
 |---|---:|---:|
-| Unique exact-field candidate links, with no reverse collision | 2,619 | 3.1902% |
-| No exact raw-record candidate | 77,157 | 93.98% |
-| Insufficient shared identifiers | 2,312 | 2.82% |
+| Unique one-to-one candidate links, no reverse collision | 28,910 | 35.2157% |
+| Ambiguous multiple raw-record candidates | 5,144 | 6.2660% |
+| No timestamp/field candidate | 45,722 | 55.6947% |
+| Insufficient shared identifiers | 2,312 | 2.8163% |
 | Unsupported raw source format/schema | 6 | 0.0073% |
 | Reverse collisions | 0 | 0% |
 
-All 2,619 candidates are SC4 `OUTBOUND_CONN` step rows linked to Zeek DNS/HTTP/file records; no AUTH, INSTALL, DOWNLOAD or EXFIL step row was linked. A shared-precision fallback (truncation only, no rounding) requiring the complete five-field network tuple was also tested for OUTBOUND_CONN; it recovered no additional unique links. No exact candidate was established for the large Suricata `eve.json`-referencing cohort. Azure event/process/syslog schemas are now indexed using source-specific aliases, but the shared step fields are insufficient for most rows. Six `auth.log` rows remain unsupported by the structured CSV/JSONL matcher.
+The 28,910 unique candidates comprise:
+- 26,287 SC4 Suricata `eve.json` OUTBOUND_CONN rows: 25,463 exact-timestamp matches and 824 shared-precision matches.
+- 2,619 SC4 Zeek OUTBOUND_CONN rows: 1,798 DNS, 424 file and 397 HTTP.
+- Four SC1 Azure process rows.
 
-Per-source diagnostics from the exact-head lineage-only workflow [#52769825658](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658), artifact [#18248419457](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658/artifacts/18248419457) (ZIP SHA-256 `3b28d536da7e6a17d80f1a924d3885e75a8b52ffd2832b22fcecfd45a04f93e4`):
+All 5,144 ambiguous rows are in the SC4 Suricata `eve.json` cohort: 5,037 exact-timestamp and 107 shared-precision candidates. The shared-precision fallback therefore added 824 unique candidates but also exposed 107 ambiguous rows that must not be counted as linked. Of the 74,257 `eve.json`-referencing rows, 42,826 had no matching timestamp bucket at any permitted precision. The remaining Azure event/syslog rows mostly lack enough shared identifiers or have no exact candidate; six `auth.log` rows remain unsupported.
 
-| Raw source member | Step rows | Exact unique candidates | Diagnostic |
-|---|---:|---:|---|
-| SC4 `zeek_dns.csv` | 1,798 | 1,798 | Exact timestamp + complete network tuple |
-| SC4 `zeek_files.csv` | 424 | 424 | Exact timestamp + four shared tuple fields |
-| SC4 `zeek_http.csv` | 397 | 397 | Exact timestamp + four shared tuple fields |
-| SC4 `eve.json` | 74,257 | 0 | All 74,257 exact timestamp lookups missed; all shared-precision buckets missed |
-| SC2 `azure_syslog.csv` | 2,880 | 0 | 2,879 exact timestamp misses; one row lacked shared identifiers |
-| SC2 `azure_events.csv` | 2,306 | 0 | All 2,306 lacked sufficient shared identifiers |
-| SC1 `azure_events.csv` | 4 | 0 | All four lacked sufficient shared identifiers |
-| SC1 `azure_process.csv` | 4 | 0 | Four exact timestamp misses |
-| SC4 `azure_syslog.csv` | 18 | 0 | 17 exact timestamp misses; one lacked shared identifiers |
-| SC4 `auth.log` | 6 | 0 | Unsupported raw format |
-
-The 2,619 candidates are therefore entirely concentrated in three Zeek source members within SC4. They do not provide broad scenario or source coverage. The lineage JSON now retains these per-member diagnostics, rather than only aggregate counts. Audit JSON SHA-256: `ca53c8e813bb9cacd08e7da1c8141d8966734f244537199ae25944acb004fdde`.
-
-These are **candidate links**, not independently adjudicated lineage. The 3.19% result is not full event-level lineage and is not a detector metric. The remaining 79,475 rows are not treated as benign or as confirmed negatives.
+**Admission remains NOT_ADMITTED.** A unique candidate is not independently verified lineage. The 5,144 ambiguous rows, 45,722 no-candidate rows, 2,312 insufficient-identifier rows and six unsupported rows remain unresolved/unknown. No benign labels or detector metrics may be inferred.
 
 ### Independent reviewer packet separation
 
-The exact-head R1 workflow [#52771496684](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684), artifact [#18248094375](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684/artifacts/18248094375), now emits two separate 200-row CSV files. Reviewer 1's file contains only `reviewer_1_verdict` (SHA-256 `77ea92ad2acf1bf23b15076fb96504675c52a9a8e5b631ce8588bccfea11d60b`); reviewer 2's file contains only `reviewer_2_verdict` (SHA-256 `dfea19052056f128afcccd1ab51df2d2d0631fd5a8799c1a3a7e4a5cd62473b7`). Both contain the same 100 proposed-link and 100 unresolved tasks. The two verdict columns are not present together in either reviewer-facing file.
+[PR #361 — isolate blinded R1 reviewer submissions](https://github.com/Shrulex/chain2wire-soc/pull/361) adds separate reviewer-facing CSVs so one reviewer cannot see the other's verdict column, and includes ambiguous/reverse-collision rows in the unresolved review population. Its earlier artifact [#18248094375](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684/artifacts/18248094375) predates the UTC-normalized audit above; regenerate the separated reviewer packets against run #52771915241 before sending them externally. The combined packet in artifact #18249911341 is a diagnostic artifact, not the final reviewer handoff, because its generator predates the ambiguous-row inclusion.
 
 ### Review and experiment decision
 
-The R1 workflow run [#52768558444](https://github.com/Shrulex/chain2wire-soc/actions/runs/52768558444) generated the hash-only, deterministic review packet containing 100 proposed unique links and 100 unresolved rows. The packet and manifest are included in the run artifact. Two independent reviewers must verify the proposed raw-line locators while blinded to detector outputs; a custodian must confirm the publisher source semantics and unresolved mappings.
+Two independent reviewers must verify the 28,910 proposed links and adjudicate the 5,144 ambiguous cases while blinded to detector outputs. Unresolved rows must remain unknown unless an exact source record is independently established. A publisher/custodian must confirm the timestamp semantics, source-file mappings and unresolved lineage; no reviewer or custodian response has been fabricated.
 
-The paired graph/tabular effectiveness experiment is **not admitted**. The available exact-link subset is highly incomplete and concentrated in one network-source family; it does not provide complete scenario coverage or an independent benign cohort. No event-level FPR, specificity, precision, graph lift or detection improvement is claimed.
+The paired graph/tabular effectiveness experiment remains **NOT ADMITTED**. Even after UTC normalization, 45,722 rows have no candidate, 2,312 lack sufficient shared identifiers, six use an unsupported format, and 5,144 remain ambiguous. The available labels are publisher annotations and positive-only IOC references, not an independently adjudicated benign cohort. No event-level FPR, specificity, precision, graph lift or detection improvement is claimed.
 
-**R1 status: PARTIALLY RECOVERED / NOT ADMITTED.** Required external handoff: two blinded reviewer decisions plus publisher/custodian crosswalk or attestation resolving the remaining event lineage and label semantics.
+**R1 status: PARTIALLY RECOVERED / NOT ADMITTED.** External handoff still required: two blinded reviewers and publisher/custodian confirmation of source semantics and unresolved mappings.
 
 ## R2 — Independent execution groups and blinded adjudication
 
