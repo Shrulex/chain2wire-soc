@@ -72,7 +72,7 @@ def _timestamp(value: str) -> str:
 
 def _timestamp_precision(value: Any) -> int:
     raw = str(value).strip() if value is not None else ""
-    match = re.search(r"\\.(\\d+)(?:Z|z|[+-]\\d{2}:?\\d{2})?$", raw)
+    match = re.search(r"\.(\d+)(?:Z|z|[+-]\d{2}:?\d{2})?$", raw)
     return len(match.group(1)) if match else 0
 
 
