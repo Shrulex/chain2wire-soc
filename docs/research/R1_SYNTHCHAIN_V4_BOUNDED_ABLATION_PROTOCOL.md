@@ -38,6 +38,8 @@ The linkage audit must:
 6. Check reverse uniqueness (one raw record must not be assigned to multiple distinct step rows unless the publisher documents that relationship), report collisions and all excluded rows, and independently inspect a blinded sample of matches and non-matches.
 7. Bind the output to archive, CSV, code, schema and configuration hashes. Do not use the resulting linkage to infer benign labels; publisher step annotations remain publisher-provided evidence, not independent adjudication.
 
+A CI-generated, hash-only review packet is produced from the audit: a deterministic sample of up to 100 proposed unique links and up to 100 unresolved rows. Two independent reviewers must verify the proposed raw-line locators against the pinned archive while blinded to detector/model outputs; unresolved rows are reviewed for missing schema/crosswalk information. The packet contains row hashes, member/line locators and blank reviewer fields only—no raw telemetry values. The packet itself is not an admission decision.
+
 A complete deterministic audit may establish exact event-to-raw-record lineage without a publisher-supplied line number if the join is unique, reversible and independently verified. If source schemas lack enough distinguishing fields, retain the unresolved rows and request the publisher/custodian crosswalk. The acceptance threshold and adjudication sample must be frozen before examining graph-versus-tabular outcomes.
 
 **Current state:** this is a proposed feasibility route only. No source-specific join has yet been run against the pinned raw archive in this repository session. The 82,094 rows remain NOT_ADMITTED for event-level efficacy until the audit proves the above conditions.
