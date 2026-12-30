@@ -7,14 +7,8 @@
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    348,
-    349,
-    350,
-    351,
-    353,
-    354,
-    355,
-    356
+    356,
+    357
   ],
   "last_ci_matrix": [
     {
@@ -548,7 +542,8 @@
     353,
     354,
     355,
-    356
+    356,
+    357
   ],
   "post_snapshot_pr_notes": {
     "338": "Historical PR-inventory assertion correction merged after the prior audit snapshot.",
