@@ -140,7 +140,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
                 row_count += 1
                 index[timestamp].append({"line": line_number, "line_sha256": _sha(raw_line), "values": values})
         return index, {"status": "indexed", "row_count": row_count,
-                       "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest
+                       "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest}
     if suffix != ".csv":
         return {}, {"status": "unsupported_format", "member_sha256": digest}
     text = payload.decode("utf-8-sig", errors="replace")
