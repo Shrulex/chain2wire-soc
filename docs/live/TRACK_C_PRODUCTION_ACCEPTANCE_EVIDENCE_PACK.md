@@ -242,7 +242,7 @@ This revalidation strengthens the repository evidence for C2/C3/C4 engineering b
 **Verdict remains: NO-GO for production LIVE.**
 
 
-## 3.8 Revalidation after Track B handoff merge (30 December 2026, 19:55 UTC)
+## 3.8 Revalidation snapshot before TLS fix merge (30 December 2026, 19:52 UTC)
 
 **Exact main snapshot reviewed:** `1120069cafec506699a8088b7c5c2468382be34e`. This supersedes the earlier main-SHA observations above for current repository/deployment state. The Track B external-validation handoff has since been merged to main; it does not itself satisfy any Track C external acceptance requirement.
 
@@ -258,7 +258,7 @@ Successful on the exact main SHA:
 - Dependency/security audit: [run #52826716889](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716889) — PASS; not an independent penetration test.
 - Clean-clone release reproducibility: [run #52826716839](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716839) — PASS.
 
-The exact-main local TLS acceptance workflow [run #52826716850](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716850) FAILED with `curl: (35) Send failure: Broken pipe`. Its job log shows the script waited for Caddy's root CA file, then immediately attempted strict HTTPS requests; the root CA file can exist before the host-specific leaf certificates have finished issuance. The retained artifact [#18272740560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716850/artifacts/18272740560) contains the root certificate and empty response headers, so it is not acceptance evidence. A strict readiness fix is proposed in [PR #372](https://github.com/Shrulex/chain2wire-soc/pull/372): it waits for successful CA-validated HTTPS health responses from both virtual hosts before capturing evidence. The fix remains unmerged until all PR checks pass; this failure must not be described as a TLS pass.
+The exact-main local TLS acceptance workflow [run #52826716850](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716850) FAILED with `curl: (35) Send failure: Broken pipe`. Its job log shows the script waited for Caddy's root CA file, then immediately attempted strict HTTPS requests; the root CA file can exist before the host-specific leaf certificates have finished issuance. The retained artifact [#18272740560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716850/artifacts/18272740560) contains the root certificate and empty response headers, so it is not acceptance evidence. A strict readiness fix is proposed in [PR #372](https://github.com/Shrulex/chain2wire-soc/pull/372): it waits for successful CA-validated HTTPS health responses from both virtual hosts before capturing evidence. At this 19:52 UTC snapshot the fix was still awaiting PR checks. PR #372 subsequently merged at 19:53:54 UTC after all checks passed; see section 3.9 for the successful strict TLS acceptance and retained artifact.
 
 At the time of this snapshot, the following exact-main jobs were still running: dual-runtime Compose integration [#52826716829](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716829), TQH-C2 GraphSAGE evaluation [#52826716816](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716816), and Bastet ICJ evaluation [#52826716879](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716879). The TTA evaluation [#52826716975](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716975) had completed successfully. None of these research results substitutes for C1–C6 acceptance.
 
@@ -274,3 +274,14 @@ The services are not suspended and still run an older commit than the reviewed m
 ### Gate state
 
 C1 remains `BLOCKED_EXTERNAL`; C2 remains `BLOCKED_EXTERNAL`; C3 remains `BLOCKED_EXTERNAL`; C4 remains `PARTIAL / BLOCKED_EXTERNAL`; C5 remains `BLOCKED_EXTERNAL`; C6 remains `BLOCKED_EXTERNAL`. The newer Track B reviewer and custodian templates do not alter these states. Production LIVE remains **NO-GO**.
+
+
+## 3.9 TLS acceptance fix merged and revalidated (30 December 2026, 19:54 UTC)
+
+The readiness race fix in [PR #372](https://github.com/Shrulex/chain2wire-soc/pull/372) was merged by squash at 19:53:54 UTC as commit `9b0e91965eeb87bf4fcf790c7465dad3d24ea854`. The PR head was `ea4df4ee0f1c529b5520dad870b70a0d699be50c`; all nine reported checks completed successfully, including Core CPU contract tests, dependency/security audits, artifact digest round-trip, Track C evidence integrity and local TLS acceptance.
+
+The strict TLS job [#52827630192](https://github.com/Shrulex/chain2wire-soc/actions/runs/52827630192) passed on the final PR head. Its retained artifact [#18273215820](https://github.com/Shrulex/chain2wire-soc/actions/runs/52827630192/artifacts/18273215820) was downloaded and inspected. Both dashboard and API returned HTTP/2 200 through Caddy; the captured responses identify the expected `live-dashboard` and `live-api` upstreams. Both responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and the restrictive Permissions-Policy. The copied local CA root certificate SHA-256 is `48d2cfb65117b9d0583be2849507f77618d7ccfc470b85f6cc05e9374d109ee7`.
+
+This is successful **local TLS reverse-proxy integration evidence only**. It does not establish a publicly trusted production certificate, external DNS, authenticated production LIVE deployment, independent identity governance or C5 browser acceptance. C1–C6 states therefore remain unchanged and production LIVE remains **NO-GO**.
+
+**Post-merge main HEAD at this record:** `9b0e91965eeb87bf4fcf790c7465dad3d24ea854`. Main-push workflows were triggered for this commit and must be read by their exact run IDs before treating any post-merge workflow result as complete. The Render services had not yet reported a deploy of this new commit at the last observed event check; they remained on `a66642fe80a14379405f66a683e52caa4d1be224` and remain a synthetic/read-only showcase.
