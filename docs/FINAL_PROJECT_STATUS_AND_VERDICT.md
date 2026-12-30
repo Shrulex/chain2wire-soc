@@ -212,3 +212,25 @@ PR #324 merged the exact-head follow-up after the PR #323 benchmark. The first r
 The successful exact-head run [#52078862711](https://github.com/Shrulex/chain2wire-soc/actions/runs/52078862711) completed 600.023 seconds: 9,600 writes accepted, zero dropped iterations, zero failed requests, zero retries, 1,951 overview reads, 100% checks, p95 22.758 ms, p99 128.839 ms, max 322.010 ms. Worker restart occurred during burst; 9,600 acknowledged writes persisted exactly once; worker quarantine delta was zero; backlog drain was 0.0091 seconds. This is ephemeral single-host CI evidence only.
 
 PR #324 also removed push path filters from the 15 required exact-main release workflows and added `tests/test_release_gate_workflows.py` so every main push produces the complete release evidence matrix. PR #321 was superseded and closed without merge. The final release still requires all 15 push workflows to pass on the same main SHA, no other failed push workflow, and zero open PRs.
+
+
+## Immutable RC.7 audit baseline — historical, superseded for current research status
+
+The following fields preserve the exact release-gate snapshot bound to the immutable RC.7 tag. They are retained to keep the machine-readable audit ledger and historical release evidence consistent; they are **not** the current main SHA or the latest R1 sensitivity result.
+
+**Audited main SHA:** `9cb2db493f14fdb93ff1a53d33a380693114c9b9`  
+**Repository visibility:** public  
+**Latest release:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7)  
+**15/15 workflows successful, 0 failed, 0 in progress** on the exact immutable RC.7 target SHA.
+
+Historical research labels at that snapshot:
+- R1 — adapter verified; paired experiment BLOCKED_EXTERNAL.
+- R2 — BLOCKED_EXTERNAL.
+- R3 — NEGATIVE_RESULT_VERIFIED.
+- R4 — NEGATIVE_RESULT_VERIFIED.
+- Production LIVE remains **NO-GO**.
+- `tta_adapted=false`.
+- IOC audit: 2,152 IOC_POSITIVE, 685 non-literal UNKNOWN, 4 blank UNKNOWN and 78 Parquet UNKNOWN.
+- No event-level detector metric, FPR or lift is claimed.
+
+The current Track B findings above supersede this older R1 summary with the strict 2,619-candidate result and the separately reported timestamp-policy sensitivity analysis. Neither audit admits R1, and R2 remains blocked by missing independent execution groups and adjudication.
