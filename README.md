@@ -3,6 +3,7 @@
 ## Current audited snapshot — 30 December 2026
 
 **Audited main SHA:** `2823365c86286cc82954810e1c6417d8bda8bf0b` (commit `release: advance immutable lab candidate to rc.6 (#342)`).
+**Audited main parent SHA:** 2823365c86286cc82954810e1c6417d8bda8bf0b.
 **Repository visibility:** public. **Open PRs:** 0 at release-gate evaluation.
 **Latest published prerelease:** [v1.0.0-rc.6](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.6), annotated tag targets the exact audited SHA above. RC.6 is a research/lab candidate, not a production release.
 
