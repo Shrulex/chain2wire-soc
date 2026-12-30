@@ -77,3 +77,42 @@ def test_archive_hash_mismatch_fails_closed(tmp_path):
     manifest.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="archive SHA-256"):
         audit(str(archive), str(manifest))
+
+
+def test_suricata_jsonl_exact_network_tuple_candidate(tmp_path):
+    import hashlib
+    import io
+    import zipfile
+
+    step_path = "SynthChain-CCS26-AE/ana/case_evidence/SC4_step_events/OUTBOUND_CONN.csv"
+    raw_path = "SynthChain-CCS26-AE/sanidata/sc4/eve.json"
+    source = "/Users/researcher/sanidata/sc4/eve.json"
+    raw_line = (json.dumps({
+        "timestamp": "2026-01-01T00:00:00Z",
+        "src_ip": "192.0.2.10", "src_port": 50000,
+        "dest_ip": "198.51.100.20", "dest_port": 443, "proto": "TCP"
+    }) + "\\n").encode()
+    step = io.StringIO(newline="")
+    writer = csv.writer(step)
+    writer.writerow(["ts", "source", "step", "src_ip", "src_port", "dst_ip", "dst_port", "proto", "source_file"])
+    writer.writerow(["2026-01-01T00:00:00+00:00", "suricata", "OUTBOUND_CONN",
+                     "192.0.2.10", "50000", "198.51.100.20", "443", "TCP", source])
+    step_bytes = step.getvalue().encode()
+    archive_path = tmp_path / "jsonl.zip"
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(raw_path, raw_line)
+        archive.writestr(step_path, step_bytes)
+    members = [
+        {"path": raw_path, "directory": False, "sha256": hashlib.sha256(raw_line).hexdigest()},
+        {"path": step_path, "directory": False, "sha256": hashlib.sha256(step_bytes).hexdigest()},
+    ]
+    manifest = {
+        "files": {"SynthChain-CCS26-AE.zip": {"sha256": hashlib.sha256(archive_path.read_bytes()).hexdigest()}},
+        "members": members,
+    }
+    audit_path = tmp_path / "jsonl-audit.json"
+    audit_path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = audit(str(archive_path), str(audit_path))
+    assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
+    assert result["rows"][0]["raw_line_number_1_indexed"] == 1
+    assert result["rows"][0]["matched_fields"] == ["dst_ip", "dst_port", "proto", "src_ip", "src_port"]
