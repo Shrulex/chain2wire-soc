@@ -49,7 +49,7 @@ jobs:
           --archive synthchain-verified-archive.zip
           --audit synthchain-latest-release-audit.json
           --output synthchain-step-event-lineage-audit.json
-          --naive-timestamp-policy distinct
+          --naive-timestamp-policy utc
       - name: Build blinded human review packet from hash-only lineage audit
         run: >-
           python -m eval.build_synthchain_lineage_review_packet
