@@ -59,7 +59,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.6"
+        run: bash scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}" "v1.0.0-rc.7"
       - name: Publish GitHub prerelease with exact-main evidence summary
         if: steps.release_gate.outputs.ready == 'true'
         env:
@@ -67,7 +67,7 @@ jobs:
           TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -Eeuo pipefail
-          tag="v1.0.0-rc.6"
+          tag="v1.0.0-rc.7"
           if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "Tag gate not yet satisfied; no release is published on this event."
             exit 0
@@ -117,7 +117,7 @@ jobs:
             gh release edit "$tag" --notes-file "$notes"
           else
             gh release create "$tag" \
-              --title "Chain2Wire-SOC v1.0.0-rc.6 — Research/Lab Candidate" \
+              --title "Chain2Wire-SOC v1.0.0-rc.7 — Research/Lab Candidate" \
               --notes-file "$notes" \
               --prerelease
           fi
