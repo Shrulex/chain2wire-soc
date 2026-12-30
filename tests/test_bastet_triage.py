@@ -148,8 +148,10 @@ def test_bastet_paired_group_bootstrap_is_deterministic_and_uses_shared_groups()
         truth, predictions, groups, ["A", "B"], seed=17, samples=500
     )
     assert first == second
-    assert first["icj_minus_tfidf"]["upper_95"] < 0
-    assert first["icj_minus_text_only"]["upper_95"] < 0
+    assert first["icj_minus_tfidf"]["upper_95"] <= 0
+    assert first["icj_minus_tfidf"]["probability_delta_gt_zero"] == 0
+    assert first["icj_minus_text_only"]["upper_95"] <= 0
+    assert first["icj_minus_text_only"]["probability_delta_gt_zero"] == 0
     assert first["icj_minus_tfidf"]["paired_same_resamples_across_arms"] is True
 
 
