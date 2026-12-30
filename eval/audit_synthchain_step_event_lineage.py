@@ -96,7 +96,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
     columns = reader.fieldnames or []
     mapping = _field_map(columns)
     if "timestamp" not in mapping:
-        return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in columns)}
+        return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in columns), "member_sha256": _sha(payload)}
     index: dict[str, list[dict[str, Any]]] = defaultdict(list)
     previous_line = 1
     for row in reader:
