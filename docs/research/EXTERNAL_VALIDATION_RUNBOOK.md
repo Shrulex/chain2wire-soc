@@ -56,6 +56,37 @@ Use these verdicts consistently: `CONFIRMED_EXACT`, `INCORRECT_LINK`, `AMBIGUOUS
 - Preserve evidence, source hashes, reviewer files, adjudication, custodian correspondence and protocol/code hashes.
 - Reassess each row and the dataset admission decision. Do not promote the 28,910 UTC-policy candidates merely because they are in the sensitivity output.
 
+
+### R1 reviewer-pair agreement command
+
+After both returned files are frozen and hash-recorded, run:
+
+```bash
+python -m eval.validate_r1_lineage_reviews \
+  --reviewer-1 path/to/R1_LINEAGE_REVIEWER_1.csv \
+  --reviewer-2 path/to/R1_LINEAGE_REVIEWER_2.csv \
+  --output artifacts/research/r1-review-agreement.json
+```
+
+This reports raw agreement, Cohen's kappa, verdict counts and every disagreement. It deliberately leaves admission at NOT_ADMITTED; a distinct adjudicator and custodian evidence are still required.
+
+### R2 separate reviewer templates and agreement command
+
+Use the repository's existing header-only templates:
+- `docs/research/R2_REVIEWER_1_INDEPENDENT_TEMPLATE.csv`
+- `docs/research/R2_REVIEWER_2_INDEPENDENT_TEMPLATE.csv`
+
+Populate the same frozen case metadata in each file, but only the named reviewer's ID and label. Send each file separately. After both are returned, run:
+
+```bash
+python -m eval.validate_r2_reviewer_pair \
+  --reviewer-1 path/to/R2_REVIEWER_1_RETURNED.csv \
+  --reviewer-2 path/to/R2_REVIEWER_2_RETURNED.csv \
+  --output artifacts/research/r2-review-agreement.json
+```
+
+The pair validator checks exact group-set and metadata equality, distinct reviewer IDs, labels, agreement and disagreements. It does not create the merged adjudication intake. A custodian/coordinator must create `R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv` only after both submissions are hash-frozen, with a third adjudicator's decision and rationale for each disagreement. Then run the existing `eval.validate_r2_adjudication_intake` and, only after real custodian approval, `eval.score_r2_verifier_ablation`.
+
 ## R2: independent execution corpus
 
 ### Minimum collection
