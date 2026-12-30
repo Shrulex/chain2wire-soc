@@ -40,7 +40,13 @@ All 5,144 ambiguous rows are in the SC4 Suricata `eve.json` cohort: 5,037 exact-
 
 ### Independent reviewer packet separation
 
-[PR #361 — isolate blinded R1 reviewer submissions](https://github.com/Shrulex/chain2wire-soc/pull/361) adds separate reviewer-facing CSVs so one reviewer cannot see the other's verdict column, and includes ambiguous/reverse-collision rows in the unresolved review population. Its earlier artifact [#18248094375](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684/artifacts/18248094375) predates the UTC-normalized audit above; regenerate the separated reviewer packets against run #52771915241 before sending them externally. The combined packet in artifact #18249911341 is a diagnostic artifact, not the final reviewer handoff, because its generator predates the ambiguous-row inclusion.
+[PR #361 — isolate blinded R1 reviewer submissions](https://github.com/Shrulex/chain2wire-soc/pull/361) is merged. The UTC-normalized audit and reviewer-separated packet were generated together in workflow [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560), artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245) (ZIP SHA-256 `aad20c0e077c10efea270b065895f49a49c59e4f373daaafdbab5eb9eeefc181`). The manifest records 100 candidate and 100 unresolved samples, with two 200-row reviewer files:
+
+- Reviewer 1: `R1_LINEAGE_REVIEWER_1.csv`, SHA-256 `2220dc16bef7095cdda6a6ee4266273d41ff6cbb34aedbd3fec77d209c205556`.
+- Reviewer 2: `R1_LINEAGE_REVIEWER_2.csv`, SHA-256 `ee97fb0a9d23a8d0fb8e20278a7ca17846bb1aafb2435e6c84bdced38dc980fb`.
+- Combined custodian-only packet: SHA-256 `348641eb6817c6b0875702faa0f1abcd94a206a8c18eb7b9015e0a7c8d742a4f`.
+
+The two reviewer files contain the same blind sample IDs but only their own verdict field; the other reviewer's verdict field is absent. Distribute the two CSVs separately and never send the combined file to either reviewer. The unresolved sample includes ambiguous, no-candidate, insufficient-identifier and unsupported rows. Reviewers must not see model scores or detector-arm outputs.
 
 ### Review and experiment decision
 
