@@ -41,3 +41,9 @@ paths = ['''^tests/test_synthchain_reference_adapter\.py$''']
 description = "Narrow false-positive exception: the literal redaction marker REDACTED in the Track C evidence pack is documentation, not a credential. The path and exact placeholder value are both required; all other findings remain scanned."
 paths = ['''^docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK\.md$''']
 regexes = ['''^REDACTED$''']
+
+[[rules.allowlists]]
+description = "Commit-pinned false positives: Render service identifiers in the Track C evidence pack matched generic-api-key; these are resource IDs, not credentials."
+commits = ["33331aa82d69bf7abdeb6fc52bd18ee1341fa148", "acdd69d4830daca1324649ad312e022882c12e90"]
+paths = ['''^docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK\.md$''']
+regexes = ['''srv-dcd9udbl550s73cnj040''']
