@@ -498,7 +498,9 @@
   },
   "post_snapshot_allowed_prs": [
     338,
-    339
+    339,
+    342,
+    343
   ],
   "post_snapshot_pr_notes": {
     "338": "Historical PR-inventory assertion correction merged after the prior audit snapshot.",
