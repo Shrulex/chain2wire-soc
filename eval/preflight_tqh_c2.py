@@ -7,9 +7,13 @@ schemas without persisting endpoint identifiers or payload data.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
+import socket
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -36,21 +40,42 @@ def digest(path: Path, algorithm: str) -> str:
 def download_verified(name: str, expected_md5: str, directory: Path) -> dict[str, Any]:
     url = f"{RECORD}/files/{name}?download=1"
     target = directory / name
+    partial = target.with_name(target.name + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": "Chain2Wire-SOC-research-preflight/1.0"})
-    with urllib.request.urlopen(request, timeout=90) as response, target.open("wb") as output:
-        while True:
-            block = response.read(1024 * 1024)
-            if not block:
-                break
-            output.write(block)
-    actual_md5 = digest(target, "md5")
-    if actual_md5 != expected_md5:
-        raise RuntimeError(f"publisher MD5 mismatch for {name}: {actual_md5}")
-    return {
-        "name": name, "url": url, "size_bytes": target.stat().st_size,
-        "publisher_md5_expected": expected_md5, "publisher_md5_actual": actual_md5,
-        "sha256": digest(target, "sha256"),
-    }
+    retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+
+    partial.unlink(missing_ok=True)
+    for attempt in range(1, 4):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response, partial.open("wb") as output:
+                while True:
+                    block = response.read(1024 * 1024)
+                    if not block:
+                        break
+                    output.write(block)
+
+            actual_md5 = digest(partial, "md5")
+            if actual_md5 != expected_md5:
+                partial.unlink(missing_ok=True)
+                raise RuntimeError(f"publisher MD5 mismatch for {name}: {actual_md5}")
+            partial.replace(target)
+            return {
+                "name": name, "url": url, "size_bytes": target.stat().st_size,
+                "publisher_md5_expected": expected_md5, "publisher_md5_actual": actual_md5,
+                "sha256": digest(target, "sha256"),
+            }
+        except urllib.error.HTTPError as exc:
+            partial.unlink(missing_ok=True)
+            if exc.code not in retryable_http_statuses or attempt == 3:
+                raise
+            time.sleep(2 ** (attempt - 1))
+        except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, http.client.IncompleteRead):
+            partial.unlink(missing_ok=True)
+            if attempt == 3:
+                raise
+            time.sleep(2 ** (attempt - 1))
+
+    raise RuntimeError(f"download attempts exhausted for {name}")
 
 
 def safe_zip_members(archive: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
