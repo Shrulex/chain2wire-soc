@@ -1,4 +1,4 @@
-name: SynthChain bounded acquisition, archive and event-lineage audit
+name: SynthChain bounded acquisition, shared-precision lineage and blinded review
 
 on:
   workflow_dispatch:
