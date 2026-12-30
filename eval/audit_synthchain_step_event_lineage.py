@@ -76,6 +76,37 @@ def _timestamp_precision(value: Any) -> int:
     return len(match.group(1)) if match else 0
 
 
+
+
+def _timestamp_at_precision(value: str, precision: int) -> str:
+    prefix = ""
+    raw = value
+    if raw.startswith("UTC:"):
+        prefix, raw = "UTC:", raw[4:]
+    elif raw.startswith("NAIVE:"):
+        prefix, raw = "NAIVE:", raw[6:]
+    zone_match = re.search(r"(Z|[+-]\\d{2}:\\d{2})$", raw)
+    zone = zone_match.group(1) if zone_match else ""
+    body = raw[:-len(zone)] if zone else raw
+    if "." in body:
+        base, fraction = body.rsplit(".", 1)
+        fraction = re.sub(r"\\D.*$", "", fraction)
+    else:
+        base, fraction = body, ""
+    if precision <= 0:
+        return prefix + base + zone
+    fraction = fraction[:precision].ljust(precision, "0")
+    return prefix + base + "." + fraction + zone
+
+
+def _index_raw_record(index: dict[str, list[dict[str, Any]]], timestamp: str,
+                      timestamp_precision: int, record: dict[str, Any]) -> None:
+    index[timestamp].append(record)
+    for precision in range(timestamp_precision + 1):
+        bucket = _timestamp_at_precision(timestamp, precision)
+        index[f"__PRECISION_{precision}__{bucket}"].append(record)
+
+
 def _canonical_value(name: str, value: str) -> str:
     raw = str(value).strip() if value is not None else ""
     if not raw:
@@ -138,9 +169,11 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
             timestamp = values.get("timestamp", "")
             if timestamp:
                 row_count += 1
-                index[timestamp].append({"line": line_number, "line_sha256": _sha(raw_line), "values": values})
+                raw_precision = _timestamp_precision(row.get(mapping["timestamp"], ""))
+                record = {"line": line_number, "line_sha256": _sha(raw_line), "values": values, "timestamp_precision": raw_precision}
+                _index_raw_record(index, timestamp, raw_precision, record)
         return index, {"status": "indexed", "row_count": row_count,
-                       "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest}
+                       "timestamp_buckets": sum(1 for key in index if not key.startswith("__PRECISION_")), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest}
     if suffix != ".csv":
         return {}, {"status": "unsupported_format", "member_sha256": digest}
     text = payload.decode("utf-8-sig", errors="replace")
@@ -151,20 +184,24 @@ def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dic
     if "timestamp" not in mapping:
         return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in columns), "member_sha256": digest}
     previous_line = 1
+    row_count = 0
     precision_counts: Counter[str] = Counter()
     for row in reader:
         end_line = reader.line_num
         start_line = previous_line + 1
         previous_line = end_line
         values = _values(row, mapping)
-        precision_counts[str(_timestamp_precision(row.get(mapping["timestamp"], "")))] += 1
+        raw_precision = _timestamp_precision(row.get(mapping["timestamp"], ""))
+        precision_counts[str(raw_precision)] += 1
         timestamp = values.get("timestamp", "")
         if not timestamp:
             continue
         raw_line = b"".join(lines[start_line - 1:end_line])
-        index[timestamp].append({"line": end_line, "line_sha256": _sha(raw_line), "values": values})
-    return index, {"status": "indexed", "row_count": sum(len(rows) for rows in index.values()),
-                   "timestamp_buckets": len(index), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest}
+        row_count += 1
+        record = {"line": end_line, "line_sha256": _sha(raw_line), "values": values, "timestamp_precision": raw_precision}
+        _index_raw_record(index, timestamp, raw_precision, record)
+    return index, {"status": "indexed", "row_count": row_count,
+                   "timestamp_buckets": sum(1 for key in index if not key.startswith("__PRECISION_")), "timestamp_precision_counts": dict(sorted(precision_counts.items())), "fields": sorted(mapping), "member_sha256": digest}
 
 
 def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
@@ -231,6 +268,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                     "status": "INSUFFICIENT_SHARED_IDENTIFIERS"})
                     continue
                 candidates = []
+                timestamp_match_mode = "EXACT_TIMESTAMP"
                 for raw in index.get(ts, []):
                     common = {key: value for key, value in discriminators.items()
                               if raw["values"].get(key)}
@@ -238,6 +276,32 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                         continue
                     if all(raw["values"].get(key) == value for key, value in common.items()):
                         candidates.append((raw, sorted(common)))
+                if not candidates and row.get("step", "").strip().upper() == "OUTBOUND_CONN":
+                    # If the publisher step timestamp is more precise than the raw
+                    # source clock, compare only at their shared precision. Require
+                    # the complete five-tuple so a coarse time bucket alone cannot link.
+                    step_precision = _timestamp_precision(row.get(step_field_map.get("timestamp", ""), ""))
+                    network_fields = {"src_ip", "src_port", "dst_ip", "dst_port", "proto"}
+                    for precision in range(step_precision, -1, -1):
+                        bucket = _timestamp_at_precision(ts, precision)
+                        coarse = index.get(f"__PRECISION_{precision}__{bucket}", [])
+                        for raw in coarse:
+                            raw_precision = raw.get("timestamp_precision", 0)
+                            if (precision == step_precision and raw_precision < step_precision) or (
+                                precision < step_precision and raw_precision != precision
+                            ):
+                                continue
+                            common_network = {
+                                key for key in network_fields
+                                if step_values.get(key) and raw["values"].get(key)
+                            }
+                            if len(common_network) == len(network_fields) and all(
+                                raw["values"].get(key) == step_values.get(key) for key in network_fields
+                            ):
+                                candidates.append((raw, sorted(common_network)))
+                        if candidates:
+                            timestamp_match_mode = f"SHARED_PRECISION_{precision}"
+                            break
                 if not candidates:
                     status = "UNRESOLVED_NO_EXACT_CANDIDATE"
                     pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
@@ -247,7 +311,8 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                     pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
                                     "step_row": row_number, "source_archive_member": raw_member,
                                     "status": "AMBIGUOUS_MULTIPLE_RAW_RECORDS",
-                                    "candidate_count": len(candidates)})
+                                    "candidate_count": len(candidates),
+                                    "timestamp_match_mode": timestamp_match_mode})
                 else:
                     raw, matched_fields = candidates[0]
                     pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
@@ -255,6 +320,8 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                     "raw_line_number_1_indexed": raw["line"],
                                     "raw_line_sha256": raw["line_sha256"],
                                     "matched_fields": matched_fields,
+                                    "timestamp_match_mode": timestamp_match_mode,
+                                    "timestamp_common_precision": raw.get("timestamp_precision", 0) if timestamp_match_mode == "EXACT_TIMESTAMP" else int(timestamp_match_mode.rsplit("_", 1)[1]),
                                     "status": "CANDIDATE_UNIQUE"})
             step_file_reports.append({"step_file": step_path, "rows": rows_seen, "columns": reader.fieldnames or [], "timestamp_precision_counts": dict(sorted(step_precision_counts.items()))})
         reverse: Counter[tuple[str, int, str]] = Counter()
