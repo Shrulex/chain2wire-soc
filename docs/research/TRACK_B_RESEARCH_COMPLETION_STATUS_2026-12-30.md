@@ -16,7 +16,7 @@ Scientific Track B cannot be honestly closed because R1 has only partial candida
 
 Pinned archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
 
-The latest UTC-normalized, lineage-only workflow [#52771915241](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241) verified the pinned v4 archive and processed all 82,094 publisher step-event rows. Its artifact [#18249911341](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241/artifacts/18249911341) has ZIP SHA-256 `d5f9a6897f10f148e90507a01b07e44c81a2df7ba5ca1f144d48b872010d288f`; the step-lineage JSON SHA-256 is `3df5e9a91d7cb58c8752ec7436d47b72a4d52799546565d91e60171be7d9a9c4`.
+The latest UTC-normalized, lineage-only workflow [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560) verified the pinned v4 archive and processed all 82,094 publisher step-event rows. Its artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245) has ZIP SHA-256 `aad20c0e077c10efea270b065895f49a49c59e4f373daaafdbab5eb9eeefc181`; the step-lineage JSON SHA-256 is `3df5e9a91d7cb58c8752ec7436d47b72a4d52799546565d91e60171be7d9a9c4`.
 
 The audit normalizes timezone-naive ISO timestamps as UTC, consistent with the publisher's `ana/analysis/candidate_reduction.py` UTC parsing and UTC-designated Azure columns. For OUTBOUND_CONN rows with differing serialized precision, it truncates only to common precision (never rounds) and requires the complete five-field network tuple. Timestamp-only matches are prohibited. The audit preserves full fractional precision, reports timestamp ranges and match modes, and checks reverse uniqueness.
 
