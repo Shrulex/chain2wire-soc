@@ -70,6 +70,22 @@ External dataset screening was completed. Datadog's malicious-package collection
 
 **R2 status: BLOCKED_EXTERNAL.** Required handoff: independently sourced malicious and benign execution groups, non-circular label evidence, two blinded reviewers, adjudication of disagreements and custodian attestation. The bootstrap improvement does not create missing cases or labels.
 
+## R2 public-corpus screening refresh — 30 December 2026
+
+A further public-source screen was performed for executable, independently labelled malicious/benign cohorts. None currently satisfies the complete R2 intake contract.
+
+| Candidate | Public evidence | Why it is not admitted as R2 |
+|---|---|---|
+| [Smart Contract Benchmark](https://github.com/bit-smartcontract-analysis/smartcontract-benchmark) | 389 source-level cases: 372 vulnerable and 17 safe; repository exposes Solidity sources and result CSVs. | No per-case independent execution manifest or reproducible exploit/benign runtime trace contract found in the repository tree; only 17 safe cases; not an independently executed cohort. |
+| [SmartBugs CGT](https://github.com/gsalzer/cgt) | Manually consolidated source-level assessments with explicit per-property true/false values. | Labels concern source-level weakness properties, not independently executed attack/benign runtime groups. Useful as a source-level cross-check only. |
+| [CVE Smart Contracts](https://github.com/smartbugs/CVE-Smart-Contracts) | 575 CVE records; 492 non-refuted contract claims with matching artifacts and function-level locations. | A matching artifact does not establish that a reported vulnerability exists; non-refuted claims may remain unverified. No balanced benign execution cohort. |
+| [SCONE-bench](https://github.com/anthropics/scone-bench) | 417 historical exploit tasks with a reproducible forked-chain exploit objective; a 405-task snapshot was evaluated in 2025. | Positive-only historical incidents, no matched benign control groups; full execution depends on archive-node state, container resources and model-provider API access. Not compatible with zero-purchase R2 validation. |
+| [PoPoC](https://zenodo.org/records/17865427) | Curated runnable exploit PoCs and vulnerable source; publisher summary reports only 28 of 58 with complete assertions. | Positive-heavy PoC material, incomplete oracle coverage and a 5.5 GB archive; no independent benign execution groups or two-reviewer adjudication. |
+| [AEG-PoC](https://github.com/Crimson798/AEG-PoC) | Vulnerable Solidity source paired with proof-of-concept test files. | Positive-only exploit examples; no benign comparison cohort or custodian-backed independent labels. |
+
+SmartBugs CGT and CVE corpora are useful for source-level label provenance and duplicate/lineage screening, not as substitutes for runtime execution groups. SCONE-bench and PoPoC may inform a future positive-only exploit-reconstruction stress test, but do not solve R2's missing benign cohort or independent adjudication.
+
+**R2 decision unchanged: BLOCKED_EXTERNAL.** Do not combine heterogeneous source-level labels and runtime PoC outcomes into one binary ground-truth set. A valid future cohort needs unique execution groups, a frozen protocol, independently sourced malicious and benign evidence, two blinded reviewers, adjudication, and a custodian attestation.
 ## R3 — ICJ triage: negative result preserved
 
 Bastet contains 166 eligible findings across 42 repository groups.
