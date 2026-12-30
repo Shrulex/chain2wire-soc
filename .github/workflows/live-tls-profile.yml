@@ -51,8 +51,23 @@ jobs:
             sleep 1
           done
           docker compose -f compose.live.tls.yaml -f compose.live.tls.smoke.yaml --profile live-tls --profile tls-smoke cp live-caddy:/data/caddy/pki/authorities/local/root.crt artifacts/live-tls/root.crt
-          curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/dashboard.headers -o artifacts/live-tls/dashboard.json https://soc.localhost:8443/healthz
-          curl --silent --show-error --fail --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/api.headers -o artifacts/live-tls/api.json https://api.soc.localhost:8443/healthz
+          # The local CA file can exist before Caddy has finished binding its
+          # HTTPS listener and before both disposable upstreams are accepting
+          # requests. Retry the CA-validated requests, but fail closed if either
+          # route never becomes healthy.
+          ready=false
+          for _ in $(seq 1 30); do
+            if curl --silent --show-error --fail --retry 2 --retry-all-errors --retry-delay 1 --max-time 5 --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/dashboard.headers -o artifacts/live-tls/dashboard.json https://soc.localhost:8443/healthz \
+              && curl --silent --show-error --fail --retry 2 --retry-all-errors --retry-delay 1 --max-time 5 --cacert artifacts/live-tls/root.crt -D artifacts/live-tls/api.headers -o artifacts/live-tls/api.json https://api.soc.localhost:8443/healthz; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != true ]]; then
+            echo "CA-validated dashboard/API HTTPS readiness did not converge within 30 attempts" >&2
+            exit 1
+          fi
           grep -qi '^X-Content-Type-Options: nosniff' artifacts/live-tls/dashboard.headers
           grep -qi '^X-Frame-Options: DENY' artifacts/live-tls/dashboard.headers
           grep -q '"backend": "live-dashboard"' artifacts/live-tls/dashboard.json
