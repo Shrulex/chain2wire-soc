@@ -25,10 +25,10 @@ ALIASES = {
     "pid": ("pid", "processid", "process_id", "processidnum"),
     "cmdline": ("cmdline", "commandline", "processcommandline", "process_command_line", "command"),
     "user": ("user", "username", "account", "accountname", "user_name", "subjectusername"),
-    "src_ip": ("src_ip", "srcip", "sourceip", "source_ip", "orig_h", "clientip", "sourceaddress"),
-    "src_port": ("src_port", "srcport", "sourceport", "source_port", "orig_p", "clientport"),
-    "dst_ip": ("dst_ip", "dstip", "dest_ip", "destip", "destinationip", "destination_ip", "resp_h", "serverip"),
-    "dst_port": ("dst_port", "dstport", "dest_port", "destinationport", "destination_port", "resp_p", "serverport"),
+    "src_ip": ("src_ip", "srcip", "sourceip", "source_ip", "orig_h", "id.orig_h", "clientip", "sourceaddress"),
+    "src_port": ("src_port", "srcport", "sourceport", "source_port", "orig_p", "id.orig_p", "clientport"),
+    "dst_ip": ("dst_ip", "dstip", "dest_ip", "destip", "destinationip", "destination_ip", "resp_h", "id.resp_h", "serverip"),
+    "dst_port": ("dst_port", "dstport", "dest_port", "destinationport", "destination_port", "resp_p", "id.resp_p", "serverport"),
     "proto": ("proto", "protocol"),
 }
 MIN_DISCRIMINATORS = 2
@@ -90,35 +90,65 @@ def _resolve_member(source_file: str, members: list[dict[str, Any]]) -> str | No
 
 def _raw_rows(archive: zipfile.ZipFile, member: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     payload = archive.read(member)
+    digest = _sha(payload)
+    suffix = PurePosixPath(member).suffix.casefold()
+    index: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    if suffix in {".json", ".jsonl", ".ndjson"}:
+        physical_lines = payload.splitlines(keepends=True)
+        first_object = None
+        for raw_line in physical_lines:
+            if raw_line.strip():
+                try:
+                    candidate = json.loads(raw_line)
+                except json.JSONDecodeError:
+                    return {}, {"status": "unsupported_json_format", "member_sha256": digest}
+                if isinstance(candidate, dict):
+                    first_object = candidate
+                    break
+        if first_object is None:
+            return {}, {"status": "unsupported_schema", "columns": [], "member_sha256": digest}
+        mapping = _field_map(list(first_object))
+        if "timestamp" not in mapping:
+            return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in first_object), "member_sha256": digest}
+        row_count = 0
+        for line_number, raw_line in enumerate(physical_lines, start=1):
+            if not raw_line.strip():
+                continue
+            try:
+                row = json.loads(raw_line)
+            except json.JSONDecodeError:
+                return {}, {"status": "unsupported_json_format", "member_sha256": digest}
+            if not isinstance(row, dict):
+                continue
+            values = _values(row, mapping)
+            timestamp = values.get("timestamp", "")
+            if timestamp:
+                row_count += 1
+                index[timestamp].append({"line": line_number, "line_sha256": _sha(raw_line), "values": values})
+        return index, {"status": "indexed", "row_count": row_count,
+                       "timestamp_buckets": len(index), "fields": sorted(mapping), "member_sha256": digest}
+    if suffix != ".csv":
+        return {}, {"status": "unsupported_format", "member_sha256": digest}
     text = payload.decode("utf-8-sig", errors="replace")
     lines = payload.splitlines(keepends=True)
     reader = csv.DictReader(io.StringIO(text, newline=""))
     columns = reader.fieldnames or []
     mapping = _field_map(columns)
     if "timestamp" not in mapping:
-        return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in columns), "member_sha256": _sha(payload)}
-    index: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        return {}, {"status": "unsupported_schema", "columns": sorted(_norm_name(c) for c in columns), "member_sha256": digest}
     previous_line = 1
     for row in reader:
         end_line = reader.line_num
         start_line = previous_line + 1
         previous_line = end_line
-        timestamp = _values(row, mapping).get("timestamp", "")
+        values = _values(row, mapping)
+        timestamp = values.get("timestamp", "")
         if not timestamp:
             continue
         raw_line = b"".join(lines[start_line - 1:end_line])
-        index[timestamp].append({
-            "line": end_line,
-            "line_sha256": _sha(raw_line),
-            "values": _values(row, mapping),
-        })
-    return index, {
-        "status": "indexed",
-        "row_count": sum(len(rows) for rows in index.values()),
-        "timestamp_buckets": len(index),
-        "fields": sorted(mapping),
-        "member_sha256": _sha(payload),
-    }
+        index[timestamp].append({"line": end_line, "line_sha256": _sha(raw_line), "values": values})
+    return index, {"status": "indexed", "row_count": sum(len(rows) for rows in index.values()),
+                   "timestamp_buckets": len(index), "fields": sorted(mapping), "member_sha256": digest}
 
 
 def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
@@ -161,10 +191,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                     continue
                 source_member_counts[raw_member] += 1
                 if raw_member not in raw_cache:
-                    if not raw_member.lower().endswith(".csv"):
-                        raw_cache[raw_member] = ({}, {"status": "unsupported_format"})
-                    else:
-                        raw_cache[raw_member] = _raw_rows(archive, raw_member)
+                    raw_cache[raw_member] = _raw_rows(archive, raw_member)
                     raw_report_check = raw_cache[raw_member][1]
                     expected_member_hash = member_hashes.get(raw_member)
                     if expected_member_hash and raw_report_check.get("member_sha256") != expected_member_hash:
