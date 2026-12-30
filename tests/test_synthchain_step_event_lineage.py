@@ -168,3 +168,5 @@ def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
 def test_timezone_naive_iso_and_azure_utc_columns_normalize_consistently():
     assert _timestamp("2025-12-15T14:59:38.427276") == _timestamp("2025-12-15T14:59:38.427276Z")
     assert _timestamp("22/04/2025, 14:17:00.474") == _timestamp("2025-04-22T14:17:00.474")
+    assert _timestamp("2025-12-15T14:59:38.427276", "distinct").startswith("NAIVE:")
+    assert _timestamp("2025-12-15T14:59:38.427276Z", "distinct").startswith("UTC:")
