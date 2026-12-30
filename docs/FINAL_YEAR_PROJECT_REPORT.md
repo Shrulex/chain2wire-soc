@@ -56,7 +56,7 @@ The calibrated ICJ Judge abstained on all 166 cases, resulting in zero coverage 
 
 ### R4 — TTA
 
-On 11,528 held-out TQH-C2 flows, the frozen scorer achieved recall 2.2912%, FPR 1.3384%, precision 26.01% and F1 0.0421. The pseudo-label-gated adaptation stress accepted three attack updates. The durable quarantine staged 23 candidates but applied zero without reviewer approval. The evaluated scoring metrics did not improve; TTA remains disabled from scorer use.
+On 11,528 held-out TQH-C2 flows, the frozen scorer achieved recall 2.2912%, FPR 1.3384%, precision 26.01% and F1 0.0421. The pseudo-label-gated adaptation stress accepted three attack updates. Group-bootstrap 95% intervals were 0–2.8697% for recall, 1.1592–1.4874% for FPR and 0–0.0537 for F1. The durable quarantine staged 23 candidates but applied zero without reviewer approval. The evaluated scoring metrics did not improve; TTA remains disabled from scorer use.
 
 ### Graph transfer
 
