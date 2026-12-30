@@ -91,7 +91,7 @@ def test_suricata_jsonl_exact_network_tuple_candidate(tmp_path):
         "timestamp": "2026-01-01T00:00:00Z",
         "src_ip": "192.0.2.10", "src_port": 50000,
         "dest_ip": "198.51.100.20", "dest_port": 443, "proto": "TCP"
-    }) + "\\n").encode()
+    }) + "\n").encode()
     step = io.StringIO(newline="")
     writer = csv.writer(step)
     writer.writerow(["ts", "source", "step", "src_ip", "src_port", "dst_ip", "dst_port", "proto", "source_file"])
