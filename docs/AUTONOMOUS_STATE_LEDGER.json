@@ -557,7 +557,9 @@
     366,
     367,
     369,
-    372
+    372,
+    373,
+    374
   ],
   "post_snapshot_pr_notes": [
     {
@@ -598,11 +600,23 @@
     },
     {
       "pr": 367,
-      "reason": "Track B research closeout; remains open pending exact-head validation and merge."
+      "reason": "Track B research closeout; merged 30 December 2026 at 17:47:56 UTC as PR #367. Research handoff and external validation materials are on main; external reviewer/custodian work remains outstanding."
     },
     {
       "pr": 369,
       "reason": "Track C fail-closed acceptance ledger workflow; merged as PR #369."
+    },
+    {
+      "pr": 372,
+      "reason": "Track C local TLS readiness race fix and evidence refresh; merged 30 December 2026 at 19:53:54 UTC as PR #372 after strict TLS and security checks passed."
+    },
+    {
+      "pr": 373,
+      "reason": "Track C TLS evidence-pack closeout; merged 30 December 2026 at 19:55:02 UTC as PR #373 after Track C evidence-integrity validation passed."
+    },
+    {
+      "pr": 374,
+      "reason": "Post-snapshot pull-request ledger reconciliation; this PR records merged/closed states for post-snapshot PRs."
     }
   ]
 }
