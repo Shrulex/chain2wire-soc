@@ -225,7 +225,7 @@ def _raw_rows(archive: zipfile.ZipFile, member: str, naive_timestamp_policy: str
         end_line = reader.line_num
         start_line = previous_line + 1
         previous_line = end_line
-        values = _values(row, mapping)
+        values = _values(row, mapping, naive_timestamp_policy)
         raw_precision = _timestamp_precision(row.get(mapping["timestamp"], ""))
         precision_counts[str(raw_precision)] += 1
         timestamp = values.get("timestamp", "")
