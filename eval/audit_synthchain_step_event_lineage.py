@@ -160,7 +160,7 @@ def _resolve_member(source_file: str, members: list[dict[str, Any]]) -> str | No
     return candidates[0] if len(candidates) == 1 else None
 
 
-def _raw_rows(archive: zipfile.ZipFile, member: str, naive_timestamp_policy: str = "utc") -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+def _raw_rows(archive: zipfile.ZipFile, member: str, naive_timestamp_policy: str = "distinct") -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     payload = archive.read(member)
     digest = _sha(payload)
     suffix = PurePosixPath(member).suffix.casefold()
