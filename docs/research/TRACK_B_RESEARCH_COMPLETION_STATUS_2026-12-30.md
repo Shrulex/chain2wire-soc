@@ -32,7 +32,7 @@ These are **candidate links**, not independently adjudicated lineage. The 3.19% 
 
 ### Review and experiment decision
 
-The R1 workflow now generates a hash-only, deterministic review packet containing up to 100 proposed unique links and up to 100 unresolved rows. Two independent reviewers must verify the proposed raw-line locators while blinded to detector outputs; a custodian must confirm the publisher source semantics and unresolved mappings.
+The R1 workflow run [#52768558444](https://github.com/Shrulex/chain2wire-soc/actions/runs/52768558444) generated the hash-only, deterministic review packet containing 100 proposed unique links and 100 unresolved rows. The packet and manifest are included in the run artifact. Two independent reviewers must verify the proposed raw-line locators while blinded to detector outputs; a custodian must confirm the publisher source semantics and unresolved mappings.
 
 The paired graph/tabular effectiveness experiment is **not admitted**. The available exact-link subset is highly incomplete and concentrated in one network-source family; it does not provide complete scenario coverage or an independent benign cohort. No event-level FPR, specificity, precision, graph lift or detection improvement is claimed.
 
