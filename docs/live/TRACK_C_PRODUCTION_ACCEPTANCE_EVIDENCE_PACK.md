@@ -240,3 +240,37 @@ The latest observed successful deploy/build events for both services still refer
 This revalidation strengthens the repository evidence for C2/C3/C4 engineering but does not change any external gate state. CI's local Keycloak, TLS, Moto S3 and Redpanda exercises cannot prove external ownership, independent custody, multi-zone resilience, alert delivery/on-call ownership, independent security review or independent sign-off. C5 remains blocked because no operator-provisioned authenticated LIVE browser target was supplied.
 
 **Verdict remains: NO-GO for production LIVE.**
+
+
+## 3.8 Revalidation after Track B handoff merge (30 December 2026, 19:55 UTC)
+
+**Exact main snapshot reviewed:** `1120069cafec506699a8088b7c5c2468382be34e`. This supersedes the earlier main-SHA observations above for current repository/deployment state. The Track B external-validation handoff has since been merged to main; it does not itself satisfy any Track C external acceptance requirement.
+
+### Latest exact-main workflow evidence
+
+Successful on the exact main SHA:
+
+- Core CI: [run #52826716785](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716785) — PASS.
+- Kubernetes LIVE manifest validation: [run #52826716977](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716977) — PASS; schema/template validation only.
+- Three-broker Redpanda failover: [run #52826716926](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716926) — PASS; CI-hosted brokers, not separate production zones.
+- Keycloak OIDC/RBAC lifecycle: [run #52826717040](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826717040) — PASS; disposable local identity service, not operator-owned production IdP.
+- Encrypted PostgreSQL backup/cross-runner restore: [run #52826716759](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716759) — PASS; synthetic fixture, ephemeral age key and local Moto S3 emulator, not independently administered off-site production storage.
+- Dependency/security audit: [run #52826716889](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716889) — PASS; not an independent penetration test.
+- Clean-clone release reproducibility: [run #52826716839](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716839) — PASS.
+
+The exact-main local TLS acceptance workflow [run #52826716850](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716850) FAILED with `curl: (35) Send failure: Broken pipe`. Its job log shows the script waited for Caddy's root CA file, then immediately attempted strict HTTPS requests; the root CA file can exist before the host-specific leaf certificates have finished issuance. The retained artifact [#18272740560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716850/artifacts/18272740560) contains the root certificate and empty response headers, so it is not acceptance evidence. A strict readiness fix is proposed in [PR #372](https://github.com/Shrulex/chain2wire-soc/pull/372): it waits for successful CA-validated HTTPS health responses from both virtual hosts before capturing evidence. The fix remains unmerged until all PR checks pass; this failure must not be described as a TLS pass.
+
+At the time of this snapshot, the following exact-main jobs were still running: dual-runtime Compose integration [#52826716829](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716829), TQH-C2 GraphSAGE evaluation [#52826716816](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716816), and Bastet ICJ evaluation [#52826716879](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716879). The TTA evaluation [#52826716975](https://github.com/Shrulex/chain2wire-soc/actions/runs/52826716975) had completed successfully. None of these research results substitutes for C1–C6 acceptance.
+
+### Render deployment recheck
+
+Render service settings were re-read on 30 December 2026 at 19:52 UTC; no settings or deployments were changed by this review.
+
+- Dashboard: `srv-dcd9ut3l550s73cnl4mg`, Free plan, Singapore, one instance, public IP allow-list `0.0.0.0/0`, [URL](https://chain2wire-soc-dashboard-y299.onrender.com). Latest observed successful deploy event references `a66642fe80a14379405f66a683e52caa4d1be224` at 18:33:23 UTC.
+- API: `srv-dcd9udbl550s73cnj040`, Free plan, Singapore, one instance, public IP allow-list `0.0.0.0/0`, [URL](https://chain2wire-soc-api-y299.onrender.com). Latest observed successful deploy event references the same `a66642fe80a14379405f66a683e52caa4d1be224` at 18:33:28 UTC.
+
+The services are not suspended and still run an older commit than the reviewed main SHA `1120069cafec506699a8088b7c5c2468382be34e`. They remain a public synthetic/read-only showcase, not an authenticated LIVE acceptance environment. No production secrets, external IdP, private network boundary or multi-zone deployment was provisioned.
+
+### Gate state
+
+C1 remains `BLOCKED_EXTERNAL`; C2 remains `BLOCKED_EXTERNAL`; C3 remains `BLOCKED_EXTERNAL`; C4 remains `PARTIAL / BLOCKED_EXTERNAL`; C5 remains `BLOCKED_EXTERNAL`; C6 remains `BLOCKED_EXTERNAL`. The newer Track B reviewer and custodian templates do not alter these states. Production LIVE remains **NO-GO**.
