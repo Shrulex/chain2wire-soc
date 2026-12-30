@@ -1,7 +1,7 @@
 # Track C — Production acceptance evidence pack
 
-**Status date:** 30 December 2026  
-**Repository baseline reviewed:** `e9707607bda2209c4671f6be1e5cb614d8571176` (main HEAD at this revalidation; 30 December 2026 14:50 UTC)  
+**Status date:** 30 December 2026, 20:02 UTC  
+**Repository baseline reviewed:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (main; 12/15 mandatory exact-main workflows passed, three still running at observation)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
 
@@ -285,3 +285,9 @@ The strict TLS job [#52827630192](https://github.com/Shrulex/chain2wire-soc/acti
 This is successful **local TLS reverse-proxy integration evidence only**. It does not establish a publicly trusted production certificate, external DNS, authenticated production LIVE deployment, independent identity governance or C5 browser acceptance. C1–C6 states therefore remain unchanged and production LIVE remains **NO-GO**.
 
 **Post-merge main HEAD at this record:** `9b0e91965eeb87bf4fcf790c7465dad3d24ea854`. Main-push workflows were triggered for this commit and must be read by their exact run IDs before treating any post-merge workflow result as complete. The Render services had not yet reported a deploy of this new commit at the last observed event check; they remained on `a66642fe80a14379405f66a683e52caa4d1be224` and remain a synthetic/read-only showcase.
+
+
+## 3.10 Exact-main validation refresh — 30 December 2026, 20:02 UTC
+
+The current main baseline for this refresh is `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. Exact-main push runs recorded 12 successful workflows and three still in progress: [Dual-runtime Compose #52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108), [GraphSAGE #52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828), and [Bastet ICJ #52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720). No failure was observed at the snapshot time. This is not a completed release gate; final conclusions must be checked on the exact SHA. The successful local TLS, Keycloak, encrypted backup/restore and Redpanda workflows remain CI/lab evidence and do not close C1–C6.
+
