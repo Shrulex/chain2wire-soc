@@ -36,7 +36,7 @@ The experimental unit is the independent group (scenario, repository, capture or
 
 ### R1 — SynthChain v4
 
-The publisher describes 593,729 normalized telemetry records, seven scenarios, eleven source types and 2,919 unique positive IOC file-line references. The audit found 2,152 literal IOC-positive lines, 685 non-literal UNKNOWN references, four blank UNKNOWN references and 78 Parquet/binary UNKNOWN offsets. The 82,094 publisher step-event rows resolve to source archive members, but lack raw-record IDs or physical line locators. The paired graph/tabular experiment has not been run on an admitted cohort. No event-level FPR, specificity or detection lift is claimed.
+The publisher describes 593,729 normalized telemetry records, seven scenarios, eleven source types and 2,919 unique positive IOC file-line references. The audit found 2,152 literal IOC-positive lines, 685 non-literal UNKNOWN references, four blank UNKNOWN references and 78 Parquet/binary UNKNOWN offsets. The 82,094 publisher step-event rows resolve to source archive members. A strict exact-field audit found 2,619 unique candidate raw-record links (3.1902%) with zero reverse collisions; 77,157 rows had no exact candidate, 2,312 lacked sufficient shared identifiers and six `auth.log` rows remained unsupported. Candidates are concentrated in Zeek DNS/HTTP/file records; the 74,257 Suricata `eve.json`-referencing rows had no exact candidate. These candidate links still require blinded review. The paired graph/tabular experiment has not been run on an admitted cohort. No event-level FPR, specificity or detection lift is claimed.
 
 ### R2 — deterministic verifier
 
@@ -87,6 +87,8 @@ The defensible contribution is the integrated engineering design, evidence integ
 - RC.7 research/lab candidate: https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7
 - Research closeout: [Track B evidence and limitations](research/TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md)
 - Dataset manifest: [DATASET_MANIFEST.md](research/DATASET_MANIFEST.md)
+- R1 exact-lineage review protocol: [R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md](research/R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md)
+- Track B evidence closeout: [TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md](research/TRACK_B_RESEARCH_COMPLETION_STATUS_2026-12-30.md)
 - R2 adjudication protocol: [R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md](research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md)
 - R2 external dataset screening: [R2_EXTERNAL_DATASET_SCREENING.md](research/R2_EXTERNAL_DATASET_SCREENING.md)
 
