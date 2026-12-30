@@ -72,9 +72,11 @@ The current four-case mechanism evidence reuses two Forge and two package execut
 
 ### R3 — Bastet / ICJ: NEGATIVE RESULT
 
-The earlier completed four-fold repository-disjoint benchmark [#52715072022](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072022) reported TF-IDF macro-F1 0.2815467 (group-bootstrap 95% CI 0.2290640–0.3392886), text-only Qwen 0.5B 0.0895319 (0.0484094–0.1299752), and calibrated ICJ Judge 0.0000000 with 0% coverage and 100% human review (166/166 abstentions). Prompt-order diagnostic scores were 0.0707885 forward and 0.1146502 reverse; 50/166 were order-stable. These figures describe selected vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
+The latest exact-main four-fold repository-disjoint evaluation [#52752418903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903) scored 166 eligible findings from 42 repository groups. TF-IDF macro-F1 was **0.2815467** (100% coverage); text-only Qwen 0.5B macro-F1 was **0.0895319** (98.19% coverage); calibrated ICJ Judge macro-F1 was **0.0000**, with **0% coverage** and **100% human review** (all 166 abstained). Raw Judge prompt-order diagnostics were **0.0707885** forward (99.40% coverage) and **0.1146502** reverse (96.39% coverage). The calibration gate required at least 10 stable validation predictions and a Wilson 95% lower precision bound of 0.70; no fold met the gate.
 
-The later exact-main Bastet evaluation run [#52752418903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903) passed its workflow. Its successful workflow status alone does not warrant replacing the explicitly reported benchmark metrics above without checking its aggregate artifact. The ICJ abstention result is not evidence of autonomous classification superiority or reduced human workload.
+The exact-main artifact ZIP SHA-256 is `bb17192e4787a5193257638b13df83886f03d1239eed5dcb2475ddcd458a5e3a`; embedded report SHA-256 is `e5faae91dc8470a048436bf8870b2a1d94d0076c651227f477a6ee8a9c1931dd`. [Download the Bastet artifact](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903/artifacts/18242513034).
+
+This is vulnerability-finding taxonomy classification, not end-to-end SOC incident triage. The downloaded CSV has 572 tag-labelled rows versus 849 reported by the paper and lacks row-level reviewer identity/status metadata. Repository-group splits are disjoint and test folds are not used for training or model selection. The result is negative: ICJ does not outperform TF-IDF and provides no demonstrated reduction in human review workload.
 
 ### R4 — TTA: NEGATIVE DETECTION RESULT; KEEP QUARANTINED
 
