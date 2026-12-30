@@ -41,3 +41,24 @@ def test_blinded_review_packet_is_deterministic_and_hash_only(tmp_path):
     assert len(rows_out) == 9
     assert all(not row["reviewer_1_verdict"] and not row["reviewer_2_verdict"] for row in rows_out)
     assert "raw event content" not in packet.read_text(encoding="utf-8")
+
+
+def test_ambiguous_and_reverse_collision_rows_enter_unresolved_review_sample(tmp_path):
+    rows = []
+    for index, status in enumerate(["AMBIGUOUS_MULTIPLE_RAW_RECORDS", "REVERSE_COLLISION"]):
+        rows.append({
+            "step_event_row_sha256": f"{index + 20:064x}",
+            "step_file": "SC4/OUTBOUND_CONN.csv",
+            "step_row": index + 20,
+            "source_archive_member": "sanidata/sc4/eve.json",
+            "status": status,
+        })
+    audit = tmp_path / "audit.json"
+    audit.write_text(json.dumps({"archive_sha256": "c" * 64, "schema_version": "1.0.0", "rows": rows}), encoding="utf-8")
+    manifest = build_packet(audit, tmp_path / "review", candidate_count=0, unresolved_count=10)
+    assert manifest["actual_candidate_sample"] == 0
+    assert manifest["actual_unresolved_sample"] == 2
+    assert manifest["sampled_status_counts"]["unresolved"] == {
+        "AMBIGUOUS_MULTIPLE_RAW_RECORDS": 1,
+        "REVERSE_COLLISION": 1,
+    }
