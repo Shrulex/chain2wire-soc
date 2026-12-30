@@ -68,7 +68,7 @@ jobs:
           }
           rows = {}
           for line in lines:
-              match = re.match(r"^\\|\\s*(C[1-6])\\s+.*\\|\\s*$", line)
+              match = re.match(r"^\|\s*(C[1-6])\s+.*\|\s*$", line)
               if not match:
                   continue
               cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
@@ -83,7 +83,7 @@ jobs:
               actual = rows[gate]
               if actual != f"**{state}**":
                   raise SystemExit(f"{gate} must remain **{state}**, found {actual!r}")
-              if re.search(r"\\b(?:PASS|GO|VERIFIED|ACCEPTED)\\b", actual, re.IGNORECASE):
+              if re.search(r"\b(?:PASS|GO|VERIFIED|ACCEPTED)\b", actual, re.IGNORECASE):
                   raise SystemExit(f"{gate} cannot be marked accepted without external evidence")
           print("Track C gate-state ledger passed: C1-C3/C5-C6 blocked external; C4 partial and blocked external.")
           PY
