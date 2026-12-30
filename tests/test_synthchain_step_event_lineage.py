@@ -165,8 +165,24 @@ def test_outbound_network_tuple_matches_at_shared_timestamp_precision(tmp_path):
     assert candidate["timestamp_common_precision"] == 6
 
 
-def test_timezone_naive_iso_and_azure_utc_columns_normalize_consistently():
-    assert _timestamp("2025-12-15T14:59:38.427276") == _timestamp("2025-12-15T14:59:38.427276Z")
-    assert _timestamp("22/04/2025, 14:17:00.474") == _timestamp("2025-04-22T14:17:00.474")
-    assert _timestamp("2025-12-15T14:59:38.427276", "distinct").startswith("NAIVE:")
-    assert _timestamp("2025-12-15T14:59:38.427276Z", "distinct").startswith("UTC:")
+def test_timezone_naive_timestamps_are_distinct_by_default_and_utc_only_by_explicit_policy():
+    naive = "2025-12-15T14:59:38.427276"
+    aware = "2025-12-15T14:59:38.427276Z"
+    assert _timestamp(naive).startswith("NAIVE:")
+    assert _timestamp(aware).startswith("UTC:")
+    assert _timestamp(naive) != _timestamp(aware)
+    assert _timestamp(naive, "utc") == _timestamp(aware, "utc")
+
+
+def test_raw_csv_timestamp_policy_is_applied_before_indexing(tmp_path):
+    archive, manifest = _fixture(
+        tmp_path,
+        raw_timestamp="2026-01-01T00:00:00",
+        step_timestamp="2026-01-01T00:00:00+00:00",
+    )
+    conservative = audit(str(archive), str(manifest), naive_timestamp_policy="distinct")
+    expanded = audit(str(archive), str(manifest), naive_timestamp_policy="utc")
+    assert conservative["naive_timestamp_policy"] == "distinct"
+    assert conservative["exact_one_to_one_candidate_rows"] == 0
+    assert expanded["naive_timestamp_policy"] == "utc"
+    assert expanded["exact_one_to_one_candidate_rows"] == 1
