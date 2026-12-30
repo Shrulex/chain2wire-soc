@@ -33,7 +33,7 @@ One row in `R2_INDEPENDENT_ADJUDICATION_TEMPLATE.csv` represents one independent
 2. Train/fit transforms only on train groups; select model/checkpoint/threshold on validation groups only.
 3. Evaluate score-only, provenance-only, verifier-only and combined arms on exactly the same untouched test groups.
 4. Report per-group and per-class counts, confusion matrices, precision, recall, FPR, F1 and calibration/abstention.
-5. Bootstrap **execution groups**, not repeated runs or individual events. For paired arm comparisons, resample the same groups for every arm and report the distribution of metric differences.
+5. Bootstrap **execution groups**, not repeated runs or individual events. Use a class-stratified group bootstrap with replacement, preserving the observed number of malicious and benign test groups in each resample. For paired arm comparisons, draw one resampled group set and reuse it unchanged for every arm; report the distribution of metric differences. Record the seed, resample count and class-group counts. This clarification is frozen before any R2 intake has been admitted or scored.
 6. Publish false-positive/false-negative examples with source hashes and reviewer rationale, while respecting source licences and privacy.
 7. Report all exclusions, missing labels, disagreement rates and any protocol deviations.
 
