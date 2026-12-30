@@ -48,7 +48,7 @@
 - Labels are derived from verifier evidence; therefore accuracy is circular.
 - Public alternatives screened: SmartBugs CGT/CVE Smart Contracts are source-level; SCONE-bench/PoPoC are positive-only; the 389-case benchmark has only 17 safe cases and no per-case runtime manifests.
 - R2 needs independent execution groups, two blinded reviewers, adjudication and custodian attestation.
-- New scorer uses class-stratified paired group bootstrap; no real R2 labels have been admitted.
+- New scorer uses class-stratified paired group bootstrap and fails closed below 10 independent test groups per class; no real R2 labels have been admitted.
 
 ## Slide 9 — R3 ICJ triage: negative result
 - 166 findings from 42 repository groups.
