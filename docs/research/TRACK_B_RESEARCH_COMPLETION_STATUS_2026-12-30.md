@@ -26,7 +26,7 @@ The CI audit processed all 82,094 publisher step-event rows. It resolved the sou
 | Unsupported raw source format/schema | 6 | 0.0073% |
 | Reverse collisions | 0 | 0% |
 
-The 2,619 candidates were found in Zeek DNS/HTTP/file records. No exact candidate was established for the large Suricata `eve.json`-referencing cohort. Azure event/process/syslog schemas are now indexed using source-specific aliases, but the shared step fields are insufficient for most rows. Six `auth.log` rows remain unsupported by the structured CSV/JSONL matcher.
+The 2,619 candidates were found in Zeek DNS/HTTP/file records. A shared-precision fallback (truncation only, no rounding) requiring the complete five-field network tuple was also tested for OUTBOUND_CONN; it recovered no additional unique links. No exact candidate was established for the large Suricata `eve.json`-referencing cohort. Azure event/process/syslog schemas are now indexed using source-specific aliases, but the shared step fields are insufficient for most rows. Six `auth.log` rows remain unsupported by the structured CSV/JSONL matcher.
 
 These are **candidate links**, not independently adjudicated lineage. The 3.19% result is not full event-level lineage and is not a detector metric. The remaining 79,475 rows are not treated as benign or as confirmed negatives.
 
