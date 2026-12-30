@@ -1,4 +1,4 @@
-name: SynthChain bounded acquisition, shared-precision lineage and blinded review
+name: SynthChain bounded acquisition, lineage diagnostics and blinded review
 
 on:
   workflow_dispatch:
