@@ -144,3 +144,11 @@ These negative and incomplete results are retained rather than tuned away. The d
 - Dataset provenance and licensing: [DATASET_MANIFEST.md](research/DATASET_MANIFEST.md)
 
 **Submission status:** research draft reconciled to RC.7 evidence. R1/R2 are not complete; the central hypothesis is not established. Supervisor review and the external evidence handoffs listed in the Track B closeout remain required.
+
+
+## References and data provenance
+
+1. Z. Tan et al., *SynthChain: A Synthetic Benchmark and Forensic Analysis of Advanced and Stealthy Software Supply Chain Attacks*, Zenodo record 23884315 (2026), DOI: [10.5281/zenodo.23884315](https://doi.org/10.5281/zenodo.23884315). The exact archive and appendix hashes used in this study are recorded in the repository's SynthChain v4 archive audit.
+2. *TQH-C2* encrypted-flow dataset, version 1.2.5, Zenodo record 23905375 (2026), DOI: [10.5281/zenodo.23905375](https://doi.org/10.5281/zenodo.23905375). The experiment excludes malicious reconnaissance rows because the published binary target encodes C2 only.
+3. *CESNET-QUIC22* network traffic dataset, Zenodo record 7963302, DOI: [10.5281/zenodo.7963302](https://doi.org/10.5281/zenodo.7963302). The present transfer analysis uses known-service benign labels and does not treat the cohort as attack ground truth.
+4. Chain2Wire-SOC source repository and reproducibility artifacts: [github.com/Shrulex/chain2wire-soc](https://github.com/Shrulex/chain2wire-soc), release [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7).
