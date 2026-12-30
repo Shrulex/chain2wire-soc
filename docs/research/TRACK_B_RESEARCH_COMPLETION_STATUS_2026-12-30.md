@@ -46,7 +46,7 @@ All 5,144 ambiguous rows are in the SC4 Suricata `eve.json` cohort: 5,037 exact-
 - Reviewer 2: `R1_LINEAGE_REVIEWER_2.csv`, SHA-256 `ee97fb0a9d23a8d0fb8e20278a7ca17846bb1aafb2435e6c84bdced38dc980fb`.
 - Combined custodian-only packet: SHA-256 `348641eb6817c6b0875702faa0f1abcd94a206a8c18eb7b9015e0a7c8d742a4f`.
 
-The two reviewer files contain the same blind sample IDs but only their own verdict field; the other reviewer's verdict field is absent. Distribute the two CSVs separately and never send the combined file to either reviewer. The unresolved sample includes ambiguous, no-candidate, insufficient-identifier and unsupported rows. Reviewers must not see model scores or detector-arm outputs.
+The two reviewer files contain the same blind sample IDs but only their own verdict field; the other reviewer's verdict field is absent. Distribute the two CSVs separately and never send the combined file to either reviewer. The unresolved sample includes ambiguous, no-candidate, insufficient-identifier and unsupported rows. Reviewers must not see model scores or detector-arm outputs. See [R1 reviewer instructions and submission validation](R1_REVIEWER_INSTRUCTIONS.md) for verdict definitions and the exact validation procedure.
 
 ### Review and experiment decision
 
