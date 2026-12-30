@@ -106,4 +106,6 @@ def test_release_gate_uses_a_new_immutable_prerelease_tag() -> None:
     assert invocation and publish_tag and default_tag
     assert invocation.group(1) == publish_tag.group(1) == default_tag.group(1) == "v1.0.0-rc.6"
     assert notes.startswith("# Chain2Wire-SOC v1.0.0-rc.6")
+    assert "git checkout v1.0.0-rc.6" in notes
+    assert "git checkout v1.0.0-rc.5" not in notes
     assert "production" in notes.lower() and "NO-GO" in notes
