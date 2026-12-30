@@ -64,7 +64,7 @@ On 80,013 benign CESNET-QUIC22 flows, frozen GraphSAGE FPR was 78.8984%, compare
 
 ## 5. Statistical and research integrity
 
-The project preserves negative and inconclusive results. It uses group-aware resampling where available, paired comparisons on identical held-out groups, frozen splits and thresholds, and explicit UNKNOWN handling. The R2 scoring method uses a class-stratified group bootstrap, preserving class composition and paired group samples across experiment arms. This methodological improvement does not replace the missing independent corpus.
+The project preserves negative and inconclusive results. It uses group-aware resampling where available, paired comparisons on identical held-out groups, frozen splits and thresholds, and explicit UNKNOWN handling. The R2 scoring method uses a class-stratified group bootstrap, preserves paired samples across arms, and refuses inferential scoring below 10 independent test groups per class; 20+ per class and a prospective power analysis are the confirmatory target. This methodological improvement does not replace the missing independent corpus.
 
 ## 6. Limitations
 
