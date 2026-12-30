@@ -180,7 +180,7 @@ def test_raw_csv_timestamp_policy_is_applied_before_indexing(tmp_path):
         raw_timestamp="2026-01-01T00:00:00",
         step_timestamp="2026-01-01T00:00:00+00:00",
     )
-    conservative = audit(str(archive), str(manifest), naive_timestamp_policy="distinct")
+    conservative = audit(str(archive), str(manifest))
     expanded = audit(str(archive), str(manifest), naive_timestamp_policy="utc")
     assert conservative["naive_timestamp_policy"] == "distinct"
     assert conservative["exact_one_to_one_candidate_rows"] == 0
