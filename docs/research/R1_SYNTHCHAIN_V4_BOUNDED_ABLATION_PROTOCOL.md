@@ -24,25 +24,13 @@ It does **not** directly test whether Chain2Wire's PR/build/container provenance
 - Use the case-evidence step labels only for their documented scenarios (SC1, SC2, SC4). Do not impute missing steps in SC3/SC5/SC6/SC7 as negatives.
 - Preserve source-file and line-number references as provenance; do not treat timestamps, host/user equality or endpoint similarity as causal proof.
 
-## 2A. Deterministic event-row linkage feasibility check
+## Exact-field feasibility audit — 30 December 2026
 
-Before treating the missing publisher crosswalk as an absolute blocker, attempt a bounded, reproducible linkage audit using the fields already present in the 82,094 step-event rows. These rows include timestamp, source, step, source-file path and, depending on source, command/executable, user, PID/PPID, network tuple, protocol and excerpt fields. This creates a testable candidate route to exact raw-record linkage; it does **not** establish that linkage exists.
+The exact-head lineage-only workflow [#52769825658](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658) processed the pinned archive and emitted artifact [#18248419457](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658/artifacts/18248419457), ZIP SHA-256 `3b28d536da7e6a17d80f1a924d3885e75a8b52ffd2832b22fcecfd45a04f93e4`. The step-lineage JSON SHA-256 is `ca53c8e813bb9cacd08e7da1c8141d8966734f244537199ae25944acb004fdde`.
 
-The linkage audit must:
+The audit yields 2,619 unique exact-field candidates (3.1902% of 82,094 rows) and zero reverse collisions. All candidates are confined to three SC4 Zeek members: 1,798 DNS, 424 file and 397 HTTP rows. The 74,257 step rows referencing Suricata `eve.json` all missed exact timestamp lookup and shared-precision timestamp buckets. The remaining Azure/auth rows have insufficient shared identifiers, timestamp misses or unsupported format. The deterministic audit and hash-only review packet do not independently validate the publisher semantics. A 100-candidate / 100-unresolved blinded review packet is generated with SHA-256 `258e272754651b482bace5228a8693dd36c82e83baa15aafd5bfdb29d8bf1d0c`.
 
-1. Verify the pinned archive SHA-256 and the exact step-event CSV member hashes before parsing.
-2. Resolve each publisher `source_file` to exactly one archive member using the existing deterministic suffix rules; preserve the original path and resolved member.
-3. Define source-specific canonicalization from the actual raw member schema. Never coerce missing values, round timestamps, drop distinguishing fields, or normalize command text in ways that can merge distinct events. If serialized step/raw timestamps have different precision, a fallback may truncate only the higher-precision value to the common serialized precision (never round); for OUTBOUND_CONN this fallback is permitted only when all five network tuple fields (source/destination IP, source/destination port and protocol) match exactly and the raw-record match is unique. Record the matching mode and common precision.
-4. Match on the strongest fields actually shared by the step row and raw record: source identity, timestamp at its documented precision, and available source-specific identifiers/payload fields (for example PID/PPID, executable/command, network tuple, protocol and excerpt). A timestamp-only match is insufficient.
-5. Emit candidate cardinality for every step row: zero matches, exactly one match, or multiple matches. Only exact, unique, one-to-one matches may be marked `LINKED_EXACT`; zero matches remain `UNRESOLVED`; multiple matches remain `AMBIGUOUS`.
-6. Check reverse uniqueness (one raw record must not be assigned to multiple distinct step rows unless the publisher documents that relationship), report collisions and all excluded rows, and independently inspect a blinded sample of matches and non-matches.
-7. Bind the output to archive, CSV, code, schema and configuration hashes. Do not use the resulting linkage to infer benign labels; publisher step annotations remain publisher-provided evidence, not independent adjudication.
-
-A CI-generated, hash-only review packet is produced from the audit: a deterministic sample of up to 100 proposed unique links and up to 100 unresolved rows. Two independent reviewers must verify the proposed raw-line locators against the pinned archive while blinded to detector/model outputs; unresolved rows are reviewed for missing schema/crosswalk information. The packet contains row hashes, member/line locators and blank reviewer fields only—no raw telemetry values. The packet itself is not an admission decision.
-
-A complete deterministic audit may establish exact event-to-raw-record lineage without a publisher-supplied line number if the join is unique, reversible and independently verified. If source schemas lack enough distinguishing fields, retain the unresolved rows and request the publisher/custodian crosswalk. The acceptance threshold and adjudication sample must be frozen before examining graph-versus-tabular outcomes.
-
-**Current state:** this is a proposed feasibility route only. No source-specific join has yet been run against the pinned raw archive in this repository session. The 82,094 rows remain NOT_ADMITTED for event-level efficacy until the audit proves the above conditions.
+**Admission remains NOT_ADMITTED.** The candidate links are a partial lineage result, not complete event-level lineage or independent ground truth. No paired graph/tabular detector experiment is admitted, and no benign labels, FPR, specificity, precision or graph lift may be inferred.
 
 ## 3. Paired comparison
 
