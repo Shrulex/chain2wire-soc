@@ -54,6 +54,9 @@ jobs:
           python -m eval.build_synthchain_lineage_review_packet
           --audit synthchain-step-event-lineage-audit.json
           --output-dir synthchain-lineage-review-packet
+          --candidate-count 100
+          --ambiguous-count 100
+          --unresolved-count 100
           --code-sha ${GITHUB_SHA}
       - name: Run UTC-normalized timestamp-policy sensitivity audit
         run: >-
