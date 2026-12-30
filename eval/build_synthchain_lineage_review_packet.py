@@ -101,6 +101,11 @@ def build_packet(audit_path: Path, output_dir: Path, *, seed: int = 20261230,
         "actual_candidate_sample": len(chosen_candidates),
         "actual_unresolved_sample": len(chosen_unresolved),
         "sampled_tasks": dict(Counter(row["review_task"] for row in combined)),
+        "sampled_status_counts": {
+            "candidate": dict(Counter(row.get("status", "UNKNOWN") for row in chosen_candidates)),
+            "unresolved": dict(Counter(row.get("status", "UNKNOWN") for row in chosen_unresolved)),
+        },
+        "candidate_match_mode_counts": dict(Counter(row.get("timestamp_match_mode", "UNSPECIFIED") for row in chosen_candidates)),
         "reviewer_instructions": [
             "Distribute reviewer 1 and reviewer 2 CSV files separately; never share a filled file or expose the other reviewer's verdict column.",
             "Each reviewer independently verifies every proposed raw-line link against the pinned archive.",
