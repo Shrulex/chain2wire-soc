@@ -38,15 +38,20 @@ All 5,144 ambiguous rows are in the SC4 Suricata `eve.json` cohort: 5,037 exact-
 
 **Admission remains NOT_ADMITTED.** A unique candidate is not independently verified lineage. The 5,144 ambiguous rows, 45,722 no-candidate rows, 2,312 insufficient-identifier rows and six unsupported rows remain unresolved/unknown. No benign labels or detector metrics may be inferred.
 
-### Independent reviewer packet separation
+### Independent reviewer packet separation and validation
 
-[PR #361 — isolate blinded R1 reviewer submissions](https://github.com/Shrulex/chain2wire-soc/pull/361) is merged. The UTC-normalized audit and reviewer-separated packet were generated together in workflow [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560), artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245) (ZIP SHA-256 `aad20c0e077c10efea270b065895f49a49c59e4f373daaafdbab5eb9eeefc181`). The manifest records 100 candidate and 100 unresolved samples, with two 200-row reviewer files. The unresolved sample composition, verified by joining its blinded row hashes back to the audit, is 10 ambiguous, 83 no-candidate and seven insufficient-identifier rows (zero unsupported rows); reviewers do not see these source-status labels:
+[Merged PR #361](https://github.com/Shrulex/chain2wire-soc/pull/361) introduced separate blinded reviewer CSVs. Its generated artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245) contains 100 candidate and 100 unresolved samples and two 200-row files with identical blind IDs but only each reviewer's own verdict column. The unresolved sample was verified as 10 ambiguous, 83 no-candidate and seven insufficient-identifier rows (zero unsupported rows).
 
-- Reviewer 1: `R1_LINEAGE_REVIEWER_1.csv`, SHA-256 `2220dc16bef7095cdda6a6ee4266273d41ff6cbb34aedbd3fec77d209c205556`.
-- Reviewer 2: `R1_LINEAGE_REVIEWER_2.csv`, SHA-256 `ee97fb0a9d23a8d0fb8e20278a7ca17846bb1aafb2435e6c84bdced38dc980fb`.
-- Combined custodian-only packet: SHA-256 `348641eb6817c6b0875702faa0f1abcd94a206a8c18eb7b9015e0a7c8d742a4f`.
+**Do not distribute artifact #18249278245.** It predates the final reviewer-submission schema and does not contain the verified-source-member, verified-line-number and verified-line-SHA fields required by the validator below. It is retained as an audit snapshot only.
 
-The two reviewer files contain the same blind sample IDs but only their own verdict field; the other reviewer's verdict field is absent. Distribute the two CSVs separately and never send the combined file to either reviewer. The unresolved sample includes ambiguous, no-candidate, insufficient-identifier and unsupported rows. Reviewers must not see model scores or detector-arm outputs. See [R1 reviewer instructions and submission validation](R1_REVIEWER_INSTRUCTIONS.md) for verdict definitions and the exact validation procedure.
+The current Track B closeout branch upgrades the packet to schema 1.1.0 and adds:
+- Verified source member, physical line number and exact raw-line SHA-256 fields.
+- Sampled source-status and candidate match-mode counts in the manifest.
+- Task-specific verdict enums and requirements for evidence.
+- `eval/validate_synthchain_lineage_review.py`, which binds the submissions to the exact packet manifest and archive, checks immutable row identities and reviewer separation, verifies each claimed raw-line hash against the pinned archive, and reports inter-rater agreement/Cohen's kappa and disagreements for adjudication.
+- Synthetic regression tests for correct/incorrect hashes, manifest mismatch, invalid verdicts, changed identity fields and cross-reviewer leakage.
+
+The upgraded packet must be regenerated from the latest exact-head workflow after this branch is rebased and merged. Until that artifact exists, the external R1 handoff is **prepared but not distributable**. Once generated, distribute reviewer 1 and reviewer 2 files separately; never send the combined custodian-only file to either reviewer. No reviewer decisions or custodian attestation are available.
 
 ### Review and experiment decision
 
