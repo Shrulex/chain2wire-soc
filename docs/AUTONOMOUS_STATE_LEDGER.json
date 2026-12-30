@@ -581,7 +581,7 @@
     },
     {
       "pr": 365,
-      "reason": "Track C release-gate subscription correction opened after the immutable audit snapshot; current open PR is tracked without changing the frozen 15-workflow release evidence."
+      "reason": "Parallel Track C release-gate subscription correction PR opened after the immutable audit snapshot; it duplicates the already-merged correction in PR #364 and remains tracked while open."
     }
   ]
 }
