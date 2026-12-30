@@ -56,18 +56,33 @@ def _field_map(columns: list[str]) -> dict[str, str]:
 
 
 def _timestamp(value: str) -> str:
-    raw = value.strip()
+    raw = str(value).strip() if value is not None else ""
     if not raw:
         return ""
-    candidate = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    zone_match = re.search(r"(Z|z|[+-]\\d{2}:?\\d{2})$", raw)
+    zone = zone_match.group(1) if zone_match else ""
+    body = raw[:-len(zone)] if zone else raw
+    fraction = ""
+    if "." in body:
+        base, fraction_candidate = body.rsplit(".", 1)
+        if not fraction_candidate.isdigit():
+            return raw
+        fraction = fraction_candidate
+    else:
+        base = body
+    normalized_zone = zone
+    if zone.casefold() == "z":
+        normalized_zone = "+00:00"
+    elif zone and len(zone) == 5 and zone[3] != ":":
+        normalized_zone = zone[:3] + ":" + zone[3:]
     try:
-        parsed = datetime.fromisoformat(candidate)
+        parsed = datetime.fromisoformat(base + normalized_zone)
     except ValueError:
         return raw
     if parsed.tzinfo is not None:
         parsed = parsed.astimezone(timezone.utc)
-        return "UTC:" + parsed.isoformat(timespec="auto")
-    return "NAIVE:" + parsed.isoformat(timespec="auto")
+        return "UTC:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "") + "+00:00"
+    return "NAIVE:" + parsed.strftime("%Y-%m-%dT%H:%M:%S") + (("." + fraction) if fraction else "")
 
 
 def _timestamp_precision(value: Any) -> int:
