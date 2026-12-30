@@ -254,10 +254,13 @@ def _publisher_timestamp_contract(archive: zipfile.ZipFile) -> dict[str, Any]:
             for line_number in utc_lines:
                 start = max(1, line_number - 2)
                 end = min(len(lines), line_number + 2)
+                context_lines = lines[start - 1:end]
+                context_text = "\\n".join(context_lines).casefold()
                 contexts.append({
                     "line_start": start,
                     "line_end": end,
-                    "lines": lines[start - 1:end],
+                    "lines": context_lines,
+                    "timestamp_parser_context": "to_datetime" in context_text or "timestamp" in context_text,
                 })
             evidence.append({
                 "member": member,
@@ -265,7 +268,10 @@ def _publisher_timestamp_contract(archive: zipfile.ZipFile) -> dict[str, Any]:
                 "utc_true_line_numbers": utc_lines,
                 "contexts": contexts,
             })
-    confirmed = bool(evidence)
+    confirmed = any(
+        context["timestamp_parser_context"]
+        for item in evidence for context in item["contexts"]
+    )
     return {
         "status": "UTC_NORMALIZATION_EVIDENCE_FOUND" if confirmed else "UTC_NORMALIZATION_EVIDENCE_NOT_FOUND",
         "naive_iso_timestamps_interpreted_as_utc_by_publisher": confirmed,
