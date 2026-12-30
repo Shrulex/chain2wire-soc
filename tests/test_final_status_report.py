@@ -95,7 +95,7 @@ def test_final_status_preserves_research_and_production_boundaries():
         "tta_adapted=false",
         "2,623 conservative unique candidates",
         "28,910 UTC-normalized candidates",
-        "26,287 UTC-only Suricata candidates",
+        "UTC adds 26,287 Suricata EVE candidates",
         "5,144 ambiguous rows",
         "No event-level FPR, specificity, precision or detection lift is claimed.",
         "Keep `tta_adapted=false`.",
