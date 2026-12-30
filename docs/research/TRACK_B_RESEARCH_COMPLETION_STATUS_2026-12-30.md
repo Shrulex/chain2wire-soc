@@ -47,6 +47,10 @@ The 2,619 candidates are therefore entirely concentrated in three Zeek source me
 
 These are **candidate links**, not independently adjudicated lineage. The 3.19% result is not full event-level lineage and is not a detector metric. The remaining 79,475 rows are not treated as benign or as confirmed negatives.
 
+### Independent reviewer packet separation
+
+The exact-head R1 workflow [#52771496684](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684), artifact [#18248094375](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684/artifacts/18248094375), now emits two separate 200-row CSV files. Reviewer 1's file contains only `reviewer_1_verdict` (SHA-256 `77ea92ad2acf1bf23b15076fb96504675c52a9a8e5b631ce8588bccfea11d60b`); reviewer 2's file contains only `reviewer_2_verdict` (SHA-256 `dfea19052056f128afcccd1ab51df2d2d0631fd5a8799c1a3a7e4a5cd62473b7`). Both contain the same 100 proposed-link and 100 unresolved tasks. The two verdict columns are not present together in either reviewer-facing file.
+
 ### Review and experiment decision
 
 The R1 workflow run [#52768558444](https://github.com/Shrulex/chain2wire-soc/actions/runs/52768558444) generated the hash-only, deterministic review packet containing 100 proposed unique links and 100 unresolved rows. The packet and manifest are included in the run artifact. Two independent reviewers must verify the proposed raw-line locators while blinded to detector outputs; a custodian must confirm the publisher source semantics and unresolved mappings.
