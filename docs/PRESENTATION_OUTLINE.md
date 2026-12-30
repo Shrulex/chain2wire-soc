@@ -41,7 +41,7 @@
 - Unique candidates: 26,287 Suricata `eve.json` OUTBOUND_CONN, 2,619 Zeek OUTBOUND_CONN, and four Azure process rows.
 - Shared-precision truncation (never rounding) added 824 unique and 107 ambiguous candidates; it requires the full five-field network tuple.
 - 42,826 `eve.json` rows still have no timestamp bucket. Ambiguous/unresolved rows remain unknown.
-- Final separate reviewer files are ready in artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245); distribute them separately. No independent decisions or custodian attestation yet.
+- Reviewer separation is implemented; the first packet artifact is superseded. The final schema adds verified-line hashes and archive-bound validation; regenerate after merge. No independent decisions or custodian attestation yet.
 - Paired graph/tabular experiment remains unadmitted; no FPR/detection-lift claim is made.
 ## Slide 8 — R2 deterministic verifier evaluation
 - Existing four-case mechanism test reuses two Forge and two package execution pairs.
