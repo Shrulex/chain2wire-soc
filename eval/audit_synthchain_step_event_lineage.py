@@ -238,6 +238,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
         raw_cache: dict[str, tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]] = {}
         pending: list[dict[str, Any]] = []
         source_member_counts: Counter[str] = Counter()
+        lineage_diagnostics: dict[str, Counter[str]] = defaultdict(Counter)
         step_file_reports: list[dict[str, Any]] = []
         for step_path in step_files:
             payload = archive.read(step_path)
@@ -268,38 +269,67 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                     if expected_member_hash and raw_report_check.get("member_sha256") != expected_member_hash:
                         raise ValueError(f"raw source member hash mismatch: {raw_member}")
                 index, raw_report = raw_cache[raw_member]
+                diag = lineage_diagnostics[raw_member]
+                diag["step_rows"] += 1
                 if raw_report["status"] != "indexed":
+                    diag["unsupported_raw_schema_rows"] += 1
                     pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
                                     "step_row": row_number, "source_archive_member": raw_member,
                                     "status": "UNRESOLVED_RAW_SCHEMA"})
                     continue
                 step_values = _values(row, _field_map(list(row)))
                 ts = step_values.get("timestamp", "")
+                step_precision = _timestamp_precision(row.get(step_field_map.get("timestamp", ""), ""))
+                diag[f"step_timestamp_precision_{step_precision}"] += 1
+                network_fields = {"src_ip", "src_port", "dst_ip", "dst_port", "proto"}
+                if all(step_values.get(key) for key in network_fields):
+                    diag["step_rows_with_complete_network_tuple"] += 1
                 discriminators = {key: value for key, value in step_values.items()
                                   if key != "timestamp" and value}
                 if not ts or len(discriminators) < MIN_DISCRIMINATORS:
+                    diag["insufficient_identifier_rows"] += 1
                     pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
                                     "step_row": row_number, "source_archive_member": raw_member,
                                     "status": "INSUFFICIENT_SHARED_IDENTIFIERS"})
                     continue
                 candidates = []
                 timestamp_match_mode = "EXACT_TIMESTAMP"
-                for raw in index.get(ts, []):
+                exact_raw_records = index.get(ts, [])
+                if exact_raw_records:
+                    diag["exact_timestamp_hit_rows"] += 1
+                    diag["exact_timestamp_raw_record_candidates"] += len(exact_raw_records)
+                else:
+                    diag["exact_timestamp_miss_rows"] += 1
+                exact_shared_two = False
+                exact_mismatch = False
+                for raw in exact_raw_records:
                     common = {key: value for key, value in discriminators.items()
                               if raw["values"].get(key)}
                     if len(common) < MIN_DISCRIMINATORS:
                         continue
+                    exact_shared_two = True
                     if all(raw["values"].get(key) == value for key, value in common.items()):
                         candidates.append((raw, sorted(common)))
+                    else:
+                        exact_mismatch = True
+                if exact_shared_two:
+                    diag["exact_timestamp_rows_with_two_or_more_shared_fields"] += 1
+                if exact_mismatch:
+                    diag["exact_timestamp_rows_with_discriminator_mismatch"] += 1
+                if candidates:
+                    diag["exact_timestamp_rows_with_matching_fields"] += 1
                 if not candidates and str(row.get("step", "")).strip().upper() == "OUTBOUND_CONN":
                     # If the publisher step timestamp is more precise than the raw
                     # source clock, compare only at their shared precision. Require
                     # the complete five-tuple so a coarse time bucket alone cannot link.
-                    step_precision = _timestamp_precision(row.get(step_field_map.get("timestamp", ""), ""))
-                    network_fields = {"src_ip", "src_port", "dst_ip", "dst_port", "proto"}
+                    fallback_bucket_hit = False
+                    fallback_raw_candidates = 0
                     for precision in range(step_precision, -1, -1):
                         bucket = _timestamp_at_precision(ts, precision)
                         coarse = index.get(f"__PRECISION_{precision}__{bucket}", [])
+                        if coarse:
+                            fallback_bucket_hit = True
+                            fallback_raw_candidates += len(coarse)
                         for raw in coarse:
                             raw_precision = raw.get("timestamp_precision", 0)
                             if (precision == step_precision and raw_precision < step_precision) or (
@@ -316,7 +346,15 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                 candidates.append((raw, sorted(common_network)))
                         if candidates:
                             timestamp_match_mode = f"SHARED_PRECISION_{precision}"
+                            diag[f"shared_precision_candidates_at_{precision}"] += len(candidates)
                             break
+                    if fallback_bucket_hit:
+                        diag["shared_precision_bucket_hit_rows"] += 1
+                        diag["shared_precision_raw_record_candidates"] += fallback_raw_candidates
+                        if not candidates:
+                            diag["shared_precision_tuple_mismatch_rows"] += 1
+                    else:
+                        diag["shared_precision_bucket_miss_rows"] += 1
                 if not candidates:
                     status = "UNRESOLVED_NO_EXACT_CANDIDATE"
                     pending.append({"step_event_row_sha256": row_identity, "step_file": step_path,
@@ -359,7 +397,8 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
             "step_files": step_file_reports,
             "raw_source_members": [
                 {"member": member, "step_rows_referencing_member": count,
-                 "raw_schema_audit": raw_cache.get(member, ({}, {"status": "not_loaded"}))[1]}
+                 "raw_schema_audit": raw_cache.get(member, ({}, {"status": "not_loaded"}))[1],
+                 "lineage_diagnostics": dict(sorted(lineage_diagnostics.get(member, Counter()).items()))}
                 for member, count in sorted(source_member_counts.items())
             ],
             "status_counts": dict(sorted(counts.items())),
