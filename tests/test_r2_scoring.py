@@ -89,3 +89,18 @@ def test_scoring_rejects_prediction_group_mismatch(tmp_path):
     predictions.write_text("execution_group_id,arm,prediction\n", encoding="utf-8")
     with pytest.raises(ValueError, match="prediction groups"):
         score(intake, protocol, attestation, predictions, resamples=200)
+
+
+def test_group_bootstrap_is_class_stratified_and_reproducible(tmp_path):
+    intake, protocol, attestation, predictions = _make_inputs(tmp_path)
+    first = score(intake, protocol, attestation, predictions, seed=91, resamples=200)
+    second = score(intake, protocol, attestation, predictions, seed=91, resamples=200)
+
+    method = first["bootstrap_method"]
+    assert method["sampling"] == "class-stratified cluster bootstrap with replacement"
+    assert method["class_group_counts_preserved"] == {"malicious": 4, "benign": 4}
+    assert method["paired"] is True
+    assert first["group_bootstrap_95_percentile_intervals"] == second["group_bootstrap_95_percentile_intervals"]
+    assert first["group_bootstrap_95_percentile_intervals"][
+        "paired_delta.combined_minus_score_only.macro_f1"
+    ]["valid_resamples"] == 200

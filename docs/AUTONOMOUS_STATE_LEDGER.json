@@ -7,10 +7,10 @@
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    348,
     349,
-    350,
-    351
+    354,
+    355,
+    356
   ],
   "last_ci_matrix": [
     {
@@ -540,10 +540,36 @@
     348,
     349,
     350,
-    351
+    351,
+    353,
+    354,
+    355,
+    356
   ],
-  "post_snapshot_pr_notes": {
-    "338": "Historical PR-inventory assertion correction merged after the prior audit snapshot.",
-    "339": "Playwright 1.66.1 dependency update recreated on current main, all exact-head checks passed, then merged."
-  }
+  "post_snapshot_pr_notes": [
+    {
+      "pr": 348,
+      "reason": "RC.7 documentation reconciliation opened after immutable release gate"
+    },
+    {
+      "pr": 349,
+      "reason": "Track B research closeout opened after immutable release gate"
+    },
+    {
+      "pr": 350,
+      "reason": "Superseded first attempt at R2 bootstrap method; pending closure"
+    },
+    {
+      "pr": 351,
+      "reason": "Superseded R1 protocol-only PR; pending closure"
+    },
+    {
+      "pr": 353,
+      "reason": "R1 exact-field lineage feasibility runner"
+    },
+    {
+      "pr": 354,
+      "reason": "R2 stratified paired group bootstrap"
+    }
+  ]
 }

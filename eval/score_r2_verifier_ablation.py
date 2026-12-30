@@ -79,11 +79,20 @@ def _bootstrap(
 ) -> dict[str, dict[str, float] | None]:
     if not groups or resamples < 100:
         raise ValueError("bootstrap requires test groups and at least 100 resamples")
+    positive_groups = [item for item in groups if item[1] == 1]
+    negative_groups = [item for item in groups if item[1] == 0]
+    if not positive_groups or not negative_groups:
+        raise ValueError("stratified group bootstrap requires both malicious and benign groups")
     rng = random.Random(seed)
     samples: dict[str, list[float]] = {f"{arm}.{metric}": [] for arm in ARMS for metric in METRICS}
     samples["paired_delta.combined_minus_score_only.macro_f1"] = []
     for _ in range(resamples):
-        selected = [groups[rng.randrange(len(groups))] for _ in groups]
+        # Resample independent execution groups within class, preserving the
+        # observed class-group counts. Reuse this exact paired sample for all arms.
+        selected = (
+            [positive_groups[rng.randrange(len(positive_groups))] for _ in positive_groups]
+            + [negative_groups[rng.randrange(len(negative_groups))] for _ in negative_groups]
+        )
         labels = [item[1] for item in selected]
         arm_scores: dict[str, dict[str, Any]] = {}
         for arm in ARMS:
@@ -174,7 +183,18 @@ def score(intake_path: Path, protocol_path: Path, attestation_path: Path,
         "group_bootstrap_95_percentile_intervals": _bootstrap(
             scored_groups, seed=seed, resamples=resamples
         ),
-        "paired_comparison": "same resampled execution groups for all arms; combined minus score_only macro-F1",
+        "bootstrap_method": {
+            "unit": "independent execution group",
+            "sampling": "class-stratified cluster bootstrap with replacement",
+            "class_group_counts_preserved": {
+                "malicious": sum(item[1] == 1 for item in scored_groups),
+                "benign": sum(item[1] == 0 for item in scored_groups),
+            },
+            "paired": True,
+            "resamples": resamples,
+            "seed": seed,
+        },
+        "paired_comparison": "same class-stratified resampled execution groups for all arms; combined minus score_only macro-F1",
         "limitations": [
             "this script scores only custodian-attested, independently adjudicated test labels",
             "unknown labels are not coerced to benign and are excluded from binary metrics",
