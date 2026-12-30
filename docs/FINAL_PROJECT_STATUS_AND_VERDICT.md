@@ -26,21 +26,21 @@ The following 15 mandatory workflows passed on main SHA `9cb2db493f14fdb93ff1a53
 
 | Workflow | Run |
 |---|---:|
-| Core CI | [#52715072032](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072032) |
-| Dependency Security Audit | [#52715072042](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072042) |
-| DEMO + LIVE Compose Integration | [#52715071956](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715071956) |
-| Keycloak OIDC/RBAC | [#52715072083](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072083) |
-| Clean-clone release reproducibility | [#52715072057](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072057) |
-| CISA KEV compatibility | [#52715072001](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072001) |
-| Kubernetes LIVE manifest validation | [#52715071914](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715071914) |
-| Local LIVE TLS reverse-proxy acceptance | [#52715072058](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072058) |
-| Optional GNN model tests | [#52715071969](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715071969) |
-| Deterministic verification provenance ablation | [#52715071894](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715071894) |
-| Encrypted PostgreSQL backup/cross-runner restore | [#52715072009](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072009) |
-| TQH-C2 held-out TTA evaluation | [#52715072023](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072023) |
-| Three-broker Redpanda HA/failover | [#52715071953](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715071953) |
+| Core CI | [#52752418966](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418966) |
+| Dependency Security Audit | [#52752418912](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418912) |
+| DEMO + LIVE Compose Integration | [#52752419031](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419031) |
+| Keycloak OIDC/RBAC | [#52752419073](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419073) |
+| Clean-clone release reproducibility | [#52752419120](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419120) |
+| CISA KEV compatibility | [#52752418878](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418878) |
+| Kubernetes LIVE manifest validation | [#52752418917](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418917) |
+| Local LIVE TLS reverse-proxy acceptance | [#52752419057](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419057) |
+| Optional GNN model tests | [#52752418991](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418991) |
+| Deterministic verification provenance ablation | [#52752418894](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418894) |
+| Encrypted PostgreSQL backup/cross-runner restore | [#52752419002](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419002) |
+| TQH-C2 held-out TTA evaluation | [#52752418932](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418932) |
+| Three-broker Redpanda HA/failover | [#52752418902](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418902) |
 | Bastet real-data ICJ evaluation | [#52752418903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903) |
-| TQH-C2 held-out GraphSAGE evaluation | [#52715072020](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072020) |
+| TQH-C2 held-out GraphSAGE evaluation | [#52752418940](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418940) |
 
 The release workflow [#52756511654](https://github.com/Shrulex/chain2wire-soc/actions/runs/52756511654) then completed successfully and published RC.7. The release workflow enforces a same-SHA gate, no open PRs, and successful required main-push workflows. The RC.7 annotated tag is unsigned; no cryptographic signature is claimed.
 
@@ -78,11 +78,11 @@ The later exact-main Bastet evaluation run [#52752418903](https://github.com/Shr
 
 ### R4 — TTA: NEGATIVE DETECTION RESULT; KEEP QUARANTINED
 
-The held-out TQH-C2 evaluation [#52715072023](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072023) covered 11,528 flows and reported recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421 and median alert delay 234.93 seconds (P95 955.57 seconds). Confidence-only acceptance admitted malicious updates in poisoning tests. Keep TTA disconnected from LIVE scoring, with `tta_adapted=false`, until an independently validated checkpoint, exact feature/normalization contract, attack-family evaluation, and controlled efficacy/rollback tests exist.
+The held-out TQH-C2 evaluation [#52752418932](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418932) covered 11,528 flows and reported recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421 and median alert delay 234.93 seconds (P95 955.57 seconds). Confidence-only acceptance admitted malicious updates in poisoning tests. Keep TTA disconnected from LIVE scoring, with `tta_adapted=false`, until an independently validated checkpoint, exact feature/normalization contract, attack-family evaluation, and controlled efficacy/rollback tests exist.
 
 ### GraphSAGE transfer
 
-The held-out GraphSAGE evaluation [#52715072020](https://github.com/Shrulex/chain2wire-soc/actions/runs/52715072020) reported benign FPR 78.8984% for the frozen model, 4.8193% after validation-only calibration, and 4.8143% for edge-logistic. Calibration is not provenance lift; no graph advantage is demonstrated. CESNET-QUIC22 is a benign background/chronological drift cohort and cannot establish attack recall without separately labelled attack families.
+The held-out GraphSAGE evaluation [#52752418940](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418940) reported benign FPR 78.8984% for the frozen model, 4.8193% after validation-only calibration, and 4.8143% for edge-logistic. Calibration is not provenance lift; no graph advantage is demonstrated. CESNET-QUIC22 is a benign background/chronological drift cohort and cannot establish attack recall without separately labelled attack families.
 
 ## Production acceptance — NO-GO
 
