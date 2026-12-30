@@ -58,18 +58,12 @@ jobs:
           --ambiguous-count 100
           --unresolved-count 100
           --code-sha ${GITHUB_SHA}
-      - name: Run UTC-normalized timestamp-policy sensitivity audit
+      - name: Compare UTC-normalized and naive-distinct timestamp policies
         run: >-
           python -m eval.audit_synthchain_step_event_lineage_utc_sensitivity
           --archive synthchain-verified-archive.zip
           --audit synthchain-latest-release-audit.json
           --output synthchain-step-event-lineage-utc-sensitivity.json
-      - name: Build separate blinded review packet for UTC sensitivity audit
-        run: >-
-          python -m eval.build_synthchain_lineage_review_packet
-          --audit synthchain-step-event-lineage-utc-sensitivity.json
-          --output-dir synthchain-lineage-review-packet-utc-sensitivity
-          --code-sha ${GITHUB_SHA}
       - name: Upload lineage audits, reviewer packets and derived references only
         uses: actions/upload-artifact@v4
         with:
@@ -80,6 +74,5 @@ jobs:
             synthchain-step-event-lineage-audit.json
             synthchain-lineage-review-packet/
             synthchain-step-event-lineage-utc-sensitivity.json
-            synthchain-lineage-review-packet-utc-sensitivity/
           if-no-files-found: error
           retention-days: 30
