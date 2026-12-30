@@ -55,7 +55,7 @@ The intended comparison freezes whole-scenario folds and uses identical source r
 
 The current mechanism corpus has four rows derived from two Forge and two package execution pairs. Labels are derived from the same Foundry invariant, process trace or sinkhole evidence consumed by the verifier. This is useful for testing evidence flow and integration contracts, but it is circular for estimating verifier accuracy.
 
-The R2 protocol now requires distinct source cases and independently documented execution groups, two blinded reviewers, a third adjudicator for disagreements, non-circular label evidence, a frozen group-disjoint split and custodian attestation. The intake remains empty. No R2 performance metric is reported.
+The R2 protocol now requires distinct source cases and independently documented execution groups, two blinded reviewers, a third adjudicator for disagreements, non-circular label evidence, a frozen group-disjoint split and custodian attestation. The scorer implements a class-stratified cluster bootstrap that preserves the observed malicious/benign group counts and reuses the same resampled groups across all arms for paired differences. This method has regression coverage, but the external intake remains empty, so no R2 performance metric is reported.
 
 ### 4.3 Bastet vulnerability-finding taxonomy (R3)
 
