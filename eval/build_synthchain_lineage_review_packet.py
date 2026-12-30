@@ -10,10 +10,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-FIELDS = [
+COMMON_FIELDS = [
     "blind_sample_id", "review_task", "step_file", "step_row",
     "step_event_row_sha256", "source_archive_member",
     "proposed_raw_line_number_1_indexed", "proposed_raw_line_sha256",
+]
+FIELDS = COMMON_FIELDS + [
     "reviewer_1_verdict", "reviewer_2_verdict", "adjudicator_verdict", "review_notes",
 ]
 
@@ -37,41 +39,61 @@ def build_packet(audit_path: Path, output_dir: Path, *, seed: int = 20261230,
         "UNRESOLVED_NO_EXACT_CANDIDATE", "UNRESOLVED_RAW_SCHEMA",
         "UNRESOLVED_RAW_FORMAT", "UNRESOLVED_MEMBER",
         "UNRESOLVED_RAW_SCHEMA", "INSUFFICIENT_SHARED_IDENTIFIERS",
+        "AMBIGUOUS_MULTIPLE_RAW_RECORDS", "REVERSE_COLLISION",
     }]
     chosen_candidates = _sample(candidates, candidate_count, seed)
     chosen_unresolved = _sample(unresolved, unresolved_count, seed + 1)
     output_dir.mkdir(parents=True, exist_ok=True)
+    combined = []
+    for task, chosen in (("VERIFY_PROPOSED_LINK", chosen_candidates),
+                         ("LOCATE_OR_EXPLAIN_UNRESOLVED", chosen_unresolved)):
+        for row in chosen:
+            identity = row["step_event_row_sha256"]
+            blind_id = hashlib.sha256(f"{seed}:{identity}".encode()).hexdigest()[:20]
+            combined.append({
+                "blind_sample_id": blind_id,
+                "review_task": task,
+                "step_file": row["step_file"],
+                "step_row": row["step_row"],
+                "step_event_row_sha256": identity,
+                "source_archive_member": row.get("source_archive_member", ""),
+                "proposed_raw_line_number_1_indexed": row.get("raw_line_number_1_indexed", ""),
+                "proposed_raw_line_sha256": row.get("raw_line_sha256", ""),
+                "reviewer_1_verdict": "",
+                "reviewer_2_verdict": "",
+                "adjudicator_verdict": "",
+                "review_notes": "",
+            })
+    ordered = sorted(combined, key=lambda item: item["blind_sample_id"])
     output_path = output_dir / "R1_LINEAGE_BLINDED_REVIEW.csv"
     with output_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
-        combined = []
-        for task, chosen in (("VERIFY_PROPOSED_LINK", chosen_candidates),
-                             ("LOCATE_OR_EXPLAIN_UNRESOLVED", chosen_unresolved)):
-            for row in chosen:
-                identity = row["step_event_row_sha256"]
-                blind_id = hashlib.sha256(f"{seed}:{identity}".encode()).hexdigest()[:20]
-                combined.append({
-                    "blind_sample_id": blind_id,
-                    "review_task": task,
-                    "step_file": row["step_file"],
-                    "step_row": row["step_row"],
-                    "step_event_row_sha256": identity,
-                    "source_archive_member": row.get("source_archive_member", ""),
-                    "proposed_raw_line_number_1_indexed": row.get("raw_line_number_1_indexed", ""),
-                    "proposed_raw_line_sha256": row.get("raw_line_sha256", ""),
-                    "reviewer_1_verdict": "",
-                    "reviewer_2_verdict": "",
-                    "adjudicator_verdict": "",
-                    "review_notes": "",
-                })
-        for row in sorted(combined, key=lambda item: item["blind_sample_id"]):
-            writer.writerow(row)
+        writer.writerows(ordered)
+
+    reviewer_files = {}
+    for reviewer_number in (1, 2):
+        verdict_field = f"reviewer_{reviewer_number}_verdict"
+        reviewer_path = output_dir / f"R1_LINEAGE_REVIEWER_{reviewer_number}.csv"
+        reviewer_fields = COMMON_FIELDS + [verdict_field, "review_notes"]
+        with reviewer_path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=reviewer_fields)
+            writer.writeheader()
+            for row in ordered:
+                writer.writerow({field: row.get(field, "") for field in reviewer_fields})
+        reviewer_files[f"reviewer_{reviewer_number}"] = {
+            "file": reviewer_path.name,
+            "sha256": hashlib.sha256(reviewer_path.read_bytes()).hexdigest(),
+            "rows": len(ordered),
+            "included_verdict_field": verdict_field,
+            "excluded_other_reviewer_verdict": f"reviewer_{3 - reviewer_number}_verdict",
+        }
     manifest = {
         "schema_version": "1.0.0",
         "source_archive_sha256": audit.get("archive_sha256"),
         "source_audit_schema_version": audit.get("schema_version"),
         "review_packet_sha256": hashlib.sha256(output_path.read_bytes()).hexdigest(),
+        "reviewer_files": reviewer_files,
         "generation_code_sha": code_sha,
         "seed": seed,
         "requested_candidate_sample": candidate_count,
@@ -80,7 +102,8 @@ def build_packet(audit_path: Path, output_dir: Path, *, seed: int = 20261230,
         "actual_unresolved_sample": len(chosen_unresolved),
         "sampled_tasks": dict(Counter(row["review_task"] for row in combined)),
         "reviewer_instructions": [
-            "Two reviewers independently verify every proposed raw-line link against the pinned archive.",
+            "Distribute reviewer 1 and reviewer 2 CSV files separately; never share a filled file or expose the other reviewer's verdict column.",
+            "Each reviewer independently verifies every proposed raw-line link against the pinned archive.",
             "For unresolved rows, reviewers record whether an exact source record can be located and the evidence used.",
             "Reviewers must not see verifier predictions, model scores or the graph/tabular arm outputs.",
             "A third independent adjudicator resolves disagreements; unknown remains unknown.",
