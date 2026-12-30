@@ -8,6 +8,8 @@ on:
       - "eval/inspect_synthchain_related_record.py"
       - "eval/acquire_synthchain_latest_release.py"
       - "eval/adapt_synthchain_v4.py"
+      - "eval/audit_synthchain_step_event_lineage.py"
+      - "tests/test_synthchain_step_event_lineage.py"
       - "docs/research/SYNTHCHAIN_V4_SCENARIO_SPLIT_MANIFEST.json"
       - ".github/workflows/synthchain-acquisition.yml"
 
