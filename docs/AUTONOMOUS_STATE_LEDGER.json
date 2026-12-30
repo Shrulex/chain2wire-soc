@@ -1,132 +1,132 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T06:38:22.773Z",
-  "last_audited_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-  "latest_release_tag": "v1.0.0-rc.5",
-  "latest_release_target_sha": "756aab9fbc4743a5d5c60dd2796235349a504411",
+  "updated_at": "2026-12-30T08:40:00Z",
+  "last_audited_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+  "latest_release_tag": "v1.0.0-rc.6",
+  "latest_release_target_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [],
   "last_ci_matrix": [
     {
-      "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
-      "run_id": 52694087861,
+      "workflow": "Chain2Wire-SOC CI",
+      "run_id": 52706704821,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087861"
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704821"
     },
     {
       "workflow": "Live CISA KEV feed compatibility",
-      "run_id": 52694087794,
+      "run_id": 52706704981,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087794"
-    },
-    {
-      "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
-      "run_id": 52694087747,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087747"
-    },
-    {
-      "workflow": "Chain2Wire-SOC optional GNN model tests",
-      "run_id": 52694087778,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087778"
-    },
-    {
-      "workflow": "Clean-clone release reproducibility",
-      "run_id": 52694087764,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087764"
-    },
-    {
-      "workflow": "Three-broker Redpanda HA and failover acceptance",
-      "run_id": 52694087766,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087766"
-    },
-    {
-      "workflow": "Chain2Wire-SOC CI",
-      "run_id": 52694087772,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087772"
-    },
-    {
-      "workflow": "Local LIVE TLS reverse-proxy acceptance",
-      "run_id": 52694087741,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087741"
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704981"
     },
     {
       "workflow": "Chain2Wire-SOC Dependency Security Audit",
-      "run_id": 52694087702,
+      "run_id": 52706704917,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087702"
-    },
-    {
-      "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
-      "run_id": 52694087724,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087724"
-    },
-    {
-      "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
-      "run_id": 52694087785,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087785"
-    },
-    {
-      "workflow": "Kubernetes LIVE manifest validation",
-      "run_id": 52694087759,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087759"
-    },
-    {
-      "workflow": "Deterministic verification provenance ablation",
-      "run_id": 52694087774,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087774"
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704917"
     },
     {
       "workflow": "Dual-runtime Compose integration",
-      "run_id": 52694087748,
+      "run_id": 52706704840,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087748"
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704840"
     },
     {
-      "workflow": "Dashboard Chromium browser E2E",
-      "run_id": 52694087757,
+      "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
+      "run_id": 52706704867,
       "status": "completed",
       "conclusion": "success",
-      "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087757"
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704867"
+    },
+    {
+      "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
+      "run_id": 52706704982,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704982"
+    },
+    {
+      "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
+      "run_id": 52706704902,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704902"
+    },
+    {
+      "workflow": "Three-broker Redpanda HA and failover acceptance",
+      "run_id": 52706704920,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704920"
+    },
+    {
+      "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
+      "run_id": 52706705058,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705058"
+    },
+    {
+      "workflow": "Clean-clone release reproducibility",
+      "run_id": 52706704930,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704930"
+    },
+    {
+      "workflow": "Local LIVE TLS reverse-proxy acceptance",
+      "run_id": 52706704865,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704865"
+    },
+    {
+      "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
+      "run_id": 52706704911,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704911"
+    },
+    {
+      "workflow": "Deterministic verification provenance ablation",
+      "run_id": 52706705121,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705121"
+    },
+    {
+      "workflow": "Kubernetes LIVE manifest validation",
+      "run_id": 52706704832,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704832"
+    },
+    {
+      "workflow": "Chain2Wire-SOC optional GNN model tests",
+      "run_id": 52706705122,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
+      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705122"
     }
   ],
   "security_audit": {
@@ -418,6 +418,41 @@
       "attack_recall_estimable": false,
       "no_cesnet_threshold_tuning": false,
       "interpretation": "Frozen graph model shows severe benign-domain shift (78.90% FPR). Validation-only W44-W46 temporal calibration reduces W47 FPR to 4.8193%, essentially equal to edge logistic 4.8143%; no graph advantage. CESNET contains no attack labels, so attack recall is not estimable."
+    },
+    "status": "NEGATIVE_RESULT_VERIFIED",
+    "current_main_rerun_id": 52706704902,
+    "current_main_rerun_status": "success",
+    "current_main_artifact_id": 18225426227,
+    "current_main_artifact_zip_sha256": "35f6ec387eee708ccc7959be173ef976dd37864ec720320e286a9ec83444cdae",
+    "current_main_report_sha256": "b248c188e60848e6aff9d083be0c4496ae95d5f889ce1377923aab3a18cf0078",
+    "current_main_predictions_sha256": "89a770ca5f2d336afaae24ea3921f23dd92ff80fd489d98833a84e2a80f87e2c",
+    "aggregate": {
+      "n": 166,
+      "repository_groups": 42,
+      "tfidf_macro_f1": 0.2815466929413669,
+      "tfidf_group_bootstrap_95": [
+        0.2290639706588258,
+        0.3392885919574873
+      ],
+      "qwen_macro_f1": 0.08953194953194953,
+      "qwen_group_bootstrap_95": [
+        0.04840944114971854,
+        0.12997522783813695
+      ],
+      "calibrated_icj_macro_f1": 0,
+      "calibrated_icj_group_bootstrap_95": [
+        0,
+        0
+      ],
+      "calibrated_icj_coverage": 0,
+      "calibrated_icj_human_review_rate": 1,
+      "calibrated_icj_abstentions": 166,
+      "raw_judge_forward_macro_f1": 0.07078853046594981,
+      "raw_judge_reverse_macro_f1": 0.11465015709183002,
+      "order_stable": 50,
+      "order_stable_fraction": 0.30120481927710846,
+      "repo_group_disjoint_per_fold": true,
+      "no_test_fold_used_for_training_or_selection": true
     }
   },
   "visibility_decision": "OWNER_AUTHORIZED_PUBLIC; live GitHub metadata confirms repository visibility=public.",
@@ -478,12 +513,12 @@
     "artifact_zip_sha256": "021dca536d4d136d729177330292c87de00e942a512317147a2df8e047b4c2aa"
   },
   "last_ci_matrix_summary": {
-    "head_sha": "bf67673958b20d47137028d78c35ac69d7f0f54b",
+    "head_sha": "2823365c86286cc82954810e1c6417d8bda8bf0b",
     "workflow_count": 15,
     "success": 15,
     "failure": 0,
     "in_progress": 0,
-    "completed_at": "2026-12-30T06:37:15Z"
+    "completed_at": "2026-12-30T08:39:06Z"
   },
   "security_audit_main_rc5": {
     "workflow_run_id": 52157230043,

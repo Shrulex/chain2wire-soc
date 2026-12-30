@@ -2,71 +2,40 @@
 
 ## Current audited snapshot — 30 December 2026
 
-**Audited main SHA:** bf67673958b20d47137028d78c35ac69d7f0f54b (exact main commit after PR #339).
-**Repository visibility:** public (confirmed from live GitHub metadata).
-**Open PRs:** 0.
-**Latest published prerelease:** [v1.0.0-rc.5](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.5), tag target `756aab9fbc4743a5d5c60dd2796235349a504411`. This remains a research/lab prerelease, not a production release.
+**Audited main SHA:** `2823365c86286cc82954810e1c6417d8bda8bf0b` (commit `release: advance immutable lab candidate to rc.6 (#342)`).
+**Repository visibility:** public. **Open PRs:** 0 at release-gate evaluation.
+**Latest published prerelease:** [v1.0.0-rc.6](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.6), annotated tag targets the exact audited SHA above. RC.6 is a research/lab candidate, not a production release.
 
-**Exact-main push acceptance:** **15/15 workflows successful, 0 failed, 0 in progress** on `bf67673958b20d47137028d78c35ac69d7f0f54b`. This matrix includes the current Playwright 1.66.1 dependency update merged in PR #339.
+**Exact-main acceptance:** 15/15 required push-triggered workflows completed successfully on this exact SHA; no failed or in-progress workflow remained at the release gate. Gate run [#52713606587](https://github.com/Shrulex/chain2wire-soc/actions/runs/52713606587) created the immutable tag and published RC.6.
 
-| Workflow | Run | Result |
-|---|---:|---|
-| Off-host encrypted PostgreSQL backup and cross-runner restore | [#52694087861](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087861) | success |
-| Live CISA KEV feed compatibility | [#52694087794](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087794) | success |
-| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#52694087747](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087747) | success |
-| Chain2Wire-SOC optional GNN model tests | [#52694087778](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087778) | success |
-| Clean-clone release reproducibility | [#52694087764](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087764) | success |
-| Three-broker Redpanda HA and failover acceptance | [#52694087766](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087766) | success |
-| Chain2Wire-SOC CI | [#52694087772](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087772) | success |
-| Local LIVE TLS reverse-proxy acceptance | [#52694087741](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087741) | success |
-| Chain2Wire-SOC Dependency Security Audit | [#52694087702](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087702) | success |
-| Keycloak OIDC identity lifecycle and RBAC integration | [#52694087724](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087724) | success |
-| TQH-C2 held-out encrypted-flow TTA evaluation | [#52694087785](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087785) | success |
-| Kubernetes LIVE manifest validation | [#52694087759](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087759) | success |
-| Deterministic verification provenance ablation | [#52694087774](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087774) | success |
-| Dual-runtime Compose integration | [#52694087748](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087748) | success |
-| Dashboard Chromium browser E2E | [#52694087757](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087757) | success |
+- [Chain2Wire-SOC CI — run #52706704821](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704821)
+- [Live CISA KEV feed compatibility — run #52706704981](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704981)
+- [Chain2Wire-SOC Dependency Security Audit — run #52706704917](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704917)
+- [Dual-runtime Compose integration — run #52706704840](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704840)
+- [TQH-C2 held-out flow interaction GraphSAGE evaluation — run #52706704867](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704867)
+- [TQH-C2 held-out encrypted-flow TTA evaluation — run #52706704982](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704982)
+- [Bastet real-data text-only vs ICJ triage evaluation — run #52706704902](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704902)
+- [Three-broker Redpanda HA and failover acceptance — run #52706704920](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704920)
+- [Off-host encrypted PostgreSQL backup and cross-runner restore — run #52706705058](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705058)
+- [Clean-clone release reproducibility — run #52706704930](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704930)
+- [Local LIVE TLS reverse-proxy acceptance — run #52706704865](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704865)
+- [Keycloak OIDC identity lifecycle and RBAC integration — run #52706704911](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704911)
+- [Deterministic verification provenance ablation — run #52706705121](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705121)
+- [Kubernetes LIVE manifest validation — run #52706704832](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704832)
+- [Chain2Wire-SOC optional GNN model tests — run #52706705122](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706705122)
 
-### Latest dual-runtime LIVE/DEMO evidence
+### Research findings and limits
 
-[Dual-runtime Compose run #52694087748](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087748) passed on the exact audited main SHA. Its LIVE artifact is [dual-runtime-live-compose-evidence, artifact #18217053562](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087748/artifacts/18217053562), SHA-256 `1fe82dbfd14a1056d9c83026ab76b5d818dff674fd5b10e911b65cff31d742b3`.
+- **R1 — BLOCKED_EXTERNAL / dataset NOT_ADMITTED.** SynthChain v4 adapter and archive integrity checks are complete, but 82,094 step-event rows still lack an exact source-record/line crosswalk. No event-level FPR, specificity, or graph-versus-tabular lift is claimed.
+- **R2 — BLOCKED_EXTERNAL / NOT_ADMITTED.** Four-case deterministic-verifier integration evidence reuses two base Forge and two base package executions, with runtime-derived labels. It is a mechanism test, not independent ground truth or a verifier-accuracy estimate. Independent execution groups, blinded reviewers, non-circular labels and custodian attestation remain outstanding.
+- **R3 — NEGATIVE_RESULT_VERIFIED.** Exact-main four-fold Bastet run [#52706704902](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704902), artifact [#18225426227](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704902/artifacts/18225426227): TF-IDF Macro-F1 0.2815467 (group-bootstrap 95% CI 0.2290640–0.3392886); text-only Qwen 0.5B 0.0895319 (0.0484094–0.1299752); calibrated ICJ Judge 0.0000000 (0–0), 0% coverage and 100% human review (166/166 abstained). Raw prompt-order diagnostic: forward 0.0707885, reverse 0.1146502; 50/166 (30.12%) stable. This is selected vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
+- **R4 — NEGATIVE_RESULT_VERIFIED.** On 11,528 held-out TQH-C2 flows, recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; TTA does not improve detection. `tta_adapted=false` remains mandatory.
+- **GraphSAGE transfer:** calibrated W47 benign FPR 4.8193% versus edge-logistic 4.8143%; no graph advantage demonstrated. CESNET is benign-only and cannot estimate attack recall.
+- **Production LIVE: NO-GO.** Independent penetration testing, PII review, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-host/multi-zone SLO validation, authenticated LIVE browser acceptance and operator sign-off remain external gates.
 
-- 600.016-second controlled mixed-load test; 9,600 accepted writes; 1,951 overview reads; 11,551 total HTTP requests.
-- p95 15.679 ms; p99 24.555 ms; zero dropped iterations, zero failed requests and zero transient retries.
-- Worker restarted during the burst; all 9,600 accepted writes persisted exactly once; post-restart backlog drain 0.00652 seconds.
-- DEMO and LIVE end-to-end, tenant/RLS, object-store/Kafka isolation, recovery, security, and cleanup checks passed.
+**Completion verdict:** repository-executable engineering and automated lab acceptance are green on the exact RC.6 target SHA. The full research and production programme is not 100% complete. RC.6 is not production certification and does not prove the central cross-layer research hypothesis.
 
-**Evidence boundary:** this is an ephemeral, single-host GitHub Actions lab benchmark with synthetic telemetry. It is not production capacity, externally operated disaster recovery, multi-host/multi-zone failover, external TLS or production SLO certification.
-
-### Research and production verdict
-
-- **R1 remains BLOCKED_EXTERNAL / dataset NOT_ADMITTED.** The SynthChain v4 positive-only adapter and archive integrity checks pass, but exact step-event-to-source-record crosswalk is missing. No paired graph-versus-tabular efficacy claim is supported.
-- **R2 remains BLOCKED_EXTERNAL.** Independent execution groups, blinded human labels, a distinct adjudicator and independent custodian attestation are not present. Fixture-only scoring is not research evidence.
-- **R3 remains a verified negative result.** Calibrated ICJ coverage is 0%; 100% of rows route to human review. Do not claim automated triage lift.
-- **R4 remains a verified negative result.** Held-out TTA shows no detection lift; `tta_adapted=false` remains locked and TTA is not integrated into live scoring.
-- **GraphSAGE transfer remains non-positive.** Temporal calibration brings W47 benign FPR to approximately 4.8193%, essentially equal to edge-logistic at 4.8143%; CESNET has no attack labels.
-- **Production LIVE remains NO-GO** pending independent penetration test/retest, PII review, external identity/secrets/DNS/TLS governance, independently administered off-host recovery and key custody, multi-host/multi-zone failover, authenticated LIVE browser acceptance, and operator sign-off.
-
-**Completion decision:** repository engineering and automated lab acceptance are green on the exact main SHA. The full research and production programme is **not 100% complete** because R1/R2 and production gates require independent external evidence that cannot be generated honestly by repository-only automation. Preserve this distinction; do not promote RC.5 to production or claim the central research hypothesis is proven.
-
-### Research evidence
-
-- **R1 — adapter verified; paired experiment BLOCKED_EXTERNAL.** SynthChain v4 archive SHA-256 b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893. Adapter run #52146687533; adapter output SHA-256 ea2b90b1b9cdd5e0de73b20926c7637524a2094e7bf47e9cd8b908cc1e06b1e4. Counts: 2,152 IOC_POSITIVE; 685 non-literal UNKNOWN; 4 blank UNKNOWN; 78 Parquet UNKNOWN. Seven whole-scenario folds validate. The 82,094 step-event rows lack an exact source-row crosswalk; no event-level detector metric, FPR or lift is claimed.
-- **R2 — BLOCKED_EXTERNAL.** PR #328 merged the intake validator, blinded-review protocol, custodian attestation schema and scorer/bootstrap tests. Synthetic tests are FIXTURE_ONLY; no human labels are admitted. Handoff commands are in docs/research/R2_SCORING_AND_CUSTODIAN_HANDOFF.md.
-- **R3 — NEGATIVE_RESULT_VERIFIED.** Current exact-main run #52157230008 passed; artifact ZIP SHA-256 9315697f3a405268b210d8f8781a73b69542e1a3185efdeba4fb23506ad05745; report SHA-256 aed1614d04dd38dca2af11985f3f847fac3555b57f97d93c06be6c13f6e74781. On 166 findings/42 repository groups: TF-IDF Macro-F1 0.2815467 (95% CI 0.2290640–0.3392886); text-only Qwen 0.0895319 (0.0484094–0.1299752); calibrated ICJ 0.0000000 (0–0), 0% coverage, 100% human review, all 166 rows abstained. Vulnerability-finding taxonomy classification only, not end-to-end SOC incident triage.
-- **R4 — NEGATIVE_RESULT_VERIFIED.** Current exact-main TTA run #52157230075 passed; artifact ZIP SHA-256 354e001b72192ab9f3a4afe5825a5112f4347679b54d0f73d36ac4ace1d9739a; report SHA-256 d40c38eef99ed9782e9c7c84c44d2c33fdfe321bb77aaddc2de5b605160293e1. On 11,528 TQH-C2 flows, frozen and gated TTA identical: recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421. tta_adapted=false remains locked. CESNET has no attack labels.
-- **GraphSAGE transfer:** Current run #52157230021; frozen CESNET known-service benign FPR 78.8984% versus edge-logistic 8.0074%. Validation-only W44–W46 calibration and untouched W47 test: GraphSAGE 4.8193% versus edge-logistic 4.8143%. CESNET is benign-only; attack recall is not estimable.
-- **Dual-runtime Compose:** Current run #52157230041 passed. LIVE artifact ZIP SHA-256 f6ab4ab049c0ea251655db2b76087601ce1c46f630b86769fb9e399b15bf2bab. 9,600 writes, 1,951 reads, 11,551 HTTP requests, zero drops/failures/retries; p95 65.406 ms, p99 166.681 ms; worker restart; backlog drain 0.00832 s. Single-host ephemeral CI only.
-
-### Production and operator boundary
-
-Operator runbooks exist for readiness, sign-off, offsite backup, key custody/rotation, OIDC, TLS reverse proxy and operations. External acceptance remains required: independent penetration test/retest; external IdP/DNS/TLS/secrets governance; independently administered off-host DR and offline key custody; multi-host/multi-zone failover and SLO validation; authenticated LIVE browser acceptance; monitoring/incident-response ownership and operator sign-off. Production LIVE remains **NO-GO**.
-
-### Release and snapshot semantics
-
-RC.5 is published and targets `756aab9fbc4743a5d5c60dd2796235349a504411`; this later audit snapshot is main SHA `b9fb020299dc67a7fe4f4aba5e35c4c7ee26fa2d`. No production v1.0.0 release is claimed. This report and ledger identify the audited parent SHA; the containing PR merge commit and its exact-head workflow matrix must be reported separately.
-
----
+## Historical project-status snapshot (superseded; retained as audit trail)
 ## Historical project-status snapshot (superseded by the exact-main section above)
 
 The material below records earlier PR #323/#324 and PR #319 baselines. Its commit SHAs, release-tag state, workflow counts and historical metrics must not be interpreted as the current main/release status. They are retained as an audit trail.
