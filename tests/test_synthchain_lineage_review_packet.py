@@ -41,3 +41,32 @@ def test_blinded_review_packet_is_deterministic_and_hash_only(tmp_path):
     assert len(rows_out) == 9
     assert all(not row["reviewer_1_verdict"] and not row["reviewer_2_verdict"] for row in rows_out)
     assert "raw event content" not in packet.read_text(encoding="utf-8")
+
+def test_reviewers_receive_separate_files_without_each_others_verdicts(tmp_path):
+    rows = []
+    for index in range(3):
+        rows.append({
+            "step_event_row_sha256": f"{index:064x}",
+            "step_file": "SC4/OUTBOUND_CONN.csv",
+            "step_row": index + 2,
+            "source_archive_member": "sanidata/sc4/zeek_dns.csv",
+            "raw_line_number_1_indexed": index + 1,
+            "raw_line_sha256": f"{index + 10:064x}",
+            "status": "CANDIDATE_UNIQUE",
+        })
+    audit = tmp_path / "audit.json"
+    audit.write_text(json.dumps({"archive_sha256": "b" * 64, "schema_version": "1.0.0", "rows": rows}), encoding="utf-8")
+    out = tmp_path / "review"
+    manifest = build_packet(audit, out, candidate_count=3, unresolved_count=0)
+    with (out / "R1_LINEAGE_REVIEWER_1.csv").open(encoding="utf-8", newline="") as handle:
+        reviewer_1 = list(csv.DictReader(handle))
+    with (out / "R1_LINEAGE_REVIEWER_2.csv").open(encoding="utf-8", newline="") as handle:
+        reviewer_2 = list(csv.DictReader(handle))
+    assert len(reviewer_1) == len(reviewer_2) == 3
+    assert "reviewer_1_verdict" in reviewer_1[0]
+    assert "reviewer_2_verdict" not in reviewer_1[0]
+    assert "reviewer_2_verdict" in reviewer_2[0]
+    assert "reviewer_1_verdict" not in reviewer_2[0]
+    assert {row["blind_sample_id"] for row in reviewer_1} == {row["blind_sample_id"] for row in reviewer_2}
+    assert manifest["reviewer_files"]["reviewer_1"]["sha256"]
+    assert manifest["reviewer_files"]["reviewer_2"]["sha256"]
