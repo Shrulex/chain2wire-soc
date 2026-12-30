@@ -204,3 +204,39 @@ Before changing this document's verdict:
 - [ ] Research/detection limitations are separately accepted; no unsupported efficacy claim is used to justify production.
 
 **Current verdict remains: NO-GO for production LIVE.** This is an evidence-based boundary, not a claim that the repository has no production-oriented engineering.
+
+
+## 3.8 Track C revalidation against main snapshot b7c9c68285731ec82e54ac20a545d3b5de380919 (30 December 2026, 14:52 UTC)
+
+This section records the repository and hosted-service state observed after the prior evidence refresh. The snapshot is the parent/main commit reviewed before this documentation-only refresh; workflow IDs below are tied to that exact SHA.
+
+### Exact-main automated evidence
+
+The following GitHub Actions runs completed successfully on `b7c9c68285731ec82e54ac20a545d3b5de380919`:
+
+- Track C evidence-integrity check: [run #52774361385](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361385) — PASS.
+- Keycloak OIDC identity lifecycle and RBAC integration: [run #52774361386](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361386) — PASS; disposable local Keycloak integration only.
+- Off-host encrypted PostgreSQL backup and cross-runner restore: [run #52774361396](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361396) — PASS; the workflow's S3 endpoint is a local Moto emulator and the recovery runner is GitHub-hosted, not an independently administered production storage account or recovery host.
+- Three-broker Redpanda HA/failover: [run #52774361372](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361372) — PASS; disposable CI broker cluster, not independent production zones.
+- Local LIVE TLS reverse-proxy acceptance: [run #52774361500](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361500) — PASS; local/internal CA only.
+- Kubernetes LIVE manifest validation: [run #52774361667](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361667) — PASS; schema/manifest validation, not a provisioned cluster.
+- Dependency/security audit: [run #52774361378](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361378) — PASS; automated repository/dependency checks, not an independent penetration test.
+
+The exact-main repository CI workflow [run #52774361536](https://github.com/Shrulex/chain2wire-soc/actions/runs/52774361536) FAILED. Its single failing assertion is in `tests/test_final_status_report.py::test_final_status_matches_machine_readable_ledger_and_git_metadata`: the final-status test expects PR identifiers {360, 363, 367}, while the machine-readable ledger's actual set differs. The run reports 1 failed, 1,004 passed and 46 skipped. This is a release/report consistency failure, not a Track C security-control failure; it remains a real red CI result and must be resolved by the owner of the final-status ledger before a clean release. It is not acceptable to weaken or skip the assertion.
+
+The dashboard Chromium browser workflow was not triggered by this documentation-only main commit. The existing Playwright workflow exercises a local read-only DEMO API and checks that the LIVE page remains locked without an operator token. It does not yet constitute authenticated browser acceptance against an external LIVE deployment. Do not cite it as C5 production acceptance.
+
+### Hosted Render state rechecked
+
+Both Chain2Wire-SOC services remain on Render Free in Singapore with one instance and public IP allow-list `0.0.0.0/0`:
+
+- Dashboard: `srv-dcd9ut3l550s73cnl4mg`, [public URL](https://chain2wire-soc-dashboard-y299.onrender.com), auto-deploy on checks passing.
+- API: `srv-dcd9udbl550s73cnj040`, [public URL](https://chain2wire-soc-api-y299.onrender.com), auto-deploy on checks passing.
+
+The latest observed successful deploy/build events for both services still reference commit `9cb2db493f14fdb93ff1a53d33a380693114c9b9` (30 December 2026, 13:08–13:09 UTC), not the reviewed main SHA. Both remain a publicly reachable synthetic/read-only showcase; their configuration and deployment are not an authenticated LIVE target. No Render service settings were changed during this revalidation.
+
+### Gate-state interpretation
+
+This revalidation strengthens the repository evidence for C2/C3/C4 engineering but does not change any external gate state. CI's local Keycloak, TLS, Moto S3 and Redpanda exercises cannot prove external ownership, independent custody, multi-zone resilience, alert delivery/on-call ownership, independent security review or independent sign-off. C5 remains blocked because no operator-provisioned authenticated LIVE browser target was supplied.
+
+**Verdict remains: NO-GO for production LIVE.**
