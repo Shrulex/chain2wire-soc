@@ -25,6 +25,17 @@ This runbook coordinates the already-frozen R1 and R2 protocols. It does not rep
 4. Provide the pinned public SynthChain v4 archive reference and SHA-256 from the R1 protocol. Reviewers must independently verify each proposed locator against source bytes.
 5. Keep all model/detector outputs and graph/tabular arm outputs withheld.
 
+
+### Exact current R1 packet
+
+Use workflow [#52776958182](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182), artifact [#18251906308](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182/artifacts/18251906308). Artifact ZIP SHA-256: `5cdadd9d69ee831743c61e2bb8322b22eccef01449301a1b7a44acae04f0d903`.
+
+Expected reviewer file hashes:
+- Reviewer 1: `6abffc376af66ac4ae24c2f1b43fd6a5836bcf430dd33915e7382aacaf8f4e7e`
+- Reviewer 2: `e6493d6f08bffb7516a2257204e8b0aeb493b967de0a2e8bfec28f794c7b4c19`
+
+Verify each downloaded file against its expected hash before distribution. If the artifact or file hash differs, stop and inspect the workflow manifest; do not silently replace the pinned packet. The source archive SHA-256 is `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
+
 ### Reviewer task
 
 For each row, preserve `blind_sample_id` and all source locator/hash fields unchanged. Fill only the assigned reviewer verdict field and review notes.
