@@ -25,6 +25,7 @@ ARMS = (
 )
 PREDICTION_COLUMNS = ("execution_group_id", "arm", "prediction")
 METRICS = ("macro_f1", "precision", "recall", "false_positive_rate", "accuracy")
+MIN_GROUPS_PER_CLASS = 10
 
 
 def sha256(path: Path) -> str:
@@ -81,8 +82,12 @@ def _bootstrap(
         raise ValueError("bootstrap requires test groups and at least 100 resamples")
     positive_groups = [item for item in groups if item[1] == 1]
     negative_groups = [item for item in groups if item[1] == 0]
-    if not positive_groups or not negative_groups:
-        raise ValueError("stratified group bootstrap requires both malicious and benign groups")
+    if len(positive_groups) < MIN_GROUPS_PER_CLASS or len(negative_groups) < MIN_GROUPS_PER_CLASS:
+        raise ValueError(
+            "stratified group bootstrap requires at least "
+            f"{MIN_GROUPS_PER_CLASS} independent groups per class; "
+            f"received malicious={len(positive_groups)}, benign={len(negative_groups)}"
+        )
     rng = random.Random(seed)
     samples: dict[str, list[float]] = {f"{arm}.{metric}": [] for arm in ARMS for metric in METRICS}
     samples["paired_delta.combined_minus_score_only.macro_f1"] = []
@@ -186,6 +191,7 @@ def score(intake_path: Path, protocol_path: Path, attestation_path: Path,
         "bootstrap_method": {
             "unit": "independent execution group",
             "sampling": "class-stratified cluster bootstrap with replacement",
+            "minimum_groups_per_class": MIN_GROUPS_PER_CLASS,
             "class_group_counts_preserved": {
                 "malicious": sum(item[1] == 1 for item in scored_groups),
                 "benign": sum(item[1] == 0 for item in scored_groups),
