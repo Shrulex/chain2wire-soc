@@ -36,14 +36,13 @@
 
 ## Slide 7 — R1 SynthChain dataset audit
 - Publisher describes 593,729 normalized records, seven scenarios, eleven sources and 2,919 unique positive IOC references.
-- Audit: 2,152 literal positive matches; 685 non-literal UNKNOWN; four blank UNKNOWN; 78 Parquet/binary UNKNOWN.
-- Exact-field audit: 2,619 unique candidate links (3.19%), 77,157 no exact candidate, 2,312 insufficient identifiers, six unsupported rows; zero reverse collisions.
-- Shared-precision fallback with a complete five-field network tuple recovered no additional unique links.
-- All 2,619 candidates are SC4 `OUTBOUND_CONN` rows from Zeek DNS/HTTP/file logs; no AUTH/INSTALL/DOWNLOAD/EXFIL row linked.
-- 74,257 Suricata `eve.json` rows remain unmatched.
-- A 100-candidate / 100-unresolved review sample is split into separate reviewer files; independent decisions and custodian attestation remain outstanding.
+- IOC line audit: 2,152 literal positive matches; 685 non-literal UNKNOWN; four blank UNKNOWN; 78 Parquet/binary UNKNOWN.
+- UTC-normalized step-lineage audit [#52771915241](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771915241): 28,910 unique candidates (35.22%), 5,144 ambiguous, 45,722 no candidate, 2,312 insufficient identifiers, six unsupported; zero reverse collisions.
+- Unique candidates: 26,287 Suricata `eve.json` OUTBOUND_CONN, 2,619 Zeek OUTBOUND_CONN, and four Azure process rows.
+- Shared-precision truncation (never rounding) added 824 unique and 107 ambiguous candidates; it requires the full five-field network tuple.
+- 42,826 `eve.json` rows still have no timestamp bucket. Ambiguous/unresolved rows remain unknown.
+- PR #361 separates blinded reviewer files and includes ambiguous rows; regenerate the packet against the latest audit before external distribution. No independent decisions or custodian attestation yet.
 - Paired graph/tabular experiment remains unadmitted; no FPR/detection-lift claim is made.
-
 ## Slide 8 — R2 deterministic verifier evaluation
 - Existing four-case mechanism test reuses two Forge and two package execution pairs.
 - Labels are derived from verifier evidence; therefore accuracy is circular.
