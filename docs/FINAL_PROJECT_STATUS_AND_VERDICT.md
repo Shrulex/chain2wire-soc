@@ -2,6 +2,7 @@
 
 **Assessment date:** 30 December 2026  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
+**Repository visibility:** public  
 **Audited main SHA:** 9cb2db493f14fdb93ff1a53d33a380693114c9b9  
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7)  
 **RC.7 tag object:** `93ce571d352bfba5ab1efea069d11b327679f56d` (annotated, unsigned); target commit is the exact main SHA above. RC.6 remains unchanged and immutable.  
@@ -16,7 +17,7 @@ Chain2Wire-SOC is a substantial research/lab SOC platform with a dual DEMO/LIVE 
 
 **Research status: incomplete.** R1 and R2 remain blocked by independent data/ground-truth requirements. R3 remains a negative ICJ result. R4 shows no detection lift and remains quarantined from LIVE scoring. The GraphSAGE transfer experiment does not demonstrate a graph advantage.
 
-**Production LIVE: NO-GO.** Independent security testing, external identity and secrets governance, off-site disaster recovery and key custody, multi-host/multi-zone validation, authenticated LIVE acceptance, and operator sign-off remain outstanding.
+**Production LIVE remains **NO-GO**.** Independent security testing, external identity and secrets governance, off-site disaster recovery and key custody, multi-host/multi-zone validation, authenticated LIVE acceptance, and operator sign-off remain outstanding.
 
 Do not describe the entire project as 100% complete, claim the central hypothesis is proven, or call RC.7 production certified.
 
