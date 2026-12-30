@@ -37,11 +37,10 @@
 ## Slide 7 — R1 SynthChain dataset audit
 - Publisher describes 593,729 normalized records, seven scenarios, eleven sources and 2,919 unique positive IOC references.
 - IOC line audit: 2,152 literal positive matches; 685 non-literal UNKNOWN; four blank UNKNOWN; 78 Parquet/binary UNKNOWN.
-- Conservative exact-field audit [#52771496684](https://github.com/Shrulex/chain2wire-soc/actions/runs/52771496684): 2,619 unique candidates (3.19%), all SC4 Zeek; zero reverse collisions.
-- UTC-normalized/shared-precision sensitivity audit [#52772629560](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560): 28,910 candidates, 5,144 ambiguous, 45,722 no candidate, 2,312 insufficient identifiers, six unsupported; zero reverse collisions.
-- All 2,619 conservative candidates are a subset of the expanded set; expanded policy adds 26,291 candidates, mostly SC4 Suricata `eve.json`. It remains sensitivity-only pending publisher timestamp-semantics confirmation and independent review.
-- Ambiguous/unresolved rows remain unknown; see the R1 timestamp-semantics sensitivity report.
-- Final separate reviewer files are ready in artifact [#18249278245](https://github.com/Shrulex/chain2wire-soc/actions/runs/52772629560/artifacts/18249278245); distribute them separately. No independent decisions or custodian attestation yet.
+- Latest paired-policy audit [#52776958182](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182): conservative naive-distinct policy finds 2,623 unique candidates (2,619 Zeek plus four Azure process); UTC policy finds 28,910 unique candidates and 5,144 ambiguous rows.
+- All 2,623 conservative candidates are shared; UTC adds 26,287 Suricata EVE candidates. UTC-only links remain sensitivity-only pending publisher timestamp-semantics confirmation and independent review.
+- Reviewer packet contains 100 candidate, 100 ambiguous and 100 unresolved tasks per reviewer in separate 300-row CSVs; no independent decisions or custodian attestation yet.
+- Ambiguous/unresolved rows remain unknown; see the R1 timestamp-policy comparison and review handoff report.
 - Paired graph/tabular experiment remains unadmitted; no FPR/detection-lift claim is made.
 ## Slide 8 — R2 deterministic verifier evaluation
 - Existing four-case mechanism test reuses two Forge and two package execution pairs.
