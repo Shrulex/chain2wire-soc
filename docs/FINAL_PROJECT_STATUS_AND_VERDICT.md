@@ -2,7 +2,7 @@
 
 ## Current audited snapshot — 30 December 2026
 
-**Audited main SHA:** `2823365c86286cc82954810e1c6417d8bda8bf0b` (commit `release: advance immutable lab candidate to rc.6 (#342)`).
+**Audited main SHA:** 2823365c86286cc82954810e1c6417d8bda8bf0b (commit `release: advance immutable lab candidate to rc.6 (#342)`).
 **Repository visibility:** public. **Open PRs:** 0 at release-gate evaluation.
 **Latest published prerelease:** [v1.0.0-rc.6](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.6), annotated tag targets the exact audited SHA above. RC.6 is a research/lab candidate, not a production release.
 
@@ -26,12 +26,12 @@
 
 ### Research findings and limits
 
-- **R1 — BLOCKED_EXTERNAL / dataset NOT_ADMITTED.** SynthChain v4 adapter and archive integrity checks are complete, but 82,094 step-event rows still lack an exact source-record/line crosswalk. No event-level FPR, specificity, or graph-versus-tabular lift is claimed.
+- **R1 — adapter verified; paired experiment BLOCKED_EXTERNAL.** SynthChain v4 adapter and archive integrity checks are complete, but 82,094 step-event rows still lack an exact source-record/line crosswalk. Dataset admission remains NOT_ADMITTED. The byte-level IOC audit resolves 2,152 IOC_POSITIVE literal text-line matches; 685 non-literal UNKNOWN; 4 blank UNKNOWN; and 78 Parquet UNKNOWN (binary offsets). These UNKNOWN categories are not benign labels. No event-level detector metric, FPR or lift is claimed.
 - **R2 — BLOCKED_EXTERNAL / NOT_ADMITTED.** Four-case deterministic-verifier integration evidence reuses two base Forge and two base package executions, with runtime-derived labels. It is a mechanism test, not independent ground truth or a verifier-accuracy estimate. Independent execution groups, blinded reviewers, non-circular labels and custodian attestation remain outstanding.
 - **R3 — NEGATIVE_RESULT_VERIFIED.** Exact-main four-fold Bastet run [#52706704902](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704902), artifact [#18225426227](https://github.com/Shrulex/chain2wire-soc/actions/runs/52706704902/artifacts/18225426227): TF-IDF Macro-F1 0.2815467 (group-bootstrap 95% CI 0.2290640–0.3392886); text-only Qwen 0.5B 0.0895319 (0.0484094–0.1299752); calibrated ICJ Judge 0.0000000 (0–0), 0% coverage and 100% human review (166/166 abstained). Raw prompt-order diagnostic: forward 0.0707885, reverse 0.1146502; 50/166 (30.12%) stable. This is selected vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
 - **R4 — NEGATIVE_RESULT_VERIFIED.** On 11,528 held-out TQH-C2 flows, recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; TTA does not improve detection. `tta_adapted=false` remains mandatory.
 - **GraphSAGE transfer:** calibrated W47 benign FPR 4.8193% versus edge-logistic 4.8143%; no graph advantage demonstrated. CESNET is benign-only and cannot estimate attack recall.
-- **Production LIVE: NO-GO.** Independent penetration testing, PII review, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-host/multi-zone SLO validation, authenticated LIVE browser acceptance and operator sign-off remain external gates.
+- **Production LIVE remains **NO-GO**.** Independent penetration testing, PII review, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-host/multi-zone SLO validation, authenticated LIVE browser acceptance and operator sign-off remain external gates.
 
 **Completion verdict:** repository-executable engineering and automated lab acceptance are green on the exact RC.6 target SHA. The full research and production programme is not 100% complete. RC.6 is not production certification and does not prove the central cross-layer research hypothesis.
 
