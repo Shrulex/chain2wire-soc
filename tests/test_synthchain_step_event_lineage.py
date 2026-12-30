@@ -14,17 +14,17 @@ RAW_PATH = "SynthChain-CCS26-AE/sanidata/sc1/windows/proc.csv"
 SOURCE_FILE = "/Users/researcher/sanidata/sc1/windows/proc.csv"
 
 
-def _fixture(tmp_path, *, raw_rows=1, step_rows=1):
+def _fixture(tmp_path, *, raw_rows=1, step_rows=1, raw_timestamp="2026-01-01T00:00:00Z", step_timestamp="2026-01-01T00:00:00+00:00"):
     raw = io.StringIO(newline="")
     writer = csv.writer(raw)
     writer.writerow(["timestamp", "ProcessId", "CommandLine", "User"])
     for _ in range(raw_rows):
-        writer.writerow(["2026-01-01T00:00:00Z", "42", "python setup.py", "builder"])
+        writer.writerow([raw_timestamp, "42", "python setup.py", "builder"])
     step = io.StringIO(newline="")
     writer = csv.writer(step)
     writer.writerow(["ts", "source", "step", "cmdline", "user", "pid", "source_file"])
     for _ in range(step_rows):
-        writer.writerow(["2026-01-01T00:00:00+00:00", "azure_process", "INSTALL",
+        writer.writerow([step_timestamp, "azure_process", "INSTALL",
                          "python setup.py", "builder", "42", SOURCE_FILE])
     raw_bytes, step_bytes = raw.getvalue().encode(), step.getvalue().encode()
     archive_path = tmp_path / "archive.zip"
@@ -51,7 +51,7 @@ def test_exact_unique_event_linkage_candidate(tmp_path):
     assert result["status_counts"] == {"CANDIDATE_UNIQUE": 1}
     assert result["exact_one_to_one_candidate_rows"] == 1
     assumption = result["timestamp_normalization_assumption"]
-    assert assumption["naive_iso_policy"] == "interpret as UTC for candidate generation"
+    assert assumption["naive_iso_policy"] == "utc"
     assert assumption["status"] == "ASSUMPTION_REQUIRES_INDEPENDENT_REVIEW"
     assert assumption["paper_url"] == "https://arxiv.org/abs/2603.16694"
     row = result["rows"][0]
