@@ -1,5 +1,8 @@
 ## Current verified engineering and research status — 27 December 2026
 
+> **Current reconciliation — 30 December 2026.** The exact main commit after PR #339 is `bf67673958b20d47137028d78c35ac69d7f0f54b`; all 15 push-triggered workflows passed on that SHA. The dashboard Playwright dependency is now 1.66.1, with exact-head Core CI, dependency/security audit, Chromium E2E and dual-runtime checks passed before merge. Latest LIVE/DEMO evidence: [run #52694087748](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087748), 600.016 seconds, 9,600 accepted writes, 1,951 overview reads, p95 15.679 ms, p99 24.555 ms, zero dropped iterations/failed requests/retries, and 0.00652-second post-restart backlog drain. This remains single-host synthetic CI evidence, not production certification. R1 remains blocked by the missing SynthChain source-row crosswalk; R2 remains blocked by independent blinded human adjudication and custodian attestation; R3/R4 remain negative results; production LIVE remains NO-GO. These limitations are intentional and must not be converted into positive claims. See [the current final status and verdict](FINAL_PROJECT_STATUS_AND_VERDICT.md) and [machine-readable ledger](AUTONOMOUS_STATE_LEDGER.json).
+
+
 **Merged main commit:** `4b35f0fb44e15bf63c1e3350287820254217b20d` (squash merge of PR #323; PR head `6ab6e57b45a30a52d2a22abcfbaf345744d8067b`). The PR head passed **14/14 check-runs across 8 workflows** before merge. The expanded LIVE mixed-load acceptance passed on that exact PR head.
 
 - 600.001-second mixed workload; 9,599 accepted telemetry writes; 0 dropped iterations, 0 failed requests and 0 transient retries.

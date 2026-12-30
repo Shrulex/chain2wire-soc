@@ -1,7 +1,7 @@
 # Chain2Wire-SOC — Service User and Operator Manual
 
 **Status:** operator guide for the merged dual-runtime implementation on `main`.  
-**Last checked:** 27 December 2026.  
+**Last checked:** 30 December 2026.  
 **Merged application baseline:** `b0170de2c77e9ad01d979889a9cde88c0c12e913` (PR #319). PR #319's PostgreSQL LIVE TTA control-plane changes passed exact-head PostgreSQL 17.6 integration (25/25), all 13 PR-head checks and the 16/16 post-merge push workflow matrix. PR #322 subsequently reconciled the main reports; the public Render deployment remains a synthetic read-only showcase and LIVE remains a lab-only profile, not production certification. The public Render surface remains a synthetic read-only showcase; this is controlled lab/CI evidence, not production certification.
 
 ## Current acceptance boundary — 27 December 2026
@@ -299,3 +299,5 @@ PR #319 adds the PostgreSQL-backed LIVE TTA control-plane endpoint. It validates
 ## LIVE concurrency retest — 27 December 2026
 
 The PR #324 exact-head retest [#52078862711](https://github.com/Shrulex/chain2wire-soc/actions/runs/52078862711) passed the expanded 600-second mixed workload after moving synchronous PostgreSQL/S3/Kafka work out of the async ASGI event loop. It recorded 9,600 accepted writes, zero dropped iterations, zero failed requests, zero transient retries, 1,951 overview reads, 100% checks, p95 22.758 ms, p99 128.839 ms and maximum 322.010 ms. The worker restarted during the burst; all acknowledged writes persisted exactly once and backlog drained in 0.0091 seconds. This remains single-host ephemeral CI evidence, not production capacity or DR certification.
+**Current reconciliation — 30 December 2026:** exact main SHA `bf67673958b20d47137028d78c35ac69d7f0f54b`; 15/15 exact-main push workflows passed. PR #339 updated dashboard Playwright to 1.66.1 and passed exact-head CI, security/dependency audits, Chromium E2E and dual-runtime integration before merge. The latest LIVE/DEMO lab run [#52694087748](https://github.com/Shrulex/chain2wire-soc/actions/runs/52694087748) passed its full 600.016-second mixed-load, worker-restart, persistence, backup, tenant/RLS and isolation checks: 9,600 accepted writes, 1,951 overview reads, p95 15.679 ms, p99 24.555 ms, zero drops/failures/retries and 0.00652-second backlog drain. This remains single-host synthetic CI evidence, not production capacity or certification. R1/R2 external research gates remain blocked; production LIVE remains NO-GO. See [current final status](FINAL_PROJECT_STATUS_AND_VERDICT.md).
+
