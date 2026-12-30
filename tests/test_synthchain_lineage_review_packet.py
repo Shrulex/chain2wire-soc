@@ -62,3 +62,36 @@ def test_ambiguous_and_reverse_collision_rows_enter_unresolved_review_sample(tmp
         "AMBIGUOUS_MULTIPLE_RAW_RECORDS": 1,
         "REVERSE_COLLISION": 1,
     }
+
+
+def test_reviewer_packets_are_separated_and_include_verified_line_fields(tmp_path):
+    rows = [{
+        "step_event_row_sha256": "a" * 64,
+        "step_file": "SC4/OUTBOUND_CONN.csv",
+        "step_row": 10,
+        "source_archive_member": "sanidata/sc4/eve.json",
+        "raw_line_number_1_indexed": 100,
+        "raw_line_sha256": "b" * 64,
+        "timestamp_match_mode": "EXACT_TIMESTAMP",
+        "status": "CANDIDATE_UNIQUE",
+    }]
+    audit = tmp_path / "audit.json"
+    audit.write_text(json.dumps({"archive_sha256": "c" * 64, "schema_version": "1.0.0", "rows": rows}), encoding="utf-8")
+    output = tmp_path / "review"
+    manifest = build_packet(audit, output, candidate_count=1, unresolved_count=0)
+    assert manifest["schema_version"] == "1.1.0"
+    assert manifest["candidate_match_mode_counts"] == {"EXACT_TIMESTAMP": 1}
+    assert manifest["sampled_status_counts"]["candidate"] == {"CANDIDATE_UNIQUE": 1}
+    for reviewer_number in (1, 2):
+        path = output / f"R1_LINEAGE_REVIEWER_{reviewer_number}.csv"
+        with path.open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            rows_out = list(reader)
+            fields = reader.fieldnames
+        assert len(rows_out) == 1
+        assert f"reviewer_{reviewer_number}_verdict" in fields
+        assert f"reviewer_{3 - reviewer_number}_verdict" not in fields
+        assert "verified_source_archive_member" in fields
+        assert "verified_raw_line_number_1_indexed" in fields
+        assert "verified_raw_line_sha256" in fields
+        assert rows_out[0]["verified_source_archive_member"] == ""
