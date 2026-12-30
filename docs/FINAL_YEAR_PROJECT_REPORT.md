@@ -6,6 +6,8 @@ Chain2Wire-SOC is an evidence-oriented security operations platform for investig
 
 The project investigates whether cross-layer provenance correlation combined with deterministic verification can improve multi-stage attack detection and reduce false-positive SOC decisions. **The central research hypothesis is not established by the available experiments.** R1 and R2 remain untested on admissible independent evidence; R3 and R4 produced negative results that are preserved in this report.
 
+**Repository evidence snapshot (30 December 2026, 20:02 UTC):** main `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. Twelve of fifteen exact-main validation workflows had passed; the GraphSAGE, Bastet ICJ and Dual-runtime Compose workflows were still running. This snapshot is not a completed release gate. RC.7 remains pinned to its original target SHA `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. Production LIVE remains NO-GO; local CI evidence is not external operational acceptance.
+
 ## 1. Objectives
 
 1. Build a reproducible SOC platform for multi-source security telemetry.
