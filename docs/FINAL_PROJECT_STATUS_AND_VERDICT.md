@@ -2,7 +2,7 @@
 
 **Assessment date:** 30 December 2026  
 **Repository:** https://github.com/Shrulex/chain2wire-soc  
-**Audited main SHA:** `9cb2db493f14fdb93ff1a53d33a380693114c9b9`  
+**Audited main SHA:** 9cb2db493f14fdb93ff1a53d33a380693114c9b9  
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7)  
 **RC.7 tag object:** `93ce571d352bfba5ab1efea069d11b327679f56d` (annotated, unsigned); target commit is the exact main SHA above. RC.6 remains unchanged and immutable.  
 **Open PRs at last verified release gate:** 0.  
@@ -22,7 +22,7 @@ Do not describe the entire project as 100% complete, claim the central hypothesi
 
 ## Exact-main engineering and release evidence
 
-The following 15 mandatory workflows passed on main SHA `9cb2db493f14fdb93ff1a53d33a380693114c9b9`:
+**15/15 workflows successful, 0 failed, 0 in progress** on main SHA `9cb2db493f14fdb93ff1a53d33a380693114c9b9`:
 
 | Workflow | Run |
 |---|---:|
@@ -58,19 +58,19 @@ The CI results are bounded automated lab evidence. Local TLS and Kubernetes sche
 
 ## Research status and findings
 
-### R1 — SynthChain v4 provenance evaluation: NOT_ADMITTED / BLOCKED_EXTERNAL
+### R1 — adapter verified; paired experiment BLOCKED_EXTERNAL (NOT_ADMITTED)
 
 Dataset DOI record: [Zenodo 23884315](https://doi.org/10.5281/zenodo.23884315). Archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`; appendix SHA-256: `c902ee217740b22fe269880f4a82540b52da8e3a4383777905eadcaa85daf526`.
 
 The publisher reports 593,729 normalized records and 2,919 unique manually verified positive IOC-labelled references across seven scenarios. The separate step-event case exports contain 82,094 rows and cover SC1/SC2/SC4. All 82,094 `source_file` references resolve to one archive member, but raw source-line identifiers are absent; exact step-event-to-IOC-line linkage is therefore unproven.
 
-The source-line audit records 2,152 literal IOC matches, 685 non-literal UNKNOWN, 4 blank UNKNOWN and 78 Parquet UNKNOWN offsets. UNKNOWN is not benign. No independently labelled benign event cohort is established. Attack-window reduction is only a proxy, not ground truth. Consequently, event-level FPR, specificity, detector accuracy and graph-versus-tabular provenance lift must not be claimed. Runtime telemetry graph edges do not establish PR/build/container provenance.
+The source-line audit records 2,152 IOC_POSITIVE literal matches, 685 non-literal UNKNOWN, 4 blank UNKNOWN and 78 Parquet UNKNOWN offsets. UNKNOWN is not benign. No independently labelled benign event cohort is established. Attack-window reduction is only a proxy, not ground truth. Consequently, no event-level detector metric, FPR or lift is claimed; specificity and detector accuracy are also not estimable. Runtime telemetry graph edges do not establish PR/build/container provenance.
 
-### R2 — deterministic verification: BLOCKED_EXTERNAL / NOT_ADMITTED
+### R2 — BLOCKED_EXTERNAL / NOT_ADMITTED
 
 The current four-case mechanism evidence reuses two Forge and two package execution pairs; labels are derived from verifier evidence. This is circular and is not an independent accuracy evaluation. Required evidence includes genuinely distinct vulnerable and benign execution groups, blinded independent reviewers who cannot see verifier predictions, frozen group splits, and custodian attestation. No independent verifier-accuracy claim is justified.
 
-### R3 — Bastet / ICJ: NEGATIVE RESULT
+### R3 — NEGATIVE_RESULT_VERIFIED (Bastet / ICJ)
 
 The latest exact-main four-fold repository-disjoint evaluation [#52752418903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903) scored 166 eligible findings from 42 repository groups. TF-IDF macro-F1 was **0.2815467** (100% coverage); text-only Qwen 0.5B macro-F1 was **0.0895319** (98.19% coverage); calibrated ICJ Judge macro-F1 was **0.0000**, with **0% coverage** and **100% human review** (all 166 abstained). Raw Judge prompt-order diagnostics were **0.0707885** forward (99.40% coverage) and **0.1146502** reverse (96.39% coverage). The calibration gate required at least 10 stable validation predictions and a Wilson 95% lower precision bound of 0.70; no fold met the gate.
 
@@ -78,7 +78,7 @@ The exact-main artifact ZIP SHA-256 is `bb17192e4787a5193257638b13df83886f03d123
 
 This is vulnerability-finding taxonomy classification, not end-to-end SOC incident triage. The downloaded CSV has 572 tag-labelled rows versus 849 reported by the paper and lacks row-level reviewer identity/status metadata. Repository-group splits are disjoint and test folds are not used for training or model selection. The result is negative: ICJ does not outperform TF-IDF and provides no demonstrated reduction in human review workload.
 
-### R4 — TTA: NEGATIVE DETECTION RESULT; KEEP QUARANTINED
+### R4 — NEGATIVE_RESULT_VERIFIED (TTA); keep quarantined
 
 The held-out TQH-C2 evaluation [#52752418932](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418932) covered 11,528 flows and reported recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421 and median alert delay 234.93 seconds (P95 955.57 seconds). Confidence-only acceptance admitted malicious updates in poisoning tests. Keep TTA disconnected from LIVE scoring, with `tta_adapted=false`, until an independently validated checkpoint, exact feature/normalization contract, attack-family evaluation, and controlled efficacy/rollback tests exist.
 
