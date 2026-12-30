@@ -117,3 +117,7 @@ No paid infrastructure or billing changes are assumed. Render Free remains the c
 ## Historical snapshots
 
 Earlier sections and documents may refer to RC.6, earlier main SHAs, and older workflow run IDs. Those are historical audit records only and are superseded by the RC.7 exact-main snapshot at the top of this document. RC.6 remains immutable. The current release notes are [docs/release/V1.0.0_RC_NOTES.md](release/V1.0.0_RC_NOTES.md).
+
+### Clean-clone reproducibility artifact
+
+The exact-main clean-clone run [#52752419120](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419120) passed its independent clone, exact-SHA checkout, clean Git state, `git fsck`, locked Python 3.11 installation, complete CPU/mock pytest suite, synthetic drift smoke and dataset-manifest structural audit. Artifact ZIP SHA-256: `692bfa41af36a5d36f36a7740218dcc540d1d22f7e2b92c00448be064ea4e141` ([artifact #18241337703](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419120/artifacts/18241337703)). The manifest audit checks declared metadata and hashes but does not independently download/re-hash external dataset archives.
