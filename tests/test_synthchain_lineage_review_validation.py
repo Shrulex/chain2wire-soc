@@ -90,7 +90,7 @@ def test_valid_reviewer_submissions_verify_raw_line_and_report_agreement(tmp_pat
 
 
 def test_reviewer_submission_rejects_raw_line_hash_mismatch(tmp_path):
-    template, reviewer1, reviewer2, archive = _fixtures(tmp_path)
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
     with reviewer1.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
         fields = list(rows[0])
@@ -101,38 +101,38 @@ def test_reviewer_submission_rejects_raw_line_hash_mismatch(tmp_path):
 
 
 def test_reviewer_submission_rejects_changed_identity_or_sample_set(tmp_path):
-    template, reviewer1, reviewer2, archive = _fixtures(tmp_path)
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
     with reviewer1.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
         fields = list(rows[0])
     rows[0]["step_row"] = "99"
     _write_csv(reviewer1, fields, rows)
     with pytest.raises(ValueError, match="changed identity field"):
-        validate_submissions(template, reviewer1, reviewer2, archive)
+        validate_submissions(template, reviewer1, reviewer2, archive, manifest)
 
 
 def test_reviewer_submission_rejects_invalid_verdict_and_missing_evidence(tmp_path):
-    template, reviewer1, reviewer2, archive = _fixtures(tmp_path)
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
     with reviewer1.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
         fields = list(rows[0])
     rows[1]["reviewer_1_verdict"] = "MAYBE"
     _write_csv(reviewer1, fields, rows)
     with pytest.raises(ValueError, match="invalid reviewer 1 verdict"):
-        validate_submissions(template, reviewer1, reviewer2, archive)
+        validate_submissions(template, reviewer1, reviewer2, archive, manifest)
 
-    template, reviewer1, reviewer2, archive = _fixtures(tmp_path)
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
     with reviewer1.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
         fields = list(rows[0])
     rows[0]["verified_raw_line_sha256"] = ""
     _write_csv(reviewer1, fields, rows)
     with pytest.raises(ValueError, match="VERIFIED_UNIQUE requires"):
-        validate_submissions(template, reviewer1, reviewer2, archive)
+        validate_submissions(template, reviewer1, reviewer2, archive, manifest)
 
 
 def test_reviewer_submission_rejects_cross_reviewer_verdict_column(tmp_path):
-    template, reviewer1, reviewer2, archive = _fixtures(tmp_path)
+    template, reviewer1, reviewer2, archive, manifest = _fixtures(tmp_path)
     with reviewer1.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
         fields = list(rows[0]) + ["reviewer_2_verdict"]
@@ -140,4 +140,4 @@ def test_reviewer_submission_rejects_cross_reviewer_verdict_column(tmp_path):
         row["reviewer_2_verdict"] = ""
     _write_csv(reviewer1, fields, rows)
     with pytest.raises(ValueError, match="columns do not match"):
-        validate_submissions(template, reviewer1, reviewer2, archive)
+        validate_submissions(template, reviewer1, reviewer2, archive, manifest)
