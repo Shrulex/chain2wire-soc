@@ -253,6 +253,89 @@ def _group_bootstrap(
     }
 
 
+
+def _paired_group_bootstrap_deltas(
+    y_true: np.ndarray,
+    predictions_by_arm: dict[str, np.ndarray],
+    groups: np.ndarray,
+    labels: list[str],
+    *,
+    seed: int = 20261230,
+    samples: int = 20000,
+) -> dict[str, dict[str, float | int]]:
+    """Paired cluster-bootstrap macro-F1 differences using repository groups.
+
+    Every replicate samples the same repository groups for every comparator.
+    Abstentions count as errors, matching _metrics. Groups, not findings, are
+    the resampling unit.
+    """
+    if samples < 100:
+        raise ValueError("paired group bootstrap requires at least 100 samples")
+    if len(y_true) != len(groups) or any(len(pred) != len(y_true) for pred in predictions_by_arm.values()):
+        raise ValueError("labels, groups and prediction arrays must have identical lengths")
+    unique = np.unique(groups)
+    if len(unique) < 2:
+        raise ValueError("paired group bootstrap requires at least two repository groups")
+    class_index = {label: index for index, label in enumerate(labels)}
+    group_confusions: dict[str, list[np.ndarray]] = {arm: [] for arm in predictions_by_arm}
+    group_indexes = [np.flatnonzero(groups == group) for group in unique]
+    for indexes in group_indexes:
+        for arm, predictions in predictions_by_arm.items():
+            matrix = np.zeros((len(labels), len(labels)), dtype=np.int64)
+            for actual, predicted in zip(y_true[indexes], predictions[indexes]):
+                row = class_index[str(actual)]
+                column = class_index.get(str(predicted))
+                if column is not None:
+                    matrix[row, column] += 1
+            group_confusions[arm].append(matrix)
+
+    def macro_f1(matrix: np.ndarray) -> float:
+        true_positive = np.diag(matrix)
+        support = matrix.sum(axis=1)
+        predicted = matrix.sum(axis=0)
+        denominator = support + predicted
+        per_class = np.divide(
+            2.0 * true_positive, denominator,
+            out=np.zeros(len(labels), dtype=float), where=denominator > 0,
+        )
+        return float(per_class.mean())
+
+    comparisons = {
+        "icj_minus_tfidf": ("icj", "tfidf"),
+        "icj_minus_text_only": ("icj", "text_only"),
+        "text_only_minus_tfidf": ("text_only", "tfidf"),
+    }
+    if not set(sum((list(pair) for pair in comparisons.values()), [])) <= set(predictions_by_arm):
+        raise ValueError("predictions_by_arm must include icj, text_only and tfidf")
+    rng = np.random.default_rng(seed)
+    values = {name: [] for name in comparisons}
+    for _ in range(samples):
+        selected = rng.integers(0, len(unique), size=len(unique))
+        scores = {}
+        for arm in ("icj", "text_only", "tfidf"):
+            matrix = np.zeros((len(labels), len(labels)), dtype=np.int64)
+            for index in selected:
+                matrix += group_confusions[arm][int(index)]
+            scores[arm] = macro_f1(matrix)
+        for name, (left, right) in comparisons.items():
+            values[name].append(scores[left] - scores[right])
+
+    report = {}
+    for name, distribution in values.items():
+        array = np.asarray(distribution, dtype=float)
+        report[name] = {
+            "mean_delta": float(np.mean(array)),
+            "lower_95": float(np.quantile(array, 0.025)),
+            "upper_95": float(np.quantile(array, 0.975)),
+            "probability_delta_gt_zero": float(np.mean(array > 0)),
+            "valid_resamples": int(samples),
+            "resampling_unit": "repository_group",
+            "paired_same_resamples_across_arms": True,
+            "seed": int(seed),
+        }
+    return report
+
+
 def _parse_tag(text: str, prefix: str, labels: list[str]) -> str:
     match = re.search(rf"(?im)^\s*{re.escape(prefix)}\s*:\s*(.+?)\s*$", text)
     candidate = (match.group(1) if match else text).strip().strip('"').strip("'").rstrip(".").strip()
@@ -572,6 +655,14 @@ def run() -> dict[str, Any]:
     baseline_result = _metrics(labels, tfidf_predictions, target_tags)
     text_only_result = _metrics(labels, text_only_predictions, target_tags)
     icj_result = _metrics(labels, icj_predictions, target_tags)
+    paired_group_bootstrap = _paired_group_bootstrap_deltas(
+        labels,
+        {"tfidf": tfidf_predictions, "text_only": text_only_predictions, "icj": icj_predictions},
+        groups,
+        target_tags,
+        seed=20261230,
+        samples=20000,
+    )
     icj_reverse_result = _metrics(labels, icj_reverse_order_predictions, target_tags)
     report = {
         "experiment_id": "bastet-expert-labelled-finding-triage-icj-v3-four-fold-oof-validation-calibrated-order-stability",
@@ -605,6 +696,7 @@ def run() -> dict[str, Any]:
             "validation_fold_used_only_for_icj_abstention_calibration": True,
             "abstention_calibration": calibration_details,
         },
+        "paired_group_bootstrap_95": paired_group_bootstrap,
         "comparators": {
             "tfidf_linear_svc": {
                 "metrics": baseline_result,
