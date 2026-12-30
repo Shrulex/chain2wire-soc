@@ -35,3 +35,9 @@ regexes = ['''live-api''']
 description = "Commit-pinned false positive: a deterministic 64-character synthetic SHA-256 fixture formatter in the SynthChain adapter unit test; the value is generated test data, not a credential. The current test uses hashlib over a fixture string."
 commits = ["5e49a6dc894f246937df80f311676c61f14d2179"]
 paths = ['''^tests/test_synthchain_reference_adapter\.py$''']
+
+
+[[rules.allowlists]]
+description = "Narrow false-positive exception: the literal redaction marker REDACTED in the Track C evidence pack is documentation, not a credential. The path and exact placeholder value are both required; all other findings remain scanned."
+paths = ['''^docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK\.md$''']
+regexes = ['''^REDACTED$''']
