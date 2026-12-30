@@ -24,6 +24,14 @@ It does **not** directly test whether Chain2Wire's PR/build/container provenance
 - Use the case-evidence step labels only for their documented scenarios (SC1, SC2, SC4). Do not impute missing steps in SC3/SC5/SC6/SC7 as negatives.
 - Preserve source-file and line-number references as provenance; do not treat timestamps, host/user equality or endpoint similarity as causal proof.
 
+## Exact-field feasibility audit — 30 December 2026
+
+The exact-head lineage-only workflow [#52769825658](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658) processed the pinned archive and emitted artifact [#18248419457](https://github.com/Shrulex/chain2wire-soc/actions/runs/52769825658/artifacts/18248419457), ZIP SHA-256 `3b28d536da7e6a17d80f1a924d3885e75a8b52ffd2832b22fcecfd45a04f93e4`. The step-lineage JSON SHA-256 is `ca53c8e813bb9cacd08e7da1c8141d8966734f244537199ae25944acb004fdde`.
+
+The audit yields 2,619 unique exact-field candidates (3.1902% of 82,094 rows) and zero reverse collisions. All candidates are confined to three SC4 Zeek members: 1,798 DNS, 424 file and 397 HTTP rows. The 74,257 step rows referencing Suricata `eve.json` all missed exact timestamp lookup and shared-precision timestamp buckets. The remaining Azure/auth rows have insufficient shared identifiers, timestamp misses or unsupported format. The deterministic audit and hash-only review packet do not independently validate the publisher semantics. A 100-candidate / 100-unresolved blinded review packet is generated with SHA-256 `258e272754651b482bace5228a8693dd36c82e83baa15aafd5bfdb29d8bf1d0c`.
+
+**Admission remains NOT_ADMITTED.** The candidate links are a partial lineage result, not complete event-level lineage or independent ground truth. No paired graph/tabular detector experiment is admitted, and no benign labels, FPR, specificity, precision or graph lift may be inferred.
+
 ## 3. Paired comparison
 
 Use the same raw records, normalized fields, IOC positives, scenario groups and train/validation/test allocation in both arms.
