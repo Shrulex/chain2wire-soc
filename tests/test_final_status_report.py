@@ -48,9 +48,9 @@ def test_final_status_matches_machine_readable_ledger_and_git_metadata():
     assert ledger["repo_visibility"] in report
     assert len(ledger["last_ci_matrix"]) == 15
     assert all(x["head_sha"] == audited_sha and x["conclusion"] == "success" for x in ledger["last_ci_matrix"])
-    assert "All 15 mandatory workflows completed successfully" in report
+    assert "**15/15 workflows successful, 0 failed, 0 in progress**" in report
     assert "v1.0.0-rc.7" in report
-    assert "RC.7 is not production certification" in report
+    assert "RC.7 is a successful immutable research/lab candidate, not production certification." in report
     if os.environ.get("GITHUB_ACTIONS") == "true":
         event_name = os.environ.get("GITHUB_EVENT_NAME")
         github_ref = os.environ.get("GITHUB_REF")
