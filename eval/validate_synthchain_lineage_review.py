@@ -75,8 +75,16 @@ def validate_submissions(
     reviewer_1_path: Path,
     reviewer_2_path: Path,
     archive_path: Path,
+    manifest_path: Path,
     output_path: Path | None = None,
 ) -> dict[str, Any]:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    archive_sha256 = _sha256_bytes(archive_path.read_bytes())
+    template_sha256 = _sha256_bytes(template_path.read_bytes())
+    if manifest.get("source_archive_sha256") != archive_sha256:
+        raise ValueError("pinned archive SHA-256 does not match reviewer packet manifest")
+    if manifest.get("review_packet_sha256") != template_sha256:
+        raise ValueError("custodian template SHA-256 does not match reviewer packet manifest")
     template_fields, template_rows = _read_csv(template_path)
     if not set(IDENTITY_FIELDS).issubset(template_fields):
         raise ValueError("custodian template is missing required identity fields")
@@ -198,8 +206,9 @@ def validate_submissions(
 
     report = {
         "schema_version": "1.0.0",
-        "source_archive_sha256": _sha256_bytes(archive_path.read_bytes()),
-        "custodian_template_sha256": _sha256_bytes(template_path.read_bytes()),
+        "source_archive_sha256": archive_sha256,
+        "review_packet_manifest_sha256": _sha256_bytes(manifest_path.read_bytes()),
+        "custodian_template_sha256": template_sha256,
         "reviewer_1_sha256": _sha256_bytes(reviewer_1_path.read_bytes()),
         "reviewer_2_sha256": _sha256_bytes(reviewer_2_path.read_bytes()),
         "reviewer_rows": len(expected),
@@ -230,11 +239,12 @@ def main() -> None:
     parser.add_argument("--reviewer-1", required=True)
     parser.add_argument("--reviewer-2", required=True)
     parser.add_argument("--archive", required=True, help="pinned SynthChain archive ZIP")
+    parser.add_argument("--manifest", required=True, help="custodian R1 packet manifest")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     report = validate_submissions(
         Path(args.template), Path(args.reviewer_1), Path(args.reviewer_2),
-        Path(args.archive), Path(args.output),
+        Path(args.archive), Path(args.manifest), Path(args.output),
     )
     print(json.dumps(report, indent=2, sort_keys=True))
 
