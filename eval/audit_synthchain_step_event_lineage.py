@@ -21,8 +21,8 @@ from typing import Any
 from eval.acquire_synthchain_latest_release import resolve_source_file_member
 
 ALIASES = {
-    "timestamp": ("ts", "timestamp", "time", "timegenerated", "eventtime", "datetime", "utc_time", "starttime"),
-    "pid": ("pid", "processid", "process_id", "processidnum"),
+    "timestamp": ("ts", "timestamp", "time", "timegenerated", "eventtime", "datetime", "utc_time", "starttime", "timegeneratedutc", "starttimeutc", "eventtimeutc"),
+    "pid": ("pid", "processid", "process_id", "processidnum", "firstpid"),
     "cmdline": ("cmdline", "commandline", "processcommandline", "process_command_line", "command"),
     "user": ("user", "username", "account", "accountname", "user_name", "subjectusername"),
     "src_ip": ("src_ip", "srcip", "sourceip", "source_ip", "orig_h", "id.orig_h", "clientip", "sourceaddress"),
@@ -30,6 +30,12 @@ ALIASES = {
     "dst_ip": ("dst_ip", "dstip", "dest_ip", "destip", "destinationip", "destination_ip", "resp_h", "id.resp_h", "serverip"),
     "dst_port": ("dst_port", "dstport", "dest_port", "destinationport", "destination_port", "resp_p", "id.resp_p", "serverport"),
     "proto": ("proto", "protocol"),
+    "event_id": ("event_id", "eventid", "event_code"),
+    "event_category": ("event_category", "eventcategory", "category"),
+    "process_name": ("process_name", "processname", "process"),
+    "host": ("host", "hostname", "computer", "machine"),
+    "message": ("message", "syslogmessage", "rendereddescription", "excerpt"),
+    "event_data": ("event_data", "eventdata", "parameterxml"),
 }
 MIN_DISCRIMINATORS = 2
 
@@ -237,7 +243,7 @@ def audit(archive_path: str, audit_path: str) -> dict[str, Any]:
                                     "raw_line_sha256": raw["line_sha256"],
                                     "matched_fields": matched_fields,
                                     "status": "CANDIDATE_UNIQUE"})
-            step_file_reports.append({"step_file": step_path, "rows": rows_seen})
+            step_file_reports.append({"step_file": step_path, "rows": rows_seen, "columns": reader.fieldnames or []})
         reverse: Counter[tuple[str, int, str]] = Counter()
         for item in pending:
             if item["status"] == "CANDIDATE_UNIQUE":
