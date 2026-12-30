@@ -65,7 +65,7 @@ def _timestamp(value: str) -> str:
 
 
 def _canonical_value(name: str, value: str) -> str:
-    raw = (value or "").strip()
+    raw = str(value).strip() if value is not None else ""
     if not raw:
         return ""
     if name == "timestamp":
