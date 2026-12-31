@@ -7,7 +7,8 @@
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    378
+    378,
+    379
   ],
   "last_ci_matrix": {
     "workflow_count": 15,
@@ -547,7 +548,8 @@
     375,
     376,
     377,
-    378
+    378,
+    379
   ],
   "post_snapshot_pr_notes": [
     {
@@ -617,6 +619,10 @@
     {
       "pr": 378,
       "reason": "Post-PR #377 documentation closeout, C1/C4/C1-C6 operator handoff packages, R1/R2 reviewer handoff index, matched-feature TQH-C2 results, and a machine-readable exact-main queued-workflow snapshot."
+    },
+    {
+      "pr": 379,
+      "reason": "Dynamic numeric lab release candidate workflow, no-move tag guard, exact-main gates and subscription completeness policy."
     }
   ]
 }
