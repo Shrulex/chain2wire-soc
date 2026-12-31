@@ -117,7 +117,7 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; preserving its published metadata and notes."
           else
-            gh release create "$tag" \
+            gh release create "$tag" --verify-tag \
               --title "Chain2Wire-SOC $tag — Research/Lab Candidate" \
               --notes-file "$notes" \
               --prerelease
