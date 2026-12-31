@@ -2,7 +2,7 @@
 
 ## Current audited snapshot — 31 December 2026, 04:02 UTC
 
-**Audited main parent SHA:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. This is the exact `main` SHA audited for the documentation reconciliation PR; the PR itself must pass its exact-head checks before merge.
+**Audited main parent SHA:** 663d31c5ccd56cc061fcdbb6932859dc3ef9583d. This is the exact `main` SHA audited for the documentation reconciliation PR; the PR itself must pass its exact-head checks before merge.
 **Repository visibility:** public. **Open PRs at this snapshot:** #375 (documentation/evidence reconciliation).
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, not the audited main SHA above. GitHub release metadata reports `immutable=false`, and the annotated tag is unsigned. The repository workflow refuses to move an existing tag, but GitHub-enforced immutable release protection is not enabled.
 
