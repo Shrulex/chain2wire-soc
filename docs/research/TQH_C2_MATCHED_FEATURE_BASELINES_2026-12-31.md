@@ -1,0 +1,129 @@
+# TQH-C2 GraphSAGE versus matched-feature tabular baselines
+
+**Evidence type:** exact-PR-head experimental result; not yet a post-merge main result.  
+**Experiment source commit:** `f0fe493c0c288f16db4aece4109bf40aa226303e`.  
+**Workflow:** [TQH-C2 held-out flow interaction GraphSAGE evaluation #52900425961](https://github.com/Shrulex/chain2wire-soc/actions/runs/52900425961) — success.  
+**Artifact:** [tqh-c2-graphsage-and-cesnet-benign-results #18303203771](https://github.com/Shrulex/chain2wire-soc/actions/runs/52900425961/artifacts/18303203771).  
+**Artifact ZIP SHA-256:** `d1b151c12a806c12fa41c5e59cdd4677665e31960252604ea19d31da484eae86`.  
+**GraphSAGE report SHA-256:** `7771261c649dcbe197ef50a79194e3cf2439dfa019a005464e4674f4ab898f0a`.  
+**Matched tabular baseline report SHA-256:** `f465976ee4d725bf2ddf6000a9a44123158e1cb624648bc3e4014f1b169e6fea`.  
+**Predictions CSV SHA-256:** `7245b3e4dea23fe8b6216aec062beabf42c60d42118bba131fe23f2f135cd259`.  
+**CESNET benign-transfer report SHA-256:** `0242930f7614cea65fd07fa94865241028febd8f56f5fdcc09947f1089de9449`.
+
+> Re-run this experiment on the exact post-merge `main` SHA before treating these values as the canonical release snapshot. The result below is the completed PR-head run, not evidence that the current `main` already contains the experiment.
+
+## 1. Why a matched-feature comparison was required
+
+The earlier TQH-C2 comparator was edge-only logistic regression with five standardized per-flow attributes. GraphSAGE additionally received endpoint context derived from the first 20% chronological warmup flows in each capture and performed message passing. This is a different feature view, so a direct performance comparison was not feature-matched.
+
+This evaluation preserves the original edge-only baseline and adds two non-graph comparators that receive the same 29 numerical input features as GraphSAGE:
+
+- 5 standardized flow-edge features: log total bytes, log total packets, log duration, log packets/second and directional byte ratio.
+- 8 source endpoint warmup aggregates and 8 destination endpoint warmup aggregates.
+- 8 absolute source/destination endpoint deltas.
+
+The logistic and histogram-gradient-boosting models do not receive adjacency, graph topology, neighbor aggregation or message passing. Endpoint context uses only the chronological warmup flows; target-flow values are used only as their own edge features. The model scaler state is fit on the training captures and applied unchanged to validation and test.
+
+## 2. Dataset, split and label semantics
+
+The publisher dataset is TQH-C2, version 1.2.5, [Zenodo DOI 10.5281/zenodo.23905375](https://doi.org/10.5281/zenodo.23905375), licensed CC BY 4.0. The artifact verifies the publisher MD5 values and records SHA-256 hashes for both downloaded archives.
+
+| Split | Profiles | Captures | Target flows | Context warmup flows |
+|---|---|---:|---:|---:|
+| Train | A, B, C | 33 | 99,816 | 24,934 |
+| Validation | held validation captures from A/B/C | 3 | 12,487 | 3,120 |
+| Held-out test | D | 12 | 9,227 | 2,301 |
+
+Each capture uses a 20% chronological warmup for endpoint aggregates. Testbed D contains 1,453 malicious C2 target flows and 7,774 benign target flows (9,227 total). The published target encodes C2: malicious reconnaissance rows are excluded (690 train, 190 validation, 0 test), not relabeled benign or malicious C2. The test profiles are capture-disjoint from train/validation.
+
+**Generalization caveat:** Testbed D shares the Merlin C2 family with training Testbed B. This is a controlled cross-profile test, not a fully independent-adversary, enterprise-network or production-stream evaluation. The workflow is not an evaluation of R1's cross-layer PR/build/container provenance graph and does not close R1 or R2.
+
+## 3. Model selection and uncertainty protocol
+
+All three model families use the same capture-disjoint partitions. Logistic regression and histogram gradient boosting are fit on training captures. GraphSAGE is trained with three fixed seeds (42, 43, 44). No test labels or test metrics are used for threshold/model selection.
+
+For each model, the decision threshold is selected on validation only by maximizing recall subject to validation FPR at or below 0.05. Fixed non-graph configurations:
+
+- Logistic regression: balanced class weights, `max_iter=2000`, `solver=liblinear`, `random_state=42`.
+- Histogram gradient boosting: balanced class weights, learning rate 0.06, 150 iterations, 15 max leaf nodes, minimum leaf size 50, L2 regularization 1.0, `random_state=42`, `early_stopping=False`.
+
+The gradient-boosting row-random internal early-stopping split is disabled so it cannot bypass the capture-disjoint outer validation design.
+
+Uncertainty for individual test metrics is estimated by a test-capture group bootstrap. Pairwise comparison uses a paired 20,000-replicate bootstrap over the same 12 held-out capture groups for each model pair, seed 20261231. These intervals describe variation over the available capture groups; only 12 groups are available, and they do not establish performance across independent adversaries or networks.
+
+## 4. Held-out Testbed D results
+
+### Point metrics
+
+| Model | Test F1 | Precision | Recall | FPR | Accuracy | Average precision |
+|---|---:|---:|---:|---:|---:|---:|
+| Original edge-only logistic (5 features) | 0.0000 | 0.0000 | 0.0000 | 0.01312 | 0.8315 | 0.2606 |
+| Matched-feature logistic (29 features) | 0.9761 | 0.9993 | 0.9539 | 0.000129 | 0.9926 | 0.9998 |
+| Matched-feature histogram gradient boosting (29 features) | 0.9554 | 1.0000 | 0.9147 | 0.000000 | 0.9866 | 1.0000 |
+| GraphSAGE seed 42 | 0.9652 | 0.9470 | 0.9842 | 0.010291 | 0.9888 | 0.9559 |
+| GraphSAGE seed 43 | 0.9640 | 1.0000 | 0.9305 | 0.000000 | 0.9891 | 1.0000 |
+| GraphSAGE seed 44 | 0.9934 | 1.0000 | 0.9869 | 0.000000 | 0.9979 | 1.0000 |
+
+The original five-feature edge-only logistic baseline's zero recall/F1 at its validation-selected operating threshold underscores why it is not a fair feature-matched comparator. It remains preserved as an earlier comparator, including for the existing CESNET workflow; it is not used to support a claim of graph superiority here.
+
+Matched logistic has the highest point F1 of the fixed tabular comparators (0.9761). GraphSAGE varies across seeds: 0.9652, 0.9640 and 0.9934. The descriptive mean of the three GraphSAGE F1 values is 0.9742; this mean is not a pooled capture-level model and is not assigned a new pooled confidence interval.
+
+### Test-capture bootstrap intervals
+
+| Model | F1 95% interval | Recall 95% interval | FPR 95% interval |
+|---|---:|---:|---:|
+| Matched logistic | 0.9063–0.9932 | 0.8286–0.9866 | 0.0000–0.00044 |
+| Matched histogram gradient boosting | 0.9464–0.9750 | 0.8983–0.9512 | 0.0000–0.0000 |
+| GraphSAGE seed 42 | 0.9304–0.9757 | 0.9809–0.9896 | 0.00654–0.01564 |
+| GraphSAGE seed 43 | 0.8469–0.9892 | 0.7346–0.9786 | 0.0000–0.0000 |
+| GraphSAGE seed 44 | 0.9748–0.9994 | 0.9508–0.9987 | 0.0000–0.0000 |
+
+### Paired capture-group bootstrap: GraphSAGE minus matched tabular model
+
+Each row uses 20,000 paired resamples over the same 12 held-out capture groups. Positive deltas favour GraphSAGE.
+
+| GraphSAGE seed | Comparator | Mean F1 delta | Paired 95% interval | P(delta > 0) |
+|---|---|---:|---:|---:|
+| 42 | Matched logistic | -0.00685 | -0.02690 to +0.03595 | 0.2088 |
+| 43 | Matched logistic | -0.01590 | -0.05309 to -0.00239 | 0.0000 |
+| 44 | Matched logistic | +0.02272 | +0.00458 to +0.07283 | 1.0000 |
+| 42 | Matched histogram gradient boosting | +0.00480 | -0.04613 to +0.02726 | 0.7115 |
+| 43 | Matched histogram gradient boosting | -0.00424 | -0.12035 to +0.03843 | 0.6013 |
+| 44 | Matched histogram gradient boosting | +0.03438 | -0.00085 to +0.04986 | 0.9732 |
+
+## 5. Interpretation
+
+This experiment does not establish a stable GraphSAGE advantage.
+
+- Against matched logistic regression, seed 43 is significantly below the comparator under the paired capture bootstrap, while seed 44 is significantly above it; seed 42 is unresolved. The direction changes with model seed.
+- Against matched histogram gradient boosting, all three paired 95% intervals include zero. Seed 44 is close to but still crosses zero at the lower endpoint.
+- The descriptive three-seed mean GraphSAGE F1 (0.9742) is slightly below matched logistic F1 (0.9761) and above matched gradient-boosting F1 (0.9554), but a descriptive mean is not a paired inferential result.
+- The original edge-only baseline is substantially weaker because it omits endpoint context available to GraphSAGE; this demonstrates comparator feature mismatch, not a graph benefit.
+- Twelve test capture groups and the shared Merlin C2 family limit claims about independent network environments or adversaries.
+
+**Research conclusion:** preserve the result as a seed-sensitive, inconclusive graph-versus-matched-tabular comparison. Do not claim message passing improves detection, do not substitute these TQH-C2 flow findings for R1 provenance-graph efficacy, and do not tune thresholds against the held-out test to improve the comparison.
+
+## 6. Separate CESNET benign-transfer check
+
+The same workflow ran a separate known-service CESNET-QUIC22 benign-only temporal test. It calibrated on earlier weeks W-2022-44 through W-2022-46 and evaluated the later untouched W-2022-47 week. This is temporal calibration on separate earlier benign data, not a test-week threshold search.
+
+- GraphSAGE held-out W47 benign FPR: 4.8193%; day-cluster bootstrap 95% interval 3.8998%–5.4588%.
+- Edge-only logistic held-out W47 benign FPR: 4.8143%; day-cluster bootstrap 95% interval 4.6269%–4.9680%.
+- No general benign-transfer advantage is demonstrated.
+- CESNET contains known service/application labels, not attack labels; attack recall and poisoning rates are not estimable.
+- The evaluated known-service cohort excludes the three background classes; this result does not describe unknown/background QUIC traffic.
+
+## 7. Reproduction and artifact manifest
+
+Workflow run and artifact links above pin the exact source commit and report. The ZIP contains:
+
+- `tqh-c2-gnn/edge-logistic-baseline.json` — preserved original five-feature baseline.
+- `tqh-c2-gnn/matched-feature-tabular-baselines.json` — new 29-feature non-graph comparators and point metrics.
+- `tqh-c2-gnn/tqh-c2-graphsage-report.json` — split manifest, model protocol, seed-level metrics and paired bootstrap results.
+- `tqh-c2-gnn/tqh-c2-graphsage-predictions.csv` — anonymized capture IDs, labels and per-model probabilities.
+- Three GraphSAGE seed checkpoints.
+- `cesnet-independent-benign/cesnet-quic22-independent-benign-fpr.json` — independent known-service benign-only calibration/test analysis.
+
+Reproduce from the matching source commit using the workflow [tqh-c2-gnn.yml](../../.github/workflows/tqh-c2-gnn.yml). The workflow uses a CPU PyTorch stack, fixed package versions and licensed dataset archive hashes. The report includes model/checkpoint hashes; do not substitute newly downloaded or differently versioned inputs without recording a new experiment.
+
+**Status boundary:** the exact-PR-head workflow succeeded. Once PR #376 is merged, rerun the workflow on the exact merge/main SHA and replace this as the canonical main-branch evidence if the result differs. These results do not close R1, R2, R3, R4 or Track C production acceptance.
