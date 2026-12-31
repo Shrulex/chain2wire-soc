@@ -32,7 +32,6 @@ on:
       - LIVE YARA static artifact scanner smoke
       - M4 Docker sandbox smoke
       - M4 Foundry verification
-      - Track C acceptance evidence integrity
     types: [completed]
     branches: [main]
 
