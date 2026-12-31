@@ -6,7 +6,7 @@
 
 ## 1. Scope and current observability contract
 
-Read [Service metrics](../operations/SERVICE_METRICS.md) for metric semantics, secret bootstrap, Prometheus/Grafana profiles, retention and logging privacy. The relevant repository assets are:
+Read [Service metrics](../operations/SERVICE_METRICS.md) for metric semantics, out-of-band secret provisioning, Prometheus/Grafana profiles, retention and logging privacy. The relevant repository assets are:
 
 - `deploy/observability/live/prometheus.yml` — scrapes `live-api:8010/metrics` every 15 seconds and supplies a bearer token from a mounted secret file.
 - `deploy/observability/live/alerts.yml` — current API target, 5xx ratio and p95 latency rules.
