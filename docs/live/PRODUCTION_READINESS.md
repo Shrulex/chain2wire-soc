@@ -1,33 +1,34 @@
 # LIVE production readiness and acceptance gates
 
-## Current audit snapshot — 27 December 2026
+## Current audit snapshot — 31 December 2026, 04:02 UTC
 
-**Audited main parent SHA:** `7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c`. Exact-main matrix at this snapshot: 11/15 success, one security failure caused by a single Gitleaks generic-api-key false positive in a deterministic test fixture, and three workflows in progress. PR #329 contains an exact commit/path allowlist for that verified non-secret fixture; its PR-head security workflow passed. No production release was published; RC.4 remains a prerelease targeting an older commit.
+**Audited main parent SHA:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. All 15 mandatory push-triggered workflows passed on this exact SHA; the per-workflow run IDs and security artifacts are recorded in [the canonical final status](../FINAL_PROJECT_STATUS_AND_VERDICT.md), [Track C evidence pack](TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md) and [machine-readable ledger](../AUTONOMOUS_STATE_LEDGER.json).
 
-**Production LIVE decision: NO-GO.** The passing lab integrations do not certify production. The operator sign-off checklist at [PRODUCTION_OPERATOR_SIGNOFF.md](PRODUCTION_OPERATOR_SIGNOFF.md) remains mandatory.
+**Release boundary:** the latest published candidate is [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7), targeting `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, not this later main SHA. GitHub reports `immutable=false` and the annotated tag is unsigned. The exact-main release gate [#52835770861](https://github.com/Shrulex/chain2wire-soc/actions/runs/52835770861) verified 15/15 mandatory workflows but did not create another tag while one pull request remained open.
+
+**Production LIVE decision: NO-GO.** CI, local Compose, the TLS reverse-proxy test and the disposable Keycloak integration are laboratory evidence. They do not certify a separately operated production deployment. The operator sign-off checklist at [PRODUCTION_OPERATOR_SIGNOFF.md](PRODUCTION_OPERATOR_SIGNOFF.md) remains mandatory.
 
 ### Current external acceptance gates
 
-- [ ] Independent penetration test and retest with signed findings and remediation evidence.
-- [ ] Production OIDC/IdP provisioning, issuer/audience/JWKS governance, role/tenant administration and revocation ownership.
-- [ ] Operator-owned DNS, publicly trusted/approved TLS certificate, renewal and expiry monitoring.
-- [ ] External secret custody, least-privilege identities, rotation and break-glass process.
-- [ ] Separately administered off-host backup destination, retention/Object Lock policy where required, offline age key custody and repeated host-loss restore drills.
-- [ ] Multi-host/multi-zone broker/database/object-store failover with measured RPO/RTO and production SLOs.
-- [ ] Authenticated LIVE browser acceptance, monitoring/alert routing, incident-response ownership and named operator sign-off.
-- [ ] Independent detector effectiveness evaluation on representative, independently labelled data. Current R1–R4 results do not support production detection claims.
+- [ ] **C1 — Security:** independent scoped penetration test, signed findings, remediation evidence and independent retest.
+- [ ] **C2 — Identity/governance:** operator-owned IdP, issuer/audience/JWKS, role/tenant lifecycle, revocation, DNS, public TLS, secrets custody, rotation and break-glass controls.
+- [ ] **C3 — Disaster recovery:** separately administered off-host backups, offline recovery-key custody, multi-host/multi-zone data-plane recovery, witnessed host/zone-loss drill and measured RPO/RTO.
+- [ ] **C4 — Operations:** deployed independent monitoring, tested alert delivery/escalation, named on-call/incident commander, approved SLOs and exercised incident response. Repository monitoring foundations exist; operational acceptance is partial.
+- [ ] **C5 — Authenticated LIVE:** browser acceptance against the actual operator-provisioned LIVE environment with real external IdP identities, trusted TLS, role boundaries, revocation and tenant-isolation checks.
+- [ ] **C6 — Operator sign-off:** independent operator review of the six gates, retained evidence, residual risks, rollback/recovery and go/no-go decision.
 
 ### Current research/engineering boundary
 
-- R1 SynthChain positive-only adapter is verified; the paired graph/tabular experiment is blocked on an exact source-row crosswalk for 82,094 publisher step-event rows. Unknowns remain unknown.
-- R2 scoring kit is merged; independent human adjudication and custodian attestation remain external.
-- R3 remains a negative ICJ taxonomy-classification result; the Judge abstained on all 166 selected findings (0% coverage).
-- R4 TTA showed no detection lift. `tta_adapted=false` remains locked and TTA stays out of LIVE scoring.
-- The repository has runbooks for OIDC, TLS, off-site backup, key custody, operations and production sign-off. Their presence is not evidence that external controls are provisioned.
+- **R1:** the latest timestamp-policy lineage audit identifies 2,623 conservative and 28,910 UTC-normalized candidates, with 5,144 ambiguous rows; the publisher's exact event-to-source-line crosswalk and independent reviewer decisions are missing. Dataset admission remains NOT_ADMITTED; the paired graph/tabular efficacy experiment has not run.
+- **R2:** the scorer and reviewer-separated templates exist, but the four-case mechanism corpus is circular. Independent execution groups, blinded adjudication and custodian attestation remain external.
+- **R3:** negative ICJ taxonomy-classification result; ICJ abstained on all 166 selected cases (0% coverage, 100% human review) and underperformed TF-IDF.
+- **R4:** no detection lift; held-out recall 2.2912%, FPR 1.3384%, F1 0.0421. Forced-drift confidence-only self-training accepted 100 malicious updates; quarantine committed zero. `tta_adapted=false` remains mandatory.
+- **Graph transfer:** calibrated GraphSAGE benign FPR (4.8193%) did not improve on edge-logistic (4.8143%) on the evaluated CESNET cohort; the cohort has no attack labels.
 
-No paid service, cloud billing or subscription is required by the repository. No operator-owned external account, IdP, certificate, off-site destination, offline key custodian or independent audit is asserted to exist.
+No paid service, cloud billing or subscription is required or authorized. No operator-owned external account, IdP, certificate, off-site destination, offline key custodian, independent assessor or independent sign-off is asserted to exist. See the [Track C evidence pack](TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md) for required evidence fields and the external handoff record.
 
 ---
+
 
 ## Historical verified position — 25 December 2026 (superseded)
 

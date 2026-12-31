@@ -1,8 +1,13 @@
 # LIVE operations and local deployment
 
-**Current audit snapshot — 27 December 2026:** audited parent main SHA `7c0ab2aeeb48f1b4842fc445cfb210ece4d4c34c`; repository visibility is public; RC.4 is the latest research/lab prerelease and targets an older commit. Exact-main push workflows at this snapshot were 11 success, one security-gate failure caused by a commit-pinned Gitleaks false positive in a deterministic test fixture, and three still running. PR #329 contains a narrow exact commit/path allowlist; its PR-head security scan passed. See [current production readiness](PRODUCTION_READINESS.md) and [final project verdict](../FINAL_PROJECT_STATUS_AND_VERDICT.md).
+**Current repository baseline:** main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (31 December 2026 audit). All 15 mandatory exact-main workflows passed on that SHA; see [final status and exact workflow matrix](../FINAL_PROJECT_STATUS_AND_VERDICT.md). The latest published research/lab prerelease remains RC.7 at its earlier target SHA `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. GitHub reports release `immutable=false` and the annotated tag is unsigned; this does not imply that later main commits are part of the tag.
 
-**Production LIVE remains NO-GO.** The current code/CI profile is a self-hostable lab integration foundation, not an independently operated multi-host production SOC. Production still requires external identity/DNS/TLS/secrets governance, independent penetration testing, off-host DR and offline key custody, multi-zone failover/SLOs, authenticated browser acceptance, monitoring/incident response and operator sign-off. `tta_adapted=false` remains mandatory.
+**Production LIVE remains NO-GO.** The repository is a self-hostable lab integration foundation, not an independently operated multi-host production SOC. Local Compose is a single-host operator integration profile; GitHub Actions Redpanda/backup/TLS/OIDC checks are disposable CI tests. Production still requires independent penetration testing, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-zone failover/RPO/RTO and SLO acceptance, authenticated browser acceptance, monitoring/incident response and independent operator sign-off. `tta_adapted=false` remains mandatory.
+
+**Zero-purchase boundary:** this runbook does not create paid cloud resources or attach billing. It assumes operator-supplied secrets and services; do not paste production credentials into the repository, issues or CI artifacts.
+
+## Historical deployment snapshot — 22 December 2026 (superseded)
+
 
 ## Historical deployment snapshot — 22 December 2026 (superseded)
 

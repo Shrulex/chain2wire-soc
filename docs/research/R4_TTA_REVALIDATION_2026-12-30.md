@@ -1,10 +1,12 @@
 # R4 — TTA revalidation and adversarial poisoning stress
 
-**Run:** [TQH-C2 held-out encrypted-flow TTA evaluation #52773674114](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773674114)  
-**Exact main SHA:** `e9707607bda2209c4671f6be1e5cb614d8571176`  
-**Artifact:** [#18251295303](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773674114/artifacts/18251295303)  
-**Artifact ZIP SHA-256:** `6a37af35f84c0c2c07cbf58ac867b1927e3befc78550172735320965ac872936`  
-**Report JSON SHA-256:** `d40c38eef99ed9782e9c7c84c44d2c33fdfe321bb77aaddc2de5b605160293e1`
+**Latest exact-main run:** [TQH-C2 held-out encrypted-flow TTA evaluation #52828356775](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775)  
+**Exact main SHA:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`  
+**Artifact:** [#18271519959](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775/artifacts/18271519959)  
+**Artifact ZIP SHA-256:** `b5e79d593b1a5b5bd63c7d91b13bd296fb684726d33cef3128f661666774f8e3`  
+**Report JSON SHA-256:** `327783032e642b1cfadef2d65129f423ab5ff54f39ea220b8cc485fffea7c136`  
+
+The prior run `#52773674114` remains a historical replication. The current-main artifact reproduces the same primary performance and poisoning conclusions.
 
 ## Held-out profile result
 

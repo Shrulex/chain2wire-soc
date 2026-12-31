@@ -1,7 +1,7 @@
 # Track C — Production acceptance evidence pack
 
-**Status date:** 30 December 2026  
-**Repository baseline reviewed:** `e9707607bda2209c4671f6be1e5cb614d8571176` (main HEAD at this revalidation; 30 December 2026 14:50 UTC)  
+**Status date:** 31 December 2026, 04:02 UTC  
+**Repository baseline reviewed:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (main; 15/15 mandatory exact-main workflows passed)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
 
@@ -285,3 +285,13 @@ The strict TLS job [#52827630192](https://github.com/Shrulex/chain2wire-soc/acti
 This is successful **local TLS reverse-proxy integration evidence only**. It does not establish a publicly trusted production certificate, external DNS, authenticated production LIVE deployment, independent identity governance or C5 browser acceptance. C1–C6 states therefore remain unchanged and production LIVE remains **NO-GO**.
 
 **Post-merge main HEAD at this record:** `9b0e91965eeb87bf4fcf790c7465dad3d24ea854`. Main-push workflows were triggered for this commit and must be read by their exact run IDs before treating any post-merge workflow result as complete. The Render services had not yet reported a deploy of this new commit at the last observed event check; they remained on `a66642fe80a14379405f66a683e52caa4d1be224` and remain a synthetic/read-only showcase.
+
+
+## 3.10 Exact-main validation refresh — 31 December 2026, 04:02 UTC
+
+The current main baseline for this refresh is `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. All 15 mandatory push-triggered workflows completed with `success` on this exact SHA; their exact run IDs are recorded in the current-main status report and machine-readable ledger. The three runs that were still pending at the initial observation subsequently passed: [Dual-runtime Compose #52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108), [GraphSAGE #52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828), and [Bastet ICJ #52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720). The remaining 12 exact-main workflows also passed, including Core CI, dependency/security audit, Kubernetes validation, OIDC/RBAC, encrypted PostgreSQL backup/restore, Redpanda HA, local TLS, clean-clone reproduction, TTA and deterministic verification.
+
+The exact-main security audit [#52828356810](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356810) succeeded: full-history Gitleaks returned zero findings; Trivy configuration scanning covered 17 targets with 384 successful checks and zero misconfiguration failures; the saved Trivy filesystem report contained no findings; Python dependency, dashboard dependency and Bandit high-severity audit jobs all passed. The report artifact is [#18271743407](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356810/artifacts/18271743407), ZIP SHA-256 `8f6b1f18ab2e5fedfb29f947823e2b442b48edc126e52f5f09ae834eb57c980b`. This automated scan is not a penetration test and does not replace the independent PII review.
+
+The exact-main release gate [#52835770861](https://github.com/Shrulex/chain2wire-soc/actions/runs/52835770861) verified all 15 required workflows, then recorded `WAITING: 1 open pull request(s) remain; no tag will be created`. Its job succeeded because waiting is a non-failing gate outcome; the release-publication step was skipped. RC.7 remains at its original target SHA; no new release/tag was created. All successful local TLS, Keycloak, encrypted backup/restore and Redpanda workflows remain CI/lab evidence and do not close C1–C6.
+

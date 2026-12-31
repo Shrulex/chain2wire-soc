@@ -59,20 +59,20 @@ The frozen corpus contains 166 single-tag findings across 42 repository groups. 
 
 All 166 calibrated Judge predictions abstained. Only 50/166 predictions (30.12%) were stable to prompt-order reversal.
 
-A paired 20,000-replicate repository-cluster bootstrap (seed 20261230; same sampled groups across all methods) estimated:
+The latest exact-main evaluation [#52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) reran the frozen four-fold predictions and paired 20,000-replicate repository-group bootstrap (seed 20261230; identical resamples across all methods). It retained the same negative ordering:
 
 | Paired difference | Mean Macro-F1 delta | Paired 95% CI | P(delta > 0) |
 |---|---:|---:|---:|
-| ICJ − TF-IDF | −0.27997 | −0.33779 to −0.23188 | 0.0000 |
-| ICJ − text-only Qwen | −0.09082 | −0.13767 to −0.04942 | 0.0000 |
-| Text-only Qwen − TF-IDF | −0.18915 | −0.25627 to −0.12496 | 0.0000 |
+| ICJ − TF-IDF | −0.2797343 | −0.3387454 to −0.2313217 | 0.0000 |
+| ICJ − text-only Qwen | −0.0907843 | −0.1370974 to −0.0498280 | 0.0000 |
+| Text-only Qwen − TF-IDF | −0.1889500 | −0.2545648 to −0.1244508 | 0.0000 |
 
 This reinforces the negative result on the existing corpus; it is not a new independent cohort. The source annotation-count discrepancy and missing reviewer metadata remain unresolved. ICJ is safe referral on this test, not automated triage success.
 
 ## R4 and graph transfer
 
-- **R4 TTA:** no validated adaptation improvement. Latest exact-main workflow [#52773674114](https://github.com/Shrulex/chain2wire-soc/actions/runs/52773674114) found 100 malicious updates accepted by confidence-only self-training under forced drift; durable quarantine staged 256, committed zero, and cleared all pending candidates after rollback. Trusted-feedback accepted zero. See [R4 revalidation](R4_TTA_REVALIDATION_2026-12-30.md). TTA remains disabled from scorer use.
-- **GraphSAGE:** no general graph advantage over the edge-logistic baseline on the evaluated benign drift cohort. CESNET-QUIC22 provides benign background/chronological drift, not attack labels.
+- **R4 TTA:** no validated adaptation improvement. Latest exact-main workflow [#52828356775](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775) found identical frozen/gated/quarantine-only detection metrics (recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421); forced-drift confidence-only self-training accepted 100 malicious updates, durable quarantine staged 256 and committed zero, and trusted-feedback accepted zero malicious updates. See [R4 revalidation](R4_TTA_REVALIDATION_2026-12-30.md). TTA remains disabled from scorer use.
+- **GraphSAGE:** the latest exact-main run [#52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828) found no general graph advantage over the edge-logistic baseline on the evaluated benign drift cohort. CESNET-QUIC22 provides benign background/chronological drift, not attack labels.
 
 ## Final scientific boundary
 
