@@ -56,7 +56,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: true
-      - name: Evaluate exact-main release gates and create immutable lab RC tag
+      - name: Evaluate exact-main release gates and create annotated lab candidate tag
         id: release_gate
         env:
           GH_TOKEN: ${{ github.token }}
