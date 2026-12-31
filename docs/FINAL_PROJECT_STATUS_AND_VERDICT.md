@@ -1,20 +1,20 @@
 # Chain2Wire-SOC — final project status and verdict
 
-## Current evidence snapshot — 30 December 2026, 20:02 UTC
+## Current evidence snapshot — 31 December 2026, 04:02 UTC
 
 **Main SHA at this evidence snapshot:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`.
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The tag target remains unchanged; the GitHub release API reports `immutable=false` and the annotated tag is unsigned (`verified=false`). The release-tag script refuses to move an existing tag to a different target, but GitHub-enforced immutable release protection is not enabled.
-**Exact-main validation:** 15/15 mandatory workflows succeeded on exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. At the earlier 20:02 UTC observation, 12/15 had passed; the final GraphSAGE, Bastet and Dual-runtime Compose runs subsequently succeeded. This workflow matrix is complete for that SHA; it is not production acceptance.
+**Exact-main validation:** 15/15 mandatory workflows succeeded on exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. All 15 workflows completed successfully on this SHA; this is CI evidence, not production acceptance.
 
-| Workflow | Exact-main run | State at 20:02 UTC |
+| Workflow | Exact-main run | Final conclusion |
 |---|---:|---|
 | Chain2Wire-SOC CI | [#52828356764](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356764) | success |
 | Live CISA KEV feed compatibility | [#52828356886](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356886) | success |
 | Chain2Wire-SOC Dependency Security Audit | [#52828356810](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356810) | success |
-| Dual-runtime Compose integration | [#52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108) | in progress |
-| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828) | in progress |
+| Dual-runtime Compose integration | [#52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108) | success |
+| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828) | success |
 | TQH-C2 held-out encrypted-flow TTA evaluation | [#52828356775](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775) | success |
-| Bastet real-data text-only vs ICJ triage evaluation | [#52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) | in progress |
+| Bastet real-data text-only vs ICJ triage evaluation | [#52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) | success |
 | Three-broker Redpanda HA and failover acceptance | [#52828356820](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356820) | success |
 | Off-host encrypted PostgreSQL backup and cross-runner restore | [#52828356736](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356736) | success |
 | Clean-clone release reproducibility | [#52828356903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356903) | success |
@@ -29,7 +29,7 @@
 - **R1 — PARTIAL; dataset NOT_ADMITTED.** Latest paired-policy audit [#52776958182](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182) finds 2,623 conservative unique candidates (2,619 Zeek plus four Azure process) and 28,910 UTC-normalized candidates with 5,144 ambiguous rows. All conservative candidates are shared; UTC adds 26,287 Suricata EVE candidates. UTC-only links remain sensitivity-only pending publisher timestamp-semantics confirmation and independent review. The review packet contains 100 candidate, 100 ambiguous and 100 unresolved tasks per reviewer in separate 300-row files; independent reviewer decisions and publisher/custodian attestation remain missing. The paired graph/tabular experiment has not run. No event-level FPR, specificity, precision or detection lift is claimed. See [R1 timestamp-policy comparison and review handoff](research/R1_TIMESTAMP_SEMANTICS_SENSITIVITY_2026-12-30.md).
 - **R2 — BLOCKED_EXTERNAL / NOT_EVALUATED.** The four-case verifier corpus reuses two Forge and two package executions, with runtime-derived labels. It is a mechanism test, not independent ground truth. The scorer now uses a class-stratified paired group bootstrap and fails closed below 10 independent test groups per class; 20+ per class and a prospective power analysis are the confirmatory target. Separate reviewer templates and public-corpus screening are complete. Independent execution groups, non-circular label evidence, blinded reviewer submissions, adjudication and custodian attestation remain outstanding.
 - **R3 — NEGATIVE_RESULT_VERIFIED.** On 166 findings / 42 repository groups, TF-IDF Macro-F1 0.2815467 (group-bootstrap 95% CI 0.2290640–0.3392886), text-only Qwen 0.0895319 (0.0484094–0.1299752), calibrated ICJ 0.0000000 (0–0), 0% coverage and 100% human review. The exact-main Bastet run [#52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) retained the same ordering. Paired 20,000-replicate repository-group bootstrap: ICJ−TF-IDF delta −0.2797343 (95% CI −0.3387454 to −0.2313217); ICJ−Qwen delta −0.0907843 (−0.1370974 to −0.04982799). No resample favored ICJ.
-- **R4 — NEGATIVE_RESULT_VERIFIED.** Exact-main TTA run #52773674114 found no detection lift. Forced-drift confidence-only self-training accepted 100 malicious updates; durable quarantine staged 256, committed zero and cleared all pending candidates after authorized rollback; trusted-feedback accepted zero. TTA remains disabled from scorer use. See [R4 revalidation](research/R4_TTA_REVALIDATION_2026-12-30.md).
+- **R4 — NEGATIVE_RESULT_VERIFIED.** Exact-main TTA run [#52828356775](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775) found no detection lift. Forced-drift confidence-only self-training accepted 100 malicious updates; durable quarantine staged 256, committed zero and cleared all pending candidates after authorized rollback; trusted-feedback accepted zero. TTA remains disabled from scorer use. See [R4 revalidation](research/R4_TTA_REVALIDATION_2026-12-30.md).
 - **Graph transfer:** GraphSAGE has not demonstrated a general advantage over the edge-logistic baseline on the evaluated benign drift cohort.
 
 **Production LIVE remains NO-GO.** Independent security assessment, external identity/infrastructure governance, separate-host/multi-zone disaster recovery and key custody, authenticated LIVE browser acceptance, monitoring/SLO ownership, incident response and independent operator sign-off remain external gates.
@@ -38,7 +38,6 @@
 
 ---
 
-## Historical project-status snapshot (superseded; retained as audit trail)
 ## Historical project-status snapshot (superseded by the exact-main section above)
 
 The material below records earlier PR #323/#324 and PR #319 baselines. Its commit SHAs, release-tag state, workflow counts and historical metrics must not be interpreted as the current main/release status. They are retained as an audit trail.
