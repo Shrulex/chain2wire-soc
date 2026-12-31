@@ -1,6 +1,6 @@
 # Track C — Production acceptance evidence pack
 
-**Status date:** 30 December 2026, 20:02 UTC  
+**Status date:** 31 December 2026, 04:02 UTC  
 **Repository baseline reviewed:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (main; 15/15 mandatory exact-main workflows passed)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
