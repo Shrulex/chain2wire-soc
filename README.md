@@ -1,40 +1,41 @@
 # Chain2Wire-SOC
 
-## Current audited snapshot — 30 December 2026
+## Current audited snapshot — 31 December 2026, 04:02 UTC
 
-**Audited main SHA:** `9cb2db493f14fdb93ff1a53d33a380693114c9b9` (commit `release: advance immutable lab candidate to rc.6 (#342)`).
-**Audited main parent SHA:** 663d31c5ccd56cc061fcdbb6932859dc3ef9583d.
-**Repository visibility:** public. **Open PRs:** 0 at release-gate evaluation; subsequent documentation/research PRs are tracked in the ledger.
-**Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7), annotated tag targets the exact audited SHA above. RC.7 is a research/lab candidate, not a production release.
+**Audited main parent SHA:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. This is the exact `main` SHA audited for the documentation reconciliation PR; the PR itself must pass its exact-head checks before merge.
+**Repository visibility:** public. **Open PRs at this snapshot:** #375 (documentation/evidence reconciliation).
+**Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, not the audited main SHA above. GitHub release metadata reports `immutable=false`, and the annotated tag is unsigned. The repository workflow refuses to move an existing tag, but GitHub-enforced immutable release protection is not enabled.
 
-**Exact-main acceptance:** 15/15 required push-triggered workflows completed successfully on this exact SHA; no failed or in-progress workflow remained at the release gate. Gate run [#52756511654](https://github.com/Shrulex/chain2wire-soc/actions/runs/52756511654) created the immutable tag and published RC.7.
+**Exact-main acceptance:** all 15 mandatory push-triggered workflows completed successfully on exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. Their run matrix is recorded below and in [the machine-readable audit ledger](docs/AUTONOMOUS_STATE_LEDGER.json).
 
-- [Chain2Wire-SOC CI — run #52752418966](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418966)
-- [Live CISA KEV feed compatibility — run #52752418878](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418878)
-- [Chain2Wire-SOC Dependency Security Audit — run #52752418912](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418912)
-- [Dual-runtime Compose integration — run #52752419031](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419031)
-- [TQH-C2 held-out flow interaction GraphSAGE evaluation — run #52752418940](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418940)
-- [TQH-C2 held-out encrypted-flow TTA evaluation — run #52752418932](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418932)
-- [Bastet real-data text-only vs ICJ triage evaluation — run #52752418903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903)
-- [Three-broker Redpanda HA and failover acceptance — run #52752418902](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418902)
-- [Off-host encrypted PostgreSQL backup and cross-runner restore — run #52752419002](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419002)
-- [Clean-clone release reproducibility — run #52752419120](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419120)
-- [Local LIVE TLS reverse-proxy acceptance — run #52752419057](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419057)
-- [Keycloak OIDC identity lifecycle and RBAC integration — run #52752419073](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752419073)
-- [Deterministic verification provenance ablation — run #52752418894](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418894)
-- [Kubernetes LIVE manifest validation — run #52752418917](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418917)
-- [Chain2Wire-SOC optional GNN model tests — run #52752418991](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418991)
+- [Chain2Wire-SOC CI — #52828356764](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356764)
+- [Live CISA KEV feed compatibility — #52828356886](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356886)
+- [Dependency Security Audit — #52828356810](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356810)
+- [Dual-runtime Compose integration — #52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108)
+- [GraphSAGE held-out evaluation — #52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828)
+- [TTA held-out evaluation — #52828356775](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775)
+- [Bastet real-data ICJ evaluation — #52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720)
+- [Three-broker Redpanda HA — #52828356820](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356820)
+- [Encrypted PostgreSQL backup/restore — #52828356736](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356736)
+- [Clean-clone reproducibility — #52828356903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356903)
+- [Local LIVE TLS reverse proxy — #52828356928](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356928)
+- [Keycloak OIDC/RBAC — #52828357003](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357003)
+- [Deterministic verification ablation — #52828357005](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357005)
+- [Kubernetes LIVE manifest validation — #52828356781](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356781)
+- [Optional GNN model tests — #52828356693](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356693)
 
 ### Research findings and limits
 
-- **R1 — BLOCKED_EXTERNAL / dataset NOT_ADMITTED.** SynthChain v4 adapter and archive integrity checks are complete, but 82,094 step-event rows still lack an exact source-record/line crosswalk. No event-level FPR, specificity, or graph-versus-tabular lift is claimed.
-- **R2 — BLOCKED_EXTERNAL / NOT_ADMITTED.** Four-case deterministic-verifier integration evidence reuses two base Forge and two base package executions, with runtime-derived labels. It is a mechanism test, not independent ground truth or a verifier-accuracy estimate. Independent execution groups, blinded reviewers, non-circular labels and custodian attestation remain outstanding.
-- **R3 — NEGATIVE_RESULT_VERIFIED.** Exact-main four-fold Bastet run [#52752418903](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903), artifact [#18225426227](https://github.com/Shrulex/chain2wire-soc/actions/runs/52752418903/artifacts/18225426227): TF-IDF Macro-F1 0.2815467 (group-bootstrap 95% CI 0.2290640–0.3392886); text-only Qwen 0.5B 0.0895319 (0.0484094–0.1299752); calibrated ICJ Judge 0.0000000 (0–0), 0% coverage and 100% human review (166/166 abstained). Raw prompt-order diagnostic: forward 0.0707885, reverse 0.1146502; 50/166 (30.12%) stable. This is selected vulnerability-finding taxonomy classification, not end-to-end SOC incident triage.
-- **R4 — NEGATIVE_RESULT_VERIFIED.** On 11,528 held-out TQH-C2 flows, recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; TTA does not improve detection. `tta_adapted=false` remains mandatory.
-- **GraphSAGE transfer:** calibrated W47 benign FPR 4.8193% versus edge-logistic 4.8143%; no graph advantage demonstrated. CESNET is benign-only and cannot estimate attack recall.
-- **Production LIVE: NO-GO.** Independent penetration testing, PII review, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-host/multi-zone SLO validation, authenticated LIVE browser acceptance and operator sign-off remain external gates.
+- **R1 — PARTIAL; dataset NOT_ADMITTED.** The latest paired-policy audit [#52776958182](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182) found 2,623 conservative candidates, 28,910 UTC-normalized candidates and 5,144 ambiguous rows. The 82,094 step-event rows still lack an exact source-record/line crosswalk. Independent review and publisher/custodian timestamp confirmation are missing; the paired graph/tabular detector experiment has not run. No event-level FPR, specificity or detection lift is claimed.
+- **R2 — BLOCKED_EXTERNAL / NOT_ADMITTED.** The four-case mechanism corpus reuses execution pairs and verifier-derived labels; it is not independent ground truth. Independent execution groups, blinded labels, third-party adjudication and custodian attestation remain outstanding.
+- **R3 — NEGATIVE_RESULT_VERIFIED.** Exact-main Bastet [#52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720): TF-IDF Macro-F1 0.2815467, text-only Qwen 0.0895319, calibrated ICJ 0.0000000; ICJ coverage 0%, human review 100% (166/166 abstained). The paired group-bootstrap intervals show ICJ below both comparators. This is taxonomy classification, not end-to-end SOC incident triage.
+- **R4 — NEGATIVE_RESULT_VERIFIED.** Exact-main TTA [#52828356775](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775): recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421; no adaptation lift. Forced-drift confidence-only self-training accepted 100 malicious updates; durable quarantine committed zero. `tta_adapted=false` remains mandatory.
+- **GraphSAGE transfer:** on benign CESNET-QUIC22, temporal-calibrated W47 FPR was 4.8193% for GraphSAGE versus 4.8143% for edge-logistic. No graph advantage is demonstrated; attack recall cannot be estimated from this benign-only cohort.
+- **Production LIVE: NO-GO.** C1–C6 still require independent security assessment, externally owned identity/infrastructure governance, separately administered off-host DR and key custody, multi-host/multi-zone recovery and SLO validation, authenticated LIVE browser acceptance, monitoring/incident-response ownership and independent operator sign-off.
 
-**Completion verdict:** repository-executable engineering and automated lab acceptance are green on the exact RC.7 target SHA. The full research and production programme is not 100% complete. RC.7 is not production certification and does not prove the central cross-layer research hypothesis.
+**Security evidence:** the exact-main automated security audit [#52828356810](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356810) passed full-history Gitleaks (zero findings), Trivy configuration checks (17 targets, 384 successful checks, zero failures), filesystem scan, Python/dashboard dependency audits and high-severity Bandit checks. Artifact [#18271743407](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356810/artifacts/18271743407), ZIP SHA-256 `8f6b1f18ab2e5fedfb29f947823e2b442b48edc126e52f5f09ae834eb57c980b`. This is automated scanning—not a penetration test or independent PII review.
+
+**Completion verdict:** repository-side implementation and laboratory workflows are substantially complete on the audited main baseline. Scientific Track B is not complete because R1/R2 external evidence is missing. Production LIVE is not ready. PR #375 contains the documentation/ledger reconciliation and is still awaiting exact-head integration checks at this snapshot.
 
 ## Historical status snapshots (superseded; retained as audit trail)
 
