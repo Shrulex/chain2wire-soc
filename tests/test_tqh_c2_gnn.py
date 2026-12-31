@@ -13,7 +13,11 @@ import pandas as pd
 import torch
 from sklearn.preprocessing import StandardScaler
 
-from eval.run_tqh_c2_gnn import build_capture_graphs
+from eval.run_tqh_c2_gnn import (
+    _paired_group_bootstrap_f1_difference,
+    build_capture_graphs,
+    build_tabular_flow_features,
+)
 from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
 
 
@@ -66,3 +70,56 @@ def test_graphsage_edge_classifier_forward_shape():
     assert logits.shape == (3,)
     assert torch.isfinite(logits).all()
     assert data.capture_id == "cell-1"
+
+
+
+def test_matched_tabular_features_use_edge_and_warmup_endpoint_context_without_adjacency():
+    features = np.array([
+        [1.0, 2.0, 3.0, 4.0, 0.1],
+        [2.0, 3.0, 4.0, 5.0, 0.2],
+        [1.5, 2.5, 3.5, 4.5, 0.3],
+        [2.5, 3.5, 4.5, 5.5, 0.4],
+    ])
+    labels = np.array([0, 1, 0, 1])
+    record = build_capture_graphs(_frame(), features, labels)[0]
+    node_scaler = StandardScaler().fit(record.node_features)
+    edge_scaler = StandardScaler().fit(record.edge_features)
+    graph = record.to_data(node_scaler, edge_scaler)
+
+    rows = build_tabular_flow_features(graph)
+    source, destination = graph.edge_label_index.numpy()
+
+    assert rows.shape == (3, 29)
+    assert np.isfinite(rows).all()
+    np.testing.assert_allclose(rows[:, :5], graph.edge_attr.numpy())
+    np.testing.assert_allclose(rows[:, 5:13], graph.x.numpy()[source])
+    np.testing.assert_allclose(rows[:, 13:21], graph.x.numpy()[destination])
+    np.testing.assert_allclose(
+        rows[:, 21:29],
+        np.abs(graph.x.numpy()[source] - graph.x.numpy()[destination]),
+    )
+
+
+def test_paired_capture_bootstrap_preserves_capture_groups():
+    labels = np.tile(np.array([0, 1], dtype=np.int64), 4)
+    groups = np.repeat(np.array(["capture-a", "capture-b", "capture-c", "capture-d"]), 2)
+    perfect_probabilities = np.tile(np.array([0.1, 0.9]), 4)
+    all_negative_probabilities = np.full(8, 0.1)
+
+    result = _paired_group_bootstrap_f1_difference(
+        labels,
+        groups,
+        perfect_probabilities,
+        0.5,
+        all_negative_probabilities,
+        0.5,
+        seed=7,
+        replicates=500,
+    )
+
+    assert result["capture_group_count"] == 4
+    assert result["replicates"] == 500
+    assert result["mean_f1_delta"] == pytest.approx(1.0)
+    assert result["ci95_lower"] == pytest.approx(1.0)
+    assert result["ci95_upper"] == pytest.approx(1.0)
+    assert result["probability_delta_positive"] == pytest.approx(1.0)

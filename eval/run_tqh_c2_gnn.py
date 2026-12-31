@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from torch_geometric.data import Data
@@ -43,6 +44,21 @@ OUTPUT = Path("artifacts/tqh-c2-gnn")
 SEEDS = (42, 43, 44)
 FEATURE_DIM = 5
 NODE_FEATURE_DIM = 8
+EDGE_FEATURE_NAMES = [
+    "log_total_bytes", "log_total_packets", "log_duration_ms",
+    "log_packets_per_second", "log_directional_byte_ratio",
+]
+NODE_FEATURE_NAMES = [
+    "log_out_flows", "log_in_flows", "log_out_bytes", "log_in_bytes",
+    "log_unique_peers", "log_unique_ports", "log_mean_duration",
+    "log_mean_packets_per_second",
+]
+TABULAR_FEATURE_NAMES = [
+    *[f"edge_{name}" for name in EDGE_FEATURE_NAMES],
+    *[f"source_{name}" for name in NODE_FEATURE_NAMES],
+    *[f"destination_{name}" for name in NODE_FEATURE_NAMES],
+    *[f"absolute_endpoint_delta_{name}" for name in NODE_FEATURE_NAMES],
+]
 
 
 @dataclass
@@ -226,6 +242,127 @@ def _evaluate_graphs(graphs: list[Data], model: FlowInteractionGraphSAGE, device
     return np.concatenate(probabilities), np.concatenate(labels), np.concatenate(groups)
 
 
+
+def build_tabular_flow_features(graph: Data) -> np.ndarray:
+    """Build a flat, non-message-passing view of the exact per-flow inputs.
+
+    Each row contains the same standardized edge features and the warmup-only
+    source/destination endpoint aggregates consumed by GraphSAGE. The tabular
+    models do not receive adjacency or perform neighbor aggregation.
+    """
+    node_x = graph.x.detach().cpu().numpy()
+    edge_x = graph.edge_attr.detach().cpu().numpy()
+    source, destination = graph.edge_label_index.detach().cpu().numpy()
+    if edge_x.ndim != 2 or node_x.ndim != 2:
+        raise ValueError("graph node and edge features must be two-dimensional")
+    if edge_x.shape[0] != source.shape[0] or source.shape != destination.shape:
+        raise ValueError("one source and destination node index is required per target edge")
+    if source.size and (
+        source.min() < 0 or destination.min() < 0
+        or source.max() >= len(node_x) or destination.max() >= len(node_x)
+    ):
+        raise ValueError("target edge refers to a missing endpoint feature row")
+    source_x = node_x[source]
+    destination_x = node_x[destination]
+    return np.concatenate(
+        [edge_x, source_x, destination_x, np.abs(source_x - destination_x)],
+        axis=1,
+    )
+
+
+def _collect_tabular_flow_data(graphs: list[Data]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    feature_rows: list[np.ndarray] = []
+    label_rows: list[np.ndarray] = []
+    group_rows: list[np.ndarray] = []
+    for graph in graphs:
+        features = build_tabular_flow_features(graph)
+        labels = graph.y.detach().cpu().numpy().astype(np.int64)
+        if len(features) != len(labels):
+            raise ValueError("tabular feature rows do not align with graph labels")
+        feature_rows.append(features)
+        label_rows.append(labels)
+        group_rows.append(np.repeat(graph.capture_id, len(labels)))
+    if not feature_rows:
+        raise ValueError("at least one capture graph is required")
+    return (
+        np.concatenate(feature_rows, axis=0),
+        np.concatenate(label_rows, axis=0),
+        np.concatenate(group_rows, axis=0),
+    )
+
+
+def _paired_group_bootstrap_f1_difference(
+    labels: np.ndarray,
+    groups: np.ndarray,
+    probability_a: np.ndarray,
+    threshold_a: float,
+    probability_b: np.ndarray,
+    threshold_b: float,
+    *,
+    seed: int = 20261231,
+    replicates: int = 20_000,
+) -> dict[str, float | int]:
+    """Paired capture-cluster bootstrap of thresholded F1(A)-F1(B)."""
+    y = np.asarray(labels, dtype=np.int64)
+    group_values = np.asarray(groups)
+    probs_a = np.asarray(probability_a, dtype=np.float64)
+    probs_b = np.asarray(probability_b, dtype=np.float64)
+    if not (len(y) == len(group_values) == len(probs_a) == len(probs_b)):
+        raise ValueError("paired bootstrap inputs must have identical row counts")
+    unique_groups = np.asarray(sorted(np.unique(group_values).tolist()))
+    if len(unique_groups) < 2:
+        raise ValueError("at least two independent capture groups are required")
+
+    predicted_a = probs_a >= float(threshold_a)
+    predicted_b = probs_b >= float(threshold_b)
+    counts_a: list[list[int]] = []
+    counts_b: list[list[int]] = []
+    for group in unique_groups:
+        mask = group_values == group
+        group_y = y[mask]
+        a = predicted_a[mask]
+        b = predicted_b[mask]
+        counts_a.append([
+            int(np.sum(a & (group_y == 1))),
+            int(np.sum(a & (group_y == 0))),
+            int(np.sum((~a) & (group_y == 1))),
+        ])
+        counts_b.append([
+            int(np.sum(b & (group_y == 1))),
+            int(np.sum(b & (group_y == 0))),
+            int(np.sum((~b) & (group_y == 1))),
+        ])
+
+    rng = np.random.default_rng(seed)
+    sampled_groups = rng.integers(
+        0, len(unique_groups), size=(replicates, len(unique_groups))
+    )
+    sample_a = np.asarray(counts_a, dtype=np.int64)[sampled_groups].sum(axis=1)
+    sample_b = np.asarray(counts_b, dtype=np.int64)[sampled_groups].sum(axis=1)
+
+    def f1_from_counts(counts: np.ndarray) -> np.ndarray:
+        tp, fp, fn = counts[:, 0], counts[:, 1], counts[:, 2]
+        denominator = 2 * tp + fp + fn
+        return np.divide(
+            2.0 * tp,
+            denominator,
+            out=np.zeros(len(counts), dtype=np.float64),
+            where=denominator > 0,
+        )
+
+    delta = f1_from_counts(sample_a) - f1_from_counts(sample_b)
+    lower, upper = np.quantile(delta, [0.025, 0.975])
+    return {
+        "seed": seed,
+        "replicates": replicates,
+        "capture_group_count": int(len(unique_groups)),
+        "mean_f1_delta": float(np.mean(delta)),
+        "ci95_lower": float(lower),
+        "ci95_upper": float(upper),
+        "probability_delta_positive": float(np.mean(delta > 0.0)),
+    }
+
+
 def _train_one_seed(
     train_graphs: list[Data],
     validation_graphs: list[Data],
@@ -369,7 +506,7 @@ def run() -> dict[str, Any]:
     validation_graphs = [record.to_data(node_scaler, edge_scaler) for record in validation_records]
     test_graphs = [record.to_data(node_scaler, edge_scaler) for record in test_records]
 
-    # Same feature set and exact capture split for the non-graph baseline.
+    # Original edge-only logistic baseline: same capture split but flow-edge features only.
     train_edges = np.concatenate([graph.edge_attr.numpy() for graph in train_graphs], axis=0)
     train_edge_labels = np.concatenate([graph.y.numpy() for graph in train_graphs], axis=0).astype(int)
     validation_edges = np.concatenate([graph.edge_attr.numpy() for graph in validation_graphs], axis=0)
@@ -413,6 +550,85 @@ def run() -> dict[str, Any]:
         "intercept": baseline.intercept_.tolist(),
     }
 
+    # Matched-feature tabular comparators receive the same standardized
+    # edge and warmup-derived endpoint features as GraphSAGE, but no adjacency
+    # or message passing. This removes the edge-only baseline's feature-view
+    # disadvantage without using any future target-flow information.
+    tabular_train_x, tabular_train_y, _ = _collect_tabular_flow_data(train_graphs)
+    tabular_validation_x, tabular_validation_y, _ = _collect_tabular_flow_data(validation_graphs)
+    tabular_test_x, tabular_test_y, tabular_test_groups = _collect_tabular_flow_data(test_graphs)
+    tabular_models = {
+        "logistic": LogisticRegression(
+            class_weight="balanced", max_iter=2000, random_state=42, solver="liblinear"
+        ),
+        "hist_gradient_boosting": HistGradientBoostingClassifier(
+            class_weight="balanced",
+            learning_rate=0.06,
+            max_iter=150,
+            max_leaf_nodes=15,
+            min_samples_leaf=50,
+            l2_regularization=1.0,
+            early_stopping=False,
+            random_state=42,
+        ),
+    }
+    matched_tabular_results: dict[str, dict[str, Any]] = {}
+    matched_tabular_probabilities: dict[str, np.ndarray] = {}
+    from sklearn.metrics import average_precision_score
+
+    for name, model in tabular_models.items():
+        model.fit(tabular_train_x, tabular_train_y)
+        validation_probabilities = model.predict_proba(tabular_validation_x)[:, 1]
+        threshold = select_threshold(
+            tabular_validation_y, validation_probabilities, max_fpr=0.05
+        )
+        test_probabilities = model.predict_proba(tabular_test_x)[:, 1]
+        predictions = test_probabilities >= threshold
+        matched_tabular_probabilities[name] = test_probabilities
+        matched_tabular_results[name] = {
+            "model": model.__class__.__name__,
+            "feature_view": "5 standardized flow features + 8 source warmup endpoint aggregates + 8 destination warmup endpoint aggregates + 8 absolute endpoint deltas; no adjacency or message passing",
+            "feature_names": TABULAR_FEATURE_NAMES,
+            "feature_count": len(TABULAR_FEATURE_NAMES),
+            "threshold_rule": "max validation recall subject to validation FPR <= 0.05",
+            "validation_threshold": float(threshold),
+            "test_average_precision": float(average_precision_score(tabular_test_y, test_probabilities)),
+            "test_metrics": metrics(tabular_test_y, predictions),
+            "test_group_bootstrap_95": _bootstrap_group_intervals(
+                tabular_test_y, predictions, tabular_test_groups
+            ),
+        }
+        if name == "logistic":
+            matched_tabular_results[name]["configuration"] = {
+                "class_weight": "balanced", "max_iter": 2000,
+                "random_state": 42, "solver": "liblinear",
+            }
+            matched_tabular_results[name]["coefficients"] = model.coef_.tolist()
+            matched_tabular_results[name]["intercept"] = model.intercept_.tolist()
+        else:
+            matched_tabular_results[name]["configuration"] = {
+                "class_weight": "balanced", "learning_rate": 0.06,
+                "max_iter": 150, "max_leaf_nodes": 15,
+                "min_samples_leaf": 50, "l2_regularization": 1.0,
+                "early_stopping": False, "random_state": 42,
+            }
+
+    matched_baseline_artifact = {
+        "protocol": "matched-feature non-graph per-flow classification; capture-disjoint split; warmup-only endpoint aggregates; threshold selected on validation only",
+        "dataset_doi": "10.5281/zenodo.23905375",
+        "dataset_license": "CC BY 4.0",
+        "feature_names": TABULAR_FEATURE_NAMES,
+        "baselines": matched_tabular_results,
+    }
+    matched_baseline_artifact_path = OUTPUT / "matched-feature-tabular-baselines.json"
+    matched_baseline_artifact_path.write_text(
+        json.dumps(matched_baseline_artifact, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    matched_baseline_artifact_sha256 = hashlib.sha256(
+        matched_baseline_artifact_path.read_bytes()
+    ).hexdigest()
+
     config = {
         "epochs": 15,
         "early_stopping_patience": 4,
@@ -436,6 +652,21 @@ def run() -> dict[str, Any]:
         )
         for seed in SEEDS
     ]
+    paired_tabular_comparisons: dict[str, dict[str, Any]] = {}
+    for seed_result in seed_results:
+        per_seed: dict[str, Any] = {}
+        for baseline_name, baseline_result_for_model in matched_tabular_results.items():
+            per_seed[baseline_name] = _paired_group_bootstrap_f1_difference(
+                tabular_test_y,
+                tabular_test_groups,
+                np.asarray(seed_result["test_predictions"], dtype=np.float64),
+                float(seed_result["validation_threshold"]),
+                matched_tabular_probabilities[baseline_name],
+                float(baseline_result_for_model["validation_threshold"]),
+            )
+        seed_result["paired_group_bootstrap_f1_vs_matched_tabular"] = per_seed
+        paired_tabular_comparisons[str(seed_result["seed"])] = per_seed
+
     summary = {
         "experiment_id": "tqh-c2-flow-interaction-graphsage-v1",
         "dataset": {
@@ -475,6 +706,20 @@ def run() -> dict[str, Any]:
             "causal_context": "first 20% of each capture (timestamp order) builds endpoint aggregates and message-passing adjacency; only later 80% flows are prediction targets; target/future flows do not contribute to node features",
         },
         "baseline": baseline_result,
+        "matched_feature_tabular_baselines": matched_tabular_results,
+        "matched_feature_tabular_artifact": {
+            "path": matched_baseline_artifact_path.name,
+            "sha256": matched_baseline_artifact_sha256,
+        },
+        "paired_group_bootstrap_f1_comparisons": paired_tabular_comparisons,
+        "tabular_feature_protocol": {
+            "feature_names": TABULAR_FEATURE_NAMES,
+            "feature_count": len(TABULAR_FEATURE_NAMES),
+            "endpoint_aggregates": "first 20% chronological warmup flows only",
+            "graph_adjacency_used": False,
+            "message_passing_used": False,
+            "threshold_rule": "max validation recall subject to validation FPR <= 0.05",
+        },
         "graphsage_seeds": seed_results,
         "limitations": [
             "Controlled testbed transport/profile holdout, not enterprise network traffic.",
@@ -482,13 +727,16 @@ def run() -> dict[str, Any]:
             "Each capture uses a fixed 20% chronological warmup; this is a bounded offline replay, not a continuous live stream or enterprise capacity test.",
             "Malicious reconnaissance rows are excluded from the C2 binary task because the published y field encodes C2 specifically; reconnaissance is not counted as benign or malicious C2.",
             "No raw IP addresses, ports, UIDs or payloads are saved in artifacts.",
+            "The original edge-only logistic baseline omits endpoint aggregate features; matched-feature logistic and histogram-gradient-boosting baselines receive the same edge/source/destination feature view as GraphSAGE but no adjacency or message passing.",
+            "The held-out Testbed D shares the Merlin C2 family with training Testbed B; results are cross-profile, not fully independent-adversary generalization.",
         ],
     }
     report_path = OUTPUT / "tqh-c2-graphsage-report.json"
     report_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     prediction_path = OUTPUT / "tqh-c2-graphsage-predictions.csv"
     prediction_fields = [
-        "capture_id", "sample_index", "label", "baseline_probability",
+        "capture_id", "sample_index", "label", "edge_only_baseline_probability",
+        "tabular_logistic_probability", "tabular_hist_gradient_boosting_probability",
         *[f"graphsage_seed_{seed}_probability" for seed in SEEDS],
     ]
     with prediction_path.open("w", newline="", encoding="utf-8") as stream:
@@ -501,7 +749,9 @@ def run() -> dict[str, Any]:
                     "capture_id": record.capture_id,
                     "sample_index": index,
                     "label": int(label),
-                    "baseline_probability": float(baseline_test_probs[cursor]),
+                    "edge_only_baseline_probability": float(baseline_test_probs[cursor]),
+                    "tabular_logistic_probability": float(matched_tabular_probabilities["logistic"][cursor]),
+                    "tabular_hist_gradient_boosting_probability": float(matched_tabular_probabilities["hist_gradient_boosting"][cursor]),
                 }
                 for seed_result in seed_results:
                     row[f"graphsage_seed_{seed_result['seed']}_probability"] = float(
