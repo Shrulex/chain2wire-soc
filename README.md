@@ -3,7 +3,7 @@
 ## Current audited snapshot — 31 December 2026, 05:10 UTC
 
 **Audited main parent SHA:** 629016eeb27cebeddae4916008fe7c790fa48839. This is the exact main SHA following merge of PR #377; the documentation closeout in this branch is proposed for that baseline.
-**Repository visibility:** public. **Open PRs at snapshot:** none before this documentation closeout PR.
+**Repository visibility:** public. **Open PRs at snapshot:** #378 (documentation/Track C/research handoff) and #379 (dynamic release candidate automation).
 **Merged engineering PRs:** [#375](https://github.com/Shrulex/chain2wire-soc/pull/375) documentation/evidence reconciliation; [#377](https://github.com/Shrulex/chain2wire-soc/pull/377) matched-feature tabular baselines, paired capture bootstrap and narrowly scoped secret-scan false-positive handling.
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7), whose target is still `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, not current main. GitHub reports `immutable=false`; the annotated tag is unsigned. Do not call RC.7 immutable or signed.
 
