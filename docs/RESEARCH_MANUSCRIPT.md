@@ -1,11 +1,11 @@
 # Current verified engineering and research status — 30 December 2026
 
-> **Evidence snapshot:** exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. At the 20:02 UTC observation, 12/15 mandatory exact-main workflows had passed; GraphSAGE, Bastet and Dual-runtime Compose remained in progress. No failure had been observed. This is not a completed release gate.
+> **Evidence snapshot:** exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. At the 20:02 UTC observation, 12/15 had passed. The remaining GraphSAGE #52828356828, Bastet #52828356720 and Dual-runtime Compose #52828357108 runs later completed successfully. All 15/15 workflows now pass on this exact SHA; the matrix is not external production acceptance.
 
 ## Exact-main engineering evidence
 
 - Core CI, dependency security, clean-clone reproducibility, local TLS, Keycloak OIDC/RBAC, Kubernetes validation, CISA KEV compatibility, deterministic provenance ablation, optional GNN tests, encrypted PostgreSQL backup/restore, Redpanda HA/failover and TTA evaluation passed on the same SHA.
-- The three remaining runs are [GraphSAGE #52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828), [Bastet #52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) and [Dual-runtime Compose #52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108). Their outcomes must be read from their final run conclusions before claiming matrix completion.
+- The three previously outstanding runs subsequently completed successfully: [GraphSAGE #52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828), [Bastet #52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) and [Dual-runtime Compose #52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108). The complete 15/15 matrix is successful on exact SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`.
 - The successful TLS workflow is local disposable-proxy acceptance, not public production TLS. Keycloak and backup/restore workflows are CI integration evidence, not proof of externally administered production services.
 
 ## Research findings
