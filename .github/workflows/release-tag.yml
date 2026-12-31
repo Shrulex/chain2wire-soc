@@ -34,7 +34,6 @@ on:
       - M4 Foundry verification
     types: [completed]
     branches: [main]
-    branches: [main]
 
 permissions:
   contents: write
