@@ -7,7 +7,7 @@ import re
 import subprocess
 from collections.abc import Iterable
 
-_TAG_PATTERN = re.compile(r"^v1\.0\.0-rc\.(\\d+)$")
+_TAG_PATTERN = re.compile(r"^v1\.0\.0-rc\.(\d+)$")
 
 
 def next_release_tag(existing_tags: Iterable[str]) -> str:
