@@ -3,7 +3,7 @@
 ## Current evidence snapshot — 30 December 2026, 20:02 UTC
 
 **Main SHA at this evidence snapshot:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`.
-**Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; it remains unchanged.
+**Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The tag target remains unchanged; the GitHub release API reports `immutable=false` and the annotated tag is unsigned (`verified=false`). The release-tag script refuses to move an existing tag to a different target, but GitHub-enforced immutable release protection is not enabled.
 **Exact-main validation:** 15/15 mandatory workflows succeeded on exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. At the earlier 20:02 UTC observation, 12/15 had passed; the final GraphSAGE, Bastet and Dual-runtime Compose runs subsequently succeeded. This workflow matrix is complete for that SHA; it is not production acceptance.
 
 | Workflow | Exact-main run | State at 20:02 UTC |
@@ -214,14 +214,14 @@ The successful exact-head run [#52078862711](https://github.com/Shrulex/chain2wi
 PR #324 also removed push path filters from the 15 required exact-main release workflows and added `tests/test_release_gate_workflows.py` so every main push produces the complete release evidence matrix. PR #321 was superseded and closed without merge. The final release still requires all 15 push workflows to pass on the same main SHA, no other failed push workflow, and zero open PRs.
 
 
-## Immutable RC.7 audit baseline — historical, superseded for current research status
+## RC.7 audit baseline — historical, superseded for current research status
 
-The following fields preserve the exact release-gate snapshot bound to the immutable RC.7 tag. They are retained to keep the machine-readable audit ledger and historical release evidence consistent; they are **not** the current main SHA or the latest R1 sensitivity result.
+The following fields preserve the exact release-gate snapshot bound to the existing RC.7 tag target. They are retained to keep the machine-readable audit ledger and historical release evidence consistent; they are **not** the current main SHA or the latest R1 sensitivity result.
 
 **Audited main SHA:** `9cb2db493f14fdb93ff1a53d33a380693114c9b9`  
 **Repository visibility:** public  
 **Latest release:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7)  
-**15/15 workflows successful, 0 failed, 0 in progress** on the exact immutable RC.7 target SHA.
+**15/15 workflows successful, 0 failed, 0 in progress** on the exact RC.7 tag target SHA.
 
 Historical research labels at that snapshot:
 - R1 — adapter verified; paired experiment BLOCKED_EXTERNAL.
