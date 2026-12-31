@@ -30,7 +30,7 @@ def test_lab_release_tag_is_gated_by_all_mainline_acceptance_workflows():
         assert f'"{name}"' in script
 
     assert "refs/tags/$TAG_NAME" in script
-    assert "Refusing to move existing tag" in script
+    assert 'if [[ "$existing" != "$TARGET_SHA" ]]' in script
     assert "Refusing to tag stale main commit" in script
     assert 'open_prs' in script
     assert 'EXPECTED_BRANCH" != "main"' in script
@@ -40,4 +40,11 @@ def test_lab_release_tag_is_gated_by_all_mainline_acceptance_workflows():
     assert 'if [[ "$latest_conclusion" != "success" ]]' in script
     assert 'latest_status' in script
     assert "success_count" not in script
-    assert "not production certification" in script
+    assert "not a production certification" in script
+    assert "preserving its published metadata and notes" in workflow
+
+
+def test_release_candidate_helper_does_not_rely_on_lexical_tag_sorting():
+    helper = (ROOT / "scripts" / "next_lab_release_tag.py").read_text(encoding="utf-8")
+    assert "max(versions" in helper
+    assert "_TAG_PATTERN.fullmatch(tag)" in helper
