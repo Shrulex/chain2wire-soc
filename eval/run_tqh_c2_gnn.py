@@ -506,7 +506,7 @@ def run() -> dict[str, Any]:
     validation_graphs = [record.to_data(node_scaler, edge_scaler) for record in validation_records]
     test_graphs = [record.to_data(node_scaler, edge_scaler) for record in test_records]
 
-    # Same feature set and exact capture split for the non-graph baseline.
+    # Original edge-only logistic baseline: same capture split but flow-edge features only.
     train_edges = np.concatenate([graph.edge_attr.numpy() for graph in train_graphs], axis=0)
     train_edge_labels = np.concatenate([graph.y.numpy() for graph in train_graphs], axis=0).astype(int)
     validation_edges = np.concatenate([graph.edge_attr.numpy() for graph in validation_graphs], axis=0)
@@ -568,6 +568,7 @@ def run() -> dict[str, Any]:
             max_leaf_nodes=15,
             min_samples_leaf=50,
             l2_regularization=1.0,
+            early_stopping=False,
             random_state=42,
         ),
     }
@@ -609,7 +610,7 @@ def run() -> dict[str, Any]:
                 "class_weight": "balanced", "learning_rate": 0.06,
                 "max_iter": 150, "max_leaf_nodes": 15,
                 "min_samples_leaf": 50, "l2_regularization": 1.0,
-                "random_state": 42,
+                "early_stopping": False, "random_state": 42,
             }
 
     matched_baseline_artifact = {
