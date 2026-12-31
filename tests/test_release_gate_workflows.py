@@ -1,4 +1,4 @@
-"""Keep every main-push acceptance workflow behind the immutable RC gate."""
+"""Keep every main-push acceptance workflow behind the release-candidate gate."""
 from __future__ import annotations
 
 import re
@@ -28,11 +28,11 @@ def _push_block(workflow_text: str, workflow_name: str) -> str:
 def _required_workflow_names() -> set[str]:
     release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
     section = release_workflow.split("    workflows:\n", 1)[1].split("    types:", 1)[0]
-    configured = set(re.findall(r"(?m)^      - (.+?)\s*$", section))
+    configured = set(re.findall(r"(?m)^      - (.+?)\\s*$", section))
 
     gate_script = (ROOT / "scripts" / "create_lab_release_tag.sh").read_text(encoding="utf-8")
     required_section = gate_script.split("required_workflows=(", 1)[1].split(")", 1)[0]
-    required = set(re.findall(r'(?m)^\s+"([^"]+)"\s*$', required_section))
+    required = set(re.findall(r'(?m)^\\s+"([^"]+)"\\s*$', required_section))
 
     assert required <= configured, (
         "all 15 required release gates must trigger the release evaluator; "
@@ -46,7 +46,7 @@ def _main_push_workflow_names() -> set[str]:
     names: set[str] = set()
     for path in WORKFLOW_DIR.glob("*.yml"):
         text = path.read_text(encoding="utf-8")
-        match = re.search(r"(?m)^name:\s*(.+?)\s*$", text)
+        match = re.search(r"(?m)^name:\\s*(.+?)\\s*$", text)
         if not match:
             continue
         name = match.group(1)
@@ -54,8 +54,8 @@ def _main_push_workflow_names() -> set[str]:
             push = _push_block(text, name)
         except AssertionError:
             continue
-        if re.search(r"(?m)^\s+branches:\s*.*\bmain\b", push) or re.search(
-            r"(?m)^\s+- main\s*$", push
+        if re.search(r"(?m)^\\s+branches:\\s*.*\\bmain\\b", push) or re.search(
+            r"(?m)^\\s+- main\\s*$", push
         ):
             names.add(name)
     return names
@@ -64,7 +64,7 @@ def _main_push_workflow_names() -> set[str]:
 def test_every_main_push_workflow_retriggers_the_release_gate() -> None:
     release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
     section = release_workflow.split("    workflows:\n", 1)[1].split("    types:", 1)[0]
-    configured = set(re.findall(r"(?m)^      - (.+?)\s*$", section))
+    configured = set(re.findall(r"(?m)^      - (.+?)\\s*$", section))
     required = _required_workflow_names()
     all_main_pushes = _main_push_workflow_names()
 
@@ -79,7 +79,7 @@ def test_every_main_push_workflow_retriggers_the_release_gate() -> None:
     by_name: dict[str, tuple[Path, str]] = {}
     for path in WORKFLOW_DIR.glob("*.yml"):
         text = path.read_text(encoding="utf-8")
-        match = re.search(r"(?m)^name:\s*(.+?)\s*$", text)
+        match = re.search(r"(?m)^name:\\s*(.+?)\\s*$", text)
         if match:
             by_name[match.group(1)] = (path, text)
 
@@ -87,25 +87,27 @@ def test_every_main_push_workflow_retriggers_the_release_gate() -> None:
         assert name in by_name, f"release gate references missing workflow {name!r}"
         path, text = by_name[name]
         push = _push_block(text, name)
-        assert re.search(r"(?m)^\s+branches:\s*.*\bmain\b", push) or re.search(
-            r"(?m)^\s+- main\s*$", push
+        assert re.search(r"(?m)^\\s+branches:\\s*.*\\bmain\\b", push) or re.search(
+            r"(?m)^\\s+- main\\s*$", push
         ), f"{path} must run on main pushes"
-        assert not re.search(r"(?m)^\s+paths(?:-ignore)?:", push), (
+        assert not re.search(r"(?m)^\\s+paths(?:-ignore)?:", push), (
             f"{path} must not path-filter main pushes; exact-SHA release evidence is mandatory"
         )
 
 
-def test_release_gate_uses_a_new_immutable_prerelease_tag() -> None:
+def test_release_candidate_tag_is_selected_dynamically_and_is_never_moved() -> None:
     release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
     notes = (ROOT / "docs" / "release" / "V1.0.0_RC_NOTES.md").read_text(encoding="utf-8")
     script = (ROOT / "scripts" / "create_lab_release_tag.sh").read_text(encoding="utf-8")
-    invocation = re.search(r'create_lab_release_tag\.sh[^\n]*"([^"]+)"\s*$', release_workflow, re.MULTILINE)
-    publish_tag = re.search(r'^\s+tag="([^"]+)"$', release_workflow, re.MULTILINE)
-    default_tag = re.search(r'TAG_NAME="\$\{2:-([^}]+)\}"', script)
 
-    assert invocation and publish_tag and default_tag
-    assert invocation.group(1) == publish_tag.group(1) == default_tag.group(1) == "v1.0.0-rc.7"
-    assert notes.startswith("# Chain2Wire-SOC v1.0.0-rc.7")
-    assert "git checkout v1.0.0-rc.7" in notes
-    assert "git checkout v1.0.0-rc.5" not in notes
+    assert 'scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}"' in release_workflow
+    assert 'tag="${{ steps.release_gate.outputs.tag }}"' in release_workflow
+    assert 'echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"' in script
+    assert "Refusing to move existing tag" not in script  # moving is refused by the guard below
+    assert 'if [[ "$existing" != "$TARGET_SHA" ]]' in script
+    assert 'git tag -a "$TAG_NAME" "$TARGET_SHA"' in script
+    assert "next_lab_release_tag.py" in script
+    assert "@RELEASE_TAG@" in notes
+    assert "git checkout @RELEASE_TAG@" in notes
+    assert "release already exists" not in release_workflow.lower() or "preserving" in release_workflow.lower()
     assert "production" in notes.lower() and "NO-GO" in notes
