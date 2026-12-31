@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-31T04:02:00Z",
+  "updated_at": "2026-12-31T05:12:00Z",
   "last_audited_sha": "629016eeb27cebeddae4916008fe7c790fa48839",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    0
+    378
   ],
   "last_ci_matrix": {
     "workflow_count": 15,
@@ -546,7 +546,8 @@
     374,
     375,
     376,
-    377
+    377,
+    378
   ],
   "post_snapshot_pr_notes": [
     {
@@ -612,6 +613,10 @@
     {
       "pr": 377,
       "reason": "Matched-feature TQH-C2 tabular baselines, paired capture-group bootstrap, README status-line consistency, and one exact historical Gitleaks fingerprint ignore for a documentation placeholder."
+    },
+    {
+      "pr": 378,
+      "reason": "Post-PR #377 documentation closeout, C1/C4/C1-C6 operator handoff packages, R1/R2 reviewer handoff index, matched-feature TQH-C2 results, and a machine-readable exact-main queued-workflow snapshot."
     }
   ]
 }
