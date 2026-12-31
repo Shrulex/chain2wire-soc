@@ -7,7 +7,8 @@
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    375
+    375,
+    376
   ],
   "last_ci_matrix": [
     {
@@ -640,7 +641,8 @@
     372,
     373,
     374,
-    375
+    375,
+    376
   ],
   "post_snapshot_pr_notes": [
     {
