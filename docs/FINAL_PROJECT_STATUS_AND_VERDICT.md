@@ -4,7 +4,7 @@
 
 **Main SHA at this evidence snapshot:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`.
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; it remains unchanged.
-**Exact-main validation:** 12/15 mandatory workflows succeeded; GraphSAGE, Bastet and Dual-runtime Compose were still in progress at the observation time. No failed workflow had been observed. This is an in-flight snapshot, not a release-gate pass.
+**Exact-main validation:** 15/15 mandatory workflows succeeded on exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. At the earlier 20:02 UTC observation, 12/15 had passed; the final GraphSAGE, Bastet and Dual-runtime Compose runs subsequently succeeded. This workflow matrix is complete for that SHA; it is not production acceptance.
 
 | Workflow | Exact-main run | State at 20:02 UTC |
 |---|---:|---|
