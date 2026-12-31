@@ -101,16 +101,16 @@ def test_release_gate_workflow_run_subscriptions_are_unique() -> None:
     start = lines.index("  workflow_run:")
     workflows_line = next(
         index for index in range(start + 1, len(lines))
-        if lines[index] == "      workflows:"
+        if lines[index] == "    workflows:"
     )
     types_line = next(
         index for index in range(workflows_line + 1, len(lines))
-        if lines[index] == "      types: [completed]"
+        if lines[index] == "    types: [completed]"
     )
     subscriptions = [
-        line.removeprefix("        - ").strip()
+        line.removeprefix("      - ").strip()
         for line in lines[workflows_line + 1 : types_line]
-        if line.startswith("        - ")
+        if line.startswith("      - ")
     ]
     assert subscriptions, "the release gate must subscribe to workflows"
     assert len(subscriptions) == len(set(subscriptions)), (
