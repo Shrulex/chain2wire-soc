@@ -1,4 +1,4 @@
-# Current verified engineering and research status — 30 December 2026
+# Current verified engineering and research status — 31 December 2026
 
 > **Evidence snapshot:** exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. At the 20:02 UTC observation, 12/15 had passed. The remaining GraphSAGE #52828356828, Bastet #52828356720 and Dual-runtime Compose #52828357108 runs later completed successfully. All 15/15 workflows now pass on this exact SHA; the matrix is not external production acceptance.
 
