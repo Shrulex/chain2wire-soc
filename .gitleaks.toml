@@ -43,6 +43,9 @@ paths = ['''^docs/live/TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK\.md$''']
 regexes = ['''srv-dcd9ut3l550s73cnl4mg''', '''srv-dcd9udbl550s73cnj040''']
 
 [[rules.allowlists]]
-description = "Commit-pinned false positive: the C4 handoff runbook contains the literal documentation placeholder REDACTED in a sentence about secret bootstrap; this is not a credential. Scope is limited to the single commit and file."
+description = "Commit-pinned false positive: the C4 handoff runbook contains only the literal placeholder REDACTED in a sentence about secret bootstrap. Require exact commit, path and extracted placeholder; no generic-api-key rule is disabled."
+condition = "AND"
+regexTarget = "secret"
 commits = ["9c84d1e02a93f11e6597d561224ff33eecb93d16"]
 paths = ['''^docs/live/INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK\.md$''']
+regexes = ['''^REDACTED$''']
