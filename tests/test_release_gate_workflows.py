@@ -97,8 +97,22 @@ def test_every_main_push_workflow_retriggers_the_release_gate() -> None:
 
 def test_release_gate_workflow_run_subscriptions_are_unique() -> None:
     release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
-    section = release_workflow.split("    workflows:\\n", 1)[1].split("    types:", 1)[0]
-    subscriptions = re.findall(r"(?m)^      - (.+?)\\s*$", section)
+    lines = release_workflow.splitlines()
+    start = lines.index("  workflow_run:")
+    workflows_line = next(
+        index for index in range(start + 1, len(lines))
+        if lines[index] == "    workflows:"
+    )
+    types_line = next(
+        index for index in range(workflows_line + 1, len(lines))
+        if lines[index] == "    types: [completed]"
+    )
+    subscriptions = [
+        line.removeprefix("      - ").strip()
+        for line in lines[workflows_line + 1 : types_line]
+        if line.startswith("      - ")
+    ]
+    assert subscriptions, "the release gate must subscribe to workflows"
     assert len(subscriptions) == len(set(subscriptions)), (
         "the release gate must subscribe to each workflow exactly once"
     )
