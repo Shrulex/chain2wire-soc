@@ -1,137 +1,39 @@
 {
   "schema_version": 1,
   "updated_at": "2026-12-31T04:02:00Z",
-  "last_audited_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
+  "last_audited_sha": "629016eeb27cebeddae4916008fe7c790fa48839",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    375,
-    376
+    0
   ],
-  "last_ci_matrix": [
-    {
-      "workflow": "Chain2Wire-SOC CI",
-      "run_id": 52828356764,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356764"
-    },
-    {
-      "workflow": "Live CISA KEV feed compatibility",
-      "run_id": 52828356886,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356886"
-    },
-    {
-      "workflow": "Chain2Wire-SOC Dependency Security Audit",
-      "run_id": 52828356810,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356810"
-    },
-    {
-      "workflow": "Dual-runtime Compose integration",
-      "run_id": 52828357108,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108"
-    },
-    {
-      "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
-      "run_id": 52828356828,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828"
-    },
-    {
-      "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
-      "run_id": 52828356775,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775"
-    },
-    {
-      "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
-      "run_id": 52828356720,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720"
-    },
-    {
-      "workflow": "Three-broker Redpanda HA and failover acceptance",
-      "run_id": 52828356820,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356820"
-    },
-    {
-      "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
-      "run_id": 52828356736,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356736"
-    },
-    {
-      "workflow": "Clean-clone release reproducibility",
-      "run_id": 52828356903,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356903"
-    },
-    {
-      "workflow": "Local LIVE TLS reverse-proxy acceptance",
-      "run_id": 52828356928,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356928"
-    },
-    {
-      "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
-      "run_id": 52828357003,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357003"
-    },
-    {
-      "workflow": "Deterministic verification provenance ablation",
-      "run_id": 52828357005,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357005"
-    },
-    {
-      "workflow": "Kubernetes LIVE manifest validation",
-      "run_id": 52828356781,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356781"
-    },
-    {
-      "workflow": "Chain2Wire-SOC optional GNN model tests",
-      "run_id": 52828356693,
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-      "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356693"
-    }
-  ],
+  "last_ci_matrix": {
+    "workflow_count": 15,
+    "queued": 15,
+    "successful": 0,
+    "failed": 0,
+    "in_progress": 0,
+    "head_sha": "629016eeb27cebeddae4916008fe7c790fa48839",
+    "run_ids": [
+      52967185743,
+      52967185645,
+      52967185641,
+      52967185640,
+      52967185635,
+      52967185629,
+      52967185623,
+      52967185611,
+      52967185604,
+      52967185585,
+      52967185583,
+      52967185580,
+      52967185563,
+      52967185523,
+      52967185492
+    ]
+  },
   "security_audit": {
     "workflow_run_id": 52828356810,
     "job_id": 163531416639,
@@ -585,7 +487,7 @@
     ],
     "tta_adapted": false
   },
-  "snapshot_semantics": "This ledger records exact audited main SHA 663d31c5ccd56cc061fcdbb6932859dc3ef9583d before documentation PR #375. PR #375 is listed as post-snapshot/current active. All 15 exact-main push workflows on the audited SHA passed; the documentation merge is validated separately on its exact merge SHA. RC.7 target remains 9cb2db493f14fdb93ff1a53d33a380693114c9b9; GitHub release metadata reports immutable=false and the annotated tag is unsigned, while the release-tag workflow refuses to move an existing tag to a different target. R1/R2 and production external acceptance remain blocked.",
+  "snapshot_semantics": "This ledger records the exact main SHA 629016eeb27cebeddae4916008fe7c790fa48839 after PR #377. All 15 current-main push workflows were queued when the snapshot was prepared; no workflow is claimed successful until each exact run concludes. RC.7 remains pinned to 9cb2db493f14fdb93ff1a53d33a380693114c9b9 and GitHub reports immutable=false; its annotated tag is unsigned. Production LIVE remains NO-GO; R1/R2 independent research admission remains blocked externally.",
   "active_prs_at_snapshot": [],
   "open_pr_count_at_snapshot": 0,
   "expected_open_pr_count_after_merge": 0,
@@ -600,11 +502,12 @@
   },
   "last_ci_matrix_summary": {
     "workflow_count": 15,
-    "successful": 15,
+    "successful": 0,
     "failed": 0,
+    "queued": 15,
     "in_progress": 0,
-    "head_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
-    "release_gate_run_id": 52835770861
+    "head_sha": "629016eeb27cebeddae4916008fe7c790fa48839",
+    "release_gate_pending": true
   },
   "security_audit_main_rc5": {
     "workflow_run_id": 52157230043,
@@ -642,7 +545,8 @@
     373,
     374,
     375,
-    376
+    376,
+    377
   ],
   "post_snapshot_pr_notes": [
     {
@@ -704,6 +608,10 @@
     {
       "pr": 375,
       "reason": "Documentation reconciliation of exact-main 15/15 workflow evidence, current R3 bootstrap results, research limitations and Track C external NO-GO."
+    },
+    {
+      "pr": 377,
+      "reason": "Matched-feature TQH-C2 tabular baselines, paired capture-group bootstrap, README status-line consistency, and one exact historical Gitleaks fingerprint ignore for a documentation placeholder."
     }
   ]
 }
