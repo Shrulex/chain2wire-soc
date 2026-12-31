@@ -107,6 +107,9 @@ def test_release_candidate_tag_is_selected_dynamically_and_is_never_moved() -> N
     assert 'if [[ "$existing" != "$TARGET_SHA" ]]' in script
     assert 'git tag -a "$TAG_NAME" "$TARGET_SHA"' in script
     assert "next_lab_release_tag.py" in script
+    assert "concurrency:" in release_workflow
+    assert "group: chain2wire-lab-release-tag" in release_workflow
+    assert "gh release create \"$tag\" --verify-tag" in release_workflow
     assert "@RELEASE_TAG@" in notes
     assert "git checkout @RELEASE_TAG@" in notes
     assert "release already exists" not in release_workflow.lower() or "preserving" in release_workflow.lower()
