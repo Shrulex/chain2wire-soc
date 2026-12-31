@@ -95,6 +95,15 @@ def test_every_main_push_workflow_retriggers_the_release_gate() -> None:
         )
 
 
+def test_release_gate_workflow_run_subscriptions_are_unique() -> None:
+    release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
+    section = release_workflow.split("    workflows:\\n", 1)[1].split("    types:", 1)[0]
+    subscriptions = re.findall(r"(?m)^      - (.+?)\\s*$", section)
+    assert len(subscriptions) == len(set(subscriptions)), (
+        "the release gate must subscribe to each workflow exactly once"
+    )
+
+
 def test_release_candidate_tag_is_selected_dynamically_and_is_never_moved() -> None:
     release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
     notes = (ROOT / "docs" / "release" / "V1.0.0_RC_NOTES.md").read_text(encoding="utf-8")
