@@ -85,7 +85,7 @@ The matrix covers core CI, dependency/security, DEMO/LIVE Compose, PostgreSQL TT
 > The [operator manual](docs/USER_OPERATOR_MANUAL.md) explains the public read-only Render showcase, isolated local interactive DEMO, local LIVE lab, credentials, telemetry workflow and production limitations. The dashboard also includes an **Operator manual** page.
 
 
-## Current release and engineering status — 27 December 2026
+## Historical release and engineering snapshot — 27 December 2026 (superseded)
 
 **Latest published prerelease:** [v1.0.0-rc.4](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.4). It is an unsigned research/lab prerelease targeting `b6fe45fcfc3c6655f68bd79f4ae48be9cc1e3ae0`, not the newer audited main HEAD `7a0b5a90440513271b276737aea5f269d32ce3bf` and not a production release.
 
