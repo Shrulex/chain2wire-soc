@@ -287,7 +287,7 @@ This is successful **local TLS reverse-proxy integration evidence only**. It doe
 **Post-merge main HEAD at this record:** `9b0e91965eeb87bf4fcf790c7465dad3d24ea854`. Main-push workflows were triggered for this commit and must be read by their exact run IDs before treating any post-merge workflow result as complete. The Render services had not yet reported a deploy of this new commit at the last observed event check; they remained on `a66642fe80a14379405f66a683e52caa4d1be224` and remain a synthetic/read-only showcase.
 
 
-## 3.10 Exact-main validation refresh — 30 December 2026, 20:02 UTC
+## 3.10 Exact-main validation refresh — 31 December 2026, 04:02 UTC
 
 The current main baseline for this refresh is `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. All 15 mandatory push-triggered workflows completed with `success` on this exact SHA; their exact run IDs are recorded in the current-main status report and machine-readable ledger. The three runs that were still pending at the initial observation subsequently passed: [Dual-runtime Compose #52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108), [GraphSAGE #52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828), and [Bastet ICJ #52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720). The remaining 12 exact-main workflows also passed, including Core CI, dependency/security audit, Kubernetes validation, OIDC/RBAC, encrypted PostgreSQL backup/restore, Redpanda HA, local TLS, clean-clone reproduction, TTA and deterministic verification.
 
