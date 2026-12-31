@@ -40,7 +40,7 @@ The material below is retained as an audit trail for earlier commits and prerele
 
 **Research verdict remains unchanged:** SynthChain v4 archive acquisition and integrity are complete, but the dataset remains NOT_ADMITTED and R1 graph-versus-tabular efficacy is not established. R2 still requires independent execution groups and blinded human adjudication. R3 remains a negative ICJ result. R4 TTA showed no detection lift and remains disconnected from live scoring. Production remains NO-GO pending independent security, identity-governance, off-host DR/key-custody, multi-host failover and operator acceptance.
 
-## Current assessment — 27 December 2026
+## Historical assessment — 27 December 2026 (superseded)
 
 ## Exact-main post-merge CI acceptance — 27 December 2026
 
