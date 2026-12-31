@@ -14,7 +14,7 @@ if [[ "$EXPECTED_BRANCH" != "main" ]]; then
   echo "Refusing to tag a non-main branch: $EXPECTED_BRANCH" >&2
   exit 2
 fi
-if [[ -n "$TAG_NAME" && ! "$TAG_NAME" =~ ^v1\\.0\\.0-rc\\.[0-9]+$ ]]; then
+if [[ -n "$TAG_NAME" && ! "$TAG_NAME" =~ ^v1\.0\.0-rc\.[0-9]+$ ]]; then
   echo "Refusing invalid lab release-candidate tag: $TAG_NAME" >&2
   exit 2
 fi
@@ -110,7 +110,7 @@ fi
 # numeric candidate (rc.9 -> rc.10), independent of lexical sort order.
 if [[ -z "$TAG_NAME" ]]; then
   while IFS= read -r candidate; do
-    [[ "$candidate" =~ ^v1\\.0\\.0-rc\\.[0-9]+$ ]] || continue
+    [[ "$candidate" =~ ^v1\.0\.0-rc\.[0-9]+$ ]] || continue
     candidate_target="$(git rev-parse --verify "$candidate^{commit}" 2>/dev/null || true)"
     if [[ "$candidate_target" == "$TARGET_SHA" ]]; then
       TAG_NAME="$candidate"
