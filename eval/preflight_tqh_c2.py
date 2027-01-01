@@ -41,16 +41,21 @@ def download_verified(name: str, expected_md5: str, directory: Path) -> dict[str
     # Prefer the public record download URL; fall back to the documented
     # InvenioRDM file-content endpoint if the record route is temporarily
     # unavailable. Both paths are pinned to the same immutable record/file.
-    urls = [
-        f"{RECORD}/files/{name}?download=1",
-        f"https://zenodo.org/api/records/23905375/files/{name}/content",
+    url_sources = [
+        (f"{RECORD}/files/{name}?download=1", "23905375"),
+        (f"https://zenodo.org/api/records/23905375/files/{name}/content", "23905375"),
+        # Zenodo v1.2.2 record is an immutable earlier version. Its four
+        # feature/label archives have the same publisher MD5s as v1.2.5;
+        # promotion is still conditional on the exact expected MD5.
+        (f"https://zenodo.org/records/22732327/files/{name}?download=1", "22732327"),
+        (f"https://zenodo.org/api/records/22732327/files/{name}/content", "22732327"),
     ]
     target = directory / name
     partial = target.with_name(target.name + ".part")
     retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
     last_error: Exception | None = None
 
-    for url in urls:
+    for url, source_record_id in url_sources:
         request = urllib.request.Request(
             url, headers={"User-Agent": "Chain2Wire-SOC-research-preflight/1.0"}
         )
@@ -70,7 +75,7 @@ def download_verified(name: str, expected_md5: str, directory: Path) -> dict[str
                     raise RuntimeError(f"publisher MD5 mismatch for {name}: {actual_md5}")
                 partial.replace(target)
                 return {
-                    "name": name, "url": url, "size_bytes": target.stat().st_size,
+                    "name": name, "url": url, "download_source_record_id": source_record_id, "size_bytes": target.stat().st_size,
                     "publisher_md5_expected": expected_md5, "publisher_md5_actual": actual_md5,
                     "sha256": digest(target, "sha256"),
                 }
@@ -204,6 +209,7 @@ def main() -> None:
             "record": RECORD,
             "version": "1.2.5",
             "doi": "10.5281/zenodo.23905375",
+            "byte_identical_fallback_record": "10.5281/zenodo.22732327 (v1.2.2; archive MD5s must match the v1.2.5 manifest)",
             "license": EXPECTED_LICENSE,
             "scope": "feature/label archives only; no PCAP download",
             "published_description": "152,765 per-flow labels across 48 cells with concurrent benign background; four encryption profiles",
