@@ -1,6 +1,37 @@
 # Chain2Wire-SOC — final project status and verdict
 
-## Historical evidence snapshot — 31 December 2026, 04:02 UTC (superseded)
+## Current evidence snapshot — 1 January 2027
+
+**Current main SHA:** `df6801c1dfe05b7433f446bbc24353a26b912580` (PR #378 merged). The prior 15/15 matrix on `663d31c5` is historical and must not be attributed to this commit.
+
+**Current main workflow matrix at 2027-01-01 17:00 UTC:** 16 push-triggered workflows: **13 successful, 3 in progress, 0 failed**. The 16th workflow is Track C acceptance evidence integrity; the release script retains 15 named mandatory gates and also waits for every other exact-main push workflow.
+
+- [Bastet ICJ evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132887)
+- [Dual-runtime Compose — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132913)
+- [GraphSAGE held-out evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169133004)
+- [Track C evidence integrity — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132873)
+- [CISA KEV compatibility — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169133027)
+- [Deterministic verification ablation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132897)
+- [Kubernetes LIVE validation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132889)
+- [Local LIVE TLS — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132872)
+- [Optional GNN tests — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132865)
+- [Dependency security audit — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132892)
+- [Keycloak OIDC/RBAC — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132921)
+- [TTA held-out evaluation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132943)
+- [Encrypted PostgreSQL backup/restore — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132886)
+- [Core CI — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132857)
+- [Clean-clone reproducibility — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132874)
+- [Redpanda HA — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132885)
+
+**PR closeout:** [PR #378](https://github.com/Shrulex/chain2wire-soc/pull/378) is merged as `df6801c1`. Original PR #379 was closed as superseded because it was behind main; [PR #380](https://github.com/Shrulex/chain2wire-soc/pull/380) reapplies the dynamic release automation on top of the merged documentation and is undergoing exact-head checks.
+
+**Release:** RC.7 remains the only published prerelease and still targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. GitHub reports `immutable=false`; its annotated tag is unsigned. No later candidate has been published.
+
+**Research:** R1 remains NOT_ADMITTED pending publisher crosswalk and independent review. R2 remains BLOCKED_EXTERNAL pending independent execution groups, blinded adjudication and custodian attestation. R3 remains a negative ICJ result; R4 remains a negative TTA result and TTA stays disabled in LIVE. The current-main Bastet and GraphSAGE reruns are still in progress.
+
+**Production:** LIVE remains NO-GO. C1–C6 external acceptance evidence has not been supplied. Repository CI and handoff documents do not substitute for independent assessment or operator acceptance.
+
+## Previous evidence snapshot — 31 December 2026, 04:02 UTC (superseded)
 
 **Main SHA at this evidence snapshot:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`.
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The tag target remains unchanged; the GitHub release API reports `immutable=false` and the annotated tag is unsigned (`verified=false`). The release-tag script refuses to move an existing tag to a different target, but GitHub-enforced immutable release protection is not enabled.
