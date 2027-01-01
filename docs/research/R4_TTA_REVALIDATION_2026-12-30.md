@@ -8,6 +8,19 @@
 
 The prior run `#52773674114` remains a historical replication. The current-main artifact reproduces the same primary performance and poisoning conclusions.
 
+## 1 January 2027 exact-main rerun
+
+**Exact main SHA:** `a9abc98ccb474273fb3d4523e314c965a54f038e`  
+**Workflow:** [TQH-C2 held-out encrypted-flow TTA evaluation #53172457174](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457174) — passed.  
+**Artifact:** [tqh-c2-held-out-tta-results #18415390602](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457174/artifacts/18415390602).  
+**Artifact ZIP SHA-256:** `74616461d2848fbd9e0fd6648cad626f51625d6eaf32726f5c8d8a3d6887ac52`.
+
+The exact-main rerun reproduces the primary result on 11,528 flows: recall 2.2912%, FPR 1.3384%, precision 26.0116%, F1 0.0421, 45 TP, 1,919 FN, 128 FP and 9,436 TN. The fixed 0.5 threshold diagnostic has recall 6.7210%, FPR 5.8239%, precision 19.1582% and F1 0.0995; this is a diagnostic operating point, not a threshold replacement. Group-bootstrap 95% intervals are F1 0–0.0537, FPR 0.01159–0.01487 and recall 0–0.02870.
+
+The causal timestamp replay again reports median post-onset classifier alert delay 234.93 s and P95 955.57 s. A separate KSWIN drift diagnostic reports median post-onset signal delay 746.86 s and P95 3,529.94 s; this is a retrospective feature-distribution signal, not a classifier alert or causal detection delay. It must not be combined with classifier delay.
+
+The ordinary replay staged 23 quarantine candidates and applied none without an authenticated reviewer. The forced-drift poisoning controls remain documented in the preceding section. This exact-main rerun does not change the R4 decision: no validated adaptation lift; keep TTA disabled in LIVE scoring.
+
 ## Held-out profile result
 
 The evaluation contains 11,528 TQH-C2 Testbed-D flows (9,564 benign, 1,964 malicious C2). Frozen, pseudo-label-gated and quarantine-without-review scoring all retain identical detection metrics:
