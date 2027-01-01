@@ -20,6 +20,10 @@ The new CPU-only workflow ran on PR #383 head d126a6ff129f3ce1b7a3741cecf04f7609
 
 These figures are deliberately recorded only as fixture-specific deterministic outputs. The synthetic fixture's ground_truth_disposition and link truth are repository-authored scenario labels; the rows are not independent source cases. The 1.000 triad accuracy therefore does not establish external accuracy, false-positive reduction or analyst usefulness. The run is a reproducibility/implementation check and not a confirmatory experiment.
 
+## Latest PR-head rerun — 1 January 2027
+
+The updated workflow also passed on PR #383 head `40f606e9da87b0fe90c4f7715c42ba52716e9d56`: [workflow #53174204222](https://github.com/Shrulex/chain2wire-soc/actions/runs/53174204222), artifact [#18415317316](https://github.com/Shrulex/chain2wire-soc/actions/runs/53174204222/artifacts/18415317316), ZIP SHA-256 `e4afc376b33e4957bbb716dc0b7a5a7e4c05e2530cef6a678e85907ee05ffe43`. The fixture hash and all printed metrics exactly reproduce the prior PR-head run above. This confirms deterministic repeatability on the updated documentation/workflow branch; it does not change the scientific limitations.
+
 ## What is implemented
 
 - Typed evidence records and explicit-key provenance correlation.
