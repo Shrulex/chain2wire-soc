@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-02T03:15:00+05:30",
+  "updated_at": "2027-01-02T03:40:00+05:30",
   "last_audited_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
@@ -875,7 +875,7 @@
         "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680"
       }
     ],
-    "snapshot_note": "Later 2 January poll: all 17 runs exact head SHA ec02b28..., 16 success, Bastet #53199098722 still in progress, 0 pending/failed."
+    "snapshot_note": "Latest recorded poll: all 17 runs had exact head SHA ec02b28..., 16 completed successfully, Bastet/ICJ #53199098722 remained in progress, 0 pending and 0 failed. Historical earlier 14/17 snapshot is retained separately."
   },
   "current_main_ci_matrix_summary": {
     "workflow_count": 17,
@@ -887,7 +887,8 @@
     "mandatory_release_workflows": 15,
     "additional_push_workflows": 2,
     "release_gate_run_id": 53200926984,
-    "release_gate_state": "WAITING; Bastet #53199098722 in progress; publish skipped"
+    "release_gate_state": "WAITING; Bastet #53199098722 in progress; publish skipped",
+    "snapshot_note": "Latest recorded poll: all 17 runs had exact head SHA ec02b28..., 16 completed successfully, Bastet/ICJ #53199098722 remained in progress, 0 pending and 0 failed. Historical earlier 14/17 snapshot is retained separately."
   },
   "last_source_validation_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
   "current_main_head_resolution": {
@@ -898,8 +899,8 @@
     },
     "pr388": {
       "state": "open",
-      "head_sha_at_snapshot": "78f52279406b16adc1b08777efc5d89905b4f90c",
-      "head_sha_semantics": "PR head observed at time of this evidence snapshot; subsequent documentation commits may advance the PR head and must be rechecked before merge.",
+      "head_sha_at_snapshot": "31c2a1e7a12e8951bff414aaaa032176288bb5c2",
+      "head_sha_semantics": "Latest PR head at the 2 January 2027 03:40 IST documentation snapshot. Recheck live PR head before merge; this field is not a mutable pointer.",
       "changed_scope": "documentation only"
     },
     "branch_protection": {
