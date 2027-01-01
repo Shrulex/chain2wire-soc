@@ -53,13 +53,13 @@ def test_download_verified_retries_transient_gateway_timeout(monkeypatch, tmp_pa
     assert not (tmp_path / "fixture.zip.part").exists()
 
 
-def test_download_verified_falls_back_to_documented_api_route_on_record_404(monkeypatch, tmp_path):
+def test_download_verified_tries_documented_api_then_direct_record_route(monkeypatch, tmp_path):
     payload = b"verified API fallback fixture"
     attempts = []
 
     def fake_urlopen(request, timeout):
         attempts.append((request.full_url, timeout))
-        if len(attempts) == 1:
+        if len(attempts) <= 2:
             raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
         return _Response(payload)
 
@@ -72,11 +72,12 @@ def test_download_verified_falls_back_to_documented_api_route_on_record_404(monk
         tmp_path,
     )
 
-    assert len(attempts) == 2
+    assert len(attempts) == 3
     assert attempts[0][0].startswith("https://zenodo.org/records/23905375/files/")
     assert attempts[1][0] == "https://zenodo.org/api/records/23905375/files/fixture.zip/content"
-    assert attempts[0][1] == attempts[1][1] == 90
-    assert result["url"] == attempts[1][0]
+    assert attempts[2][0] == "https://zenodo.org/records/23905375/files/fixture.zip"
+    assert all(timeout == 90 for _, timeout in attempts)
+    assert result["url"] == attempts[2][0]
     assert result["publisher_md5_actual"] == hashlib.md5(payload).hexdigest()
     assert (tmp_path / "fixture.zip").read_bytes() == payload
     assert not (tmp_path / "fixture.zip.part").exists()
@@ -105,7 +106,7 @@ def test_download_verified_uses_prior_immutable_record_only_after_expected_md5_m
 
     def fake_urlopen(request, timeout):
         attempts.append(request.full_url)
-        if len(attempts) <= 6:
+        if len(attempts) <= 9:
             raise urllib.error.HTTPError(request.full_url, 500, "Internal Server Error", {}, None)
         return _Response(payload)
 
@@ -118,9 +119,9 @@ def test_download_verified_uses_prior_immutable_record_only_after_expected_md5_m
         tmp_path,
     )
 
-    assert len(attempts) == 7
-    assert all("/23905375/" in url for url in attempts[:6])
-    assert attempts[6] == "https://zenodo.org/records/22732327/files/fixture.zip?download=1"
+    assert len(attempts) == 10
+    assert all("/23905375/" in url for url in attempts[:9])
+    assert attempts[9] == "https://zenodo.org/records/22732327/files/fixture.zip?download=1"
     assert result["download_source_record_id"] == "22732327"
     assert result["publisher_md5_actual"] == hashlib.md5(payload).hexdigest()
     assert result["sha256"] == hashlib.sha256(payload).hexdigest()
