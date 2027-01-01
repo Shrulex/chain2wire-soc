@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T19:52:00Z",
+  "updated_at": "2027-01-01T20:00:00Z",
   "last_audited_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
@@ -584,7 +584,7 @@
     ],
     "tta_adapted": false
   },
-  "snapshot_semantics": "Current main b5b215f02df3486af704369d40ba4e5261da12ab was audited at 2027-01-02 19:52 UTC: 16 push-triggered workflows, 12 success, three in progress, one pending, zero failures. This comprises the 15 mandatory release gates plus the deterministic synthetic ablation workflow; the Track C acceptance evidence integrity workflow was not triggered on this push. Re-audit after all runs complete. RC.7 remains latest; no RC.8 tag or release is published.",
+  "snapshot_semantics": "Current main b5b215f02df3486af704369d40ba4e5261da12ab was audited at 2027-01-01 20:00 UTC: 16 push-triggered workflows, 13 success, three in progress (GraphSAGE, Bastet and Dual-runtime Compose), zero pending, zero failures. This comprises the 15 mandatory release gates plus the deterministic synthetic ablation workflow. Re-audit after all runs complete. RC.7 remains latest; no RC.8 tag or release is published.",
   "active_prs_at_snapshot": [],
   "open_pr_count_at_snapshot": 0,
   "expected_open_pr_count_after_merge": 0,
@@ -747,9 +747,9 @@
   "current_main_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
   "current_main_ci_matrix": {
     "workflow_count": 16,
-    "successful": 12,
+    "successful": 13,
     "in_progress": 3,
-    "pending": 1,
+    "pending": 0,
     "failed": 0,
     "head_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
     "runs": [
@@ -774,7 +774,7 @@
       {
         "workflow": "Dual-runtime Compose integration",
         "run_id": 53190235019,
-        "status": "pending",
+        "status": "in_progress",
         "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019"
       },
       {
@@ -853,9 +853,9 @@
   },
   "current_main_ci_matrix_summary": {
     "workflow_count": 16,
-    "successful": 12,
+    "successful": 13,
     "in_progress": 3,
-    "pending": 1,
+    "pending": 0,
     "failed": 0,
     "head_sha": "b5b215f02df3486af704369d40ba4e5261da12ab"
   }
