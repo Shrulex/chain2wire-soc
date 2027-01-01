@@ -189,3 +189,26 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 - Triage accuracy: score-only 0.500; cross-layer without verifier 0.625; full deterministic triad 1.000, with 50% routed to human review.
 - Synthetic gated-TTA: benign FPR 1.000 frozen vs 0.000 adapted; attack recall 1.000 in both. Drift was injected, not detected by KSWIN.
 - Interpretation: deterministic fixture regression only; no independent labels, no independent groups, no public-data efficacy, no real SOC FPR reduction and no analyst-utility evidence.
+
+
+## EXP-20270102-TQHC2-NODE-FEATURE-ABLATION — exact-main primary stage
+
+- Main SHA: `baf1fa26040ddc7b8b854052aaaeb495173c4db2`.
+- Workflow: [#53189280254](https://github.com/Shrulex/chain2wire-soc/actions/runs/53189280254); the primary TQH-C2 training/ablation stage completed and emitted a report, but the workflow failed in the downstream CESNET benign consumer due to a changed checkpoint filename.
+- Artifact: [#18421361733](https://github.com/Shrulex/chain2wire-soc/actions/runs/53189280254/artifacts/18421361733), ZIP SHA-256 `0624ee4235a7584ef99c7844891b1026ee2f6444c760151f70e2a301ccfd4e88`.
+- Dataset: TQH-C2 v1.2.5, CC BY 4.0; capture-disjoint train/validation/test split; 12 Testbed D capture groups; 9,227 target test flows. Reconnaissance rows excluded because the binary published label encodes C2 only.
+- Arms: full GraphSAGE and four pre-registered node-feature-family removals (flow volume, byte volume, endpoint diversity, duration/rate), each retrained for seeds 42/43/44; matched-feature logistic and histogram-gradient-boosting baselines.
+- Full GraphSAGE F1 by seed: 0.9652, 0.9640, 0.9882 (mean 0.9725). Matched logistic F1 0.9761; matched HGB F1 0.9554.
+- Paired group bootstrap (20,000 resamples, 12 capture groups): GraphSAGE-minus-logistic intervals are seed-sensitive; seed 42 and 43 means negative, seed 44 positive. GraphSAGE-minus-HGB intervals cross zero for all seeds.
+- Node-family removals show inconsistent effects across seeds; flow-volume removal causes a severe seed-43 drop (F1 delta -0.8022) but is slightly positive in seed 44. Do not infer a stable feature ranking from these test results.
+- Interpretation: flow-interaction graph sensitivity study only; it is not cross-layer PR/build/container provenance and does not support a stable graph advantage over matched tabular baselines.
+- Status: **primary experiment stage completed; end-to-end workflow failed downstream on checkpoint filename compatibility; rerun pending PR #386**.
+
+
+## EXP-20270102-M6-SYNTHETIC-MAIN-REPEAT — post-PR-#386 exact-main reproduction
+
+- Git main SHA: `b5b215f02df3486af704369d40ba4e5261da12ab`.
+- Workflow: [#53190235218](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218), passed.
+- Artifact: [#18421891267](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218/artifacts/18421891267), ZIP SHA-256 `06852fcaad5a161bf9ca1c16b282fb622891beb8e4d7ecb74932bf373d402a07`.
+- Fixture hash, result-content hash and summary-content hash exactly match the earlier exact-main run #53186899696. This independently confirms deterministic artifact content across the two commits; the ZIP digest differs because archive timestamps differ.
+- Interpretation: synthetic-only mechanism/regression evidence; no independent labels or external accuracy claim.
