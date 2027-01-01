@@ -17,6 +17,7 @@ from eval.run_tqh_c2_gnn import (
     _paired_group_bootstrap_f1_difference,
     build_capture_graphs,
     build_tabular_flow_features,
+    _mask_graph_node_features,
 )
 from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
 
@@ -123,3 +124,36 @@ def test_paired_capture_bootstrap_preserves_capture_groups():
     assert result["ci95_lower"] == pytest.approx(1.0)
     assert result["ci95_upper"] == pytest.approx(1.0)
     assert result["probability_delta_positive"] == pytest.approx(1.0)
+
+
+
+def test_node_feature_family_mask_is_applied_to_copy_without_mutating_source():
+    features = np.ones((4, 5), dtype=np.float64)
+    labels = np.array([0, 1, 0, 1])
+    record = build_capture_graphs(_frame(), features, labels)[0]
+    node_scaler = StandardScaler().fit(record.node_features)
+    edge_scaler = StandardScaler().fit(record.edge_features)
+    graph = record.to_data(node_scaler, edge_scaler)
+    original = graph.x.clone()
+
+    masked = _mask_graph_node_features([graph], (1, 1, 0, 0, 1, 1, 1, 1))[0]
+
+    assert torch.equal(graph.x, original)
+    assert torch.all(masked.x[:, 2:4] == 0)
+    assert torch.equal(masked.x[:, [0, 1, 4, 5, 6, 7]], original[:, [0, 1, 4, 5, 6, 7]])
+    assert masked.edge_index.equal(graph.edge_index)
+    assert masked.edge_attr.equal(graph.edge_attr)
+
+
+def test_node_feature_family_mask_rejects_invalid_width_and_all_zero_mask():
+    features = np.ones((4, 5), dtype=np.float64)
+    labels = np.array([0, 1, 0, 1])
+    record = build_capture_graphs(_frame(), features, labels)[0]
+    node_scaler = StandardScaler().fit(record.node_features)
+    edge_scaler = StandardScaler().fit(record.edge_features)
+    graph = record.to_data(node_scaler, edge_scaler)
+
+    with pytest.raises(ValueError, match="8 binary values"):
+        _mask_graph_node_features([graph], (1, 1))
+    with pytest.raises(ValueError, match="at least one node feature"):
+        _mask_graph_node_features([graph], (0, 0, 0, 0, 0, 0, 0, 0))
