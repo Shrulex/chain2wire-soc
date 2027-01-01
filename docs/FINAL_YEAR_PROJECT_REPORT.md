@@ -6,7 +6,7 @@ Chain2Wire-SOC is an evidence-oriented security operations platform for investig
 
 The project investigates whether cross-layer provenance correlation combined with deterministic verification can improve multi-stage attack detection and reduce false-positive SOC decisions. **The central research hypothesis is not established by the available experiments.** R1 and R2 remain untested on admissible independent evidence; R3 and R4 produced negative results that are preserved in this report.
 
-**Repository evidence snapshot (main SHA `629016eeb27cebeddae4916008fe7c790fa48839`):** PR #377 is merged. All 15 main-push workflows were queued on this SHA at this report snapshot and their final conclusions remain to be verified. This report does not claim a 15/15 pass. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, not current main. Production LIVE remains NO-GO; CI evidence does not satisfy external operational acceptance.
+**Repository evidence snapshot (main SHA `a9abc98ccb474273fb3d4523e314c965a54f038e`):** PR #382 is merged. All 15 exact-main push workflows passed on this SHA; [release gate #53175852197](https://github.com/Shrulex/chain2wire-soc/actions/runs/53175852197) verified them and waited because PR #383 remained open. This is a pre-PR-#383 snapshot; the final report must be reconciled to the post-merge main SHA and its 16-workflow matrix. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, not current main. Production LIVE remains NO-GO; CI evidence does not satisfy external operational acceptance.
 
 
 ## Current main and research evidence addendum — 31 December 2026, 05:10 UTC
