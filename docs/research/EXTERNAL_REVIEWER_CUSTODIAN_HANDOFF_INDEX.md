@@ -2,7 +2,14 @@
 
 **Purpose:** hand off the frozen external-validation protocols and materials to independent reviewers/custodians. This is a coordination index only. No external review, independent label, custodian attestation or dataset admission is claimed.
 
-**Repository baseline for this packet:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (31 December 2026 audit snapshot). Reconfirm the default-branch SHA and all artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers.
+**Repository baseline for this packet:** this index is being reconciled on the 1 January 2027 closeout branch. Reconfirm the final merged main SHA and all artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers.
+
+## Additional closeout handoff artifacts — 1 January 2027
+
+- [R1 publisher/custodian crosswalk request](R1_PUBLISHER_CROSSWALK_REQUEST.md): exact source-line, IOC, timestamp and schema questions. Prepared, not sent or answered.
+- [R2 custodian execution and intake handoff](R2_CUSTODIAN_EXECUTION_AND_INTAKE_HANDOFF.md): role separation, independent-group requirements, file-freeze sequence and hash manifest.
+- [M5 synthetic ablation status](M5_SYNTHETIC_ABLATION_STATUS_2027-01-01.md): separates synthetic implementation evidence from independent research claims.
+- [Graph ablation and paired evaluation protocol](GRAPH_ABLATION_AND_PAIRED_EVALUATION_PROTOCOL.md): matched tabular baseline, typed-edge/node-feature ablations and group-level inference.
 
 ## R1 — SynthChain v4 source-lineage review
 
