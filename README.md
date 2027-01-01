@@ -155,6 +155,8 @@ The project is a research/lab candidate, **not production-certified**. Kubernete
 
 ## Final-year submission documents
 
+- **Final closeout addendum (2 January 2027):** [FINAL_CLOSEOUT_ADDENDUM_2027-01-02.md](docs/FINAL_CLOSEOUT_ADDENDUM_2027-01-02.md) — exact-main 17/17 CI, final R3 result, release gate and C1–C6 status.
+
 - **Research manuscript (submission-oriented draft):** [CHAIN2WIRE_SOC_RESEARCH_MANUSCRIPT.md](docs/research/CHAIN2WIRE_SOC_RESEARCH_MANUSCRIPT.md) — standalone abstract, methodology, results, limitations and references; negative and inconclusive findings are preserved.
 - **Viva preparation:** [VIVA_QUESTIONS_AND_ANSWERS.md](docs/VIVA_QUESTIONS_AND_ANSWERS.md) — 30 likely questions, safe answers and metric interpretation.
 
