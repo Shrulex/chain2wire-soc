@@ -1,16 +1,16 @@
-# Current verified engineering and research status — 31 December 2026, 05:10 UTC
+# Current verified engineering and research status — 1 January 2027, 17:50 UTC
 
-> **Exact main commit:** `629016eeb27cebeddae4916008fe7c790fa48839`, after PR #377 merged. At this snapshot all 15 push-triggered workflows were queued; see the README/ledger for exact run IDs. No post-merge success is claimed before completion.
+> **Exact main commit:** `a9abc98ccb474273fb3d4523e314c965a54f038e`, after PR #382 merged. All 15 exact-main push workflows passed. Release gate [#53175852197](https://github.com/Shrulex/chain2wire-soc/actions/runs/53175852197) verified all 15 and waited because PR #383 remained open; no tag was created. This is a pre-PR-#383 snapshot and must be re-audited after that PR merges.
 
 ## Current research addendum
 
 The TQH-C2 matched-feature non-graph baselines use the same 29 input features as GraphSAGE without adjacency or message passing. Matched logistic F1 is 0.9761; matched histogram gradient boosting F1 is 0.9554; GraphSAGE seed F1 values are 0.9652, 0.9640 and 0.9934. Paired capture-group intervals are seed-sensitive and do not support a stable general graph advantage. Testbed D shares the Merlin C2 family with training Testbed B, so this is not independent-adversary evidence. The detailed exact-head report is [here](research/TQH_C2_MATCHED_FEATURE_BASELINES_2026-12-31.md).
 
-R1 remains NOT_ADMITTED pending publisher source-row crosswalk and independent reviewer/custodian evidence. R2 remains BLOCKED_EXTERNAL pending independent execution groups, blinded adjudication and attestation. R3 and R4 negative findings remain unchanged. Production LIVE remains NO-GO pending all six external acceptance gates.
+R1 remains NOT_ADMITTED pending publisher source-row crosswalk and independent reviewer/custodian evidence; the field-level publisher request is now prepared in [R1_PUBLISHER_CROSSWALK_REQUEST.md](research/R1_PUBLISHER_CROSSWALK_REQUEST.md). R2 remains BLOCKED_EXTERNAL pending independent execution groups, blinded adjudication and attestation; see [R2 custodian intake handoff](research/R2_CUSTODIAN_EXECUTION_AND_INTAKE_HANDOFF.md). R3 exact-main four-fold result: TF-IDF macro-F1 0.28155, text-only Qwen 0.08953, calibrated ICJ Judge 0.000 with 0% coverage/100% human review; no fold passed the predeclared validation gate. R4 exact-main TTA remains negative (recall 2.2912%, FPR 1.3384%, F1 0.0421) and disabled in LIVE. The TQH-C2 graph comparison is seed-sensitive with no stable advantage over matched tabular baselines. M5/M6 synthetic fixture accuracy is mechanism/regression evidence only. Production LIVE remains NO-GO pending all six external acceptance gates.
 
-# Current verified engineering and research status — 31 December 2026
+## Historical RC.7 exact-main evidence snapshot — 31 December 2026
 
-> **Evidence snapshot:** exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. At the 20:02 UTC observation, 12/15 had passed. The remaining GraphSAGE #52828356828, Bastet #52828356720 and Dual-runtime Compose #52828357108 runs later completed successfully. All 15/15 workflows now pass on this exact SHA; the matrix is not external production acceptance.
+> **Historical evidence snapshot:** exact main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. At the 20:02 UTC observation, 12/15 had passed. The remaining GraphSAGE #52828356828, Bastet #52828356720 and Dual-runtime Compose #52828357108 runs later completed successfully. All 15/15 workflows now pass on this exact SHA; the matrix is not external production acceptance.
 
 ## Exact-main engineering evidence
 
