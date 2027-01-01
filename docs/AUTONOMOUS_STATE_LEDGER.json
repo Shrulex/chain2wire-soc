@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-02T03:40:00+05:30",
+  "updated_at": "2027-01-02T04:10:00+05:30",
   "last_audited_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
@@ -749,8 +749,8 @@
   "current_main_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
   "current_main_ci_matrix": {
     "workflow_count": 17,
-    "successful": 16,
-    "in_progress": 1,
+    "successful": 17,
+    "in_progress": 0,
     "pending": 0,
     "failed": 0,
     "head_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
@@ -772,7 +772,7 @@
       {
         "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
         "run_id": 53199098722,
-        "status": "in_progress",
+        "status": "success",
         "head_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
         "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722"
       },
@@ -875,19 +875,19 @@
         "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680"
       }
     ],
-    "snapshot_note": "Latest recorded poll: all 17 runs had exact head SHA ec02b28..., 16 completed successfully, Bastet/ICJ #53199098722 remained in progress, 0 pending and 0 failed. Historical earlier 14/17 snapshot is retained separately."
+    "snapshot_note": "All 17 push-triggered runs observed for exact main ec02b28... completed successfully; all 17 exact head SHA."
   },
   "current_main_ci_matrix_summary": {
     "workflow_count": 17,
-    "successful": 16,
-    "in_progress": 1,
+    "successful": 17,
+    "in_progress": 0,
     "pending": 0,
     "failed": 0,
     "head_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
     "mandatory_release_workflows": 15,
     "additional_push_workflows": 2,
-    "release_gate_run_id": 53200926984,
-    "release_gate_state": "WAITING; Bastet #53199098722 in progress; publish skipped",
+    "release_gate_run_id": 53204290490,
+    "release_gate_state": "WAITING; all exact-main mandatory workflows passed, but PR #388 remained open; publish skipped",
     "snapshot_note": "Latest recorded poll: all 17 runs had exact head SHA ec02b28..., 16 completed successfully, Bastet/ICJ #53199098722 remained in progress, 0 pending and 0 failed. Historical earlier 14/17 snapshot is retained separately."
   },
   "last_source_validation_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
@@ -910,8 +910,8 @@
     },
     "workflow_matrix": {
       "workflow_count": 17,
-      "success": 16,
-      "in_progress": 1,
+      "success": 17,
+      "in_progress": 0,
       "pending": 0,
       "failed": 0
     },
@@ -955,8 +955,34 @@
       "matched_hgb_f1": 0.9554277498,
       "interpretation": "seed-sensitive; no stable GraphSAGE advantage over matched baselines"
     },
-    "release_gate_run_id": 53200926984,
-    "release_gate_state": "WAITING; main Bastet/ICJ workflow #53199098722 in progress; publish skipped"
+    "release_gate_run_id": 53204290490,
+    "release_gate_state": "WAITING; PR #388 open; publish skipped",
+    "bastet_exact_main": {
+      "run_id": 53199098722,
+      "artifact_id": 18426638122,
+      "artifact_sha256": "8fc273fb64069bd62ad224ff0e45148cead46532b5111da38459f4fd8b61227a",
+      "selected_examples": 166,
+      "repository_groups": 42,
+      "coverage": 0,
+      "human_review_rate": 1,
+      "macro_f1_all_examples": 0,
+      "tfidf_macro_f1": 0.2815466929,
+      "text_only_qwen_macro_f1": 0.0895319495,
+      "paired_bootstrap_replicates": 20000,
+      "icj_minus_tfidf_delta": -0.2797343,
+      "icj_minus_tfidf_ci_95": [
+        -0.3387454,
+        -0.2313217
+      ],
+      "icj_minus_qwen_delta": -0.0907843,
+      "icj_minus_qwen_ci_95": [
+        -0.1370974,
+        -0.049828
+      ],
+      "dataset_csv_sha256": "27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d",
+      "dataset_license": "CC BY-NC 4.0",
+      "interpretation": "negative; calibrated ICJ abstained on all held-out examples; not SOC triage ground truth"
+    }
   },
   "previous_main_matrix_at_14_of_17": {
     "workflow_count": 17,
