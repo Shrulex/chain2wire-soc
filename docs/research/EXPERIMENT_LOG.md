@@ -203,3 +203,12 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 - Node-family removals show inconsistent effects across seeds; flow-volume removal causes a severe seed-43 drop (F1 delta -0.8022) but is slightly positive in seed 44. Do not infer a stable feature ranking from these test results.
 - Interpretation: flow-interaction graph sensitivity study only; it is not cross-layer PR/build/container provenance and does not support a stable graph advantage over matched tabular baselines.
 - Status: **primary experiment stage completed; end-to-end workflow failed downstream on checkpoint filename compatibility; rerun pending PR #386**.
+
+
+## EXP-20270102-M6-SYNTHETIC-MAIN-REPEAT — post-PR-#386 exact-main reproduction
+
+- Git main SHA: `b5b215f02df3486af704369d40ba4e5261da12ab`.
+- Workflow: [#53190235218](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218), passed.
+- Artifact: [#18421891267](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218/artifacts/18421891267), ZIP SHA-256 `06852fcaad5a161bf9ca1c16b282fb622891beb8e4d7ecb74932bf373d402a07`.
+- Fixture hash, result-content hash and summary-content hash exactly match the earlier exact-main run #53186899696. This independently confirms deterministic artifact content across the two commits; the ZIP digest differs because archive timestamps differ.
+- Interpretation: synthetic-only mechanism/regression evidence; no independent labels or external accuracy claim.
