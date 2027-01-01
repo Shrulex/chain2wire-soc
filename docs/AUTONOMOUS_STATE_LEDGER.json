@@ -716,13 +716,13 @@
       "reason": "Dynamic numeric research/lab release candidate automation, exact-main workflow gates, no-move tag policy, and workflow subscription integrity tests."
     }
   ],
-  "current_main_sha": "df6801c1dfe05b7433f446bbc24353a26b912580",
+  "current_main_sha": "629016eeb27cebeddae4916008fe7c790fa48839",
   "current_main_ci_matrix": {
     "workflow_count": 15,
-    "successful": 0,
-    "in_progress": 15,
+    "successful": 12,
+    "in_progress": 3,
     "failed": 0,
-    "head_sha": "df6801c1dfe05b7433f446bbc24353a26b912580",
+    "head_sha": "629016eeb27cebeddae4916008fe7c790fa48839",
     "runs": [
       {
         "workflow": "Local LIVE TLS reverse-proxy acceptance",
@@ -803,9 +803,9 @@
   },
   "current_main_ci_matrix_summary": {
     "workflow_count": 15,
-    "successful": 0,
+    "successful": 12,
     "failed": 0,
-    "in_progress": 15,
-    "head_sha": "df6801c1dfe05b7433f446bbc24353a26b912580"
+    "in_progress": 3,
+    "head_sha": "629016eeb27cebeddae4916008fe7c790fa48839"
   }
 }
