@@ -1,6 +1,16 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:** main `f6291ba61df6ed425c2aadc775af8619a3ddc73f` (2 January 2027). The exact-main matrix currently has 17 push workflows (15 mandatory plus two additional): 13 successful and four in progress. The TTA and GraphSAGE attempts were rerun after transient Zenodo HTTP 500 errors; Compose LIVE and Bastet are still in progress. [Release gate #53187211516](https://github.com/Shrulex/chain2wire-soc/actions/runs/53187211516) correctly waited; no RC.8 was created. RC.7 remains the latest candidate. This index is a handoff checklist, not production acceptance.
+**Audit baseline:**
+
+**Main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. The exact-main matrix has 16 push workflows: 12 successful, 3 in progress, 1 pending, 0 failed at 19:52 UTC. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
+
+**PR closeout:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 closed unmerged as superseded. PR #386 restores the stable full GraphSAGE checkpoint filename after the downstream CESNET consumer regression; the current-main GraphSAGE rerun is in progress.
+
+**Release:** RC.7 remains latest and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 is published. The guarded release workflow must wait for every exact-main push workflow and all release gates.
+
+**Research:** M6 synthetic ablations passed on exact main twice with identical fixture, results and summary content hashes. TQH-C2 feature-family ablations produced a primary-stage artifact on `baf1fa26`; the downstream CESNET consumer failed on a checkpoint-name mismatch, now fixed by PR #386 and rerunning. The matched-feature results show no stable GraphSAGE advantage. R1/R2 remain externally blocked; TQH-C2 does not test cross-layer PR/build/container provenance.
+
+**Production LIVE: NO-GO.** C1–C6 external acceptance remains outstanding. Local Compose, CI, OIDC, TLS, backup/restore and monitoring artifacts are laboratory/repository evidence only, not independent production acceptance.
 
 ## C1 — Independent security assessment
 
