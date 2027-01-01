@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-TARGET_SHA="${1:?usage: create_lab_release_tag.sh <main-sha>}"
-TAG_NAME="${2:-v1.0.0-rc.7}"
+TARGET_SHA="${1:?usage: create_lab_release_tag.sh <main-sha> [explicit-tag-for-tests]}"
+TAG_NAME="${2:-}"
 EXPECTED_BRANCH="${EXPECTED_BRANCH:-main}"
 GITHUB_OUTPUT="${GITHUB_OUTPUT:-/dev/null}"
-
 
 if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
   echo "Refusing invalid commit SHA: $TARGET_SHA" >&2
@@ -13,6 +12,10 @@ if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 if [[ "$EXPECTED_BRANCH" != "main" ]]; then
   echo "Refusing to tag a non-main branch: $EXPECTED_BRANCH" >&2
+  exit 2
+fi
+if [[ -n "$TAG_NAME" && ! "$TAG_NAME" =~ ^v1\.0\.0-rc\.[0-9]+$ ]]; then
+  echo "Refusing invalid lab release-candidate tag: $TAG_NAME" >&2
   exit 2
 fi
 
@@ -74,8 +77,8 @@ for workflow in "${required_workflows[@]}"; do
   echo "PASS: $workflow run $latest_run_id"
 done
 
-# The 15 release gates above are mandatory. Also require every other
-# push-triggered workflow on this exact main SHA to be complete and non-failing.
+# The 15 named gates above are mandatory. Require all other exact-main
+# push-triggered workflows to be complete and non-failing as well.
 latest_push_runs="$(jq -c --arg sha "$TARGET_SHA" '
   [.workflow_runs[]
     | select(.head_sha == $sha and .head_branch == "main" and .event == "push")]
@@ -102,31 +105,50 @@ if [[ "$open_prs" != "0" ]]; then
   exit 0
 fi
 
+# When a completed workflow_run event is replayed, reuse a candidate tag
+# that already points to this exact target. Otherwise choose the next
+# numeric candidate (rc.9 -> rc.10), independent of lexical sort order.
+if [[ -z "$TAG_NAME" ]]; then
+  while IFS= read -r candidate; do
+    [[ "$candidate" =~ ^v1\.0\.0-rc\.[0-9]+$ ]] || continue
+    candidate_target="$(git rev-parse --verify "$candidate^{commit}" 2>/dev/null || true)"
+    if [[ "$candidate_target" == "$TARGET_SHA" ]]; then
+      TAG_NAME="$candidate"
+      break
+    fi
+  done < <(git tag --list "v1.0.0-rc.*")
+fi
+if [[ -z "$TAG_NAME" ]]; then
+  TAG_NAME="$(python scripts/next_lab_release_tag.py)"
+fi
+
 if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
   existing="$(git ls-remote origin "refs/tags/$TAG_NAME^{}" | awk 'NR==1 {print $1}')"
   if [[ -z "$existing" ]]; then
     existing="$(git ls-remote origin "refs/tags/$TAG_NAME" | awk 'NR==1 {print $1}')"
   fi
   if [[ "$existing" != "$TARGET_SHA" ]]; then
-    echo "Refusing to move existing tag $TAG_NAME from $existing to $TARGET_SHA (immutable tag); BLOCKED"
+    echo "Refusing to move existing tag $TAG_NAME from $existing to $TARGET_SHA; BLOCKED"
     echo "ready=false" >> "$GITHUB_OUTPUT"
     exit 0
   fi
-  echo "Tag $TAG_NAME already points to $TARGET_SHA"
+  echo "Tag $TAG_NAME already points to $TARGET_SHA; preserving the existing tag"
+  echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
   echo "ready=true" >> "$GITHUB_OUTPUT"
   exit 0
 fi
 
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git tag -a "$TAG_NAME" "$TARGET_SHA" -m "Chain2Wire-SOC v1.0.0 research/lab release candidate
+git tag -a "$TAG_NAME" "$TARGET_SHA" -m "Chain2Wire-SOC $TAG_NAME research/lab candidate
 
-R1: scoped flow-edge GraphSAGE benchmark; independent benign transfer limitation.
+R1: SynthChain lineage admission and paired graph/tabular experiment remain externally blocked.
 R2: independent verifier ground truth remains an external research blocker.
-R3: ICJ underperformed TF-IDF; Judge label collapse retained.
+R3: ICJ underperformed TF-IDF and abstained on all evaluated findings.
 R4: TTA showed no detection lift and pseudo-label poisoning risk.
 
-This tag identifies the lab/research candidate only. It is not production certification and does not prove the central research hypothesis."
+This annotated tag identifies a research/lab candidate only. It is not a production certification and does not establish the central research hypothesis."
 git push origin "refs/tags/$TAG_NAME"
 echo "Created annotated tag $TAG_NAME at $TARGET_SHA"
+echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
 echo "ready=true" >> "$GITHUB_OUTPUT"
