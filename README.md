@@ -1,6 +1,37 @@
 # Chain2Wire-SOC
 
-## Current audited snapshot — 31 December 2026, 05:10 UTC
+## Current evidence snapshot — 1 January 2027
+
+**Current main SHA:** `df6801c1dfe05b7433f446bbc24353a26b912580` (PR #378 merged). The prior 15/15 matrix on `663d31c5` is historical and must not be attributed to this commit.
+
+**Current main workflow matrix at 2027-01-01 17:00 UTC:** 16 push-triggered workflows: **13 successful, 3 in progress, 0 failed**. The 16th workflow is Track C acceptance evidence integrity; the release script retains 15 named mandatory gates and also waits for every other exact-main push workflow.
+
+- [Bastet ICJ evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132887)
+- [Dual-runtime Compose — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132913)
+- [GraphSAGE held-out evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169133004)
+- [Track C evidence integrity — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132873)
+- [CISA KEV compatibility — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169133027)
+- [Deterministic verification ablation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132897)
+- [Kubernetes LIVE validation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132889)
+- [Local LIVE TLS — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132872)
+- [Optional GNN tests — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132865)
+- [Dependency security audit — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132892)
+- [Keycloak OIDC/RBAC — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132921)
+- [TTA held-out evaluation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132943)
+- [Encrypted PostgreSQL backup/restore — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132886)
+- [Core CI — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132857)
+- [Clean-clone reproducibility — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132874)
+- [Redpanda HA — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53169132885)
+
+**PR closeout:** [PR #378](https://github.com/Shrulex/chain2wire-soc/pull/378) is merged as `df6801c1`. Original PR #379 was closed as superseded because it was behind main; [PR #380](https://github.com/Shrulex/chain2wire-soc/pull/380) reapplies the dynamic release automation on top of the merged documentation and is undergoing exact-head checks.
+
+**Release:** RC.7 remains the only published prerelease and still targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. GitHub reports `immutable=false`; its annotated tag is unsigned. No later candidate has been published.
+
+**Research:** R1 remains NOT_ADMITTED pending publisher crosswalk and independent review. R2 remains BLOCKED_EXTERNAL pending independent execution groups, blinded adjudication and custodian attestation. R3 remains a negative ICJ result; R4 remains a negative TTA result and TTA stays disabled in LIVE. The current-main Bastet and GraphSAGE reruns are still in progress.
+
+**Production:** LIVE remains NO-GO. C1–C6 external acceptance evidence has not been supplied. Repository CI and handoff documents do not substitute for independent assessment or operator acceptance.
+
+## Previous evidence snapshot — 31 December 2026, 05:10 UTC (superseded)
 
 **Audited main parent SHA:** 663d31c5ccd56cc061fcdbb6932859dc3ef9583d. This is the immutable 15/15 workflow evidence snapshot. **Current main after PR #377:** 629016eeb27cebeddae4916008fe7c790fa48839; its separate workflow matrix stood at 12/15 success with Dual-runtime Compose, GraphSAGE and Bastet still running at the latest audit.
 **Repository visibility:** public. **Open PRs at snapshot:** #378 (documentation/Track C/research handoff) and #379 (dynamic release candidate automation).
