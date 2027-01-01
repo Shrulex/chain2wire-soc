@@ -1,8 +1,10 @@
-## Current audit snapshot — 31 December 2026, 05:10 UTC
+## Current audit snapshot — 1 January 2027, 17:35 UTC
 
-**Main:** `629016eeb27cebeddae4916008fe7c790fa48839` following PR #377. Fifteen exact-main push workflows were queued at this snapshot; the ledger/README lists them. No 15/15 success is asserted until conclusions have completed. RC.7 still targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; GitHub release metadata says `immutable=false` and the annotated tag is unsigned.
+**Main:** `a9abc98ccb474273fb3d4523e314c965a54f038e` following PR #382. Exact-main push matrix: 15/15 passed, zero in progress, zero failed. Dual-runtime Compose passed its 10-minute sustained mixed-load and worker-restart acceptance; Bastet's four-fold ICJ evaluation also passed with the negative results documented in the research report. The current exact-main GraphSAGE, TTA, deterministic-verification, Keycloak, security, Redpanda, backup/restore, Kubernetes, TLS and clean-clone workflows passed. PR #383 remains open and will require a new main matrix after merge.
 
-**Handoff packages:** [C1 independent assessor](SECURITY_ASSESSMENT_HANDOFF.md), [C4 monitoring/IR](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md), [C1–C6 index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md). These templates are prepared, not external validation.
+**Release:** RC.7 remains the published candidate and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The new release gate correctly waits for exact-main workflows and zero open PRs; no RC.8 is yet authorised or published. RC.7 remains unsigned and GitHub reports `immutable=false`.
+
+**Handoff packages:** [C1 independent assessor](SECURITY_ASSESSMENT_HANDOFF.md), [C4 monitoring/IR](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md), [C1–C6 index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md). These are repository-prepared materials, not external validation.
 
 # LIVE production readiness and acceptance gates
 

@@ -12,6 +12,20 @@
 
 > Re-run this experiment on the exact post-merge `main` SHA before treating these values as the canonical release snapshot. The result below is the completed PR-head run, not evidence that the current `main` already contains the experiment.
 
+## 1 January 2027 exact-main replication
+
+**Exact main SHA:** a9abc98ccb474273fb3d4523e314c965a54f038e  
+**Workflow:** [TQH-C2 held-out flow interaction GraphSAGE evaluation #53172457252](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457252) — completed successfully.  
+**Artifact:** [tqh-c2-graphsage-and-cesnet-benign-results #18415316552](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457252/artifacts/18415316552).  
+**Artifact ZIP SHA-256:** 031a03e342be525337291158160a9eafe8d33fc89ea621b7fe610bac8c8566fb.  
+**GraphSAGE report SHA-256:** 9d1060b7ed72dcc29d5794201d1857c906277041a06b0715ffc0059e88782b70.
+
+The exact-main replication retains the seed-level held-out Testbed D metrics already reported above: GraphSAGE seeds 42/43/44 F1 0.9652/0.9640/0.9934; matched logistic F1 0.9761; matched histogram gradient boosting F1 0.9554. The paired 20,000-resample, 12-capture-group intervals remain seed-sensitive: GraphSAGE seed 42 vs logistic mean delta -0.00685 (95% -0.02690 to +0.03595); seed 43 -0.01590 (95% -0.05309 to -0.00239); seed 44 +0.02272 (95% +0.00458 to +0.07283). Against histogram gradient boosting, all three intervals cross zero. The evidence still does not establish a stable graph advantage.
+
+The exact-main CESNET known-service benign transfer test also reproduces the near-equal temporal-calibrated FPRs: GraphSAGE 4.8193% (day-group bootstrap 95% 3.8998%–5.4588%) versus edge-only logistic 4.8143% (95% 4.6269%–4.9680%). Attack recall remains not estimable because CESNET has no attack labels. The uncalibrated/frozen GraphSAGE benign FPR is 78.8984%; do not conceal this with only the calibrated number.
+
+The report retains the same scope boundaries: TQH-C2 is a flow-interaction graph and does not test PR/build/container provenance; the shared Merlin C2 family and 12 held-out capture groups limit generalization; no edge-type or node-feature ablation is included in this run. The new graph ablation protocol specifies these missing studies, but they remain unexecuted pending an admitted cohort and pre-registered execution.
+
 ## 1. Why a matched-feature comparison was required
 
 The earlier TQH-C2 comparator was edge-only logistic regression with five standardized per-flow attributes. GraphSAGE additionally received endpoint context derived from the first 20% chronological warmup flows in each capture and performed message passing. This is a different feature view, so a direct performance comparison was not feature-matched.

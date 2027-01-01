@@ -108,15 +108,13 @@ The SARIF exporter produces version 2.1.0 with:
 
 The SARIF results reflect the evidence supplied to the API. They do not constitute proof that a scanner or verifier executed successfully unless the corresponding evidence record says so.
 
-## 9. Planned research evaluation — not run
+## 9. Evaluation status and research boundary
 
-M5 evaluation should compare:
-1. scenario/time-only grouping versus explicit-identifier provenance linking;
-2. Investigator-only versus Investigator+Challenger+Judge;
-3. triage without verification versus verification-gated disposition;
-4. deterministic policy agents versus optional LangGraph orchestration using the same node functions.
+M5 has CPU/API and optional LangGraph parity tests, and repository-owned synthetic mechanism coverage is recorded in `docs/research/M5_SYNTHETIC_ABLATION_STATUS_2027-01-01.md` and `docs/research/results/M6_SYNTHETIC_ABLATIONS_SEED42.md`. The M6 runner exercises provenance matching, dialectical triage and gated TTA on fixed synthetic fixtures. This is implementation/regression evidence only; it is not an independent M5 benchmark, analyst study, public-data result or real-world false-positive measurement.
 
-Measure edge precision/recall against synthetic known ground-truth links, final disposition accuracy, false dismissal/escalation rates, unhandled/needs-human rate, evidence completeness, and triage latency. Use only labelled synthetic fixtures at first; no benchmark result is claimed yet.
+The M4 Foundry/strace factorial experiment is documented separately in `docs/research/DETERMINISTIC_VERIFICATION_ABLATION_2026-12-24.md`. Its raw-evidence oracle reuses the underlying executions and therefore remains circular for independent accuracy claims.
+
+A confirmatory M5 evaluation still requires independent, group-disjoint case labels, frozen test predictions and blinded review under the R2 protocol. Compare isolated detector, explicit provenance, provenance plus deterministic verification, and full Investigator/Challenger/Judge on identical cases. Keep orchestration parity separate from evidence of agent intelligence. Do not report accuracy, FPR reduction or analyst utility from the synthetic fixtures.
 
 ## 10. Limitations and acceptance boundary
 

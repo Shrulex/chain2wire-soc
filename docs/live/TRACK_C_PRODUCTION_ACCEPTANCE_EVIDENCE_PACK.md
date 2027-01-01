@@ -1,15 +1,17 @@
 # Track C — Production acceptance evidence pack
 
 **Historical snapshot:** 31 December 2026, 04:02 UTC (superseded)  
-**Repository baseline reviewed:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (main; 15/15 mandatory exact-main workflows passed)  
+**Repository baseline reviewed:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main; 15/15 exact-main push workflows passed; no workflows remained in progress or failed at 1 January 2027, 17:50 UTC)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
 
-## Current main snapshot — 31 December 2026, 05:10 UTC
+## Current main snapshot — 1 January 2027, 17:50 UTC
 
-Current main after PR #377: `629016eeb27cebeddae4916008fe7c790fa48839`. Fifteen main-push workflows were queued at this snapshot; the final conclusions must be read from the corresponding exact run links in README and the machine-readable ledger. The previous 663d31c5 15/15 result is a historical snapshot and is not the post-merge result.
+Current main: `a9abc98ccb474273fb3d4523e314c965a54f038e` after PR #382. All 15 exact-main push workflows passed. Release gate [#53175852197](https://github.com/Shrulex/chain2wire-soc/actions/runs/53175852197) checked all 15 on this SHA and waited because PR #383 remained open. PR #383 is a pre-merge closeout PR; a new 16-workflow matrix is required after it merges. RC.7 remains the latest published prerelease; no RC.8 was created.
 
 New repository-side handoff artifacts:
+- [Exact-main DEMO/LIVE Compose integration evidence](../validation/DUAL_RUNTIME_EXACT_MAIN_ACCEPTANCE_2027-01-01.md) — 10-minute LIVE mixed-load test, worker restart and post-restart drain verification.
+
 - [Independent security assessor handoff](SECURITY_ASSESSMENT_HANDOFF.md)
 - [LIVE monitoring and incident-response runbook](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md)
 - [C1–C6 external acceptance index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md)
