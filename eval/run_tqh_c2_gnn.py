@@ -392,6 +392,13 @@ def _paired_group_bootstrap_f1_difference(
     }
 
 
+def _checkpoint_filename(ablation_name: str, seed: int) -> str:
+    """Keep the full-model filename stable for downstream CESNET reuse."""
+    if ablation_name == "full":
+        return f"flow-graphsage-seed-{seed}.pt"
+    return f"flow-graphsage-{ablation_name}-seed-{seed}.pt"
+
+
 def _train_one_seed(
     train_graphs: list[Data],
     validation_graphs: list[Data],
@@ -477,7 +484,7 @@ def _train_one_seed(
     )
     test_probs, test_y, test_groups = _evaluate_graphs(test_graphs, model, device)
     predictions = test_probs >= threshold
-    checkpoint_path = output_dir / f"flow-graphsage-{ablation_name}-seed-{seed}.pt"
+    checkpoint_path = output_dir / _checkpoint_filename(ablation_name, seed)
     torch.save({
         "model_state_dict": model.state_dict(),
         "metadata": {

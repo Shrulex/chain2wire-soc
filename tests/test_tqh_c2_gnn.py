@@ -19,6 +19,7 @@ from eval.run_tqh_c2_gnn import (
     build_capture_graphs,
     build_tabular_flow_features,
     _mask_graph_node_features,
+    _checkpoint_filename,
     _train_one_seed,
 )
 from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
@@ -216,3 +217,9 @@ def test_seed_training_executes_node_feature_ablation_with_frozen_test_groups(tm
     assert result["test_groups"] == ["test-a"] * 4 + ["test-b"] * 4
     assert result["checkpoint_sha256"]
     assert (tmp_path / result["checkpoint"]).is_file()
+
+
+
+def test_full_graphsage_checkpoint_name_remains_compatible_with_cesnet_consumer():
+    assert _checkpoint_filename("full", 42) == "flow-graphsage-seed-42.pt"
+    assert _checkpoint_filename("minus-byte_volume", 42) == "flow-graphsage-minus-byte_volume-seed-42.pt"

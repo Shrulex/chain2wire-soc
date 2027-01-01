@@ -7,8 +7,7 @@
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    384,
-    385
+    386
   ],
   "last_ci_matrix": [
     {
@@ -647,7 +646,8 @@
     379,
     383,
     384,
-    385
+    385,
+    386
   ],
   "post_snapshot_pr_notes": [
     {
@@ -733,6 +733,10 @@
     {
       "pr": 385,
       "reason": "Post-PR #383 documentation reconciliation for current-main workflow matrix, release gate and Track C/R1/R2 handoff baselines."
+    },
+    {
+      "pr": 386,
+      "reason": "Restore the established full GraphSAGE checkpoint filename consumed by the downstream CESNET benign/TTA workflow; preserve ablation-specific filenames and add a regression test."
     }
   ],
   "current_main_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e",
