@@ -1,6 +1,8 @@
 # Track C — Production acceptance evidence pack
 
-**Current repository snapshot:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). At 19:52 UTC, 12/16 push workflows had passed, three were in progress and one was pending. PR #386 merged the full GraphSAGE checkpoint compatibility fix; the current-main graph rerun is in progress. RC.7 remains the latest published candidate; no RC.8 exists. LIVE remains **NO-GO** pending C1–C6 external acceptance.
+**Live branch resolution:** use GitHub `main` to resolve the current commit; this document deliberately avoids a self-referential “current SHA” claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`, with all 16 push-triggered workflows successful (15 mandatory release gates plus deterministic synthetic SOC ablations): 16 success, 0 in progress, 0 pending, 0 failed. The exact run IDs are listed in the preceding dated snapshot and the repository Actions history.
+
+**Documentation-only overlay:** PR #387 merged as `ec02b28eb751a10737966e71e48b36063e408dd2`; its diff changes documentation/ledger files only. PR #387 exact-head checks passed 4/4. No push-triggered workflow runs were returned for the documentation-only merge commit, so the 16/16 result is attributed to source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`, not to the overlay SHA. Do not use this as a production acceptance claim. PR #386 merged the full GraphSAGE checkpoint compatibility fix; the current-main graph rerun is in progress. RC.7 remains the latest published candidate; no RC.8 exists. LIVE remains **NO-GO** pending C1–C6 external acceptance.
 
 **Historical snapshot:** 31 December 2026, 04:02 UTC (superseded)  
 **Repository baseline reviewed:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main; 15/15 exact-main push workflows passed; no workflows remained in progress or failed at 1 January 2027, 17:50 UTC)  
