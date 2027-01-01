@@ -2,7 +2,7 @@
 
 **Purpose:** hand off the frozen external-validation protocols and materials to independent reviewers/custodians. This is a coordination index only. No external review, independent label, custodian attestation or dataset admission is claimed.
 
-**Repository baseline for this packet:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main, 1 January 2027, 17:35 UTC; 15/15 exact-main push workflows passed; no workflows remained in progress or failed). This is the pre-PR-#383 snapshot; reconfirm the final merged main SHA and all artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers.
+**Repository baseline for this packet:** main `f6291ba61df6ed425c2aadc775af8619a3ddc73f` (2 January 2027). PR #383 is merged. The exact-main CI matrix is not yet complete: 13/17 workflows succeeded and four remain in progress; TTA/GraphSAGE reruns follow transient Zenodo HTTP 500 download failures. Reconfirm final workflow/artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers.
 
 ## Additional closeout handoff artifacts — 1 January 2027
 
