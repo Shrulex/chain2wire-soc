@@ -96,3 +96,31 @@ def test_download_verified_rejects_checksum_mismatch_without_promoting_partial_f
 
     assert not (tmp_path / "fixture.zip").exists()
     assert not (tmp_path / "fixture.zip.part").exists()
+
+
+
+def test_download_verified_uses_prior_immutable_record_only_after_expected_md5_matches(monkeypatch, tmp_path):
+    payload = b"same publisher-verified archive from prior record version"
+    attempts = []
+
+    def fake_urlopen(request, timeout):
+        attempts.append(request.full_url)
+        if len(attempts) <= 6:
+            raise urllib.error.HTTPError(request.full_url, 500, "Internal Server Error", {}, None)
+        return _Response(payload)
+
+    monkeypatch.setattr(preflight_tqh_c2.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(preflight_tqh_c2.time, "sleep", lambda _seconds: None)
+
+    result = preflight_tqh_c2.download_verified(
+        "fixture.zip",
+        hashlib.md5(payload).hexdigest(),
+        tmp_path,
+    )
+
+    assert len(attempts) == 7
+    assert all("/23905375/" in url for url in attempts[:6])
+    assert attempts[6] == "https://zenodo.org/records/22732327/files/fixture.zip?download=1"
+    assert result["download_source_record_id"] == "22732327"
+    assert result["publisher_md5_actual"] == hashlib.md5(payload).hexdigest()
+    assert result["sha256"] == hashlib.sha256(payload).hexdigest()
