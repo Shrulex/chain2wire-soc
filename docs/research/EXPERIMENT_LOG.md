@@ -222,3 +222,18 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 - **M6:** workflow #53199098719 passed; artifact ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`; fixture/results/summary hashes are recorded in the manifest and M5 status report. Synthetic-only mechanism evidence.
 - **GraphSAGE and ICJ:** new exact-main workflows were still in progress; no result is inferred or scored from incomplete runs.
 - **Interpretation:** current evidence confirms a partial green exact-main matrix, not complete release readiness or production acceptance.
+
+
+## EXP-20270102-GRAPHSAGE-EXACT-MAIN — matched-feature and node-family ablations
+
+- Git main SHA: `ec02b28eb751a10737966e71e48b36063e408dd2`.
+- PR lineage: #384 node-feature-family ablations merged as `baf1fa26040ddc7b8b854052aaaeb495173c4db2`; #386 checkpoint compatibility fix merged as `b5b215f02df3486af704369d40ba4e5261da12ab`.
+- Workflow: [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856), success.
+- Artifact: [#18426325640](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856/artifacts/18426325640), ZIP SHA-256 `2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136`.
+- Report JSON SHA-256 `2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1`; matched baseline JSON `f465976ee4d725bf2ddf6000a9a44123158e1cb624648bc3e4014f1b169e6fea`; predictions CSV `75ab7831a3625a92c2e14e57413e5fb97f301944ee2bf2a8524d072200c0a477`.
+- Checkpoint integrity: three full checkpoints plus twelve ablation checkpoints; all 15 file digests match the report manifest.
+- Dataset: TQH-C2 1.2.5 CC BY 4.0; 33 train, 3 validation and 12 held-out capture groups; 9,227 Testbed D target flows; 29 matched features; validation-only thresholds; 20,000-resample paired bootstrap over 12 capture groups.
+- Full GraphSAGE F1 by seed: 0.96524, 0.96399, 0.98816. Matched logistic F1 0.97606; matched HGB F1 0.95543. Versus logistic: seed42 delta -0.00685 (95% -0.02690,+0.03595); seed43 -0.01590 (-0.05309,-0.00239); seed44 +0.01583 (+0.00247,+0.05277). Versus HGB, all three intervals cross zero.
+- Feature-family ablation effects vary by seed; e.g. removing flow-volume features yields F1 deltas -0.0276, -0.8022, +0.0150 across seeds 42/43/44. No stable feature-family importance claim.
+- CESNET: known-service benign only, 80,013 flows, no attack labels; GraphSAGE frozen FPR 78.8984%, calibrated 4.8193% vs edge-logistic 4.8143%; attack recall not estimable.
+- Interpretation: checkpoint compatibility fixed and exact-main run passed, but graph advantage remains seed-sensitive/inconclusive; Testbed D shares the Merlin C2 family with train Testbed B and does not test the central cross-layer provenance graph.

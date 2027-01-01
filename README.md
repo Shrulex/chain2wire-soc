@@ -2,7 +2,7 @@
 
 ## Current evidence snapshot — 2 January 2027
 
-**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **14 completed successfully, 3 were still in progress, 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
+**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **16 completed successfully, 1 was still in progress (Bastet/ICJ #53199098722), 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
 
 **PR state at this snapshot:** PR #387 is merged as ec02b28eb751a10737966e71e48b36063e408dd2; PR #388 is the only open closeout PR. GitHub branch protection is disabled and the repository has no rulesets, so required reviews/checks are not enforced by repository policy. Treat PR-head CI as evidence, not as an independent review.
 
@@ -10,12 +10,12 @@
 
 ### Exact-main workflow snapshot
 
-**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **14 completed successfully, 3 were still in progress, 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
+**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **16 completed successfully, 1 was still in progress (Bastet/ICJ #53199098722), 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
 
 | Workflow | Exact-SHA run | Outcome |
 |---|---:|---|
 | Kubernetes LIVE manifest validation | [#53199098669](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098669) | PASS |
-| Dual-runtime Compose integration | [#53199098857](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098857) | IN PROGRESS |
+| Dual-runtime Compose integration | [#53199098857](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098857) | PASS |
 | Bastet real-data text-only vs ICJ triage evaluation | [#53199098722](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722) | IN PROGRESS |
 | Live CISA KEV feed compatibility | [#53199098911](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098911) | PASS |
 | Deterministic synthetic SOC ablations | [#53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719) | PASS |
@@ -29,7 +29,7 @@
 | Off-host encrypted PostgreSQL backup and cross-runner restore | [#53199098684](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098684) | PASS |
 | Three-broker Redpanda HA and failover acceptance | [#53199098697](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098697) | PASS |
 | TQH-C2 held-out encrypted-flow TTA evaluation | [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633) | PASS |
-| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) | IN PROGRESS |
+| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) | PASS |
 | Track C acceptance evidence integrity | [#53199098680](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680) | PASS |
 
 

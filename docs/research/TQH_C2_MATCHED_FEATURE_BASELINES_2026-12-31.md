@@ -159,3 +159,28 @@ The workflow's final CESNET known-service benign transfer stage failed because t
 ## Post-PR-#386 exact-main rerun
 
 PR #386 merged as `b5b215f02df3486af704369d40ba4e5261da12ab`, restoring the legacy full-model checkpoint filename required by the CESNET benign consumer. The exact-main GraphSAGE/feature-ablation workflow [#53190235071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071) is in progress at the 2 January 2027 19:52 UTC audit. Do not mark the end-to-end workflow passed until the GraphSAGE stage, CESNET benign transfer stage and artifact upload all complete successfully.
+
+
+## Exact-main GraphSAGE and matched-feature ablation — 2 January 2027
+
+**PRs:** #384 merged node-feature-family ablations (merge `baf1fa26040ddc7b8b854052aaaeb495173c4db2`); #386 restored the full-model checkpoint filename consumed by the CESNET evaluator (merge `b5b215f02df3486af704369d40ba4e5261da12ab`). Exact-main workflow [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) then completed successfully on `ec02b28eb751a10737966e71e48b36063e408dd2`.
+
+**Artifact:** [#18426325640](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856/artifacts/18426325640), downloaded ZIP SHA-256 `2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136`, matching GitHub artifact metadata. Embedded report JSON SHA-256 `2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1`; matched-feature baseline JSON `f465976ee4d725bf2ddf6000a9a44123158e1cb624648bc3e4014f1b169e6fea`; edge-only logistic baseline `fa6fa348ddae668740e236767eb3eca193c51395b3409ceddb7c978f5394111e`; prediction CSV `75ab7831a3625a92c2e14e57413e5fb97f301944ee2bf2a8524d072200c0a477`. The downloaded archive contains three full checkpoints and twelve ablation checkpoints; all 15 checkpoint SHA-256 values match the hashes in the report metadata.
+
+**Dataset and protocol:** TQH-C2 v1.2.5, CC BY 4.0, record 23905375; train 33 captures, validation 3 captures, held-out Testbed D 12 captures / 9,227 target flows. Each capture reserves a chronological 20% warmup. All matched models receive the same 29 features (five flow features, eight source endpoint aggregates, eight destination endpoint aggregates, eight absolute deltas). Logistic and histogram-gradient-boosting do not receive adjacency or message passing. Thresholds are selected on validation only. Paired uncertainty uses 20,000 resamples of the same 12 capture groups.
+
+| Model / seed | Test F1 | Test recall | Test FPR |
+|---|---:|---:|---:|
+| GraphSAGE seed 42 | 0.96524 | 0.98417 | 0.01029 |
+| GraphSAGE seed 43 | 0.96399 | 0.93049 | 0.00000 |
+| GraphSAGE seed 44 | 0.98816 | 0.97660 | 0.00000 |
+| Matched logistic | 0.97606 | 0.95389 | 0.00013 |
+| Matched histogram gradient boosting | 0.95543 | 0.91466 | 0.00000 |
+
+GraphSAGE vs matched logistic paired F1 deltas by seed are −0.00685 (95% CI −0.02690 to +0.03595), −0.01590 (−0.05309 to −0.00239), and +0.01583 (+0.00247 to +0.05277). Against matched histogram gradient boosting, all three 95% intervals cross zero. This is seed-sensitive: seed 43 favours logistic, seed 44 favours GraphSAGE, seed 42 is inconclusive. No stable general graph advantage is established.
+
+Node-feature-family removals were retrained from scratch for all three seeds, with thresholds selected on validation and paired 12-capture bootstrap. The ablation-minus-full deltas also vary materially by seed. Examples: removing flow-volume features changed F1 by −0.0276 (seed 42), −0.8022 (seed 43) and +0.0150 (seed 44); removing endpoint-diversity features changed F1 by +0.0068, +0.0415 and +0.0132. Other feature-family intervals also cross or reverse direction. These are sensitivity results, not robust causal feature importance.
+
+CESNET benign transfer uses 80,013 known-service benign flows and no attack labels. Frozen GraphSAGE FPR was 78.8984%; after the predeclared temporal benign calibration it was 4.8193%, compared with 4.8143% for edge-only logistic. Attack recall is not estimable. Calibration makes the benign FPRs near-equal; it does not establish GraphSAGE superiority or TTA efficacy.
+
+**Interpretation:** checkpoint compatibility is fixed and the exact-main pipeline now passes; the matched-feature graph comparison remains seed-sensitive and does not establish a stable graph advantage. Testbed D shares the Merlin C2 family with training Testbed B, and the endpoint-interaction graph is not the cross-layer PR/build/container provenance graph required by the central thesis.

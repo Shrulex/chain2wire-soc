@@ -550,3 +550,13 @@
 - **R1/R2:** publisher request and independent custodian protocol remain prepared but no request was sent, crosswalk returned, independent groups/reviewer labels/adjudication or attestation received. R1 NOT_ADMITTED; R2 BLOCKED_EXTERNAL.
 - **R3 and GraphSAGE:** preserve prior negative ICJ (TF-IDF outperforms tested text-only Qwen and ICJ; ICJ zero coverage/100% human review) and seed-sensitive graph-vs-tabular comparison. New exact-main runs #53199098722 and #53199098856 were still running; no new results claimed.
 - **Production:** C1/C2/C3/C5/C6 BLOCKED_EXTERNAL; C4 PARTIAL/BLOCKED_EXTERNAL; LIVE remains NO-GO.
+
+
+## 2027-01-02 — exact-main GraphSAGE checkpoint/ablation evaluation completed
+
+- **PR #384:** merged node-feature-family ablations, merge `baf1fa26040ddc7b8b854052aaaeb495173c4db2`. **PR #386:** restored the established full-checkpoint filename for the downstream CESNET evaluator, merge `b5b215f02df3486af704369d40ba4e5261da12ab`.
+- **Exact main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2`; GraphSAGE workflow [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) passed, including downstream CESNET evaluator.
+- **Artifact:** [#18426325640](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856/artifacts/18426325640), ZIP SHA-256 `2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136`; report JSON SHA-256 `2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1`. All 15 checkpoints verified against manifest.
+- **Results:** GraphSAGE F1 seeds 42/43/44 = 0.96524/0.96399/0.98816; matched logistic 0.97606; matched HGB 0.95543. Paired 12-capture, 20k bootstrap intervals show GraphSAGE underperforms logistic for seed43, exceeds for seed44, is inconclusive for seed42; all HGB intervals cross zero. Feature-family ablation directions also vary by seed.
+- **CESNET:** 80,013 known-service benign flows, no attack labels. Frozen GraphSAGE FPR 78.8984%; temporal-calibrated 4.8193% vs edge-logistic 4.8143%. Attack recall not estimable.
+- **Decision:** prior checkpoint-compatibility orchestration defect is fixed and exact-main run is complete. Graph superiority is not supported robustly. This endpoint-flow graph is not the cross-layer PR/build/container provenance graph. R1/R2 remain external blockers.
