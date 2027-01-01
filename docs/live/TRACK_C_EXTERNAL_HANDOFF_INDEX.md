@@ -2,7 +2,7 @@
 
 **Audit baseline:**
 
-**Main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. The exact-main matrix has 16 push workflows: 12 successful, 3 in progress, 1 pending, 0 failed at 19:52 UTC. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
+**Main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. The exact-main matrix has 16 push workflows: 13 successful, 3 in progress, 0 pending, 0 failed at 20:00 UTC. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
 
 **PR closeout:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 closed unmerged as superseded. PR #386 restores the stable full GraphSAGE checkpoint filename after the downstream CESNET consumer regression; the current-main GraphSAGE rerun is in progress.
 
