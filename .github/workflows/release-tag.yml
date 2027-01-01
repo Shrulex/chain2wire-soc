@@ -32,6 +32,7 @@ on:
       - LIVE YARA static artifact scanner smoke
       - M4 Docker sandbox smoke
       - M4 Foundry verification
+      - Deterministic synthetic SOC ablations
     types: [completed]
     branches: [main]
 
