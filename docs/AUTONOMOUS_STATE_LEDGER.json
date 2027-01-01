@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-02T02:36:00+05:30",
+  "updated_at": "2027-01-02T03:15:00+05:30",
   "last_audited_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
@@ -898,7 +898,9 @@
     },
     "pr388": {
       "state": "open",
-      "head_sha": "c40748975ee4940e7c09a52b298cdf0d79093ccc"
+      "head_sha_at_snapshot": "78f52279406b16adc1b08777efc5d89905b4f90c",
+      "head_sha_semantics": "PR head observed at time of this evidence snapshot; subsequent documentation commits may advance the PR head and must be rechecked before merge.",
+      "changed_scope": "documentation only"
     },
     "branch_protection": {
       "enabled": false,
@@ -1084,5 +1086,12 @@
       }
     ],
     "snapshot_note": "All 17 records were observed with exact head_sha ec02b28...; 14 success and three in progress. This is not a complete release matrix."
+  },
+  "academic_package": {
+    "final_year_report": "abstract, problem statement, implementation, methods, results, limitations, reproducibility and references",
+    "research_manuscript": "abstract, introduction, methods, results, discussion, limitations, conclusion and references",
+    "graph_ablation_table": "all 12 node-family-by-seed comparisons with paired group bootstrap intervals",
+    "research_hypothesis_status": "not demonstrated",
+    "external_review_status": "not peer reviewed"
   }
 }

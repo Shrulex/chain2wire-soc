@@ -1,12 +1,20 @@
 # Chain2Wire-SOC — final-year project report
 
+## Abstract
+
+Chain2Wire-SOC is a dual-mode security operations platform designed to preserve, normalize and correlate evidence from software repositories, CI/CD systems, host telemetry and network activity. It integrates streaming ingestion, evidence persistence, provenance/context relationships, deterministic verification, triage and a read-only investigation interface. This report describes the implemented system and its bounded engineering and research evaluations. The available experiments do **not** establish the central hypothesis that cross-layer provenance correlation plus deterministic verification improves multi-stage attack detection or reduces false-positive SOC decisions. R1 and R2 remain blocked on publisher/custodian evidence and independent adjudication; ICJ and TTA results are negative; GraphSAGE comparisons are seed-sensitive; M5/M6 experiments are synthetic mechanism evidence. Production LIVE remains NO-GO pending independent security, governance, disaster-recovery, operations, browser-acceptance and operator sign-off.
+
+## Problem statement
+
+Software-supply-chain incidents span multiple technical layers, while security monitoring commonly observes each layer through separate event streams and detectors. Correlation based only on temporal or endpoint proximity can incorrectly imply causality, and text-only triage can lose structured identity and provenance. The project asks whether a SOC platform that preserves content-addressed evidence, models typed cross-layer provenance and performs deterministic verification can improve investigation quality over isolated detectors and text-only triage. The question requires independent, source-grounded benign and malicious evidence, matched experimental arms, group-aware splits and external operational acceptance. The current dataset and evaluation limitations prevent a positive answer; they are reported as part of the result rather than concealed.
+
 ## Executive summary
 
 Chain2Wire-SOC is an evidence-oriented security operations platform for investigating multi-stage software-supply-chain activity. It combines a streaming ingestion path, event normalization, evidence persistence, cross-source correlation, deterministic verification, triage and a dashboard/API surface. DEMO and LIVE modes are separated to support repeatable experiments without confusing synthetic data with authorised operational telemetry.
 
 The project investigates whether cross-layer provenance correlation combined with deterministic verification can improve multi-stage attack detection and reduce false-positive SOC decisions. **The central research hypothesis is not established by the available experiments.** R1 and R2 remain untested on admissible independent evidence; R3 and R4 produced negative results that are preserved in this report.
 
-**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). Seventeen push-triggered workflows were returned, all with this exact head SHA: **16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed** at observation. The set comprises the 15 mandatory release gates and two additional push workflows. This is not a complete 17/17 matrix. PR #388 is the open documentation closeout; its updated head is `c40748975ee4940e7c09a52b298cdf0d79093ccc`; its latest PR checks must finish before merge. No PR review submissions or review comments were present. Branch protection and repository rulesets are disabled.
+**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). Seventeen push-triggered workflows were returned, all with this exact head SHA: **16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed** at observation. The set comprises the 15 mandatory release gates and two additional push workflows. This is not a complete 17/17 matrix. PR #388 is the open documentation closeout; PR #388 remained the open documentation closeout at the last repository snapshot; its latest-head workflow checks must pass before merge. No PR review submissions or review comments were present. Branch protection and repository rulesets are disabled.
 
 The last completed exact-main source matrix remains historical evidence on `b5b215f02df3486af704369d40ba4e5261da12ab`; it must not be transferred to `ec02b28eb751a10737966e71e48b36063e408dd2`. On current main the 17-run matrix is:
 
@@ -31,7 +39,7 @@ The last completed exact-main source matrix remains historical evidence on `b5b2
 | Track C evidence integrity | [#53199098680](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680) | PASS |
 
 - RC.7 remains latest at `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; tag unsigned, GitHub `immutable=false`; no RC.8.
-- The guarded gate [#53199421900](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199421900) returned WAITING on in-progress Dual-runtime Compose; publish skipped.
+- The latest guarded gate [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) returned WAITING on in-progress Bastet/ICJ #53199098722; GraphSAGE and Dual-runtime Compose had completed successfully; the publish step was skipped.
 - R4 latest exact-main TTA report [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633), artifact ZIP SHA-256 `61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae`, reproduces no detection lift; TTA remains disabled.
 - M6 [#53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719), artifact ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`; manifest/results/summary hashes verified; synthetic only.
 - GraphSAGE #53199098856 completed successfully and its artifact/checkpoint hashes were verified; its matched-baseline and ablation results are in the exact-main section. Bastet #53199098722 remained in progress; no new ICJ result is inferred.
@@ -147,3 +155,18 @@ The defensible contribution is the integrated engineering design, evidence integ
 PR #384 introduced four node-feature-family ablations; PR #386 restored the full checkpoint naming contract so the CESNET consumer can load the same full model. The exact-main workflow [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) passed on `ec02b28eb751a10737966e71e48b36063e408dd2`. Artifact [#18426325640](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856/artifacts/18426325640) has ZIP SHA-256 `2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136`; report JSON hash `2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1`. All 15 checkpoint files (three full model seeds and four feature-family ablations × three seeds) matched their report-manifest SHA-256 values.
 
 The 9,227-flow held-out Testbed D results were GraphSAGE F1 0.96524/0.96399/0.98816 for seeds 42/43/44; matched 29-feature logistic F1 0.97606; matched histogram-gradient-boosting F1 0.95543. Paired capture-group bootstrap intervals show seed 43 significantly below logistic, seed 44 above logistic, and seed 42 inconclusive; every GraphSAGE-vs-HGB interval crosses zero. Feature-family ablation effects also change direction across seeds. **No stable GraphSAGE or feature-family advantage is established.** The capture cohort remains a cross-profile controlled test, with Testbed D sharing the Merlin C2 family with train Testbed B; it is not an independent-adversary or cross-layer PR/build/container experiment. Full metrics, per-seed intervals, ablation details, CESNET benign-only calibration and artifact hashes are in [the matched-feature report](research/TQH_C2_MATCHED_FEATURE_BASELINES_2026-12-31.md).
+
+
+## References
+
+1. M. Landauer, W. Hotwagner, T. Boenke, F. Skopik, and M. Wurzenberger, “CAM-LDS: Cyber Attack Manifestations for Automatic Interpretation of System Logs and Security Alerts,” *International Journal of Information Security*, vol. 25, article 148, 2026. https://doi.org/10.1007/s10207-026-01318-x.
+2. CAM-LDS v2 dataset, Zenodo record 18861762 (2026). https://doi.org/10.5281/zenodo.18861762.
+3. THEIA E3 dataset mirror. https://huggingface.co/datasets/alafage/darpa_tc_e3_theia.
+4. Official THEIA/REAPr evaluation code. https://github.com/lorenzo9uerra/theseus.
+5. THEIA/Theseus evaluation protocol. https://arxiv.org/abs/2608.01454.
+6. D. Jeon and D. Park, “TQH-C2: An Encrypted Command-and-Control Traffic Dataset Across Protocols and Encryption Layers,” Zenodo, version 1.2.5 (2026). https://doi.org/10.5281/zenodo.23905375.
+7. J. Luxemburk, K. Hynek, T. Čejka, A. Lukačovič, and P. Šiška, “CESNET-QUIC22: A large one-month QUIC network traffic dataset from backbone lines,” *Data in Brief*, vol. 46, article 108888, 2023. https://doi.org/10.1016/j.dib.2023.108888.
+8. Z. Tan, W. Guo, J. Luo, T. Brierley, J. Singer, and C. Anagnostopoulos, “An Empirical Study of Observability Limits in Advanced Software Supply Chain Attacks,” ACM CCS 2026. https://doi.org/10.1145/3830454.3846623.
+9. Z. Tan, W. Guo, J. Luo, T. Brierley, J. Singer, and C. Anagnostopoulos, *SynthChain-CCS26-AE: SynthChain public v4 artifact dataset*, Zenodo record 23884315 (2026). https://doi.org/10.5281/zenodo.23884315. Check the dataset manifest for component-level rights and limitations.
+10. W. L. Hamilton, R. Ying, and J. Leskovec, “Inductive Representation Learning on Large Graphs,” *Advances in Neural Information Processing Systems 30* (NeurIPS 2017), arXiv:1706.02216.
+

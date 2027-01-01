@@ -567,3 +567,10 @@
 - Main remained `ec02b28eb751a10737966e71e48b36063e408dd2`; 16/17 push-triggered workflows were successful and Bastet/ICJ #53199098722 remained in progress. GraphSAGE #53199098856 and Dual-runtime Compose #53199098857 completed successfully. No main-push failure or pending workflow was observed.
 - Latest release gate [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) returned WAITING on the still-running Bastet/ICJ workflow; publication step skipped; no RC.8.
 - PR #388 current head `c40748975ee4940e7c09a52b298cdf0d79093ccc`; its new-head PR checks must complete before merge. The PR remains documentation-only and has no independent review submission; branch protection/rulesets remain disabled.
+
+
+## 2027-01-02 — academic citation and graph-ablation reconciliation
+
+- Added a report abstract/problem statement and an explicit numbered bibliography; expanded manuscript references to cite CAM-LDS, THEIA/Theseus, TQH-C2, CESNET-QUIC22, SynthChain and the original GraphSAGE paper. Bibliographic identities were cross-checked against the publisher/dataset records and DOI metadata; dataset rights remain governed by the repository manifest and component-level terms.
+- Added the complete 12-row node-feature-family ablation result (four removed feature families × three seeds), using paired 20,000-replicate bootstrap intervals over the same 12 Testbed D capture groups. The feature-removal effects change direction across seeds; no stable causal feature importance claim is made.
+- Updated the ledger to describe PR #388's head SHA as a time-stamped snapshot rather than claiming it remains the current head after further documentation commits.

@@ -156,6 +156,28 @@ The three-seed mean GraphSAGE F1 is 0.9725 versus matched-feature logistic 0.976
 The workflow's final CESNET known-service benign transfer stage failed because the full-model checkpoint was emitted as `flow-graphsage-full-seed-42.pt`, while the downstream consumer expects `flow-graphsage-seed-42.pt`. PR #386 restores that filename and adds a regression test. Do not describe the entire workflow as passed until the exact-head rerun completes. The primary graph and feature-ablation results are recorded as a completed experiment stage, not as a successful end-to-end workflow.
 
 
+
+### Complete node-feature-family ablation table
+
+Each ablation removes one two-feature node family, retrains from scratch on the same capture-disjoint training groups and seed, selects its threshold on validation only, and is compared with the full model on the same 12 held-out Testbed D capture groups. Confidence intervals below are paired 20,000-resample group-bootstrap intervals for the difference in F1 (ablation minus full). They are not independent-sample intervals.
+
+| Removed feature family | Seed | Ablation F1 | Mean paired ΔF1 | 95% paired CI for ΔF1 |
+|---|---:|---:|---:|---:|
+| Byte volume | 42 | 0.944206 | −0.024666 | [−0.061835, −0.007380] |
+| Byte volume | 43 | 0.996226 | +0.043068 | [+0.007492, +0.142034] |
+| Byte volume | 44 | 0.965468 | −0.030209 | [−0.103437, −0.003420] |
+| Duration/rate | 42 | 0.963287 | −0.001110 | [−0.008066, +0.009380] |
+| Duration/rate | 43 | 0.963804 | +0.000253 | [−0.002345, +0.005429] |
+| Duration/rate | 44 | 0.960708 | −0.034880 | [−0.107433, −0.008519] |
+| Endpoint diversity | 42 | 0.968990 | +0.006787 | [−0.009406, +0.040429] |
+| Endpoint diversity | 43 | 0.994505 | +0.041533 | [+0.005502, +0.141674] |
+| Endpoint diversity | 44 | 0.997587 | +0.013166 | [−0.000883, +0.050590] |
+| Flow volume | 42 | 0.942650 | −0.027614 | [−0.086185, −0.000731] |
+| Flow volume | 43 | 0.137179 | −0.802186 | [−0.923969, −0.500134] |
+| Flow volume | 44 | 0.999656 | +0.014976 | [+0.001989, +0.050705] |
+
+These estimates are visibly seed-dependent. The same feature removal can hurt one seed and help another; even some nominally non-zero bootstrap intervals reverse sign across seeds. The seed-43 flow-volume removal is a major collapse, but it does not prove universal causal feature importance. No single feature-family ranking or general graph advantage is inferred. This remains a homogeneous endpoint-interaction graph ablation, not a cross-layer repository/build/container provenance experiment.
+
 ## Post-PR-#386 exact-main rerun
 
 PR #386 merged as `b5b215f02df3486af704369d40ba4e5261da12ab`, restoring the legacy full-model checkpoint filename required by the CESNET benign consumer. The exact-main GraphSAGE/feature-ablation workflow [#53190235071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071) is in progress at the 2 January 2027 19:52 UTC audit. Do not mark the end-to-end workflow passed until the GraphSAGE stage, CESNET benign transfer stage and artifact upload all complete successfully.
