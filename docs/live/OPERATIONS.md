@@ -1,10 +1,12 @@
 # LIVE operations and local deployment
 
-**Current repository baseline:** main SHA `a9abc98ccb474273fb3d4523e314c965a54f038e` following PR #382. All 15 exact-main push workflows passed on this SHA; [release gate #53175852197](https://github.com/Shrulex/chain2wire-soc/actions/runs/53175852197) verified all 15 and waited because PR #383 remained open. PR #383 is a pre-merge research/automation closeout branch; re-audit main after it merges. The latest published research/lab prerelease remains RC.7 at target SHA `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. GitHub reports release `immutable=false` and the annotated tag is unsigned; no RC.8 has been published.
+**Current repository baseline:** main SHA `f6291ba61df6ed425c2aadc775af8619a3ddc73f` following PR #383. The current main-push matrix has 17 workflows (15 mandatory plus two additional): 13 successful and four in progress at this audit snapshot. TTA and GraphSAGE were rerun after Zenodo HTTP 500 responses; Compose LIVE and Bastet are also still running. Do not report a complete matrix or release until every workflow on this exact SHA has concluded successfully.
 
-**Production LIVE remains NO-GO.** The repository is a self-hostable lab integration foundation, not an independently operated multi-host production SOC. Local Compose is a single-host operator integration profile; GitHub Actions Redpanda/backup/TLS/OIDC checks are disposable CI tests. Production still requires independent penetration testing, external identity/DNS/TLS/secrets governance, separately administered off-host DR and offline key custody, multi-zone failover/RPO/RTO and SLO acceptance, authenticated browser acceptance, monitoring/incident response and independent operator sign-off. `tta_adapted=false` remains mandatory.
+**Release state:** [release gate #53187211516](https://github.com/Shrulex/chain2wire-soc/actions/runs/53187211516) correctly waited for the exact-main matrix. No RC.8 has been published; RC.7 remains the latest candidate. Its target is `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, the tag is unsigned and GitHub reports `immutable=false`.
 
-**Zero-purchase boundary:** this runbook does not create paid cloud resources or attach billing. It assumes operator-supplied secrets and services; do not paste production credentials into the repository, issues or CI artifacts.
+**Production LIVE remains NO-GO.** The repository is a self-hostable lab integration foundation, not an independently operated multi-host production SOC. CI and local Compose/TLS/OIDC/backup checks do not replace external security assessment, identity/infrastructure governance, independent DR, operational monitoring/IR, authenticated LIVE acceptance or operator sign-off. `tta_adapted=false` remains mandatory.
+
+**Zero-purchase boundary:** do not introduce paid cloud resources or billing. Use operator-supplied secrets only; do not paste production credentials into the repository, issues or CI artifacts.
 
 ## Historical deployment snapshot — 22 December 2026 (superseded)
 
