@@ -1,10 +1,12 @@
-## Current audit snapshot — 1 January 2027, 17:35 UTC
+## Current audit snapshot — 2 January 2027
 
-**Main:** `a9abc98ccb474273fb3d4523e314c965a54f038e` following PR #382. Exact-main push matrix: 15/15 passed, zero in progress, zero failed. Dual-runtime Compose passed its 10-minute sustained mixed-load and worker-restart acceptance; Bastet's four-fold ICJ evaluation also passed with the negative results documented in the research report. The current exact-main GraphSAGE, TTA, deterministic-verification, Keycloak, security, Redpanda, backup/restore, Kubernetes, TLS and clean-clone workflows passed. PR #383 remains open and will require a new main matrix after merge.
+**Main:** `f6291ba61df6ed425c2aadc775af8619a3ddc73f`, after PR #383 merged. The exact-main matrix currently has 17 push workflows (15 mandatory plus two additional): 13 successful and four in progress. The TTA and GraphSAGE attempts encountered Zenodo HTTP 500 download errors and have been rerun; do not treat those experiments as successful until the reruns finish. Compose LIVE and Bastet remain in progress. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
 
-**Release:** RC.7 remains the published candidate and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The new release gate correctly waits for exact-main workflows and zero open PRs; no RC.8 is yet authorised or published. RC.7 remains unsigned and GitHub reports `immutable=false`.
+**Release:** [gate run #53187211516](https://github.com/Shrulex/chain2wire-soc/actions/runs/53187211516) correctly waited because the exact-main Compose workflow was still in progress. No RC.8 tag or release exists. RC.7 remains the latest published candidate and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; it is unsigned and GitHub reports `immutable=false`.
 
-**Handoff packages:** [C1 independent assessor](SECURITY_ASSESSMENT_HANDOFF.md), [C4 monitoring/IR](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md), [C1–C6 index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md). These are repository-prepared materials, not external validation.
+**Research:** PR #383 added the R1 publisher crosswalk request, R2 custodian handoff, M5 synthetic ablation workflow and graph-ablation protocol. R1/R2 remain externally blocked/not admitted. Synthetic fixture outputs are not independent empirical validation. The TQH-C2 flow graph is not the thesis's cross-layer provenance graph.
+
+**Production LIVE: NO-GO.** Repository-side preparations are present; C1–C6 external acceptance remains outstanding.
 
 # LIVE production readiness and acceptance gates
 
