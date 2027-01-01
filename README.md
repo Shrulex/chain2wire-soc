@@ -1,5 +1,7 @@
 # Chain2Wire-SOC
 
+**Academic closeout update (2 January 2027):** the final-year report now includes a dedicated abstract, problem statement and numbered references; the research manuscript cites the key datasets and GraphSAGE method; the exact-main GraphSAGE appendix includes all 12 feature-family/seed ablation intervals. These changes preserve the negative and inconclusive findings and do not establish the central hypothesis.
+
 ## Current evidence snapshot — 2 January 2027
 
 **Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **16 completed successfully, 1 was still in progress (Bastet/ICJ #53199098722), 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
