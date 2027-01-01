@@ -7,7 +7,8 @@
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    383
+    384,
+    385
   ],
   "last_ci_matrix": [
     {
@@ -644,7 +645,9 @@
     376,
     378,
     379,
-    383
+    383,
+    384,
+    385
   ],
   "post_snapshot_pr_notes": [
     {
@@ -722,6 +725,14 @@
     {
       "pr": 383,
       "reason": "Open research handoff closeout: R1 publisher crosswalk request, R2 custodian intake, M5 synthetic ablation runner/workflow, matched-feature graph evidence and R4 exact-main rerun."
+    },
+    {
+      "pr": 384,
+      "reason": "TQH-C2 pre-registered node-feature-family ablations with same capture-disjoint groups and seed-matched paired bootstrap; synthetic M6 exact-main evidence and R2 command corrections."
+    },
+    {
+      "pr": 385,
+      "reason": "Post-PR #383 documentation reconciliation for current-main workflow matrix, release gate and Track C/R1/R2 handoff baselines."
     }
   ],
   "current_main_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e",
