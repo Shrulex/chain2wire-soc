@@ -156,6 +156,7 @@ The project is a research/lab candidate, **not production-certified**. Kubernete
 ## Final-year submission documents
 
 - **Research manuscript (submission-oriented draft):** [CHAIN2WIRE_SOC_RESEARCH_MANUSCRIPT.md](docs/research/CHAIN2WIRE_SOC_RESEARCH_MANUSCRIPT.md) — standalone abstract, methodology, results, limitations and references; negative and inconclusive findings are preserved.
+- **Viva preparation:** [VIVA_QUESTIONS_AND_ANSWERS.md](docs/VIVA_QUESTIONS_AND_ANSWERS.md) — 30 likely questions, safe answers and metric interpretation.
 
 - [Final-year project report](docs/FINAL_YEAR_PROJECT_REPORT.md)
 - [Research manuscript](docs/RESEARCH_MANUSCRIPT.md)
