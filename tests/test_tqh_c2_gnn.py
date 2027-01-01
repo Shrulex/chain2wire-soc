@@ -18,6 +18,7 @@ from eval.run_tqh_c2_gnn import (
     build_capture_graphs,
     build_tabular_flow_features,
     _mask_graph_node_features,
+    _train_one_seed,
 )
 from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
 
@@ -157,3 +158,60 @@ def test_node_feature_family_mask_rejects_invalid_width_and_all_zero_mask():
         _mask_graph_node_features([graph], (1, 1))
     with pytest.raises(ValueError, match="at least one node feature"):
         _mask_graph_node_features([graph], (0, 0, 0, 0, 0, 0, 0, 0))
+
+
+
+def _toy_capture_graph(capture_id: str) -> Data:
+    return Data(
+        x=torch.tensor([
+            [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+            [0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1],
+            [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+            [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2],
+        ], dtype=torch.float32),
+        edge_index=torch.tensor([[0, 1, 2, 3], [1, 2, 3, 0]], dtype=torch.long),
+        edge_label_index=torch.tensor([[0, 1, 2, 3], [1, 2, 3, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([
+            [0.1, 0.2, 0.3, 0.4, 0.5],
+            [0.5, 0.4, 0.3, 0.2, 0.1],
+            [0.2, 0.3, 0.4, 0.5, 0.6],
+            [0.6, 0.5, 0.4, 0.3, 0.2],
+        ], dtype=torch.float32),
+        y=torch.tensor([0.0, 1.0, 0.0, 1.0], dtype=torch.float32),
+        num_nodes=4,
+        capture_id=capture_id,
+    )
+
+
+def test_seed_training_executes_node_feature_ablation_with_frozen_test_groups(tmp_path):
+    train = [_toy_capture_graph("train-a"), _toy_capture_graph("train-b")]
+    validation = [_toy_capture_graph("validation-a")]
+    test = [_toy_capture_graph("test-a"), _toy_capture_graph("test-b")]
+
+    result = _train_one_seed(
+        train,
+        validation,
+        test,
+        seed=42,
+        args={
+            "hidden_dim": 8,
+            "dropout": 0.0,
+            "learning_rate": 0.001,
+            "weight_decay": 0.0,
+            "batch_size": 2,
+            "epochs": 2,
+            "early_stopping_patience": 2,
+        },
+        output_dir=tmp_path,
+        scaler_metadata={"node_mean": [0.0] * 8, "node_scale": [1.0] * 8,
+                         "edge_mean": [0.0] * 5, "edge_scale": [1.0] * 5},
+        dataset_hashes=[],
+        node_feature_mask=(1, 1, 0, 0, 1, 1, 1, 1),
+        ablation_name="minus-byte-volume",
+    )
+
+    assert result["ablation_name"] == "minus-byte-volume"
+    assert result["node_feature_mask"] == [1, 1, 0, 0, 1, 1, 1, 1]
+    assert result["test_groups"] == ["test-a"] * 4 + ["test-b"] * 4
+    assert result["checkpoint_sha256"]
+    assert (tmp_path / result["checkpoint"]).is_file()
