@@ -1,15 +1,15 @@
 # Chain2Wire-SOC — final project status and verdict
 
-## Current evidence snapshot — 1 January 2027, 17:35 UTC
+## Current evidence snapshot — 1 January 2027, 17:41 UTC
 
 **Current main SHA:** `a9abc98ccb474273fb3d4523e314c965a54f038e`. PR #382 merged here. This is a pre-PR-#383 snapshot; merging #383 will create a new main SHA and require another exact-main audit.
 
-**Current exact-main push matrix:** 15 workflows, **13 successful, 2 in progress, 0 failed**. The active workflows are Dual-runtime Compose and Bastet ICJ. Do not report this as 15/15.
+**Current exact-main push matrix:** 15 workflows, **14 successful, 1 in progress, 0 failed**. The only active workflow is Bastet ICJ. Do not report this as 15/15 yet.
 
 - [Core CI — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457191)
 - [CISA KEV compatibility — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457175)
 - [Dependency security audit — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457193)
-- [Dual-runtime Compose — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457187)
+- [Dual-runtime Compose — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457187)
 - [GraphSAGE held-out evaluation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457252)
 - [TTA held-out evaluation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457174)
 - [Bastet ICJ evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457328)
@@ -22,7 +22,9 @@
 - [Kubernetes LIVE validation — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457220)
 - [Optional GNN model tests — passed](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457154)
 
-**Release gate:** [run #53173501565](https://github.com/Shrulex/chain2wire-soc/actions/runs/53173501565) correctly waits for the active exact-main workflows. No new candidate has been published. PR #383 is open, so the zero-open-PR release gate would also prevent publication.
+**LIVE integration result:** the 10-minute single-host lab run processed 9,599 writes and 1,950 reads, with 11,549 total HTTP requests, P95 22.69 ms, P99 295.80 ms, zero failed requests and zero dropped iterations. A worker restart during the burst was followed by successful persistence/drain of all 9,599 accepted writes. [Evidence pack and artifact](docs/validation/DUAL_RUNTIME_EXACT_MAIN_ACCEPTANCE_2027-01-01.md). This is not production capacity or multi-host SLO certification.
+
+**Release gate:** [run #53174723179](https://github.com/Shrulex/chain2wire-soc/actions/runs/53174723179) correctly waits for the remaining Bastet run. No new candidate has been published. PR #383 is open, so the zero-open-PR release gate would also prevent publication.
 
 **PR closeout:** [PR #378](https://github.com/Shrulex/chain2wire-soc/pull/378) merged as `df6801c1`; [PR #381](https://github.com/Shrulex/chain2wire-soc/pull/381) merged as `b2e6bd0a`; [PR #382](https://github.com/Shrulex/chain2wire-soc/pull/382) merged as `a9abc98c`. [PR #383](https://github.com/Shrulex/chain2wire-soc/pull/383) is open for research handoff and synthetic ablation workflow changes.
 
