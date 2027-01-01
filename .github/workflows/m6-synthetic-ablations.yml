@@ -1,0 +1,60 @@
+name: Deterministic synthetic SOC ablations
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m6-synthetic-ablations-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run-synthetic-ablation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install CPU-only project dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run focused regression tests
+        run: python -m pytest tests/test_m6_ablations.py tests/test_r2_scoring.py -q
+      - name: Run deterministic synthetic ablations
+        run: python -m eval.run_ablations --output-dir artifacts/ablations/m6 --seed 42
+      - name: Bind outputs to source and fixture hashes
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          root = pathlib.Path("artifacts/ablations/m6")
+          result = json.loads((root / "results.json").read_text())
+          fixture = pathlib.Path("eval/fixtures/m6_soc_scenarios.json")
+          manifest = {
+              "git_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "fixture_path": str(fixture),
+              "fixture_sha256": hashlib.sha256(fixture.read_bytes()).hexdigest(),
+              "results_sha256": hashlib.sha256((root / "results.json").read_bytes()).hexdigest(),
+              "summary_sha256": hashlib.sha256((root / "summary.md").read_bytes()).hexdigest(),
+              "runner_version": result["runner_version"],
+              "seed": result["seed"],
+              "fixture_version": result["fixture_version"],
+              "scenario_count": result["scenario_count"],
+              "interpretation": "Synthetic mechanism/regression evidence only; not independent labels, public-data performance, or analyst-study evidence."
+          }
+          (root / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          print(json.dumps(manifest, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deterministic-synthetic-soc-ablations
+          path: artifacts/ablations/m6/
+          if-no-files-found: error
+          retention-days: 30
