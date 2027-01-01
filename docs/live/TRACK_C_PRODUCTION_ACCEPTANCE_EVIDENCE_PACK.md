@@ -1,13 +1,13 @@
 # Track C — Production acceptance evidence pack
 
 **Historical snapshot:** 31 December 2026, 04:02 UTC (superseded)  
-**Repository baseline reviewed:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (main; 15/15 mandatory exact-main workflows passed)  
+**Repository baseline reviewed:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main; 13/15 exact-main push workflows passed and two remained in progress at 1 January 2027, 17:35 UTC)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
 
-## Current main snapshot — 31 December 2026, 05:10 UTC
+## Current main snapshot — 1 January 2027, 17:35 UTC
 
-Current main after PR #377: `629016eeb27cebeddae4916008fe7c790fa48839`. Fifteen main-push workflows were queued at this snapshot; the final conclusions must be read from the corresponding exact run links in README and the machine-readable ledger. The previous 663d31c5 15/15 result is a historical snapshot and is not the post-merge result.
+Current main: `a9abc98ccb474273fb3d4523e314c965a54f038e` after PR #382. Thirteen of fifteen exact-main push workflows passed; Dual-runtime Compose and Bastet ICJ remained in progress. The release gate waits for every exact-main push workflow and zero open PRs. PR #383 remains open. The historical 663d31c5 15/15 result is not current-main evidence.
 
 New repository-side handoff artifacts:
 - [Independent security assessor handoff](SECURITY_ASSESSMENT_HANDOFF.md)
