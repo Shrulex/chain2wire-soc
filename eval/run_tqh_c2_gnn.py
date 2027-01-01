@@ -477,7 +477,8 @@ def _train_one_seed(
     )
     test_probs, test_y, test_groups = _evaluate_graphs(test_graphs, model, device)
     predictions = test_probs >= threshold
-    checkpoint_path = output_dir / f"flow-graphsage-{ablation_name}-seed-{seed}.pt"
+    checkpoint_filename = f"flow-graphsage-seed-{seed}.pt" if ablation_name == "full" else f"flow-graphsage-{ablation_name}-seed-{seed}.pt"
+    checkpoint_path = output_dir / checkpoint_filename
     torch.save({
         "model_state_dict": model.state_dict(),
         "metadata": {
