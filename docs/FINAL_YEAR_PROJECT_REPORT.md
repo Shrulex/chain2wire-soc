@@ -14,7 +14,7 @@ Chain2Wire-SOC is an evidence-oriented security operations platform for investig
 
 The project investigates whether cross-layer provenance correlation combined with deterministic verification can improve multi-stage attack detection and reduce false-positive SOC decisions. **The central research hypothesis is not established by the available experiments.** R1 and R2 remain untested on admissible independent evidence; R3 and R4 produced negative results that are preserved in this report.
 
-**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). Seventeen push-triggered workflows were returned, all with this exact head SHA: **16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed** at observation. The set comprises the 15 mandatory release gates and two additional push workflows. This is not a complete 17/17 matrix. PR #388 is the open documentation closeout; PR #388 remained the open documentation closeout at the last repository snapshot; its latest-head workflow checks must pass before merge. No PR review submissions or review comments were present. Branch protection and repository rulesets are disabled.
+**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). Seventeen push-triggered workflows were returned, all with this exact head SHA: **16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed** at observation. The set comprises the 15 mandatory release gates and two additional push workflows. This is not a complete 17/17 matrix. PR #388 is the open documentation closeout; its latest-head workflow checks must pass before merge. No PR review submissions or review comments were present. Branch protection and repository rulesets are disabled.
 
 The last completed exact-main source matrix remains historical evidence on `b5b215f02df3486af704369d40ba4e5261da12ab`; it must not be transferred to `ec02b28eb751a10737966e71e48b36063e408dd2`. On current main the 17-run matrix is:
 
@@ -81,7 +81,7 @@ The experimental unit is the independent group (scenario, repository, capture or
 
 ## 4. Results
 
-### R1 — SynthChain v4
+### R1 — SynthChain v4 [8,9]
 
 The publisher describes 593,729 normalized telemetry records, seven scenarios, eleven source types and 2,919 unique positive IOC file-line references. The audit found 2,152 literal IOC-positive lines, 685 non-literal UNKNOWN references, four blank UNKNOWN references and 78 Parquet/binary UNKNOWN offsets. The latest paired-policy audit [#52776958182](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182), artifact [#18251906308](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182/artifacts/18251906308), compares naive-distinct and UTC-normalized timestamps against the same pinned archive. The conservative policy finds 2,623 unique candidates (2,619 Zeek plus four Azure process), 77,153 no-candidate rows, 2,312 insufficient-identifier rows and six unsupported rows. UTC normalization finds 28,910 unique candidates, 5,144 ambiguous rows, 45,722 no-candidate rows, 2,312 insufficient-identifier rows and six unsupported rows. All 2,623 conservative candidates are shared; UTC adds 26,287 candidates, mostly SC4 Suricata `eve.json`. The UTC assumption remains sensitivity-only because the publisher parser is absent from the public archive. The review packet contains 100 candidate, 100 ambiguous and 100 unresolved tasks per reviewer in separate 300-row files. No reviewer decisions or custodian attestation are yet available. The paired graph/tabular experiment has not been run on an admitted cohort. No event-level FPR, specificity or detection lift is claimed. See [R1 timestamp-policy comparison and review handoff](research/R1_TIMESTAMP_SEMANTICS_SENSITIVITY_2026-12-30.md).
 
@@ -89,7 +89,7 @@ The publisher describes 593,729 normalized telemetry records, seven scenarios, e
 
 The existing four-case integration corpus reuses two Forge and two package execution pairs. Its labels derive from the same verification evidence being evaluated. It is a mechanism test, not an independent accuracy benchmark. A refreshed public-corpus screen found no drop-in replacement: SmartBugs CGT and CVE Smart Contracts are source-level labels, SCONE-bench and PoPoC are positive-only exploit corpora, and the 389-case Smart Contract Benchmark has only 17 safe cases and no per-case runtime execution manifests in the repository. Separate reviewer 1 and reviewer 2 intake templates now prevent verdict leakage. Independent execution groups, non-circular label evidence, adjudication and custodian attestation are still required. The R2 intake remains empty.
 
-### R3 — ICJ triage
+### R3 — ICJ triage [12]
 
 The repository-disjoint Bastet benchmark includes 166 findings from 42 repository groups.
 
@@ -105,7 +105,7 @@ The calibrated ICJ Judge abstained on all 166 cases, resulting in zero coverage 
 
 On 11,528 held-out TQH-C2 flows, the frozen scorer achieved recall 2.2912%, FPR 1.3384%, precision 26.01% and F1 0.0421. The pseudo-label-gated adaptation stress accepted three attack updates. Group-bootstrap 95% intervals were 0–2.8697% for recall, 1.1592–1.4874% for FPR and 0–0.0537 for F1. The durable quarantine staged 23 candidates but applied zero without reviewer approval. The latest exact-main TTA run [#52828356775](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775), artifact [#18271519959](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356775/artifacts/18271519959), reproduced no detection lift: frozen, pseudo-label-gated and quarantine-only modes had identical recall 2.2912%, FPR 1.3384%, precision 26.01% and F1 0.0421 across seeds 42–44. Under forced drift, confidence-only self-training accepted 100 of 9,820 malicious update attempts; durable quarantine staged 256 and committed zero, with no pending candidates after authorized rollback; trusted feedback accepted zero malicious updates. TTA remains disabled from scorer use. See [R4 revalidation](research/R4_TTA_REVALIDATION_2026-12-30.md).
 
-### Graph transfer
+### Graph transfer [6,7,10]
 
 On 80,013 benign CESNET-QUIC22 flows, frozen GraphSAGE FPR was 78.8984%, compared with 8.0074% for frozen edge-logistic. After temporal calibration, held-out-week GraphSAGE FPR was 4.8193% (day-bootstrap 95% CI 3.8998–5.4588), essentially equal to edge-logistic at 4.8143% (4.6269–4.9680). The intervals overlap. CESNET is benign-only for this evaluation; attack recall cannot be estimated. No general graph advantage is claimed.
 

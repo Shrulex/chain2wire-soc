@@ -1,6 +1,6 @@
 # Current verified engineering and research status — 2 January 2027
 
-> **Live main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). **Exact-main push-workflow snapshot:** 17 runs, 16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed; every returned run has head SHA `ec02b28eb751a10737966e71e48b36063e408dd2`. The only outstanding exact-main push workflow is Bastet/ICJ #53199098722; GraphSAGE #53199098856, TTA #53199098633 and Dual-runtime Compose #53199098857 passed. This is not yet a complete release matrix. PR #388 is the open documentation closeout; its updated head is `c40748975ee4940e7c09a52b298cdf0d79093ccc`; current-head PR checks must finish before merge. Branch protection/rulesets are disabled and no independent review submissions were recorded.
+> **Live main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). **Exact-main push-workflow snapshot:** 17 runs, 16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed; every returned run has head SHA `ec02b28eb751a10737966e71e48b36063e408dd2`. The only outstanding exact-main push workflow is Bastet/ICJ #53199098722; GraphSAGE #53199098856, TTA #53199098633 and Dual-runtime Compose #53199098857 passed. This is not yet a complete release matrix. PR #388 is the open documentation closeout; checks must pass on the actual latest PR head before merge. Branch protection/rulesets are disabled and no independent review submissions were recorded.
 
 **Release:** RC.7 remains latest and points to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; tag unsigned, GitHub `immutable=false`. No RC.8 exists. Latest release gate [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) returned WAITING because Bastet/ICJ #53199098722 was in progress; publication was skipped.
 
@@ -256,7 +256,7 @@ A separate TQH-C2 labelled attack TTA replay (11,528 held-out flows) had frozen 
 
 ## 5.5 Real-data ICJ taxonomy comparison
 
-The Bastet public dataset was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The final four-fold StratifiedGroupKFold out-of-fold evaluation scored 166 selected single-tag rows exactly once across 42 repository groups. The CSV SHA-256 is `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`; it exposes 572 tagged rows but not the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B-Instruct model was pinned to revision `7ae557604adf67be50417f59c2c2f167def9a775` for all three prompt-separated ICJ roles.
+The Bastet public dataset [11] was evaluated as a vulnerability-finding taxonomy task, not SOC incident triage. The final four-fold StratifiedGroupKFold out-of-fold evaluation scored 166 selected single-tag rows exactly once across 42 repository groups. The CSV SHA-256 is `27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d`; it exposes 572 tagged rows but not the full 849 expert annotations described in the paper or row-level reviewer identity/status. The local Qwen2.5-0.5B-Instruct model was pinned to revision `7ae557604adf67be50417f59c2c2f167def9a775` for all three prompt-separated ICJ roles.
 
 | Method | Accuracy | Macro-F1 | Group-bootstrap 95% macro-F1 CI | Coverage | Human-review rate |
 |---|---:|---:|---:|---:|---:|
@@ -313,6 +313,7 @@ Chain2Wire-SOC provides a substantial integrated SOC pipeline with repeatable co
 8. Z. Tan, W. Guo, J. Luo, T. Brierley, J. Singer, and C. Anagnostopoulos, “An Empirical Study of Observability Limits in Advanced Software Supply Chain Attacks,” ACM Conference on Computer and Communications Security (CCS), 2026, DOI: https://doi.org/10.1145/3830454.3846623.
 9. Z. Tan, W. Guo, J. Luo, T. Brierley, J. Singer, and C. Anagnostopoulos, *SynthChain-CCS26-AE: SynthChain public v4 artifact dataset*, Zenodo, record 23884315 (2026), DOI: https://doi.org/10.5281/zenodo.23884315. Dataset and component-level licence terms are described in the repository dataset manifest; do not assume the record licence overrides embedded component licences.
 10. W. L. Hamilton, R. Ying, and J. Leskovec, “Inductive Representation Learning on Large Graphs,” *Advances in Neural Information Processing Systems 30* (NeurIPS 2017), arXiv:1706.02216.
+11. W.-H. Hsu, W.-H. Wang, C.-Y. Liou, T.-R. Ke, and K. Toyoda, “Bastet: A Fine-Grained Expert-Labeled Dataset for DeFi Smart Contract Vulnerability Detection,” arXiv:2606.03387, 2026. https://doi.org/10.48550/arXiv.2606.03387. The local evaluation uses only the manifest-described subset and does not claim to have acquired or evaluated the full publication corpus.
 
 
 
