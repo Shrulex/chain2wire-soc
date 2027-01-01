@@ -38,43 +38,62 @@ def digest(path: Path, algorithm: str) -> str:
 
 
 def download_verified(name: str, expected_md5: str, directory: Path) -> dict[str, Any]:
-    url = f"{RECORD}/files/{name}?download=1"
+    # Prefer the public record download URL; fall back to the documented
+    # InvenioRDM file-content endpoint if the record route is temporarily
+    # unavailable. Both paths are pinned to the same immutable record/file.
+    urls = [
+        f"{RECORD}/files/{name}?download=1",
+        f"https://zenodo.org/api/records/23905375/files/{name}/content",
+    ]
     target = directory / name
     partial = target.with_name(target.name + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": "Chain2Wire-SOC-research-preflight/1.0"})
     retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+    last_error: Exception | None = None
 
-    partial.unlink(missing_ok=True)
-    for attempt in range(1, 4):
-        try:
-            with urllib.request.urlopen(request, timeout=90) as response, partial.open("wb") as output:
-                while True:
-                    block = response.read(1024 * 1024)
-                    if not block:
-                        break
-                    output.write(block)
+    for url in urls:
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "Chain2Wire-SOC-research-preflight/1.0"}
+        )
+        for attempt in range(1, 4):
+            partial.unlink(missing_ok=True)
+            try:
+                with urllib.request.urlopen(request, timeout=90) as response, partial.open("wb") as output:
+                    while True:
+                        block = response.read(1024 * 1024)
+                        if not block:
+                            break
+                        output.write(block)
 
-            actual_md5 = digest(partial, "md5")
-            if actual_md5 != expected_md5:
+                actual_md5 = digest(partial, "md5")
+                if actual_md5 != expected_md5:
+                    partial.unlink(missing_ok=True)
+                    raise RuntimeError(f"publisher MD5 mismatch for {name}: {actual_md5}")
+                partial.replace(target)
+                return {
+                    "name": name, "url": url, "size_bytes": target.stat().st_size,
+                    "publisher_md5_expected": expected_md5, "publisher_md5_actual": actual_md5,
+                    "sha256": digest(target, "sha256"),
+                }
+            except urllib.error.HTTPError as exc:
                 partial.unlink(missing_ok=True)
-                raise RuntimeError(f"publisher MD5 mismatch for {name}: {actual_md5}")
-            partial.replace(target)
-            return {
-                "name": name, "url": url, "size_bytes": target.stat().st_size,
-                "publisher_md5_expected": expected_md5, "publisher_md5_actual": actual_md5,
-                "sha256": digest(target, "sha256"),
-            }
-        except urllib.error.HTTPError as exc:
-            partial.unlink(missing_ok=True)
-            if exc.code not in retryable_http_statuses or attempt == 3:
+                last_error = exc
+                if exc.code in retryable_http_statuses and attempt < 3:
+                    time.sleep(2 ** (attempt - 1))
+                    continue
+                # A missing route or exhausted transient errors may use the
+                # alternate endpoint; permanent auth/policy errors may not.
+                if exc.code == 404 or exc.code in retryable_http_statuses:
+                    break
                 raise
-            time.sleep(2 ** (attempt - 1))
-        except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, http.client.IncompleteRead):
-            partial.unlink(missing_ok=True)
-            if attempt == 3:
-                raise
-            time.sleep(2 ** (attempt - 1))
+            except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, http.client.IncompleteRead) as exc:
+                partial.unlink(missing_ok=True)
+                last_error = exc
+                if attempt == 3:
+                    break
+                time.sleep(2 ** (attempt - 1))
 
+    if last_error is not None:
+        raise last_error
     raise RuntimeError(f"download attempts exhausted for {name}")
 
 
