@@ -1,13 +1,13 @@
 # Track C — Production acceptance evidence pack
 
 **Historical snapshot:** 31 December 2026, 04:02 UTC (superseded)  
-**Repository baseline reviewed:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main; 15/15 exact-main push workflows passed; no workflows remained in progress or failed at 1 January 2027, 17:35 UTC)  
+**Repository baseline reviewed:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main; 15/15 exact-main push workflows passed; no workflows remained in progress or failed at 1 January 2027, 17:50 UTC)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
 
-## Current main snapshot — 1 January 2027, 17:35 UTC
+## Current main snapshot — 1 January 2027, 17:50 UTC
 
-Current main: `a9abc98ccb474273fb3d4523e314c965a54f038e` after PR #382. Thirteen of fifteen exact-main push workflows passed; Dual-runtime Compose and Bastet ICJ remained in progress. The release gate waits for every exact-main push workflow and zero open PRs. PR #383 remains open. The historical 663d31c5 15/15 result is not current-main evidence.
+Current main: `a9abc98ccb474273fb3d4523e314c965a54f038e` after PR #382. All 15 exact-main push workflows passed. Release gate [#53175852197](https://github.com/Shrulex/chain2wire-soc/actions/runs/53175852197) checked all 15 on this SHA and waited because PR #383 remained open. PR #383 is a pre-merge closeout PR; a new 16-workflow matrix is required after it merges. RC.7 remains the latest published prerelease; no RC.8 was created.
 
 New repository-side handoff artifacts:
 - [Exact-main DEMO/LIVE Compose integration evidence](../validation/DUAL_RUNTIME_EXACT_MAIN_ACCEPTANCE_2027-01-01.md) — 10-minute LIVE mixed-load test, worker restart and post-restart drain verification.
