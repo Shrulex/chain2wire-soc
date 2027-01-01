@@ -1,6 +1,12 @@
+## Current audit snapshot — 31 December 2026, 05:10 UTC
+
+**Main:** `629016eeb27cebeddae4916008fe7c790fa48839` following PR #377. Fifteen exact-main push workflows were queued at this snapshot; the ledger/README lists them. No 15/15 success is asserted until conclusions have completed. RC.7 still targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; GitHub release metadata says `immutable=false` and the annotated tag is unsigned.
+
+**Handoff packages:** [C1 independent assessor](SECURITY_ASSESSMENT_HANDOFF.md), [C4 monitoring/IR](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md), [C1–C6 index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md). These templates are prepared, not external validation.
+
 # LIVE production readiness and acceptance gates
 
-## Current audit snapshot — 31 December 2026, 04:02 UTC
+## Historical audit snapshot — 31 December 2026, 04:02 UTC (superseded)
 
 **Audited main parent SHA:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`. All 15 mandatory push-triggered workflows passed on this exact SHA; the per-workflow run IDs and security artifacts are recorded in [the canonical final status](../FINAL_PROJECT_STATUS_AND_VERDICT.md), [Track C evidence pack](TRACK_C_PRODUCTION_ACCEPTANCE_EVIDENCE_PACK.md) and [machine-readable ledger](../AUTONOMOUS_STATE_LEDGER.json).
 

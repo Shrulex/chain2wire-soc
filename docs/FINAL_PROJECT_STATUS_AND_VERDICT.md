@@ -1,6 +1,6 @@
 # Chain2Wire-SOC — final project status and verdict
 
-## Current evidence snapshot — 31 December 2026, 04:02 UTC
+## Historical evidence snapshot — 31 December 2026, 04:02 UTC (superseded)
 
 **Main SHA at this evidence snapshot:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`.
 **Latest published prerelease:** [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Its annotated tag object `93ce571d352bfba5ab1efea069d11b327679f56d` targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The tag target remains unchanged; the GitHub release API reports `immutable=false` and the annotated tag is unsigned (`verified=false`). The release-tag script refuses to move an existing tag to a different target, but GitHub-enforced immutable release protection is not enabled.
@@ -37,6 +37,23 @@
 **Completion verdict:** repository-side Track B protocols, code, statistical analysis, lineage audit, reviewer handoff files, dataset screening and paper/report/presentation updates are complete or submitted for exact-head CI. Scientific Track B is not fully complete because R1/R2 independent external evidence is absent. The central cross-layer provenance hypothesis is not established. RC.7 is a lab/research prerelease, not production certification.
 
 ---
+
+## Current evidence snapshot — 31 December 2026, 05:10 UTC
+
+**Main SHA:** `629016eeb27cebeddae4916008fe7c790fa48839` (PR #377 merge). All 15 push-triggered workflows were queued on this exact SHA at this documentation snapshot; see the run list in README and the machine-readable ledger. No exact-main success conclusion is asserted yet.
+
+**Release:** RC.7 still targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. GitHub reports `immutable=false`, and the tag is unsigned. No new release has been published.
+
+**Merged PRs:** #375 and #377. The matched-feature study is included in [TQH-C2 report](research/TQH_C2_MATCHED_FEATURE_BASELINES_2026-12-31.md).
+
+**R1/R2:** still NOT_ADMITTED / BLOCKED_EXTERNAL; source-line crosswalk, independent execution groups, blinded decisions and custodian attestation remain unavailable.
+
+**R3/R4:** negative results preserved. ICJ coverage remains zero with 100% human review. TTA remains no-lift and disabled in LIVE scoring.
+
+**Track C:** C1, C2, C3, C5 and C6 blocked externally; C4 partial. See [external acceptance index](live/TRACK_C_EXTERNAL_HANDOFF_INDEX.md), [security assessor handoff](live/SECURITY_ASSESSMENT_HANDOFF.md) and [monitoring/incident-response runbook](live/INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md).
+
+**Production LIVE: NO-GO.** No independent assessor, operator-controlled identity/infrastructure, separate off-site recovery/key custodian, production monitoring receiver/SLO, authenticated LIVE environment or independent operator sign-off has been provided.
+
 
 ## Historical project-status snapshot (superseded by the exact-main section above)
 

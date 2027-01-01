@@ -6,7 +6,16 @@ Chain2Wire-SOC is an evidence-oriented security operations platform for investig
 
 The project investigates whether cross-layer provenance correlation combined with deterministic verification can improve multi-stage attack detection and reduce false-positive SOC decisions. **The central research hypothesis is not established by the available experiments.** R1 and R2 remain untested on admissible independent evidence; R3 and R4 produced negative results that are preserved in this report.
 
-**Repository evidence snapshot (main SHA `663d31c5ccd56cc061fcdbb6932859dc3ef9583d`):** all 15/15 mandatory exact-main workflows completed successfully. The earlier 20:02 UTC observation recorded 12/15 complete; the outstanding GraphSAGE [#52828356828](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356828), Bastet [#52828356720](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828356720) and Dual-runtime Compose [#52828357108](https://github.com/Shrulex/chain2wire-soc/actions/runs/52828357108) runs subsequently passed. This is a completed CI matrix on that exact SHA, not a production acceptance or release tag. RC.7 remains pinned to its existing target SHA `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. Production LIVE remains NO-GO; CI evidence does not satisfy external operational acceptance.
+**Repository evidence snapshot (main SHA `629016eeb27cebeddae4916008fe7c790fa48839`):** PR #377 is merged. All 15 main-push workflows were queued on this SHA at this report snapshot and their final conclusions remain to be verified. This report does not claim a 15/15 pass. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, not current main. Production LIVE remains NO-GO; CI evidence does not satisfy external operational acceptance.
+
+
+## Current main and research evidence addendum — 31 December 2026, 05:10 UTC
+
+Current main after PR #377: `629016eeb27cebeddae4916008fe7c790fa48839`. Exact-main workflow runs are listed in README and machine-readable ledger; at the time this addendum was prepared all 15 were queued. Do not claim those runs passed until their exact run conclusions are complete.
+
+The matched-feature TQH-C2 experiment uses 29 features shared with GraphSAGE, without adjacency/message passing for the tabular comparators. Matched logistic F1=0.9761, matched HGB F1=0.9554, and GraphSAGE seeds F1=0.9652/0.9640/0.9934. Paired capture-cluster bootstrap is seed-sensitive and does not show a stable graph advantage. Testbed D shares the Merlin C2 family with training Testbed B, so the result is not independent-adversary validation. See [complete report](research/TQH_C2_MATCHED_FEATURE_BASELINES_2026-12-31.md).
+
+External research and production blockers remain explicit: R1 publisher crosswalk and independent review; R2 independently sourced execution groups and blinded adjudication; Track C independent security/identity/DR/operations/browser/operator evidence. Production LIVE remains NO-GO.
 
 ## 1. Objectives
 

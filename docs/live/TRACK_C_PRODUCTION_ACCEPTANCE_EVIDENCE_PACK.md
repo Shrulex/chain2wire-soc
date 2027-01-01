@@ -1,9 +1,22 @@
 # Track C — Production acceptance evidence pack
 
-**Status date:** 31 December 2026, 04:02 UTC  
+**Historical snapshot:** 31 December 2026, 04:02 UTC (superseded)  
 **Repository baseline reviewed:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (main; 15/15 mandatory exact-main workflows passed)  
 **Decision:** **NO-GO for production LIVE**  
 **Purpose:** convert Track C into explicit, auditable acceptance gates. This document distinguishes repository/lab evidence from external operational evidence. A checked box requires a retained artifact and named accountable owner; a workflow passing is not a substitute for a third-party report or operator sign-off.
+
+## Current main snapshot — 31 December 2026, 05:10 UTC
+
+Current main after PR #377: `629016eeb27cebeddae4916008fe7c790fa48839`. Fifteen main-push workflows were queued at this snapshot; the final conclusions must be read from the corresponding exact run links in README and the machine-readable ledger. The previous 663d31c5 15/15 result is a historical snapshot and is not the post-merge result.
+
+New repository-side handoff artifacts:
+- [Independent security assessor handoff](SECURITY_ASSESSMENT_HANDOFF.md)
+- [LIVE monitoring and incident-response runbook](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md)
+- [C1–C6 external acceptance index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md)
+- [R1/R2 independent reviewer and custodian index](../research/EXTERNAL_REVIEWER_CUSTODIAN_HANDOFF_INDEX.md)
+- [TQH-C2 matched-feature experiment report](../research/TQH_C2_MATCHED_FEATURE_BASELINES_2026-12-31.md)
+
+The existence of these packages does not close an external gate. **Production LIVE remains NO-GO.**
 
 ## 1. Executive decision
 
