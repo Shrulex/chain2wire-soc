@@ -2,7 +2,11 @@
 
 **Status:** preparation package only. No independent penetration test, security sign-off, customer environment access or retest is represented by this document.
 
-**Live branch resolution:** resolve the current commit from GitHub `main` before any assessment or release. This handoff deliberately avoids a self-referential current-SHA claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`; all 16 push-triggered workflows (15 mandatory release gates plus deterministic synthetic SOC ablations) completed successfully. PR #387 merged as documentation-only commit `ec02b28eb751a10737966e71e48b36063e408dd2`; its exact-head checks passed 4/4. No push-triggered workflow runs were returned for that documentation-only merge commit, so the 16/16 result is attributed only to source baseline `b5b215f0`, not to a newer documentation overlay. Reconfirm the final default-branch SHA and obtain the exact release/image digest before any assessment begins. The latest published lab prerelease remains RC.7 at its earlier target SHA; GitHub release metadata reported `immutable=false`, and its annotated tag was unsigned. Do not treat the tag as signed or platform-immutable.
+**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **14 completed successfully, 3 were still in progress, 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
+
+PR #387 is merged; PR #388 was the outstanding documentation closeout at this snapshot. Branch protection and rulesets are disabled, so do not interpret merge availability as independent approval. The release target is not current main; RC.7 remains unsigned and non-immutable, and no RC.8 was published.
+
+**Assessment boundary:** this packet is preparatory only. There is no independent penetration test, deployed customer environment assessment, signed report, finding register or retest evidence in the repository.
 
 ## 1. Engagement objective
 

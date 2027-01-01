@@ -2,38 +2,42 @@
 
 ## Current evidence snapshot — 2 January 2027
 
-**Live branch resolution:** use GitHub `main` to resolve the current commit; this document deliberately avoids a self-referential “current SHA” claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`, with all 16 push-triggered workflows successful (15 mandatory release gates plus deterministic synthetic SOC ablations): 16 success, 0 in progress, 0 pending, 0 failed. The exact run IDs are listed in the preceding dated snapshot and the repository Actions history.
+**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **14 completed successfully, 3 were still in progress, 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
 
-**Documentation-only overlay:** PR #387 merged as `ec02b28eb751a10737966e71e48b36063e408dd2`; its diff changes documentation/ledger files only. PR #387 exact-head checks passed 4/4. No push-triggered workflow runs were returned for the documentation-only merge commit, so the 16/16 result is attributed to source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`, not to the overlay SHA. Do not use this as a production acceptance claim.
+**PR state at this snapshot:** PR #387 is merged as ec02b28eb751a10737966e71e48b36063e408dd2; PR #388 is the only open closeout PR. GitHub branch protection is disabled and the repository has no rulesets, so required reviews/checks are not enforced by repository policy. Treat PR-head CI as evidence, not as an independent review.
 
-**PR ledger:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 were closed unmerged as superseded. PR #382's exact-head LIVE integration passed before merge. PR #384 added the TQH-C2 node-feature-family ablations and R2 command corrections. PR #386 restored the full GraphSAGE checkpoint filename required by the downstream CESNET consumer.
 
-**Live branch resolution:** use GitHub `main` to resolve the current commit; this document deliberately avoids a self-referential “current SHA” claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`, with all 16 push-triggered workflows successful (15 mandatory release gates plus deterministic synthetic SOC ablations): 16 success, 0 in progress, 0 pending, 0 failed. The exact run IDs are listed in the preceding dated snapshot and the repository Actions history.
 
-**Documentation-only overlay:** PR #387 merged as `ec02b28eb751a10737966e71e48b36063e408dd2`; its diff changes documentation/ledger files only. PR #387 exact-head checks passed 4/4. No push-triggered workflow runs were returned for the documentation-only merge commit, so the 16/16 result is attributed to source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`, not to the overlay SHA. Do not use this as a production acceptance claim.
+### Exact-main workflow snapshot
 
-- [Core CI — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235372)
-- [Dependency security audit — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211)
-- [CISA KEV compatibility — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235079)
-- [Dual-runtime Compose — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019)
-- [GraphSAGE plus node-feature ablations — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071)
-- [TTA held-out evaluation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138)
-- [Bastet ICJ evaluation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235098)
-- [Redpanda three-broker HA — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235117)
-- [Encrypted PostgreSQL backup/restore — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235126)
-- [Clean-clone reproducibility — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235118)
-- [Local LIVE TLS — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235106)
-- [Keycloak OIDC/RBAC — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235070)
-- [Deterministic verification ablation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235162)
-- [Kubernetes LIVE validation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235078)
-- [Optional GNN model tests — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235039)
-- [Deterministic synthetic SOC ablations — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218)
+**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **14 completed successfully, 3 were still in progress, 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
 
-**Release:** RC.7 remains the latest published candidate and still targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 exists. The release workflow must wait for every exact-main push workflow and all release gates; no tag is to be created while any required workflow is pending, running or failed. RC.7 remains unsigned and GitHub reports `immutable=false`.
+| Workflow | Exact-SHA run | Outcome |
+|---|---:|---|
+| Kubernetes LIVE manifest validation | [#53199098669](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098669) | PASS |
+| Dual-runtime Compose integration | [#53199098857](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098857) | IN PROGRESS |
+| Bastet real-data text-only vs ICJ triage evaluation | [#53199098722](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722) | IN PROGRESS |
+| Live CISA KEV feed compatibility | [#53199098911](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098911) | PASS |
+| Deterministic synthetic SOC ablations | [#53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719) | PASS |
+| Local LIVE TLS reverse-proxy acceptance | [#53199099013](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199099013) | PASS |
+| Deterministic verification provenance ablation | [#53199098671](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098671) | PASS |
+| Chain2Wire-SOC Dependency Security Audit | [#53199098731](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098731) | PASS |
+| Chain2Wire-SOC optional GNN model tests | [#53199098715](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098715) | PASS |
+| Clean-clone release reproducibility | [#53199098970](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098970) | PASS |
+| Keycloak OIDC identity lifecycle and RBAC integration | [#53199098810](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098810) | PASS |
+| Chain2Wire-SOC CI | [#53199098679](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098679) | PASS |
+| Off-host encrypted PostgreSQL backup and cross-runner restore | [#53199098684](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098684) | PASS |
+| Three-broker Redpanda HA and failover acceptance | [#53199098697](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098697) | PASS |
+| TQH-C2 held-out encrypted-flow TTA evaluation | [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633) | PASS |
+| TQH-C2 held-out flow interaction GraphSAGE evaluation | [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) | IN PROGRESS |
+| Track C acceptance evidence integrity | [#53199098680](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680) | PASS |
 
-**Research:** R1 publisher crosswalk request and R2 independent-custodian intake package are prepared; neither has been externally supplied, attested or admitted. M6 synthetic results reproduce exactly on two main commits but remain fixture-only. TQH-C2 feature-family ablations have a primary-stage artifact on `baf1fa26`; the full workflow's checkpoint-consumer regression was fixed in PR #386 and is being rerun on this main. TQH-C2 remains a flow-interaction graph, not the cross-layer PR/build/container provenance experiment. Preserve negative ICJ/TTA findings; `tta_adapted=false` remains mandatory in LIVE.
 
-**Production:** LIVE remains **NO-GO**. C1–C6 still require independent security assessment, operator-owned identity/infrastructure governance, separately administered DR and key custody, deployed monitoring/IR/SLO ownership, authenticated LIVE browser acceptance, and independent operator sign-off. Repository CI and handoff documents do not satisfy these external gates.
+**Release:** RC.7 remains the latest release and points to 9cb2db493f14fdb93ff1a53d33a380693114c9b9, not current main. Its annotated tag is unsigned (verified=false) and GitHub reports immutable=false. No RC.8 exists. Release-gate run [#53199421900](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199421900) completed its gate evaluation with **WAITING** because Dual-runtime Compose #53199098857 was still in progress; the publish step was skipped. The release script also requires all 15 named mandatory workflows successful, all exact-main push workflows complete without failure, and zero open PRs.
+
+**Research:** R1 is NOT_ADMITTED pending the publisher crosswalk and independent source review. R2 is NOT_EVALUATED pending independent execution groups, two blinded reviewers, third-party adjudication and custodian attestation. R3 remains negative (TF-IDF ahead of text-only LLM and ICJ; Judge coverage 0% and human review 100% in the prior frozen evaluation); the new exact-main Bastet run was still in progress. R4 remains negative; exact-main TTA run #53199098633 passed and its downloaded artifact ZIP SHA-256 verified as 61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae. M6 synthetic run #53199098719 passed; its ZIP and embedded manifest/results hashes were verified, but they remain repository-authored synthetic mechanism evidence. GraphSAGE run #53199098856 was still in progress; prior matched-feature comparisons were seed-sensitive and showed no stable graph advantage.
+
+**Production:** LIVE remains **NO-GO**. C1, C2, C3, C5 and C6 are BLOCKED_EXTERNAL; C4 is PARTIAL/BLOCKED_EXTERNAL. None is closed by local CI, templates, a public synthetic demo or an automated check.
 
 ## Previous evidence snapshot — 31 December 2026, 05:10 UTC (superseded)
 

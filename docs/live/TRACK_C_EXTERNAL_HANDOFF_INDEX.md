@@ -1,18 +1,12 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:**
+**Audit baseline:** main ec02b28eb751a10737966e71e48b36063e408dd2 after PR #387. At the observed snapshot 17 exact-SHA push runs existed (14 success, 3 in progress; 0 pending/failed). All run links and outcomes are in [the repository Actions history](https://github.com/Shrulex/chain2wire-soc/actions). PR #388 was open at snapshot; branch protection and rulesets are disabled.
 
-**Live branch resolution:** use GitHub `main` to resolve the current commit; this document deliberately avoids a self-referential “current SHA” claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`, with all 16 push-triggered workflows successful (15 mandatory release gates plus deterministic synthetic SOC ablations): 16 success, 0 in progress, 0 pending, 0 failed. The exact run IDs are listed in the preceding dated snapshot and the repository Actions history.
+**Release:** RC.7 is latest (target 9cb2db493f14fdb93ff1a53d33a380693114c9b9, unsigned, immutable=false); RC.8 absent. Gate [#53199421900](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199421900) waited for Dual-runtime Compose; publish skipped.
 
-**Documentation-only overlay:** PR #387 merged as `ec02b28eb751a10737966e71e48b36063e408dd2`; its diff changes documentation/ledger files only. PR #387 exact-head checks passed 4/4. No push-triggered workflow runs were returned for the documentation-only merge commit, so the 16/16 result is attributed to source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`, not to the overlay SHA. Do not use this as a production acceptance claim. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
+**Research:** R1 request prepared but not sent/responded; R2 custodian handoff prepared but no independent groups/reviews/attestation received. R3/R4 negative findings preserved. Graph results are not evidence of the cross-layer thesis. M5/M6 synthetic only.
 
-**PR closeout:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 closed unmerged as superseded. PR #386 restores the stable full GraphSAGE checkpoint filename after the downstream CESNET consumer regression; the current-main GraphSAGE rerun passed.
-
-**Release:** RC.7 remains latest and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 is published. Release gate [#53191084569](https://github.com/Shrulex/chain2wire-soc/actions/runs/53191084569) correctly refused to tag the stale `baf1fa26` snapshot after main had advanced to `b5b215f0`; no tag was moved or created. Release gate [#53195508831](https://github.com/Shrulex/chain2wire-soc/actions/runs/53195508831) checked all 15 mandatory gates on source baseline `b5b215f0`, confirmed all observed exact-baseline push workflows were non-failing, and stopped with `WAITING` because PR #387 was open at that time. PR #387 is now merged as a documentation-only overlay; no push-triggered workflow runs were returned for that overlay SHA. No RC.8 tag or release was created. The gate must not publish until the exact current-main SHA has its own complete matrix.
-
-**Research:** M6 synthetic ablations passed on exact main twice with identical fixture, results and summary content hashes. TQH-C2 feature-family ablations produced a primary-stage artifact on `baf1fa26`; the downstream CESNET consumer failed on a checkpoint-name mismatch, now fixed by PR #386 and rerunning. The matched-feature results show no stable GraphSAGE advantage. R1/R2 remain externally blocked; TQH-C2 does not test cross-layer PR/build/container provenance.
-
-**Production LIVE: NO-GO.** C1–C6 external acceptance remains outstanding. Local Compose, CI, OIDC, TLS, backup/restore and monitoring artifacts are laboratory/repository evidence only, not independent production acceptance.
+**Production LIVE: NO-GO.** C1-C6 statuses and required evidence remain listed below.
 
 ## C1 — Independent security assessment
 
