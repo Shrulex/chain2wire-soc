@@ -1,8 +1,8 @@
 # Chain2Wire-SOC — final-year presentation outline
 
-**Evidence baseline:** RC.7 research/lab candidate, 30 December 2026.  
-**Research verdict:** central hypothesis not established; R1/R2 not evaluated; R3/R4 negative results preserved.  
-**Production verdict:** LIVE NO-GO pending external acceptance.
+**Evidence baseline:** live main `ec02b28eb751a10737966e71e48b36063e408dd2`, observed 2 January 2027. Exact-main push workflows: 17 total, 14 success and 3 in progress at last observation; no failures, no pending. PR #388 remains in review/checks. RC.7 is latest; RC.8 is blocked.  
+**Research verdict:** central hypothesis not established; R1/R2 not admitted; R3/R4 negative; GraphSAGE matched comparison inconclusive; M5/M6 synthetic-only.  
+**Production verdict:** LIVE NO-GO; C1–C6 require real independent/operator evidence.
 
 ## Slide 1 — Title and scope
 - Chain2Wire-SOC: cross-layer evidence correlation for software supply-chain security operations.
@@ -94,3 +94,12 @@
 - Current experiments do not establish improved detection or lower false-positive decisions.
 - ICJ and TTA negative results are retained; GraphSAGE has no demonstrated benign-transfer advantage.
 - The contribution is reproducible engineering, evidence integrity, cautious correlation and fail-closed automation—not a proven detection-lift claim.
+
+
+## Slide 16 — Final evidence and release decision (2 January 2027)
+- Main SHA: `ec02b28eb751a10737966e71e48b36063e408dd2`; PR #387 merged; documentation closeout PR #388 open.
+- Exact-main Actions snapshot: 14/17 passed; GraphSAGE, Bastet/ICJ and Dual-runtime Compose remained in progress at observation.
+- Release gate [#53199421900](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199421900) waited; RC.8 not published. RC.7 remains at its earlier tag target and is unsigned/non-immutable.
+- PostgreSQL TTA quarantine control-plane tests passed on PR #319 and post-merge main; TTA scorer remains disabled because the research result is negative.
+- R1 publisher crosswalk and R2 independent custody/review are external blockers; no central thesis proof.
+- C1–C6 production acceptance is not complete. Final verdict: repository engineering closeout in progress; academic report/manuscript are evidence-qualified drafts; production NO-GO.

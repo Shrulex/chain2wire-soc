@@ -64,3 +64,14 @@ In the ordinary held-out replay, the pseudo-label gate accepted three attack upd
 - Median causal post-onset alert delay 234.93 s; P95 955.57 s. All 12 attack captures had a post-onset alert; none had a pre-onset alert.
 - Forced poisoning stress attempted 9,820 malicious updates across five rounds. Confidence-only self-training accepted 100 malicious updates (1.018%); durable quarantine staged 256, capacity-rejected 5,184, and committed zero after authorized rollback. Trusted feedback accepted zero malicious updates.
 - Interpretation: exact-main reproduction of the negative TTA result and of the quarantine safety control. TTA provides no detection lift; `tta_adapted=false` remains mandatory in LIVE. CESNET is benign-only and does not provide attack recall.
+
+
+## 2 January 2027 live-main replication after PR #387
+
+- **Exact main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2`.
+- **Workflow:** [TQH-C2 held-out encrypted-flow TTA evaluation #53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633) — success.
+- **Artifact:** [#18425029934](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633/artifacts/18425029934); downloaded ZIP SHA-256 `61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae`, matching GitHub's artifact digest.
+
+The report reproduces the same held-out metrics: recall 2.2912%, FPR 1.3384%, precision 26.0116%, F1 0.0421 (45 TP, 1,919 FN, 128 FP, 9,436 TN). Frozen, pseudo-label-gated and quarantine-only scoring are identical. The forced-drift poisoning stress made 9,820 malicious update attempts; confidence-only self-training accepted 100, durable quarantine staged 256, committed zero, and cleared pending items after authorized rollback; trusted feedback accepted zero malicious updates. The dataset is TQH-C2 v1.2.5 CC BY 4.0; Testbed D shares the Merlin C2 family with train Testbed B and is not independent-adversary validation.
+
+This rerun does not alter the R4 decision: **no validated adaptation lift**. Keep TTA disabled for production scoring. The authenticated PostgreSQL quarantine control plane is a separate control-plane safety property, not efficacy evidence.

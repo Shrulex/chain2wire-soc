@@ -2,9 +2,17 @@
 
 **Purpose:** hand off the frozen external-validation protocols and materials to independent reviewers/custodians. This is a coordination index only. No external review, independent label, custodian attestation or dataset admission is claimed.
 
-**Live branch resolution:** use GitHub `main` to resolve the current commit; this document deliberately avoids a self-referential “current SHA” claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`, with all 16 push-triggered workflows successful (15 mandatory release gates plus deterministic synthetic SOC ablations): 16 success, 0 in progress, 0 pending, 0 failed. The exact run IDs are listed in the preceding dated snapshot and the repository Actions history.
+**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). Seventeen push-triggered workflows were returned, all with this exact head SHA: **14 success, 3 in progress, 0 pending, 0 failed** at observation. The set comprises the 15 mandatory release gates and two additional push workflows. This is not a complete 17/17 matrix. PR #388 is the open documentation closeout; its updated head is `3f953c96a99a88e7abe1a862a0e3c101e5b0f22a`. Its three PR checks (live catalog, synthetic ablation, evidence integrity) were still in progress at last observation. No PR review submissions or review comments were present. Branch protection and repository rulesets are disabled.
 
-**Documentation-only overlay:** PR #387 merged as `ec02b28eb751a10737966e71e48b36063e408dd2`; its diff changes documentation/ledger files only. PR #387 exact-head checks passed 4/4. No push-triggered workflow runs were returned for the documentation-only merge commit, so the 16/16 result is attributed to source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`, not to the overlay SHA. Do not use this as a production acceptance claim. Reconfirm final workflow/artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers. PR #386 merged the GraphSAGE checkpoint compatibility fix; the exact-main rerun passed. R1 publisher request is prepared but not sent or answered; R2 independent reviewer/custodian returns and attestation have not been received.
+PR #388 replaces the stale statement that no push workflows were returned for PR #387's merge SHA: they were returned and are recorded in the README and machine-readable ledger. Do not transfer the earlier `b5b215f` 16/16 matrix to `ec02b28eb751a10737966e71e48b36063e408dd2`.
+
+**R1 recipient:** the repository identifies the public Zenodo SynthChain v4 record and publisher archive, but no named publisher/custodian email or confirmed institutional recipient is recorded. The correct next external recipient is the dataset record's publisher/creator contact or the institutional data custodian, once verified from the publisher metadata. No request has been sent.
+
+**R1:** NOT_ADMITTED until the publisher returns a source-native crosswalk with archive member, physical line/offset, timezone/precision, source parser/version, IOC record mapping, licence and SHA-256; independent review and custodian attestation are mandatory.
+
+**R2:** BLOCKED_EXTERNAL until the custodian provides independent malicious and benign source cases/groups, source/licence evidence and frozen hashes; two independent blinded labels; separate third-party adjudication; and custodian identity/separation attestation. No synthetic labels are being substituted.
+
+No model scores, predictions, ICJ outputs, verifier verdicts or graph/tabular results are to be shared with blinded reviewers.
 
 ## Additional closeout handoff artifacts — 1 January 2027
 

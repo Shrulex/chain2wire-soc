@@ -212,3 +212,13 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 - Artifact: [#18421891267](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218/artifacts/18421891267), ZIP SHA-256 `06852fcaad5a161bf9ca1c16b282fb622891beb8e4d7ecb74932bf373d402a07`.
 - Fixture hash, result-content hash and summary-content hash exactly match the earlier exact-main run #53186899696. This independently confirms deterministic artifact content across the two commits; the ZIP digest differs because archive timestamps differ.
 - Interpretation: synthetic-only mechanism/regression evidence; no independent labels or external accuracy claim.
+
+
+## EXP-20270102-EC02 — exact-main artifact and CI audit snapshot
+
+- **Main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2`.
+- **CI scope:** 17 push-triggered workflows returned at observation; all had exact head SHA `ec02b28eb751a10737966e71e48b36063e408dd2`; 14 success, 3 in progress, 0 pending, 0 failed. Outstanding: GraphSAGE #53199098856, Bastet/ICJ #53199098722, Dual-runtime Compose #53199098857. The run table is maintained in README and the execution ledger.
+- **R4:** workflow #53199098633 passed; artifact ZIP SHA-256 `61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae`; held-out recall 2.2912%, FPR 1.3384%, precision 26.0116%, F1 0.0421. No detection lift; TTA disabled.
+- **M6:** workflow #53199098719 passed; artifact ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`; fixture/results/summary hashes are recorded in the manifest and M5 status report. Synthetic-only mechanism evidence.
+- **GraphSAGE and ICJ:** new exact-main workflows were still in progress; no result is inferred or scored from incomplete runs.
+- **Interpretation:** current evidence confirms a partial green exact-main matrix, not complete release readiness or production acceptance.

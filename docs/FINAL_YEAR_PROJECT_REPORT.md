@@ -6,8 +6,36 @@ Chain2Wire-SOC is an evidence-oriented security operations platform for investig
 
 The project investigates whether cross-layer provenance correlation combined with deterministic verification can improve multi-stage attack detection and reduce false-positive SOC decisions. **The central research hypothesis is not established by the available experiments.** R1 and R2 remain untested on admissible independent evidence; R3 and R4 produced negative results that are preserved in this report.
 
-**Repository evidence snapshot (main SHA `b5b215f02df3486af704369d40ba4e5261da12ab`):** PRs #378, #381, #382, #383, #384 and #386 are merged. At 2 January 2027 19:52 UTC, 13/16 main-push workflows had passed, two were in progress (GraphSAGE and Bastet) and one (Dual-runtime Compose) was pending; no failure was final at that snapshot. [TTA exact-main run #53190235138](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138) passed and reproduced the negative R4 result. [M6 synthetic run #53190235218](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218) passed and reproduced identical fixture/results/summary content hashes from the earlier main run. The GraphSAGE feature-family ablation primary stage is recorded in artifact [#18421361733](https://github.com/Shrulex/chain2wire-soc/actions/runs/53189280254/artifacts/18421361733); PR #386 fixed its downstream checkpoint filename and the post-fix run is in progress. RC.7 remains pinned to `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; no RC.8 is published. Production LIVE remains NO-GO; CI evidence does not satisfy external operational acceptance.
+**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). Seventeen push-triggered workflows were returned, all with this exact head SHA: **14 success, 3 in progress, 0 pending, 0 failed** at observation. The set comprises the 15 mandatory release gates and two additional push workflows. This is not a complete 17/17 matrix. PR #388 is the open documentation closeout; its updated head is `3f953c96a99a88e7abe1a862a0e3c101e5b0f22a`. Its three PR checks (live catalog, synthetic ablation, evidence integrity) were still in progress at last observation. No PR review submissions or review comments were present. Branch protection and repository rulesets are disabled.
 
+The last completed exact-main source matrix remains historical evidence on `b5b215f02df3486af704369d40ba4e5261da12ab`; it must not be transferred to `ec02b28eb751a10737966e71e48b36063e408dd2`. On current main the 17-run matrix is:
+
+| Workflow | Run ID | Outcome |
+|---|---:|---|
+| Core CI | [#53199098679](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098679) | PASS |
+| Dependency Security Audit | [#53199098731](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098731) | PASS |
+| Dual-runtime Compose | [#53199098857](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098857) | IN PROGRESS |
+| GraphSAGE held-out evaluation | [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) | IN PROGRESS |
+| TTA held-out evaluation | [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633) | PASS |
+| Bastet ICJ evaluation | [#53199098722](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722) | IN PROGRESS |
+| Redpanda HA/failover | [#53199098697](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098697) | PASS |
+| PostgreSQL backup/restore | [#53199098684](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098684) | PASS |
+| Clean-clone reproducibility | [#53199098970](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098970) | PASS |
+| Local LIVE TLS | [#53199099013](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199099013) | PASS |
+| Keycloak OIDC/RBAC | [#53199098810](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098810) | PASS |
+| Deterministic verifier ablation | [#53199098671](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098671) | PASS |
+| Kubernetes LIVE validation | [#53199098669](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098669) | PASS |
+| Optional GNN tests | [#53199098715](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098715) | PASS |
+| CISA KEV compatibility | [#53199098911](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098911) | PASS |
+| Deterministic synthetic SOC ablations | [#53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719) | PASS |
+| Track C evidence integrity | [#53199098680](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680) | PASS |
+
+- RC.7 remains latest at `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; tag unsigned, GitHub `immutable=false`; no RC.8.
+- The guarded gate [#53199421900](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199421900) returned WAITING on in-progress Dual-runtime Compose; publish skipped.
+- R4 latest exact-main TTA report [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633), artifact ZIP SHA-256 `61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae`, reproduces no detection lift; TTA remains disabled.
+- M6 [#53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719), artifact ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`; manifest/results/summary hashes verified; synthetic only.
+- GraphSAGE #53199098856 and Bastet #53199098722 were in progress; no new result is inferred from them.
+- R1/R2 remain externally blocked. Production LIVE NO-GO pending C1–C6.
 
 ## Historical main and research evidence addendum — 31 December 2026, 05:10 UTC (superseded)
 
