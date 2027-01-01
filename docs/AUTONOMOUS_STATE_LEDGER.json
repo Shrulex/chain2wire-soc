@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T00:00:00Z",
-  "last_audited_sha": "df6801c1dfe05b7433f446bbc24353a26b912580",
+  "updated_at": "2026-12-31T13:03:00Z",
+  "last_audited_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    375,
-    376
+    378,
+    379
   ],
   "last_ci_matrix": [
     {
@@ -585,7 +585,7 @@
     ],
     "tta_adapted": false
   },
-  "snapshot_semantics": "This ledger records exact audited main SHA 663d31c5ccd56cc061fcdbb6932859dc3ef9583d before documentation PR #375. PR #375 is listed as post-snapshot/current active. All 15 exact-main push workflows on the audited SHA passed; the documentation merge is validated separately on its exact merge SHA. RC.7 target remains 9cb2db493f14fdb93ff1a53d33a380693114c9b9; GitHub release metadata reports immutable=false and the annotated tag is unsigned, while the release-tag workflow refuses to move an existing tag to a different target. R1/R2 and production external acceptance remain blocked.",
+  "snapshot_semantics": "last_audited_sha and last_ci_matrix preserve the verified 15/15 snapshot on 663d31c5. current_main_sha/current_main_ci_matrix separately record the later main commit 629016e after PR #377, with 12/15 success and three workflows still in progress at 2026-12-31 13:03 UTC. Do not treat the historical 15/15 matrix as validation of 629016e.",
   "active_prs_at_snapshot": [],
   "open_pr_count_at_snapshot": 0,
   "expected_open_pr_count_after_merge": 0,
@@ -709,11 +709,103 @@
     },
     {
       "pr": 378,
-      "reason": "Documentation closeout PR with Track C/R1-R2 external handoffs and current main evidence reconciliation."
+      "reason": "Post-PR #377 documentation closeout: Track C C1-C6 handoff runbooks, R1/R2 reviewer/custodian index, matched-feature TQH-C2 report, and current main evidence snapshot."
     },
     {
       "pr": 379,
-      "reason": "Dynamic lab release candidate workflow and exact-main gate subscription policy."
+      "reason": "Dynamic numeric research/lab release candidate automation, exact-main workflow gates, no-move tag policy, and workflow subscription integrity tests."
     }
-  ]
+  ],
+  "current_main_sha": "df6801c1dfe05b7433f446bbc24353a26b912580",
+  "current_main_ci_matrix": {
+    "workflow_count": 15,
+    "successful": 0,
+    "in_progress": 15,
+    "failed": 0,
+    "head_sha": "df6801c1dfe05b7433f446bbc24353a26b912580",
+    "runs": [
+      {
+        "workflow": "Local LIVE TLS reverse-proxy acceptance",
+        "run_id": 52967185743,
+        "status": "success"
+      },
+      {
+        "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
+        "run_id": 52967185645,
+        "status": "in_progress"
+      },
+      {
+        "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
+        "run_id": 52967185641,
+        "status": "in_progress"
+      },
+      {
+        "workflow": "Chain2Wire-SOC optional GNN model tests",
+        "run_id": 52967185640,
+        "status": "success"
+      },
+      {
+        "workflow": "Three-broker Redpanda HA and failover acceptance",
+        "run_id": 52967185635,
+        "status": "success"
+      },
+      {
+        "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
+        "run_id": 52967185629,
+        "status": "success"
+      },
+      {
+        "workflow": "Clean-clone release reproducibility",
+        "run_id": 52967185623,
+        "status": "success"
+      },
+      {
+        "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
+        "run_id": 52967185611,
+        "status": "success"
+      },
+      {
+        "workflow": "Chain2Wire-SOC Dependency Security Audit",
+        "run_id": 52967185604,
+        "status": "success"
+      },
+      {
+        "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
+        "run_id": 52967185585,
+        "status": "success"
+      },
+      {
+        "workflow": "Deterministic verification provenance ablation",
+        "run_id": 52967185583,
+        "status": "success"
+      },
+      {
+        "workflow": "Chain2Wire-SOC CI",
+        "run_id": 52967185580,
+        "status": "success"
+      },
+      {
+        "workflow": "Kubernetes LIVE manifest validation",
+        "run_id": 52967185563,
+        "status": "success"
+      },
+      {
+        "workflow": "Dual-runtime Compose integration",
+        "run_id": 52967185523,
+        "status": "in_progress"
+      },
+      {
+        "workflow": "Live CISA KEV feed compatibility",
+        "run_id": 52967185492,
+        "status": "success"
+      }
+    ]
+  },
+  "current_main_ci_matrix_summary": {
+    "workflow_count": 15,
+    "successful": 0,
+    "failed": 0,
+    "in_progress": 15,
+    "head_sha": "df6801c1dfe05b7433f446bbc24353a26b912580"
+  }
 }
