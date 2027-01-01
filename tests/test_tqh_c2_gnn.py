@@ -11,6 +11,7 @@ pytest.importorskip("sklearn")
 import numpy as np
 import pandas as pd
 import torch
+from torch_geometric.data import Data
 from sklearn.preprocessing import StandardScaler
 
 from eval.run_tqh_c2_gnn import (
