@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T17:41:00Z",
+  "updated_at": "2027-01-01T17:50:00Z",
   "last_audited_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
@@ -584,7 +584,7 @@
     ],
     "tta_adapted": false
   },
-  "snapshot_semantics": "Snapshot at 2027-01-01 17:41 UTC: main a9abc98ccb474273fb3d4523e314c965a54f038e has 15 push workflows, 14 successful, one in progress (Bastet real-data ICJ triage), zero failed. Dual-runtime Compose completed successfully, including 10-minute LIVE sustained mixed load, 9,599 accepted writes drained after worker restart, zero dropped iterations and zero failed requests. Release-gate run #53174723179 correctly waits for Bastet. PR #383 remains open, so zero-open-PR gate prevents publication. The M6 synthetic workflow is only on PR #383 and is not yet in this main matrix.",
+  "snapshot_semantics": "Snapshot at 2027-01-01 17:50 UTC: main a9abc98ccb474273fb3d4523e314c965a54f038e has all 15 push workflows successful, zero in progress and zero failed. Bastet exact-main four-fold evaluation passed. Release-gate run #53175852197 checked out this exact SHA, verified all 15 mandatory workflows and then correctly stopped with WAITING because one open PR (#383) remains; no tag was created. PR #383 adds the deterministic synthetic ablation workflow, so after it merges the new main will have 16 push workflows and requires a fresh exact-main matrix. RC.7 remains unchanged.",
   "active_prs_at_snapshot": [],
   "open_pr_count_at_snapshot": 0,
   "expected_open_pr_count_after_merge": 0,
@@ -727,8 +727,8 @@
   "current_main_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e",
   "current_main_ci_matrix": {
     "workflow_count": 15,
-    "successful": 14,
-    "in_progress": 1,
+    "successful": 15,
+    "in_progress": 0,
     "failed": 0,
     "head_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e",
     "runs": [
@@ -765,7 +765,7 @@
       {
         "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
         "run_id": 53172457328,
-        "status": "in_progress"
+        "status": "success"
       },
       {
         "workflow": "Three-broker Redpanda HA and failover acceptance",
@@ -811,9 +811,9 @@
   },
   "current_main_ci_matrix_summary": {
     "workflow_count": 15,
-    "successful": 14,
+    "successful": 15,
     "failed": 0,
-    "in_progress": 1,
+    "in_progress": 0,
     "head_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e"
   }
 }
