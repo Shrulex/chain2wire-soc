@@ -2,7 +2,7 @@
 
 **Status:** preparation package only. No independent penetration test, security sign-off, customer environment access or retest is represented by this document.
 
-**Repository baseline for this package:** main was audited at `a9abc98ccb474273fb3d4523e314c965a54f038e` on 1 January 2027, 17:35 UTC (13/15 exact-main push workflows passed; two were still running). PR #383 is open, so this is a pre-merge baseline. Reconfirm the final default-branch SHA and obtain the exact release/image digest before any assessment begins. The latest published lab prerelease remains RC.7 at its earlier target SHA; GitHub release metadata reported `immutable=false`, and its annotated tag was unsigned. Do not treat the tag as signed or platform-immutable.
+**Repository baseline for this package:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). At 19:52 UTC, 12/16 main-push workflows had passed, three were in progress and one was pending. PR #386 restored the GraphSAGE checkpoint compatibility contract; its exact-main rerun is still in progress. Reconfirm the final default-branch SHA and obtain the exact release/image digest before any assessment begins. The latest published lab prerelease remains RC.7 at its earlier target SHA; GitHub release metadata reported `immutable=false`, and its annotated tag was unsigned. Do not treat the tag as signed or platform-immutable.
 
 ## 1. Engagement objective
 
