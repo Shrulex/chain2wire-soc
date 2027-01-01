@@ -1,5 +1,7 @@
 # Track C — Production acceptance evidence pack
 
+**Current repository snapshot:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). At 19:52 UTC, 12/16 push workflows had passed, three were in progress and one was pending. PR #386 merged the full GraphSAGE checkpoint compatibility fix; the current-main graph rerun is in progress. RC.7 remains the latest published candidate; no RC.8 exists. LIVE remains **NO-GO** pending C1–C6 external acceptance.
+
 **Historical snapshot:** 31 December 2026, 04:02 UTC (superseded)  
 **Repository baseline reviewed:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main; 15/15 exact-main push workflows passed; no workflows remained in progress or failed at 1 January 2027, 17:50 UTC)  
 **Decision:** **NO-GO for production LIVE**  
@@ -279,7 +281,7 @@ At the time of this snapshot, the following exact-main jobs were still running: 
 
 ### Render deployment recheck
 
-Render service settings were re-read on 30 December 2026 at 19:52 UTC; no settings or deployments were changed by this review.
+Render service settings were re-read on 30 December 2026 at 20:00 UTC; no settings or deployments were changed by this review.
 
 - Dashboard: `srv-dcd9ut3l550s73cnl4mg`, Free plan, Singapore, one instance, public IP allow-list `0.0.0.0/0`, [URL](https://chain2wire-soc-dashboard-y299.onrender.com). Latest observed successful deploy event references `a66642fe80a14379405f66a683e52caa4d1be224` at 18:33:23 UTC.
 - API: `srv-dcd9udbl550s73cnj040`, Free plan, Singapore, one instance, public IP allow-list `0.0.0.0/0`, [URL](https://chain2wire-soc-api-y299.onrender.com). Latest observed successful deploy event references the same `a66642fe80a14379405f66a683e52caa4d1be224` at 18:33:28 UTC.

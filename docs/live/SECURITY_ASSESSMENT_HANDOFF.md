@@ -2,7 +2,7 @@
 
 **Status:** preparation package only. No independent penetration test, security sign-off, customer environment access or retest is represented by this document.
 
-**Repository baseline for this package:** main was audited at `a9abc98ccb474273fb3d4523e314c965a54f038e` on 1 January 2027, 17:35 UTC (13/15 exact-main push workflows passed; two were still running). PR #383 is open, so this is a pre-merge baseline. Reconfirm the final default-branch SHA and obtain the exact release/image digest before any assessment begins. The latest published lab prerelease remains RC.7 at its earlier target SHA; GitHub release metadata reported `immutable=false`, and its annotated tag was unsigned. Do not treat the tag as signed or platform-immutable.
+**Repository baseline for this package:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). At 19:52 UTC, 13/16 main-push workflows had passed, three were in progress and none were pending. PR #386 restored the GraphSAGE checkpoint compatibility contract; its exact-main rerun is still in progress. Reconfirm the final default-branch SHA and obtain the exact release/image digest before any assessment begins. The latest published lab prerelease remains RC.7 at its earlier target SHA; GitHub release metadata reported `immutable=false`, and its annotated tag was unsigned. Do not treat the tag as signed or platform-immutable.
 
 ## 1. Engagement objective
 
@@ -41,7 +41,7 @@ Use these repository documents as design context, not as proof of production eff
 - [Source provenance](../security/SIGSTORE_SOURCE_PROVENANCE.md) — current optional keyless signing boundary and public Rekor disclosure decision.
 - [Security audit evidence](../validation/SECURITY_AUDIT_2026-12-24.md) and the exact-main workflow artifact linked from the current final status report.
 
-The December 31 exact-main automated security workflow recorded zero Gitleaks matches and passed its Trivy configuration, filesystem, Python dependency, dashboard dependency and high-severity Bandit jobs. The Trivy configuration pass covered 17 targets and 384 successful checks. This is automated scanning evidence only. It is not a penetration test, does not establish absence of vulnerabilities, does not replace manual authorization testing, and is not an independent PII review. Reconfirm that run and commit against the actual assessment baseline.
+The post-PR-#386 exact-main automated dependency/security workflow [#53190235211](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211) passed on main `b5b215f02df3486af704369d40ba4e5261da12ab`. The December 31 exact-main automated security workflow recorded zero Gitleaks matches and passed its Trivy configuration, filesystem, Python dependency, dashboard dependency and high-severity Bandit jobs. The Trivy configuration pass covered 17 targets and 384 successful checks. This is automated scanning evidence only. It is not a penetration test, does not establish absence of vulnerabilities, does not replace manual authorization testing, and is not an independent PII review. Reconfirm that run and commit against the actual assessment baseline.
 
 ## 4. Minimum assessment activities
 

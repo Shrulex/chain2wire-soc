@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T17:50:00Z",
+  "updated_at": "2027-01-01T20:00:00Z",
   "last_audited_sha": "663d31c5ccd56cc061fcdbb6932859dc3ef9583d",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
   "repo_visibility": "public",
   "visibility_expected_by_project_context": "public",
   "active_prs": [
-    386
+    387
   ],
   "last_ci_matrix": [
     {
@@ -584,7 +584,7 @@
     ],
     "tta_adapted": false
   },
-  "snapshot_semantics": "Snapshot at 2027-01-01 17:50 UTC: main a9abc98ccb474273fb3d4523e314c965a54f038e has all 15 push workflows successful, zero in progress and zero failed. Bastet exact-main four-fold evaluation passed. Release-gate run #53175852197 checked out this exact SHA, verified all 15 mandatory workflows and then correctly stopped with WAITING because one open PR (#383) remains; no tag was created. PR #383 adds the deterministic synthetic ablation workflow, so after it merges the new main will have 16 push workflows and requires a fresh exact-main matrix. RC.7 remains unchanged.",
+  "snapshot_semantics": "Current main b5b215f02df3486af704369d40ba4e5261da12ab was audited at 2027-01-01 20:00 UTC: 16 push-triggered workflows, 13 success, three in progress (GraphSAGE, Bastet and Dual-runtime Compose), zero pending, zero failures. This comprises the 15 mandatory release gates plus the deterministic synthetic ablation workflow. Re-audit after all runs complete. RC.7 remains latest; no RC.8 tag or release is published.",
   "active_prs_at_snapshot": [],
   "open_pr_count_at_snapshot": 0,
   "expected_open_pr_count_after_merge": 0,
@@ -647,7 +647,8 @@
     383,
     384,
     385,
-    386
+    386,
+    387
   ],
   "post_snapshot_pr_notes": [
     {
@@ -737,98 +738,125 @@
     {
       "pr": 386,
       "reason": "Restore the established full GraphSAGE checkpoint filename consumed by the downstream CESNET benign/TTA workflow; preserve ablation-specific filenames and add a regression test."
+    },
+    {
+      "pr": 387,
+      "reason": "Reconciles README, final verdict, Track C/security handoffs, research artifacts and current-main workflow matrix after PR #386."
     }
   ],
-  "current_main_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e",
+  "current_main_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
   "current_main_ci_matrix": {
-    "workflow_count": 15,
-    "successful": 15,
-    "in_progress": 0,
+    "workflow_count": 16,
+    "successful": 13,
+    "in_progress": 3,
+    "pending": 0,
     "failed": 0,
-    "head_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e",
+    "head_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
     "runs": [
       {
-        "workflow": "Chain2Wire-SOC CI",
-        "run_id": 53172457191,
-        "status": "success"
-      },
-      {
-        "workflow": "Live CISA KEV feed compatibility",
-        "run_id": 53172457175,
-        "status": "success"
-      },
-      {
-        "workflow": "Chain2Wire-SOC Dependency Security Audit",
-        "run_id": 53172457193,
-        "status": "success"
-      },
-      {
-        "workflow": "Dual-runtime Compose integration",
-        "run_id": 53172457187,
-        "status": "success"
-      },
-      {
         "workflow": "TQH-C2 held-out flow interaction GraphSAGE evaluation",
-        "run_id": 53172457252,
-        "status": "success"
+        "run_id": 53190235071,
+        "status": "in_progress",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071"
       },
       {
         "workflow": "TQH-C2 held-out encrypted-flow TTA evaluation",
-        "run_id": 53172457174,
-        "status": "success"
+        "run_id": 53190235138,
+        "status": "in_progress",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138"
       },
       {
-        "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
-        "run_id": 53172457328,
-        "status": "success"
+        "workflow": "Chain2Wire-SOC Dependency Security Audit",
+        "run_id": 53190235211,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211"
       },
       {
-        "workflow": "Three-broker Redpanda HA and failover acceptance",
-        "run_id": 53172457207,
-        "status": "success"
-      },
-      {
-        "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
-        "run_id": 53172457159,
-        "status": "success"
-      },
-      {
-        "workflow": "Clean-clone release reproducibility",
-        "run_id": 53172457181,
-        "status": "success"
+        "workflow": "Dual-runtime Compose integration",
+        "run_id": 53190235019,
+        "status": "in_progress",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019"
       },
       {
         "workflow": "Local LIVE TLS reverse-proxy acceptance",
-        "run_id": 53172457171,
-        "status": "success"
-      },
-      {
-        "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
-        "run_id": 53172457254,
-        "status": "success"
+        "run_id": 53190235106,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235106"
       },
       {
         "workflow": "Deterministic verification provenance ablation",
-        "run_id": 53172457165,
-        "status": "success"
+        "run_id": 53190235162,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235162"
       },
       {
-        "workflow": "Kubernetes LIVE manifest validation",
-        "run_id": 53172457220,
-        "status": "success"
+        "workflow": "Off-host encrypted PostgreSQL backup and cross-runner restore",
+        "run_id": 53190235126,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235126"
+      },
+      {
+        "workflow": "Deterministic synthetic SOC ablations",
+        "run_id": 53190235218,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218"
+      },
+      {
+        "workflow": "Bastet real-data text-only vs ICJ triage evaluation",
+        "run_id": 53190235098,
+        "status": "in_progress",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235098"
       },
       {
         "workflow": "Chain2Wire-SOC optional GNN model tests",
-        "run_id": 53172457154,
-        "status": "success"
+        "run_id": 53190235039,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235039"
+      },
+      {
+        "workflow": "Live CISA KEV feed compatibility",
+        "run_id": 53190235079,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235079"
+      },
+      {
+        "workflow": "Kubernetes LIVE manifest validation",
+        "run_id": 53190235078,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235078"
+      },
+      {
+        "workflow": "Clean-clone release reproducibility",
+        "run_id": 53190235118,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235118"
+      },
+      {
+        "workflow": "Chain2Wire-SOC CI",
+        "run_id": 53190235372,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235372"
+      },
+      {
+        "workflow": "Keycloak OIDC identity lifecycle and RBAC integration",
+        "run_id": 53190235070,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235070"
+      },
+      {
+        "workflow": "Three-broker Redpanda HA and failover acceptance",
+        "run_id": 53190235117,
+        "status": "success",
+        "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235117"
       }
     ]
   },
   "current_main_ci_matrix_summary": {
-    "workflow_count": 15,
-    "successful": 15,
+    "workflow_count": 16,
+    "successful": 13,
+    "in_progress": 3,
+    "pending": 0,
     "failed": 0,
-    "in_progress": 0,
-    "head_sha": "a9abc98ccb474273fb3d4523e314c965a54f038e"
+    "head_sha": "b5b215f02df3486af704369d40ba4e5261da12ab"
   }
 }

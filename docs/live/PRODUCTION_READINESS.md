@@ -1,10 +1,14 @@
-## Current audit snapshot — 1 January 2027, 17:35 UTC
+## Current audit snapshot — 2 January 2027
 
-**Main:** `a9abc98ccb474273fb3d4523e314c965a54f038e` following PR #382. Exact-main push matrix: 15/15 passed, zero in progress, zero failed. Dual-runtime Compose passed its 10-minute sustained mixed-load and worker-restart acceptance; Bastet's four-fold ICJ evaluation also passed with the negative results documented in the research report. The current exact-main GraphSAGE, TTA, deterministic-verification, Keycloak, security, Redpanda, backup/restore, Kubernetes, TLS and clean-clone workflows passed. PR #383 remains open and will require a new main matrix after merge.
+**Main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. The exact-main matrix has 16 push workflows: 13 successful, 3 in progress, 0 pending, 0 failed at 20:00 UTC. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
 
-**Release:** RC.7 remains the published candidate and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The new release gate correctly waits for exact-main workflows and zero open PRs; no RC.8 is yet authorised or published. RC.7 remains unsigned and GitHub reports `immutable=false`.
+**PR closeout:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 closed unmerged as superseded. PR #386 restores the stable full GraphSAGE checkpoint filename after the downstream CESNET consumer regression; the current-main GraphSAGE rerun is in progress.
 
-**Handoff packages:** [C1 independent assessor](SECURITY_ASSESSMENT_HANDOFF.md), [C4 monitoring/IR](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md), [C1–C6 index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md). These are repository-prepared materials, not external validation.
+**Release:** RC.7 remains latest and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 is published. Release gate [#53191084569](https://github.com/Shrulex/chain2wire-soc/actions/runs/53191084569) correctly refused to tag the stale `baf1fa26` snapshot after main had advanced to `b5b215f0`; no tag was moved or created. The exact-main `b5b215f0` gate remains contingent on all workflows and the open documentation PR. The guarded release workflow must wait for every exact-main push workflow and all release gates.
+
+**Research:** M6 synthetic ablations passed on exact main twice with identical fixture, results and summary content hashes. TQH-C2 feature-family ablations produced a primary-stage artifact on `baf1fa26`; the downstream CESNET consumer failed on a checkpoint-name mismatch, now fixed by PR #386 and rerunning. The matched-feature results show no stable GraphSAGE advantage. R1/R2 remain externally blocked; TQH-C2 does not test cross-layer PR/build/container provenance.
+
+**Production LIVE: NO-GO.** C1–C6 external acceptance remains outstanding. Local Compose, CI, OIDC, TLS, backup/restore and monitoring artifacts are laboratory/repository evidence only, not independent production acceptance.
 
 # LIVE production readiness and acceptance gates
 

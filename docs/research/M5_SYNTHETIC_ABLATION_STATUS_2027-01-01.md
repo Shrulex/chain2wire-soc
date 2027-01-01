@@ -93,3 +93,12 @@ Exact-main workflow runs on the 1 January 2027 main commit are the authoritative
 ## Conclusion
 
 M5 is implemented as a deterministic, testable evidence policy pipeline and has synthetic mechanism coverage. M5's scientific effectiveness, analyst utility and generalization remain unproven. The central hypothesis — cross-layer provenance plus deterministic verification improves detection/investigation over isolated detectors — remains open.
+
+
+## Second exact-main reproducibility run — 2 January 2027
+
+- Main SHA: `b5b215f02df3486af704369d40ba4e5261da12ab`.
+- Workflow: [#53190235218](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218), success.
+- Artifact: [#18421891267](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218/artifacts/18421891267), ZIP digest `sha256:06852fcaad5a161bf9ca1c16b282fb622891beb8e4d7ecb74932bf373d402a07`.
+- Fixture hash, results SHA-256 and summary SHA-256 exactly match the 1 January exact-main run: fixture `a838da1fab7582fb642d7f52155c871a8d6233e2c653625e6a7a852664af782e`, results `36e953bc3263f3ec41eb438cbc7bac4852204091812ec64aae363be20199d255`, summary `48615fa6423736d565cabea52fb3f13c69008630d687a88441d986554f88a5b0`.
+- Interpretation unchanged: exact fixture/runner reproducibility, not independent labels, public-data efficacy, analyst utility or central-hypothesis evidence.

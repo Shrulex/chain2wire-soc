@@ -141,3 +141,21 @@ Workflow run and artifact links above pin the exact source commit and report. Th
 Reproduce from the matching source commit using the workflow [tqh-c2-gnn.yml](../../.github/workflows/tqh-c2-gnn.yml). The workflow uses a CPU PyTorch stack, fixed package versions and licensed dataset archive hashes. The report includes model/checkpoint hashes; do not substitute newly downloaded or differently versioned inputs without recording a new experiment.
 
 **Status boundary:** the exact-PR-head workflow succeeded. Once PR #376 is merged, rerun the workflow on the exact merge/main SHA and replace this as the canonical main-branch evidence if the result differs. These results do not close R1, R2, R3, R4 or Track C production acceptance.
+
+
+## 2 January 2027 exact-main feature-family ablation addendum
+
+**Main SHA:** `baf1fa26040ddc7b8b854052aaaeb495173c4db2`.  
+**Workflow:** [#53189280254](https://github.com/Shrulex/chain2wire-soc/actions/runs/53189280254) (primary GraphSAGE/ablation stage completed; downstream CESNET consumer failed on the legacy checkpoint filename).  
+**Artifact:** [#18421361733](https://github.com/Shrulex/chain2wire-soc/actions/runs/53189280254/artifacts/18421361733), ZIP SHA-256 `0624ee4235a7584ef99c7844891b1026ee2f6444c760151f70e2a301ccfd4e88`.
+
+The primary artifact includes full GraphSAGE seeds 42/43/44, all four node-feature-family ablations across all three seeds, paired 20,000-resample capture-group comparisons, matched-feature logistic and histogram-gradient-boosting baselines, and test predictions. Dataset and split semantics are detailed in [the graph ablation protocol](GRAPH_ABLATION_AND_PAIRED_EVALUATION_PROTOCOL.md).
+
+The three-seed mean GraphSAGE F1 is 0.9725 versus matched-feature logistic 0.9761 and histogram-gradient-boosting 0.9554. Paired GraphSAGE-minus-logistic intervals change sign across seeds; the GraphSAGE-minus-HGB intervals cross zero in all three seeds. The node-family removal effects are also seed-sensitive, including a severe flow-volume seed-43 drop and opposite-signed byte-volume effects. No stable graph or feature-family advantage is established.
+
+The workflow's final CESNET known-service benign transfer stage failed because the full-model checkpoint was emitted as `flow-graphsage-full-seed-42.pt`, while the downstream consumer expects `flow-graphsage-seed-42.pt`. PR #386 restores that filename and adds a regression test. Do not describe the entire workflow as passed until the exact-head rerun completes. The primary graph and feature-ablation results are recorded as a completed experiment stage, not as a successful end-to-end workflow.
+
+
+## Post-PR-#386 exact-main rerun
+
+PR #386 merged as `b5b215f02df3486af704369d40ba4e5261da12ab`, restoring the legacy full-model checkpoint filename required by the CESNET benign consumer. The exact-main GraphSAGE/feature-ablation workflow [#53190235071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071) is in progress at the 2 January 2027 19:52 UTC audit. Do not mark the end-to-end workflow passed until the GraphSAGE stage, CESNET benign transfer stage and artifact upload all complete successfully.

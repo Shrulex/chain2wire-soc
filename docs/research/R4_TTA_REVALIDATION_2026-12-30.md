@@ -51,3 +51,16 @@ In the ordinary held-out replay, the pseudo-label gate accepted three attack upd
 ## Decision
 
 **R4 remains NEGATIVE for adaptation efficacy.** Quarantine is a safety control, not detection lift. TTA remains disabled from scorer use.
+
+
+## 2 January 2027 exact-main rerun
+
+- Main SHA: `b5b215f02df3486af704369d40ba4e5261da12ab`.
+- Workflow: [#53190235138](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138), success.
+- Artifact: [#18422326896](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138/artifacts/18422326896), ZIP SHA-256 `12f114c8944db57dc35ccffca5f0041864026611372bfcb62dd6b0fd163b6f70`.
+- Report SHA-256: `77592fe47c8b1c3a17ee5eeef585fa3521e787b160dc7a822e941e22e59697db`.
+- Dataset: TQH-C2 v1.2.5, CC BY 4.0; 11,528 held-out Testbed D flows (9,564 benign, 1,964 malicious C2), 12 capture groups; no raw payloads or identifiers used as model features.
+- Frozen, pseudo-label-gated and no-unreviewed-update quarantine scoring all remain identical: recall 2.2912%, FPR 1.3384%, precision 26.01%, F1 0.0421 (TP 45, FN 1,919, FP 128, TN 9,436).
+- Median causal post-onset alert delay 234.93 s; P95 955.57 s. All 12 attack captures had a post-onset alert; none had a pre-onset alert.
+- Forced poisoning stress attempted 9,820 malicious updates across five rounds. Confidence-only self-training accepted 100 malicious updates (1.018%); durable quarantine staged 256, capacity-rejected 5,184, and committed zero after authorized rollback. Trusted feedback accepted zero malicious updates.
+- Interpretation: exact-main reproduction of the negative TTA result and of the quarantine safety control. TTA provides no detection lift; `tta_adapted=false` remains mandatory in LIVE. CESNET is benign-only and does not provide attack recall.
