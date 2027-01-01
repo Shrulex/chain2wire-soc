@@ -10,6 +10,20 @@ Three distinct evaluations must not be conflated:
 2. SynthChain v4 R1: multi-source runtime telemetry with partial source-line candidate linkage. Not admitted for supervised event-level metrics until independent lineage review and publisher/custodian semantics confirmation.
 3. Chain2Wire cross-layer thesis: explicit PR/commit/build/container/runtime/verification provenance. No independently labelled, group-disjoint public cohort currently establishes this end-to-end.
 
+## Completed topology/message-passing comparison — 1 January 2027
+
+The current-main TQH-C2 run [#53172457252](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457252), artifact [#18415316552](https://github.com/Shrulex/chain2wire-soc/actions/runs/53172457252/artifacts/18415316552), executed a matched-feature no-message-passing comparison. GraphSAGE uses the capture-local warmup adjacency; the matched logistic and histogram-gradient-boosting baselines receive the same 29 edge/source/destination/delta features without adjacency or message passing. This is the available topology/message-passing ablation for the TQH-C2 homogeneous flow graph.
+
+The paired 12-capture-group, 20,000-resample results are seed-sensitive:
+- GraphSAGE seed 42 minus matched logistic F1: -0.00685, paired 95% interval -0.02690 to +0.03595.
+- Seed 43 minus matched logistic: -0.01590, interval -0.05309 to -0.00239.
+- Seed 44 minus matched logistic: +0.02272, interval +0.00458 to +0.07283.
+- Against matched histogram gradient boosting, all three paired intervals cross zero.
+
+The result is inconclusive, not a stable graph advantage. The exact-main CESNET known-service benign transfer test also gives near-identical temporal-calibrated FPR: GraphSAGE 4.8193% vs edge-only logistic 4.8143%; no attack labels are available.
+
+The current graph is a single homogeneous endpoint-interaction relation. Therefore a process/file/build/container edge-type ablation is not defined for this dataset. Adding typed edge ablations to this flow graph would invent semantics. The missing node-feature-family ablations remain a valid future sensitivity study, but they cannot establish the cross-layer thesis and must not be tuned on the held-out set. The cross-layer PR/build/container edge-family ablation remains blocked by lack of an admitted dataset with those edges and independent labels.
+
 ## Paired arms
 
 Use identical source records, input fields, labels, group splits and frozen test cases:
