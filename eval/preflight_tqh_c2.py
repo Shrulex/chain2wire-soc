@@ -44,11 +44,13 @@ def download_verified(name: str, expected_md5: str, directory: Path) -> dict[str
     url_sources = [
         (f"{RECORD}/files/{name}?download=1", "23905375"),
         (f"https://zenodo.org/api/records/23905375/files/{name}/content", "23905375"),
+        (f"https://zenodo.org/records/23905375/files/{name}", "23905375"),
         # Zenodo v1.2.2 record is an immutable earlier version. Its four
         # feature/label archives have the same publisher MD5s as v1.2.5;
         # promotion is still conditional on the exact expected MD5.
         (f"https://zenodo.org/records/22732327/files/{name}?download=1", "22732327"),
         (f"https://zenodo.org/api/records/22732327/files/{name}/content", "22732327"),
+        (f"https://zenodo.org/records/22732327/files/{name}", "22732327"),
     ]
     target = directory / name
     partial = target.with_name(target.name + ".part")
