@@ -1,6 +1,6 @@
 ## Current audit snapshot — 1 January 2027, 17:35 UTC
 
-**Main:** `a9abc98ccb474273fb3d4523e314c965a54f038e` following PR #382. Exact-main push matrix: 13/15 passed, two in progress (Dual-runtime Compose and Bastet ICJ), zero failed. The current exact-main GraphSAGE, TTA, deterministic-verification, Keycloak, security, Redpanda, backup/restore, Kubernetes, TLS and clean-clone workflows passed. PR #383 remains open and will require a new main matrix after merge.
+**Main:** `a9abc98ccb474273fb3d4523e314c965a54f038e` following PR #382. Exact-main push matrix: 14/15 passed, one in progress (Bastet ICJ), zero failed. Dual-runtime Compose has passed its 10-minute sustained mixed-load and worker-restart acceptance. The current exact-main GraphSAGE, TTA, deterministic-verification, Keycloak, security, Redpanda, backup/restore, Kubernetes, TLS and clean-clone workflows passed. PR #383 remains open and will require a new main matrix after merge.
 
 **Release:** RC.7 remains the published candidate and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. The new release gate correctly waits for exact-main workflows and zero open PRs; no RC.8 is yet authorised or published. RC.7 remains unsigned and GitHub reports `immutable=false`.
 
