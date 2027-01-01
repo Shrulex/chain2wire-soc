@@ -1,12 +1,35 @@
 # LIVE operations and local deployment
 
-**Current repository baseline:** main SHA `f6291ba61df6ed425c2aadc775af8619a3ddc73f` following PR #383. The current main-push matrix has 17 workflows (15 mandatory plus two additional): 13 successful and four in progress at this audit snapshot. TTA and GraphSAGE were rerun after Zenodo HTTP 500 responses; Compose LIVE and Bastet are also still running. Do not report a complete matrix or release until every workflow on this exact SHA has concluded successfully.
+**Current repository baseline:**
 
-**Release state:** [release gate #53187211516](https://github.com/Shrulex/chain2wire-soc/actions/runs/53187211516) correctly waited for the exact-main matrix. No RC.8 has been published; RC.7 remains the latest candidate. Its target is `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, the tag is unsigned and GitHub reports `immutable=false`.
+**Current main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. This is the post-PR-#386 commit.
 
-**Production LIVE remains NO-GO.** The repository is a self-hostable lab integration foundation, not an independently operated multi-host production SOC. CI and local Compose/TLS/OIDC/backup checks do not replace external security assessment, identity/infrastructure governance, independent DR, operational monitoring/IR, authenticated LIVE acceptance or operator sign-off. `tta_adapted=false` remains mandatory.
+**PR ledger:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 were closed unmerged as superseded. PR #382's exact-head LIVE integration passed before merge. PR #384 added the TQH-C2 node-feature-family ablations and R2 command corrections. PR #386 restored the full GraphSAGE checkpoint filename required by the downstream CESNET consumer.
 
-**Zero-purchase boundary:** do not introduce paid cloud resources or billing. Use operator-supplied secrets only; do not paste production credentials into the repository, issues or CI artifacts.
+**Current-main matrix at 2027-01-02 19:52 UTC:** 16 push-triggered workflows (15 mandatory release gates plus the additional deterministic synthetic ablation workflow): **12 successful, 3 in progress, 1 pending, 0 failed**. This is a timestamped snapshot, not a final matrix.
+
+- [Core CI — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235372)
+- [Dependency security audit — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211)
+- [CISA KEV compatibility — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235079)
+- [Dual-runtime Compose — pending](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019)
+- [GraphSAGE plus node-feature ablations — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071)
+- [TTA held-out evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138)
+- [Bastet ICJ evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235098)
+- [Redpanda three-broker HA — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235117)
+- [Encrypted PostgreSQL backup/restore — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235126)
+- [Clean-clone reproducibility — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235118)
+- [Local LIVE TLS — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235106)
+- [Keycloak OIDC/RBAC — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235070)
+- [Deterministic verification ablation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235162)
+- [Kubernetes LIVE validation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235078)
+- [Optional GNN model tests — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235039)
+- [Deterministic synthetic SOC ablations — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218)
+
+**Release:** RC.7 remains the latest published candidate and still targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 exists. The release workflow must wait for every exact-main push workflow and all release gates; no tag is to be created while any required workflow is pending, running or failed. RC.7 remains unsigned and GitHub reports `immutable=false`.
+
+**Research:** R1 publisher crosswalk request and R2 independent-custodian intake package are prepared; neither has been externally supplied, attested or admitted. M6 synthetic results reproduce exactly on two main commits but remain fixture-only. TQH-C2 feature-family ablations have a primary-stage artifact on `baf1fa26`; the full workflow's checkpoint-consumer regression was fixed in PR #386 and is being rerun on this main. TQH-C2 remains a flow-interaction graph, not the cross-layer PR/build/container provenance experiment. Preserve negative ICJ/TTA findings; `tta_adapted=false` remains mandatory in LIVE.
+
+**Production:** LIVE remains **NO-GO**. C1–C6 still require independent security assessment, operator-owned identity/infrastructure governance, separately administered DR and key custody, deployed monitoring/IR/SLO ownership, authenticated LIVE browser acceptance, and independent operator sign-off. Repository CI and handoff documents do not satisfy these external gates.
 
 ## Historical deployment snapshot — 22 December 2026 (superseded)
 
