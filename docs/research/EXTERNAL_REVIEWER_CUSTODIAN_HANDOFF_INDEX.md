@@ -2,7 +2,7 @@
 
 **Purpose:** hand off the frozen external-validation protocols and materials to independent reviewers/custodians. This is a coordination index only. No external review, independent label, custodian attestation or dataset admission is claimed.
 
-**Repository baseline for this packet:** this index is being reconciled on the 1 January 2027 closeout branch. Reconfirm the final merged main SHA and all artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers.
+**Repository baseline for this packet:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main, 1 January 2027, 17:35 UTC; 13/15 exact-main push workflows passed and two remained in progress). This is the pre-PR-#383 snapshot; reconfirm the final merged main SHA and all artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers.
 
 ## Additional closeout handoff artifacts — 1 January 2027
 
