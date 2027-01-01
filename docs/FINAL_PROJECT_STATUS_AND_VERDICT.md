@@ -6,12 +6,12 @@
 
 **PR ledger:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 were closed unmerged as superseded. PR #382's exact-head LIVE integration passed before merge. PR #384 added the TQH-C2 node-feature-family ablations and R2 command corrections. PR #386 restored the full GraphSAGE checkpoint filename required by the downstream CESNET consumer.
 
-**Current-main matrix at 2027-01-02 19:52 UTC:** 16 push-triggered workflows (15 mandatory release gates plus the additional deterministic synthetic ablation workflow): **12 successful, 3 in progress, 1 pending, 0 failed**. This is a timestamped snapshot, not a final matrix.
+**Current-main matrix at 2027-01-02 19:52 UTC:** 16 push-triggered workflows (15 mandatory release gates plus the additional deterministic synthetic ablation workflow): **13 successful, 3 in progress, 0 pending, 0 failed**. This is a timestamped snapshot, not a final matrix.
 
 - [Core CI — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235372)
 - [Dependency security audit — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211)
 - [CISA KEV compatibility — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235079)
-- [Dual-runtime Compose — pending](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019)
+- [Dual-runtime Compose — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019)
 - [GraphSAGE plus node-feature ablations — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071)
 - [TTA held-out evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138)
 - [Bastet ICJ evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235098)
