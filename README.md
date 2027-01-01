@@ -2,19 +2,23 @@
 
 ## Current evidence snapshot — 2 January 2027
 
-**Current main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. This is the post-PR-#386 commit.
+**Live branch resolution:** use GitHub `main` to resolve the current commit; this document deliberately avoids a self-referential “current SHA” claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`, with all 16 push-triggered workflows successful (15 mandatory release gates plus deterministic synthetic SOC ablations): 16 success, 0 in progress, 0 pending, 0 failed. The exact run IDs are listed in the preceding dated snapshot and the repository Actions history.
+
+**Documentation-only overlay:** PR #387 merged as `ec02b28eb751a10737966e71e48b36063e408dd2`; its diff changes documentation/ledger files only. PR #387 exact-head checks passed 4/4. No push-triggered workflow runs were returned for the documentation-only merge commit, so the 16/16 result is attributed to source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`, not to the overlay SHA. Do not use this as a production acceptance claim.
 
 **PR ledger:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 were closed unmerged as superseded. PR #382's exact-head LIVE integration passed before merge. PR #384 added the TQH-C2 node-feature-family ablations and R2 command corrections. PR #386 restored the full GraphSAGE checkpoint filename required by the downstream CESNET consumer.
 
-**Current-main matrix at 2027-01-02 19:52 UTC:** 16 push-triggered workflows (15 mandatory release gates plus the additional deterministic synthetic ablation workflow): **13 successful, 3 in progress, 0 pending, 0 failed**. This is a timestamped snapshot, not a final matrix.
+**Live branch resolution:** use GitHub `main` to resolve the current commit; this document deliberately avoids a self-referential “current SHA” claim. **Last fully audited source-code baseline:** `b5b215f02df3486af704369d40ba4e5261da12ab`, with all 16 push-triggered workflows successful (15 mandatory release gates plus deterministic synthetic SOC ablations): 16 success, 0 in progress, 0 pending, 0 failed. The exact run IDs are listed in the preceding dated snapshot and the repository Actions history.
+
+**Documentation-only overlay:** PR #387 merged as `ec02b28eb751a10737966e71e48b36063e408dd2`; its diff changes documentation/ledger files only. PR #387 exact-head checks passed 4/4. No push-triggered workflow runs were returned for the documentation-only merge commit, so the 16/16 result is attributed to source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`, not to the overlay SHA. Do not use this as a production acceptance claim.
 
 - [Core CI — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235372)
 - [Dependency security audit — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211)
 - [CISA KEV compatibility — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235079)
-- [Dual-runtime Compose — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019)
-- [GraphSAGE plus node-feature ablations — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071)
-- [TTA held-out evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138)
-- [Bastet ICJ evaluation — in progress](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235098)
+- [Dual-runtime Compose — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235019)
+- [GraphSAGE plus node-feature ablations — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071)
+- [TTA held-out evaluation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235138)
+- [Bastet ICJ evaluation — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235098)
 - [Redpanda three-broker HA — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235117)
 - [Encrypted PostgreSQL backup/restore — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235126)
 - [Clean-clone reproducibility — success](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235118)
