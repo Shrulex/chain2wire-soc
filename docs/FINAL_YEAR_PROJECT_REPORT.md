@@ -89,7 +89,7 @@ The publisher describes 593,729 normalized telemetry records, seven scenarios, e
 
 The existing four-case integration corpus reuses two Forge and two package execution pairs. Its labels derive from the same verification evidence being evaluated. It is a mechanism test, not an independent accuracy benchmark. A refreshed public-corpus screen found no drop-in replacement: SmartBugs CGT and CVE Smart Contracts are source-level labels, SCONE-bench and PoPoC are positive-only exploit corpora, and the 389-case Smart Contract Benchmark has only 17 safe cases and no per-case runtime execution manifests in the repository. Separate reviewer 1 and reviewer 2 intake templates now prevent verdict leakage. Independent execution groups, non-circular label evidence, adjudication and custodian attestation are still required. The R2 intake remains empty.
 
-### R3 — ICJ triage [12]
+### R3 — ICJ triage [11]
 
 The repository-disjoint Bastet benchmark includes 166 findings from 42 repository groups.
 
@@ -169,4 +169,5 @@ The 9,227-flow held-out Testbed D results were GraphSAGE F1 0.96524/0.96399/0.98
 8. Z. Tan, W. Guo, J. Luo, T. Brierley, J. Singer, and C. Anagnostopoulos, “An Empirical Study of Observability Limits in Advanced Software Supply Chain Attacks,” ACM CCS 2026. https://doi.org/10.1145/3830454.3846623.
 9. Z. Tan, W. Guo, J. Luo, T. Brierley, J. Singer, and C. Anagnostopoulos, *SynthChain-CCS26-AE: SynthChain public v4 artifact dataset*, Zenodo record 23884315 (2026). https://doi.org/10.5281/zenodo.23884315. Check the dataset manifest for component-level rights and limitations.
 10. W. L. Hamilton, R. Ying, and J. Leskovec, “Inductive Representation Learning on Large Graphs,” *Advances in Neural Information Processing Systems 30* (NeurIPS 2017), arXiv:1706.02216.
+11. W.-H. Hsu, W.-H. Wang, C.-Y. Liou, T.-R. Ke, and K. Toyoda, “Bastet: A Fine-Grained Expert-Labeled Dataset for DeFi Smart Contract Vulnerability Detection,” arXiv:2606.03387, 2026. https://doi.org/10.48550/arXiv.2606.03387. This evaluation uses only the limited single-tag export documented in the dataset manifest, not the full paper corpus.
 
