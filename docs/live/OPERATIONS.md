@@ -384,3 +384,18 @@ The latest merged main commit `349c730a6ff8ad78839d8a70108686778b282fff` passed 
 Before a final project sign-off, execute and retain evidence for the following: (1) Python tests and security/contract suite; (2) dashboard lint, typecheck, build and browser E2E; (3) DEMO and LIVE Compose integration in isolation and together; (4) invalid, partial, oversized, duplicate, replayed and conflicting input cases; (5) correlation ambiguity, timestamp quality, clock skew and non-causal edge invariants; (6) repeated worker, database, object-store and broker outage/recovery plus backlog drain; (7) JWT revocation, RLS, broker ACL, S3-prefix and cross-mode denial; (8) dataset licence/hash/label/split admission; and (9) reproducible research baselines/ablations with per-class metrics and uncertainty.
 
 **Release boundary:** local/private Compose is the verified interactive DEMO/LIVE deployment target. Render Free remains a public read-only synthetic showcase. LIVE production remains NO-GO until independently administered off-host recovery and separate-host restore, multi-broker HA, external identity lifecycle, independent security review, operational SLOs and real-data detection evaluation are demonstrated. Do not send customer or sensitive telemetry to the public showcase. No paid resources or billing changes are authorised by this operational plan.
+
+## Render hosted-service observation — 2 January 2027
+
+Read-only inspection of the connected Render workspace found two Chain2Wire services:
+
+| Service | Plan / region | Branch / auto-deploy | Health-check path | Latest live deployment |
+|---|---|---|---|---|
+| [Dashboard](https://chain2wire-soc-dashboard-y299.onrender.com) | Free / Singapore | main / checksPass | /api/health | b5b215f02df3486af704369d40ba4e5261da12ab |
+| [API](https://chain2wire-soc-api-y299.onrender.com) | Free / Singapore | main / checksPass | /healthz | b5b215f02df3486af704369d40ba4e5261da12ab |
+
+Both are one-instance public web services with an IP allow-list of 0.0.0.0/0. The latest Render deployment for each was marked live. GitHub's compare API shows the deployed b5b215f commit is the direct parent of audited main ec02b28 and that the single intervening PR #387 commit changed documentation files only. The deployed application code therefore matches the code tree at that audited main snapshot, even though the deployment SHA itself is b5b215f.
+
+Render returned two sparse CPU/memory sample points around 20:40Z and 20:45Z on 1 January 2027; it returned no HTTP request-count, HTTP latency or instance-count series in that query. The WARN/ERROR application-log query over its returned seven-day window contained no entries. These empty/absent series do not demonstrate alert delivery, complete telemetry coverage, absence of incidents, SLO attainment or tested incident response. No service settings, environment variables, deployments or infrastructure were changed during this inspection.
+
+**Acceptance interpretation:** this confirms a live free-tier showcase deployment and configured platform health-check paths. It does not close C2 production identity/key governance, C4 monitoring/alert/SLO acceptance or C5 authenticated browser/RBAC/tenant/revocation acceptance. The public services remain a showcase, not evidence of production approval.
