@@ -102,3 +102,8 @@ The GraphSAGE mean F1 across three seeds is 0.9725, slightly below matched logis
 Each family was removed and retrained independently across seeds 42/43/44; thresholds were selected on the same validation captures only. The 12 held-out capture groups were paired across arms with 20,000 bootstrap resamples. The flow-volume seed-43 collapse and sign changes in byte-volume effects show substantial seed sensitivity. Do not select a feature family from these test outcomes or claim a general causal feature ranking.
 
 **Interpretation:** the flow-interaction GraphSAGE experiment and its node-feature sensitivity analysis are now executed, but neither supports the central cross-layer provenance hypothesis. TQH-C2 has only a homogeneous endpoint-interaction relation; typed process/file/build/container edge ablations remain undefined here. The primary artifact is valid, but the full workflow must be rerun after PR #386 to restore CESNET checkpoint reuse.
+
+
+## Checkpoint compatibility repair and post-fix rerun
+
+PR #386 merged as `b5b215f02df3486af704369d40ba4e5261da12ab`. It restores `flow-graphsage-seed-42.pt` for the full model while retaining distinct ablation checkpoint names, and adds a regression test. The post-merge exact-main GraphSAGE workflow [#53190235071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071) is in progress at the 2 January 2027 19:52 UTC audit. The prior primary-stage artifact remains valid evidence for the completed ablation stage; the post-fix run must finish to close the end-to-end CESNET consumer path.
