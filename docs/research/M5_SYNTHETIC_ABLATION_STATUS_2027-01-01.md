@@ -4,6 +4,22 @@
 
 **M5 implementation and synthetic mechanism coverage exist; a valid independent M5 research evaluation does not.** The existing M6 synthetic ablation runner exercises provenance matching, deterministic policy triage and gated TTA on repository-owned fixtures. The M4 deterministic-verification workflow exercises Foundry/strace mechanisms. These are implementation/regression evidence, not independent incident detection or analyst-study results.
 
+## Exact PR-head rerun — 1 January 2027
+
+The new CPU-only workflow ran on PR #383 head d126a6ff129f3ce1b7a3741cecf04f7609dd2b9a and passed: [workflow #53173337699](https://github.com/Shrulex/chain2wire-soc/actions/runs/53173337699). Artifact [#18415377153](https://github.com/Shrulex/chain2wire-soc/actions/runs/53173337699/artifacts/18415377153), ZIP SHA-256 85fe5c87b13c00189028a222d407f335fa04c42836a0ad0f139408a319a571ea.
+
+- Fixture: m6-soc-synthetic-v2, 16 scenarios.
+- Fixture SHA-256: a838da1fab7582fb642d7f52155c871a8d6233e2c653625e6a7a852664af782e.
+- Runner: m6-synthetic-ablation-runner-0.2.0, seed 42.
+- Explicit identifier precision/recall/F1: 1.000 / 1.000 / 1.000.
+- Scenario-only precision/recall/F1: 0.875 / 1.000 / 0.933.
+- Score-only triage accuracy: 0.500.
+- Cross-layer/no-verifier triage accuracy: 0.625.
+- Full Investigator/Challenger/Judge fixture accuracy: 1.000; human-review rate: 0.500.
+- Synthetic TTA frozen benign FPR: 1.000; adapted benign FPR: 0.000; frozen/adapted attack recall: 1.000 / 1.000; trusted benign updates: 40.
+
+These figures are deliberately recorded only as fixture-specific deterministic outputs. The synthetic fixture's ground_truth_disposition and link truth are repository-authored scenario labels; the rows are not independent source cases. The 1.000 triad accuracy therefore does not establish external accuracy, false-positive reduction or analyst usefulness. The run is a reproducibility/implementation check and not a confirmatory experiment.
+
 ## What is implemented
 
 - Typed evidence records and explicit-key provenance correlation.
