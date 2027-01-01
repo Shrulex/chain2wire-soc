@@ -4,7 +4,8 @@
 
 ## Dataset and frozen references
 
-- Dataset: SynthChain v4 public release, DOI/record referenced in the frozen R1 protocol.
+- Dataset: SynthChain v4 public release, [Zenodo record 23884315 / DOI 10.5281/zenodo.23884315](https://doi.org/10.5281/zenodo.23884315), latest-version record in the concept DOI lineage.
+- Rights caveat: the record declares CC BY 4.0, but the archive root LICENSE and component-level terms govern reuse. Do not transfer the earlier v1 record's licence statement to the v4 artifact without file-level rights review.
 - Pinned archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
 - Scope: 82,094 step-event rows from SC1, SC2 and SC4.
 - Protocol: `R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md`.
