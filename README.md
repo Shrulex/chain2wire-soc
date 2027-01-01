@@ -547,3 +547,6 @@ The complete DEMO+LIVE Compose acceptance passed on commit `72a9d12713bb3f635b70
 ## Latest LIVE lab acceptance (27 December 2026)
 
 PR #324 retested the 600-second LIVE mixed-load profile after moving blocking ingestion work off the ASGI event loop. Exact-head run [#52078862711](https://github.com/Shrulex/chain2wire-soc/actions/runs/52078862711) recorded 9,600 accepted writes, zero drops, zero failed requests, zero retries, 1,951 reads, p95 22.758 ms and p99 128.839 ms; the worker restarted during burst and all writes persisted exactly once. This is single-host CI evidence, not production certification. The release gate requires all 15 workflows to pass on one exact main SHA.
+
+
+Closeout reconciliation: see [PR #388](https://github.com/Shrulex/chain2wire-soc/pull/388) for the live validation-baseline ledger and the exact research/Track C evidence boundary.
