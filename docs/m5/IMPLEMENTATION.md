@@ -1,6 +1,6 @@
 # M5 Implementation — Explicit Provenance and Dialectical SOC
 
-**Status:** CPU/mock implementation and API in development; research evaluation not yet performed.  
+**Status:** deterministic CPU policy pipeline, SQLite store, API, SARIF export and synthetic mechanism tests are implemented. Independent M5 research evaluation, analyst utility and generalization remain unproven.  
 **Cost boundary:** SQLite and deterministic agent functions are the default. No LLM API, paid database, Neo4j server, hosted queue, or paid VM is required.
 
 ## 1. Purpose

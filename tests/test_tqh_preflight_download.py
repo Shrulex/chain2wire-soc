@@ -53,27 +53,34 @@ def test_download_verified_retries_transient_gateway_timeout(monkeypatch, tmp_pa
     assert not (tmp_path / "fixture.zip.part").exists()
 
 
-def test_download_verified_does_not_retry_permanent_http_errors(monkeypatch, tmp_path):
+def test_download_verified_tries_documented_api_then_direct_record_route(monkeypatch, tmp_path):
+    payload = b"verified API fallback fixture"
     attempts = []
 
-    def fake_urlopen(_request, timeout):
-        attempts.append(timeout)
-        raise urllib.error.HTTPError("https://zenodo.invalid/file", 404, "Not Found", {}, None)
+    def fake_urlopen(request, timeout):
+        attempts.append((request.full_url, timeout))
+        if len(attempts) <= 2:
+            raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+        return _Response(payload)
 
     monkeypatch.setattr(preflight_tqh_c2.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(preflight_tqh_c2.time, "sleep", lambda _seconds: None)
 
-    with pytest.raises(urllib.error.HTTPError) as error:
-        preflight_tqh_c2.download_verified(
-            "missing.zip",
-            "0" * 32,
-            tmp_path,
-        )
+    result = preflight_tqh_c2.download_verified(
+        "fixture.zip",
+        hashlib.md5(payload).hexdigest(),
+        tmp_path,
+    )
 
-    assert error.value.code == 404
-    assert attempts == [90]
-    assert not (tmp_path / "missing.zip").exists()
-    assert not (tmp_path / "missing.zip.part").exists()
+    assert len(attempts) == 3
+    assert attempts[0][0].startswith("https://zenodo.org/records/23905375/files/")
+    assert attempts[1][0] == "https://zenodo.org/api/records/23905375/files/fixture.zip/content"
+    assert attempts[2][0] == "https://zenodo.org/records/23905375/files/fixture.zip"
+    assert all(timeout == 90 for _, timeout in attempts)
+    assert result["url"] == attempts[2][0]
+    assert result["publisher_md5_actual"] == hashlib.md5(payload).hexdigest()
+    assert (tmp_path / "fixture.zip").read_bytes() == payload
+    assert not (tmp_path / "fixture.zip.part").exists()
 
 
 def test_download_verified_rejects_checksum_mismatch_without_promoting_partial_file(monkeypatch, tmp_path):
@@ -90,3 +97,31 @@ def test_download_verified_rejects_checksum_mismatch_without_promoting_partial_f
 
     assert not (tmp_path / "fixture.zip").exists()
     assert not (tmp_path / "fixture.zip.part").exists()
+
+
+
+def test_download_verified_uses_prior_immutable_record_only_after_expected_md5_matches(monkeypatch, tmp_path):
+    payload = b"same publisher-verified archive from prior record version"
+    attempts = []
+
+    def fake_urlopen(request, timeout):
+        attempts.append(request.full_url)
+        if len(attempts) <= 9:
+            raise urllib.error.HTTPError(request.full_url, 500, "Internal Server Error", {}, None)
+        return _Response(payload)
+
+    monkeypatch.setattr(preflight_tqh_c2.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(preflight_tqh_c2.time, "sleep", lambda _seconds: None)
+
+    result = preflight_tqh_c2.download_verified(
+        "fixture.zip",
+        hashlib.md5(payload).hexdigest(),
+        tmp_path,
+    )
+
+    assert len(attempts) == 10
+    assert all("/23905375/" in url for url in attempts[:9])
+    assert attempts[9] == "https://zenodo.org/records/22732327/files/fixture.zip?download=1"
+    assert result["download_source_record_id"] == "22732327"
+    assert result["publisher_md5_actual"] == hashlib.md5(payload).hexdigest()
+    assert result["sha256"] == hashlib.sha256(payload).hexdigest()

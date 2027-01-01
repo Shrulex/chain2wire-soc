@@ -74,6 +74,18 @@ A proper paired graph-vs-tabular comparison must use:
 - unknown labels excluded and listed, never converted to benign;
 - an independent cohort and frozen test predictions.
 
+## Exact-main execution — 2 January 2027
+
+**Exact main SHA:** `f6291ba61df6ed425c2aadc775af8619a3ddc73f`  
+**Workflow:** [Deterministic synthetic SOC ablations #53186899696](https://github.com/Shrulex/chain2wire-soc/actions/runs/53186899696) — passed.  
+**Artifact:** [deterministic-synthetic-soc-ablations #18420296895](https://github.com/Shrulex/chain2wire-soc/actions/runs/53186899696/artifacts/18420296895).  
+**Artifact ZIP digest:** `sha256:4309a39824b37c3d291a9d994a8a5230842ef17a86081c720800aef90ef61400`.  
+**Artifact manifest:** results SHA-256 `36e953bc3263f3ec41eb438cbc7bac4852204091812ec64aae363be20199d255`; summary SHA-256 `48615fa6423736d565cabea52fb3f13c69008630d687a88441d986554f88a5b0`.
+
+The exact-main artifact reproduced the v2 fixture metrics: explicit identifier precision/recall/F1 1.000/1.000/1.000 (14 TP, 0 FP, 0 FN, 2 TN); scenario-only F1 0.933 (2 false links); score-only triage accuracy 0.500; cross-layer without verifier 0.625; full triad 1.000 with 50% human-review routing; synthetic TTA frozen/adapted benign FPR 1.000/0.000 and attack recall 1.000/1.000. The 16 scenario rows are repository-authored and not independent groups. This remains deterministic mechanism/regression evidence, not confirmatory M5 accuracy, operational FPR reduction or analyst utility.
+
+The exact-main artifact confirms reproducibility of the checked-in v2 fixture and runner. It does not close M5-E1–E4 as independent research evaluations, nor R1/R2.
+
 ## Current-main execution status
 
 Exact-main workflow runs on the 1 January 2027 main commit are the authoritative evidence. The CI matrix is recorded in the autonomous ledger and the release gate. Workflow completion, artifacts and hashes must be checked before adding new metrics. Do not copy prior-run numbers into a new snapshot without confirming the exact run head SHA.

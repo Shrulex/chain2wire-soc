@@ -85,7 +85,7 @@ No admitted public-data detection experiment has been executed. Synthetic/regres
 - Report adaptation count, rollback count, benign false-positive change, attack recall after drift, and performance on unreviewed attacks.
 - Current status: code path implemented; no adaptation experiment performed.
 
-## M5 evaluation registrations — not yet executed
+## M5 independent research evaluations — not yet executed
 
 | Experiment | Planned comparison | Primary measures | Status |
 |---|---|---|---|
@@ -96,11 +96,11 @@ No admitted public-data detection experiment has been executed. Synthetic/regres
 
 These entries register future experiments only. No metrics, performance improvements, or benchmark conclusions have been observed.
 
-## M6 ablation registrations — pending CI execution
+## M6 synthetic mechanism ablations — executed on exact main; independent research pending
 
 | Experiment | Comparison | Primary measures | Status |
 |---|---|---|---|
-| M6-E1 provenance | explicit identifier matching vs scenario-only grouping; isolated score-OR comparator on labeled rows | edge precision/recall/F1, false links, binary precision/recall | Implemented; awaiting CI run |
+| M6-E1 provenance | explicit identifier matching vs scenario-only grouping; isolated score-OR comparator on labeled rows | edge precision/recall/F1, false links, binary precision/recall | Executed on v2 synthetic fixture; not research-admitted |
 | M6-E2 triage | score-only vs cross-layer without verifier vs full Investigator/Challenger/Judge | accuracy, false escalation/dismissal, human-review rate, confusion matrix | Implemented; awaiting CI run |
 | M6-E3 gated TTA | frozen normalization vs analyst-confirmed benign feature adaptation | benign FPR, attack recall, accepted/rejected updates | Implemented; awaiting CI run |
 
@@ -178,3 +178,14 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 - Command / metrics: not available until a legal, complete and bounded sample is approved and staged. The current profiler does not accept TAR directly.
 - Status: **planned / not run**. No Chain2Wire detection metric, no OpTC admission and no model training.
 - Gate: if a complete labelled attack/background slice cannot be staged with current free resources and lawful terms, record a negative feasibility result and keep H1 open.
+
+## EXP-20270102-M6-SYNTHETIC-MAIN — exact-main reproducibility
+
+- Git commit SHA: `f6291ba61df6ed425c2aadc775af8619a3ddc73f`.
+- Workflow: [#53186899696](https://github.com/Shrulex/chain2wire-soc/actions/runs/53186899696), passed.
+- Artifact: [#18420296895](https://github.com/Shrulex/chain2wire-soc/actions/runs/53186899696/artifacts/18420296895), ZIP digest `sha256:4309a39824b37c3d291a9d994a8a5230842ef17a86081c720800aef90ef61400`.
+- Fixture: `m6-soc-synthetic-v2`, 16 repository-authored scenarios, SHA-256 `a838da1fab7582fb642d7f52155c871a8d6233e2c653625e6a7a852664af782e`.
+- Explicit identifier link precision/recall/F1: 1.000/1.000/1.000 (14 TP, 0 FP, 0 FN, 2 TN); scenario-only grouping F1 0.933 (2 false links).
+- Triage accuracy: score-only 0.500; cross-layer without verifier 0.625; full deterministic triad 1.000, with 50% routed to human review.
+- Synthetic gated-TTA: benign FPR 1.000 frozen vs 0.000 adapted; attack recall 1.000 in both. Drift was injected, not detected by KSWIN.
+- Interpretation: deterministic fixture regression only; no independent labels, no independent groups, no public-data efficacy, no real SOC FPR reduction and no analyst-utility evidence.

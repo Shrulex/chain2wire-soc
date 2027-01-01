@@ -11,12 +11,15 @@ pytest.importorskip("sklearn")
 import numpy as np
 import pandas as pd
 import torch
+from torch_geometric.data import Data
 from sklearn.preprocessing import StandardScaler
 
 from eval.run_tqh_c2_gnn import (
     _paired_group_bootstrap_f1_difference,
     build_capture_graphs,
     build_tabular_flow_features,
+    _mask_graph_node_features,
+    _train_one_seed,
 )
 from services.wire_ml.flow_gnn import FlowInteractionGraphSAGE
 
@@ -123,3 +126,93 @@ def test_paired_capture_bootstrap_preserves_capture_groups():
     assert result["ci95_lower"] == pytest.approx(1.0)
     assert result["ci95_upper"] == pytest.approx(1.0)
     assert result["probability_delta_positive"] == pytest.approx(1.0)
+
+
+
+def test_node_feature_family_mask_is_applied_to_copy_without_mutating_source():
+    features = np.ones((4, 5), dtype=np.float64)
+    labels = np.array([0, 1, 0, 1])
+    record = build_capture_graphs(_frame(), features, labels)[0]
+    node_scaler = StandardScaler().fit(record.node_features)
+    edge_scaler = StandardScaler().fit(record.edge_features)
+    graph = record.to_data(node_scaler, edge_scaler)
+    original = graph.x.clone()
+
+    masked = _mask_graph_node_features([graph], (1, 1, 0, 0, 1, 1, 1, 1))[0]
+
+    assert torch.equal(graph.x, original)
+    assert torch.all(masked.x[:, 2:4] == 0)
+    assert torch.equal(masked.x[:, [0, 1, 4, 5, 6, 7]], original[:, [0, 1, 4, 5, 6, 7]])
+    assert masked.edge_index.equal(graph.edge_index)
+    assert masked.edge_attr.equal(graph.edge_attr)
+
+
+def test_node_feature_family_mask_rejects_invalid_width_and_all_zero_mask():
+    features = np.ones((4, 5), dtype=np.float64)
+    labels = np.array([0, 1, 0, 1])
+    record = build_capture_graphs(_frame(), features, labels)[0]
+    node_scaler = StandardScaler().fit(record.node_features)
+    edge_scaler = StandardScaler().fit(record.edge_features)
+    graph = record.to_data(node_scaler, edge_scaler)
+
+    with pytest.raises(ValueError, match="8 binary values"):
+        _mask_graph_node_features([graph], (1, 1))
+    with pytest.raises(ValueError, match="at least one node feature"):
+        _mask_graph_node_features([graph], (0, 0, 0, 0, 0, 0, 0, 0))
+
+
+
+def _toy_capture_graph(capture_id: str) -> Data:
+    return Data(
+        x=torch.tensor([
+            [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+            [0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1],
+            [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+            [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2],
+        ], dtype=torch.float32),
+        edge_index=torch.tensor([[0, 1, 2, 3], [1, 2, 3, 0]], dtype=torch.long),
+        edge_label_index=torch.tensor([[0, 1, 2, 3], [1, 2, 3, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([
+            [0.1, 0.2, 0.3, 0.4, 0.5],
+            [0.5, 0.4, 0.3, 0.2, 0.1],
+            [0.2, 0.3, 0.4, 0.5, 0.6],
+            [0.6, 0.5, 0.4, 0.3, 0.2],
+        ], dtype=torch.float32),
+        y=torch.tensor([0.0, 1.0, 0.0, 1.0], dtype=torch.float32),
+        num_nodes=4,
+        capture_id=capture_id,
+    )
+
+
+def test_seed_training_executes_node_feature_ablation_with_frozen_test_groups(tmp_path):
+    train = [_toy_capture_graph("train-a"), _toy_capture_graph("train-b")]
+    validation = [_toy_capture_graph("validation-a")]
+    test = [_toy_capture_graph("test-a"), _toy_capture_graph("test-b")]
+
+    result = _train_one_seed(
+        train,
+        validation,
+        test,
+        seed=42,
+        args={
+            "hidden_dim": 8,
+            "dropout": 0.0,
+            "learning_rate": 0.001,
+            "weight_decay": 0.0,
+            "batch_size": 2,
+            "epochs": 2,
+            "early_stopping_patience": 2,
+        },
+        output_dir=tmp_path,
+        scaler_metadata={"node_mean": [0.0] * 8, "node_scale": [1.0] * 8,
+                         "edge_mean": [0.0] * 5, "edge_scale": [1.0] * 5},
+        dataset_hashes=[],
+        node_feature_mask=(1, 1, 0, 0, 1, 1, 1, 1),
+        ablation_name="minus-byte-volume",
+    )
+
+    assert result["ablation_name"] == "minus-byte-volume"
+    assert result["node_feature_mask"] == [1, 1, 0, 0, 1, 1, 1, 1]
+    assert result["test_groups"] == ["test-a"] * 4 + ["test-b"] * 4
+    assert result["checkpoint_sha256"]
+    assert (tmp_path / result["checkpoint"]).is_file()

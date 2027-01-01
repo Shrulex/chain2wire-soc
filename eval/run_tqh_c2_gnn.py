@@ -53,6 +53,15 @@ NODE_FEATURE_NAMES = [
     "log_unique_peers", "log_unique_ports", "log_mean_duration",
     "log_mean_packets_per_second",
 ]
+# Pre-registered TQH-C2 node-feature families. The graph has one homogeneous
+# endpoint-interaction relation, so process/file/build edge-type ablations are
+# not semantically defined for this dataset.
+NODE_FEATURE_ABLATION_GROUPS = {
+    "flow_volume": (0, 1),
+    "byte_volume": (2, 3),
+    "endpoint_diversity": (4, 5),
+    "duration_rate": (6, 7),
+}
 TABULAR_FEATURE_NAMES = [
     *[f"edge_{name}" for name in EDGE_FEATURE_NAMES],
     *[f"source_{name}" for name in NODE_FEATURE_NAMES],
@@ -291,6 +300,26 @@ def _collect_tabular_flow_data(graphs: list[Data]) -> tuple[np.ndarray, np.ndarr
     )
 
 
+def _mask_graph_node_features(
+    graphs: list[Data], feature_mask: list[int] | tuple[int, ...]
+) -> list[Data]:
+    """Return graph copies with a fixed node-feature family mask applied."""
+    mask_values = tuple(int(value) for value in feature_mask)
+    if len(mask_values) != NODE_FEATURE_DIM or any(value not in (0, 1) for value in mask_values):
+        raise ValueError(f"feature_mask must contain {NODE_FEATURE_DIM} binary values")
+    if not any(mask_values):
+        raise ValueError("at least one node feature must remain enabled")
+    masked: list[Data] = []
+    for graph in graphs:
+        if graph.x.ndim != 2 or graph.x.shape[1] != NODE_FEATURE_DIM:
+            raise ValueError("graph node feature width does not match the frozen schema")
+        clone = graph.clone()
+        mask = torch.tensor(mask_values, dtype=clone.x.dtype, device=clone.x.device)
+        clone.x = clone.x * mask.view(1, -1)
+        masked.append(clone)
+    return masked
+
+
 def _paired_group_bootstrap_f1_difference(
     labels: np.ndarray,
     groups: np.ndarray,
@@ -373,7 +402,13 @@ def _train_one_seed(
     output_dir: Path,
     scaler_metadata: dict[str, list[float]],
     dataset_hashes: list[dict[str, Any]],
+    node_feature_mask: list[int] | tuple[int, ...] | None = None,
+    ablation_name: str = "full",
 ) -> dict[str, Any]:
+    feature_mask = tuple(node_feature_mask or (1,) * NODE_FEATURE_DIM)
+    train_graphs = _mask_graph_node_features(train_graphs, feature_mask)
+    validation_graphs = _mask_graph_node_features(validation_graphs, feature_mask)
+    test_graphs = _mask_graph_node_features(test_graphs, feature_mask)
     torch.manual_seed(seed)
     np.random.seed(seed)
     random.seed(seed)
@@ -442,12 +477,14 @@ def _train_one_seed(
     )
     test_probs, test_y, test_groups = _evaluate_graphs(test_graphs, model, device)
     predictions = test_probs >= threshold
-    checkpoint_path = output_dir / f"flow-graphsage-seed-{seed}.pt"
+    checkpoint_path = output_dir / f"flow-graphsage-{ablation_name}-seed-{seed}.pt"
     torch.save({
         "model_state_dict": model.state_dict(),
         "metadata": {
             "model": "flow-interaction-graphsage-v1",
             "seed": seed,
+            "ablation_name": ablation_name,
+            "node_feature_mask": list(feature_mask),
             "best_epoch": best_epoch,
             "best_validation_average_precision": best_ap,
             "validation_threshold": threshold,
@@ -461,6 +498,8 @@ def _train_one_seed(
     }, checkpoint_path)
     result = {
         "seed": seed,
+        "ablation_name": ablation_name,
+        "node_feature_mask": list(feature_mask),
         "best_epoch": best_epoch,
         "best_validation_average_precision": best_ap,
         "validation_threshold": threshold,
@@ -649,9 +688,52 @@ def run() -> dict[str, Any]:
                 "edge_mean": edge_scaler.mean_.tolist(), "edge_scale": edge_scaler.scale_.tolist(),
             },
             dataset_hashes=downloads,
+            ablation_name="full",
         )
         for seed in SEEDS
     ]
+    feature_ablation_results: dict[str, Any] = {}
+    full_by_seed = {int(item["seed"]): item for item in seed_results}
+    for family_name, excluded_indices in NODE_FEATURE_ABLATION_GROUPS.items():
+        mask = [0 if index in excluded_indices else 1 for index in range(NODE_FEATURE_DIM)]
+        per_seed_results: list[dict[str, Any]] = []
+        for seed in SEEDS:
+            ablated = _train_one_seed(
+                train_graphs, validation_graphs, test_graphs,
+                seed=seed, args=config, output_dir=OUTPUT,
+                scaler_metadata={
+                    "node_mean": node_scaler.mean_.tolist(), "node_scale": node_scaler.scale_.tolist(),
+                    "edge_mean": edge_scaler.mean_.tolist(), "edge_scale": edge_scaler.scale_.tolist(),
+                },
+                dataset_hashes=downloads,
+                node_feature_mask=mask,
+                ablation_name=f"minus-{family_name}",
+            )
+            full = full_by_seed[seed]
+            paired_delta = _paired_group_bootstrap_f1_difference(
+                np.asarray(full["test_labels"], dtype=np.int64),
+                np.asarray(full["test_groups"]),
+                np.asarray(ablated["test_predictions"], dtype=np.float64),
+                float(ablated["validation_threshold"]),
+                np.asarray(full["test_predictions"], dtype=np.float64),
+                float(full["validation_threshold"]),
+            )
+            per_seed_results.append({
+                "seed": seed,
+                "excluded_feature_family": family_name,
+                "excluded_feature_names": [NODE_FEATURE_NAMES[index] for index in excluded_indices],
+                "remaining_feature_names": [
+                    NODE_FEATURE_NAMES[index] for index, enabled in enumerate(mask) if enabled
+                ],
+                "validation_threshold": ablated["validation_threshold"],
+                "test_average_precision": ablated["test_average_precision"],
+                "test_metrics": ablated["test_metrics"],
+                "test_group_bootstrap_95": ablated["test_group_bootstrap_95"],
+                "paired_group_bootstrap_f1_delta_ablation_minus_full": paired_delta,
+                "checkpoint": ablated["checkpoint"],
+                "checkpoint_sha256": ablated["checkpoint_sha256"],
+            })
+        feature_ablation_results[family_name] = per_seed_results
     paired_tabular_comparisons: dict[str, dict[str, Any]] = {}
     for seed_result in seed_results:
         per_seed: dict[str, Any] = {}
@@ -721,6 +803,18 @@ def run() -> dict[str, Any]:
             "threshold_rule": "max validation recall subject to validation FPR <= 0.05",
         },
         "graphsage_seeds": seed_results,
+        "node_feature_family_ablations": feature_ablation_results,
+        "node_feature_ablation_protocol": {
+            "families": {
+                name: [NODE_FEATURE_NAMES[index] for index in indices]
+                for name, indices in NODE_FEATURE_ABLATION_GROUPS.items()
+            },
+            "training": "Each ablation is retrained from scratch on the same capture-disjoint training groups and seed as the full model.",
+            "threshold": "Selected independently on the same validation groups using max recall subject to FPR <= 0.05.",
+            "test_use": "Held-out Testbed D is used once for final paired reporting; no feature family or threshold is selected from test results.",
+            "inference": "Paired bootstrap resamples the same 12 capture groups for ablated and full predictions.",
+            "scope_limit": "TQH-C2 has one homogeneous endpoint-interaction relation; these are node-feature-family ablations, not cross-layer provenance or typed edge-family ablations.",
+        },
         "limitations": [
             "Controlled testbed transport/profile holdout, not enterprise network traffic.",
             "Testbed D shares the Merlin C2 family with Testbed B; this is a cross-profile test, not a fully independent adversary.",
