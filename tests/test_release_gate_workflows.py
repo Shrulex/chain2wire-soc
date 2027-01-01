@@ -1,4 +1,4 @@
-"""Keep every main-push acceptance workflow behind the immutable RC gate."""
+"""Keep every main-push acceptance workflow behind the release-candidate gate."""
 from __future__ import annotations
 
 import re
@@ -95,17 +95,45 @@ def test_every_main_push_workflow_retriggers_the_release_gate() -> None:
         )
 
 
-def test_release_gate_uses_a_new_immutable_prerelease_tag() -> None:
+def test_release_gate_workflow_run_subscriptions_are_unique() -> None:
+    release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
+    lines = release_workflow.splitlines()
+    start = lines.index("  workflow_run:")
+    workflows_line = next(
+        index for index in range(start + 1, len(lines))
+        if lines[index] == "    workflows:"
+    )
+    types_line = next(
+        index for index in range(workflows_line + 1, len(lines))
+        if lines[index] == "    types: [completed]"
+    )
+    subscriptions = [
+        line.removeprefix("      - ").strip()
+        for line in lines[workflows_line + 1 : types_line]
+        if line.startswith("      - ")
+    ]
+    assert subscriptions, "the release gate must subscribe to workflows"
+    assert len(subscriptions) == len(set(subscriptions)), (
+        "the release gate must subscribe to each workflow exactly once"
+    )
+
+
+def test_release_candidate_tag_is_selected_dynamically_and_is_never_moved() -> None:
     release_workflow = (WORKFLOW_DIR / "release-tag.yml").read_text(encoding="utf-8")
     notes = (ROOT / "docs" / "release" / "V1.0.0_RC_NOTES.md").read_text(encoding="utf-8")
     script = (ROOT / "scripts" / "create_lab_release_tag.sh").read_text(encoding="utf-8")
-    invocation = re.search(r'create_lab_release_tag\.sh[^\n]*"([^"]+)"\s*$', release_workflow, re.MULTILINE)
-    publish_tag = re.search(r'^\s+tag="([^"]+)"$', release_workflow, re.MULTILINE)
-    default_tag = re.search(r'TAG_NAME="\$\{2:-([^}]+)\}"', script)
 
-    assert invocation and publish_tag and default_tag
-    assert invocation.group(1) == publish_tag.group(1) == default_tag.group(1) == "v1.0.0-rc.7"
-    assert notes.startswith("# Chain2Wire-SOC v1.0.0-rc.7")
-    assert "git checkout v1.0.0-rc.7" in notes
-    assert "git checkout v1.0.0-rc.5" not in notes
+    assert 'scripts/create_lab_release_tag.sh "${{ github.event.workflow_run.head_sha }}"' in release_workflow
+    assert 'tag="${{ steps.release_gate.outputs.tag }}"' in release_workflow
+    assert 'echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"' in script
+    assert "Refusing to move existing tag" in script
+    assert 'if [[ "$existing" != "$TARGET_SHA" ]]' in script
+    assert 'git tag -a "$TAG_NAME" "$TARGET_SHA"' in script
+    assert "next_lab_release_tag.py" in script
+    assert "concurrency:" in release_workflow
+    assert "group: chain2wire-lab-release-tag" in release_workflow
+    assert "gh release create \"$tag\" --verify-tag" in release_workflow
+    assert "@RELEASE_TAG@" in notes
+    assert "git checkout @RELEASE_TAG@" in notes
+    assert "release already exists" not in release_workflow.lower() or "preserving" in release_workflow.lower()
     assert "production" in notes.lower() and "NO-GO" in notes
