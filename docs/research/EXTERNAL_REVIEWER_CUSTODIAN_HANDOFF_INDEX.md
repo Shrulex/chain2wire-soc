@@ -2,7 +2,7 @@
 
 **Purpose:** hand off the frozen external-validation protocols and materials to independent reviewers/custodians. This is a coordination index only. No external review, independent label, custodian attestation or dataset admission is claimed.
 
-**Repository baseline for this packet:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). The exact-main matrix has 16 push workflows: 12 successful, 3 in progress, 1 pending, 0 failed at 19:52 UTC. Reconfirm final workflow/artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers. PR #386 merged the GraphSAGE checkpoint compatibility fix; the exact-main rerun is still in progress. R1 publisher request is prepared but not sent or answered; R2 independent reviewer/custodian returns and attestation have not been received.
+**Repository baseline for this packet:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). The exact-main matrix has 16 push workflows: 13 successful, 3 in progress, 0 pending, 0 failed at 20:00 UTC. Reconfirm final workflow/artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers. PR #386 merged the GraphSAGE checkpoint compatibility fix; the exact-main rerun is still in progress. R1 publisher request is prepared but not sent or answered; R2 independent reviewer/custodian returns and attestation have not been received.
 
 ## Additional closeout handoff artifacts — 1 January 2027
 
