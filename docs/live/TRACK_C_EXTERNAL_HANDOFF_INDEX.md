@@ -1,6 +1,6 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (1 January 2027, 17:35 UTC; 14/15 exact-main push workflows passed and one remained in progress (Bastet ICJ): Dual-runtime Compose and Bastet ICJ). This is the pre-PR-#383 baseline; re-confirm the latest `main` SHA, release tag, image digests and CI runs before any external engagement. This index remains a handoff checklist, not production acceptance. This index is a handoff checklist, not production acceptance.
+**Audit baseline:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (1 January 2027, 17:35 UTC; 15/15 exact-main push workflows passed; no workflows remained in progress or failed: Dual-runtime Compose and Bastet ICJ). This is the pre-PR-#383 baseline; re-confirm the latest `main` SHA, release tag, image digests and CI runs before any external engagement. This index remains a handoff checklist, not production acceptance. This index is a handoff checklist, not production acceptance.
 
 ## C1 — Independent security assessment
 
