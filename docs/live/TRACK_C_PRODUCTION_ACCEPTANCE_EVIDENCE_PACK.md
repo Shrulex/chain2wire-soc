@@ -10,6 +10,8 @@
 Current main: `a9abc98ccb474273fb3d4523e314c965a54f038e` after PR #382. Thirteen of fifteen exact-main push workflows passed; Dual-runtime Compose and Bastet ICJ remained in progress. The release gate waits for every exact-main push workflow and zero open PRs. PR #383 remains open. The historical 663d31c5 15/15 result is not current-main evidence.
 
 New repository-side handoff artifacts:
+- [Exact-main DEMO/LIVE Compose integration evidence](../validation/DUAL_RUNTIME_EXACT_MAIN_ACCEPTANCE_2027-01-01.md) — 10-minute LIVE mixed-load test, worker restart and post-restart drain verification.
+
 - [Independent security assessor handoff](SECURITY_ASSESSMENT_HANDOFF.md)
 - [LIVE monitoring and incident-response runbook](INCIDENT_RESPONSE_AND_MONITORING_RUNBOOK.md)
 - [C1–C6 external acceptance index](TRACK_C_EXTERNAL_HANDOFF_INDEX.md)
