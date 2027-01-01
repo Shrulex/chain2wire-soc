@@ -6,7 +6,7 @@
 
 **PR closeout:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 closed unmerged as superseded. PR #386 restores the stable full GraphSAGE checkpoint filename after the downstream CESNET consumer regression; the current-main GraphSAGE rerun is in progress.
 
-**Release:** RC.7 remains latest and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 is published. The guarded release workflow must wait for every exact-main push workflow and all release gates.
+**Release:** RC.7 remains latest and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 is published. Release gate [#53191084569](https://github.com/Shrulex/chain2wire-soc/actions/runs/53191084569) correctly refused to tag the stale `baf1fa26` snapshot after main had advanced to `b5b215f0`; no tag was moved or created. The exact-main `b5b215f0` gate remains contingent on all workflows and the open documentation PR. The guarded release workflow must wait for every exact-main push workflow and all release gates.
 
 **Research:** M6 synthetic ablations passed on exact main twice with identical fixture, results and summary content hashes. TQH-C2 feature-family ablations produced a primary-stage artifact on `baf1fa26`; the downstream CESNET consumer failed on a checkpoint-name mismatch, now fixed by PR #386 and rerunning. The matched-feature results show no stable GraphSAGE advantage. R1/R2 remain externally blocked; TQH-C2 does not test cross-layer PR/build/container provenance.
 
