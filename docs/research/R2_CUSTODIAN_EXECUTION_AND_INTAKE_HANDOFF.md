@@ -72,10 +72,9 @@ The custodian must state who had access to each file and confirm the reviewers d
 
 Use the frozen command definitions in `EXTERNAL_VALIDATION_RUNBOOK.md` and `R2_SCORING_AND_CUSTODIAN_HANDOFF.md`:
 
-- `python -m eval.validate_r2_reviewer_pair`
-- `python -m eval.validate_r2_adjudication_intake`
-- `python -m eval.validate_r2_adjudication_intake` with the returned adjudication packet as specified by the validator interface.
-- `python -m eval.score_r2_verifier_ablation`
+- `python -m eval.validate_r2_reviewer_pair --reviewer-1 path/to/reviewer-1.csv --reviewer-2 path/to/reviewer-2.csv --output artifacts/research/r2-review-agreement.json`
+- `python -m eval.validate_r2_adjudication_intake --csv path/to/frozen-intake.csv --protocol docs/research/R2_INDEPENDENT_ADJUDICATION_PROTOCOL.md --output artifacts/research/r2-intake-validation.json`
+- `python -m eval.score_r2_verifier_ablation --help` to inspect the scorer's required intake, protocol, attestation and prediction paths before any scoring attempt.
 
 Run metadata validators before scoring. The scorer must reject missing custodian attestation, mismatched hashes, missing arms, non-test predictions, duplicated groups and underpowered classes.
 
