@@ -1,6 +1,6 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:** `663d31c5ccd56cc061fcdbb6932859dc3ef9583d` (31 December 2026). Reconfirm the latest `main` SHA, release tag, image digests and CI runs before any external engagement. This index is a handoff checklist, not production acceptance.
+**Audit baseline:** `df6801c1dfe05b7433f446bbc24353a26b912580` (1 January 2027; 13/16 main workflows passed and three remained in progress at the audit timestamp). Reconfirm the latest `main` SHA, release tag, image digests and CI runs before any external engagement. This index is a handoff checklist, not production acceptance.
 
 ## C1 — Independent security assessment
 
