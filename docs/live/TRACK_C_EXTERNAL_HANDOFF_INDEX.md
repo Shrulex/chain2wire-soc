@@ -1,6 +1,6 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (1 January 2027, 17:35 UTC; 15/15 exact-main push workflows passed; no workflows remained in progress or failed: Dual-runtime Compose and Bastet ICJ). This is the pre-PR-#383 baseline; re-confirm the latest `main` SHA, release tag, image digests and CI runs before any external engagement. This index remains a handoff checklist, not production acceptance. This index is a handoff checklist, not production acceptance.
+**Audit baseline:** main `f6291ba61df6ed425c2aadc775af8619a3ddc73f` (2 January 2027). The exact-main matrix currently has 17 push workflows (15 mandatory plus two additional): 13 successful and four in progress. The TTA and GraphSAGE attempts were rerun after transient Zenodo HTTP 500 errors; Compose LIVE and Bastet are still in progress. [Release gate #53187211516](https://github.com/Shrulex/chain2wire-soc/actions/runs/53187211516) correctly waited; no RC.8 was created. RC.7 remains the latest candidate. This index is a handoff checklist, not production acceptance.
 
 ## C1 — Independent security assessment
 
