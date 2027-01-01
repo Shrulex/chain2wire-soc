@@ -281,7 +281,7 @@ At the time of this snapshot, the following exact-main jobs were still running: 
 
 ### Render deployment recheck
 
-Render service settings were re-read on 30 December 2026 at 19:52 UTC; no settings or deployments were changed by this review.
+Render service settings were re-read on 30 December 2026 at 20:00 UTC; no settings or deployments were changed by this review.
 
 - Dashboard: `srv-dcd9ut3l550s73cnl4mg`, Free plan, Singapore, one instance, public IP allow-list `0.0.0.0/0`, [URL](https://chain2wire-soc-dashboard-y299.onrender.com). Latest observed successful deploy event references `a66642fe80a14379405f66a683e52caa4d1be224` at 18:33:23 UTC.
 - API: `srv-dcd9udbl550s73cnj040`, Free plan, Singapore, one instance, public IP allow-list `0.0.0.0/0`, [URL](https://chain2wire-soc-api-y299.onrender.com). Latest observed successful deploy event references the same `a66642fe80a14379405f66a683e52caa4d1be224` at 18:33:28 UTC.
