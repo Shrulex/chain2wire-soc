@@ -27,6 +27,19 @@ No admitted public-data detection experiment has been executed. Synthetic/regres
 - Status: planned / running / completed / failed / invalidated
 
 
+## EXP-20270101-M6-SYNTHETIC — deterministic SOC ablation reproducibility
+
+- Hypothesis: the fixed repository-owned scenario fixture deterministically exercises explicit-identifier provenance, Investigator/Challenger/Judge triage and gated-TTA policy branches.
+- Ablation family: synthetic mechanism/regression only; not a public-data detector benchmark.
+- Git commit SHA: PR #383 head `d126a6ff129f3ce1b7a3741cecf04f7609dd2b9a` (the workflow was repeated after documentation-only edits).
+- Dataset: `eval/fixtures/m6_soc_scenarios.json`, fixture version `m6-soc-synthetic-v2`, 16 scenarios.
+- Fixture SHA-256: `a838da1fab7582fb642d7f52155c871a8d6233e2c653625e6a7a852664af782e`.
+- Workflow: [#53173337699](https://github.com/Shrulex/chain2wire-soc/actions/runs/53173337699), PR-head run passed; artifact [#18415377153](https://github.com/Shrulex/chain2wire-soc/actions/runs/53173337699/artifacts/18415377153), ZIP SHA-256 `85fe5c87b13c00189028a222d407f335fa04c42836a0ad0f139408a319a571ea`.
+- Runner: `m6-synthetic-ablation-runner-0.2.0`, seed 42.
+- Results: explicit identifier precision/recall/F1 1.000/1.000/1.000; scenario-only 0.875/1.000/0.933; score-only triage accuracy 0.500; cross-layer/no-verifier 0.625; full triad 1.000 with 50% human-review rate; synthetic TTA frozen/adapted benign FPR 1.000/0.000 and recall 1.000/1.000.
+- Interpretation: repository-authored fixture labels and 16 rows are not independent groups. These are code-path/regression outputs, not accuracy, FPR reduction, analyst utility or central-hypothesis evidence.
+- Status: **executed; synthetic-only; not research-admitted**.
+
 ## M2 planned runs (not yet executed)
 
 ### Planned GNN run — R-GCN + relation-specific GATv2
