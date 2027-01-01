@@ -2,10 +2,10 @@
 
 **Repository evidence snapshot:**
 
-**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **14 completed successfully, 3 were still in progress, 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
+**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **16 completed successfully, 1 was still in progress (Bastet/ICJ #53199098722), 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
 
 - PR #387 merged as ec02b28eb751a10737966e71e48b36063e408dd2; closeout PR #388 was open at this snapshot.
-- The guarded release workflow is waiting; RC.7 remains latest and RC.8 has not been published.
+- The latest guarded release workflow [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) is WAITING on Bastet/ICJ #53199098722; the publish step was skipped. RC.7 remains latest and RC.8 has not been published.
 - LIVE TTA stays disabled in scoring (LIVE_TTA_INITIAL_MEAN and LIVE_TTA_FEATURE_NAMES unset) until normalization compatibility and independent efficacy are validated.
 - The LIVE TTA quarantine control is a separate opt-in PostgreSQL API/control plane, not permission to enable adaptation or a demonstrated detection benefit.
 - Repository/lab acceptance does not satisfy Track C operator acceptance.

@@ -1,8 +1,8 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:** main ec02b28eb751a10737966e71e48b36063e408dd2 after PR #387. At the observed snapshot 17 exact-SHA push runs existed (14 success, 3 in progress; 0 pending/failed). All run links and outcomes are in [the repository Actions history](https://github.com/Shrulex/chain2wire-soc/actions). PR #388 was open at snapshot; branch protection and rulesets are disabled.
+**Audit baseline:** main ec02b28eb751a10737966e71e48b36063e408dd2 after PR #387. At the observed snapshot 17 exact-SHA push runs existed (16 success, 1 in progress (Bastet/ICJ #53199098722); 0 pending/failed). All run links and outcomes are in [the repository Actions history](https://github.com/Shrulex/chain2wire-soc/actions). PR #388 was open at snapshot; branch protection and rulesets are disabled.
 
-**Release:** RC.7 is latest (target 9cb2db493f14fdb93ff1a53d33a380693114c9b9, unsigned, immutable=false); RC.8 absent. Gate [#53199421900](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199421900) waited for Dual-runtime Compose; publish skipped.
+**Release:** RC.7 is latest (target 9cb2db493f14fdb93ff1a53d33a380693114c9b9, unsigned, immutable=false); RC.8 absent. Gate [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) waits for Bastet/ICJ #53199098722; GraphSAGE and Dual-runtime Compose subsequently passed; publish skipped.
 
 **Research:** R1 request prepared but not sent/responded; R2 custodian handoff prepared but no independent groups/reviews/attestation received. R3/R4 negative findings preserved. Graph results are not evidence of the cross-layer thesis. M5/M6 synthetic only.
 

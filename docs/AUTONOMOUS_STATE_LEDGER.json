@@ -765,7 +765,7 @@
       {
         "workflow": "Dual-runtime Compose integration",
         "run_id": 53199098857,
-        "status": "in_progress",
+        "status": "success",
         "head_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
         "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098857"
       },
@@ -875,7 +875,7 @@
         "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680"
       }
     ],
-    "snapshot_note": "At later 2 January observation, GraphSAGE and Dual-runtime Compose had completed; only Bastet #53199098722 remained in progress. All 17 runs retained exact head SHA ec02b28..."
+    "snapshot_note": "Later 2 January poll: all 17 runs exact head SHA ec02b28..., 16 success, Bastet #53199098722 still in progress, 0 pending/failed."
   },
   "current_main_ci_matrix_summary": {
     "workflow_count": 17,
@@ -886,8 +886,8 @@
     "head_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
     "mandatory_release_workflows": 15,
     "additional_push_workflows": 2,
-    "release_gate_run_id": 53199421900,
-    "release_gate_state": "WAITING; Dual-runtime Compose run 53199098857 was in progress; publish skipped"
+    "release_gate_run_id": 53200926984,
+    "release_gate_state": "WAITING; Bastet #53199098722 in progress; publish skipped"
   },
   "last_source_validation_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
   "current_main_head_resolution": {
@@ -898,7 +898,7 @@
     },
     "pr388": {
       "state": "open",
-      "head_sha": "9120027ead96f6b86e249f32c0182e7c5a39b16c"
+      "head_sha": "c40748975ee4940e7c09a52b298cdf0d79093ccc"
     },
     "branch_protection": {
       "enabled": false,
@@ -941,7 +941,6 @@
       "artifact_zip_sha256": "2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136",
       "report_sha256": "2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1",
       "matched_baseline_sha256": "f465976ee4d725bf2ddf6000a9a44123158e1cb624648bc3e4014f1b169e6fea",
-      "predictions_sha256": "75ab7831a3625a92c2e14e57413e5fb97f301944ee2bf2a8524d072200c0a477",
       "checkpoint_count": 15,
       "checkpoint_hashes_verified": true,
       "seed_f1": [
@@ -952,7 +951,9 @@
       "matched_logistic_f1": 0.976056338,
       "matched_hgb_f1": 0.9554277498,
       "interpretation": "seed-sensitive; no stable GraphSAGE advantage over matched baselines"
-    }
+    },
+    "release_gate_run_id": 53200926984,
+    "release_gate_state": "WAITING; main Bastet/ICJ workflow #53199098722 in progress; publish skipped"
   },
   "previous_main_matrix_at_14_of_17": {
     "workflow_count": 17,

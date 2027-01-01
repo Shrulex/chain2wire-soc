@@ -217,7 +217,7 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 ## EXP-20270102-EC02 — exact-main artifact and CI audit snapshot
 
 - **Main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2`.
-- **CI scope:** 17 push-triggered workflows returned at observation; all had exact head SHA `ec02b28eb751a10737966e71e48b36063e408dd2`; 14 success, 3 in progress, 0 pending, 0 failed. Outstanding: GraphSAGE #53199098856, Bastet/ICJ #53199098722, Dual-runtime Compose #53199098857. The run table is maintained in README and the execution ledger.
+- **CI scope:** 17 push-triggered workflows returned at observation; all had exact head SHA `ec02b28eb751a10737966e71e48b36063e408dd2`; 16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed. GraphSAGE #53199098856 and Dual-runtime Compose #53199098857 subsequently passed. The run table is maintained in README and the execution ledger.
 - **R4:** workflow #53199098633 passed; artifact ZIP SHA-256 `61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae`; held-out recall 2.2912%, FPR 1.3384%, precision 26.0116%, F1 0.0421. No detection lift; TTA disabled.
 - **M6:** workflow #53199098719 passed; artifact ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`; fixture/results/summary hashes are recorded in the manifest and M5 status report. Synthetic-only mechanism evidence.
 - **GraphSAGE and ICJ:** new exact-main workflows were still in progress; no result is inferred or scored from incomplete runs.
@@ -237,3 +237,8 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 - Feature-family ablation effects vary by seed; e.g. removing flow-volume features yields F1 deltas -0.0276, -0.8022, +0.0150 across seeds 42/43/44. No stable feature-family importance claim.
 - CESNET: known-service benign only, 80,013 flows, no attack labels; GraphSAGE frozen FPR 78.8984%, calibrated 4.8193% vs edge-logistic 4.8143%; attack recall not estimable.
 - Interpretation: checkpoint compatibility fixed and exact-main run passed, but graph advantage remains seed-sensitive/inconclusive; Testbed D shares the Merlin C2 family with train Testbed B and does not test the central cross-layer provenance graph.
+
+
+## EXP-20270102-EC02-CI-POLL — completed exact-main follow-up
+
+At a later poll, GraphSAGE #53199098856 and Dual-runtime Compose #53199098857 completed successfully on exact main `ec02b28eb751a10737966e71e48b36063e408dd2`. The matrix advanced to 16/17 success; only Bastet/ICJ #53199098722 remained in progress. Release-gate run [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) explicitly recorded WAITING for that run and skipped publication. This is not a failed run, but it also does not count as release success.

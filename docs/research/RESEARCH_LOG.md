@@ -560,3 +560,10 @@
 - **Results:** GraphSAGE F1 seeds 42/43/44 = 0.96524/0.96399/0.98816; matched logistic 0.97606; matched HGB 0.95543. Paired 12-capture, 20k bootstrap intervals show GraphSAGE underperforms logistic for seed43, exceeds for seed44, is inconclusive for seed42; all HGB intervals cross zero. Feature-family ablation directions also vary by seed.
 - **CESNET:** 80,013 known-service benign flows, no attack labels. Frozen GraphSAGE FPR 78.8984%; temporal-calibrated 4.8193% vs edge-logistic 4.8143%. Attack recall not estimable.
 - **Decision:** prior checkpoint-compatibility orchestration defect is fixed and exact-main run is complete. Graph superiority is not supported robustly. This endpoint-flow graph is not the cross-layer PR/build/container provenance graph. R1/R2 remain external blockers.
+
+
+## 2027-01-02 — later main-workflow poll after GraphSAGE/Compose completion
+
+- Main remained `ec02b28eb751a10737966e71e48b36063e408dd2`; 16/17 push-triggered workflows were successful and Bastet/ICJ #53199098722 remained in progress. GraphSAGE #53199098856 and Dual-runtime Compose #53199098857 completed successfully. No main-push failure or pending workflow was observed.
+- Latest release gate [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) returned WAITING on the still-running Bastet/ICJ workflow; publication step skipped; no RC.8.
+- PR #388 current head `c40748975ee4940e7c09a52b298cdf0d79093ccc`; its new-head PR checks must complete before merge. The PR remains documentation-only and has no independent review submission; branch protection/rulesets remain disabled.

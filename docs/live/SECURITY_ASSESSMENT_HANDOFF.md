@@ -2,9 +2,9 @@
 
 **Status:** preparation package only. No independent penetration test, security sign-off, customer environment access or retest is represented by this document.
 
-**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **14 completed successfully, 3 were still in progress, 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
+**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **16 completed successfully, 1 was still in progress (Bastet/ICJ #53199098722), 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
 
-PR #387 is merged; PR #388 was the outstanding documentation closeout at this snapshot. Branch protection and rulesets are disabled, so do not interpret merge availability as independent approval. The release target is not current main; RC.7 remains unsigned and non-immutable, and no RC.8 was published.
+PR #387 is merged; PR #388 is the outstanding documentation closeout (latest observed head c40748975ee4940e7c09a52b298cdf0d79093ccc). Branch protection and rulesets are disabled, so do not interpret merge availability as independent approval. The release target is not current main; RC.7 remains unsigned and non-immutable, and no RC.8 was published.
 
 **Assessment boundary:** this packet is preparatory only. There is no independent penetration test, deployed customer environment assessment, signed report, finding register or retest evidence in the repository.
 
