@@ -2,6 +2,19 @@
 
 **Audited main parent SHA:** ec02b28eb751a10737966e71e48b36063e408dd2.
 
+## Live repository snapshot — 2 January 2027, 06:44 UTC
+
+- Current main: `995eccbee2a79da5d605350603adfaac965971cf`.
+- PRs #388, #389 and #390 are merged; no pull requests are currently open.
+- Exact-main push matrix: 14/16 workflows succeeded; Bastet/ICJ [#53260235692](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235692) and Dual-runtime Compose [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) remain in progress.
+- GraphSAGE rerun [#53260235904](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235904) and TTA [#53260235705](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235705) passed on this SHA. See the research addendum for the GraphSAGE seed-44 rerun variation.
+- Latest published release remains [v1.0.0-rc.7](https://github.com/Shrulex/chain2wire-soc/releases/tag/v1.0.0-rc.7). Guarded RC.8 evaluation [#53261649804](https://github.com/Shrulex/chain2wire-soc/actions/runs/53261649804) is WAITING for unfinished main checks; no RC.8 tag/release exists.
+- GitHub currently reports `main` as unprotected and no repository rulesets were returned. This is a governance gap; no configured branch rule was bypassed.
+- Research verdict: R1/R2 remain not admitted; R3/R4 negative findings are preserved; GraphSAGE has no stable advantage; M5/M6 are synthetic mechanism evidence only. Production LIVE remains NO-GO pending C1–C6 external acceptance.
+
+This is a timestamped in-progress snapshot, not a final closeout. It supersedes older status statements below that still describe PR #388 as open or RC.8 as already evaluated against an older main SHA.
+
+
 **Academic closeout update (2 January 2027):** the final-year report now includes a dedicated abstract, problem statement and numbered references; the research manuscript cites the key datasets and GraphSAGE method; the exact-main GraphSAGE appendix includes all 12 feature-family/seed ablation intervals. These changes preserve the negative and inconclusive findings and do not establish the central hypothesis.
 
 ## Current evidence snapshot — 2 January 2027
