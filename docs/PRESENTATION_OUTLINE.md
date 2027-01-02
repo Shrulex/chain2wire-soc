@@ -71,7 +71,8 @@
 - CESNET-QUIC22 known-service benign cohort: 80,013 flows; no attack labels.
 - Frozen GraphSAGE FPR 78.8984%.
 - Separate predeclared temporal calibration: GraphSAGE 4.8193%, matched edge-logistic 4.8143% on held-out W47.
-- A distinct earlier policy comparison reported frozen edge-logistic FPR 8.007% and gated TTA 8.186–8.249%; those arms are not the same as the later calibration experiment.
+- A distinct earlier policy comparison reported frozen edge-logistic FPR 8.007% and gated TTA 8.186–8.
+- Latest exact-main rerun #53260235904: seed 44 F1 changed from 0.98816 to 0.99342 while seeds 42/43 were stable; checkpoint hash changed, cause unresolved. Preserve both runs; no stable graph superiority or bitwise reproducibility claim.249%; those arms are not the same as the later calibration experiment.
 - Conclusion: no stable graph advantage; attack recall cannot be estimated on this benign-only cohort.
 
 ## Slide 12 — Statistical discipline
