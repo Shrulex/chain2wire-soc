@@ -40,7 +40,7 @@ The existing adapter's deduplicated classification is:
 | Non-literal text reference | 685 | `UNKNOWN` |
 | Blank text reference | 4 | `UNKNOWN` |
 | Parquet/binary offset without row-index contract | 78 | `UNKNOWN` |
-| **Total** | **2,919** | Positive-only plus unknown |
+| **Total** | **2,919** | 2,152 positive; 767 UNKNOWN |
 
 The adapter does not create benign labels. Unmatched telemetry is unknown. The seven-scenario split is frozen at whole-scenario level; no row-random split is permitted.
 
