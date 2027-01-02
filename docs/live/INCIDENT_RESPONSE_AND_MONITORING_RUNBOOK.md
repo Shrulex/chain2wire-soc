@@ -27,12 +27,14 @@ The current dashboard includes three panels. Do not assume it already provides w
 
 ## 2. Monitoring domains and evidence to collect
 
+The repository now includes a diagnostic `Chain2WireLiveWorkerNotReady` warning based on the LIVE `/healthz` worker-readiness state, with positive/negative `promtool` fixtures. It does not provide alert delivery, acknowledgement, on-call ownership or a production SLO; the operator must configure and evidence those externally.
+
 The operator must define the final metrics, telemetry sources, retention, alert routes and access roles for each deployed component.
 
 | Domain | Minimum signals to monitor | Evidence to retain |
 |---|---|---|
 | API / ingestion | Scrape target health, request volume/status, 5xx ratio, p50/p95/p99 latency, body-limit rejects, auth failures and rate-limits | Dashboard export, Prometheus query snapshots, synthetic canary test and alert delivery/acknowledgement record |
-| Outbox / worker | `chain2wire_outbox_pending`, worker heartbeat, consumer lag, retry/dead-letter/quarantine rate, last successful flush | Worker health evidence, broker offsets/lag, recovery drill and alert test |
+| Outbox / worker | `chain2wire_outbox_pending`, `chain2wire_live_worker_ready`, worker heartbeat, consumer lag, retry/dead-letter/quarantine rate, last successful flush | Worker health evidence, broker offsets/lag, recovery drill and alert test |
 | PostgreSQL | Availability, connection pool saturation, replication/PITR state, transaction errors, locks, storage, backup age and restore result | DB operator report, backup manifest and timed scratch restore evidence |
 | Redpanda/Kafka | Broker quorum/replication, ISR, partition/consumer lag, auth/ACL failures, disk, message errors and TLS certificate expiry | Cluster health snapshots, ACL review, certificate lifecycle record and failover drill |
 | Object storage | Write/read/delete failures, bucket/prefix isolation, versioning, encryption, quota and backup/object snapshot age | Storage policy export, version IDs, read-back hashes and restore test |
