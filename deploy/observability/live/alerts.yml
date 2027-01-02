@@ -35,3 +35,13 @@ groups:
         annotations:
           summary: Chain2Wire LIVE API p95 latency exceeds one second
           description: Inspect LIVE API latency, database response times and local resource pressure.
+
+      - alert: Chain2WireLiveWorkerNotReady
+        expr: chain2wire_live_worker_ready == 0
+        for: 2m
+        labels:
+          severity: warning
+          runtime_mode: live
+        annotations:
+          summary: Chain2Wire LIVE worker heartbeat is missing or stale
+          description: The LIVE health endpoint reports worker_ready=false. Check worker heartbeat, broker consumption and the operator-owned alert route; this is a diagnostic signal, not an approved production SLO.

@@ -15,7 +15,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, G
 class ServiceMetrics:
     """Per-app registry: no global collectors and no unbounded event identifiers."""
 
-    def __init__(self, service: str) -> None:
+    def __init__(self, service: str, *, include_outbox: bool = True) -> None:
         self.registry = CollectorRegistry(auto_describe=True)
         self.service = service
         self.http_requests = Counter(
@@ -43,9 +43,18 @@ class ServiceMetrics:
             ("record_type", "outcome"),
             registry=self.registry,
         )
-        self.outbox_pending = Gauge(
-            "chain2wire_outbox_pending",
-            "Current number of unpublished ingestion outbox rows.",
+        self.outbox_pending = (
+            Gauge(
+                "chain2wire_outbox_pending",
+                "Current number of unpublished ingestion outbox rows.",
+                registry=self.registry,
+            )
+            if include_outbox
+            else None
+        )
+        self.live_worker_ready = Gauge(
+            "chain2wire_live_worker_ready",
+            "Whether the LIVE worker heartbeat is within its configured stale threshold (1 ready, 0 not ready).",
             registry=self.registry,
         )
 
@@ -57,7 +66,11 @@ class ServiceMetrics:
         self.soc_records.labels(record_type, outcome).inc()
 
     def set_outbox_pending(self, count: int) -> None:
-        self.outbox_pending.set(max(0, count))
+        if self.outbox_pending is not None:
+            self.outbox_pending.set(max(0, count))
+
+    def set_live_worker_ready(self, ready: bool) -> None:
+        self.live_worker_ready.set(1 if ready else 0)
 
 
 def _enabled(default: bool) -> bool:
@@ -127,6 +140,7 @@ def install_http_metrics(
     *,
     service: str,
     default_enabled: bool = True,
+    include_outbox: bool = True,
 ) -> ServiceMetrics:
     """Install an opt-in /metrics route and safe HTTP instrumentation.
 
@@ -135,7 +149,7 @@ def install_http_metrics(
     templates, methods and status codes become labels; URL paths, IDs, IPs,
     query strings and payloads are never recorded.
     """
-    metrics = ServiceMetrics(service)
+    metrics = ServiceMetrics(service, include_outbox=include_outbox)
     app.state.metrics = metrics
     if not _enabled(default_enabled):
         return metrics

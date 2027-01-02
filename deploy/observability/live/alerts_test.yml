@@ -1,0 +1,31 @@
+rule_files:
+  - /etc/prometheus/alerts.yml
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'chain2wire_live_worker_ready'
+        values: '1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: Chain2WireLiveWorkerNotReady
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'chain2wire_live_worker_ready'
+        values: '0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Chain2WireLiveWorkerNotReady
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: Chain2WireLiveWorkerNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              runtime_mode: live
+            exp_annotations:
+              summary: Chain2Wire LIVE worker heartbeat is missing or stale
+              description: The LIVE health endpoint reports worker_ready=false. Check worker heartbeat, broker consumption and the operator-owned alert route; this is a diagnostic signal, not an approved production SLO.

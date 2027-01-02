@@ -180,7 +180,7 @@ def create_app(
         path_limits={"/v1/telemetry": config.max_event_bytes, "/v1/alerts": 1024 * 1024},
     )
     app.add_middleware(SafeRequestLoggingMiddleware)
-    metrics = install_http_metrics(app, service="live-ingestion", default_enabled=True)
+    metrics = install_http_metrics(app, service="live-ingestion", default_enabled=True, include_outbox=False)
 
     def state(request: Request) -> tuple[Any, Any, Any]:
         try:
@@ -279,7 +279,7 @@ def create_app(
         if last_seen:
             from datetime import datetime, timezone
             worker_ready = (datetime.now(timezone.utc) - datetime.fromisoformat(last_seen)).total_seconds() <= config.worker_stale_seconds
-        metrics.set_outbox_pending(0)
+        metrics.set_live_worker_ready(worker_ready)
         return {
             "status": "ok" if ready and worker_ready else "degraded",
             "service": "chain2wire-live-api",

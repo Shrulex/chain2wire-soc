@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 import hashlib
 from types import SimpleNamespace
 
@@ -16,6 +17,7 @@ class ApiRepository:
     def __init__(self):
         self.requests = []
         self.overview_calls = 0
+        self.worker_last_seen = None
         self.soar_audit = []
         self.soar_limits = []
         self.case_updates = []
@@ -70,7 +72,7 @@ class ApiRepository:
             "incidents": 0,
             "needs_human": 0,
             "worker": {
-                "last_seen": None,
+                "last_seen": self.worker_last_seen,
                 "processed_count": 0,
                 "quarantined_count": 0,
             },
@@ -229,6 +231,40 @@ def test_live_read_api_requires_separate_read_token_and_never_calls_demo():
         assert allowed.json()["mode"] == "LIVE"
         assert repo.overview_calls == 1
         assert client.get("/healthz").json()["demo_store_connected"] is False
+
+
+def test_live_worker_readiness_is_exported_without_identifiers(monkeypatch):
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    repo, objects, publisher = ApiRepository(), ApiObjects(), ApiPublisher()
+    app = create_app(
+        api_settings(),
+        repository=repo,
+        object_store=objects,
+        publisher=publisher,
+    )
+    with TestClient(app) as client:
+        missing = client.get("/healthz")
+        assert missing.status_code == 200
+        assert missing.json()["worker_ready"] is False
+        metrics = client.get("/metrics")
+        assert metrics.status_code == 200
+        assert "chain2wire_live_worker_ready 0.0" in metrics.text
+        assert "chain2wire_outbox_pending 0.0" not in metrics.text
+
+        repo.worker_last_seen = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
+        stale = client.get("/healthz")
+        assert stale.status_code == 200
+        assert stale.json()["worker_ready"] is False
+        metrics = client.get("/metrics")
+        assert "chain2wire_live_worker_ready 0.0" in metrics.text
+
+        repo.worker_last_seen = datetime.now(timezone.utc).isoformat()
+        healthy = client.get("/healthz")
+        assert healthy.status_code == 200
+        assert healthy.json()["worker_ready"] is True
+        metrics = client.get("/metrics")
+        assert "chain2wire_live_worker_ready 1.0" in metrics.text
+        assert "worker_last_seen" not in metrics.text
 
 
 def test_live_write_tokens_are_scoped_and_rate_limiter_is_database_backed():

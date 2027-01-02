@@ -64,6 +64,9 @@ jobs:
             -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
             -v "$RUNNER_TEMP/chain2wire-metrics-secrets:/run/secrets:ro" \
             prom/prometheus:v2.53.0 check rules /etc/prometheus/alerts.yml
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/deploy/observability/live:/etc/prometheus:ro" \
+            prom/prometheus:v2.53.0 test rules /etc/prometheus/alerts_test.yml
           python - <<'PY'
           import json
           from pathlib import Path

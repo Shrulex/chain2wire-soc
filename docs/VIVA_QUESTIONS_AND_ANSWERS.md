@@ -72,7 +72,7 @@ Independent security assessment and retest; production identity/key governance; 
 
 **15. What is R1?**
 
-R1 is the publisher-native lineage/crosswalk work for SynthChain v4. The current exports can be mapped to archive members, but they lack raw source line identifiers. A conservative timestamp policy produced 2,623 candidate associations; UTC-normalized sensitivity produced 28,910 candidates, including 5,144 ambiguous rows. These are candidates, not confirmed truth. Publisher parser/timezone semantics, source-native locators, IOC mappings, component rights and independent custodian review are still missing.
+R1 is the publisher-native lineage/crosswalk work for SynthChain v4. The current exports can be mapped to archive members, but they lack raw source line identifiers. A conservative timestamp policy produced 2,623 candidate associations; UTC-normalized sensitivity produced 28,910 candidates, including 5,144 ambiguous rows. These are candidates, not confirmed truth. Publisher parser/timezone semantics, source-native locators, IOC mappings, component rights and independent custodian review are still missing. The uploaded ZIP is pinned at SHA-256 `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`; its 2,919 unique IOC locators include only 2,152 literal positive text lines, with non-literal, blank and Parquet references kept UNKNOWN. The embedded citation DOI 18545445 and reported download DOI 23884315 are version DOIs under concept DOI 18481571.
 
 **16. Why is R1 not admitted?**
 
@@ -96,7 +96,7 @@ It tested a graph model over flow/endpoint interaction features on TQH-C2, with 
 
 **21. Did GraphSAGE beat the tabular baselines?**
 
-Not robustly. Its three seed F1 values were 0.96524, 0.96399 and 0.98816. Matched 29-feature logistic F1 was 0.97606 and matched histogram-gradient-boosting F1 was 0.95543. Paired capture-group intervals change direction by seed against logistic and all cross zero against HGB. Therefore the result is seed-sensitive and does not establish stable graph superiority.
+Not robustly. The prior exact-main run reported 0.96524, 0.96399 and 0.98816; the latest exact-main rerun reports 0.96524, 0.96399 and 0.99342. The seed-44 checkpoint SHA changed between runs and the cause is not isolated. Matched 29-feature logistic F1 was 0.97606 and matched histogram-gradient-boosting F1 was 0.95543. Paired capture-group intervals change direction by seed against logistic and all cross zero against HGB. Therefore the result is seed-sensitive and does not establish stable graph superiority or bitwise reproducibility.
 
 **22. What did the feature ablation show?**
 
