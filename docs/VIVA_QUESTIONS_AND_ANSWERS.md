@@ -122,11 +122,11 @@ It means the project has not yet shown, with independent labels and matched arms
 
 **27. What is the exact engineering evidence baseline?**
 
-The observed main SHA is ec02b28eb751a10737966e71e48b36063e408dd2. Seventeen push workflows were associated with that exact SHA; sixteen completed successfully and the Bastet/ICJ evaluation remained in progress at the latest recorded poll. GraphSAGE, TTA, Dual-runtime Compose, dependency/security, identity, off-host backup and HA workflows passed. This is a time-stamped snapshot, not a 17/17 completed matrix.
+The observed main SHA is ec02b28eb751a10737966e71e48b36063e408dd2. Seventeen push workflows were associated with that exact SHA and all 17 completed successfully (17/17). The Bastet/ICJ evaluation completed with a negative ICJ result. GraphSAGE, TTA, Dual-runtime Compose, dependency/security, identity, off-host backup and HA workflows passed. This is a time-stamped snapshot, not a 17/17 completed matrix.
 
 **28. Is RC.8 published?**
 
-No. RC.7 is the latest release and points to an earlier commit, 9cb2db493f14fdb93ff1a53d33a380693114c9b9. The tag is unsigned and GitHub does not report it immutable. The guarded gate for current main returned WAITING while Bastet/ICJ remained in progress and skipped publication. Do not say RC.8 is ready until the gate actually publishes it and the tag/release/artifacts are verified.
+No. RC.7 is the latest release and points to an earlier commit, 9cb2db493f14fdb93ff1a53d33a380693114c9b9. The tag is unsigned and GitHub does not report it immutable. Guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed workflow gates but returned WAITING because PR #388 remained open; publication was skipped. RC.7 remains the latest candidate; RC.8 is not published. Do not say RC.8 is ready until the gate actually publishes it and the tag/release/artifacts are verified.
 
 **29. Is the project production-ready?**
 
@@ -140,7 +140,7 @@ Obtain publisher-native R1 locators and independent R2 source groups; freeze lab
 
 | Area | Result | Correct interpretation |
 |---|---|---|
-| Main CI | 16/17 successful, 1 in progress | Bastet/ICJ still pending; not a complete release matrix |
+| Main CI | 17/17 successful on `ec02b28…` | Exact-SHA repository workflow matrix complete; release gate still waits on open PR #388 |
 | GraphSAGE F1 | 0.96524 / 0.96399 / 0.98816 | Three seeds; seed-sensitive |
 | Matched logistic F1 | 0.97606 | Same 29-feature view |
 | Matched HGB F1 | 0.95543 | Same 29-feature view |

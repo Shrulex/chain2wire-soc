@@ -1,8 +1,8 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:** main ec02b28eb751a10737966e71e48b36063e408dd2 after PR #387. At the observed snapshot 17 exact-SHA push runs existed (16 success, 1 in progress (Bastet/ICJ #53199098722); 0 pending/failed). All run links and outcomes are in [the repository Actions history](https://github.com/Shrulex/chain2wire-soc/actions). PR #388 was open at snapshot; branch protection and rulesets are disabled.
+**Audit baseline:** main `ec02b28eb751a10737966e71e48b36063e408dd2` after PR #387; all 17 exact-SHA push workflows passed. PR #388 remains open. Its prior observed head `fb606f763f5f4879a29cfffd53031bce98a87b8a` passed four applicable PR workflows; this docs refresh requires new-head checks. No review submissions or review threads were recorded on the observed PR #388 head. The rulesets API returned an empty list, but branch-protection reads returned HTTP 403; required review/check settings are unverified.
 
-**Release:** RC.7 is latest (target 9cb2db493f14fdb93ff1a53d33a380693114c9b9, unsigned, immutable=false); RC.8 absent. Gate [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) waits for Bastet/ICJ #53199098722; GraphSAGE and Dual-runtime Compose subsequently passed; publish skipped.
+**Release:** RC.7 is latest (target `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, unsigned, `immutable=false`); RC.8 absent. Gate [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) waited for open PR #388 after all exact-main workflows passed; publish skipped.
 
 **Research:** R1 request prepared but not sent/responded; R2 custodian handoff prepared but no independent groups/reviews/attestation received. R3/R4 negative findings preserved. Graph results are not evidence of the cross-layer thesis. M5/M6 synthetic only.
 

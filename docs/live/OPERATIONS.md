@@ -2,7 +2,7 @@
 
 **Repository evidence snapshot:**
 
-**Exact-main audit snapshot — 2 January 2027, observed before the PR #388 closeout merge.** GitHub main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 (merge of PR #387). The Actions API returned 17 push-triggered runs and every run's head_sha equalled this exact SHA: **16 completed successfully, 1 was still in progress (Bastet/ICJ #53199098722), 0 pending and 0 failed** at the snapshot. The 17 comprise 15 mandatory release-gate workflows plus the deterministic synthetic-ablation and Track C evidence-integrity workflows. This is a point-in-time snapshot, not a completed 17/17 matrix; re-resolve the live branch and runs before release.
+**Exact-main audit — 2 January 2027.** GitHub `main` resolved to `ec02b28eb751a10737966e71e48b36063e408dd2`. All 17 push-triggered workflow runs returned for this exact SHA have that same `head_sha` and completed successfully (**17/17; zero failed, cancelled, skipped, pending or in progress**). The 17 comprise the 15 mandatory release gates plus deterministic synthetic-ablation and Track C evidence-integrity workflows. This is repository/CI evidence, not production acceptance. Guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed workflow checks but withheld tag creation because PR #388 remained open; its publish step was skipped.
 
 - PR #387 merged as ec02b28eb751a10737966e71e48b36063e408dd2; closeout PR #388 was open at this snapshot.
 - The latest guarded release workflow [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) is WAITING on Bastet/ICJ #53199098722; the publish step was skipped. RC.7 remains latest and RC.8 has not been published.

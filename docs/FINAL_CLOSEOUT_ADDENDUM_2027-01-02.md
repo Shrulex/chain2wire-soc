@@ -2,11 +2,11 @@
 
 **Repository:** [Shrulex/chain2wire-soc](https://github.com/Shrulex/chain2wire-soc)  
 **Exact main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2`  
-**PR #387:** merged. **PR #388:** open documentation-only closeout at the time this addendum is prepared; current observed head `1ecde5384f26dd91a7f8b8b40c65f3048a6c55a1`.
+**PR #387:** merged. **PR #388:** open documentation-only closeout. Its pre-refresh head was `fb606f763f5f4879a29cfffd53031bce98a87b8a`; all four applicable workflows passed on that SHA. The current closeout documentation refresh requires new-head CI and review-policy verification.
 
 ## A. Exact-main engineering and CI
 
-All 17 push-triggered workflow runs returned for `ec02b28eb751a10737966e71e48b36063e408dd2` completed successfully. Every run was attached to that exact SHA. No pending, failed, cancelled, skipped mandatory workflow, or in-progress push run remained at the latest poll.
+All 17 push-triggered workflow runs returned for `ec02b28eb751a10737966e71e48b36063e408dd2` completed successfully. Every run was attached to that exact SHA. There were zero failed, cancelled, skipped, pending or in-progress push runs at the final poll.
 
 | Workflow | Run |
 |---|---:|
@@ -52,7 +52,7 @@ This is repository CI/lab evidence, not independent scientific validation or Tra
 
 ## D. Release decision
 
-The latest guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) completed but its internal decision was **WAITING** because PR #388 remained open; the publication step was skipped. RC.7 remains the latest release, targeting `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. Its tag is unsigned and GitHub reports `immutable=false`. RC.8 was not published. The release guard requires the open-PR count to be zero in addition to successful exact-main workflows.
+The latest guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) completed, passed its mandatory workflow conditions and returned **WAITING** because PR #388 remained open; the publication step was skipped. The next valid attempt must be run after the PR is closed and all main-push workflows complete successfully on the new exact main SHA. RC.7 remains the latest release, targeting `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. Its tag is unsigned and GitHub reports `immutable=false`. RC.8 was not published. The release guard requires the open-PR count to be zero in addition to successful exact-main workflows.
 
 ## E. Production acceptance — NO-GO
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-02T04:10:00+05:30",
+  "updated_at": "2027-01-02T05:55:00+05:30",
   "last_audited_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
@@ -584,7 +584,7 @@
     ],
     "tta_adapted": false
   },
-  "snapshot_semantics": "All 16 push-triggered workflows passed on source validation baseline b5b215f02df3486af704369d40ba4e5261da12ab (15 mandatory release gates plus deterministic synthetic SOC ablations). The 16 runs are recorded in current_main_ci_matrix with exact run IDs. PR #387 merged documentation-only as ec02b28eb751a10737966e71e48b36063e408dd2; its PR-head checks passed 4/4, but no push-triggered runs were returned for that docs-only merge SHA. The release gate on b5b215f0 (run #53195508831) passed the 15 named mandatory gates and stopped with WAITING because PR #387 was open. It did not create a tag or release. Resolve main dynamically; do not claim exact-main CI on the documentation-only overlay.",
+  "snapshot_semantics": "Final audit on 2 January 2027: main resolved to ec02b28eb751a10737966e71e48b36063e408dd2 after PR #387. All 17 push-triggered workflows for this exact main SHA completed successfully (15 mandatory gates plus two additional push workflows). Exact-main release evaluation #53204290490 passed workflow conditions but returned WAITING because PR #388 remained open; publish was skipped. PR #388 docs-only refresh requires fresh PR-head checks. Rulesets API returned empty; standard branch-protection access returned HTTP 403, so required-review and required-check configuration is NOT_VERIFIED.",
   "active_prs_at_snapshot": [
     388
   ],
@@ -875,7 +875,7 @@
         "url": "https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680"
       }
     ],
-    "snapshot_note": "All 17 push-triggered runs observed for exact main ec02b28... completed successfully; all 17 exact head SHA."
+    "snapshot_note": "Final audit: all 17 push-triggered runs had exact head_sha ec02b28eb751a10737966e71e48b36063e408dd2 and all 17 succeeded; zero failed, cancelled, skipped, pending or in progress."
   },
   "current_main_ci_matrix_summary": {
     "workflow_count": 17,
@@ -887,8 +887,8 @@
     "mandatory_release_workflows": 15,
     "additional_push_workflows": 2,
     "release_gate_run_id": 53204290490,
-    "release_gate_state": "WAITING; all exact-main mandatory workflows passed, but PR #388 remained open; publish skipped",
-    "snapshot_note": "Latest recorded poll: all 17 runs had exact head SHA ec02b28..., 16 completed successfully, Bastet/ICJ #53199098722 remained in progress, 0 pending and 0 failed. Historical earlier 14/17 snapshot is retained separately."
+    "release_gate_state": "WAITING; all 15 mandatory gates and all 17 exact-main push workflows passed, but PR #388 remained open; publish skipped.",
+    "snapshot_note": "Final audit: all 17 push-triggered runs had exact head_sha ec02b28eb751a10737966e71e48b36063e408dd2 and all 17 succeeded; zero failed, cancelled, skipped, pending or in progress."
   },
   "last_source_validation_sha": "b5b215f02df3486af704369d40ba4e5261da12ab",
   "current_main_head_resolution": {
@@ -899,21 +899,26 @@
     },
     "pr388": {
       "state": "open",
-      "head_sha_at_snapshot": "31c2a1e7a12e8951bff414aaaa032176288bb5c2",
-      "head_sha_semantics": "Latest PR head at the 2 January 2027 03:40 IST documentation snapshot. Recheck live PR head before merge; this field is not a mutable pointer.",
+      "head_sha_at_snapshot": "fb606f763f5f4879a29cfffd53031bce98a87b8a",
+      "head_sha_semantics": "Prior observed head immediately before this docs refresh; immutable historical audit point.",
+      "prior_head_workflows": "4/4 passed",
+      "reviews": "none submitted; no review threads",
       "changed_scope": "documentation only"
     },
     "branch_protection": {
-      "enabled": false,
-      "required_checks": [],
-      "rulesets": []
+      "rulesets_api_result": [],
+      "standard_branch_protection_read": "HTTP 403 Resource not accessible by integration",
+      "required_reviews": "NOT_VERIFIED",
+      "required_status_checks": "NOT_VERIFIED",
+      "note": "Do not infer branch-protection settings from an empty rulesets list; the GitHub integration cannot read standard branch-protection settings."
     },
     "workflow_matrix": {
       "workflow_count": 17,
       "success": 17,
       "in_progress": 0,
       "pending": 0,
-      "failed": 0
+      "failed": 0,
+      "head_sha": "ec02b28eb751a10737966e71e48b36063e408dd2"
     },
     "latest_release": {
       "tag": "v1.0.0-rc.7",
@@ -922,7 +927,7 @@
       "immutable": false
     },
     "next_rc": "v1.0.0-rc.8",
-    "next_rc_gate": "blocked until exact-main mandatory gates pass, all push runs complete, and open PR count is zero",
+    "next_rc_gate": "blocked until PR #388 is safely merged after branch-protection/review policy is verified; then a new exact-main matrix and release-gate evaluation must pass on the resulting main SHA.",
     "tta_exact_main_run": {
       "run_id": 53199098633,
       "artifact_id": 18425029934,
@@ -956,7 +961,7 @@
       "interpretation": "seed-sensitive; no stable GraphSAGE advantage over matched baselines"
     },
     "release_gate_run_id": 53204290490,
-    "release_gate_state": "WAITING; PR #388 open; publish skipped",
+    "release_gate_state": "WAITING; all 15 mandatory gates and all 17 exact-main push workflows passed, but PR #388 remained open; publish skipped.",
     "bastet_exact_main": {
       "run_id": 53199098722,
       "artifact_id": 18426638122,
@@ -1120,5 +1125,7 @@
     "graph_ablation_table": "all 12 node-family-by-seed comparisons with paired group bootstrap intervals",
     "research_hypothesis_status": "not demonstrated",
     "external_review_status": "not peer reviewed"
-  }
+  },
+  "release_gate_run_id": 53204290490,
+  "release_gate_state": "WAITING; all 15 mandatory gates and all 17 exact-main push workflows passed, but PR #388 remained open; publish skipped."
 }

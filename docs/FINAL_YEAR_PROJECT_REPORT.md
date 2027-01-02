@@ -14,7 +14,7 @@ Chain2Wire-SOC is an evidence-oriented security operations platform for investig
 
 The project investigates whether cross-layer provenance correlation combined with deterministic verification can improve multi-stage attack detection and reduce false-positive SOC decisions. **The central research hypothesis is not established by the available experiments.** R1 and R2 remain untested on admissible independent evidence; R3 and R4 produced negative results that are preserved in this report.
 
-**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). Seventeen push-triggered workflows were returned, all with this exact head SHA: **16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed** at observation. The set comprises the 15 mandatory release gates and two additional push workflows. This is not a complete 17/17 matrix. PR #388 is the open documentation closeout; its latest-head workflow checks must pass before merge. No PR review submissions or review comments were present. Branch protection and repository rulesets are disabled.
+**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2` (PR #387 merge). All 17 push-triggered workflows observed on this exact SHA completed successfully (17/17). PR #388 remains the open documentation-only closeout. Four PR-head workflows passed on its previously observed head `fb606f763f5f4879a29cfffd53031bce98a87b8a`; this documentation refresh creates a new head and requires fresh checks. No review submissions or review threads were recorded. The rulesets API returned no rulesets, but branch-protection access returned HTTP 403; required reviews/checks are therefore unverified. Release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed workflow gates and withheld publication because PR #388 was open.
 
 The last completed exact-main source matrix remains historical evidence on `b5b215f02df3486af704369d40ba4e5261da12ab`; it must not be transferred to `ec02b28eb751a10737966e71e48b36063e408dd2`. On current main the 17-run matrix is:
 
@@ -25,7 +25,7 @@ The last completed exact-main source matrix remains historical evidence on `b5b2
 | Dual-runtime Compose | [#53199098857](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098857) | PASS |
 | GraphSAGE held-out evaluation | [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) | PASS |
 | TTA held-out evaluation | [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633) | PASS |
-| Bastet ICJ evaluation | [#53199098722](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722) | IN PROGRESS |
+| Bastet ICJ evaluation | [#53199098722](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722) | PASS |
 | Redpanda HA/failover | [#53199098697](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098697) | PASS |
 | PostgreSQL backup/restore | [#53199098684](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098684) | PASS |
 | Clean-clone reproducibility | [#53199098970](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098970) | PASS |
@@ -39,10 +39,10 @@ The last completed exact-main source matrix remains historical evidence on `b5b2
 | Track C evidence integrity | [#53199098680](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680) | PASS |
 
 - RC.7 remains latest at `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; tag unsigned, GitHub `immutable=false`; no RC.8.
-- The latest guarded gate [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) returned WAITING on in-progress Bastet/ICJ #53199098722; GraphSAGE and Dual-runtime Compose had completed successfully; the publish step was skipped.
+- Guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed mandatory workflow checks and all 17 exact-main push workflows, but returned **WAITING** because PR #388 remained open; tag creation was skipped. RC.7 remains latest, targeting `9cb2db493f14fdb93ff1a53d33a380693114c9b9`; its annotated tag is unsigned and GitHub reports `immutable=false`. RC.8 was not published.
 - R4 latest exact-main TTA report [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633), artifact ZIP SHA-256 `61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae`, reproduces no detection lift; TTA remains disabled.
 - M6 [#53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719), artifact ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`; manifest/results/summary hashes verified; synthetic only.
-- GraphSAGE #53199098856 completed successfully and its artifact/checkpoint hashes were verified; its matched-baseline and ablation results are in the exact-main section. Bastet #53199098722 remained in progress; no new ICJ result is inferred.
+- GraphSAGE #53199098856 completed successfully and its artifact/checkpoint hashes were verified; its matched-baseline and ablation results are in the exact-main section. Bastet #53199098722 completed successfully: calibrated ICJ abstained on all 166 held-out findings (0% coverage, 100% human review, all-example Macro-F1 0.000); TF-IDF Macro-F1 was 0.28155 and text-only Qwen 0.08953. The paired 20,000-resample repository-group bootstrap showed ICJ underperforming both comparators. This is a vulnerability-taxonomy result, not SOC incident-triage ground truth.
 - R1/R2 remain externally blocked. Production LIVE NO-GO pending C1–C6.
 
 ## Historical main and research evidence addendum — 31 December 2026, 05:10 UTC (superseded)
