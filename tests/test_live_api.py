@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 from types import SimpleNamespace
 
@@ -250,6 +250,13 @@ def test_live_worker_readiness_is_exported_without_identifiers(monkeypatch):
         assert metrics.status_code == 200
         assert "chain2wire_live_worker_ready 0.0" in metrics.text
         assert "chain2wire_outbox_pending" not in metrics.text
+
+        repo.worker_last_seen = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
+        stale = client.get("/healthz")
+        assert stale.status_code == 200
+        assert stale.json()["worker_ready"] is False
+        metrics = client.get("/metrics")
+        assert "chain2wire_live_worker_ready 0.0" in metrics.text
 
         repo.worker_last_seen = datetime.now(timezone.utc).isoformat()
         healthy = client.get("/healthz")
