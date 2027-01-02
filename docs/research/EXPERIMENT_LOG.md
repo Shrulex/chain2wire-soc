@@ -212,3 +212,46 @@ No result in this table changes the M6 synthetic metrics or constitutes a public
 - Artifact: [#18421891267](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218/artifacts/18421891267), ZIP SHA-256 `06852fcaad5a161bf9ca1c16b282fb622891beb8e4d7ecb74932bf373d402a07`.
 - Fixture hash, result-content hash and summary-content hash exactly match the earlier exact-main run #53186899696. This independently confirms deterministic artifact content across the two commits; the ZIP digest differs because archive timestamps differ.
 - Interpretation: synthetic-only mechanism/regression evidence; no independent labels or external accuracy claim.
+
+
+## EXP-20270102-EC02 — exact-main artifact and CI audit snapshot
+
+- **Main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2`.
+- **CI scope:** 17 push-triggered workflows returned at observation; all had exact head SHA `ec02b28eb751a10737966e71e48b36063e408dd2`; 16 success, 1 in progress (Bastet/ICJ #53199098722), 0 pending, 0 failed. GraphSAGE #53199098856 and Dual-runtime Compose #53199098857 subsequently passed. The run table is maintained in README and the execution ledger.
+- **R4:** workflow #53199098633 passed; artifact ZIP SHA-256 `61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae`; held-out recall 2.2912%, FPR 1.3384%, precision 26.0116%, F1 0.0421. No detection lift; TTA disabled.
+- **M6:** workflow #53199098719 passed; artifact ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`; fixture/results/summary hashes are recorded in the manifest and M5 status report. Synthetic-only mechanism evidence.
+- **GraphSAGE and ICJ:** new exact-main workflows were still in progress; no result is inferred or scored from incomplete runs.
+- **Interpretation:** current evidence confirms a partial green exact-main matrix, not complete release readiness or production acceptance.
+
+
+## EXP-20270102-GRAPHSAGE-EXACT-MAIN — matched-feature and node-family ablations
+
+- Git main SHA: `ec02b28eb751a10737966e71e48b36063e408dd2`.
+- PR lineage: #384 node-feature-family ablations merged as `baf1fa26040ddc7b8b854052aaaeb495173c4db2`; #386 checkpoint compatibility fix merged as `b5b215f02df3486af704369d40ba4e5261da12ab`.
+- Workflow: [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856), success.
+- Artifact: [#18426325640](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856/artifacts/18426325640), ZIP SHA-256 `2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136`.
+- Report JSON SHA-256 `2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1`; matched baseline JSON `f465976ee4d725bf2ddf6000a9a44123158e1cb624648bc3e4014f1b169e6fea`; predictions CSV `75ab7831a3625a92c2e14e57413e5fb97f301944ee2bf2a8524d072200c0a477`.
+- Checkpoint integrity: three full checkpoints plus twelve ablation checkpoints; all 15 file digests match the report manifest.
+- Dataset: TQH-C2 1.2.5 CC BY 4.0; 33 train, 3 validation and 12 held-out capture groups; 9,227 Testbed D target flows; 29 matched features; validation-only thresholds; 20,000-resample paired bootstrap over 12 capture groups.
+- Full GraphSAGE F1 by seed: 0.96524, 0.96399, 0.98816. Matched logistic F1 0.97606; matched HGB F1 0.95543. Versus logistic: seed42 delta -0.00685 (95% -0.02690,+0.03595); seed43 -0.01590 (-0.05309,-0.00239); seed44 +0.01583 (+0.00247,+0.05277). Versus HGB, all three intervals cross zero.
+- Feature-family ablation effects vary by seed; e.g. removing flow-volume features yields F1 deltas -0.0276, -0.8022, +0.0150 across seeds 42/43/44. No stable feature-family importance claim.
+- CESNET: known-service benign only, 80,013 flows, no attack labels; GraphSAGE frozen FPR 78.8984%, calibrated 4.8193% vs edge-logistic 4.8143%; attack recall not estimable.
+- Interpretation: checkpoint compatibility fixed and exact-main run passed, but graph advantage remains seed-sensitive/inconclusive; Testbed D shares the Merlin C2 family with train Testbed B and does not test the central cross-layer provenance graph.
+
+
+## EXP-20270102-EC02-CI-POLL — completed exact-main follow-up
+
+At a later poll, GraphSAGE #53199098856 and Dual-runtime Compose #53199098857 completed successfully on exact main `ec02b28eb751a10737966e71e48b36063e408dd2`. The matrix advanced to 16/17 success; only Bastet/ICJ #53199098722 remained in progress. Release-gate run [#53200926984](https://github.com/Shrulex/chain2wire-soc/actions/runs/53200926984) explicitly recorded WAITING for that run and skipped publication. This is not a failed run, but it also does not count as release success.
+
+
+## EXP-20270102-R3-BASTET-EXACT-MAIN
+
+The exact-main Bastet/ICJ run [#53199098722](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722) completed successfully on `ec02b28eb751a10737966e71e48b36063e408dd2`. Artifact [#18426638122](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722/artifacts/18426638122) has SHA-256 `8fc273fb64069bd62ad224ff0e45148cead46532b5111da38459f4fd8b61227a`. The available CC BY-NC 4.0 Bastet export has 572 tagged rows versus 849 annotations described in the paper; the evaluated set is 166 single-tag examples across 42 repository groups. A predeclared order-stability/selective-precision gate failed in all four folds and abstained on all 166 held-out examples (0% coverage, 100% human review, all-example Macro-F1 0.000). TF-IDF Macro-F1 was 0.28155 (group-bootstrap CI 0.22906–0.33929); text-only Qwen 0.08953 (0.04841–0.12998). In 20,000 paired repository-group bootstrap resamples, ICJ-minus-TF-IDF Δ was −0.27973 (95% CI −0.33875 to −0.23132); ICJ-minus-Qwen Δ was −0.09078 (−0.13710 to −0.04983). This is a negative vulnerability-taxonomy result, not SOC incident-triage ground truth.
+
+
+## 2 January 2027 — exact-main closeout audit
+
+- Main `ec02b28eb751a10737966e71e48b36063e408dd2`: all 17 push-triggered workflows completed successfully on the exact SHA (15 mandatory gates plus two additional workflows).
+- Release gate [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490): WAITING solely because PR #388 remained open after all mandatory and push workflows passed; publication skipped, RC.8 absent.
+- Bastet/ICJ [#53199098722](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098722): complete success with calibrated ICJ abstaining on all 166 held-out findings; Macro-F1 0.000, coverage 0%, human review 100%; TF-IDF Macro-F1 0.28155, text-only Qwen 0.08953. Retain as a negative result, not a SOC detection claim.
+- The TTA [#53199098633](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098633), GraphSAGE [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856), dual-runtime [#53199098857](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098857), clean-clone [#53199098970](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098970), DB backup [#53199098684](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098684), broker HA [#53199098697](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098697), OIDC/RBAC [#53199098810](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098810), TLS [#53199099013](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199099013), Kubernetes [#53199098669](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098669), security [#53199098731](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098731), CISA KEV [#53199098911](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098911), GNN tests [#53199098715](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098715), provenance [#53199098671](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098671), synthetic ablation [#53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719), and evidence integrity [#53199098680](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098680) also passed on the same SHA.

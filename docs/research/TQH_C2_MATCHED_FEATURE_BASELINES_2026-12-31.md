@@ -156,6 +156,53 @@ The three-seed mean GraphSAGE F1 is 0.9725 versus matched-feature logistic 0.976
 The workflow's final CESNET known-service benign transfer stage failed because the full-model checkpoint was emitted as `flow-graphsage-full-seed-42.pt`, while the downstream consumer expects `flow-graphsage-seed-42.pt`. PR #386 restores that filename and adds a regression test. Do not describe the entire workflow as passed until the exact-head rerun completes. The primary graph and feature-ablation results are recorded as a completed experiment stage, not as a successful end-to-end workflow.
 
 
+
+### Complete node-feature-family ablation table
+
+Each ablation removes one two-feature node family, retrains from scratch on the same capture-disjoint training groups and seed, selects its threshold on validation only, and is compared with the full model on the same 12 held-out Testbed D capture groups. Confidence intervals below are paired 20,000-resample group-bootstrap intervals for the difference in F1 (ablation minus full). They are not independent-sample intervals.
+
+| Removed feature family | Seed | Ablation F1 | Mean paired ΔF1 | 95% paired CI for ΔF1 |
+|---|---:|---:|---:|---:|
+| Byte volume | 42 | 0.944206 | −0.024666 | [−0.061835, −0.007380] |
+| Byte volume | 43 | 0.996226 | +0.043068 | [+0.007492, +0.142034] |
+| Byte volume | 44 | 0.965468 | −0.030209 | [−0.103437, −0.003420] |
+| Duration/rate | 42 | 0.963287 | −0.001110 | [−0.008066, +0.009380] |
+| Duration/rate | 43 | 0.963804 | +0.000253 | [−0.002345, +0.005429] |
+| Duration/rate | 44 | 0.960708 | −0.034880 | [−0.107433, −0.008519] |
+| Endpoint diversity | 42 | 0.968990 | +0.006787 | [−0.009406, +0.040429] |
+| Endpoint diversity | 43 | 0.994505 | +0.041533 | [+0.005502, +0.141674] |
+| Endpoint diversity | 44 | 0.997587 | +0.013166 | [−0.000883, +0.050590] |
+| Flow volume | 42 | 0.942650 | −0.027614 | [−0.086185, −0.000731] |
+| Flow volume | 43 | 0.137179 | −0.802186 | [−0.923969, −0.500134] |
+| Flow volume | 44 | 0.999656 | +0.014976 | [+0.001989, +0.050705] |
+
+These estimates are visibly seed-dependent. The same feature removal can hurt one seed and help another; even some nominally non-zero bootstrap intervals reverse sign across seeds. The seed-43 flow-volume removal is a major collapse, but it does not prove universal causal feature importance. No single feature-family ranking or general graph advantage is inferred. This remains a homogeneous endpoint-interaction graph ablation, not a cross-layer repository/build/container provenance experiment.
+
 ## Post-PR-#386 exact-main rerun
 
 PR #386 merged as `b5b215f02df3486af704369d40ba4e5261da12ab`, restoring the legacy full-model checkpoint filename required by the CESNET benign consumer. The exact-main GraphSAGE/feature-ablation workflow [#53190235071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071) is in progress at the 2 January 2027 19:52 UTC audit. Do not mark the end-to-end workflow passed until the GraphSAGE stage, CESNET benign transfer stage and artifact upload all complete successfully.
+
+
+## Exact-main GraphSAGE and matched-feature ablation — 2 January 2027
+
+**PRs:** #384 merged node-feature-family ablations (merge `baf1fa26040ddc7b8b854052aaaeb495173c4db2`); #386 restored the full-model checkpoint filename consumed by the CESNET evaluator (merge `b5b215f02df3486af704369d40ba4e5261da12ab`). Exact-main workflow [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) then completed successfully on `ec02b28eb751a10737966e71e48b36063e408dd2`.
+
+**Artifact:** [#18426325640](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856/artifacts/18426325640), downloaded ZIP SHA-256 `2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136`, matching GitHub artifact metadata. Embedded report JSON SHA-256 `2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1`; matched-feature baseline JSON `f465976ee4d725bf2ddf6000a9a44123158e1cb624648bc3e4014f1b169e6fea`; edge-only logistic baseline `fa6fa348ddae668740e236767eb3eca193c51395b3409ceddb7c978f5394111e`; prediction CSV `75ab7831a3625a92c2e14e57413e5fb97f301944ee2bf2a8524d072200c0a477`. The downloaded archive contains three full checkpoints and twelve ablation checkpoints; all 15 checkpoint SHA-256 values match the hashes in the report metadata.
+
+**Dataset and protocol:** TQH-C2 v1.2.5, CC BY 4.0, record 23905375; train 33 captures, validation 3 captures, held-out Testbed D 12 captures / 9,227 target flows. Each capture reserves a chronological 20% warmup. All matched models receive the same 29 features (five flow features, eight source endpoint aggregates, eight destination endpoint aggregates, eight absolute deltas). Logistic and histogram-gradient-boosting do not receive adjacency or message passing. Thresholds are selected on validation only. Paired uncertainty uses 20,000 resamples of the same 12 capture groups.
+
+| Model / seed | Test F1 | Test recall | Test FPR |
+|---|---:|---:|---:|
+| GraphSAGE seed 42 | 0.96524 | 0.98417 | 0.01029 |
+| GraphSAGE seed 43 | 0.96399 | 0.93049 | 0.00000 |
+| GraphSAGE seed 44 | 0.98816 | 0.97660 | 0.00000 |
+| Matched logistic | 0.97606 | 0.95389 | 0.00013 |
+| Matched histogram gradient boosting | 0.95543 | 0.91466 | 0.00000 |
+
+GraphSAGE vs matched logistic paired F1 deltas by seed are −0.00685 (95% CI −0.02690 to +0.03595), −0.01590 (−0.05309 to −0.00239), and +0.01583 (+0.00247 to +0.05277). Against matched histogram gradient boosting, all three 95% intervals cross zero. This is seed-sensitive: seed 43 favours logistic, seed 44 favours GraphSAGE, seed 42 is inconclusive. No stable general graph advantage is established.
+
+Node-feature-family removals were retrained from scratch for all three seeds, with thresholds selected on validation and paired 12-capture bootstrap. The ablation-minus-full deltas also vary materially by seed. Examples: removing flow-volume features changed F1 by −0.0276 (seed 42), −0.8022 (seed 43) and +0.0150 (seed 44); removing endpoint-diversity features changed F1 by +0.0068, +0.0415 and +0.0132. Other feature-family intervals also cross or reverse direction. These are sensitivity results, not robust causal feature importance.
+
+CESNET benign transfer uses 80,013 known-service benign flows and no attack labels. Frozen GraphSAGE FPR was 78.8984%; after the predeclared temporal benign calibration it was 4.8193%, compared with 4.8143% for edge-only logistic. Attack recall is not estimable. Calibration makes the benign FPRs near-equal; it does not establish GraphSAGE superiority or TTA efficacy.
+
+**Interpretation:** checkpoint compatibility is fixed and the exact-main pipeline now passes; the matched-feature graph comparison remains seed-sensitive and does not establish a stable graph advantage. Testbed D shares the Merlin C2 family with training Testbed B, and the endpoint-interaction graph is not the cross-layer PR/build/container provenance graph required by the central thesis.

@@ -1,6 +1,10 @@
 # Track C — Production acceptance evidence pack
 
-**Current repository snapshot:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). At 19:52 UTC, 12/16 push workflows had passed, three were in progress and one was pending. PR #386 merged the full GraphSAGE checkpoint compatibility fix; the current-main graph rerun is in progress. RC.7 remains the latest published candidate; no RC.8 exists. LIVE remains **NO-GO** pending C1–C6 external acceptance.
+**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2`. All 17 exact-SHA push-triggered workflows passed. PR #388 remains the open documentation closeout; its previously observed head `fb606f763f5f4879a29cfffd53031bce98a87b8a` passed all four applicable PR workflows, but this documentation refresh requires new-head checks. No reviews or review threads were recorded. The rulesets API returned an empty list; standard branch-protection access returned HTTP 403, so required reviews/checks remain unverified.
+
+**Release gate:** [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed all exact-main workflow checks but returned WAITING because PR #388 was open; publish was skipped. RC.7 is latest, targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, is unsigned and `immutable=false`; RC.8 absent.
+
+**Current gate register:** C1 BLOCKED_EXTERNAL; C2 BLOCKED_EXTERNAL; C3 BLOCKED_EXTERNAL; C4 PARTIAL/BLOCKED_EXTERNAL; C5 BLOCKED_EXTERNAL; C6 BLOCKED_EXTERNAL. The CI workflows below are repository/lab evidence only and do not close these gates.
 
 **Historical snapshot:** 31 December 2026, 04:02 UTC (superseded)  
 **Repository baseline reviewed:** `a9abc98ccb474273fb3d4523e314c965a54f038e` (main; 15/15 exact-main push workflows passed; no workflows remained in progress or failed at 1 January 2027, 17:50 UTC)  

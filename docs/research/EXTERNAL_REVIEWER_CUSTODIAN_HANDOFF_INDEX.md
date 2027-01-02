@@ -2,7 +2,17 @@
 
 **Purpose:** hand off the frozen external-validation protocols and materials to independent reviewers/custodians. This is a coordination index only. No external review, independent label, custodian attestation or dataset admission is claimed.
 
-**Repository baseline for this packet:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). The exact-main matrix has 16 push workflows: 13 successful, 3 in progress, 0 pending, 0 failed at 20:00 UTC. Reconfirm final workflow/artifact hashes before distribution. Do not distribute model predictions, detector scores, ICJ outputs, verifier verdicts or graph/tabular results to blinded reviewers. PR #386 merged the GraphSAGE checkpoint compatibility fix; the exact-main rerun is still in progress. R1 publisher request is prepared but not sent or answered; R2 independent reviewer/custodian returns and attestation have not been received.
+**Latest repository snapshot — 2 January 2027.** Main is `ec02b28eb751a10737966e71e48b36063e408dd2`. All 17 exact-SHA push-triggered workflows passed. PR #388 remains the open documentation closeout; its previously observed head `fb606f763f5f4879a29cfffd53031bce98a87b8a` passed all four applicable PR workflows, but this documentation refresh requires new-head checks. No reviews or review threads were recorded. The rulesets API returned an empty list; standard branch-protection access returned HTTP 403, so required reviews/checks remain unverified.
+
+PR #388 replaces the stale statement that no push workflows were returned for PR #387's merge SHA: they were returned and are recorded in the README and machine-readable ledger. Do not transfer the earlier `b5b215f` 16/16 matrix to `ec02b28eb751a10737966e71e48b36063e408dd2`.
+
+**R1 proposed first contacts (not confirmed custodians):** public author information identifies Zhuoran Tan (`tzrzhuoran@outlook.com`) and SynthChain co-author/data-curation contributor Wenbo Guo (`wenbo002@e.ntu.edu.sg`). The exact v4 Zenodo page `https://zenodo.org/records/23884315` was not directly retrievable during this audit; verify the version-specific contact and custodian authority from Zenodo metadata before sending. Use the prepared cover message and crosswalk request in `R1_PUBLISHER_CROSSWALK_REQUEST.md`. No request has been sent and neither author is claimed to have accepted custodian responsibility.
+
+**R1:** NOT_ADMITTED until the publisher returns a source-native crosswalk with archive member, physical line/offset, timezone/precision, source parser/version, IOC record mapping, licence and SHA-256; independent review and custodian attestation are mandatory.
+
+**R2:** BLOCKED_EXTERNAL until the custodian provides independent malicious and benign source cases/groups, source/licence evidence and frozen hashes; two independent blinded labels; separate third-party adjudication; and custodian identity/separation attestation. No synthetic labels are being substituted.
+
+No model scores, predictions, ICJ outputs, verifier verdicts or graph/tabular results are to be shared with blinded reviewers.
 
 ## Additional closeout handoff artifacts — 1 January 2027
 

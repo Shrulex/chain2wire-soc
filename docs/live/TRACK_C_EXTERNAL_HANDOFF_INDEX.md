@@ -1,16 +1,12 @@
 # Track C external acceptance — handoff index
 
-**Audit baseline:**
+**Audit baseline:** main `ec02b28eb751a10737966e71e48b36063e408dd2` after PR #387; all 17 exact-SHA push workflows passed. PR #388 remains open. Its prior observed head `fb606f763f5f4879a29cfffd53031bce98a87b8a` passed four applicable PR workflows; this docs refresh requires new-head checks. No review submissions or review threads were recorded on the observed PR #388 head. The rulesets API returned an empty list, but branch-protection reads returned HTTP 403; required review/check settings are unverified.
 
-**Main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. The exact-main matrix has 16 push workflows: 13 successful, 3 in progress, 0 pending, 0 failed at 20:00 UTC. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
+**Release:** RC.7 is latest (target `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, unsigned, `immutable=false`); RC.8 absent. Gate [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) waited for open PR #388 after all exact-main workflows passed; publish skipped.
 
-**PR closeout:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 closed unmerged as superseded. PR #386 restores the stable full GraphSAGE checkpoint filename after the downstream CESNET consumer regression; the current-main GraphSAGE rerun is in progress.
+**Research:** R1 request prepared but not sent/responded; R2 custodian handoff prepared but no independent groups/reviews/attestation received. R3/R4 negative findings preserved. Graph results are not evidence of the cross-layer thesis. M5/M6 synthetic only.
 
-**Release:** RC.7 remains latest and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 is published. Release gate [#53191084569](https://github.com/Shrulex/chain2wire-soc/actions/runs/53191084569) correctly refused to tag the stale `baf1fa26` snapshot after main had advanced to `b5b215f0`; no tag was moved or created. The exact-main `b5b215f0` gate remains contingent on all workflows and the open documentation PR. The guarded release workflow must wait for every exact-main push workflow and all release gates.
-
-**Research:** M6 synthetic ablations passed on exact main twice with identical fixture, results and summary content hashes. TQH-C2 feature-family ablations produced a primary-stage artifact on `baf1fa26`; the downstream CESNET consumer failed on a checkpoint-name mismatch, now fixed by PR #386 and rerunning. The matched-feature results show no stable GraphSAGE advantage. R1/R2 remain externally blocked; TQH-C2 does not test cross-layer PR/build/container provenance.
-
-**Production LIVE: NO-GO.** C1–C6 external acceptance remains outstanding. Local Compose, CI, OIDC, TLS, backup/restore and monitoring artifacts are laboratory/repository evidence only, not independent production acceptance.
+**Production LIVE: NO-GO.** C1-C6 statuses and required evidence remain listed below.
 
 ## C1 — Independent security assessment
 

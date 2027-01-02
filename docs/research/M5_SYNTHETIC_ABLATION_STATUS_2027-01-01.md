@@ -102,3 +102,12 @@ M5 is implemented as a deterministic, testable evidence policy pipeline and has 
 - Artifact: [#18421891267](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235218/artifacts/18421891267), ZIP digest `sha256:06852fcaad5a161bf9ca1c16b282fb622891beb8e4d7ecb74932bf373d402a07`.
 - Fixture hash, results SHA-256 and summary SHA-256 exactly match the 1 January exact-main run: fixture `a838da1fab7582fb642d7f52155c871a8d6233e2c653625e6a7a852664af782e`, results `36e953bc3263f3ec41eb438cbc7bac4852204091812ec64aae363be20199d255`, summary `48615fa6423736d565cabea52fb3f13c69008630d687a88441d986554f88a5b0`.
 - Interpretation unchanged: exact fixture/runner reproducibility, not independent labels, public-data efficacy, analyst utility or central-hypothesis evidence.
+
+
+## 2 January 2027 live-main artifact verification
+
+- **Main SHA:** `ec02b28eb751a10737966e71e48b36063e408dd2`.
+- **Workflow:** [Deterministic synthetic SOC ablations #53199098719](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719), success at the snapshot.
+- **Artifact:** [#18424139982](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098719/artifacts/18424139982); downloaded ZIP SHA-256 `3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337`, matching the GitHub artifact digest.
+- **Manifest:** its `git_sha` is `ec02b28eb751a10737966e71e48b36063e408dd2`; fixture SHA-256 `a838da1fab7582fb642d7f52155c871a8d6233e2c653625e6a7a852664af782e`; results SHA-256 `36e953bc3263f3ec41eb438cbc7bac4852204091812ec64aae363be20199d255`; summary SHA-256 `48615fa6423736d565cabea52fb3f13c69008630d687a88441d986554f88a5b0`.
+- **Interpretation:** same repository-authored 16-scenario synthetic fixture, seed 42, runner 0.2.0. Hashes verify artifact integrity and repeatable outputs only. They do not constitute independent group labels, human analyst assessment, public-data accuracy or real-world false-positive reduction.

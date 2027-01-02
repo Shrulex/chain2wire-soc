@@ -2,7 +2,11 @@
 
 **Status:** preparation package only. No independent penetration test, security sign-off, customer environment access or retest is represented by this document.
 
-**Repository baseline for this package:** main `b5b215f02df3486af704369d40ba4e5261da12ab` (2 January 2027). At 19:52 UTC, 13/16 main-push workflows had passed, three were in progress and none were pending. PR #386 restored the GraphSAGE checkpoint compatibility contract; its exact-main rerun is still in progress. Reconfirm the final default-branch SHA and obtain the exact release/image digest before any assessment begins. The latest published lab prerelease remains RC.7 at its earlier target SHA; GitHub release metadata reported `immutable=false`, and its annotated tag was unsigned. Do not treat the tag as signed or platform-immutable.
+**Exact-main audit — 2 January 2027.** GitHub `main` resolved to `ec02b28eb751a10737966e71e48b36063e408dd2`. All 17 push-triggered workflow runs returned for this exact SHA have that same `head_sha` and completed successfully (**17/17; zero failed, cancelled, skipped, pending or in progress**). The 17 comprise the 15 mandatory release gates plus deterministic synthetic-ablation and Track C evidence-integrity workflows. This is repository/CI evidence, not production acceptance. Guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed workflow checks but withheld tag creation because PR #388 remained open; its publish step was skipped.
+
+PR #387 is merged; PR #388 remains the outstanding documentation closeout. Its prior observed head `fb606f763f5f4879a29cfffd53031bce98a87b8a` passed four applicable PR workflows; this documentation refresh requires new-head checks. No review submissions or review threads were recorded on the observed PR #388 head. The rulesets API returned an empty list, but branch-protection reads returned HTTP 403; required review/check settings are unverified. RC.7 remains unsigned and `immutable=false`; RC.8 was not published.
+
+**Assessment boundary:** this packet is preparatory only. There is no independent penetration test, deployed customer environment assessment, signed report, finding register or retest evidence in the repository.
 
 ## 1. Engagement objective
 
@@ -41,7 +45,7 @@ Use these repository documents as design context, not as proof of production eff
 - [Source provenance](../security/SIGSTORE_SOURCE_PROVENANCE.md) — current optional keyless signing boundary and public Rekor disclosure decision.
 - [Security audit evidence](../validation/SECURITY_AUDIT_2026-12-24.md) and the exact-main workflow artifact linked from the current final status report.
 
-The post-PR-#386 exact-main automated dependency/security workflow [#53190235211](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211) passed on main `b5b215f02df3486af704369d40ba4e5261da12ab`. The December 31 exact-main automated security workflow recorded zero Gitleaks matches and passed its Trivy configuration, filesystem, Python dependency, dashboard dependency and high-severity Bandit jobs. The Trivy configuration pass covered 17 targets and 384 successful checks. This is automated scanning evidence only. It is not a penetration test, does not establish absence of vulnerabilities, does not replace manual authorization testing, and is not an independent PII review. Reconfirm that run and commit against the actual assessment baseline.
+The post-PR-#386 exact-source-baseline automated dependency/security workflow [#53190235211](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235211) passed on source baseline `b5b215f02df3486af704369d40ba4e5261da12ab`. The December 31 exact-main automated security workflow recorded zero Gitleaks matches and passed its Trivy configuration, filesystem, Python dependency, dashboard dependency and high-severity Bandit jobs. The Trivy configuration pass covered 17 targets and 384 successful checks. This is automated scanning evidence only. It is not a penetration test, does not establish absence of vulnerabilities, does not replace manual authorization testing, and is not an independent PII review. Reconfirm that run and commit against the actual assessment baseline.
 
 ## 4. Minimum assessment activities
 
@@ -122,3 +126,18 @@ A scanner export alone, an unsigned checklist, a developer self-assessment or a 
 | Accountable risk owner and production go/no-go | |
 
 **Current C1 state: BLOCKED_EXTERNAL.** This repository package is ready to hand to an independently selected assessor, but it does not constitute an engagement, assessment or approval.
+
+## Render hosted-service observation — 2 January 2027
+
+Read-only inspection of the connected Render workspace found two Chain2Wire services:
+
+| Service | Plan / region | Branch / auto-deploy | Health-check path | Latest live deployment |
+|---|---|---|---|---|
+| [Dashboard](https://chain2wire-soc-dashboard-y299.onrender.com) | Free / Singapore | main / checksPass | /api/health | b5b215f02df3486af704369d40ba4e5261da12ab |
+| [API](https://chain2wire-soc-api-y299.onrender.com) | Free / Singapore | main / checksPass | /healthz | b5b215f02df3486af704369d40ba4e5261da12ab |
+
+Both are one-instance public web services with an IP allow-list of 0.0.0.0/0. The latest Render deployment for each was marked live. GitHub's compare API shows the deployed b5b215f commit is the direct parent of audited main ec02b28 and that the single intervening PR #387 commit changed documentation files only. The deployed application code therefore matches the code tree at that audited main snapshot, even though the deployment SHA itself is b5b215f.
+
+Render returned two sparse CPU/memory sample points around 20:40Z and 20:45Z on 1 January 2027; it returned no HTTP request-count, HTTP latency or instance-count series in that query. The WARN/ERROR application-log query over its returned seven-day window contained no entries. These empty/absent series do not demonstrate alert delivery, complete telemetry coverage, absence of incidents, SLO attainment or tested incident response. No service settings, environment variables, deployments or infrastructure were changed during this inspection.
+
+**Acceptance interpretation:** this confirms a live free-tier showcase deployment and configured platform health-check paths. It does not close C2 production identity/key governance, C4 monitoring/alert/SLO acceptance or C5 authenticated browser/RBAC/tenant/revocation acceptance. The public services remain a showcase, not evidence of production approval.

@@ -1,14 +1,10 @@
 ## Current audit snapshot — 2 January 2027
 
-**Main SHA:** `b5b215f02df3486af704369d40ba4e5261da12ab`. The exact-main matrix has 16 push workflows: 13 successful, 3 in progress, 0 pending, 0 failed at 20:00 UTC. See the [exact-main workflow matrix](https://github.com/Shrulex/chain2wire-soc/actions).
+**Exact-main audit — 2 January 2027.** GitHub `main` resolved to `ec02b28eb751a10737966e71e48b36063e408dd2`. All 17 push-triggered workflow runs returned for this exact SHA have that same `head_sha` and completed successfully (**17/17; zero failed, cancelled, skipped, pending or in progress**). The 17 comprise the 15 mandatory release gates plus deterministic synthetic-ablation and Track C evidence-integrity workflows. This is repository/CI evidence, not production acceptance. Guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed workflow checks but withheld tag creation because PR #388 remained open; its publish step was skipped.
 
-**PR closeout:** #378, #381, #382, #383, #384 and #386 merged. #379, #380 and #385 closed unmerged as superseded. PR #386 restores the stable full GraphSAGE checkpoint filename after the downstream CESNET consumer regression; the current-main GraphSAGE rerun is in progress.
+**Release:** RC.7 remains latest (target `9cb2db493f14fdb93ff1a53d33a380693114c9b9`), unsigned and `immutable=false`; no RC.8 exists. Gate [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed exact-main workflow checks but returned WAITING because PR #388 remained open; publication was skipped. GraphSAGE #53199098856 and Dual-runtime Compose #53199098857 subsequently passed.
 
-**Release:** RC.7 remains latest and targets `9cb2db493f14fdb93ff1a53d33a380693114c9b9`. No RC.8 is published. Release gate [#53191084569](https://github.com/Shrulex/chain2wire-soc/actions/runs/53191084569) correctly refused to tag the stale `baf1fa26` snapshot after main had advanced to `b5b215f0`; no tag was moved or created. The exact-main `b5b215f0` gate remains contingent on all workflows and the open documentation PR. The guarded release workflow must wait for every exact-main push workflow and all release gates.
-
-**Research:** M6 synthetic ablations passed on exact main twice with identical fixture, results and summary content hashes. TQH-C2 feature-family ablations produced a primary-stage artifact on `baf1fa26`; the downstream CESNET consumer failed on a checkpoint-name mismatch, now fixed by PR #386 and rerunning. The matched-feature results show no stable GraphSAGE advantage. R1/R2 remain externally blocked; TQH-C2 does not test cross-layer PR/build/container provenance.
-
-**Production LIVE: NO-GO.** C1–C6 external acceptance remains outstanding. Local Compose, CI, OIDC, TLS, backup/restore and monitoring artifacts are laboratory/repository evidence only, not independent production acceptance.
+**Research status:** R1/R2 external evidence outstanding; R3/R4 negative; GraphSAGE has no stable matched-baseline advantage; M5/M6 synthetic evidence only. **Production LIVE remains NO-GO** until all C1-C6 gates have real independent/operator evidence.
 
 # LIVE production readiness and acceptance gates
 
@@ -409,3 +405,18 @@ No production-ready or 100%-complete claim is permitted while any production gat
 ### Self-hosted TLS profile added to the release candidate
 
 PR #292 candidate adds a loopback-only Caddy TLS reverse proxy for the local LIVE profile, with an internal development CA, dashboard/API routes, security headers, root-CA export/verification scripts and an isolated CI TLS smoke. See [TLS reverse-proxy runbook](TLS_REVERSE_PROXY_RUNBOOK.md). This closes the self-hostable local TLS configuration task only; it does not satisfy production DNS/CA, deployment OIDC/JWKS, secret custody/rotation or external monitoring sign-off. Exact workflow evidence is pending on the final candidate head.
+
+## Render hosted-service observation — 2 January 2027
+
+Read-only inspection of the connected Render workspace found two Chain2Wire services:
+
+| Service | Plan / region | Branch / auto-deploy | Health-check path | Latest live deployment |
+|---|---|---|---|---|
+| [Dashboard](https://chain2wire-soc-dashboard-y299.onrender.com) | Free / Singapore | main / checksPass | /api/health | b5b215f02df3486af704369d40ba4e5261da12ab |
+| [API](https://chain2wire-soc-api-y299.onrender.com) | Free / Singapore | main / checksPass | /healthz | b5b215f02df3486af704369d40ba4e5261da12ab |
+
+Both are one-instance public web services with an IP allow-list of 0.0.0.0/0. The latest Render deployment for each was marked live. GitHub's compare API shows the deployed b5b215f commit is the direct parent of audited main ec02b28 and that the single intervening PR #387 commit changed documentation files only. The deployed application code therefore matches the code tree at that audited main snapshot, even though the deployment SHA itself is b5b215f.
+
+Render returned two sparse CPU/memory sample points around 20:40Z and 20:45Z on 1 January 2027; it returned no HTTP request-count, HTTP latency or instance-count series in that query. The WARN/ERROR application-log query over its returned seven-day window contained no entries. These empty/absent series do not demonstrate alert delivery, complete telemetry coverage, absence of incidents, SLO attainment or tested incident response. No service settings, environment variables, deployments or infrastructure were changed during this inspection.
+
+**Acceptance interpretation:** this confirms a live free-tier showcase deployment and configured platform health-check paths. It does not close C2 production identity/key governance, C4 monitoring/alert/SLO acceptance or C5 authenticated browser/RBAC/tenant/revocation acceptance. The public services remain a showcase, not evidence of production approval.
