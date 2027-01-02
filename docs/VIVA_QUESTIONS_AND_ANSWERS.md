@@ -96,7 +96,7 @@ It tested a graph model over flow/endpoint interaction features on TQH-C2, with 
 
 **21. Did GraphSAGE beat the tabular baselines?**
 
-Not robustly. Its three seed F1 values were 0.96524, 0.96399 and 0.98816. Matched 29-feature logistic F1 was 0.97606 and matched histogram-gradient-boosting F1 was 0.95543. Paired capture-group intervals change direction by seed against logistic and all cross zero against HGB. Therefore the result is seed-sensitive and does not establish stable graph superiority.
+Not robustly. The prior exact-main run reported 0.96524, 0.96399 and 0.98816; the latest exact-main rerun reports 0.96524, 0.96399 and 0.99342. The seed-44 checkpoint SHA changed between runs and the cause is not isolated. Matched 29-feature logistic F1 was 0.97606 and matched histogram-gradient-boosting F1 was 0.95543. Paired capture-group intervals change direction by seed against logistic and all cross zero against HGB. Therefore the result is seed-sensitive and does not establish stable graph superiority or bitwise reproducibility.
 
 **22. What did the feature ablation show?**
 
