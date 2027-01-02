@@ -80,6 +80,44 @@
           "legendFormat": "{{source_format}} {{outcome}}"
         }
       ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "LIVE worker readiness",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chain2wire-live-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "chain2wire_live_worker_ready",
+          "refId": "A",
+          "legendFormat": "worker_ready (1=ready, 0=not ready)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
     }
   ]
 }
