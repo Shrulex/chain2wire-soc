@@ -1,5 +1,7 @@
 # Chain2Wire-SOC
 
+**Audited main parent SHA:** ec02b28eb751a10737966e71e48b36063e408dd2.
+
 **Academic closeout update (2 January 2027):** the final-year report now includes a dedicated abstract, problem statement and numbered references; the research manuscript cites the key datasets and GraphSAGE method; the exact-main GraphSAGE appendix includes all 12 feature-family/seed ablation intervals. These changes preserve the negative and inconclusive findings and do not establish the central hypothesis.
 
 ## Current evidence snapshot — 2 January 2027
