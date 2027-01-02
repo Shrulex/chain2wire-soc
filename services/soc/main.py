@@ -223,6 +223,7 @@ def create_app(
         app,
         service="soc",
         default_enabled=not readonly_mode,
+        include_outbox=False,
     )
 
     auth_mode = os.getenv("SOC_AUTH_MODE", "static").strip().lower()
