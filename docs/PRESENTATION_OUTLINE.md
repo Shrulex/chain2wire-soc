@@ -35,8 +35,9 @@
 - Unknown and ambiguous evidence remains unknown.
 
 ## Slide 7 — R1 SynthChain dataset audit
-- Publisher describes 593,729 normalized records, seven scenarios, eleven sources and 2,919 unique positive IOC references.
+- Publisher describes 593,729 normalized records, seven scenarios, eleven sources and 2,919 unique IOC locators (not all positive labels).
 - IOC line audit: 2,152 literal positive matches; 685 non-literal UNKNOWN; four blank UNKNOWN; 78 Parquet/binary UNKNOWN.
+- Uploaded archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`; DOI 18545445 and 23884315 are version DOIs under concept DOI 18481571; version-file identity and component rights still need publisher confirmation.
 - Latest paired-policy audit [#52776958182](https://github.com/Shrulex/chain2wire-soc/actions/runs/52776958182): conservative naive-distinct policy finds 2,623 unique candidates (2,619 Zeek plus four Azure process); UTC policy finds 28,910 unique candidates and 5,144 ambiguous rows.
 - All 2,623 conservative candidates are shared; UTC adds 26,287 Suricata EVE candidates. UTC-only links remain sensitivity-only pending publisher timestamp-semantics confirmation and independent review.
 - Reviewer packet contains 100 candidate, 100 ambiguous and 100 unresolved tasks per reviewer in separate 300-row CSVs; no independent decisions or custodian attestation yet.
