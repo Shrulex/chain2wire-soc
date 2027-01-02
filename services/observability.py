@@ -43,10 +43,14 @@ class ServiceMetrics:
             ("record_type", "outcome"),
             registry=self.registry,
         )
-        self.outbox_pending = Gauge(
-            "chain2wire_outbox_pending",
-            "Current number of unpublished ingestion outbox rows.",
-            registry=self.registry,
+        self.outbox_pending = (
+            Gauge(
+                "chain2wire_outbox_pending",
+                "Current number of unpublished ingestion outbox rows.",
+                registry=self.registry,
+            )
+            if include_outbox
+            else None
         )
         self.live_worker_ready = Gauge(
             "chain2wire_live_worker_ready",
@@ -62,7 +66,8 @@ class ServiceMetrics:
         self.soc_records.labels(record_type, outcome).inc()
 
     def set_outbox_pending(self, count: int) -> None:
-        self.outbox_pending.set(max(0, count))
+        if self.outbox_pending is not None:
+            self.outbox_pending.set(max(0, count))
 
     def set_live_worker_ready(self, ready: bool) -> None:
         self.live_worker_ready.set(1 if ready else 0)
