@@ -15,7 +15,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, G
 class ServiceMetrics:
     """Per-app registry: no global collectors and no unbounded event identifiers."""
 
-    def __init__(self, service: str) -> None:
+    def __init__(self, service: str, *, include_outbox: bool = True) -> None:
         self.registry = CollectorRegistry(auto_describe=True)
         self.service = service
         self.http_requests = Counter(
@@ -140,6 +140,7 @@ def install_http_metrics(
     *,
     service: str,
     default_enabled: bool = True,
+    include_outbox: bool = True,
 ) -> ServiceMetrics:
     """Install an opt-in /metrics route and safe HTTP instrumentation.
 
@@ -148,7 +149,7 @@ def install_http_metrics(
     templates, methods and status codes become labels; URL paths, IDs, IPs,
     query strings and payloads are never recorded.
     """
-    metrics = ServiceMetrics(service)
+    metrics = ServiceMetrics(service, include_outbox=include_outbox)
     app.state.metrics = metrics
     if not _enabled(default_enabled):
         return metrics
