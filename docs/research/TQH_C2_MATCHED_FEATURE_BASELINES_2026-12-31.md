@@ -183,6 +183,19 @@ These estimates are visibly seed-dependent. The same feature removal can hurt on
 PR #386 merged as `b5b215f02df3486af704369d40ba4e5261da12ab`, restoring the legacy full-model checkpoint filename required by the CESNET benign consumer. The exact-main GraphSAGE/feature-ablation workflow [#53190235071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53190235071) is in progress at the 2 January 2027 19:52 UTC audit. Do not mark the end-to-end workflow passed until the GraphSAGE stage, CESNET benign transfer stage and artifact upload all complete successfully.
 
 
+## Exact-main rerun sensitivity — 2 January 2027
+
+A second exact-main run on `995eccbee2a79da5d605350603adfaac965971cf` completed successfully: [workflow #53260235904](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235904), [artifact #18450358496](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235904/artifacts), ZIP SHA-256 `c6a21b974d1d382dfba2eae2b9a0946f86ac3dc0f306bfa149508d6b435f3037`.
+
+| Model/run | Seed 42 F1 | Seed 43 F1 | Seed 44 F1 |
+|---|---:|---:|---:|
+| Earlier exact-main #53199098856 | 0.9652379 | 0.9639929 | 0.9881616 |
+| Rerun exact-main #53260235904 | 0.9652379 | 0.9639929 | 0.9934188 |
+
+The seed-44 checkpoint SHA changed from `d1caf7271a75e2bd5470abbca88b9efe828e2cbd650733a4bdc9c6f247636b04` to `33f53b895706303782295620367aa399eac10d187f54a80f9953b12c97f8dc0e`. The two main commits differ only in documentation/ledger files; the TQH-C2 inputs are pinned. The cause of the seed-44 variation has not been isolated. The first two seeds match to the reported precision, but the seed-44 run is not bitwise reproducible. Retain both runs as separate observations; do not select the higher score or pool the two runs. This strengthens the seed/run-sensitivity limitation and does not change the conclusion: no stable GraphSAGE advantage over the matched tabular baselines is established.
+
+The CESNET benign-only transfer result remains effectively unchanged: frozen GraphSAGE FPR 78.8984%; temporally calibrated GraphSAGE FPR 4.8193%; matched edge-logistic FPR 4.8143%. CESNET has no attack labels, so attack recall remains not estimable.
+
 ## Exact-main GraphSAGE and matched-feature ablation — 2 January 2027
 
 **PRs:** #384 merged node-feature-family ablations (merge `baf1fa26040ddc7b8b854052aaaeb495173c4db2`); #386 restored the full-model checkpoint filename consumed by the CESNET evaluator (merge `b5b215f02df3486af704369d40ba4e5261da12ab`). Exact-main workflow [#53199098856](https://github.com/Shrulex/chain2wire-soc/actions/runs/53199098856) then completed successfully on `ec02b28eb751a10737966e71e48b36063e408dd2`.
