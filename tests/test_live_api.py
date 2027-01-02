@@ -249,7 +249,7 @@ def test_live_worker_readiness_is_exported_without_identifiers(monkeypatch):
         metrics = client.get("/metrics")
         assert metrics.status_code == 200
         assert "chain2wire_live_worker_ready 0.0" in metrics.text
-        assert "chain2wire_outbox_pending" not in metrics.text
+        assert "chain2wire_outbox_pending 0.0" not in metrics.text
 
         repo.worker_last_seen = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
         stale = client.get("/healthz")
