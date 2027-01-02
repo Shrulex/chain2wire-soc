@@ -30,7 +30,7 @@ The uploaded ZIP's MD5 matches the file checksum published for record `22133645`
 
 ## 3. Dataset scope and IOC contract
 
-The publisher describes seven controlled scenarios, eleven telemetry source types, 593,729 normalized telemetry records, and 2,919 unique positive IOC file-line records across 22 IOC-bearing files. The repository's existing corrected byte audit records 3,223 raw references deduplicated within each file to 2,919 unique file-line records.
+The publisher describes seven controlled scenarios, eleven telemetry source types, 593,729 normalized telemetry records, and 2,919 unique IOC file-line/offset locators across 22 IOC-bearing files. The repository's existing corrected byte audit records 3,223 raw references deduplicated within each file to 2,919 unique file-line records.
 
 The existing adapter's deduplicated classification is:
 
