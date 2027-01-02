@@ -99,6 +99,33 @@ The R1 protocol documents 2,623 conservative candidates under the naive-distinct
 
 The independent reviewer packet, reviewer-specific hashes, and acceptance protocol are already documented in `R1_SYNTHCHAIN_V4_BOUNDED_ABLATION_PROTOCOL.md`, `R1_EXTERNAL_REVIEWER_INSTRUCTIONS.md` and `EXTERNAL_VALIDATION_RUNBOOK.md`. The publisher response must be bound to those exact frozen hashes before admission is reconsidered.
 
+## Uploaded archive re-audit — 2 January 2027
+
+The project team has now independently inspected the uploaded `SynthChain-CCS26-AE.zip` supplied as the download from DOI `10.5281/zenodo.23884315`.
+
+### Integrity and citation-version findings
+
+- Archive size: 37,510,303 bytes.
+- Archive SHA-256: `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`.
+- ZIP test: passed; 200 members; no duplicate member names; 199/199 entries in the internal SHA-256 manifest match.
+- The archive's root `CITATION.cff` and README cite version DOI `10.5281/zenodo.18545445`.
+- DataCite metadata surfaced through the contributor ORCID record groups `10.5281/zenodo.18545445` and `10.5281/zenodo.23884315` under concept DOI `10.5281/zenodo.18481571`; these are version identifiers, not unrelated datasets.
+- The uploaded ZIP MD5 matches the file checksum published for Zenodo record `22133645` (v3). The repository's prior acquisition audit records the same archive checksum on latest-version record `23884315`.
+- The exact Zenodo API metadata for record `23884315` could not be retrieved in this audit session. Please confirm the authoritative version number/date, file list, archive checksum, and whether the internal `CITATION.cff` should cite `23884315` or the concept DOI `18481571`.
+
+### Rights and annotation questions
+
+- The archive root `LICENSE` and `CITATION.cff` declare Apache-2.0. The repository's prior record audit describes record-level CC BY 4.0. Please clarify the scope of each licence and provide file/component-level terms for telemetry, derived files, analysis code, paper/appendix, and any third-party content. We will not assume that one licence overrides the other.
+- In `iocs/ioc_ground_truth.json`, two SC5 annotations have declared `count` values that differ from their explicit `lines` list lengths: `malicious_binary` (21 vs 15) and `cloud_recon` (71 vs 19). Please explain whether `count` means raw occurrences, grouped events, or another quantity, and whether the line list is intentionally a subset.
+- The publisher's deduplicated positive-only line audit remains 2,919 unique file-line references: 2,152 literal text matches; 685 non-literal text references; four blank text references; 78 Parquet offsets without a verified row-index contract. The latter three classes remain UNKNOWN, not benign.
+- Source timestamp formats differ (including timezone-naive Azure/Zeek representations, offset-bearing Suricata/Linux records, and Tracee epoch-nanosecond values). Please provide source- and scenario-specific timezone, precision, conversion and clock semantics.
+
+### Remaining mandatory source-lineage deliverable
+
+The 82,094 publisher step-event rows resolve to archive members, but the public rows do not contain an exact source-record ID, physical line, byte offset, or Parquet row-group/row locator. Existing timestamp/field matches are candidate links only. Please provide a versioned, SHA-256-bound crosswalk with one row per step-event row, exact archive member, source-native record identifier, deterministic line/row locator, raw timestamp semantics, source schema/parser version, and the method used to derive the relationship. Include an explicit row-index contract for Parquet.
+
+These questions supplement, rather than replace, the original requested deliverables below. No response or custodian approval is assumed. R1 remains NOT_ADMITTED until source lineage, timestamp semantics, rights, and independent review are resolved.
+
 ## Reply format
 
 Please respond with either:
