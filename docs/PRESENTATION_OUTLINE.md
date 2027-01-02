@@ -100,8 +100,8 @@
 
 ## Slide 16 — Final evidence and release decision (2 January 2027)
 - Main SHA: `ec02b28eb751a10737966e71e48b36063e408dd2`; PR #387 merged; documentation closeout PR #388 open.
-- Exact-main Actions snapshot: 16/17 passed; only Bastet/ICJ remained in progress at observation; GraphSAGE and Dual-runtime Compose passed.
-- PR #388 previous head `fb606f763f5f4879a29cfffd53031bce98a87b8a`: all four applicable workflows passed, including DEMO/LIVE Compose, live CISA KEV, M6 synthetic ablation and Track C evidence integrity. The current docs-refresh head requires fresh checks.
+- Exact-main Actions snapshot: 17/17 push-triggered workflows passed on `ec02b28eb751a10737966e71e48b36063e408dd2`; Bastet/ICJ and GraphSAGE are complete on this SHA.
+- PR #388's earlier head `fb606f763f5f4879a29cfffd53031bce98a87b8a` passed all four applicable workflows. Subsequent documentation-only updates retrigger the same four PR workflows; use the latest head's four exact-SHA results before merge.
 - Latest guarded release evaluation [#53204290490](https://github.com/Shrulex/chain2wire-soc/actions/runs/53204290490) passed main workflow gates but waited on open PR #388; RC.8 was not published. RC.7 remains at earlier target `9cb2db493f14fdb93ff1a53d33a380693114c9b9`, unsigned and `immutable=false`.
 - PostgreSQL TTA quarantine control-plane tests passed on PR #319 and post-merge main; TTA scorer remains disabled because the research result is negative.
 - R1 publisher crosswalk and R2 independent custody/review are external blockers; no central thesis proof.
