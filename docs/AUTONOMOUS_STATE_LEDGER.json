@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-02T05:55:00+05:30",
+  "updated_at": "2027-01-02T06:10:00+05:30",
   "last_audited_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
   "latest_release_tag": "v1.0.0-rc.7",
   "latest_release_target_sha": "9cb2db493f14fdb93ff1a53d33a380693114c9b9",
@@ -299,7 +299,26 @@
       "utc_normalized_unique_candidates": 28910,
       "utc_ambiguous_matches": 5144,
       "independent_review_status": "NOT_RECEIVED",
-      "dataset_admission": "NOT_ADMITTED"
+      "dataset_admission": "NOT_ADMITTED",
+      "proposed_contacts": [
+        {
+          "name": "Zhuoran Tan",
+          "email": "tzrzhuoran@outlook.com",
+          "role": "publicly listed SynthChain contributor; proposed primary contact, custodian authority unverified",
+          "profile": "https://wapiti08.github.io/about/"
+        },
+        {
+          "name": "Wenbo Guo",
+          "email": "wenbo002@e.ntu.edu.sg",
+          "role": "SynthChain co-author; proposed secondary contact, custodian authority unverified",
+          "profile": "https://about.honywen.com/publications"
+        }
+      ],
+      "crosswalk_request_prepared": true,
+      "cover_message_prepared": true,
+      "request_sent": false,
+      "publisher_response_received": false,
+      "custodian_attestation_received": false
     },
     "R2": {
       "status": "BLOCKED_EXTERNAL",
@@ -308,7 +327,12 @@
       "scorer": "eval/score_r2_verifier_ablation.py",
       "tests": "tests/test_r2_scoring.py",
       "synthetic_fixture_tests": "passed in PR #328 exact-head CI; FIXTURE_ONLY only",
-      "human_labels": "none supplied; no research scoring run"
+      "human_labels": "none supplied; no research scoring run",
+      "handoff_protocol_prepared": true,
+      "independent_group_labels_received": false,
+      "two_blinded_reviewers_confirmed": false,
+      "third_party_adjudicator_confirmed": false,
+      "custodian_attestation_received": false
     },
     "R3": {
       "status": "NEGATIVE_RESULT_VERIFIED",
@@ -337,11 +361,11 @@
       "prompt_order_reverse_macro_f1": 0.11465,
       "order_stable_rows": 50,
       "order_stable_fraction": 0.3012,
-      "current_main_rerun_id": 52828356720,
+      "current_main_rerun_id": 53199098722,
       "current_main_rerun_status": "success",
-      "current_main_artifact_id": 18276700732,
-      "current_main_artifact_zip_sha256": "1839ea331b0f76e96d0621eddb1b27a6d0818d2f76eff5802a7b4639d8b70289",
-      "current_main_report_sha256": "ad8eb4279c5fc6057238038eaa669f767cabbe3e666a6b99abf7343c6899360e",
+      "current_main_artifact_id": 18426638122,
+      "current_main_artifact_zip_sha256": "8fc273fb64069bd62ad224ff0e45148cead46532b5111da38459f4fd8b61227a",
+      "current_main_report_sha256": "0fdeeed1ec8f6ec5531efe229d9512880b4c854539feb997dcdfe548c1045651",
       "dataset_csv_sha256": "27d82eef3e432a19eb6c6da850020e87f7a83fb0f37cf33d7b894951450d4a1d",
       "qwen_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
       "aggregate": {
@@ -428,11 +452,14 @@
           ],
           "probability_positive": 0
         }
-      }
+      },
+      "current_main_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
+      "current_main_result": "NEGATIVE: 166/166 abstentions, 0% coverage, 100% human review, all-example Macro-F1 0.000; TF-IDF 0.28155; Qwen text-only 0.08953. Vulnerability-taxonomy benchmark, not SOC incident triage ground truth.",
+      "current_main_artifact_internal_hashes_verified": true
     },
     "R4": {
       "status": "NEGATIVE_RESULT_VERIFIED",
-      "current_main_run_id": 52828356775,
+      "current_main_run_id": 53199098633,
       "current_main_run_status": "success",
       "frozen_and_gated_tta_metrics_identical": true,
       "recall": 0.022912,
@@ -441,13 +468,16 @@
       "f1": 0.0421,
       "tta_adapted": false,
       "interpretation": "No detection lift; CESNET cohort remains benign-only calibration evidence without attack recall.",
-      "current_main_artifact_id": 18271519959,
+      "current_main_artifact_id": 18425029934,
       "current_main_artifact_sha256": "354e001b72192ab9f3a4afe5825a5112f4347679b54d0f73d36ac4ace1d9739a",
-      "current_main_report_sha256": "327783032e642b1cfadef2d65129f423ab5ff54f39ea220b8cc485fffea7c136",
-      "current_main_artifact_zip_sha256": "b5e79d593b1a5b5bd63c7d91b13bd296fb684726d33cef3128f661666774f8e3"
+      "current_main_report_sha256": "58069d91911cac8ba8f62480fb3943188e50dab05ed2a5abfc897742bdc42704",
+      "current_main_artifact_zip_sha256": "61214f27774297dce86fbdac3762b41617ef1a06373362ac8e96b7fa03fd5fae",
+      "current_main_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
+      "current_main_artifact_internal_hashes_verified": true,
+      "current_main_interpretation": "Negative detection result; frozen/gated/quarantine-only performance identical; adaptation remains disabled for production scoring."
     },
     "dual_runtime": {
-      "run_id": 52828357108,
+      "run_id": 53199098857,
       "status": "success",
       "artifact_id": 18217053562,
       "artifact_sha256": "1fe82dbfd14a1056d9c83026ab76b5d818dff674fd5b10e911b65cff31d742b3",
@@ -462,10 +492,24 @@
       "p99_ms": 24.554777,
       "backlog_drain_wait_seconds": 0.006518871000025683,
       "worker_restart_during_burst": true,
-      "limitation": "single-host ephemeral GitHub Actions CI; synthetic Suricata EVE events; not production capacity, multi-host HA, external TLS or off-host DR"
+      "limitation": "single-host ephemeral GitHub Actions CI; synthetic Suricata EVE events; not production capacity, multi-host HA, external TLS or off-host DR",
+      "current_main_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
+      "current_main_artifacts": [
+        {
+          "id": 18426007479,
+          "name": "dual-runtime-live-compose-evidence",
+          "sha256": "aa27fa6e006b9099c136b84698ebed6cc9d099e5ee6f86d45cd042c9bbec3f20"
+        },
+        {
+          "id": 18425722240,
+          "name": "dual-runtime-demo-compose-evidence",
+          "sha256": "ad644433e61abdf8e60beb96054d28105fabeea5dbb1cf611e42cff562ef1872"
+        }
+      ],
+      "current_main_artifact_hashes_verified": true
     },
     "TQH_C2_GRAPH_SAGE": {
-      "current_main_run_id": 52828356828,
+      "current_main_run_id": 53199098856,
       "status": "success",
       "artifact_id": 18273846906,
       "artifact_zip_sha256": "9f3e61f138260a6651bf228745936c3baaefd14a18fe76f1521587d36d923603",
@@ -502,7 +546,25 @@
       "attack_recall_estimable": false,
       "no_cesnet_threshold_tuning": false,
       "interpretation": "Frozen graph model shows severe benign-domain shift (78.90% FPR). Validation-only W44-W46 temporal calibration reduces W47 FPR to 4.8193%, essentially equal to edge logistic 4.8143%; no graph advantage. CESNET contains no attack labels, so attack recall is not estimable.",
-      "cesnet_report_sha256": "2c6a95f23b6833ac0931c321d190154c1f5db1098222815e521cebfd5ea2535c"
+      "cesnet_report_sha256": "2c6a95f23b6833ac0931c321d190154c1f5db1098222815e521cebfd5ea2535c",
+      "current_main_run_status": "success",
+      "current_main_artifact_id": 18426325640,
+      "current_main_artifact_zip_sha256": "2db60b5c4fb316769faebe2de2b79ec19a6e615479bcff35e301aeeae30bf136",
+      "current_main_report_sha256": "2b46dca05eeabfac47a047a9c92bd8349edbffbb595a871c70227e9156f072a1",
+      "current_main_matched_feature_baselines_sha256": "f465976ee4d725bf2ddf6000a9a44123158e1cb624648bc3e4014f1b169e6fea",
+      "current_main_edge_baseline_sha256": "fa6fa348ddae668740e236767eb3eca193c51395b3409ceddb7c978f5394111e",
+      "current_main_cesnet_report_sha256": "2870960dcf815b651efa2046c8c4fed481a7e226037193353976e51fa0987aac",
+      "current_main_full_seed42_checkpoint_sha256": "846982b0ec39d64c28dfe1cafaaac9fbf1826a20e423f06e03a17ae8c64ef797",
+      "current_main_checkpoint_files_verified": 15,
+      "current_main_all_checkpoint_hashes_match": true,
+      "current_main_seed_f1": [
+        0.9652379345,
+        0.9639928699,
+        0.9881615599
+      ],
+      "current_main_matched_logistic_f1": 0.976056338,
+      "current_main_matched_hist_gradient_boosting_f1": 0.9554277498,
+      "current_main_interpretation": "Seed-sensitive matched comparison; no stable GraphSAGE or feature-family superiority. CESNET is a benign-only calibration cohort; attack recall is not estimable."
     },
     "status": "NEGATIVE_RESULT_VERIFIED",
     "current_main_rerun_id": 52706704902,
@@ -538,6 +600,18 @@
       "order_stable_fraction": 0.30120481927710846,
       "repo_group_disjoint_per_fold": true,
       "no_test_fold_used_for_training_or_selection": true
+    },
+    "M5_M6": {
+      "run_id": 53199098719,
+      "status": "success",
+      "main_sha": "ec02b28eb751a10737966e71e48b36063e408dd2",
+      "artifact_id": 18424139982,
+      "artifact_zip_sha256": "3034bc57485fb2e97bcab0e0a620f724cd26ae205062dbe7dba0b6b3b05b9337",
+      "fixture_sha256": "a838da1fab7582fb642d7f52155c871a8d6233e2c653625e6a7a852664af782e",
+      "results_sha256": "36e953bc3263f3ec41eb438cbc7bac4852204091812ec64aae363be20199d255",
+      "summary_sha256": "48615fa6423736d565cabea52fb3f13c69008630d687a88441d986554f88a5b0",
+      "embedded_hashes_verified": true,
+      "interpretation": "Repository-authored deterministic synthetic mechanism/ablation evidence only; not independent labels, real-world accuracy, or measured real-world false-positive reduction."
     }
   },
   "visibility_decision": "OWNER_AUTHORIZED_PUBLIC; live GitHub metadata confirms repository visibility=public.",
@@ -1127,5 +1201,11 @@
     "external_review_status": "not peer reviewed"
   },
   "release_gate_run_id": 53204290490,
-  "release_gate_state": "WAITING; all 15 mandatory gates and all 17 exact-main push workflows passed, but PR #388 remained open; publish skipped."
+  "release_gate_state": "WAITING; all 15 mandatory gates and all 17 exact-main push workflows passed, but PR #388 remained open; publish skipped.",
+  "current_main_rerun_id": 53199098722,
+  "current_main_rerun_status": "success",
+  "current_main_artifact_id": 18426638122,
+  "current_main_artifact_zip_sha256": "8fc273fb64069bd62ad224ff0e45148cead46532b5111da38459f4fd8b61227a",
+  "current_main_report_sha256": "0fdeeed1ec8f6ec5531efe229d9512880b4c854539feb997dcdfe548c1045651",
+  "current_main_predictions_sha256": "89a770ca5f2d336afaae24ea3921f23dd92ff80fd489d98833a84e2a80f87e2c"
 }
