@@ -48,6 +48,11 @@ class ServiceMetrics:
             "Current number of unpublished ingestion outbox rows.",
             registry=self.registry,
         )
+        self.live_worker_ready = Gauge(
+            "chain2wire_live_worker_ready",
+            "Whether the LIVE worker heartbeat is within its configured stale threshold (1 ready, 0 not ready).",
+            registry=self.registry,
+        )
 
     def record_telemetry(self, source_format: str, outcome: str, count: int = 1) -> None:
         if count > 0:
@@ -58,6 +63,9 @@ class ServiceMetrics:
 
     def set_outbox_pending(self, count: int) -> None:
         self.outbox_pending.set(max(0, count))
+
+    def set_live_worker_ready(self, ready: bool) -> None:
+        self.live_worker_ready.set(1 if ready else 0)
 
 
 def _enabled(default: bool) -> bool:
