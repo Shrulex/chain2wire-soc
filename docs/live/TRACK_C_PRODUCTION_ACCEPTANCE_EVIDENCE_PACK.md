@@ -224,7 +224,23 @@ Before changing this document's verdict:
 - [ ] Independent operator signs GO.
 - [ ] Research/detection limitations are separately accepted; no unsupported efficacy claim is used to justify production.
 
-**Current verdict remains: NO-GO for production LIVE.** This is an evidence-based boundary, not a claim that the repository has no production-oriented engineering.
+**Current verdict remains: NO-GO for production LIVE.
+
+## Latest exact-main local CI evidence — 2 January 2027
+
+Main SHA: `995eccbee2a79da5d605350603adfaac965971cf`. These runs improve repository-level handoff evidence only; they do not convert any external gate to PASS.
+
+| Gate | Latest local evidence | Boundary retained |
+|---|---|---|
+| C1 — Independent security assessment | Dependency/security audit [#53260235876](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235876) passed. | Automated dependency/security checks are not an independent penetration test or assessor retest. **BLOCKED_EXTERNAL** remains. |
+| C2 — Identity and infrastructure governance | Keycloak OIDC lifecycle/RBAC [#53260235922](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235922), artifact [#18449967849](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235922/artifacts), passed. | CI lifecycle evidence does not establish operator-owned production IdP, DNS, certificates, secret custody or tenant governance. **BLOCKED_EXTERNAL** remains. |
+| C3 — Separate-host and multi-zone DR | Encrypted PostgreSQL backup and cross-runner restore [#53260235847](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235847) passed; backup artifact [#18449424071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235847/artifacts). Three-broker Redpanda failover [#53260235888](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235888) passed with 900 acknowledged/observed records, zero missing acknowledgements, zero duplicate deliveries and 43-second recovery. | These are GitHub-hosted CI/cross-runner checks, not a separate customer host, multi-zone DR exercise, independent key custody or measured production RPO/RTO. **BLOCKED_EXTERNAL** remains. |
+| C4 — Monitoring, incident response and SLO ownership | Local TLS reverse-proxy acceptance [#53260235706](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235706), CISA KEV compatibility [#53260235761](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235761), and Kubernetes manifest validation [#53260235689](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235689) passed. | No production alert routing, named on-call/escalation owner, incident exercise or externally accepted SLO/error budget. **PARTIAL / BLOCKED_EXTERNAL** remains. |
+| C5 — Authenticated LIVE browser acceptance | Dual-runtime Compose [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) is running on this SHA at the time of this snapshot. | Do not treat the local Compose dashboard/JWT integration as external authenticated browser acceptance or real-tenant RBAC/revocation sign-off. **BLOCKED_EXTERNAL** remains. |
+| C6 — Independent operator sign-off | The operator acceptance record remains intentionally unsigned. | No independent operator has accepted production operations. **BLOCKED_EXTERNAL** remains. |
+
+The 14/16 exact-main push workflow count at this snapshot includes research/engineering checks; Bastet [#53260235692](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235692) and Dual-runtime [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) remain in progress. The release workflow is still waiting. No production gate is promoted based on these CI results.
+** This is an evidence-based boundary, not a claim that the repository has no production-oriented engineering.
 
 
 ## 3.8 Track C revalidation against main snapshot b7c9c68285731ec82e54ac20a545d3b5de380919 (30 December 2026, 14:52 UTC)
