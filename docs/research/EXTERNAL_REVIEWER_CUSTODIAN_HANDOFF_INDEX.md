@@ -6,7 +6,7 @@
 
 PR #388 replaces the stale statement that no push workflows were returned for PR #387's merge SHA: they were returned and are recorded in the README and machine-readable ledger. Do not transfer the earlier `b5b215f` 16/16 matrix to `ec02b28eb751a10737966e71e48b36063e408dd2`.
 
-**R1 recipient:** the repository identifies the public Zenodo SynthChain v4 record and publisher archive, but no named publisher/custodian email or confirmed institutional recipient is recorded. The correct next external recipient is the dataset record's publisher/creator contact or the institutional data custodian, once verified from the publisher metadata. No request has been sent.
+**R1 proposed first contacts (not confirmed custodians):** public author information identifies Zhuoran Tan (`tzrzhuoran@outlook.com`) and SynthChain co-author/data-curation contributor Wenbo Guo (`wenbo002@e.ntu.edu.sg`). The exact v4 Zenodo page `https://zenodo.org/records/23884315` was not directly retrievable during this audit; verify the version-specific contact and custodian authority from Zenodo metadata before sending. Use the prepared cover message and crosswalk request in `R1_PUBLISHER_CROSSWALK_REQUEST.md`. No request has been sent and neither author is claimed to have accepted custodian responsibility.
 
 **R1:** NOT_ADMITTED until the publisher returns a source-native crosswalk with archive member, physical line/offset, timezone/precision, source parser/version, IOC record mapping, licence and SHA-256; independent review and custodian attestation are mandatory.
 

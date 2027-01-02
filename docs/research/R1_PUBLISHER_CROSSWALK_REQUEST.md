@@ -2,6 +2,39 @@
 
 **Purpose:** request the minimum source-native evidence needed to resolve SynthChain v4 step-event lineage and timestamp semantics. This is a prepared request, not evidence that it has been sent or answered.
 
+## Suggested contact routing — prepared, not sent
+
+The current record page for DOI `10.5281/zenodo.23884315` was not directly retrievable during this audit, so confirm its version-specific creator and contact metadata before sending. Public research pages identify the following likely first contacts for the SynthChain creator team:
+
+- **Primary proposed contact:** Zhuoran Tan — public email `tzrzhuoran@outlook.com` on the author's public profile. The public contributor metadata for the SynthChain dataset family lists Zhuoran Tan among the contributors. Profile: https://wapiti08.github.io/about/ .
+- **Secondary proposed contact / CC:** Wenbo Guo — public email `wenbo002@e.ntu.edu.sg` on his Nanyang Technological University research homepage; that page lists him as a co-author of *An Empirical Study of Observability Limits in Advanced Software Supply Chain Attacks*. Profile/publications: https://about.honywen.com/publications .
+- **Custodian authority:** neither public profile proves that either person is the authorised custodian for this exact Zenodo version. Ask the recipient to confirm authority or redirect to the publisher-designated custodian. Prefer the current Zenodo record's Contact owner function where available.
+
+**No message has been sent.** These are public contact routes for a request, not evidence of publisher response, source crosswalk, licensing confirmation, or custodian attestation.
+
+### Ready-to-send cover message
+
+**To:** `tzrzhuoran@outlook.com`  
+**Cc:** `wenbo002@e.ntu.edu.sg`  
+**Subject:** SynthChain v4 — request for source-native step-event lineage crosswalk and timestamp semantics
+
+Dear Dr Tan and Dr Guo,
+
+I am preparing an independent, reproducible research evaluation using the SynthChain v4 dataset (Zenodo version record DOI `10.5281/zenodo.23884315`). Our current audit can identify the published step-event rows and reproduce bounded timestamp-sensitivity counts, but it cannot verify exact event-to-source-record lineage because the required source-native locators and producer timestamp semantics are not present in the material we have.
+
+Could you please provide, or direct me to the authorised dataset custodian who can provide, the versioned crosswalk and metadata described in the attached `R1_PUBLISHER_CROSSWALK_REQUEST.md`? In particular, we need exact archive-member and physical record/line or Parquet row locators, raw event IDs, original timestamp strings with timezone and precision semantics, producer/parser version and configuration, IOC-to-source mappings, component-level licence terms, and a SHA-256-bound custodian statement.
+
+For reference, our pinned archive SHA-256 is `b07c3c2312b99887aa1e95a8db9bd56e79a453f789e29585767961906dd58893`. We will preserve unknown, ambiguous, and unsupported mappings rather than infer benign labels or force a match. We will not use the data for confirmatory efficacy claims until the crosswalk and source rights have been independently reviewed.
+
+If you are not the appropriate contact for the v4 record, I would appreciate a pointer to the dataset publisher/maintainer or institutional custodian.
+
+Thank you for your time.
+
+Best regards,  
+[Your name]  
+[Institution / programme]  
+[Contact details]
+
 ## Dataset and frozen references
 
 - Dataset: SynthChain v4 public release, [Zenodo record 23884315 / DOI 10.5281/zenodo.23884315](https://doi.org/10.5281/zenodo.23884315), latest-version record in the concept DOI lineage.
