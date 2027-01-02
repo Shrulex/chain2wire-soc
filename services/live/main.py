@@ -279,6 +279,7 @@ def create_app(
         if last_seen:
             from datetime import datetime, timezone
             worker_ready = (datetime.now(timezone.utc) - datetime.fromisoformat(last_seen)).total_seconds() <= config.worker_stale_seconds
+        metrics.set_live_worker_ready(worker_ready)
         metrics.set_outbox_pending(0)
         return {
             "status": "ok" if ready and worker_ready else "degraded",
