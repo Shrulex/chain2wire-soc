@@ -239,6 +239,12 @@ Main SHA: `995eccbee2a79da5d605350603adfaac965971cf`. These runs improve reposit
 | C5 — Authenticated LIVE browser acceptance | Dual-runtime Compose [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) is running on this SHA at the time of this snapshot. | Do not treat the local Compose dashboard/JWT integration as external authenticated browser acceptance or real-tenant RBAC/revocation sign-off. **BLOCKED_EXTERNAL** remains. |
 | C6 — Independent operator sign-off | The operator acceptance record remains intentionally unsigned. | No independent operator has accepted production operations. **BLOCKED_EXTERNAL** remains. |
 
+
+
+### C4 repository-side improvement prepared, pending PR validation
+
+The same working branch adds a bounded-cardinality `chain2wire_live_worker_ready` gauge, a warning alert for a missing/stale worker heartbeat, a dashboard panel, a LIVE API test for both ready/not-ready states, and positive/negative `promtool test rules` fixtures. The LIVE API no longer reports the ingestion outbox gauge as a fabricated zero. These changes are not yet merged or CI-validated; they do not supply alert delivery, acknowledgement, on-call ownership, production SLO approval or an incident exercise. C4 therefore remains PARTIAL / BLOCKED_EXTERNAL.
+
 The 14/16 exact-main push workflow count at this snapshot includes research/engineering checks; Bastet [#53260235692](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235692) and Dual-runtime [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) remain in progress. The release workflow is still waiting. No production gate is promoted based on these CI results.
 ** This is an evidence-based boundary, not a claim that the repository has no production-oriented engineering.
 
