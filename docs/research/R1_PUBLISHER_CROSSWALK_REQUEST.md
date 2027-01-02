@@ -81,7 +81,7 @@ Please also provide:
 - Does the step-event generator preserve the raw source timestamp or transform it?
 - Are source-file references intended to identify a file only, or a particular record within that file?
 - Are the 82,094 step-event rows a complete list of events or selected excerpts?
-- Can the publisher confirm the reported 2,919 unique positive IOC file-line references and their line-number semantics?
+- Can the publisher confirm the reported 2,919 unique IOC file-line/offset locators and the positive-versus-UNKNOWN classification and their line-number semantics?
 - What is the authoritative interpretation of the 78 Parquet offsets, four blank references and 685 literal nonmatches reported in earlier audits? (Use the latest pinned audit for the final counts; these categories must not be conflated.)
 
 ## Acceptance and integrity requirements
