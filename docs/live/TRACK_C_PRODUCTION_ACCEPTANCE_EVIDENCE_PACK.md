@@ -226,7 +226,7 @@ Before changing this document's verdict:
 
 **Current verdict remains: NO-GO for production LIVE.
 
-## Latest exact-main local CI evidence — 2 January 2027
+## Latest exact-main local CI evidence — 2 January 2027, updated 06:50 UTC
 
 Main SHA: `995eccbee2a79da5d605350603adfaac965971cf`. These runs improve repository-level handoff evidence only; they do not convert any external gate to PASS.
 
@@ -236,7 +236,7 @@ Main SHA: `995eccbee2a79da5d605350603adfaac965971cf`. These runs improve reposit
 | C2 — Identity and infrastructure governance | Keycloak OIDC lifecycle/RBAC [#53260235922](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235922), artifact [#18449967849](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235922/artifacts), passed. | CI lifecycle evidence does not establish operator-owned production IdP, DNS, certificates, secret custody or tenant governance. **BLOCKED_EXTERNAL** remains. |
 | C3 — Separate-host and multi-zone DR | Encrypted PostgreSQL backup and cross-runner restore [#53260235847](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235847) passed; backup artifact [#18449424071](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235847/artifacts). Three-broker Redpanda failover [#53260235888](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235888) passed with 900 acknowledged/observed records, zero missing acknowledgements, zero duplicate deliveries and 43-second recovery. | These are GitHub-hosted CI/cross-runner checks, not a separate customer host, multi-zone DR exercise, independent key custody or measured production RPO/RTO. **BLOCKED_EXTERNAL** remains. |
 | C4 — Monitoring, incident response and SLO ownership | Local TLS reverse-proxy acceptance [#53260235706](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235706), CISA KEV compatibility [#53260235761](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235761), and Kubernetes manifest validation [#53260235689](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235689) passed. | No production alert routing, named on-call/escalation owner, incident exercise or externally accepted SLO/error budget. **PARTIAL / BLOCKED_EXTERNAL** remains. |
-| C5 — Authenticated LIVE browser acceptance | Dual-runtime Compose [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) is running on this SHA at the time of this snapshot. | Do not treat the local Compose dashboard/JWT integration as external authenticated browser acceptance or real-tenant RBAC/revocation sign-off. **BLOCKED_EXTERNAL** remains. |
+| C5 — Authenticated LIVE browser acceptance | Dual-runtime Compose [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) passed on this SHA. LIVE evidence [#18451017681](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785/artifacts) (SHA-256 `616e3f1985228f8db8c2b1dbfcd4a61bf0ceddab01fa534a11833558bf40db7b`): dashboard HTTP 200, JWT revocation survived PostgreSQL/API restart, worker restart during sustained load, database/object-store outage recovery, and worker heartbeat recovery. DEMO evidence [#18450588526](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785/artifacts) also passed. | This is a one-host Compose CI lab, not external browser acceptance, real-tenant/multi-tenant RBAC, production edge/TLS, real sensor traffic, multi-host HA or operator sign-off. **BLOCKED_EXTERNAL** remains. |
 | C6 — Independent operator sign-off | The operator acceptance record remains intentionally unsigned. | No independent operator has accepted production operations. **BLOCKED_EXTERNAL** remains. |
 
 
@@ -245,7 +245,7 @@ Main SHA: `995eccbee2a79da5d605350603adfaac965971cf`. These runs improve reposit
 
 The same working branch adds a bounded-cardinality `chain2wire_live_worker_ready` gauge, a warning alert for a missing/stale worker heartbeat, a dashboard panel, a LIVE API test for both ready/not-ready states, and positive/negative `promtool test rules` fixtures. The LIVE API no longer reports the ingestion outbox gauge as a fabricated zero. These changes are not yet merged or CI-validated; they do not supply alert delivery, acknowledgement, on-call ownership, production SLO approval or an incident exercise. C4 therefore remains PARTIAL / BLOCKED_EXTERNAL.
 
-The 14/16 exact-main push workflow count at this snapshot includes research/engineering checks; Bastet [#53260235692](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235692) and Dual-runtime [#53260235785](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235785) remain in progress. The release workflow is still waiting. No production gate is promoted based on these CI results.
+The 15/16 exact-main push workflow count at this snapshot includes research/engineering checks; only Bastet [#53260235692](https://github.com/Shrulex/chain2wire-soc/actions/runs/53260235692) remains in progress. Dual-runtime has passed. The release workflow is still waiting. No production gate is promoted based on these CI results.
 ** This is an evidence-based boundary, not a claim that the repository has no production-oriented engineering.
 
 
